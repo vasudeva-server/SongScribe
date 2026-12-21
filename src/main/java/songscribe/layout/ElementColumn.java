@@ -93,9 +93,11 @@ public final class ElementColumn {
      * The geometry extents of a column's element, all relative to the element head's left edge
      * (the glyph origin) horizontally and to the element's staff position vertically.
      *
-     * @param stemTopSs    top of the stem when it points up, or the element head top when it has none
-     * @param stemBottomSs bottom of the stem when it points down, or the element head bottom when it
-     *                     has none
+     * @param stemTopSs    tip of the stem when it points up, or the element head top otherwise; for a
+     *                     beamed note, not the drawn tip (see
+     *                     {@link ElementColumnBuilder#calculateStemTopSs})
+     * @param stemBottomSs tip of the stem when it points down, or the element head bottom otherwise;
+     *                     for a beamed note, not the drawn tip
      */
     public record Extents(
         double leftSs,

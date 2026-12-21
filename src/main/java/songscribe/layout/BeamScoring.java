@@ -31,6 +31,8 @@ import songscribe.dom.Direction;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
+import songscribe.engraving.StaffPosition;
+import songscribe.engraving.StemMetrics;
 import songscribe.error.RuntimeError;
 import songscribe.util.LogUtils;
 
@@ -39,7 +41,7 @@ import songscribe.util.LogUtils;
  * as a pure-math, layout-state-free computation.
  *
  * <p>Inside this class Y grows upward from the middle staff line, in staff spaces, as in
- * LilyPond; the caller converts its Y-down values on the way in and on the way out.
+ * LilyPond.
  *
  * <p>Deliberate simplifications relative to LilyPond: no knees, no cross-staff
  * beams, no collision avoidance (beams score only against staff lines), no
@@ -114,8 +116,6 @@ final class BeamScoring {
 
         private static final double FORBIDDEN_QUANT_FIXED_DEMERIT = 0.39;
 
-        private static final double ROUND_HALF_UP_OFFSET = 0.5;
-
         private static final double HORIZONTAL_INTER_QUANT_TOLERANCE_SS = 0.01;
 
         private ScorerLiterals() {
@@ -155,32 +155,46 @@ final class BeamScoring {
     }
 
     /**
-     * One stem of the beam group, in scoring space.
+     * One stem of the beam group.
      *
-     * @param xSs         the stem's X in staff spaces, on the same origin for every stem
-     * @param headHalfPos the notehead's integer Y-up half-space position
-     * @param beamCount   the number of beams on the stem, at least 1
-     * @param forced      the stem points away from its head's natural direction
+     * @param xSs       the X of the stem's center in staff spaces, on the same origin for every stem
+     * @param head      the notehead's staff position, Y down as the layout keeps it
+     * @param beamCount the number of beams on the stem, at least 1
+     * @param forced    the head is off the middle line and the stem points away from its natural
+     *                  direction, as {@link songscribe.dom.NoteElement#stemCountsAsForcedInBeam()}
+     *                  answers
      */
-    record StemInput(double xSs, int headHalfPos, int beamCount, boolean forced) {
+    record StemInput(double xSs, StaffPosition head, int beamCount, boolean forced) {}
+
+    /**
+     * The solved beam. The beam's ends are the outer edges of its first and last stems, as the
+     * ends of LilyPond's {@code Beam.positions} are.
+     *
+     * @param leftEndXSs the X of the beam's left end, on the origin of {@link StemInput#xSs}
+     * @param leftYUpSs  the Y of the center of the beam farthest from the noteheads at the beam's
+     *                   left end, Y up from the middle staff line
+     * @param slopeYUp   the beam's slope, Y up per X
+     */
+    record SolvedBeam(double leftEndXSs, double leftYUpSs, double slopeYUp) {}
+
+    /**
+     * One stem in scoring space (Y-up ss): its center's X from the beam's left end, its head, and
+     * the ideal and shortest beam-side ends.
+     */
+    private record Stem(double xSs, StaffPosition head, double idealYUpSs, double shortestYUpSs) {
 
         double headYUpSs() {
-            return Staff.halfSpacesToSs(headHalfPos);
+            return -head.toSs();
+        }
+
+        int headHalfPosYUp() {
+            return -head.value();
         }
     }
 
     /**
-     * The solved beam, in scoring space: the Y of the center of the beam farthest from the
-     * noteheads at the first stem's X, and the beam's slope, Y-up per X.
-     */
-    record SolvedBeam(double leftYUpSs, double slopeYUp) {}
-
-    /** Per-stem beam-side stem-end limits, in scoring space (real Y-up ss). */
-    private record StemInfo(double idealYUpSs, double shortestYUpSs) {}
-
-    /**
-     * A beam position: the Y of the center of the beam farthest from the noteheads, at the first
-     * and last stem's X, in scoring space (Y-up ss).
+     * A beam position: the Y of the center of the beam farthest from the noteheads, at the beam's
+     * left and right ends, in scoring space (Y-up ss).
      */
     private record BeamPosition(double leftYUpSs, double rightYUpSs) {
 
@@ -195,18 +209,19 @@ final class BeamScoring {
      */
     private record UnquantedPosition(BeamPosition position, double musicalDy) {}
 
-    private final int dirSign;
+    private final int directionSign;
 
     private final double forcedFraction;
 
     private final int maxBeamCount;
 
+    private final double leftEndXSs;
+
+    /** The beam's width, from the outer edge of the first stem to that of the last. */
     private final double xSpan;
 
     private final int stemCount;
-    private final double[] stemXs;
-    private final double[] stemHeadYs;
-    private final int[] stemHeadHalfPositions;
+    private final List<Stem> stems;
 
     private final int edgeBeamCountLeft;
 
@@ -219,40 +234,26 @@ final class BeamScoring {
     private final double idealFloorSs;
     private final double stemShortenSs;
 
-    private final double[] stemIdealYs;
-    private final double[] stemShortestYs;
+    private BeamScoring(List<StemInput> inputs, Direction direction) {
+        directionSign = direction.sign();
 
-    private BeamScoring(List<StemInput> stems, Direction direction) {
-        dirSign = direction.sign();
+        stemCount = inputs.size();
 
-        stemCount = stems.size();
-        stemXs = new double[stemCount];
-        stemHeadYs = new double[stemCount];
-        stemHeadHalfPositions = new int[stemCount];
-        stemIdealYs = new double[stemCount];
-        stemShortestYs = new double[stemCount];
-
-        var originXSs = stems.getFirst().xSs();
         var count = 1;
         var forcedCount = 0;
 
-        for (var i = 0; i < stemCount; i++) {
-            var stem = stems.get(i);
-            stemXs[i] = stem.xSs() - originXSs;
-            stemHeadYs[i] = stem.headYUpSs();
-            stemHeadHalfPositions[i] = stem.headHalfPos();
-            count = Math.max(count, stem.beamCount());
+        for (var input : inputs) {
+            count = Math.max(count, input.beamCount());
 
-            if (stem.forced()) {
+            if (input.forced()) {
                 forcedCount++;
             }
         }
 
         maxBeamCount = count;
         forcedFraction = (double) forcedCount / stemCount;
-        xSpan = stemXs[stemCount - 1];
-        edgeBeamCountLeft = stems.getFirst().beamCount();
-        edgeBeamCountRight = stems.getLast().beamCount();
+        edgeBeamCountLeft = inputs.getFirst().beamCount();
+        edgeBeamCountRight = inputs.getLast().beamCount();
         extraDemerit = QuantParameters.SECONDARY_BEAM_DEMERIT / Math.max(edgeBeamCountLeft, edgeBeamCountRight);
 
         // Not the stem's own beam count: LilyPond feeds calc_stem_info
@@ -265,33 +266,37 @@ final class BeamScoring {
 
         // Stems only extend to the center of the beam, hence the half-thickness terms.
         idealLengthSs = Math.max(
-            listRef(GrobDefaults.BEAMED_LENGTHS_SS, maxBeamCount - 1) - halfBeamThickness,
-            listRef(GrobDefaults.BEAMED_MINIMUM_FREE_LENGTHS_SS, maxBeamCount - 1) + heightOfBeams - halfBeamThickness
+            entryOrLast(GrobDefaults.BEAMED_LENGTHS_SS, maxBeamCount - 1) - halfBeamThickness,
+            entryOrLast(GrobDefaults.BEAMED_MINIMUM_FREE_LENGTHS_SS, maxBeamCount - 1) + heightOfBeams - halfBeamThickness
         );
-        minimumLengthSs = listRef(GrobDefaults.BEAMED_EXTREME_MINIMUM_FREE_LENGTHS_SS, maxBeamCount - 1)
+        minimumLengthSs = entryOrLast(GrobDefaults.BEAMED_EXTREME_MINIMUM_FREE_LENGTHS_SS, maxBeamCount - 1)
             + heightOfBeams
             - halfBeamThickness;
 
         // The lowest beam of an (UP) beam must never be lower than the second staff line.
         idealFloorSs = -Staff.LINE_SPACING_SS - BeamMetrics.BEAM_THICKNESS_SS + heightOfBeams;
 
-        stemShortenSs = listRef(GrobDefaults.BEAMED_STEM_SHORTEN_SS, maxBeamCount - 1) * forcedFraction;
+        stemShortenSs = entryOrLast(GrobDefaults.BEAMED_STEM_SHORTEN_SS, maxBeamCount - 1) * forcedFraction;
 
-        for (var i = 0; i < stemCount; i++) {
-            var info = calcStemInfo(stemHeadYs[i]);
-            stemIdealYs[i] = info.idealYUpSs();
-            stemShortestYs[i] = info.shortestYUpSs();
-        }
+        // LilyPond's x_span_ is the beam's X-positions (Beam::calc_x_positions in beam.cc), which
+        // run from the outer edge of the first stem to the outer edge of the last, and
+        // Beam_scoring_problem measures every stem from its left end.
+        var halfStemWidth = StemMetrics.halfWidthSs();
+        var beamLeftEndXSs = inputs.getFirst().xSs() - halfStemWidth;
+        leftEndXSs = beamLeftEndXSs;
+        stems = inputs.stream().map(input -> stemFor(input, beamLeftEndXSs)).toList();
+        xSpan = inputs.getLast().xSs() + halfStemWidth - beamLeftEndXSs;
     }
 
     /**
      * Port of {@code Stem::calc_stem_info} with {@code staff_space = 1}, {@code length-fraction = 1},
-     * no tremolo, no {@code no-stem-extend} and no knee. Every term but {@code noteStart} is fixed
-     * for the whole group and computed once in the constructor.
+     * no tremolo, no {@code no-stem-extend} and no knee.
      */
-    private StemInfo calcStemInfo(double headYUpSs) {
+    private Stem stemFor(StemInput input, double beamLeftEndXSs) {
+        var head = input.head();
+
         // Direction-multiplied space: positive is "away from the notehead".
-        var noteStart = headYUpSs * dirSign;
+        var noteStart = -head.toSs() * directionSign;
         var idealY = noteStart + idealLengthSs;
 
         // The highest beam of an (UP) beam must never be lower than the middle staff line…
@@ -301,18 +306,18 @@ final class BeamScoring {
 
         idealY -= stemShortenSs;
 
-        return new StemInfo(idealY * dirSign, (noteStart + minimumLengthSs) * dirSign);
+        return new Stem(input.xSs() - beamLeftEndXSs, head, idealY * directionSign, (noteStart + minimumLengthSs) * directionSign);
     }
 
-    private static double listRef(double[] values, int index) {
+    private static double entryOrLast(double[] values, int index) {
         return values[Math.clamp(index, 0, values.length - 1)];
     }
 
     private UnquantedPosition computeUnquantedPosition() {
-        var leastSquares = leastSquaresPositions();
+        var leastSquares = leastSquaresPosition();
         logStage("leastSquares", leastSquares);
-        var damped = slopeDamping(leastSquares);
-        logStage("slopeDamping", damped);
+        var damped = dampSlope(leastSquares);
+        logStage("dampSlope", damped);
         var shifted = shiftRegionToValid(damped);
         logStage("shiftRegionToValid", shifted);
         return shifted;
@@ -328,24 +333,24 @@ final class BeamScoring {
         LOG.debug(
             "  after {}: left={} right={} dy={} slope={} musicalDy={}",
             stage,
-            fmt(position.leftYUpSs()),
-            fmt(position.rightYUpSs()),
-            fmt(dy),
-            fmt(dy / xSpan),
-            fmt(unquanted.musicalDy())
+            formatted(position.leftYUpSs()),
+            formatted(position.rightYUpSs()),
+            formatted(dy),
+            formatted(dy / xSpan),
+            formatted(unquanted.musicalDy())
         );
     }
 
-    private static String fmt(double value) {
+    private static String formatted(double value) {
         return String.format(LOG_NUMBER_FORMAT, value);
     }
 
-    private UnquantedPosition leastSquaresPositions() {
-        var idealLeft = stemIdealYs[0];
-        var idealRight = stemIdealYs[stemCount - 1];
+    private UnquantedPosition leastSquaresPosition() {
+        var idealLeft = stems.getFirst().idealYUpSs();
+        var idealRight = stems.getLast().idealYUpSs();
 
         if (idealRight - idealLeft == 0.0) {
-            var chordDy = stemHeadYs[stemCount - 1] - stemHeadYs[0];
+            var chordDy = stems.getLast().headYUpSs() - stems.getFirst().headYUpSs();
             BeamPosition position;
 
             // Simple two-stem beams whose stems both reach the middle line get an
@@ -362,7 +367,7 @@ final class BeamScoring {
         }
 
         var fit = minimiseLeastSquares();
-        var dy = setMinimumDy(fit.slope() * xSpan);
+        var dy = atLeastSmallestQuant(fit.slope() * xSpan);
 
         return new UnquantedPosition(new BeamPosition(fit.offset(), fit.offset() + dy), dy);
     }
@@ -375,9 +380,9 @@ final class BeamScoring {
         var sqx = 0.0;
         var sxy = 0.0;
 
-        for (var i = 0; i < stemCount; i++) {
-            var stemX = stemXs[i];
-            var idealY = stemIdealYs[i];
+        for (var stem : stems) {
+            var stemX = stem.xSs();
+            var idealY = stem.idealYUpSs();
             sx += stemX;
             sy += idealY;
             sqx += stemX * stemX;
@@ -390,17 +395,17 @@ final class BeamScoring {
         return new LeastSquaresFit(slope, (sy - slope * sx) / count);
     }
 
-    private static double setMinimumDy(double dy) {
+    private static double atLeastSmallestQuant(double dy) {
         var smallestQuant = Math.min(Math.min(QuantOffsets.SIT_SS, QuantOffsets.INTER_SS), QuantOffsets.HANG_SS);
         return Math.signum(dy) * Math.max(Math.abs(dy), smallestQuant);
     }
 
-    private UnquantedPosition slopeDamping(UnquantedPosition unquanted) {
+    private UnquantedPosition dampSlope(UnquantedPosition unquanted) {
         var leftY = unquanted.position().leftYUpSs();
         var rightY = unquanted.position().rightYUpSs();
         var musicalDy = unquanted.musicalDy();
         var damping = SlopeDamping.DAMPING;
-        var concaveness = calcConcaveness();
+        var concaveness = concaveness();
         var forcedFlat = concaveness >= SlopeDamping.CONCAVE_FORCE_FLAT;
 
         if (forcedFlat) {
@@ -412,39 +417,40 @@ final class BeamScoring {
         if (LogUtils.isTracingBeams(LOG)) {
             LOG.debug(
                 "  concaveness={} forcedFlat={} (>= {} forces flat)",
-                fmt(concaveness),
+                formatted(concaveness),
                 forcedFlat,
-                fmt(SlopeDamping.CONCAVE_FORCE_FLAT)
+                formatted(SlopeDamping.CONCAVE_FORCE_FLAT)
             );
         }
 
         if (damping != 0.0) {
             var dy = rightY - leftY;
             var slope = SlopeDamping.SLOPE_DAMPING_COEFFICIENT * Math.tanh(dy / xSpan) / (damping + concaveness);
-            var dampedDy = setMinimumDy(slope * xSpan);
+            var dampedDy = atLeastSmallestQuant(slope * xSpan);
 
             leftY += (dy - dampedDy) / 2.0;
             rightY -= (dy - dampedDy) / 2.0;
 
             if (LogUtils.isTracingBeams(LOG)) {
-                LOG.debug("  damping: dy {} -> {}", fmt(dy), fmt(dampedDy));
+                LOG.debug("  damping: dy {} -> {}", formatted(dy), formatted(dampedDy));
             }
         }
 
         return new UnquantedPosition(new BeamPosition(leftY, rightY), musicalDy);
     }
 
-    private double calcConcaveness() {
+    private double concaveness() {
         if (stemCount <= 2) {
             return 0.0;
         }
 
-        var singleNotesConcave = isConcaveSingleNotes(stemHeadHalfPositions, dirSign);
+        var headHalfPositions = stems.stream().mapToInt(Stem::headHalfPosYUp).toArray();
+        var singleNotesConcave = isConcaveSingleNotes(headHalfPositions, directionSign);
 
         if (LogUtils.isTracingBeams(LOG)) {
             LOG.debug(
                 "  headPositions={} isConcaveSingleNotes={}",
-                Arrays.toString(stemHeadHalfPositions),
+                Arrays.toString(headHalfPositions),
                 singleNotesConcave
             );
         }
@@ -453,7 +459,7 @@ final class BeamScoring {
             return SlopeDamping.CONCAVE_FORCE_FLAT;
         }
 
-        return calcPositionsConcaveness(stemHeadHalfPositions, dirSign);
+        return positionsConcaveness(headHalfPositions, directionSign);
     }
 
     /** A beam is concave when the middle notes get closer to the beam than the outer notes do. */
@@ -498,7 +504,7 @@ final class BeamScoring {
         return allCloser;
     }
 
-    private static double calcPositionsConcaveness(int[] positions, int beamDir) {
+    private static double positionsConcaveness(int[] positions, int beamDir) {
         var last = positions.length - 1;
         double dy = positions[last] - positions[0];
         var slope = dy / last;
@@ -521,7 +527,7 @@ final class BeamScoring {
 
     /**
      * Port of {@code shift_region_to_valid} without the collision minefield, since beams here never
-     * collide with anything but staff lines. What remains is the stem-length feasibility clamp.
+     * collide with anything but staff lines.
      */
     private UnquantedPosition shiftRegionToValid(UnquantedPosition unquanted) {
         var position = unquanted.position();
@@ -530,17 +536,18 @@ final class BeamScoring {
 
         // Intersection over stems of the half-line of feasible left-end Y values;
         // it is bounded on the side opposite the stem direction.
-        var feasibleBound = stemShortestYs[0] - slope * stemXs[0];
+        var firstStem = stems.getFirst();
+        var feasibleBound = firstStem.shortestYUpSs() - slope * firstStem.xSs();
 
-        for (var i = 1; i < stemCount; i++) {
-            var leftYBound = stemShortestYs[i] - slope * stemXs[i];
-            feasibleBound = dirSign > 0
+        for (var stem : stems.subList(1, stemCount)) {
+            var leftYBound = stem.shortestYUpSs() - slope * stem.xSs();
+            feasibleBound = directionSign > 0
                 ? Math.max(feasibleBound, leftYBound)
                 : Math.min(feasibleBound, leftYBound);
         }
 
         var leftY = position.leftYUpSs();
-        var violates = dirSign > 0 ? leftY < feasibleBound : leftY > feasibleBound;
+        var violates = directionSign > 0 ? leftY < feasibleBound : leftY > feasibleBound;
 
         if (!violates) {
             return unquanted;
@@ -548,8 +555,8 @@ final class BeamScoring {
 
         // Not the bound itself: LilyPond's point_in_interval steps
         // FEASIBLE_POINT_INSET_SS into the feasible half-line, away from the
-        // noteheads (which is the +dirSign side).
-        var shiftedLeftY = feasibleBound + dirSign * FEASIBLE_POINT_INSET_SS;
+        // noteheads (which is the +directionSign side).
+        var shiftedLeftY = feasibleBound + directionSign * FEASIBLE_POINT_INSET_SS;
         return new UnquantedPosition(new BeamPosition(shiftedLeftY, shiftedLeftY + beamDy), unquanted.musicalDy());
     }
 
@@ -606,11 +613,11 @@ final class BeamScoring {
         var widen = ScorerLiterals.QUANT_RANGE_PADDING_SS
             + (beamCount - 1) * BeamMetrics.BEAM_TRANSLATION_SS
             + BeamMetrics.BEAM_THICKNESS_SS / 2.0;
-        return headYUpSs + dirSign * widen;
+        return headYUpSs + directionSign * widen;
     }
 
     private boolean withinQuantRange(double y, double bound) {
-        return dirSign > 0 ? y >= bound : y <= bound;
+        return directionSign > 0 ? y >= bound : y <= bound;
     }
 
     /** Without the knee and collision region widening, and without {@code grid_shift} (more than four beams only; SongScribe caps at three). */
@@ -632,8 +639,8 @@ final class BeamScoring {
 
     private Candidate chooseBestConfiguration(UnquantedPosition unquanted) {
         var offsets = quantOffsets();
-        var boundLeft = quantBound(stemHeadYs[0], edgeBeamCountLeft);
-        var boundRight = quantBound(stemHeadYs[stemCount - 1], edgeBeamCountRight);
+        var boundLeft = quantBound(stems.getFirst().headYUpSs(), edgeBeamCountLeft);
+        var boundRight = quantBound(stems.getLast().headYUpSs(), edgeBeamCountRight);
 
         // LilyPond truncates the unquanted position toward zero before adding the
         // quant offset; Java's (int) cast has exactly that behavior.
@@ -694,7 +701,7 @@ final class BeamScoring {
         return Math.abs(x) * (x < 0.0 ? ScorerLiterals.SHRINK_EXTRA_WEIGHT_FACTOR : 1.0);
     }
 
-    private static double myModf(double x) {
+    private static double fractionalPart(double x) {
         return x - Math.floor(x);
     }
 
@@ -711,21 +718,22 @@ final class BeamScoring {
     }
 
     /**
-     * Port of {@code score_stem_lengths}, minus the knee branches. The {@code base_lengths_} term is
-     * structurally 0, since every SongScribe stem terminates at the outer beam. French beaming
-     * shortens inner stems at drawing time only, and LilyPond likewise excludes it from quanting.
+     * Port of {@code score_stem_lengths}, minus the knee branches.
      */
     private double scoreStemLengths(BeamPosition position) {
         var leftY = position.leftYUpSs();
         var rightY = position.rightYUpSs();
         var total = 0.0;
 
-        for (var i = 0; i < stemCount; i++) {
-            var stemX = stemXs[i];
+        // LilyPond's base_lengths_ term is absent: it is always 0 because every SongScribe stem ends
+        // at the outer beam. French beaming shortens inner stems only when drawing, and LilyPond
+        // likewise leaves it out of quanting.
+        for (var stem : stems) {
+            var stemX = stem.xSs();
             var currentY = rightY * stemX / xSpan + leftY * (xSpan - stemX) / xSpan;
 
-            total += QuantParameters.STEM_LENGTH_LIMIT_PENALTY * Math.max(0.0, dirSign * (stemShortestYs[i] - currentY));
-            total += QuantParameters.STEM_LENGTH_DEMERIT_FACTOR * shrinkExtraWeight(dirSign * (currentY - stemIdealYs[i]));
+            total += QuantParameters.STEM_LENGTH_LIMIT_PENALTY * Math.max(0.0, directionSign * (stem.shortestYUpSs() - currentY));
+            total += QuantParameters.STEM_LENGTH_DEMERIT_FACTOR * shrinkExtraWeight(directionSign * (currentY - stem.idealYUpSs()));
         }
 
         return total / stemCount;
@@ -765,8 +773,8 @@ final class BeamScoring {
             return 0.0;
         }
 
-        var yshift = leftY - ScorerLiterals.ROUND_HALF_UP_OFFSET;
-        var rounded = Math.floor(yshift + ScorerLiterals.ROUND_HALF_UP_OFFSET);
+        var yshift = leftY - QuantOffsets.INTER_SS;
+        var rounded = Math.round(yshift);
 
         if (Math.abs(rounded - yshift) < ScorerLiterals.HORIZONTAL_INTER_QUANT_TOLERANCE_SS) {
             return QuantParameters.HORIZONTAL_INTER_QUANT_PENALTY;
@@ -794,10 +802,10 @@ final class BeamScoring {
         var demerits = 0.0;
 
         for (var j = 1; j <= edgeBeamCount; j++) {
-            var gap1 = edgeY - dirSign * ((j - 1) * BeamMetrics.BEAM_TRANSLATION_SS
+            var gap1 = edgeY - directionSign * ((j - 1) * BeamMetrics.BEAM_TRANSLATION_SS
                 + BeamMetrics.BEAM_THICKNESS_SS / 2.0
                 - EngravingConstants.STAFF_LINE_THICKNESS_SS / ScorerLiterals.FORBIDDEN_QUANT_FUDGE_FACTOR);
-            var gap2 = edgeY - dirSign * (j * BeamMetrics.BEAM_TRANSLATION_SS
+            var gap2 = edgeY - directionSign * (j * BeamMetrics.BEAM_TRANSLATION_SS
                 - BeamMetrics.BEAM_THICKNESS_SS / 2.0
                 + EngravingConstants.STAFF_LINE_THICKNESS_SS / ScorerLiterals.FORBIDDEN_QUANT_FUDGE_FACTOR);
             var gapBottom = Math.min(gap1, gap2);
@@ -819,20 +827,20 @@ final class BeamScoring {
     }
 
     private double badSecondaryQuant(double edgeY, int edgeBeamCount, double dy) {
-        var fraction = myModf(edgeY);
-        var wrongWay = dirSign > 0 ? dy <= QuantParameters.BEAM_EPS : dy >= QuantParameters.BEAM_EPS;
-        var badQuant = dirSign > 0 ? QuantOffsets.SIT_SS : QuantOffsets.HANG_SS;
+        var fraction = fractionalPart(edgeY);
+        var wrongWay = directionSign > 0 ? dy <= QuantParameters.BEAM_EPS : dy >= QuantParameters.BEAM_EPS;
+        var badQuant = directionSign > 0 ? QuantOffsets.SIT_SS : QuantOffsets.HANG_SS;
         var demerits = 0.0;
 
         if (edgeBeamCount >= 2
-            && Math.abs(edgeY - dirSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
+            && Math.abs(edgeY - directionSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
             && wrongWay
             && Math.abs(fraction - badQuant) < QuantParameters.BEAM_EPS) {
             demerits += extraDemerit;
         }
 
         if (edgeBeamCount >= 3
-            && Math.abs(edgeY - 2.0 * dirSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
+            && Math.abs(edgeY - 2.0 * directionSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
             && wrongWay
             && Math.abs(fraction - QuantOffsets.STRADDLE_SS) < QuantParameters.BEAM_EPS) {
             demerits += extraDemerit;
@@ -845,6 +853,7 @@ final class BeamScoring {
      * @param stems     the beam group's stems in element order, at least two, with X strictly
      *                  increasing; a group that breaks this has no defined beam
      * @param direction the group's stem direction
+     * @return the beam, measured at its ends rather than at its stems
      */
     static SolvedBeam solve(List<StemInput> stems, Direction direction) {
         return new BeamScoring(stems, direction).solve();
@@ -854,7 +863,7 @@ final class BeamScoring {
         logInputs();
 
         var position = chooseBestConfiguration(computeUnquantedPosition()).position();
-        return new SolvedBeam(position.leftYUpSs(), position.dy() / xSpan);
+        return new SolvedBeam(leftEndXSs, position.leftYUpSs(), position.dy() / xSpan);
     }
 
     private void logInputs() {
@@ -865,21 +874,22 @@ final class BeamScoring {
         LOG.debug(
             "beam group: stems={} dir={} forcedFraction={} maxBeamCount={} xSpan={}",
             stemCount,
-            dirSign > 0 ? "up" : "down",
-            fmt(forcedFraction),
+            directionSign > 0 ? "up" : "down",
+            formatted(forcedFraction),
             maxBeamCount,
-            fmt(xSpan)
+            formatted(xSpan)
         );
 
         for (var i = 0; i < stemCount; i++) {
+            var stem = stems.get(i);
             LOG.debug(
                 "  stem[{}] x={} headPos={} headY={} ideal={} shortest={}",
                 i,
-                fmt(stemXs[i]),
-                stemHeadHalfPositions[i],
-                fmt(stemHeadYs[i]),
-                fmt(stemIdealYs[i]),
-                fmt(stemShortestYs[i])
+                formatted(stem.xSs()),
+                stem.headHalfPosYUp(),
+                formatted(stem.headYUpSs()),
+                formatted(stem.idealYUpSs()),
+                formatted(stem.shortestYUpSs())
             );
         }
     }
@@ -908,10 +918,10 @@ final class BeamScoring {
         LOG.debug(
             "  {}: left={} right={} dy={} demerits={} [{}]",
             label,
-            fmt(position.leftYUpSs()),
-            fmt(position.rightYUpSs()),
-            fmt(position.dy()),
-            fmt(demerits.total()),
+            formatted(position.leftYUpSs()),
+            formatted(position.rightYUpSs()),
+            formatted(position.dy()),
+            formatted(demerits.total()),
             demerits
         );
     }

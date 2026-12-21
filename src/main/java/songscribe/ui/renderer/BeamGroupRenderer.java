@@ -36,6 +36,7 @@ import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.StemGeometry;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.CLIP;
@@ -80,6 +81,7 @@ public final class BeamGroupRenderer {
             invariants.getMiddleLineYSs(),
             members,
             beamLayout != null ? beamLayout.direction() : beam.direction(),
+            beamLayout != null ? beamLayout.line() : null,
             beamLayout != null ? beamLayout.thickeningSs() : 0.0,
             highlightColor != null ? highlightColor : RenderingUtils.ELEMENT_COLOR);
 
@@ -145,9 +147,7 @@ public final class BeamGroupRenderer {
         NoteElement element
     ) {
         if (layout != null) {
-            // topYSs = smaller Y (higher screen) = stem tip for stem-up
-            // bottomYSs = larger Y (lower screen) = stem tip for stem-down
-            return direction.isUp() ? layout.topYSs() : layout.bottomYSs();
+            return layout.tipYSs(direction);
         }
 
         var elementYSs = element.getStaffPosition().toSs();
@@ -159,6 +159,7 @@ public final class BeamGroupRenderer {
     /**
      * @param members     the beam's {@link Beam#members}, which every {@link Beam.MemberRun}
      *                      here indexes
+     * @param line          the beam's line, null when the beam has no layout
      * @param thickeningSs  the beam's raster thickening, 0 when the beam has no layout
      */
     private record BeamDrawing(
@@ -167,9 +168,23 @@ public final class BeamGroupRenderer {
         double middleLineYSs,
         List<Beam.Member> members,
         Direction direction,
+        LayoutResult.@Nullable BeamLine line,
         double thickeningSs,
         Color color
     ) {
+
+        private double stemCenterXSs(NoteElement note) {
+            return StemGeometry.stemCenterXSs(note, layoutResult.getElementXSs(note), direction);
+        }
+
+        /** The outer edge of the outermost beam at {@code xSs}, from the middle line. */
+        private double outerEdgeYSs(NoteElement note, double xSs) {
+            if (line != null) {
+                return line.yAtSs(xSs);
+            }
+
+            return stemTipYSsOffset(layoutResult.getStemLayout(note), direction, note);
+        }
 
         void drawRun(Beam.MemberRun run, BeamLevel level) {
             if (run.isSingle()) {
@@ -220,22 +235,12 @@ public final class BeamGroupRenderer {
             var innerBeamOffsetSs =
                 BeamMetrics.beamTranslationSs(thickeningSs) * translationsFromTip * (isUpper ? 1 : -1);
 
-            var firstStemLayout = layoutResult.getStemLayout(beginNote);
-            var firstNoteXSs = layoutResult.getElementXSs(beginNote);
-            var firstStemCenterXSs = firstNoteXSs
-                + RenderingUtils.stemCenterXOffsetSs(beginNote.stemmedNotehead(), direction);
-            var firstXSs = firstStemCenterXSs - StemMetrics.halfWidthSs();
-            var firstTipYSs = stemTipYSsOffset(firstStemLayout, direction, beginNote);
-            var firstOuterYSs = middleLineYSs + firstTipYSs + innerBeamOffsetSs;
+            var firstXSs = stemCenterXSs(beginNote) - StemMetrics.halfWidthSs();
+            var firstOuterYSs = middleLineYSs + outerEdgeYSs(beginNote, firstXSs) + innerBeamOffsetSs;
             var firstInnerYSs = firstOuterYSs + beamDepthSs;
 
-            var lastStemLayout = layoutResult.getStemLayout(endNote);
-            var lastNoteXSs = layoutResult.getElementXSs(endNote);
-            var lastStemCenterXSs = lastNoteXSs
-                + RenderingUtils.stemCenterXOffsetSs(endNote.stemmedNotehead(), direction);
-            var lastXSs = lastStemCenterXSs + StemMetrics.halfWidthSs();
-            var lastTipYSs = stemTipYSsOffset(lastStemLayout, direction, endNote);
-            var lastOuterYSs = middleLineYSs + lastTipYSs + innerBeamOffsetSs;
+            var lastXSs = stemCenterXSs(endNote) + StemMetrics.halfWidthSs();
+            var lastOuterYSs = middleLineYSs + outerEdgeYSs(endNote, lastXSs) + innerBeamOffsetSs;
             var lastInnerYSs = lastOuterYSs + beamDepthSs;
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward

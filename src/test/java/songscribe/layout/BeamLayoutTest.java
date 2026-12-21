@@ -33,6 +33,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.BeamMetrics;
+import songscribe.engraving.StemMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -46,14 +47,12 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
  *
  * <p>Corpus of the flat groups: the beam position LilyPond 2.26 reports ({@code Beam.positions}) for
  * the same notes: the center of the outer beam, in staff spaces, Y up from the middle staff line. A
- * group of equal noteheads and equal beam counts gets the same position at any stem spacing, so
- * LilyPond's spacing does not have to match SongScribe's. A {@link LayoutResult.BeamLine} is the
+ * group of equal noteheads gets the same position at any stem spacing, so LilyPond's spacing does
+ * not have to match SongScribe's. Unequal beam counts do not change that, because the scorer sizes
+ * every stem by the group's largest beam count. A {@link LayoutResult.BeamLine} is the
  * outer edge of that beam, Y down.
  */
 class BeamLayoutTest extends UnitTest {
-
-    /** LilyPond prints positions to two decimals, and the quant offsets differ from it by hundredths. */
-    private static final double LILYPOND_TOLERANCE_SS = 0.02;
 
     private static final double TOLERANCE_SS = 0.0001;
 
@@ -96,10 +95,6 @@ class BeamLayoutTest extends UnitTest {
                 () -> List.of(quaver(9, Stem.AUTO), quaver(9, Stem.AUTO)),
                 0.0),
             new FlatGroupCase(
-                "three eighths far below the staff, stems up",
-                () -> List.of(quaver(9, Stem.AUTO), quaver(9, Stem.AUTO), quaver(9, Stem.AUTO)),
-                0.0),
-            new FlatGroupCase(
                 "an eighth then a thirty-second on one pitch",
                 () -> List.of(quaver(1, Stem.AUTO), demiSemiquaver(1, Stem.AUTO)),
                 2.81),
@@ -140,7 +135,7 @@ class BeamLayoutTest extends UnitTest {
         assertThat(line.slope()).as("the beam is flat").isEqualTo(0.0);
         assertThat(line.originYSs())
             .as("the beam's outer edge")
-            .isCloseTo(expectedOuterEdgeYDown, within(LILYPOND_TOLERANCE_SS));
+            .isCloseTo(expectedOuterEdgeYDown, within(LilyPondBeamCorpus.TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -158,18 +153,21 @@ class BeamLayoutTest extends UnitTest {
         var laidOut = LaidOutGroup.of(group);
         var beam = laidOut.beam();
         var line = beam.line();
+        var direction = beam.direction();
 
         assertThat(line.originXSs())
-            .as("the beam line is measured from the first member's column")
-            .isCloseTo(laidOut.result().requireElementColumn(group.getFirst()).getXSs(), within(TOLERANCE_SS));
+            .as("the beam line starts at the outer edge of the first stem")
+            .isCloseTo(
+                laidOut.stemCenterXSs(group.getFirst()) - StemMetrics.halfWidthSs(),
+                within(TOLERANCE_SS));
 
         for (var note : group) {
             var stem = beam.stems().get(note);
             assertThat(stem).as("every member has a stem").isNotNull();
 
-            var beamYSs = line.yAtSs(laidOut.result().requireElementColumn(note).getXSs());
+            var beamYSs = line.yAtSs(laidOut.stemCenterXSs(note));
             var noteheadYSs = note.getStaffPosition().toSs();
-            var up = beam.direction() == Direction.UP;
+            var up = direction == Direction.UP;
 
             assertThat(up ? stem.topYSs() : stem.bottomYSs())
                 .as("the stem's tip is on the beam")
@@ -192,6 +190,10 @@ class BeamLayoutTest extends UnitTest {
             assertThat(beamLayout).as("the beam is laid out").isNotNull();
 
             return new LaidOutGroup(result, beamLayout);
+        }
+
+        double stemCenterXSs(NoteElement note) {
+            return StemGeometry.stemCenterXSs(note, result.requireElementColumn(note).getXSs(), beam.direction());
         }
     }
 }

@@ -26,18 +26,14 @@ import java.awt.Graphics2D;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.LedgerLine;
-import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.NoteGeometry;
-import songscribe.layout.StemGeometry;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
-import songscribe.smufl.StemmedNotehead;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
@@ -199,16 +195,5 @@ public final class RenderingUtils {
      */
     public static double noteStaffPositionToCoordinateSs(int staffPosition, double middleLineYSs) {
         return NoteGeometry.noteStaffPositionToCoordinateSs(staffPosition, middleLineYSs);
-    }
-
-    static double stemCenterXOffsetSs(StemmedNotehead notehead, Direction direction) {
-        var anchorXSs = StemGeometry.stemSideAnchor(notehead, direction).xSs();
-        var upper = direction.isUp();
-
-        // upper: SE anchor is the stem's right edge; center = anchorXSs - half stem width
-        // lower: NW anchor is the stem's left edge; center = anchorXSs + half stem width
-        return upper
-            ? anchorXSs - StemMetrics.halfWidthSs()
-            : anchorXSs + StemMetrics.halfWidthSs();
     }
 }

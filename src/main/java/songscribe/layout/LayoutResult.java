@@ -183,7 +183,8 @@ public final class LayoutResult {
     }
 
     /**
-     * @return null if not computed
+     * @return null for an element with no stem, and for a note that is not an element of the line,
+     *     such as the insertion preview; every stemmed note of the line has one
      */
     public @Nullable StemLayout getStemLayout(StaffElement element) {
         return allStemLayouts.get(element);
@@ -435,22 +436,28 @@ public final class LayoutResult {
     }
 
     /**
-     * @param lengtheningSs Extra stem extension beyond the natural minimum length (≥ 0): for a beamed
-     *                   note, the amount needed to reach the beam; for an unbeamed note, the amount
-     *                   needed to extend the tip to the staff center (Y=0)
-     * @param forcedShorteningSs Amount (≥ 0, ss) this stem falls short of the natural minimum length;
-     *                   0 for every natural, auto-direction, and grace stem. Bracket-independent —
-     *                   not a tuplet trim.
+     * A stem's two ends, Y down in staff spaces from the middle line. The end at the notehead lies
+     * at the notehead's center. For a member of a beamed group, the tip lies on the beam's outer
+     * edge at the member's column. For any other stem, the tip lies the standard stem length from
+     * the notehead's center, extended until it reaches the middle line when the stem points toward
+     * it, and shortened when the stem is forced against its natural direction; a grace stem keeps
+     * the grace length. The renderer draws the stem to these ends, pulling only a beamed stem's tip
+     * back inside its beam.
+     *
      * @param frenchShorteningLevels Number of beam levels (not staff spaces) the <em>drawn</em> stem
      *                   stops short of the outer beam under French beaming; 0 for unbeamed notes. See
-     *                   {@link BeamMath#frenchBeamShortening}. The logical tip is unaffected.
+     *                   {@link BeamMath#frenchBeamShortening}. The stored tip is unaffected.
      */
-    public record StemLayout(
-        double topYSs,
-        double bottomYSs,
-        double lengtheningSs,
-        double forcedShorteningSs,
-        int frenchShorteningLevels) {}
+    public record StemLayout(double topYSs, double bottomYSs, int frenchShorteningLevels) {
+
+        /**
+         * @param direction the stem's own direction
+         * @return the end away from the notehead
+         */
+        public double tipYSs(Direction direction) {
+            return direction.isUp() ? topYSs : bottomYSs;
+        }
+    }
 
     /**
      * @param direction  The direction every stem of the group points ({@link Beam#direction()})
@@ -465,9 +472,10 @@ public final class LayoutResult {
 
     /**
      * The outer edge of a beam group's outermost beam: a straight line in layout space, Y-down
-     * positive, measured from the first member's column.
+     * positive. Each member's stem ends on it at the stem's center.
      *
-     * @param slope the line's Y-down rise per unit of X (dimensionless)
+     * @param originXSs the beam's left end, the outer edge of its first stem
+     * @param slope     the line's Y-down rise per unit of X (dimensionless)
      */
     public record BeamLine(double originXSs, double originYSs, double slope) {
 

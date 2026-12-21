@@ -193,9 +193,18 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
         var layoutResult = invariants.getLayoutResult();
         var stemLayout = layoutResult.getStemLayout(note);
-        var lengtheningSs = (stemLayout != null) ? stemLayout.lengtheningSs() : 0.0;
-        var forcedShorteningSs = (stemLayout != null) ? stemLayout.forcedShorteningSs() : 0.0;
-        var frenchShorteningLevels = (stemLayout != null) ? stemLayout.frenchShorteningLevels() : 0;
+        double stemTipY;
+        int frenchShorteningLevels;
+
+        // The insertion preview is the one stemmed note with no stem layout: it is not an element
+        // of the line, so it is drawn at the standard length.
+        if (stemLayout == null) {
+            stemTipY = upper ? -geom.lengthSs() : geom.lengthSs();
+            frenchShorteningLevels = 0;
+        } else {
+            stemTipY = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
+            frenchShorteningLevels = stemLayout.frenchShorteningLevels();
+        }
 
         var beamThickeningSs = 0.0;
         var beamed = beaming == Beaming.BEAMED;
@@ -213,17 +222,8 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             }
         }
 
-        // Stem length is measured from notehead center (y=0), not from the anchor.
-        // The anchor only determines where the stem visually attaches to the notehead.
-        // For a beamed note the quanted beam geometry is authoritative — LilyPond's
-        // quanting legitimately produces stems shorter than the forced-stem floor, and
-        // lengthening them here would push the stem past the beam edge. For an unbeamed
-        // note the forced-shortening formula already caps at the floor; the guard below
-        // is defensive.
-        var naturalStemLength = geom.lengthSs() + lengtheningSs - forcedShorteningSs;
-        var stemLength = beamed
-            ? naturalStemLength
-            : Math.max(StemGeometry.FORCED_STEM_FLOOR_SS, naturalStemLength);
+        // The tip is measured from the notehead's center (y=0); the anchor only sets where the
+        // drawn stem attaches to the notehead.
         var anchorY = geom.anchorYSs();
 
         // For beamed notes, shorten the rendered stem by half the (thickened) beam
@@ -243,19 +243,16 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
                 + frenchShorteningLevels * BeamMetrics.beamTranslationSs(beamThickeningSs);
         }
 
-        double stemTipY;
         double drawTop;
         double drawBottom;
         var arcDiameter = stemWidthSs * STEM_ARC_RATIO;
 
         if (upper) {
-            stemTipY = -stemLength;
-            drawTop = -(stemLength - beamInsetSs);
+            drawTop = stemTipY + beamInsetSs;
             drawBottom = anchorY;
         } else {
-            stemTipY = stemLength;
             drawTop = anchorY;
-            drawBottom = stemLength - beamInsetSs;
+            drawBottom = stemTipY - beamInsetSs;
         }
 
         g2.fill(new RoundRectangle2D.Double(

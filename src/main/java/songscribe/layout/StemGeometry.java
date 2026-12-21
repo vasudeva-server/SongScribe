@@ -21,9 +21,6 @@ public final class StemGeometry {
     /** LilyPond's {@code 2·stem-shorten[0]}, halved to ss. */
     private static final double MAX_FORCED_SHORTEN_SS = 1.0;
 
-    /** A forced stem never falls below this; for defensive flooring at the renderer. */
-    public static final double FORCED_STEM_FLOOR_SS = StemMetrics.STEM_LENGTH_SS - MAX_FORCED_SHORTEN_SS;
-
     private static final Anchor GRACE_STEM_UP_SE = new Anchor(
         SMuFLMetadata.stemAnchors(StemmedNotehead.BLACK).stemUpSE().xSs()
             * ElementType.GRACE_NOTE_SCALE,
@@ -39,12 +36,12 @@ public final class StemGeometry {
     }
 
     /**
-     * A stem is forced when the direction it answers opposes its
-     * {@link NoteElement#naturalDirection()}, whoever turned it. An unbeamed auto stem is never
-     * shortened, and neither is a grace stem.
+     * A stem is forced when it {@linkplain NoteElement#stemOpposesNaturalDirection() opposes its
+     * natural direction}, whoever turned it. An unbeamed auto stem is never shortened, and neither
+     * is a grace stem.
      */
     public static double forcedShorteningSs(NoteElement note) {
-        if (note.getType().isGraceNote() || note.direction() == note.naturalDirection()) {
+        if (!note.stemOpposesNaturalDirection()) {
             return 0.0;
         }
 
@@ -52,14 +49,33 @@ public final class StemGeometry {
         return Math.min(MAX_FORCED_SHORTEN_SS, shortenSs);
     }
 
-    /**
-     * The length shared by the drawn stem ({@link #computeBaseStem}) and the column's baked
-     * vertical extent ({@link ElementColumnBuilder#calculateStemTopSs}).
-     */
+    /** The length of a stem before a beam or the middle line lengthens it or a forced direction shortens it. */
     public static double stemLengthSs(ElementType noteType) {
         return noteType.isGraceNote()
             ? StemMetrics.GRACE_NOTE_STEM_LENGTH_SS
             : StemMetrics.STEM_LENGTH_SS;
+    }
+
+    /**
+     * The length of an unbeamed stem, measured from the notehead's center: the
+     * {@linkplain #stemLengthSs standard length}, plus the lengthening that brings a stem
+     * pointing toward the middle line to the middle line (none for a grace note), minus the
+     * {@linkplain #forcedShorteningSs forced shortening}.
+     *
+     * @param note must satisfy {@link ElementType#isNoteWithStem()}
+     */
+    public static double unbeamedStemLengthSs(NoteElement note, Direction direction) {
+        var noteType = note.getType();
+        var standardLenSs = stemLengthSs(noteType);
+        var lengtheningSs = 0.0;
+
+        if (!noteType.isGraceNote()) {
+            var noteYSs = note.getStaffPosition().toSs();
+            var distanceTowardCenterSs = direction.isUp() ? noteYSs : -noteYSs;
+            lengtheningSs = Math.max(0.0, distanceTowardCenterSs - standardLenSs);
+        }
+
+        return standardLenSs + lengtheningSs - forcedShorteningSs(note);
     }
 
     /**
@@ -69,18 +85,20 @@ public final class StemGeometry {
         var noteType = note.getType();
         var isGrace = noteType.isGraceNote();
         var anchor = isGrace ? GRACE_STEM_UP_SE : stemSideAnchor(note.stemmedNotehead(), direction);
-        var anchorXSs = anchor.xSs();
 
-        // Stem left edge: the anchor marks the stem's RIGHT edge for up-stems (back off a full
-        // stem width) and its LEFT edge for down-stems (use the anchor directly). Both leave the
-        // stem's outer edge flush with the notehead's outer edge, overlapping inward by its width.
-        var stemLeftXSs = direction.isUp() ? anchorXSs - StemMetrics.thicknessSs() : anchorXSs;
-
-        return new BaseStem(stemLeftXSs, anchor.ySs(), stemLengthSs(noteType));
+        return new BaseStem(stemLeftXSs(anchor, direction), anchor.ySs(), stemLengthSs(noteType));
     }
 
-    /** For a non-grace note; shared with {@link songscribe.ui.renderer.RenderingUtils#stemCenterXOffsetSs}. */
-    public static Anchor stemSideAnchor(StemmedNotehead notehead, Direction direction) {
+    private static double stemLeftXSs(Anchor anchor, Direction direction) {
+        var anchorXSs = anchor.xSs();
+
+        // The anchor marks the stem's RIGHT edge for up-stems (back off a full stem width) and its
+        // LEFT edge for down-stems (use the anchor directly). Both leave the stem's outer edge
+        // flush with the notehead's outer edge, overlapping inward by its width.
+        return direction.isUp() ? anchorXSs - StemMetrics.thicknessSs() : anchorXSs;
+    }
+
+    private static Anchor stemSideAnchor(StemmedNotehead notehead, Direction direction) {
         var anchors = SMuFLMetadata.stemAnchors(notehead);
 
         return direction.isUp() ? anchors.stemUpSE() : anchors.stemDownNW();
@@ -94,7 +112,8 @@ public final class StemGeometry {
     /**
      * The single source of truth for where the flag sits, so spacing reservation,
      * augmentation-dot clearance and column geometry never drift apart. In the note's local
-     * coordinate space.
+     * coordinate space. The box's tip side lies at the tip of the unbeamed stem
+     * ({@link #unbeamedStemLengthSs}), where the renderer attaches the flag.
      *
      * @return {@code null} when the note is beamed, stemless, or its type has no flag glyph
      */
@@ -112,9 +131,9 @@ public final class StemGeometry {
             return null;
         }
 
-        var stemGeom = computeBaseStem(note, direction);
-        var stemLeftXSs = stemGeom.stemLeftXSs();
-        var stemTipYSs = stemGeom.stemTipYSs(direction);
+        var stemLeftXSs = computeBaseStem(note, direction).stemLeftXSs();
+        var stemLenSs = unbeamedStemLengthSs(note, direction);
+        var stemTipYSs = direction.isUp() ? -stemLenSs : stemLenSs;
         var flagBBox = SMuFLMetadata.bboxSs(flagGlyph);
 
         if (noteType.isGraceNote()) {
@@ -136,13 +155,17 @@ public final class StemGeometry {
     }
 
     /**
+     * @param note    a non-grace note
+     * @param noteXSs the X of the note's origin
+     */
+    public static double stemCenterXSs(NoteElement note, double noteXSs, Direction direction) {
+        var stemLeftXSs = stemLeftXSs(stemSideAnchor(note.stemmedNotehead(), direction), direction);
+        return noteXSs + stemLeftXSs + StemMetrics.halfWidthSs();
+    }
+
+    /**
      * @param stemLeftXSs relative to notehead origin
      * @param lengthSs    without beam lengthening
      */
-    public record BaseStem(double stemLeftXSs, double anchorYSs, double lengthSs) {
-
-        public double stemTipYSs(Direction direction) {
-            return direction.isUp() ? anchorYSs - lengthSs : anchorYSs + lengthSs;
-        }
-    }
+    public record BaseStem(double stemLeftXSs, double anchorYSs, double lengthSs) {}
 }

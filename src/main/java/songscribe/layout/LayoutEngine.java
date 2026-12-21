@@ -334,24 +334,18 @@ public class LayoutEngine {
             var memberCount = members.size();
             var stemDirection = beam.direction();
 
-            // Collect the group's stems in BeamScoring's scoring space (Y-up positive,
-            // y=0 at the middle staff line). Only members are stems here, so a grace note's
-            // pitch never tilts the beam, skews the concaveness test, or dilutes the
-            // forced fraction.
+            // Only members are stems here, so a grace note's pitch never tilts the beam, skews
+            // the concaveness test, or dilutes the forced fraction.
             var stemInputs = new ArrayList<BeamScoring.StemInput>(memberCount);
 
             for (var i = 0; i < memberCount; i++) {
                 var element = members.get(i).note();
-
-                // LilyPond Beam::forced_stem_count: a stem is forced when it points away from
-                // its head's natural direction, whether the notator or the group turned it,
-                // and a middle-line head is never "forced".
-                var forced = element.getStaffPosition().value() != 0
-                    && element.direction() != element.naturalDirection();
+                var staffPosition = element.getStaffPosition();
+                var forced = element.stemCountsAsForcedInBeam();
 
                 stemInputs.add(new BeamScoring.StemInput(
-                    columnsByElement.require(element).getXSs(),
-                    -element.getStaffPosition().value(),
+                    StemGeometry.stemCenterXSs(element, columnsByElement.require(element).getXSs(), stemDirection),
+                    staffPosition,
                     element.getType().beamCount(),
                     forced));
 
@@ -360,7 +354,7 @@ public class LayoutEngine {
                         "  scoring input [{}] {} sp={} dir={} beams={} forced={}",
                         i,
                         element.getType(),
-                        element.getStaffPosition(),
+                        staffPosition,
                         element.direction(),
                         element.getType().beamCount(),
                         forced);
@@ -375,10 +369,9 @@ public class LayoutEngine {
             }
 
             var solvedBeam = BeamScoring.solve(stemInputs, stemDirection);
-            var firstColumnXSs = stemInputs.getFirst().xSs();
 
             // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
-            // the beam's outer edge at the first stem; slope is Y-down per X.
+            // the beam's outer edge at its left end; slope is Y-down per X.
             var startYSs = -solvedBeam.leftYUpSs() - stemDirection.sign() * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
             var slope = -solvedBeam.slopeYUp();
 
@@ -389,7 +382,7 @@ public class LayoutEngine {
             var factor = Math.clamp(
                 1.0 / Math.cos(angle), MIN_BEAM_THICKENING_FACTOR, MAX_BEAM_THICKENING_FACTOR);
             var thickeningSs = BEAM_DEPTH_SS * (factor - 1.0);
-            var beamLine = new LayoutResult.BeamLine(firstColumnXSs, startYSs, slope);
+            var beamLine = new LayoutResult.BeamLine(solvedBeam.leftEndXSs(), startYSs, slope);
 
             var stemLayouts = new HashMap<StaffElement, LayoutResult.StemLayout>();
 
@@ -404,12 +397,6 @@ public class LayoutEngine {
                 var beamYSs = geometry.beamYSs();
                 var stemLenSs = geometry.stemLenSs();
 
-                // The quanted beam position is authoritative: express the resulting
-                // stem length as a delta from the standard stem length so
-                // StaffElementRenderer.renderStem reproduces exactly this tip.
-                var lengtheningSs = Math.max(0.0, stemLenSs - MIN_STEM_SS);
-                var forcedShorteningSs = Math.max(0.0, MIN_STEM_SS - stemLenSs);
-
                 var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
                 var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
 
@@ -420,7 +407,7 @@ public class LayoutEngine {
                 if (LogUtils.isTracingBeams(LOG)) {
                     LOG.debug(
                         "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
-                            + "(natural={}) lengthening={} forcedShort={} french={}",
+                            + "(natural={}) french={}",
                         i,
                         element.getType(),
                         element.getStaffPosition(),
@@ -429,15 +416,10 @@ public class LayoutEngine {
                         String.format(STEM_LOG_FORMAT, beamYSs),
                         String.format(STEM_LOG_FORMAT, stemLenSs),
                         String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
-                        String.format(STEM_LOG_FORMAT, lengtheningSs),
-                        String.format(STEM_LOG_FORMAT, forcedShorteningSs),
                         frenchShorteningLevels);
                 }
 
-                stemLayouts.put(
-                    element,
-                    new LayoutResult.StemLayout(
-                        topYSs, bottomYSs, lengtheningSs, forcedShorteningSs, frenchShorteningLevels));
+                stemLayouts.put(element, new LayoutResult.StemLayout(topYSs, bottomYSs, frenchShorteningLevels));
             }
 
             var beamLayout = new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
@@ -448,9 +430,9 @@ public class LayoutEngine {
     private BeamElementGeometry computeBeamElementGeometry(
         NoteElement element, ColumnsByElement columnsByElement,
         Direction stemDirection, LayoutResult.BeamLine beamLine) {
-        var column = columnsByElement.require(element);
         var elementYSs = element.getStaffPosition().toSs();
-        var beamYSs = beamLine.yAtSs(column.getXSs());
+        var noteXSs = columnsByElement.require(element).getXSs();
+        var beamYSs = beamLine.yAtSs(StemGeometry.stemCenterXSs(element, noteXSs, stemDirection));
         var stemLenSs = stemDirection.isUp() ? (elementYSs - beamYSs) : (beamYSs - elementYSs);
         return new BeamElementGeometry(elementYSs, beamYSs, stemLenSs);
     }
@@ -465,30 +447,13 @@ public class LayoutEngine {
             }
 
             var direction = element.direction();
-            var isGraceNote = element.getType().isGraceNote();
             var elementYSs = element.getStaffPosition().toSs();
-            var stemLenSs = isGraceNote
-                ? StemMetrics.GRACE_NOTE_STEM_LENGTH_SS
-                : MIN_STEM_SS;
-
-            // The stem tip reaches the staff center (Y=0) when the stem points toward it. A stem
-            // pointing away from center (only via a manual override) is never extended.
-            var distanceTowardCenterSs = direction.isUp() ? elementYSs : -elementYSs;
-            var lengtheningSs = isGraceNote
-                ? 0.0
-                : Math.max(0.0, distanceTowardCenterSs - MIN_STEM_SS);
-
-            // Shorten a stem forced into its unnatural direction (Ross & Gourlay). Disjoint from
-            // lengthening — a stem is lengthened, natural, or shortened, never two at once.
-            var forcedShorteningSs = StemGeometry.forcedShorteningSs(element);
-            var effectiveLenSs = stemLenSs + lengtheningSs - forcedShorteningSs;
+            var effectiveLenSs = StemGeometry.unbeamedStemLengthSs(element, direction);
 
             var topYSs = direction.isUp() ? elementYSs - effectiveLenSs : elementYSs;
             var bottomYSs = direction.isUp() ? elementYSs : elementYSs + effectiveLenSs;
 
-            builder.putStemLayout(
-                element,
-                new LayoutResult.StemLayout(topYSs, bottomYSs, lengtheningSs, forcedShorteningSs, 0));
+            builder.putStemLayout(element, new LayoutResult.StemLayout(topYSs, bottomYSs, 0));
         }
     }
 

@@ -27,6 +27,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
+import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
@@ -113,8 +114,8 @@ public class ElementColumnBuilder {
             calculateLeftExtentSs(element),
             calculateRightExtentSs(element, beaming),
             calculateRightExtentExcludingAugmentationSs(element, beaming),
-            calculateStemTopSs(element),
-            calculateStemBottomSs(element));
+            calculateStemTopSs(element, beaming),
+            calculateStemBottomSs(element, beaming));
 
         var lyric = element.getLyricForScript(script);
         var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
@@ -251,43 +252,50 @@ public class ElementColumnBuilder {
     }
 
     /**
-     * The direction and the length are the <em>drawn</em> ones
-     * ({@link StemGeometry#effectiveDirection}, {@link StemGeometry#stemLengthSs}), so
-     * {@code getAbsoluteTopYSs()} stays on the real tip.
+     * For a note whose {@linkplain StemGeometry#effectiveDirection drawn} stem points up: when
+     * {@code beaming} is {@link Beaming#UNBEAMED}, the drawn tip of the stem
+     * ({@link StemGeometry#unbeamedStemLengthSs}); when it is {@link Beaming#BEAMED}, the tip of a
+     * stem at the {@linkplain StemGeometry#stemLengthSs standard length}, because spacing reads the
+     * column before the beam pass sets the stem. A beamed stem's drawn ends are its
+     * {@link LayoutResult.StemLayout}'s, not the column's. For any other element, the top of its
+     * head.
      */
-    double calculateStemTopSs(StaffElement element) {
+    double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
-        if (!(element instanceof NoteElement note) || !elementType.isNoteWithStem()) {
-            return elementType.getNoteheadTopOffsetSs();
-        }
+        if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
+            var direction = StemGeometry.effectiveDirection(note);
 
-        var direction = StemGeometry.effectiveDirection(note);
-
-        if (direction.isUp()) {
-            return -(StemGeometry.stemLengthSs(elementType) - StemGeometry.forcedShorteningSs(note));
+            if (direction.isUp()) {
+                return -columnStemLengthSs(note, direction, beaming);
+            }
         }
 
         return elementType.getNoteheadTopOffsetSs();
     }
 
     /**
-     * Direction and length are the drawn ones — see {@link #calculateStemTopSs}.
+     * The mirror of {@link #calculateStemTopSs} for a stem that points down: its tip by the same
+     * rule per {@code beaming}, or else the bottom of the element's head.
      */
-    double calculateStemBottomSs(StaffElement element) {
+    double calculateStemBottomSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
-        if (!(element instanceof NoteElement note) || !elementType.isNoteWithStem()) {
-            return elementType.getNoteheadBottomOffsetSs();
-        }
+        if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
+            var direction = StemGeometry.effectiveDirection(note);
 
-        var direction = StemGeometry.effectiveDirection(note);
-
-        if (direction.isDown()) {
-            return StemGeometry.stemLengthSs(elementType) - StemGeometry.forcedShorteningSs(note);
+            if (direction.isDown()) {
+                return columnStemLengthSs(note, direction, beaming);
+            }
         }
 
         return elementType.getNoteheadBottomOffsetSs();
+    }
+
+    private static double columnStemLengthSs(NoteElement note, Direction direction, Beaming beaming) {
+        return beaming == Beaming.BEAMED
+            ? StemGeometry.stemLengthSs(note.getType())
+            : StemGeometry.unbeamedStemLengthSs(note, direction);
     }
 
     private double measureSyllableWidthSs(String syllable) {

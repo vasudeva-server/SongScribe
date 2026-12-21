@@ -115,10 +115,29 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * The direction a forced stem is measured against when layout asks whether it points the
-     * unnatural way.
+     * The stem opposes the direction its head alone would give it: up for a head below the middle
+     * line, down for a head on or above it. A middle-line head that points up opposes it. A grace
+     * stem never opposes it. LilyPond shortens such a stem ({@code lily/stem.cc}, "Stems in
+     * unnatural (forced) direction should be shortened").
      */
-    public Direction naturalDirection() {
+    public boolean stemOpposesNaturalDirection() {
+        return direction() != naturalDirection();
+    }
+
+    /**
+     * The stem counts as forced in a beam group: its head is off the middle line and the stem
+     * opposes its natural direction, as {@link #stemOpposesNaturalDirection()} defines it. A
+     * middle-line head never counts. LilyPond's {@code Beam::forced_stem_count}
+     * ({@code lily/beam.cc}) applies this rule.
+     */
+    public boolean stemCountsAsForcedInBeam() {
+        return staffPosition.value() != 0 && stemOpposesNaturalDirection();
+    }
+
+    /**
+     * Up for a head below the middle line and for a grace note, down for any other head.
+     */
+    private Direction naturalDirection() {
         return (staffPosition.value() > 0) || getType().isGraceNote() ? Direction.UP : Direction.DOWN;
     }
 
