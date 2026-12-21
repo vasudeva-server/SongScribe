@@ -335,8 +335,7 @@ public class LayoutEngine {
             var stemDirection = beam.direction();
 
             // Collect the group's stems in BeamScoring's scoring space (Y-up positive,
-            // y=0 at the middle staff line, X measured from the first stem).  Members
-            // without a column are skipped, mirroring computeBeamElementGeometry. Only
+            // y=0 at the middle staff line, X measured from the first stem). Only
             // members are stems here, so a grace note's pitch never tilts the beam, skews
             // the concaveness test, or dilutes forcedFraction.
             var stemInputs = new ArrayList<BeamScoring.StemInput>(memberCount);
@@ -383,33 +382,23 @@ public class LayoutEngine {
                     memberCount, stemInputs.size(), forcedStemCount);
             }
 
+            var dirSign = stemDirection.isUp() ? 1 : -1;
+            var forcedFraction = (double) forcedStemCount / memberCount;
+
+            if (LogUtils.isTracingBeams(LOG)) {
+                LOG.debug(
+                    "--- beam elements {}..{} ---",
+                    beam.requireAnchorElementIndex(),
+                    beam.requireEndElementIndex());
+            }
+
+            var beamPosition = BeamScoring.solve(stemInputs, dirSign, forcedFraction);
+            var xSpanSs = stemInputs.getLast().xSs();
+
             // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
             // the beam's outer edge at the first stem; slope is Y-down per X.
-            var slope = 0.0;
-            var startYSs = 0.0;
-
-            if (!stemInputs.isEmpty()) {
-                var dirSign = stemDirection.isUp() ? 1 : -1;
-                var forcedFraction = (double) forcedStemCount / memberCount;
-
-                if (LogUtils.isTracingBeams(LOG)) {
-                    LOG.debug(
-                        "--- beam elements {}..{} ---",
-                        beam.requireAnchorElementIndex(),
-                        beam.requireEndElementIndex());
-                }
-
-                var beamPosition = BeamScoring.solve(stemInputs, dirSign, forcedFraction);
-                var leftYUpSs = beamPosition.leftYUpSs();
-                var rightYUpSs = beamPosition.rightYUpSs();
-                var xSpanSs = stemInputs.getLast().xSs();
-
-                startYSs = -leftYUpSs - dirSign * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
-
-                if (xSpanSs != 0.0) {
-                    slope = -(rightYUpSs - leftYUpSs) / xSpanSs;
-                }
-            }
+            var startYSs = -beamPosition.leftYUpSs() - dirSign * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
+            var slope = xSpanSs == 0.0 ? 0.0 : -beamPosition.dy() / xSpanSs;
 
             // Beam thickening: angled beams appear thinner due to raster aliasing.
             // Compensate by increasing BEAM_DEPTH proportionally to 1/cos(angle),
@@ -422,53 +411,51 @@ public class LayoutEngine {
 
             var stemLayouts = new HashMap<StaffElement, LayoutResult.StemLayout>();
 
-            if (!stemInputs.isEmpty()) {
-                // Only members run to the beam: a grace note's stem stops at its own length, so
-                // it is left to calculateUnbeamedStems rather than measured here.
-                for (var i = 0; i < memberCount; i++) {
-                    var member = members.get(i);
-                    var element = member.note();
-                    var geometry = computeBeamElementGeometry(element, columnsByElement, stemDirection, beamLine);
+            // Only members run to the beam: a grace note's stem stops at its own length, so
+            // it is left to calculateUnbeamedStems rather than measured here.
+            for (var i = 0; i < memberCount; i++) {
+                var member = members.get(i);
+                var element = member.note();
+                var geometry = computeBeamElementGeometry(element, columnsByElement, stemDirection, beamLine);
 
-                    var elementYSs = geometry.elementYSs();
-                    var beamYSs = geometry.beamYSs();
-                    var stemLenSs = geometry.stemLenSs();
+                var elementYSs = geometry.elementYSs();
+                var beamYSs = geometry.beamYSs();
+                var stemLenSs = geometry.stemLenSs();
 
-                    // The quanted beam position is authoritative: express the resulting
-                    // stem length as a delta from the standard stem length so
-                    // StaffElementRenderer.renderStem reproduces exactly this tip.
-                    var lengtheningSs = Math.max(0.0, stemLenSs - MIN_STEM_SS);
-                    var forcedShorteningSs = Math.max(0.0, MIN_STEM_SS - stemLenSs);
+                // The quanted beam position is authoritative: express the resulting
+                // stem length as a delta from the standard stem length so
+                // StaffElementRenderer.renderStem reproduces exactly this tip.
+                var lengtheningSs = Math.max(0.0, stemLenSs - MIN_STEM_SS);
+                var forcedShorteningSs = Math.max(0.0, MIN_STEM_SS - stemLenSs);
 
-                    var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
-                    var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
+                var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
+                var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
 
-                    // How far back French beaming pulls the drawn stem. Resolved here rather
-                    // than in StaffElementRenderer so the per-paint path stays a field read.
-                    var frenchShorteningLevels = member.frenchShortening();
+                // How far back French beaming pulls the drawn stem. Resolved here rather
+                // than in StaffElementRenderer so the per-paint path stays a field read.
+                var frenchShorteningLevels = member.frenchShortening();
 
-                    if (LogUtils.isTracingBeams(LOG)) {
-                        LOG.debug(
-                            "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
-                                + "(natural={}) lengthening={} forcedShort={} french={}",
-                            i,
-                            element.getType(),
-                            element.getStaffPosition(),
-                            element.direction(),
-                            String.format(STEM_LOG_FORMAT, elementYSs),
-                            String.format(STEM_LOG_FORMAT, beamYSs),
-                            String.format(STEM_LOG_FORMAT, stemLenSs),
-                            String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
-                            String.format(STEM_LOG_FORMAT, lengtheningSs),
-                            String.format(STEM_LOG_FORMAT, forcedShorteningSs),
-                            frenchShorteningLevels);
-                    }
-
-                    stemLayouts.put(
-                        element,
-                        new LayoutResult.StemLayout(
-                            topYSs, bottomYSs, lengtheningSs, forcedShorteningSs, frenchShorteningLevels));
+                if (LogUtils.isTracingBeams(LOG)) {
+                    LOG.debug(
+                        "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
+                            + "(natural={}) lengthening={} forcedShort={} french={}",
+                        i,
+                        element.getType(),
+                        element.getStaffPosition(),
+                        element.direction(),
+                        String.format(STEM_LOG_FORMAT, elementYSs),
+                        String.format(STEM_LOG_FORMAT, beamYSs),
+                        String.format(STEM_LOG_FORMAT, stemLenSs),
+                        String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
+                        String.format(STEM_LOG_FORMAT, lengtheningSs),
+                        String.format(STEM_LOG_FORMAT, forcedShorteningSs),
+                        frenchShorteningLevels);
                 }
+
+                stemLayouts.put(
+                    element,
+                    new LayoutResult.StemLayout(
+                        topYSs, bottomYSs, lengtheningSs, forcedShorteningSs, frenchShorteningLevels));
             }
 
             var beamLayout = new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
