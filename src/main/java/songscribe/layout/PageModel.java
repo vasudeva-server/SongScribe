@@ -19,6 +19,8 @@
 */
 package songscribe.layout;
 
+import java.util.Arrays;
+
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LineWidth;
@@ -39,8 +41,9 @@ public final class PageModel {
 
     private static final double MIN_HORIZONTAL_MARGIN_INCHES = 0.25;
 
-    /** Derived from A4 width minus minimum horizontal margins. */
-    private static final double MAX_LINE_WIDTH_INCHES = 7.77;
+    private static final double MAX_LINE_WIDTH_INCHES =
+        Arrays.stream(Size.values()).mapToDouble(Size::widthInches).min().orElseThrow()
+            - 2 * MIN_HORIZONTAL_MARGIN_INCHES;
 
     public enum Size implements PrefsValue {
         LETTER(8.5, 11.0, "letter"),
@@ -102,10 +105,9 @@ public final class PageModel {
     }
 
     /**
-     * @return whether a line of this width fits every page size, whatever the page size
-     *     preference is. The widest line that fits counts as fitting.
+     * @return whether a line of this width fits. The widest line that fits counts as fitting.
      */
-    public static boolean fits(Ss lineWidth) {
+    public static boolean fitsEveryPageSize(Ss lineWidth) {
         return DocumentScale.ssToInches(lineWidth.value()) <= MAX_LINE_WIDTH_INCHES;
     }
 

@@ -29,6 +29,9 @@ import songscribe.util.FileUtils;
 
 /**
  * A format that SongScribe opens a song from, known by the extension of its file.
+ *
+ * <p>The constants are in the order the Open dialog lists the formats, the format SongScribe saves
+ * first. Reordering them reorders the dialog.
  */
 public enum SongFormat {
     MUSICXML(FileExtensions.MUSICXML, FileExtensions.XML),

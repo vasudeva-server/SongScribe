@@ -26,30 +26,24 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.semver4j.Semver;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
-import songscribe.Version;
-import songscribe.io.musicxml.SoftwareLines;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.musicxml.SoftwareLines.withSoftware;
-import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
+import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
 
 /**
  * Opening a file that SongScribe refuses: the alert the user sees, and the song that stays open
- * afterward.
+ * afterward. That one alert explains the refusal and the open song stays unmodified, and that a
+ * line wider than every page is refused, come from the contract of
+ * {@link songscribe.ui.component.ScoreView#openFile}; the title and the message of each alert come
+ * from {@code plans/design-pass-register.md}.
  */
 class OpenRefusedFileTest extends E2ETest {
 
@@ -67,62 +61,23 @@ class OpenRefusedFileTest extends E2ETest {
     }
 
     @Test
-    void testARefusedFileShowsTheFileErrorAlertAndTheOpenSongStays(@TempDir Path directory)
-        throws IOException, URISyntaxException {
+    void testAMusicXmlFileRefusedForItsContentShowsTheInvalidFormatAlertAndTheOpenSongStays(
+        @TempDir Path directory) throws IOException, URISyntaxException {
         score.newSong(directory.resolve("open.musicxml").toFile());
 
         var refusedFile = writeCutInHalf(SongFixture.THREE_NOTES, directory.resolve("refused.musicxml"));
 
-        assertThat(openRefusedKeepingTheOpenSong(refusedFile)).as("the alert names the file")
-            .contains(refusedFile.getName());
+        assertThat(openRefusedKeepingTheOpenSong(refusedFile)).as("the alert says the file is not valid MusicXML")
+            .isEqualTo(Strings.get(Strings.ALERT_MUSICXML_INVALID, refusedFile.getName()));
     }
 
     @Test
-    void testAFileOfANewerSongScribeMajorVersionShowsTheNewerVersionAlertAndTheOpenSongStays(
-        @TempDir Path directory) throws IOException, URISyntaxException {
-        score.newSong(directory.resolve("open.musicxml").toFile());
-
-        var newerFile = writeFromNextMajorVersion(SongFixture.THREE_NOTES, directory.resolve("newer.musicxml"));
-
-        assertThat(openRefusedKeepingTheOpenSong(newerFile)).as("the alert says the file is from a newer version")
-            .contains(Strings.get(Strings.ERROR_FILE_OPEN_NEWER_VERSION));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {".musicxml", ".mssw"})
-    void testAFileThatDoesNotExistShowsTheFileNotFoundAlertAndTheOpenSongStays(
-        String extension, @TempDir Path directory) {
-        score.newSong(directory.resolve("open.musicxml").toFile());
-
-        var missingFile = directory.resolve("missing" + extension).toFile();
-
-        assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
-            .isEqualTo(Strings.get(Strings.ERROR_FILE_NOT_FOUND, missingFile.getName()));
-    }
-
-    private record SoftwareCase(String description, UnaryOperator<String> rewrite) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<SoftwareCase> foreignSoftwareCases() {
-        return Stream.of(
-            new SoftwareCase("a blank software line", document -> withSoftware(document, "")),
-            new SoftwareCase("no software line", SoftwareLines::withoutSoftware)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("foreignSoftwareCases")
-    void testAFileWithNoNamedSoftwareShowsTheForeignSoftwareAlertAndTheOpenSongStays(
-        SoftwareCase testCase, @TempDir Path directory) throws IOException, URISyntaxException {
+    void testAFileWithNoNamedSoftwareShowsTheForeignSoftwareAlertAndTheOpenSongStays(@TempDir Path directory)
+        throws IOException, URISyntaxException {
         score.newSong(directory.resolve("open.musicxml").toFile());
 
         var foreignFile = directory.resolve("foreign.musicxml");
-        Files.writeString(foreignFile, testCase.rewrite().apply(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
+        Files.writeString(foreignFile, withoutSoftware(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
 
         assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
             .isEqualTo(Strings.get(Strings.ALERT_MUSICXML_FOREIGN, Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER)));
@@ -173,15 +128,6 @@ class OpenRefusedFileTest extends E2ETest {
         var bytes = Files.readAllBytes(fixtureFile(fixture));
 
         Files.write(target, Arrays.copyOf(bytes, bytes.length / 2));
-
-        return target.toFile();
-    }
-
-    private static File writeFromNextMajorVersion(SongFixture fixture, Path target)
-        throws IOException, URISyntaxException {
-        var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
-
-        Files.writeString(target, writtenBySongScribe(Files.readString(fixtureFile(fixture)), nextMajor));
 
         return target.toFile();
     }

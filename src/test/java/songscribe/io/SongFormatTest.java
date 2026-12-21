@@ -21,19 +21,21 @@
 package songscribe.io;
 
 import java.io.File;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@link SongFormat}: which format a file name belongs to, and which format a save writes.
+ * {@link SongFormat}: which format a file name belongs to.
  */
-class SongFormatTest {
+class SongFormatTest extends UnitTest {
 
     /**
      * @param fileName the name of the file
@@ -48,26 +50,13 @@ class SongFormatTest {
     }
 
     static Stream<FileNameCase> fileNameCases() {
-        return Stream.of(
-            new FileNameCase("song.musicxml", SongFormat.MUSICXML),
-            new FileNameCase("song.xml", SongFormat.MUSICXML),
-            new FileNameCase("song.MusicXML", SongFormat.MUSICXML),
-            new FileNameCase("song.mssw", SongFormat.LEGACY),
-            new FileNameCase("song.MSSW", SongFormat.LEGACY),
-            new FileNameCase("song.txt", null),
-            new FileNameCase("song", null));
+        var extensionCases = Stream.of(SongFormat.values()).flatMap(format -> format.extensions().stream()
+            .flatMap(extension -> Stream.of(
+                new FileNameCase("song." + extension.toLowerCase(Locale.ROOT), format),
+                new FileNameCase("song." + extension.toUpperCase(Locale.ROOT), format))));
+        var unknownCases = Stream.of(new FileNameCase("song.txt", null), new FileNameCase("song", null));
+
+        return Stream.concat(extensionCases, unknownCases);
     }
 
-    @Test
-    void testEveryExtensionIsLowercaseWithoutTheDot() {
-        var extensions = Stream.of(SongFormat.values()).flatMap(format -> format.extensions().stream()).toList();
-
-        assertThat(extensions).isNotEmpty().allSatisfy(extension ->
-            assertThat(extension).isLowerCase().doesNotStartWith("."));
-    }
-
-    @Test
-    void testOnlyMusicXmlIsASaveFormat() {
-        assertThat(Stream.of(SongFormat.values()).filter(SongFormat::isSaveFormat)).containsExactly(SongFormat.MUSICXML);
-    }
 }

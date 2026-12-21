@@ -35,7 +35,7 @@ import songscribe.dom.StrandedKeyChangeException;
 public sealed interface SongLoadResult permits
     SongLoadResult.Success,
     SongLoadResult.FileNotFound,
-    SongLoadResult.IoError,
+    SongLoadResult.UnreadableFile,
     SongLoadResult.DamagedLegacyDocument,
     SongLoadResult.NewerVersion,
     SongLoadResult.WrongSoftware,
@@ -45,40 +45,36 @@ public sealed interface SongLoadResult permits
     SongLoadResult.UnsupportedVersion {
 
     /**
-     * The song, open for editing.
+     * The song the file holds, as read.
      *
      * @param format the format the file was read as
      */
     record Success(SongLoad.LoadedSong loaded, SongFormat format) implements SongLoadResult {}
 
     /**
-     * The file does not exist. A file that exists but cannot be read is {@link IoError}.
-     *
-     * @param cause for the log
+     * The file does not exist. A file that exists but cannot be read is {@link UnreadableFile}.
      */
     record FileNotFound(NoSuchFileException cause) implements SongLoadResult {}
 
     /**
      * The file exists but cannot be read, for example for want of permission.
-     *
-     * @param cause for the log
      */
-    record IoError(IOException cause) implements SongLoadResult {}
+    record UnreadableFile(IOException cause) implements SongLoadResult {}
 
     /**
-     * The result for a {@code .mssw} document that cannot be read; a MusicXML document gives
-     * {@link InvalidMusicXmlDocument} instead.
+     * The {@code .mssw} document cannot be read: it is not well formed, has no {@code <song>} or
+     * {@code <composition>} element, has no readable {@code version} attribute on that element,
+     * has a {@code version} older than the first {@code .mssw} version, holds a value damaged beyond reading, has a speed out of range, or has a syllable on the
+     * host of a paired grace note that conflicts with the lyric of the grace note. A MusicXML
+     * document gives {@link InvalidMusicXmlDocument} instead.
      *
-     * @param cause what was refused, or the defect in this program that stopped the read; for the
-     *     log
+     * @param cause what was refused, or the defect in this program that stopped the read
      */
     record DamagedLegacyDocument(Throwable cause) implements SongLoadResult {}
 
     /**
      * The document, of either format, was written by a newer version of SongScribe than this
-     * program reads.
-     *
-     * @param cause for the log
+     * program reads; for MusicXML, one of a newer major version.
      */
     record NewerVersion(SAXException cause) implements SongLoadResult {}
 
@@ -92,17 +88,16 @@ public sealed interface SongLoadResult permits
 
     /**
      * The result for a file whose extension SongScribe does not open.
-     *
-     * @param extension the extension of the file, for the log
      */
     record UnsupportedExtension(String extension) implements SongLoadResult {}
 
     /**
-     * The result for a {@code .musicxml}/{@code .xml} document that SongScribe refuses for its
-     * content.
+     * The {@code .musicxml}/{@code .xml} document is refused for its content: it is not well
+     * formed, has the wrong root element or MusicXML version, holds a value damaged beyond
+     * reading, or states something a SongScribe song cannot hold or that SongScribe never writes.
      *
      * @param cause what was refused, and where in the document, or the defect in this program
-     *     that stopped the read; for the log
+     *     that stopped the read
      */
     record InvalidMusicXmlDocument(Throwable cause) implements SongLoadResult {}
 
@@ -118,7 +113,7 @@ public sealed interface SongLoadResult permits
      * The file names SongScribe as its writer but carries a version this program does not read: not
      * a version number, or older than the first version that wrote MusicXML.
      *
-     * @param version the version as the file states it, for the log
+     * @param version the version as the file states it
      */
     record UnsupportedVersion(String version) implements SongLoadResult {}
 }

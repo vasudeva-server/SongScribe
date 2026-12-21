@@ -310,20 +310,24 @@ public final class ScoreView
         return lineComponent;
     }
 
+    /**
+     * @return whether the file became the open document
+     * @effects on {@code false}, one alert has told the user why the file was not opened, and the
+     *     document that was open is the open document still, unmodified
+     * @effects a song whose line fits no page size is refused
+     * @effects a song read from a format that a save does not write becomes a document with no
+     *     file, so a save asks for a new one; a song read from the save format becomes a document
+     *     whose file is the one it was read from
+     */
     public boolean openFile(File file) {
         return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidth())) {
             case SongLoadResult.Success(var loaded, var format) -> {
                 var song = loaded.song();
                 var lineWidth = song.getLineWidthSs();
 
-                if (!PageModel.fits(lineWidth)) {
-                    OptionDialogs.showErrorMessage(
-                        null,
-                        Strings.ALERT_TITLE_FILE_ERROR,
-                        new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE)
-                    );
+                if (!PageModel.fitsEveryPageSize(lineWidth)) {
                     LOG.error("Refused to open {}: line width {} does not fit the page", file.getName(), lineWidth);
-                    yield false;
+                    yield refuse(new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
                 }
 
                 setDocument(new SongDocument(song, loaded.report(), format.isSaveFormat() ? file : null));
@@ -332,79 +336,59 @@ public final class ScoreView
                 yield true;
             }
             case SongLoadResult.NewerVersion e -> {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, new LocalizedMessage(Strings.ERROR_FILE_OPEN_NEWER_VERSION)
-                );
                 LOG.error("Could not open '{}': document version is newer than the application supports", file.getName(), e.cause());
-                yield false;
+                yield refuse(new LocalizedMessage(Strings.ERROR_FILE_OPEN_NEWER_VERSION));
             }
             case SongLoadResult.DamagedLegacyDocument e -> {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_OPEN_DAMAGED, file.getName())
-                );
-                LOG.error("Could not open damaged file '{}'", file.getName(), e.cause());
-                yield false;
+                var fileName = file.getName();
+                LOG.error("Could not open damaged file '{}'", fileName, e.cause());
+                yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_OPEN_DAMAGED, fileName));
             }
             case SongLoadResult.FileNotFound e -> {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, file.getName())
-                );
-                LOG.error("Could not open file '{}': it does not exist", file.getName(), e.cause());
-                yield false;
+                var fileName = file.getName();
+                LOG.error("Could not open file '{}': it does not exist", fileName, e.cause());
+                yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, fileName));
             }
-            case SongLoadResult.IoError e -> {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_OPEN_NO_PERMISSION, file.getName())
-                );
-                LOG.error("Could not open file '{}': permission error", file.getName(), e.cause());
-                yield false;
+            case SongLoadResult.UnreadableFile e -> {
+                var fileName = file.getName();
+                LOG.error("Could not open file '{}': it cannot be read", fileName, e.cause());
+                yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_OPEN_NO_PERMISSION, fileName));
             }
             case SongLoadResult.WrongSoftware e -> {
                 var software = e.software();
                 var name = software != null
                     ? software
                     : Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER);
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_MUSICXML_FOREIGN, name)
-                );
                 LOG.error("Refused to open '{}': not created by SongScribe (software: {})", file.getName(), software);
-                yield false;
+                yield refuse(LocalizedMessage.of(Strings.ALERT_MUSICXML_FOREIGN, name));
             }
             case SongLoadResult.InvalidMusicXmlDocument e -> {
                 var fileName = file.getName();
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_MUSICXML_INVALID, fileName)
-                );
                 LOG.error("Refused to open '{}': invalid MusicXML", fileName, e.cause());
-                yield false;
+                yield refuse(LocalizedMessage.of(Strings.ALERT_MUSICXML_INVALID, fileName));
             }
             case SongLoadResult.StrandedKeyChange e -> {
                 var fileName = file.getName();
-                OptionDialogs.showErrorMessage(
-                    null,
-                    Strings.ALERT_TITLE_FILE_ERROR,
-                    LocalizedMessage.of(Strings.ALERT_KEY_CHANGE_STRANDED, fileName, e.cause().lineNumber())
-                );
-                LOG.error("Refused to open '{}': {}", fileName, e.cause().getMessage());
-                yield false;
+                var cause = e.cause();
+                LOG.error("Refused to open '{}': {}", fileName, cause.getMessage());
+                yield refuse(LocalizedMessage.of(Strings.ALERT_KEY_CHANGE_STRANDED, fileName, cause.lineNumber()));
             }
             case SongLoadResult.UnsupportedExtension e -> {
                 var fileName = file.getName();
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_FILE_TYPE_UNSUPPORTED, fileName)
-                );
                 LOG.error("Refused to open '{}': unsupported file type ({})", fileName, e.extension());
-                yield false;
+                yield refuse(LocalizedMessage.of(Strings.ALERT_FILE_TYPE_UNSUPPORTED, fileName));
             }
             case SongLoadResult.UnsupportedVersion e -> {
                 var fileName = file.getName();
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_LOAD_ERROR, LocalizedMessage.of(Strings.ALERT_MUSICXML_UNSUPPORTED_VERSION, fileName)
-                );
                 LOG.error("Refused to open '{}': unsupported SongScribe version '{}'", fileName, e.version());
-                yield false;
+                yield refuse(LocalizedMessage.of(Strings.ALERT_MUSICXML_UNSUPPORTED_VERSION, fileName));
             }
         };
+    }
+
+    private static boolean refuse(LocalizedMessage message) {
+        OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_FILE_ERROR, message);
+        return false;
     }
 
     @Override

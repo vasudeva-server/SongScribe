@@ -116,7 +116,7 @@ class SongFileWriterTest extends UnitTest {
     }
 
     @Test
-    void testAFailedSaveLeavesTheFileAsItWas(@TempDir Path folder) throws IOException {
+    void testASaveOverAReadOnlyFileFailsAndLeavesItAsItWas(@TempDir Path folder) throws IOException {
         var file = oldFile(folder);
         Files.setPosixFilePermissions(file, READ_ONLY_FILE);
 

@@ -428,15 +428,7 @@ public class MainFrame extends JFrame {
                     return;
                 }
 
-                if (mostRecentPath.toFile().exists()) {
-                    getInstance().openFile(mostRecentPath.toFile());
-                } else {
-                    OptionDialogs.showErrorMessage(
-                        getInstance(),
-                        Strings.ALERT_TITLE_OPEN_RECENT_DOCUMENT,
-                        LocalizedMessage.of(Strings.ERROR_RECENT_DOCUMENT_NOT_FOUND, mostRecentPath.getFileName())
-                    );
-                }
+                getInstance().openFile(mostRecentPath.toFile());
             }
         }
     }

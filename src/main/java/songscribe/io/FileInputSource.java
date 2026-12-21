@@ -36,7 +36,8 @@ import org.xml.sax.InputSource;
 public final class FileInputSource extends InputSource implements Closeable {
 
     /**
-     * @throws java.nio.file.NoSuchFileException when {@code file} does not exist
+     * A file that does not exist throws {@link java.nio.file.NoSuchFileException}, which callers
+     * tell apart from every other failure to read.
      */
     public FileInputSource(File file) throws IOException {
         super(Files.newInputStream(file.toPath()));

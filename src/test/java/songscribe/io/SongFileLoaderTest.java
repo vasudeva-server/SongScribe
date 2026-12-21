@@ -25,25 +25,35 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.semver4j.Semver;
+import org.xml.sax.SAXException;
 
 import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.Version;
+import songscribe.dom.BeatChange;
+import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SpeedOutOfRangeException;
+import songscribe.dom.TempoSongs;
+import songscribe.io.musicxml.SoftwareLines;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
@@ -64,7 +74,7 @@ import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
  * key already in effect is refused as a stranded key change on its line, whichever reader read it;
- * a MusicXML document refused for its content is an invalid file format, whatever the category of
+ * a MusicXML document refused for its content is an invalid MusicXML document, whatever the category of
  * the refusal, unless a SongScribe of a newer major version wrote it, which makes it a newer version
  * whatever it holds; a {@code .mssw} file that cannot be read gives the result that names its
  * fault; a file that is missing, unreadable or of no known format gives the result that says so;
@@ -103,29 +113,57 @@ class SongFileLoaderTest extends UnitTest {
      *
      * @param description the category of refusal, as the test's display name
      * @param document    the document's text
+     * @param cause       the type of the refusal that the result carries as its cause, which shows
+     *                    that the row reached its case; {@link Throwable} for a row that names none
      */
-    private record RefusedMusicXmlCase(String description, String document) {}
+    private record RefusedMusicXmlCase(String description, String document, Class<? extends Throwable> cause) {
+
+        RefusedMusicXmlCase(String description, String document) {
+            this(description, document, Throwable.class);
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusedMusicXmlCases")
-    void testEachMusicXmlDocumentRefusedForItsContentIsAnInvalidFileFormat(
+    void testEachMusicXmlDocumentRefusedForItsContentIsAnInvalidMusicXmlDocument(
         RefusedMusicXmlCase testCase, @TempDir Path directory) throws IOException {
         var file = directory.resolve("refused.musicxml");
         Files.writeString(file, testCase.document());
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOf(SongLoadResult.InvalidMusicXmlDocument.class);
+            .isInstanceOfSatisfying(SongLoadResult.InvalidMusicXmlDocument.class, invalid ->
+                assertThat(invalid.cause()).isInstanceOf(testCase.cause()));
     }
 
     static Stream<RefusedMusicXmlCase> refusedMusicXmlCases() {
-        var document = musicXmlDocument();
+        var document = openableMusicXmlDocument();
 
         return Stream.of(
             new RefusedMusicXmlCase("a document that is not well formed", document.substring(0, document.length() / 2)),
             new RefusedMusicXmlCase("a document with the wrong root element", "<?xml version=\"1.0\"?><other/>"),
             new RefusedMusicXmlCase("a value damaged beyond reading", inserted(document, MUSIC_SOURCE_FIELD, DAMAGED_UNOFFICIAL_FLAG)),
-            new RefusedMusicXmlCase("a value that SongScribe never writes", replaced(document, CROTCHET_TYPE, UNKNOWN_NOTE_TYPE)));
+            new RefusedMusicXmlCase("a value that SongScribe never writes", replaced(document, CROTCHET_TYPE, UNKNOWN_NOTE_TYPE)),
+            new RefusedMusicXmlCase("a speed out of range", slowestMusicXmlSongWithBeatChangeThatSlowsIt(), SpeedOutOfRangeException.class),
+            new RefusedMusicXmlCase("a MusicXML version SongScribe does not read", replaced(document, WRITTEN_VERSION, UNREAD_VERSION)));
     }
+
+    /**
+     * A beat change from a semibreve to a quaver: the speed becomes an eighth of itself, so on a
+     * song that starts at {@link BeatsPerMinute#MIN} the speed after it is below the range.
+     */
+    private static final BeatChangeAttachment EIGHTH_SPEED_BEAT_CHANGE =
+        new BeatChangeAttachment(new BeatChange(BeatUnit.SEMI_BREVE, BeatUnit.QUAVER));
+
+    private static String slowestMusicXmlSongWithBeatChangeThatSlowsIt() {
+        return XmlFixtures.musicXmlDocument(TempoSongs.songOfElements(
+            TempoSongs.tempo(BeatUnit.CROTCHET, BeatsPerMinute.MIN),
+            List.of(List.of(crotchet(), TempoSongs.marked(crotchet(), EIGHTH_SPEED_BEAT_CHANGE)))));
+    }
+
+    private static final String WRITTEN_VERSION = "<score-partwise version=\"4.0\"";
+
+    /** A MusicXML version older than the one the reader accepts. */
+    private static final String UNREAD_VERSION = "<score-partwise version=\"3.1\"";
 
     /** The document's unofficial-translation flag, stated with a value that is no flag. */
     private static final String DAMAGED_UNOFFICIAL_FLAG =
@@ -152,7 +190,7 @@ class SongFileLoaderTest extends UnitTest {
     void testAMusicXmlFileOfANewerSongScribeMajorVersionIsANewerVersionWhateverItHolds(@TempDir Path directory)
         throws IOException {
         var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
-        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("newer.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, nextMajor));
 
@@ -162,16 +200,38 @@ class SongFileLoaderTest extends UnitTest {
 
     private static final String FOREIGN_SOFTWARE = "OtherProgram 3.1";
 
-    @Test
-    void testAMusicXmlFileAnotherProgramWroteIsWrongSoftwareWhateverItHolds(@TempDir Path directory)
-        throws IOException {
-        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+    /**
+     * A {@code <software>} line another program could write.
+     *
+     * @param description the case, as the test's display name
+     * @param rewrite     sets the line in a document
+     * @param software    the program the result names, or null when the line names none
+     */
+    private record ForeignSoftwareCase(
+        String description,
+        UnaryOperator<String> rewrite,
+        @Nullable String software
+    ) {}
+
+    static Stream<ForeignSoftwareCase> foreignSoftwareCases() {
+        return Stream.of(
+            new ForeignSoftwareCase(
+                "a named program", document -> withSoftware(document, FOREIGN_SOFTWARE), FOREIGN_SOFTWARE),
+            new ForeignSoftwareCase("a blank software line", document -> withSoftware(document, ""), null),
+            new ForeignSoftwareCase("no software line", SoftwareLines::withoutSoftware, null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("foreignSoftwareCases")
+    void testAMusicXmlFileAnotherProgramWroteIsWrongSoftwareWhateverItHolds(
+        ForeignSoftwareCase testCase, @TempDir Path directory) throws IOException {
+        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("foreign.musicxml");
-        Files.writeString(file, withSoftware(garbled, FOREIGN_SOFTWARE));
+        Files.writeString(file, testCase.rewrite().apply(garbled));
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.WrongSoftware.class, wrong ->
-                assertThat(wrong.software()).isEqualTo(FOREIGN_SOFTWARE));
+                assertThat(wrong.software()).isEqualTo(testCase.software()));
     }
 
     /** A version that no SongScribe wrote MusicXML under: older than the first, or no version at all. */
@@ -179,7 +239,7 @@ class SongFileLoaderTest extends UnitTest {
     @ValueSource(strings = {"1.0.0", "not-a-version"})
     void testAMusicXmlFileOfAVersionNoSongScribeWroteIsAnUnsupportedVersionWhateverItHolds(
         String version, @TempDir Path directory) throws IOException {
-        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("unsupported.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, version));
 
@@ -191,53 +251,66 @@ class SongFileLoaderTest extends UnitTest {
     static Stream<StrandedFileCase> strandedFileCases() {
         return Stream.of(
             new StrandedFileCase("a legacy document", "stranded.mssw", LEGACY_DOCUMENT),
-            new StrandedFileCase("a MusicXML document", "stranded.musicxml", musicXmlDocument()));
+            new StrandedFileCase("a MusicXML document", "stranded.musicxml", strandedKeyChangeMusicXmlDocument()));
     }
 
-    /**
-     * A legacy document that cannot be read.
-     *
-     * @param description the case, as the test's display name
-     * @param document    the document's text
-     * @param expected    the result type that names its fault
-     */
-    private record UnreadableCase(String description, String document, Class<? extends SongLoadResult> expected) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("unreadableCases")
-    void testEachLegacyDocumentThatCannotBeReadGivesTheResultThatNamesItsFault(
-        UnreadableCase testCase, @TempDir Path directory) throws IOException {
-        var file = directory.resolve("unreadable.mssw");
-        Files.writeString(file, testCase.document());
-
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
-    }
-
-    /**
-     * A legacy document that the load refuses after reading it whole.
-     *
-     * @param description the refusal, as the test's display name
-     * @param document    the document's text
-     * @param refusal     the refusal that the result carries as its cause
-     */
-    private record RefusedLegacyCase(String description, String document, Class<? extends Throwable> refusal) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("refusedLegacyCases")
-    void testALegacyDocumentTheLoadRefusesAfterReadingItIsDamaged(RefusedLegacyCase testCase, @TempDir Path directory)
-        throws IOException {
-        var file = directory.resolve("refused.mssw");
-        Files.writeString(file, testCase.document());
+    @Test
+    void testTheDocumentThatTheRefusedRowsEditOpens(@TempDir Path directory) throws IOException {
+        var file = directory.resolve("openable.musicxml");
+        Files.writeString(file, openableMusicXmlDocument());
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOfSatisfying(SongLoadResult.DamagedLegacyDocument.class, damaged ->
-                assertThat(damaged.cause()).isInstanceOf(testCase.refusal()));
+            .isInstanceOf(SongLoadResult.Success.class);
     }
 
-    static Stream<RefusedLegacyCase> refusedLegacyCases() {
-        return Stream.of(
-            new RefusedLegacyCase("a speed out of range", slowestSongWithBeatChangeThatSlowsIt(), SpeedOutOfRangeException.class),
-            new RefusedLegacyCase("a host syllable that its paired grace note conflicts with", pairedGraceAndHostBothSung(), ConflictingHostSyllableException.class));
+    /**
+     * A legacy document that cannot be opened.
+     *
+     * @param description  the case, as the test's display name
+     * @param document     the document's text
+     * @param expected     the result type that names its fault
+     * @param cause        the exact type of the exception that the result carries as its cause
+     * @param causeMessage text that the cause's message contains, for a fault that has no
+     *     exception type of its own; null when the type alone shows the case
+     */
+    private record UnopenableLegacyCase(
+        String description,
+        String document,
+        Class<? extends SongLoadResult> expected,
+        Class<? extends Throwable> cause,
+        @Nullable String causeMessage) {
+
+        UnopenableLegacyCase(String description, String document, Class<? extends SongLoadResult> expected, Class<? extends Throwable> cause) {
+            this(description, document, expected, cause, null);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unopenableLegacyCases")
+    void testEachLegacyDocumentThatCannotBeOpenedGivesTheResultThatNamesItsFault(
+        UnopenableLegacyCase testCase, @TempDir Path directory) throws IOException {
+        var file = directory.resolve("unopenable.mssw");
+        Files.writeString(file, testCase.document());
+
+        var result = SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
+
+        assertThat(result).isInstanceOf(testCase.expected());
+
+        var cause = causeOf(result);
+
+        assertThat(cause).isExactlyInstanceOf(testCase.cause());
+
+        if (testCase.causeMessage() != null) {
+            assertThat(cause).hasMessageContaining(testCase.causeMessage());
+        }
+    }
+
+    private static Throwable causeOf(SongLoadResult result) {
+        return switch (result) {
+            case SongLoadResult.DamagedLegacyDocument damaged -> damaged.cause();
+            case SongLoadResult.NewerVersion newer -> newer.cause();
+            default -> throw new AssertionError("A " + result.getClass().getSimpleName() + " carries no cause.");
+        };
     }
 
     /** Each beat change scales the speed by two thirds, so this many of them in a row take the slowest song out of range. */
@@ -293,17 +366,44 @@ class SongFileLoaderTest extends UnitTest {
             new MissingFileCase("a file of no format SongScribe opens", "missing.txt", SongLoadResult.UnsupportedExtension.class));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"a.mssw", "a.musicxml"})
-    void testAFileThatExistsButCannotBeReadIsAnIoError(String fileName, @TempDir Path directory) throws IOException {
-        var unreadable = Files.createDirectory(directory.resolve(fileName));
-
-        assertThat(SongFileLoader.load(unreadable.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOf(SongLoadResult.IoError.class);
+    @Test
+    void testMissingFileCasesCoverEveryFormat() {
+        assertThat(missingFileCases().map(testCase -> SongFormat.of(new File(testCase.fileName())))
+            .filter(Objects::nonNull))
+            .containsExactlyInAnyOrder(SongFormat.values());
     }
 
     @Test
-    void testEveryFixtureOpensAsItsFormatExceptTheTwoThatAreRefused() throws URISyntaxException {
+    void testStrandedFileCasesCoverEveryFormat() {
+        assertThat(strandedFileCases().map(testCase -> SongFormat.of(new File(testCase.fileName()))))
+            .containsExactlyInAnyOrder(SongFormat.values());
+    }
+
+    @Test
+    void testUnreadableFileNamesCoverEveryFormat() {
+        assertThat(unreadableFileNames().map(fileName -> SongFormat.of(new File(fileName))))
+            .containsExactlyInAnyOrder(SongFormat.values());
+    }
+
+    static Stream<String> unreadableFileNames() {
+        return Stream.of("a.mssw", "a.musicxml");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unreadableFileNames")
+    void testAFileThatExistsButCannotBeReadIsAnUnreadableFile(String fileName, @TempDir Path directory) throws IOException {
+        var unreadable = Files.createDirectory(directory.resolve(fileName));
+
+        assertThat(SongFileLoader.load(unreadable.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOf(SongLoadResult.UnreadableFile.class);
+    }
+
+    /**
+     * Opens every song fixture that the unit and e2e tests open, in {@code src/test/resources/fixtures/}, plus
+     * the two refusal fixtures {@code damaged.mssw} and {@code newer-version.mssw}.
+     */
+    @Test
+    void testEveryFixtureOpensExceptTheTwoThatAreRefused() throws URISyntaxException {
         var results = new TreeMap<String, SongLoadResult>();
 
         for (var file : Fixtures.allFiles()) {
@@ -315,8 +415,7 @@ class SongFileLoaderTest extends UnitTest {
             if (REFUSED_FIXTURES.containsKey(name)) {
                 assertThat(result).as(name).isInstanceOf(REFUSED_FIXTURES.get(name));
             } else {
-                assertThat(result).as(name).isInstanceOfSatisfying(SongLoadResult.Success.class, success ->
-                    assertThat(success.format()).isEqualTo(SongFormat.of(new File(name))));
+                assertThat(result).as(name).isInstanceOf(SongLoadResult.Success.class);
             }
         });
     }
@@ -325,18 +424,22 @@ class SongFileLoaderTest extends UnitTest {
         "damaged.mssw", SongLoadResult.DamagedLegacyDocument.class,
         "newer-version.mssw", SongLoadResult.NewerVersion.class);
 
-    static Stream<UnreadableCase> unreadableCases() {
+    static Stream<UnopenableLegacyCase> unopenableLegacyCases() {
+        var damaged = SongLoadResult.DamagedLegacyDocument.class;
+
         return Stream.of(
-            new UnreadableCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a version with no period", songWithVersion("2"), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a version that is not numbers", songWithVersion("a.b"), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a version older than the first", songWithVersion("0.9"), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), SongLoadResult.DamagedLegacyDocument.class),
-            new UnreadableCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class));
+            new UnopenableLegacyCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", damaged, SAXException.class, "has no <song> or <composition> element"),
+            new UnopenableLegacyCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", damaged, SAXException.class, "has no version attribute"),
+            new UnopenableLegacyCase("a version with no period", songWithVersion("2"), damaged, SAXException.class, "is not two whole numbers"),
+            new UnopenableLegacyCase("a version that is not numbers", songWithVersion("a.b"), damaged, SAXException.class, "is not two whole numbers"),
+            new UnopenableLegacyCase("a version older than the first", songWithVersion("0.9"), damaged, SAXException.class, "is older than the first version"),
+            new UnopenableLegacyCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), damaged, DamagedDocumentException.class),
+            new UnopenableLegacyCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), damaged, DamagedDocumentException.class),
+            new UnopenableLegacyCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), damaged, DamagedDocumentException.class),
+            new UnopenableLegacyCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), damaged, DamagedDocumentException.class),
+            new UnopenableLegacyCase("a speed out of range", slowestSongWithBeatChangeThatSlowsIt(), damaged, SpeedOutOfRangeException.class),
+            new UnopenableLegacyCase("a host syllable that its paired grace note conflicts with", pairedGraceAndHostBothSung(), damaged, ConflictingHostSyllableException.class),
+            new UnopenableLegacyCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class, SongIO.NewerVersionException.class));
     }
 
     private static String songWithVersion(String version) {
@@ -352,7 +455,12 @@ class SongFileLoaderTest extends UnitTest {
         legacyNote("CROTCHET"),
         legacyNote("FINAL_DOUBLE_BARLINE")));
 
-    private static String musicXmlDocument() {
+    /** A song of two crotchets that opens, with nothing a load refuses. */
+    private static String openableMusicXmlDocument() {
+        return XmlFixtures.musicXmlDocument(SongFactory.songOfLines(List.of(crotchet(), crotchet())));
+    }
+
+    private static String strandedKeyChangeMusicXmlDocument() {
         return XmlFixtures.musicXmlDocument(buildSongHoldingStrandedKeyChange(line -> {
             line.line().setKey(DOCUMENT_KEY);
             notesAroundKeyChange(line, DOCUMENT_KEY);

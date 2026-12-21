@@ -50,39 +50,24 @@ public final class SongFileLoader {
     /**
      * @param lineWidth the line width of a {@code .mssw} song, whose document states none; ignored
      *     for a MusicXML document
-     * @return a result for every file: nothing the file holds makes this throw. By the file's
-     *     extension, matched case-insensitively:
+     * @return a result for every file: nothing the file holds makes this throw. The format is
+     *     chosen by the file's extension, matched case-insensitively; any other extension, or
+     *     none, gives {@link SongLoadResult.UnsupportedExtension} before the file is looked for.
+     *     Either format can give {@link SongLoadResult.Success},
+     *     {@link SongLoadResult.FileNotFound}, {@link SongLoadResult.UnreadableFile},
+     *     {@link SongLoadResult.NewerVersion} and {@link SongLoadResult.StrandedKeyChange}.
+     *     Beyond those:
      *     <ul>
-     *     <li>{@code .mssw}: {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion}
-     *         for a document whose version is newer than this program reads;
-     *         {@link SongLoadResult.StrandedKeyChange}; {@link SongLoadResult.DamagedLegacyDocument} for a
-     *         document that is not well formed, has no {@code <song>} or {@code <composition>}
-     *         element, has no readable {@code version} attribute on that element, holds a value
-     *         damaged beyond reading, has a speed out of range, or has a syllable on the host of a
-     *         paired grace note that conflicts with the lyric of the grace note;
-     *         {@link SongLoadResult.FileNotFound} when the file does not exist;
-     *         {@link SongLoadResult.IoError} when it cannot be read for another reason.
-     *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
-     *         {@link SongLoadResult.InvalidMusicXmlDocument} for every document SongScribe refuses for
-     *         its content: one that is not well formed, has the wrong root element or MusicXML
-     *         version, holds a value damaged beyond reading, or states something a SongScribe
-     *         song cannot hold or that SongScribe never writes;
-     *         {@link SongLoadResult.WrongSoftware} for a document another program wrote,
-     *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
-     *         this program does not read, and {@link SongLoadResult.NewerVersion} for one written
-     *         by a SongScribe of a newer major version; {@link SongLoadResult.StrandedKeyChange};
-     *         {@link SongLoadResult.FileNotFound} when the file does not exist;
-     *         {@link SongLoadResult.IoError} when it cannot be read for another reason. Who wrote the document
-     *         is judged before its content: once the document up to the end of
-     *         {@code <identification>} is well formed and its root element and MusicXML version
-     *         pass, {@code WrongSoftware}, {@code UnsupportedVersion} and {@code NewerVersion} are
-     *         given whatever the rest of the document holds.
-     *     <li>any other extension, or none: {@link SongLoadResult.UnsupportedExtension}, naming
-     *         the extension.
+     *     <li>{@code .mssw}: {@link SongLoadResult.DamagedLegacyDocument}.
+     *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.InvalidMusicXmlDocument},
+     *         {@link SongLoadResult.WrongSoftware} and {@link SongLoadResult.UnsupportedVersion}.
+     *         Who wrote the document is judged before its content: once the document up to the
+     *         end of {@code <identification>} is well formed and its root element and MusicXML
+     *         version pass, {@code WrongSoftware}, {@code UnsupportedVersion} and
+     *         {@code NewerVersion} are given whatever the rest of the document holds.
      *     </ul>
-     *     A reader that fails on a defect in this program, not in the file, gives the result of
-     *     a damaged document of its format: {@link SongLoadResult.DamagedLegacyDocument} for {@code .mssw},
-     *     {@link SongLoadResult.InvalidMusicXmlDocument} for MusicXML.
+     *     A reader that fails on a defect in this program, not in the file, gives the damaged
+     *     result of its format: {@code DamagedLegacyDocument} or {@code InvalidMusicXmlDocument}.
      */
     public static SongLoadResult load(File file, LineWidth lineWidth) {
         var format = SongFormat.of(file);
@@ -119,7 +104,7 @@ public final class SongFileLoader {
         } catch (NoSuchFileException e) {
             return new SongLoadResult.FileNotFound(e);
         } catch (IOException e) {
-            return new SongLoadResult.IoError(e);
+            return new SongLoadResult.UnreadableFile(e);
         } catch (RuntimeException | LinkageError e) {
             // A RuntimeException out of a reader or its load is a bug — for MusicXML most
             // plausibly a null read off the generated ProxyMusic graph, which NullAway cannot

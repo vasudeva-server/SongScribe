@@ -20,14 +20,9 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
-import songscribe.Strings;
 import songscribe.lifecycle.Disposable;
-import songscribe.prefs.RecentDocumentsManager;
-import songscribe.ui.LocalizedMessage;
-import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 
 public class OpenRecentAction extends UIAction implements Disposable {
@@ -42,16 +37,6 @@ public class OpenRecentAction extends UIAction implements Disposable {
 
     @Override
     protected void performAction(ActionEvent e) {
-        if (!Files.exists(path)) {
-            OptionDialogs.showErrorMessage(
-                getMainFrame(),
-                Strings.ALERT_TITLE_FILE_ERROR,
-                LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, path.getFileName())
-            );
-            RecentDocumentsManager.remove(path);
-            return;
-        }
-
         getMainFrame().openFile(path.toFile());
     }
 

@@ -48,6 +48,10 @@ public final class SongFileWriter {
      * @effects when this throws, {@code file} holds what it held before, or does not exist if it did
      *          not; the one exception is a folder that refuses a new file, where a write that fails
      *          after it starts can leave {@code file} cut off
+     * @effects whether this returns or throws, the folder of {@code file} holds no file that this
+     *          created other than {@code file}; the one exception is a temporary file that could not
+     *          be deleted after a failure, whose failure to delete is attached to the thrown
+     *          exception as a suppressed exception
      */
     public static void write(Song song, File file) throws IOException {
         var content = musicXml(song);

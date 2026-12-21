@@ -30,7 +30,8 @@ import songscribe.Fixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Which file an opened song saves to.
+ * Which file an opened song saves to, by the clause on the save format in the contract of
+ * {@link songscribe.ui.component.ScoreView#openFile}.
  */
 class OpenFileTest extends E2ETest {
 

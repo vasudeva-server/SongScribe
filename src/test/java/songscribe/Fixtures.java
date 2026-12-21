@@ -21,21 +21,17 @@
 package songscribe;
 
 import java.io.File;
-import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.xml.sax.SAXException;
 
-import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
-import songscribe.io.LegacySongLoader;
-import songscribe.io.SongFormat;
-import songscribe.io.musicxml.MusicXmlReader;
+import songscribe.io.SongFileLoader;
+import songscribe.io.SongLoadResult;
 
 /**
  * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
@@ -86,21 +82,29 @@ public final class Fixtures {
      * Reads the {@linkplain #file file} of a fixture, with the change report its load produced.
      */
     public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
-        var file = file(fixtureName);
-        var format = SongFormat.of(file);
+        var result = SongFileLoader.load(file(fixtureName), SongFactory.TEST_LINE_WIDTH);
 
-        if (format == null) {
-            throw new IllegalArgumentException("Fixture is in no song format: " + file.getName());
+        if (result instanceof SongLoadResult.Success success) {
+            return success.loaded();
         }
 
-        try {
-            return switch (format) {
-                case MUSICXML -> MusicXmlReader.read(file);
-                case LEGACY -> LegacySongLoader.read(file, SongFactory.TEST_LINE_WIDTH);
-            };
-        } catch (IOException | SAXException | RefusedSongException e) {
-            throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
-        }
+        throw new IllegalStateException(
+            "Fixture '" + fixtureName + "' failed to load: " + result, causeOf(result));
+    }
+
+    private static @Nullable Throwable causeOf(SongLoadResult result) {
+        return switch (result) {
+            case SongLoadResult.FileNotFound notFound -> notFound.cause();
+            case SongLoadResult.UnreadableFile unreadable -> unreadable.cause();
+            case SongLoadResult.DamagedLegacyDocument damaged -> damaged.cause();
+            case SongLoadResult.NewerVersion newer -> newer.cause();
+            case SongLoadResult.InvalidMusicXmlDocument invalid -> invalid.cause();
+            case SongLoadResult.StrandedKeyChange stranded -> stranded.cause();
+            case SongLoadResult.Success ignored -> null;
+            case SongLoadResult.WrongSoftware ignored -> null;
+            case SongLoadResult.UnsupportedExtension ignored -> null;
+            case SongLoadResult.UnsupportedVersion ignored -> null;
+        };
     }
 
     /** Every file of the fixtures directory, in name order. */
