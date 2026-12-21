@@ -36,6 +36,15 @@ public final class DocumentScale {
     /** Matches the legacy 8px staff line spacing. */
     public static final double PIXELS_PER_STAFF_SPACE = 8.0;
 
+    /**
+     * The physical size of a staff space. Every saved file states this scale, so a change to it
+     * changes the printed size of every existing song.
+     */
+    public static final double STAFF_SPACE_MILLIMETERS = 1.75;
+
+    public static final double PIXELS_PER_INCH =
+        PIXELS_PER_STAFF_SPACE * GraphicUtils.MILLIMETERS_PER_INCH / STAFF_SPACE_MILLIMETERS;
+
     private DocumentScale() {}
 
     /**
@@ -59,11 +68,15 @@ public final class DocumentScale {
      * staff margin.
      */
     public static Ss inchesToSs(double inches) {
-        return new Ss(pxToSs(inches * GraphicUtils.getDpi()));
+        return toSs(inchesToDocPx(inches));
     }
 
     public static double ssToInches(Ss ss) {
-        return ssToDocPx(ss.value()).value() / GraphicUtils.getDpi();
+        return ssToDocPx(ss.value()).value() / PIXELS_PER_INCH;
+    }
+
+    public static DocPx inchesToDocPx(double inches) {
+        return new DocPx(inches * PIXELS_PER_INCH);
     }
 
     /**

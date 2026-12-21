@@ -71,7 +71,7 @@ public final class SongDocument {
     }
 
     public static SongDocument blank() {
-        return new SongDocument(new Song(PageModel.getDefaultLineWidth()), ChangeReport.EMPTY, null);
+        return new SongDocument(new Song(PageModel.getSize().defaultLineWidth()), ChangeReport.EMPTY, null);
     }
 
     public Song getSong() {

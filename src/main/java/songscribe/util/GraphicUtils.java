@@ -20,25 +20,15 @@
 package songscribe.util;
 
 import java.awt.BasicStroke;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.MediaTracker;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
-import java.awt.font.FontRenderContext;
-import java.awt.font.GlyphVector;
-import java.awt.font.TextLayout;
-import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
@@ -54,8 +44,8 @@ import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.net.URL;
+import java.util.OptionalInt;
 import javax.imageio.ImageIO;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.UIManager;
 
@@ -81,19 +71,18 @@ public final class GraphicUtils {
 
     public static final double CM_PER_INCH = 2.54;
 
-    private static final double MILLIMETERS_PER_INCH = 25.4;
+    public static final double MILLIMETERS_PER_INCH = 25.4;
 
-    private static final int HEADLESS_DPI = 96;
-
-    private static final int dpi;
+    private static final OptionalInt physicalDpi;
 
     private static MediaTracker mediaTracker = new MediaTracker(new JLabel());
 
     static {
         if (GraphicsEnvironment.isHeadless()) {
-            dpi = HEADLESS_DPI;
+            physicalDpi = OptionalInt.empty();
         } else {
-            dpi = computePhysicalDpi(GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice());
+            physicalDpi = OptionalInt.of(
+                computePhysicalDpi(GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()));
         }
     }
 
@@ -148,8 +137,12 @@ public final class GraphicUtils {
 
     private GraphicUtils() {}
 
-    public static int getDpi() {
-        return dpi;
+    /**
+     * @return the screen points per physical inch of the main display when the app started, or
+     *     empty when there is no display
+     */
+    public static OptionalInt physicalDpi() {
+        return physicalDpi;
     }
 
     private static String getScaledImagePath(String path) {

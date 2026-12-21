@@ -43,6 +43,7 @@ import org.audiveris.proxymusic.TypedText;
 import org.audiveris.proxymusic.YesNo;
 
 import songscribe.dom.CreditedName;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.LineRest;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
@@ -64,8 +65,11 @@ final class HeaderBuilder {
     private static final String MUSIC_FONT_SIZE = "32";
 
     // Fixed, never read.
-    private static final BigDecimal SCALING_MILLIMETERS = new BigDecimal("7");
     private static final BigDecimal SCALING_TENTHS = new BigDecimal("40");
+    private static final BigDecimal SCALING_MILLIMETERS = BigDecimal.valueOf(DocumentScale.STAFF_SPACE_MILLIMETERS)
+        .multiply(SCALING_TENTHS)
+        .divide(BigDecimal.valueOf(MusicXmlUnits.TENTHS_PER_STAFF_SPACE))
+        .stripTrailingZeros();
     private static final BigDecimal PAGE_HEIGHT_TENTHS = new BigDecimal("1596");
 
     private static final String LYRIC_LANGUAGE_DEFAULT = "en";

@@ -53,6 +53,7 @@ import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
+import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
 import songscribe.font.AttributionFonts;
 import songscribe.font.DocumentFont;
@@ -602,8 +603,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(
-                DocumentScale.ssToDocPx(content.widthSs()).sizePx(),
-                DocumentScale.ssToDocPx(content.heightSs()).sizePx());
+                ViewScale.IDENTITY.toViewPx(new Ss(content.widthSs())).sizePx(),
+                ViewScale.IDENTITY.toViewPx(new Ss(content.heightSs())).sizePx());
         }
 
         @Override

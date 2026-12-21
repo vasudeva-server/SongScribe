@@ -30,19 +30,18 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
 
 /**
- * All page geometry: physical page dimensions, margins, and content area
- * calculations.
+ * The paper sizes, the page margins and the limit of a line's width.
  */
 public final class PageModel {
 
     private static final double VERTICAL_MARGIN_INCHES = 0.5;
 
-    static final double DEFAULT_HORIZONTAL_MARGIN_INCHES = 0.5;
+    private static final double DEFAULT_HORIZONTAL_MARGIN_INCHES = 0.5;
 
     private static final double MIN_HORIZONTAL_MARGIN_INCHES = 0.25;
 
     private static final double MAX_LINE_WIDTH_INCHES =
-        Arrays.stream(Size.values()).mapToDouble(Size::widthInches).min().orElseThrow()
+        Arrays.stream(Size.values()).mapToDouble(size -> size.widthInches).min().orElseThrow()
             - 2 * MIN_HORIZONTAL_MARGIN_INCHES;
 
     public enum Size implements PrefsValue {
@@ -59,12 +58,18 @@ public final class PageModel {
             this.storedValue = storedValue;
         }
 
-        public double widthInches() {
-            return widthInches;
+        public DocPx pageWidth() {
+            return DocumentScale.inchesToDocPx(widthInches);
         }
 
-        public double heightInches() {
-            return heightInches;
+        public DocPx pageHeight() {
+            return DocumentScale.inchesToDocPx(heightInches);
+        }
+
+        /** The width of a new song's line. It fits every page size. */
+        public LineWidth defaultLineWidth() {
+            return new LineWidth(DocumentScale.inchesToSs(
+                Math.min(widthInches - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES, MAX_LINE_WIDTH_INCHES)));
         }
 
         @Override
@@ -79,25 +84,12 @@ public final class PageModel {
         return Prefs.getChoice(PrefsKey.PAGE_SIZE, Size.class);
     }
 
-    public static DocPx getPageWidth() {
-        return inchesToDocPx(getSize().widthInches());
-    }
-
-    public static DocPx getPageHeight() {
-        return inchesToDocPx(getSize().heightInches());
-    }
-
     public static DocPx getVerticalMargin() {
-        return inchesToDocPx(VERTICAL_MARGIN_INCHES);
+        return DocumentScale.inchesToDocPx(VERTICAL_MARGIN_INCHES);
     }
 
-    public static DocPx getHorizontalMargin(DocPx lineWidth) {
-        return new DocPx(Math.max(0, (getPageWidth().value() - lineWidth.value()) / 2));
-    }
-
-    public static LineWidth getDefaultLineWidth() {
-        return new LineWidth(DocumentScale.inchesToSs(
-            getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES));
+    public static DocPx getHorizontalMargin(Ss lineWidth) {
+        return DocumentScale.inchesToDocPx((getSize().widthInches - DocumentScale.ssToInches(lineWidth)) / 2);
     }
 
     /**
@@ -105,9 +97,5 @@ public final class PageModel {
      */
     public static boolean fitsEveryPageSize(Ss lineWidth) {
         return DocumentScale.ssToInches(lineWidth) <= MAX_LINE_WIDTH_INCHES;
-    }
-
-    private static DocPx inchesToDocPx(double inches) {
-        return DocumentScale.ssToDocPx(DocumentScale.inchesToSs(inches).value());
     }
 }

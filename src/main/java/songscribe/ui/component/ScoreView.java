@@ -60,7 +60,6 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongNumber;
 import songscribe.dom.StaffElement;
-import songscribe.dom.ViewPx;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
@@ -320,7 +319,7 @@ public final class ScoreView
      *     whose file is the one it was read from
      */
     public boolean openFile(File file) {
-        return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidth())) {
+        return switch (SongFileLoader.load(file, PageModel.getSize().defaultLineWidth())) {
             case SongLoadResult.Success(var loaded, var format) -> {
                 var song = loaded.song();
                 var lineWidth = song.getLineWidthSs();
@@ -827,54 +826,15 @@ public final class ScoreView
         this.dragDisabled = dragDisabled;
     }
 
-    /** Call after a new song, a change of page size or a change of zoom. */
+    /**
+     * Call after a new song, a change of page size or a change of zoom. Does not mutate the song's
+     * stored line width, so a pure view change such as zoom never records a document mutation or
+     * undo entry.
+     */
     public void relayoutPage() {
-        // layoutPage expects view px, so the width is folded with the current zoom; otherwise the
-        // page is centered for the wrong width at any zoom other than 100%.
-        layoutPage(viewScale.toViewPx(getSong().getLineWidthSs()).positionPx());
-    }
-
-    /**
-     * Derived on every ask, never stored through {@code setPreferredSize}: this view cannot be
-     * told about every mutation that changes the content's height.
-     */
-    @Override
-    public Dimension getPreferredSize() {
-        // Sizes round up via sizePx() so content is never clipped at high zoom; margins round
-        // to nearest via positionPx(), matching the border layoutPage sets from the same values.
-        var contentHeightViewPx = mainPanel.getPreferredSize().height;
-
-        return new Dimension(
-            viewScale.toViewPx(PageModel.getPageWidth()).sizePx(),
-            (int) pageHeightForContent(
-                viewScale.toViewPx(PageModel.getPageHeight()).sizePx(),
-                contentHeightViewPx,
-                verticalMarginViewPx()
-            )
-        );
-    }
-
-    private static double pageHeightForContent(
-        double pageHeight,
-        double contentHeight,
-        double verticalMargin) {
-
-        return Math.max(pageHeight, contentHeight + 2 * verticalMargin);
-    }
-
-    private int verticalMarginViewPx() {
-        return viewScale.toViewPx(PageModel.getVerticalMargin()).positionPx();
-    }
-
-    /**
-     * Does not mutate the song's stored line width, so a pure view change such as zoom never
-     * records a document mutation or undo entry.
-     */
-    private void layoutPage(int lineWidthViewPx) {
         var verticalMarginViewPx = verticalMarginViewPx();
-
         var horizontalMarginViewPx = viewScale
-            .toViewPx(PageModel.getHorizontalMargin(viewScale.toDocPx(new ViewPx(lineWidthViewPx))))
+            .toViewPx(PageModel.getHorizontalMargin(getSong().getLineWidthSs()))
             .positionPx();
         setBorder(BorderFactory.createEmptyBorder(
             verticalMarginViewPx,
@@ -888,6 +848,29 @@ public final class ScoreView
         runWithoutViewportBlit(JScrollPane::validate);
 
         repaint();
+    }
+
+    /**
+     * Derived on every ask, never stored through {@code setPreferredSize}: this view cannot be
+     * told about every mutation that changes the content's height.
+     */
+    @Override
+    public Dimension getPreferredSize() {
+        // Sizes round up via sizePx() so content is never clipped at high zoom; margins round
+        // to nearest via positionPx(), matching the border relayoutPage sets from the same values.
+        return new Dimension(
+            viewScale.toViewPx(PageModel.getSize().pageWidth()).sizePx(),
+            pageHeightViewPx(mainPanel.getPreferredSize().height)
+        );
+    }
+
+    private int pageHeightViewPx(int contentHeightViewPx) {
+        var pageHeightViewPx = viewScale.toViewPx(PageModel.getSize().pageHeight()).sizePx();
+        return Math.max(pageHeightViewPx, contentHeightViewPx + 2 * verticalMarginViewPx());
+    }
+
+    private int verticalMarginViewPx() {
+        return viewScale.toViewPx(PageModel.getVerticalMargin()).positionPx();
     }
 
     /**

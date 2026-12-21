@@ -607,6 +607,12 @@ the reason for it is still in hand.
   the alert, and `MainFrame.openFileAndUpdateRecents` drops the file from the recents. Pass 16e deleted an
   existence check from each, because a file can vanish between a check and the read, and each check showed
   its own alert. Do not add one back: the *Settled promises* lines on a missing file depend on it.
+- **→ Pass 25.** *Settled promises* (*Page and display*) says that a score at 100% is life-size on
+  every display. `ViewScale.factor()` (`ui/ViewScale.java`) folds in `GraphicUtils.physicalDpi()`, the
+  physical dpi of the main display when the app started. Pass 18a made this change. A window on
+  another display, or a main display changed while the app runs, is not life-size. The score view
+  decides whether its scale follows the screen that holds its window, as MuseScore's does
+  (`QScreen::physicalDotsPerInch` of the window's screen).
 - **→ Pass 18c.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
@@ -738,6 +744,14 @@ when the user changes the decision.
 - A title from lyric words capitalizes each word after the first, and each part of a hyphenated word
   after its first part. It drops a comma, semicolon, colon, hyphen, dash, period or ellipsis from its
   end, and keeps a question mark, an exclamation mark and a closing quotation mark or bracket.
+
+**Page and display**
+
+- At 100% zoom, the whole score, the page and the notes together, is life-size on every display.
+  A song holds the same number of staff spaces across its page on every display, so the main display
+  never decides whether a file opens or where its margins fall.
+- A staff space is 1.75 mm. The app keeps no rule for a file made before this scale: every such file
+  was made during development and is converted outside the app.
 
 **Spacing**
 

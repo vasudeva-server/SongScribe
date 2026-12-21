@@ -26,6 +26,7 @@ import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
+import songscribe.util.GraphicUtils;
 
 /**
  * A zoom level and the typed conversions across the view boundary it defines.
@@ -39,6 +40,8 @@ import songscribe.dom.ViewPx;
 public final class ViewScale {
 
     private static final int NATURAL_ZOOM_PERCENT = 100;
+
+    private static final double DISPLAY_FACTOR = displayFactor();
 
     /**
      * The scale of a consumer that has no view, such as a dialog preview: it renders at natural
@@ -71,8 +74,17 @@ public final class ViewScale {
         return new ViewScale(zoomPercent);
     }
 
+    /**
+     * @return view pixels per document pixel. At 100% zoom a document is life-size on the main
+     *     display; with no display, a view pixel is a document pixel.
+     */
     public double factor() {
-        return zoomPercent / (double) NATURAL_ZOOM_PERCENT;
+        return zoomPercent / (double) NATURAL_ZOOM_PERCENT * DISPLAY_FACTOR;
+    }
+
+    private static double displayFactor() {
+        var physicalDpi = GraphicUtils.physicalDpi();
+        return physicalDpi.isPresent() ? physicalDpi.getAsInt() / DocumentScale.PIXELS_PER_INCH : 1;
     }
 
     /** Converts a staff-space distance to view pixels at the current zoom. */
@@ -98,7 +110,7 @@ public final class ViewScale {
     public Font zoomedFont(Font baseFont) {
         var zoomFactor = factor();
 
-        // At the default (100%) zoom the derived font is size-identical to the base;
+        // At a factor of 1 the derived font is size-identical to the base;
         // skip the Font.deriveFont allocation on this common per-paint / per-layout path.
         if (zoomFactor == 1.0) {
             return baseFont;
