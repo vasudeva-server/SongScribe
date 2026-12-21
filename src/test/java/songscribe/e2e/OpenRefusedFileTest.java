@@ -26,18 +26,25 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.semver4j.Semver;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.Version;
+import songscribe.io.musicxml.SoftwareLines;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.io.musicxml.SoftwareLines.withSoftware;
 import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
@@ -45,6 +52,11 @@ import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
  * afterward.
  */
 class OpenRefusedFileTest extends E2ETest {
+
+    private static final String PAGE_WIDTH_ELEMENT = "<page-width>[^<]*</page-width>";
+
+    /** A line far wider than any page, stated in tenths of a staff space. */
+    private static final String WIDER_THAN_THE_PAGE_ELEMENT = "<page-width>100000.00</page-width>";
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -74,6 +86,62 @@ class OpenRefusedFileTest extends E2ETest {
 
         assertThat(openRefusedKeepingTheOpenSong(newerFile)).as("the alert says the file is from a newer version")
             .contains(Strings.get(Strings.ERROR_FILE_OPEN_NEWER_VERSION));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {".musicxml", ".mssw"})
+    void testAFileThatDoesNotExistShowsTheFileNotFoundAlertAndTheOpenSongStays(
+        String extension, @TempDir Path directory) {
+        score.newSong(directory.resolve("open.musicxml").toFile());
+
+        var missingFile = directory.resolve("missing" + extension).toFile();
+
+        assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
+            .isEqualTo(Strings.get(Strings.ERROR_FILE_NOT_FOUND, missingFile.getName()));
+    }
+
+    private record SoftwareCase(String description, UnaryOperator<String> rewrite) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<SoftwareCase> foreignSoftwareCases() {
+        return Stream.of(
+            new SoftwareCase("a blank software line", document -> withSoftware(document, "")),
+            new SoftwareCase("no software line", SoftwareLines::withoutSoftware)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("foreignSoftwareCases")
+    void testAFileWithNoNamedSoftwareShowsTheForeignSoftwareAlertAndTheOpenSongStays(
+        SoftwareCase testCase, @TempDir Path directory) throws IOException, URISyntaxException {
+        score.newSong(directory.resolve("open.musicxml").toFile());
+
+        var foreignFile = directory.resolve("foreign.musicxml");
+        Files.writeString(foreignFile, testCase.rewrite().apply(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
+
+        assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
+            .isEqualTo(Strings.get(Strings.ALERT_MUSICXML_FOREIGN, Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER)));
+    }
+
+    @Test
+    void testAFileWiderThanThePageShowsTheLineWidthAlertAndTheOpenSongStays(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong(directory.resolve("open.musicxml").toFile());
+
+        var wideFile = directory.resolve("wide.musicxml");
+        var document = Files.readString(fixtureFile(SongFixture.THREE_NOTES));
+        var wideDocument = document.replaceAll(PAGE_WIDTH_ELEMENT, WIDER_THAN_THE_PAGE_ELEMENT);
+
+        assertThat(wideDocument).as("the fixture states a page width").isNotEqualTo(document);
+        Files.writeString(wideFile, wideDocument);
+
+        assertThat(openRefusedKeepingTheOpenSong(wideFile.toFile())).as("the alert says the line is too wide")
+            .isEqualTo(Strings.get(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
     }
 
     /**

@@ -682,6 +682,11 @@ final class AppDriver {
         pause();
     }
 
+    /** The file that the open document saves to, or {@code null} when it has none. */
+    @Nullable File currentFile() {
+        return GuiActionRunner.execute(() -> MainFrame.getInstance().getScoreView().getDocument().getFile());
+    }
+
     /**
      * Does nothing when the document has no file. Otherwise it shows a new document, so that no
      * later test starts on this one.

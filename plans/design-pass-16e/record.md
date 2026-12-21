@@ -18,7 +18,7 @@ Tests: `src/test/java/songscribe/io/SongFileLoaderTest.java`,
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -111,5 +111,11 @@ to be. Deleted from the register when claimed.
   `FileInputSource` opened a `FileInputStream` (`FileNotFoundException`). It now opens with
   `Files.newInputStream` (`NoSuchFileException`); the new `SongFileLoaderTest` rows caught it. Step 4's
   contract of `SongFileLoader.load` already promised `FileNotFound`.
+
+- **→ Step 8.** No test covers the filters of the open dialog (`MainFrame.openFilters`, built from
+  `SongFormat` by C3 of `findings-3.md`): the dialog is native, and no e2e test drives it.
+- **→ Step 8.** In one e2e run, the OK click on the first alert of the run did not close it
+  (`OpenRefusedFileTest.openRefusedKeepingTheOpenSong`, `:162-165`, row "a blank software line", seed
+  6159087920991991440); the same test passed unchanged on the next run. The cause is not known.
 
 ## Domain promises decided

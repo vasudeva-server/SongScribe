@@ -50,6 +50,14 @@ public final class SoftwareLines {
     }
 
     /**
+     * @param document a document whose {@code <software>} is {@link SoftwareProvenance#SOFTWARE}
+     * @return {@code document} with that {@code <software>} element removed
+     */
+    public static String withoutSoftware(String document) {
+        return withSoftware(document, "").replace(element(MusicXmlTags.SOFTWARE, ""), "");
+    }
+
+    /**
      * @param document a document whose {@code <software>} is this program's
      * @return {@code document} as the SongScribe of {@code version} names itself in it
      */
