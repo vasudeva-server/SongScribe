@@ -851,7 +851,8 @@ final class BeamScoring {
 
     /**
      * @param stems     the beam group's stems in element order, at least two, with X strictly
-     *                  increasing; a group that breaks this has no defined beam
+     *                  increasing. Layout guarantees this for every beam, whatever horizontal
+     *                  offsets its members store; a group that breaks this has no defined beam
      * @param direction the group's stem direction
      * @return the beam, measured at its ends rather than at its stems
      */

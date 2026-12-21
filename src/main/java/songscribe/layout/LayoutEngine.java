@@ -155,14 +155,15 @@ public class LayoutEngine {
         // not have spaces itself as if it held that content.
         var fitsStaffWidth = placeColumnsHorizontally(columns, line, line.isLast());
 
+        var columnsByElement = ColumnsByElement.from(columns);
+
         // The notator's horizontal nudges land on the solved columns, before anything below reads a
         // column's X.
-        applyHorizontalNudges(columns);
+        applyHorizontalNudges(columns, line, columnsByElement);
 
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
-        var builder = LayoutResult.builder(
-            createStaffHeader(line), lyricMeasurement, ColumnsByElement.from(columns));
+        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, columnsByElement);
         builder.setOverflowsStaffWidth(!fitsStaffWidth);
 
         calculateBeams(line, builder);
@@ -300,15 +301,97 @@ public class LayoutEngine {
      * The nudge moves the column, not the element within it, so the note and everything drawn with
      * it stay together. As with {@link DecorationLayouts.Builder#applyUserOffsets}, it lands
      * after spacing is solved, no collision pass re-runs, and the notator owns any overlap.
+     *
+     * <p>The one exception is a beam. Each beam's members leave here in line order, each at least
+     * {@link HorizontalSpacingCalculator#calculateMinimumColumnSpacingSs} right of the member before
+     * it, so their stems reach {@link BeamScoring#solve} strictly increasing in X, as it requires; a
+     * beam whose stems cross or meet has no shape. Only a nudge that would carry its member closer
+     * than that to the neighbor it moves toward is limited, so the member stops at that gap from
+     * the neighbor's final place. A member with no nudge stays where spacing put it, and no member
+     * is pushed by another's nudge. When two adjacent members' nudges move them toward each other,
+     * both are limited, each in proportion to its nudge, so the pair ends at that gap. Only the
+     * drawn position is limited: the element's stored offset is the one the file holds.
      */
-    private static void applyHorizontalNudges(List<ElementColumn> columns) {
+    private static void applyHorizontalNudges(
+        List<ElementColumn> columns, Line line, ColumnsByElement columnsByElement) {
+
         for (var column : columns) {
-            var nudgeSs = column.getElement().getUserXOffset().value();
+            var nudgeSs = nudgeSs(column);
 
             if (nudgeSs != 0) {
                 column.setXSs(column.getXSs() + nudgeSs);
             }
         }
+
+        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
+            keepMembersApart(beam.members().stream().map(member -> columnsByElement.require(member.note())).toList());
+        }
+    }
+
+    private static double nudgeSs(ElementColumn column) {
+        return column.getElement().getUserXOffset().value();
+    }
+
+    /**
+     * A rightward nudge is limited by the member after it and a leftward one by the member before
+     * it, so the facing pairs are settled first; after that, each member a rightward pass limits
+     * depends only on members to its right, and each one a leftward pass limits only on members to
+     * its left. A rightward member never faces a leftward member to its left, since those move
+     * apart, which no gap can close.
+     *
+     * @param memberColumns the beam's member columns in line order, nudges applied
+     */
+    private static void keepMembersApart(List<ElementColumn> memberColumns) {
+        for (var i = 1; i < memberColumns.size(); i++) {
+            limitFacingPair(memberColumns.get(i - 1), memberColumns.get(i));
+        }
+
+        for (var i = memberColumns.size() - 2; i >= 0; i--) {
+            var column = memberColumns.get(i);
+
+            if (nudgeSs(column) > 0) {
+                var nextColumn = memberColumns.get(i + 1);
+                var maxXSs = nextColumn.getXSs()
+                    - HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(column, nextColumn);
+                column.setXSs(Math.min(column.getXSs(), maxXSs));
+            }
+        }
+
+        for (var i = 1; i < memberColumns.size(); i++) {
+            var column = memberColumns.get(i);
+
+            if (nudgeSs(column) < 0) {
+                var prevColumn = memberColumns.get(i - 1);
+                var minXSs = prevColumn.getXSs()
+                    + HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(prevColumn, column);
+                column.setXSs(Math.max(column.getXSs(), minXSs));
+            }
+        }
+    }
+
+    /**
+     * Each member gives back a share of the shortfall in proportion to its nudge, so neither is
+     * carried back past where spacing put it: the pair stood at least the gap apart there, so the
+     * shortfall is never more than the two nudges together.
+     */
+    private static void limitFacingPair(ElementColumn leftColumn, ElementColumn rightColumn) {
+        var leftNudgeSs = nudgeSs(leftColumn);
+        var rightNudgeSs = nudgeSs(rightColumn);
+
+        if (leftNudgeSs <= 0 || rightNudgeSs >= 0) {
+            return;
+        }
+
+        var shortfallSs = HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(leftColumn, rightColumn)
+            - (rightColumn.getXSs() - leftColumn.getXSs());
+
+        if (shortfallSs <= 0) {
+            return;
+        }
+
+        var approachSs = leftNudgeSs - rightNudgeSs;
+        leftColumn.setXSs(leftColumn.getXSs() - shortfallSs * leftNudgeSs / approachSs);
+        rightColumn.setXSs(rightColumn.getXSs() - shortfallSs * rightNudgeSs / approachSs);
     }
 
     /**

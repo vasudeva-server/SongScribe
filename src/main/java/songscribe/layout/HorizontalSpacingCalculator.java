@@ -131,14 +131,15 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * The result is an origin-to-origin delta that guarantees a constant amount of clear space
-     * between the two columns' facing ink, whatever either holds — see {@link #minimumInkGapSs}.
+     * between the two columns' facing ink, whatever either holds — see {@link GapKind#minimumInkGapSs}.
+     * It is the closest spacing ever places two adjacent columns.
      *
      * <p>Ahead of a mid-line {@link KeyChangeElement} the floor is the key-signature padding,
      * which is also that gap's rest. Behind it the ordinary floor applies, so the last accidental
      * clears the following note's leftmost ink by {@link #MIN_COLUMN_GAP_SS}. The key signature's
      * contribution is its <em>drawn</em> width, so a wider change pushes the note further.
      */
-    private static double calculateMinimumColumnSpacingSs(
+    static double calculateMinimumColumnSpacingSs(
         ElementColumn prevColumn,
         ElementColumn currColumn) {
 
