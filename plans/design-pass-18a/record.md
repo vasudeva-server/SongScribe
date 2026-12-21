@@ -12,7 +12,7 @@ Run by `/design-pass 18a` — register row `18a`, *Page model*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -56,11 +56,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `ScoreDriver.newDocument` (`ScoreDriver.java:137`) builds a song with
-  `SongFactory.TEST_LINE_WIDTH`, 90 Ss. That is wider than a Letter page when the physical dpi is below
-  about 85, and it reaches `ScoreView.layoutPage` with no check.
-- **→ Step 5.** `PageModel` has no test. The invariant that the default line width fits every page size
-  is the candidate, if step 3 cannot make it structural.
 
 ## Domain promises decided
 
