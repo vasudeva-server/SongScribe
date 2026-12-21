@@ -44,6 +44,7 @@ public final class PageModel {
         Arrays.stream(Size.values()).mapToDouble(size -> size.widthInches).min().orElseThrow()
             - 2 * MIN_HORIZONTAL_MARGIN_INCHES;
 
+    /** A paper size that the user can choose for the page. */
     public enum Size implements PrefsValue {
         LETTER(8.5, 11.0, "letter"),
         A4(8.27, 11.69, "a4");
@@ -88,12 +89,20 @@ public final class PageModel {
         return DocumentScale.inchesToDocPx(VERTICAL_MARGIN_INCHES);
     }
 
+    /**
+     * @param lineWidth must fit every page size ({@link #fitsEveryPageSize}); a wider line gives a
+     *     negative margin
+     */
     public static DocPx getHorizontalMargin(Ss lineWidth) {
         return DocumentScale.inchesToDocPx((getSize().widthInches - DocumentScale.ssToInches(lineWidth)) / 2);
     }
 
     /**
-     * @return whether a line of this width fits. The widest line that fits counts as fitting.
+     * The limit is over every page size, not the chosen one: the page-size preference can change
+     * while a song is open, and the song's line must still fit the page.
+     *
+     * @return whether a line of this width fits every page size. The widest line that fits counts
+     *     as fitting.
      */
     public static boolean fitsEveryPageSize(Ss lineWidth) {
         return DocumentScale.ssToInches(lineWidth) <= MAX_LINE_WIDTH_INCHES;

@@ -312,8 +312,8 @@ public final class ScoreView
     /**
      * @return whether the file became the open document
      * @effects on {@code false}, one alert has told the user why the file was not opened, and the
-     *     document that was open is the open document still, unmodified
-     * @effects a song whose line fits no page size is refused
+     *     document that was open is the open document still, unmodified. A song whose line does not
+     *     fit every page size ({@link PageModel#fitsEveryPageSize}) is not opened.
      * @effects a song read from a format that a save does not write becomes a document with no
      *     file, so a save asks for a new one; a song read from the save format becomes a document
      *     whose file is the one it was read from
@@ -827,9 +827,9 @@ public final class ScoreView
     }
 
     /**
-     * Call after a new song, a change of page size or a change of zoom. Does not mutate the song's
-     * stored line width, so a pure view change such as zoom never records a document mutation or
-     * undo entry.
+     * Until it runs, the border and the page keep the state of the song, page size and zoom it last
+     * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
+     * never records a document mutation or undo entry.
      */
     public void relayoutPage() {
         var verticalMarginViewPx = verticalMarginViewPx();
