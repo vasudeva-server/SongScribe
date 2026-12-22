@@ -88,11 +88,12 @@ class EndingInkRectTest extends UnitTest {
     }
 
     private static Rectangle2D inkOfBothBracketsSs(LayoutResult.DecorationLayout.Volta volta) {
-        var anchorXSs = volta.brackets().first().x1Ss();
+        var brackets = volta.brackets();
+        var inkLeftXSs = EndingBracketGeometry.inkLeftXSs(brackets);
 
-        return EndingBracketGeometry.computeCollisionRegions(volta.brackets()).all().stream()
+        return EndingBracketGeometry.computeCollisionRegions(brackets).all().stream()
             .<Rectangle2D>map(region -> new Rectangle2D.Double(
-                anchorXSs + region.xOffsetSs(), volta.ySs() + region.yOffsetSs(),
+                inkLeftXSs + region.xOffsetSs(), volta.ySs() + region.yOffsetSs(),
                 region.widthSs(), region.heightSs()))
             .reduce(Rectangle2D::createUnion)
             .orElseThrow();

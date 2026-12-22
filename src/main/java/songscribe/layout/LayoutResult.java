@@ -660,7 +660,7 @@ public final class LayoutResult {
 
             @Override
             public double xSs() {
-                return brackets.first().x1Ss() - EndingBracketGeometry.HALF_STROKE_SS;
+                return EndingBracketGeometry.inkLeftXSs(brackets);
             }
 
             @Override

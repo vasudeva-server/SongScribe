@@ -58,16 +58,8 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Pass 18i.** `TrillGeometry.InkExtent.widthSs()` has no caller and
-  `HairpinEndpoints.Endpoints.widthSs()` has tests only
-  (`HairpinEndpointsTest.java:248,261`); delete the member and rewrite those
-  two assertions.
 - **→ Pass 18l.** `StaffExtents.yGet` returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc admits.
-- **→ Pass 18i.** `TrillGeometry.InkExtent(leftXSs, rightXSs)` and
-  `HairpinEndpoints.Endpoints` are converted to `Footprint` by hand
-  (`NoteAttachedStacker.java:599`, `StructuralStacker.java:485`). `InkExtent`
-  can be the same concept as `Footprint`.
 - **→ Pass 18n.** `guides/subsystems/line-layout.md:25` lists `ElementAtColumn`;
   the line goes when the type moves.
 

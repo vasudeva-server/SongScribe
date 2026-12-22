@@ -24,11 +24,15 @@ import java.util.List;
 
 /**
  * The collision regions of one composite mark, which together reserve its space in vertical
- * stacking. A mark has at least one region, and its highest region starts at the mark's top edge,
- * so that the Y at which the mark is placed is the top edge of its reservation.
+ * stacking. A mark has at least one region. Its highest region starts at the mark's top edge, so
+ * that the Y at which the mark is placed is the top edge of its reservation, and its leftmost
+ * region starts at the mark's left edge, so that the X at which the mark is placed is the left edge
+ * of its reservation.
  *
- * @param all the regions, each offset from the mark's top-left corner. A list that is empty, or
- *            whose highest region does not start at a vertical offset of 0, is rejected.
+ * @param all the regions, each offset from the top-left corner of the mark's ink: its X offset
+ *            rightward from the left edge, and its Y offset downward from the top edge. A list
+ *            that is empty, whose highest region does not start at a vertical offset of 0, or
+ *            whose leftmost region does not start at a horizontal offset of 0, is rejected.
  */
 public record MarkRegions(List<CollisionRegion> all) {
 
@@ -41,10 +45,13 @@ public record MarkRegions(List<CollisionRegion> all) {
             throw new IllegalArgumentException(
                 "The highest collision region starts at " + topYSs + ", not at the mark's top edge");
         }
-    }
 
-    public static MarkRegions ofBox(double widthSs, double heightSs) {
-        return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
+        var leftXSs = all.stream().mapToDouble(CollisionRegion::xOffsetSs).min().orElseThrow();
+
+        if (leftXSs != 0) {
+            throw new IllegalArgumentException(
+                "The leftmost collision region starts at " + leftXSs + ", not at the mark's left edge");
+        }
     }
 
     /**
@@ -67,6 +74,10 @@ public record MarkRegions(List<CollisionRegion> all) {
 
     public double heightSs() {
         return all.stream().mapToDouble(CollisionRegion::bottomYSs).max().orElseThrow();
+    }
+
+    public double widthSs() {
+        return all.stream().mapToDouble(CollisionRegion::rightXSs).max().orElseThrow();
     }
 
     /**

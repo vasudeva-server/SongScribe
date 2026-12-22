@@ -174,11 +174,6 @@ class MetronomeContentTest extends UnitTest {
                 .isBetween(region.xOffsetSs() - TOLERANCE_SS,
                     region.xOffsetSs() + region.widthSs() + TOLERANCE_SS));
         }
-
-        var last = regions.getLast();
-
-        assertThat(last.xOffsetSs() + last.widthSs())
-            .isLessThanOrEqualTo(content.widthSs() + TOLERANCE_SS);
     }
 
     @Test

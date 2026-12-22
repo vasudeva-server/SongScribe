@@ -49,14 +49,10 @@ public final class HairpinEndpoints {
     }
 
     /**
-     * @param x1Ss left (anchor-side) tip, absolute, in staff spaces
-     * @param x2Ss right (end-side) tip
+     * @param footprint runs from the left (anchor-side) tip to the right (end-side) tip, absolute,
+     *                  in staff spaces
      */
-    public record Endpoints(double x1Ss, double x2Ss, ElementColumn.SpanColumns spanColumns) {
-
-        public double widthSs() {
-            return x2Ss - x1Ss;
-        }
+    public record Endpoints(Footprint footprint, ElementColumn.SpanColumns spanColumns) {
     }
 
     /**
@@ -92,7 +88,7 @@ public final class HairpinEndpoints {
      * @param columnsByElement element-to-column lookup for that line, holding a column for every
      *                         element of it
      * @return the resolved endpoints
-     * @invariant {@code x2Ss >= x1Ss}
+     * @invariant the footprint's width is not negative
      */
     public static Endpoints compute(
         Hairpin hairpin,
@@ -124,8 +120,8 @@ public final class HairpinEndpoints {
             x2Ss = x1Ss + HairpinMetrics.MINIMUM_LENGTH_SS;
         }
 
-        return new Endpoints(
-            x1Ss, x2Ss, new ElementColumn.SpanColumns(anchor, end, anchorColumn, endColumn));
+        return new Endpoints(Footprint.spanning(x1Ss, x2Ss),
+            new ElementColumn.SpanColumns(anchor, end, anchorColumn, endColumn));
     }
 
     private record RightTip(double xSs, boolean placedByDynamic) {

@@ -36,13 +36,6 @@ public final class TrillGeometry {
 
     private TrillGeometry() {}
 
-    public record InkExtent(double leftXSs, double rightXSs) {
-
-        public double widthSs() {
-            return rightXSs - leftXSs;
-        }
-    }
-
     public static double glyphLeftXSs(double columnXSs, StaffElement element) {
         return columnXSs + NoteGeometry.centeredOffsetSs(element, GLYPH_WIDTH_SS);
     }
@@ -51,14 +44,14 @@ public final class TrillGeometry {
         return trill.getAnchorElement() == trill.getEndElement();
     }
 
-    public static InkExtent inkExtentSs(Trill trill, ElementColumn.SpanColumns columns) {
+    public static Footprint inkExtentSs(Trill trill, ElementColumn.SpanColumns columns) {
         var leftXSs = glyphLeftXSs(columns.anchorColumn().getXSs(), columns.anchor());
 
         if (isSingleNote(trill)) {
-            return new InkExtent(leftXSs, leftXSs + GLYPH_WIDTH_SS);
+            return new Footprint(leftXSs, GLYPH_WIDTH_SS);
         }
 
-        return new InkExtent(
+        return Footprint.spanning(
             leftXSs, columns.endColumn().getXSs() + columns.end().getType().getElementWidthSs());
     }
 }

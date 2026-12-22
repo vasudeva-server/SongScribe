@@ -43,10 +43,9 @@ import static songscribe.layout.stacking.StackingUtils.staccatoAnchorFloorSs;
 
 /**
  * One {@link StaffExtents} layer and the decoration table its placements are recorded into, with
- * the collision-aware placement methods. Every placement method reserves its footprint in
- * {@link #extents()} and records its {@link LayoutResult.DecorationLayout.Plain}, except
- * {@link #stackAboveWithRegions} and {@link #reserveAtAnchor}, which reserve but return their
- * placement for the caller to wrap and record.
+ * the collision-aware placement methods. A method named {@code stack…} reserves its footprint in
+ * {@link #extents()} and records its {@link LayoutResult.DecorationLayout.Plain}; a method named
+ * {@code reserve…} reserves it and returns the placement for the caller to wrap and record.
  * <p>
  * Reserve-edge / return convention, shared by every placing method: the reservation is written at
  * the element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds
@@ -176,22 +175,18 @@ final class StackingLayer {
     }
 
     /**
-     * Each region clears what is already reserved above its own footprint by at least
-     * {@code marginSs}, and reserves only down to its own top, so that a later mark can nestle
-     * beside a shorter region.
+     * The mark clears everything already reserved beneath every one of its regions by at least
+     * {@code marginSs}, and the space beside a shorter region stays open to later marks.
      *
-     * @param regions the mark's regions; their X offsets are from the footprint's left edge
+     * @param xSs the X of the mark's left edge on the line
      * @return the placement, whose Y is the top edge of the mark and whose height is the full height
      *         of the mark
      */
-    LayoutResult.DecorationLayout.Plain stackAboveWithRegions(
-        MarkRegions regions, Footprint footprint, double marginSs, int staffPosition) {
+    LayoutResult.DecorationLayout.Plain reserveAbove(
+        MarkRegions regions, double xSs, int staffPosition, double marginSs) {
 
-        var xSs = footprint.xSs();
         var anchorSs = anchorCeilingSs(staffPosition);
 
-        // Each region finds its own ceiling, and the mark is placed by the lowest of them, so that
-        // it clears everything beneath every region: elementY + bottomY <= ceiling - margin.
         var elementYSs = regions.all().stream()
             .mapToDouble(region -> {
                 var regionTopSs = expandedExtentYSs(Direction.UP, region.footprintAt(xSs));
@@ -201,14 +196,12 @@ final class StackingLayer {
             .min()
             .orElseThrow();
 
-        // Each region reserves only down to its own top, so a later mark can nestle closer where
-        // only a shorter region stands.
         for (var region : regions.all()) {
             extents.ySet(Direction.UP, region.footprintAt(xSs), elementYSs + region.yOffsetSs());
         }
 
         return new LayoutResult.DecorationLayout.Plain(
-            xSs, elementYSs, footprint.widthSs(), regions.heightSs(), marginSs);
+            xSs, elementYSs, regions.widthSs(), regions.heightSs(), marginSs);
     }
 
     private static LayoutResult.DecorationLayout.Plain placementAtInnerEdge(

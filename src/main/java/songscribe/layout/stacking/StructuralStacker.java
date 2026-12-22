@@ -470,17 +470,13 @@ public class StructuralStacker {
         ColumnsByElement columnsByElement) {
 
         var endpoints = HairpinEndpoints.compute(hairpin, line, columnsByElement);
-        var footprint = hairpinFootprint(endpoints);
+        var footprint = endpoints.footprint();
         var innerEdgeOffsetSs = hairpin.intrinsicHeightSs() / 2;
         var innerEdgeYSs =
             structuralLayer.anchoredInnerEdgeYSs(footprint, hairpinAnchor(endpoints));
 
         return new DynamicPlacement<>(hairpin, footprint, HAIRPIN_MARGIN_SS,
             innerEdgeOffsetSs, innerEdgeYSs - innerEdgeOffsetSs);
-    }
-
-    private static Footprint hairpinFootprint(HairpinEndpoints.Endpoints endpoints) {
-        return Footprint.spanning(endpoints.x1Ss(), endpoints.x2Ss());
     }
 
     private static StaffAnchor hairpinAnchor(HairpinEndpoints.Endpoints endpoints) {
@@ -526,7 +522,7 @@ public class StructuralStacker {
         var endpoints = HairpinEndpoints.compute(hairpin, line, columnsByElement);
 
         structuralLayer.stackAtAnchor(
-            hairpin, hairpinFootprint(endpoints), hairpinAnchor(endpoints));
+            hairpin, endpoints.footprint(), hairpinAnchor(endpoints));
     }
 
     private void stackTextDynamic(DynamicAttachment dynamic, ElementColumn column) {
@@ -546,12 +542,10 @@ public class StructuralStacker {
                 element -> columnsByElement.require(element));
 
             var regions = EndingBracketGeometry.computeCollisionRegions(brackets);
-            var anchorXSs = brackets.first().x1Ss();
-            var widthSs = brackets.second().x2Ss() - anchorXSs;
             var staffPosition = ElementSeat.seatSp(ending.getAnchorElement()).value();
 
-            var placed = structuralLayer.stackAboveWithRegions(
-                regions, new Footprint(anchorXSs, widthSs), ENDING_MARGIN_SS, staffPosition);
+            var placed = structuralLayer.reserveAbove(
+                regions, EndingBracketGeometry.inkLeftXSs(brackets), staffPosition, ENDING_MARGIN_SS);
 
             builder.decorationLayouts().putEnding(
                 ending, LayoutResult.DecorationLayout.Volta.of(placed, brackets));

@@ -39,21 +39,21 @@ import songscribe.smufl.SMuFLMetadata;
 /**
  * The positioned, measured content of a metronome marking, the single source of truth for every
  * depiction of one. Renderers draw its items without recomputing an advance or position, so the
- * measured box and the drawn ink cannot diverge. {@link #widthSs} is never 0.
+ * measured box and the drawn ink cannot diverge. The width of its {@link #regions} is never 0.
  *
  * @param items   the drawable items, left to right, positioned relative to the content's
  *                top-left corner
  * @param regions one collision region for each note and each piece of text, for vertical
  *                stacking. The regions run left to right and do not overlap. Every item starts
- *                inside a region, and no region passes {@code widthSs}. A note and its dot share
- *                one region, which is exactly as tall as the note's ink. A text region is the
+ *                inside a region. A note and its dot share one region, which is exactly as tall
+ *                as the note's ink. A text region is the
  *                font's line box on the baseline of the mark's number and description, even when
  *                the equals sign stands elsewhere, so that the position of the sign does not
  *                change how closely the mark stacks. In a beat change, which has neither, the
  *                equals sign itself stands on that baseline.
  */
 public record MetronomeContent(
-    List<TypesetItem> items, double widthSs, MarkRegions regions)
+    List<TypesetItem> items, MarkRegions regions)
     implements DecorationContent {
 
     private static final String EQUALS_STR = " = ";
@@ -170,7 +170,8 @@ public record MetronomeContent(
     }
 
     /**
-     * Gap advances count toward the total width but belong to no region.
+     * Gap advances belong to no region, so the width of the regions, which is the content's
+     * width, never ends on a gap.
      */
     private static final class Builder {
 
@@ -183,8 +184,7 @@ public record MetronomeContent(
         private double cursorSs = 0;
 
         /**
-         * A gap advance owed to whatever is appended next. A debt still outstanding when the
-         * content is built is dropped, so the total width never ends on empty space.
+         * A gap advance owed to whatever is appended next.
          */
         private double pendingGapSs = 0;
 
@@ -273,7 +273,6 @@ public record MetronomeContent(
 
             return new MetronomeContent(
                 items.stream().map(item -> item.translateYSs(-topYSs)).toList(),
-                cursorSs,
                 aligned.regions());
         }
     }

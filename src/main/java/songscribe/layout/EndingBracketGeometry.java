@@ -162,10 +162,10 @@ public final class EndingBracketGeometry {
     /**
      * Every region describes ink, so that higher stacking layers can nestle into the open space
      * between each bracket's arm, its legs and its label. The path is stroked
-     * {@link EngravingConstants#VOLTA_BRACKET_SS} wide and centered on itself, so each stroke's ink reaches half that width past the path on
-     * both sides, horizontally as well as vertically. X offsets are relative to the ending's anchor
-     * X, the first bracket's {@link BracketRange#x1Ss}; Y offsets are measured downward from the
-     * top of the arms' ink.
+     * {@link EngravingConstants#VOLTA_BRACKET_SS} wide and centered on itself, so each stroke's
+     * ink reaches half that width past the path on both sides, horizontally as well as
+     * vertically. The mark's left edge is {@link #inkLeftXSs}, and its top edge is the top of the
+     * arms' ink.
      * <p>
      * Each bracket contributes:
      * <ol>
@@ -182,20 +182,27 @@ public final class EndingBracketGeometry {
      * </ol>
      */
     public static MarkRegions computeCollisionRegions(BracketRange.Pair brackets) {
-        var anchorXSs = brackets.first().x1Ss();
+        var firstX1Ss = brackets.first().x1Ss();
         var regions = new ArrayList<CollisionRegion>();
 
         for (var slot : BracketRange.Bracket.values()) {
             var bracket = brackets.get(slot);
-            regions.addAll(computeBracketRegions(bracket, slot, bracket.x1Ss() - anchorXSs));
+            regions.addAll(computeBracketRegions(bracket, slot, bracket.x1Ss() - firstX1Ss));
         }
 
         return new MarkRegions(regions);
     }
 
     /**
-     * @param xBaseSs offset of {@code bracket}'s {@link BracketRange#x1Ss} from the ending's anchor
-     *                X
+     * @return the X of the left edge of the ending's ink on the line: the left ink edge of the
+     *         first bracket's arm
+     */
+    public static double inkLeftXSs(BracketRange.Pair brackets) {
+        return brackets.first().x1Ss() - HALF_STROKE_SS;
+    }
+
+    /**
+     * @param xBaseSs offset of {@code bracket}'s left ink edge from the ending's left edge
      */
     private static List<CollisionRegion> computeBracketRegions(
         BracketRange bracket,
@@ -203,20 +210,19 @@ public final class EndingBracketGeometry {
         double xBaseSs
     ) {
         var bracketThicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
-        var leftLegInkXSs = xBaseSs - HALF_STROKE_SS;
-        var rightLegInkXSs = xBaseSs + bracket.x2Ss() - bracket.x1Ss() - HALF_STROKE_SS;
+        var rightLegInkXSs = xBaseSs + bracket.x2Ss() - bracket.x1Ss();
         var regions = new ArrayList<CollisionRegion>(4);
 
         regions.add(new CollisionRegion(
-            leftLegInkXSs, 0,
-            rightLegInkXSs + bracketThicknessSs - leftLegInkXSs, bracketThicknessSs));
+            xBaseSs, 0,
+            rightLegInkXSs + bracketThicknessSs - xBaseSs, bracketThicknessSs));
 
         // The legs hang from the arm. Their lower ends are the stroked path's caps, which
         // drawPath insets so that the ink stops on the endpoint rather than bulging past it.
         var legHeightSs = VOLTA_TICK_HEIGHT_SS + HALF_STROKE_SS;
 
         regions.add(new CollisionRegion(
-            leftLegInkXSs, 0, bracketThicknessSs, legHeightSs));
+            xBaseSs, 0, bracketThicknessSs, legHeightSs));
 
         if (bracket.hasClosingStroke()) {
             regions.add(new CollisionRegion(
@@ -227,7 +233,8 @@ public final class EndingBracketGeometry {
         // bounds' own X past that origin.
         var labelBounds = labelBoundsSs(slot);
         regions.add(new CollisionRegion(
-            xBaseSs + LABEL_X_INSET_SS + labelBounds.getX(), HALF_STROKE_SS + LABEL_Y_OFFSET_SS,
+            xBaseSs + HALF_STROKE_SS + LABEL_X_INSET_SS + labelBounds.getX(),
+            HALF_STROKE_SS + LABEL_Y_OFFSET_SS,
             labelBounds.getWidth(), TextMeasurement.inkHeight(labelBounds)));
 
         return regions;

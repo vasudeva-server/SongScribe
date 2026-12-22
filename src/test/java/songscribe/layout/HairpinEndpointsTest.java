@@ -185,10 +185,10 @@ class HairpinEndpointsTest extends UnitTest {
         return Stream.of(
             new TipRules("the left tip",
                 Neighbor.DYNAMIC_ON_ANCHOR, Neighbor.HAIRPIN_ENDING_ON_ANCHOR, Neighbor.DYNAMIC_BEFORE_ANCHOR,
-                Endpoints::x1Ss, 1),
+                endpoints -> endpoints.footprint().xSs(), 1),
             new TipRules("the right tip",
                 Neighbor.DYNAMIC_ON_END, Neighbor.HAIRPIN_ANCHORED_ON_END, Neighbor.DYNAMIC_AFTER_END,
-                Endpoints::x2Ss, -1)
+                endpoints -> endpoints.footprint().rightXSs(), -1)
         );
     }
 
@@ -235,9 +235,10 @@ class HairpinEndpointsTest extends UnitTest {
     void testABareWedgeRunsFromTheAnchorColumnToPastTheEndNotehead() {
         var endpoints = endpointsWith(EnumSet.noneOf(Neighbor.class));
         var columns = endpoints.spanColumns();
+        var footprint = endpoints.footprint();
 
-        assertThat(endpoints.x1Ss()).isCloseTo(columns.anchorColumn().getXSs(), within(TOLERANCE_SS));
-        assertThat(endpoints.x2Ss()).isCloseTo(
+        assertThat(footprint.xSs()).isCloseTo(columns.anchorColumn().getXSs(), within(TOLERANCE_SS));
+        assertThat(footprint.rightXSs()).isCloseTo(
             columns.endColumn().getXSs() + columns.endColumn().getNoteheadWidthSs(), within(TOLERANCE_SS));
     }
 
@@ -245,7 +246,7 @@ class HairpinEndpointsTest extends UnitTest {
     void testAWedgeShorterThanTheMinimumLengthIsExtendedToIt() {
         var endpoints = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS, SHORT_COLUMN_SS).endpoints();
 
-        assertThat(endpoints.widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
+        assertThat(endpoints.footprint().widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
     }
 
     /** The dynamics that can place the right tip: on the end element, and just after it. */
@@ -258,7 +259,7 @@ class HairpinEndpointsTest extends UnitTest {
     void testARightTipPlacedByADynamicIsNotExtendedAndCollapsesOntoTheLeftTip(Neighbor dynamic) {
         var endpoints = fixtureOf(EnumSet.of(dynamic), CROWDED_PITCH_SS, SHORT_COLUMN_SS).endpoints();
 
-        assertThat(endpoints.widthSs())
+        assertThat(endpoints.footprint().widthSs())
             .as("the dynamic's clearance puts the right tip left of the left tip, and the wedge "
                 + "collapses to nothing rather than being lengthened to the minimum")
             .isCloseTo(0.0, within(TOLERANCE_SS));

@@ -34,7 +34,6 @@ import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineSpacing;
-import songscribe.layout.MarkRegions;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.TextBlock;
@@ -103,11 +102,8 @@ public class SystemStacker {
         var xSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line)
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
 
-        var placed = systemLayer.stackAboveWithRegions(
-            content.regions(),
-            new Footprint(xSs, content.widthSs()),
-            TEMPO_MARGIN_SS,
-            StackingUtils.TOP_STAFF_LINE_POSITION);
+        var placed = systemLayer.reserveAbove(
+            content.regions(), xSs, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS);
 
         builder.decorationLayouts().putSongTempoMark(
             LayoutResult.DecorationLayout.Typeset.of(placed, content));
@@ -116,16 +112,13 @@ public class SystemStacker {
     /** Stacked after the column loop so that it clears every other system-tier decoration. */
     private void stackAttribution(LayoutResult.Builder builder) {
         var content = TextBlock.forAttribution(song);
-        var widthSs = content.widthSs();
-        var heightSs = content.heightSs();
+        var xSs = song.getLineWidthSs().value() - content.widthSs() - AttributionMetrics.RIGHT_MARGIN_SS;
 
-        var xSs = song.getLineWidthSs().value() - widthSs - AttributionMetrics.RIGHT_MARGIN_SS;
-
-        var placed = systemLayer.stackAboveWithRegions(
-            MarkRegions.ofBox(widthSs, heightSs),
-            new Footprint(xSs, widthSs),
-            AttributionMetrics.BOTTOM_MARGIN_SS,
-            StackingUtils.TOP_STAFF_LINE_POSITION);
+        var placed = systemLayer.reserveAbove(
+            content.regions(),
+            xSs,
+            StackingUtils.TOP_STAFF_LINE_POSITION,
+            AttributionMetrics.BOTTOM_MARGIN_SS);
 
         builder.decorationLayouts().putAttribution(
             LayoutResult.DecorationLayout.Typeset.of(placed, content), song.getAttributionUserYOffsetSs());
@@ -206,8 +199,8 @@ public class SystemStacker {
             case TempoChangeAttachment ignored -> TEMPO_MARGIN_SS;
         };
 
-        var placed = systemLayer.stackAboveWithRegions(
-            content.regions(), new Footprint(xSs, content.widthSs()), marginSs, staffPosition);
+        var placed = systemLayer.reserveAbove(
+            content.regions(), xSs, staffPosition, marginSs);
 
         builder.decorationLayouts().putTypeset(
             attachment, LayoutResult.DecorationLayout.Typeset.of(placed, content));

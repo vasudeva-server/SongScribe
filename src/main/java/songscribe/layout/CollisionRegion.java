@@ -22,9 +22,7 @@ package songscribe.layout;
 
 /**
  * A sub-region of a composite element's bounding box used for collision detection, so that
- * higher stacking layers can nestle into the open space between sub-regions. Both offsets are
- * measured from the mark's top-left corner: {@code xOffsetSs} rightward from its left edge, and
- * {@code yOffsetSs} downward from its top edge.
+ * higher stacking layers can nestle into the open space between sub-regions.
  */
 public record CollisionRegion(double xOffsetSs, double yOffsetSs, double widthSs, double heightSs) {
 
@@ -42,5 +40,9 @@ public record CollisionRegion(double xOffsetSs, double yOffsetSs, double widthSs
 
     public double bottomYSs() {
         return yOffsetSs + heightSs;
+    }
+
+    public double rightXSs() {
+        return xOffsetSs + widthSs;
     }
 }

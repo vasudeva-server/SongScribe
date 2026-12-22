@@ -121,6 +121,10 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
+    public MarkRegions regions() {
+        return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
+    }
+
     /**
      * @return the last line's baseline offset from the block's top, in staff spaces
      */
