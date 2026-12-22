@@ -33,11 +33,13 @@ import songscribe.engraving.StaffPosition;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
-/** Where the augmentation dots of a note or a rest are drawn, so that reserved space matches the ink. */
+/**
+ * Where the augmentation dots of a note or a rest are drawn, so that reserved space matches the
+ * ink. Coordinates are in staff spaces, with Y growing downward.
+ */
 public final class DotGeometry {
 
-    // Center-to-center spacing between consecutive augmentation dots (in ss): one dot glyph
-    // plus a one-dot-width gap, following LilyPond's stack-by-one-dot-width convention.
+    // LilyPond stacks dots with a gap of one dot width between them.
     private static final double DOT_SPACING_SS =
         SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT) * 2;
 
@@ -46,15 +48,20 @@ public final class DotGeometry {
     private DotGeometry() {}
 
     /**
-     * @return the row, in half staff spaces from the middle line, of the dots of a note at
-     *     {@code position}: a dot never sits on a staff line
+     * A dot never sits on a staff line: the dots of a note on a line are in the space above it.
+     *
+     * @return the row of the dots of a note at {@code position}, counted like a
+     *     {@link StaffPosition}; it can lie outside the range of one
      */
     public static int dotRowSp(StaffPosition position) {
         return position.isOnLine() ? position.value() - 1 : position.value();
     }
 
     /**
-     * @param consumer takes each dot's note-local X, and its Y relative to the note
+     * @param consumer takes the X and then the Y of each dot's origin, from the note's origin
+     * @invariant the first dot is clear of the notehead, and of the flag of a note whose stem
+     *     points up and that is {@link Beaming#UNBEAMED}
+     * @invariant each dot is in the row that {@link #dotRowSp} gives
      */
     public static void forEachDotPosition(
         NoteElement note, Beaming beaming, BiConsumer<? super Double, ? super Double> consumer
@@ -67,14 +74,15 @@ public final class DotGeometry {
     }
 
     /**
-     * @param consumer takes each dot's X, relative to the rest
+     * @param consumer takes the X of each dot's origin, from the rest's origin
      */
     public static void forEachDotPosition(RestElement rest, DoubleConsumer consumer) {
         dotXsSs(firstDotXSs(rest), rest.dots()).forEach(consumer);
     }
 
     /**
-     * @return the note-local right edge of the head and its dots
+     * @return the X, from the note's origin, of the right edge of the head and its dots. A flag
+     *     does not count, although it can push the dots to the right
      */
     public static double dotsRightExtentSs(NoteElement note, Beaming beaming) {
         return rightExtentSs(
@@ -82,16 +90,12 @@ public final class DotGeometry {
     }
 
     /**
-     * @return the right edge of the rest and its dots, relative to the rest
+     * @return the X, from the rest's origin, of the right edge of the rest and its dots
      */
     public static double dotsRightExtentSs(RestElement rest) {
         return rightExtentSs(rest.getGlyphWidthSs(), dotXsSs(firstDotXSs(rest), rest.dots()));
     }
 
-    /**
-     * The dot sits one augmentation-dot width right of the note's right-most obstruction: the
-     * notehead, unless an unbeamed up-stem flag extends further right.
-     */
     private static double firstDotXSs(NoteElement note, Beaming beaming) {
         var obstructionRightSs = note.headBBoxSs().rightSs();
 

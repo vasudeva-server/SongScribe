@@ -248,23 +248,15 @@ public class ElementColumnBuilder {
     }
 
     /**
-     * For a note whose {@linkplain NoteElement#direction drawn} stem points up: when
-     * {@code beaming} is {@link Beaming#UNBEAMED}, the drawn tip of the stem
-     * ({@link StemGeometry#unbeamedStemLengthSs}); when it is {@link Beaming#BEAMED}, the tip of a
-     * stem at the {@linkplain StemGeometry#stemLengthSs standard length}, because spacing reads the
-     * column before the beam pass sets the stem. A beamed stem's drawn ends are its
-     * {@link LayoutResult.StemLayout}'s, not the column's. For any other element, the top of its
-     * head.
+     * For a note whose {@linkplain NoteElement#direction drawn} stem points up, the
+     * {@linkplain StemGeometry#stemTipYSs tip of the stem}, which for a beamed note is not where the
+     * stem is drawn to. For any other element, the top of its head.
      */
     double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
-        if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
-            var direction = note.direction();
-
-            if (direction.isUp()) {
-                return -columnStemLengthSs(note, beaming);
-            }
+        if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isUp()) {
+            return StemGeometry.stemTipYSs(note, beaming);
         }
 
         return elementType.getNoteheadTopOffsetSs();
@@ -277,20 +269,10 @@ public class ElementColumnBuilder {
     double calculateStemBottomSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
-        if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
-            var direction = note.direction();
-
-            if (direction.isDown()) {
-                return columnStemLengthSs(note, beaming);
-            }
+        if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isDown()) {
+            return StemGeometry.stemTipYSs(note, beaming);
         }
 
         return elementType.getNoteheadBottomOffsetSs();
-    }
-
-    private static double columnStemLengthSs(NoteElement note, Beaming beaming) {
-        return beaming == Beaming.BEAMED
-            ? StemGeometry.stemLengthSs(note.getType())
-            : StemGeometry.unbeamedStemLengthSs(note);
     }
 }

@@ -466,12 +466,11 @@ public class LayoutEngine {
                 continue;
             }
 
-            var direction = element.direction();
             var elementYSs = element.getStaffPosition().toSs();
-            var effectiveLenSs = StemGeometry.unbeamedStemLengthSs(element);
+            var tipYSs = elementYSs + StemGeometry.stemTipYSs(element, Beaming.UNBEAMED);
 
-            var topYSs = direction.isUp() ? elementYSs - effectiveLenSs : elementYSs;
-            var bottomYSs = direction.isUp() ? elementYSs : elementYSs + effectiveLenSs;
+            var topYSs = Math.min(elementYSs, tipYSs);
+            var bottomYSs = Math.max(elementYSs, tipYSs);
 
             builder.putStemLayout(element, new LayoutResult.StemLayout(topYSs, bottomYSs, 0));
         }

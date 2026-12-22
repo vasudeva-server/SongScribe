@@ -8,55 +8,58 @@ import songscribe.engraving.LedgerLine;
 import songscribe.smufl.BBox;
 
 /**
- * Stateless calculations for a note's staff position, notehead and ledger lines, so layout
- * algorithms need not import renderer classes.
+ * The notehead of a note, its ledger lines, and what is centered over it. Unless a member says
+ * otherwise, coordinates are in staff spaces from the note's origin, at the center of its
+ * notehead, with Y growing downward.
  */
 public final class NoteGeometry {
 
     private NoteGeometry() {}
 
-    /**
-     * The X span of one ledger line, note-relative and right-positive: it reaches past the note
-     * head on each side.
-     */
+    /** The X span of one ledger line. */
     public record LedgerExtentSs(double leftSs, double rightSs) {}
 
     /**
-     * Per-note ledger-line geometry, identical for all of a note's ledger lines: compute it once
-     * via {@link #getLedgerLineGeometry} and call {@link #extentAtSs} per line. Note-relative, X
-     * right-positive and Y down-positive.
+     * The ledger lines of one note.
      *
-     * @param closestAccidentalSs bounds of the note's nearest accidental close enough to shorten a
-     *     ledger line for, or {@code null} when the note has none
+     * @param baseExtentSs       the span of a ledger line that no accidental shortens
+     * @param accidentalBoundsSs the box of the note's drawn accidental, which shortens the ledger
+     *                           lines beside it, or {@code null} when the note draws none
      */
     public record LedgerLineGeometry(
         LedgerExtentSs baseExtentSs,
-        @Nullable BBox closestAccidentalSs,
+        @Nullable BBox accidentalBoundsSs,
         double headLeftSs
     ) {
         /**
-         * Where the nearest accidental spans this ledger's Y, the left edge is pulled in to the
-         * midpoint between the accidental and the notehead (LilyPond's per-head accidental
-         * shortening), but only where that extends the extent inward.
+         * A ledger line beside the accidental is shortened so that it does not run into it, which
+         * is LilyPond's per-head accidental shortening.
+         *
+         * @param yOffsetSs the Y of the ledger line from the note's origin
+         * @return {@link #baseExtentSs}, except for a line within the height of the accidental's
+         *     box, edges included: its left edge is then no further left than midway between the
+         *     accidental and the notehead
          */
         public LedgerExtentSs extentAtSs(double yOffsetSs) {
-            // closestAccidentalSs and yOffsetSs share the note-center, Y-down origin, so the closed
-            // vertical-range test needs no coordinate conversion. The max is the only guard (LilyPond
-            // left_shorten = max(dist - ledgerLeft, 0)); there is no accRight > ledgerLeft precondition.
-            if (closestAccidentalSs == null
-                || yOffsetSs < closestAccidentalSs.topSs()
-                || yOffsetSs > closestAccidentalSs.bottomSs()) {
+            // The max is the only guard, as in LilyPond's left_shorten = max(dist - ledgerLeft, 0):
+            // do not add a test that the accidental reaches past the ledger line's left edge.
+            if (accidentalBoundsSs == null
+                || yOffsetSs < accidentalBoundsSs.topSs()
+                || yOffsetSs > accidentalBoundsSs.bottomSs()) {
                 return baseExtentSs;
             }
 
-            var accidentalRightSs = closestAccidentalSs.rightSs();
+            var accidentalRightSs = accidentalBoundsSs.rightSs();
             var ledgerLeftSs = Math.max(baseExtentSs.leftSs(), (accidentalRightSs + headLeftSs) / 2);
 
             return new LedgerExtentSs(ledgerLeftSs, baseExtentSs.rightSs());
         }
     }
 
-    /** Compute this once per note and reuse it across the note's ledger lines. */
+    /**
+     * @return ledger lines that reach past each side of the head as drawn by
+     *     {@link LedgerLine#LENGTH_FRACTION} of its width
+     */
     public static LedgerLineGeometry getLedgerLineGeometry(NoteElement note) {
         var bbox = note.headBBoxSs();
         var headLeftSs = bbox.leftSs();
@@ -64,12 +67,12 @@ public final class NoteGeometry {
         var extensionSs = LedgerLine.LENGTH_FRACTION * bbox.widthSs();
         var baseExtentSs = new LedgerExtentSs(headLeftSs - extensionSs, headRightSs + extensionSs);
 
-        return new LedgerLineGeometry(baseExtentSs, AccidentalGeometry.getAccidentalBoundsSs(note), headLeftSs);
+        return new LedgerLineGeometry(baseExtentSs, AccidentalGeometry.drawnBoundsSs(note), headLeftSs);
     }
 
     /**
-     * @return the note-local X of the left edge of the note's head or accidental, whichever reaches
-     *     further left
+     * @return the X of the left edge of the note's head or accidental, whichever reaches further
+     *     left
      */
     public static double inkLeftSs(NoteElement note) {
         var headLeftSs = note.headBBoxSs().leftSs();
@@ -78,7 +81,10 @@ public final class NoteGeometry {
         return placed == null ? headLeftSs : Math.min(headLeftSs, placed.startXSs());
     }
 
-    /** Anything centered over the notehead measures from here, not from the column X. */
+    /**
+     * @return the X, from the note's origin, on which anything centered over the notehead is
+     *     centered; the note's origin itself is not the center
+     */
     public static double getNoteheadCenterXSs(StaffElement note) {
         return note.getType().getElementCenterXSs();
     }

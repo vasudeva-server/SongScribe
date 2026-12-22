@@ -31,6 +31,7 @@ import songscribe.UnitTest;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
+import songscribe.engraving.StemMetrics;
 import songscribe.smufl.SMuFLMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -139,7 +140,7 @@ class StemGeometryTest extends UnitTest {
 
         for (var i = 0; i < notes.size(); i++) {
             var note = notes.get(i);
-            var standardLenSs = StemGeometry.stemLengthSs(note.getType());
+            var standardLenSs = StemMetrics.STEM_LENGTH_SS;
             var headYSs = note.getStaffPosition().toSs();
             var expectedTipYSs = note.direction().isUp() ? headYSs - standardLenSs : headYSs + standardLenSs;
 

@@ -660,8 +660,8 @@ the reason for it is still in hand.
   inside a column. Step 2 decides whether a column owns them.
 - **→ Pass 18f.** A beamed member's column holds a standard-length stem edge on purpose.
   `ElementColumnBuilder.calculateStemTopSs` (`:274`) and `calculateStemBottomSs` (`:292`) take the
-  column's `Beaming`: an unbeamed note's stem-side edge is `StemGeometry.unbeamedStemLengthSs`, and a
-  beamed member's is `StemGeometry.stemLengthSs`, because three readers of the column's stem extent run
+  column's `Beaming`: `StemGeometry.stemTipYSs` gives an unbeamed note's drawn tip, and for a
+  beamed member the tip of a standard-length stem, because three readers of the column's stem extent run
   before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:98-99`),
   `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:170`) and `StructuralStacker.rawObstacleTopSs`
   (`layout/stacking/StructuralStacker.java:246`). The drawn ends of a beamed stem are its
@@ -872,6 +872,7 @@ when the user changes the decision.
 - A file whose line is too wide for the narrowest page size at its least margin is refused with a
   message of its own, not as damaged. The app never narrows the line and never opens the file at
   another width.
+- The insertion preview draws a note's stem as the note gets it on insertion.
 
 **Spacing**
 

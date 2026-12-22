@@ -480,7 +480,7 @@ public enum ElementType {
     ) {
         return switch (appearance) {
             // A stemmed notehead is the only appearance whose bounds reach past the glyph,
-            // so it is the only one that needs the stem and flag.
+            // so it is the only one that needs the stem.
             case NoteheadAppearance(StemmedNotehead notehead) -> kind == Kind.GRACE_NOTE
                 ? computeGraceNoteBoundsSs(notehead)
                 : computeStemmedNoteBoundsSs(notehead);
@@ -547,7 +547,8 @@ public enum ElementType {
     }
 
     /**
-     * @return where the stem of a grace note, which always points up, attaches to its head
+     * @return where the stem of a grace note with this head, which always points up, attaches to
+     *     it: from the head's origin, at {@link #GRACE_NOTE_SCALE}
      */
     public static Anchor graceStemUpSE(StemmedNotehead notehead) {
         var anchor = SMuFLMetadata.stemAnchors(notehead).stemUpSE();

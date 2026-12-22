@@ -138,7 +138,7 @@ public class VerticalStackingCalculator {
                 continue;
             }
 
-            var bounds = AccidentalGeometry.getAccidentalBoundsSs(note);
+            var bounds = AccidentalGeometry.stackingBoundsSs(note);
 
             if (bounds == null) {
                 continue;

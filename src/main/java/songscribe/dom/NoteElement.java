@@ -169,6 +169,9 @@ public final class NoteElement extends StaffElement implements Dottable {
         return beam == null ? naturalDirection() : beam.direction();
     }
 
+    /**
+     * A grace note always answers {@code NONE}, whatever {@link #setDots} gave it.
+     */
     @Override
     public Dots dots() {
         return getType().isGraceNote() ? Dots.NONE : dots;

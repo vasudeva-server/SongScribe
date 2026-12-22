@@ -189,9 +189,9 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         int frenchShorteningLevels;
 
         // The insertion preview is the one stemmed note with no stem layout: it is not an element
-        // of the line, so it is drawn at the standard length.
+        // of the line. It shows the stem that the note gets when it is inserted in no beam.
         if (stemLayout == null) {
-            stemTipY = upper ? -geom.lengthSs() : geom.lengthSs();
+            stemTipY = StemGeometry.stemTipYSs(note, Beaming.UNBEAMED);
             frenchShorteningLevels = 0;
         } else {
             stemTipY = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
@@ -362,6 +362,6 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             return Beaming.UNBEAMED;
         }
 
-        return Beaming.of(line.spanRegistry().findBeamJoining(line.getElementIndex(note)));
+        return Beaming.of(line, line.getElementIndex(note));
     }
 }

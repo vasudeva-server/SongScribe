@@ -107,8 +107,8 @@ public final class KeyChangeElement extends StructuralElement {
     }
 
     /**
-     * The glyph run and the content are the same extent; the type's own width is only the floor
-     * described in {@code ElementType.computeKeySignatureBoundsSs}.
+     * The width of what this key change draws, which the type's own width
+     * ({@link ElementType#getElementWidthSs()}) only bounds from below.
      */
     @Override
     public double getGlyphWidthSs() {

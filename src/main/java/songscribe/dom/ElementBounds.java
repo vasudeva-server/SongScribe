@@ -21,8 +21,8 @@
 package songscribe.dom;
 
 /**
- * The seven measurements of an element type in staff spaces, computed once from the type's
- * appearance and never changed.
+ * The measurements of an element type in staff spaces, computed once from the type's appearance
+ * and never changed.
  */
 record ElementBounds(
     double baseWidthSs,

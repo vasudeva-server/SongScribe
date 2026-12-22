@@ -34,13 +34,13 @@ public enum Beaming {
 
     UNBEAMED;
 
+    /**
+     * @param beam the beam that joins the note, or {@code null} when none does
+     */
     public static Beaming of(@Nullable Beam beam) {
         return beam != null ? BEAMED : UNBEAMED;
     }
 
-    /**
-     * @return how the element at {@code index} of {@code line} is beamed
-     */
     public static Beaming of(Line line, int index) {
         return of(line.spanRegistry().findBeamJoining(index));
     }

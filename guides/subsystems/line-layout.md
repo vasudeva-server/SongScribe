@@ -12,6 +12,7 @@ Read `LayoutEngine` first.
 - `HorizontalNudges`
 - `Beaming`
 - `NoteGeometry`
+- `AccidentalGeometry`
 - `StemGeometry`
 - `DotGeometry`
 - `SlideGeometry`

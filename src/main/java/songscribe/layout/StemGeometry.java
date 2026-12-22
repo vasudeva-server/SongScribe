@@ -11,22 +11,20 @@ import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
 
-/** Constants and stateless calculations for a note's stem and the flag at its tip. */
+/**
+ * The stem of a note and the flag at its tip. Unless a member says otherwise, coordinates are in
+ * staff spaces from the note's origin, at the center of its notehead, with Y growing downward.
+ */
 public final class StemGeometry {
 
-    /** LilyPond's {@code shortening_step}, halved to ss. */
-    private static final double FORCED_SHORTEN_PER_STEP_SS = 1.0 / 6.0;
+    /** LilyPond's {@code shortening_step}, halved to staff spaces. */
+    public static final double FORCED_SHORTEN_PER_STEP_SS = 1.0 / 6.0;
 
-    /** LilyPond's {@code 2·stem-shorten[0]}, halved to ss. */
-    private static final double MAX_FORCED_SHORTEN_SS = 1.0;
+    /** LilyPond's {@code 2·stem-shorten[0]}, halved to staff spaces. */
+    public static final double MAX_FORCED_SHORTEN_SS = 1.0;
 
     private StemGeometry() {}
 
-    /**
-     * A stem is forced when it {@linkplain NoteElement#stemOpposesNaturalDirection() opposes its
-     * natural direction}, whoever turned it. An unbeamed auto stem is never shortened, and neither
-     * is a grace stem.
-     */
     private static double forcedShorteningSs(NoteElement note) {
         if (!note.stemOpposesNaturalDirection()) {
             return 0.0;
@@ -36,25 +34,40 @@ public final class StemGeometry {
         return Math.min(MAX_FORCED_SHORTEN_SS, shortenSs);
     }
 
-    /** The length of a stem before a beam or the middle line lengthens it or a forced direction shortens it. */
-    public static double stemLengthSs(ElementType noteType) {
+    private static double standardStemLengthSs(ElementType noteType) {
         return noteType.isGraceNote()
             ? StemMetrics.GRACE_NOTE_STEM_LENGTH_SS
             : StemMetrics.STEM_LENGTH_SS;
     }
 
     /**
-     * The length of an unbeamed stem, measured from the notehead's center: the
-     * {@linkplain #stemLengthSs standard length}, plus the lengthening that brings a stem
-     * pointing toward the middle line to the middle line (none for a grace note), minus the
-     * {@linkplain #forcedShorteningSs forced shortening}.
+     * The Y of the tip of a note's stem. An {@link Beaming#UNBEAMED} note's stem is drawn to this
+     * tip, and has the standard length of its type with two exceptions, neither of which applies to
+     * a grace note. A {@link Beaming#BEAMED} note gets the tip of a stem of standard length, because
+     * spacing needs a tip before the beam pass sets the stem; its drawn ends are those of its
+     * {@link LayoutResult.StemLayout}.
      *
      * @param note must satisfy {@link ElementType#isNoteWithStem()}
+     * @invariant an unbeamed stem that points toward the middle line reaches at least to the middle
+     *     line
+     * @invariant an unbeamed stem that
+     *     {@linkplain NoteElement#stemOpposesNaturalDirection() opposes its natural direction} is
+     *     shorter than standard by {@value #FORCED_SHORTEN_PER_STEP_SS} for each staff position the
+     *     note is from the middle line, plus one more such step, and by no more than
+     *     {@value #MAX_FORCED_SHORTEN_SS}
      */
-    public static double unbeamedStemLengthSs(NoteElement note) {
+    public static double stemTipYSs(NoteElement note, Beaming beaming) {
+        var lengthSs = beaming == Beaming.BEAMED
+            ? standardStemLengthSs(note.getType())
+            : unbeamedStemLengthSs(note);
+
+        return note.direction().isUp() ? -lengthSs : lengthSs;
+    }
+
+    private static double unbeamedStemLengthSs(NoteElement note) {
         var noteType = note.getType();
         var direction = note.direction();
-        var standardLenSs = stemLengthSs(noteType);
+        var standardLenSs = standardStemLengthSs(noteType);
         var lengtheningSs = 0.0;
 
         if (!noteType.isGraceNote()) {
@@ -77,7 +90,7 @@ public final class StemGeometry {
             ? ElementType.graceStemUpSE(note.stemmedNotehead())
             : stemSideAnchor(note.stemmedNotehead(), direction);
 
-        return new BaseStem(stemLeftXSs(anchor, direction), anchor.ySs(), stemLengthSs(noteType));
+        return new BaseStem(stemLeftXSs(anchor, direction), anchor.ySs());
     }
 
     private static double stemLeftXSs(Anchor anchor, Direction direction) {
@@ -96,8 +109,12 @@ public final class StemGeometry {
     }
 
     /**
-     * @return the X of the origin a flag glyph is drawn from. A grace flag is narrower than the
-     *     stem it hangs on, so it is centered on it.
+     * A grace flag is drawn scaled down while its stem keeps the full width, so the flag's origin
+     * is moved inward to center its stem edge on the stem.
+     *
+     * @param stemLeftXSs the X of the stem's left edge
+     * @return the X of the origin a flag glyph is drawn from, in the coordinates of
+     *     {@code stemLeftXSs}
      */
     public static double flagOriginXSs(ElementType noteType, double stemLeftXSs) {
         if (!noteType.isGraceNote()) {
@@ -108,12 +125,11 @@ public final class StemGeometry {
     }
 
     /**
-     * The single source of truth for where the flag sits, so spacing reservation,
-     * augmentation-dot clearance and column geometry never drift apart. In the note's local
-     * coordinate space. The box's tip side lies at the tip of the unbeamed stem
-     * ({@link #unbeamedStemLengthSs}), where the renderer attaches the flag.
+     * Spacing and dot clearance reserve this box, so the drawn flag must lie in it.
      *
-     * @return {@code null} when the note is beamed or its type has no flag glyph
+     * @return the box of the flag as drawn, at {@link ElementType#GRACE_NOTE_SCALE} for a grace
+     *     note, hanging from the {@linkplain #stemTipYSs tip of the unbeamed stem}; {@code null}
+     *     when the note is beamed or has no flag
      */
     @Nullable
     public static BBox flagBBoxLocalSs(NoteElement note, Beaming beaming) {
@@ -130,8 +146,6 @@ public final class StemGeometry {
             return null;
         }
 
-        var stemLenSs = unbeamedStemLengthSs(note);
-        var stemTipYSs = direction.isUp() ? -stemLenSs : stemLenSs;
         var glyphBBox = SMuFLMetadata.bboxSs(flagGlyph);
         var drawnBBox = noteType.isGraceNote()
             ? glyphBBox.scale(ElementType.GRACE_NOTE_SCALE)
@@ -139,12 +153,14 @@ public final class StemGeometry {
 
         return drawnBBox
             .translateXSs(flagOriginXSs(noteType, computeBaseStem(note).stemLeftXSs()))
-            .translateYSs(stemTipYSs);
+            .translateYSs(stemTipYSs(note, beaming));
     }
 
     /**
-     * @param note    a non-grace note
-     * @param noteXSs the X of the note's origin
+     * @param note      must satisfy {@link ElementType#isNoteWithStem()} and not be a grace note
+     * @param noteXSs   the X of the note's origin
+     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
+     * @return the X of the center of the stem, in the coordinates of {@code noteXSs}
      */
     public static double stemCenterXSs(NoteElement note, double noteXSs, Direction direction) {
         var stemLeftXSs = stemLeftXSs(stemSideAnchor(note.stemmedNotehead(), direction), direction);
@@ -152,8 +168,8 @@ public final class StemGeometry {
     }
 
     /**
-     * @param stemLeftXSs relative to notehead origin
-     * @param lengthSs    without beam lengthening
+     * @param stemLeftXSs the X of the stem's left edge
+     * @param anchorYSs   the Y where the drawn stem joins the notehead
      */
-    public record BaseStem(double stemLeftXSs, double anchorYSs, double lengthSs) {}
+    public record BaseStem(double stemLeftXSs, double anchorYSs) {}
 }
