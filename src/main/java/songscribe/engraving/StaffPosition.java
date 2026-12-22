@@ -66,6 +66,8 @@ public record StaffPosition(int value) {
      */
     public static final StaffPosition MAX = new StaffPosition(MAX_VALUE_SP);
 
+    public static final StaffPosition MIDDLE_LINE = new StaffPosition(0);
+
     public StaffPosition {
         if (value < MIN_VALUE_SP || value > MAX_VALUE_SP) {
             throw new PitchOutOfRangeException(value);

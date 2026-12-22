@@ -35,7 +35,7 @@ public final class AccidentalGeometry {
         return note.getType().isGraceNote() ? ElementType.GRACE_NOTE_SCALE * widthSs : widthSs;
     }
 
-    /** The renderer and {@code NoteColumnGeometry} must share this, or the drawn glyphs and the glissando clearance drift apart. */
+    /** The renderer and {@link NoteGeometry#inkLeftSs} must share this, or the drawn glyphs and the reserved space drift apart. */
     public static float getAccidentalStartXSs(NoteElement note) {
         var paddingSs = note.getType().isGraceNote()
             ? GRACE_ACCIDENTAL_PADDING_SS

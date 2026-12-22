@@ -28,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementType;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -44,15 +43,6 @@ import songscribe.smufl.SMuFLMetadata;
  * Builds {@link ElementColumn} instances from a Line's elements.
  */
 public class ElementColumnBuilder {
-
-    /**
-     * Grace notehead width: the regular black notehead at {@link ElementType#GRACE_NOTE_SCALE}.
-     * Deliberately <em>not</em> SMuFL's {@code noteheadBlackSmall}, a cue-staff glyph wider than
-     * the head actually drawn. The layout does not read this; it is the independent cross-check
-     * the tests assert against.
-     */
-    public static final double GRACE_NOTE_HEAD_WIDTH_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs() * ElementType.GRACE_NOTE_SCALE;
 
     // Non-hyphenated syllables reserve more than the bare space glyph, so consecutive words
     // read as clearly separated rather than crowded.
@@ -182,15 +172,8 @@ public class ElementColumnBuilder {
     }
 
     public static double calculateLeftExtentSs(StaffElement element) {
-        // Element head left edge is at xSs (the glyph origin), so the extent starts at 0
-        var extentSs = 0.0;
-
-        if (element instanceof NoteElement note && note.accidentalState().drawn() != null) {
-            var accidentalWidthSs = AccidentalGeometry.getAccidentalWidthSs(note);
-            extentSs -= (accidentalWidthSs + AccidentalGeometry.ACCIDENTAL_PADDING_SS);
-        }
-
-        return extentSs;
+        // Any other element starts at its glyph origin.
+        return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
     }
 
     /** Includes dots and fall, for minimum spacing. */
@@ -212,7 +195,7 @@ public class ElementColumnBuilder {
 
     /**
      * The direction that decides a note's right extent is the drawn one
-     * ({@link StemGeometry#effectiveDirection}).
+     * ({@link NoteElement#direction}).
      */
     private static double calculateRightExtentInternal(
         StaffElement element,
@@ -225,21 +208,21 @@ public class ElementColumnBuilder {
             return element.getGlyphWidthSs();
         }
 
-        var direction = StemGeometry.effectiveDirection(note);
+        var direction = note.direction();
 
         // Element head right edge — per type, so a whole note is measured as a whole note and a
         // grace note as the grace-scaled head.
         var noteheadRightExtentSs = note.getType().getElementWidthSs();
 
         // Augmentation dots extend the right edge. Derived from the same positions the renderer
-        // draws (see NoteGeometry.dotsRightExtentSs), so spacing reserves exactly what is painted —
+        // draws (see DotGeometry.dotsRightExtentSs), so spacing reserves exactly what is painted —
         // the dots already clear the flag when an unbeamed up-stem one is present.
         var baseRightExtentSs = includeAugmentation
-            ? DotGeometry.dotsRightExtentSs(note, beaming, direction, noteheadRightExtentSs)
+            ? DotGeometry.dotsRightExtentSs(note, beaming, direction)
             : noteheadRightExtentSs;
 
         var flagBBox = StemGeometry.flagBBoxLocalSs(note, direction, beaming);
-        var flagRightExtentSs = (flagBBox == null) ? 0.0 : flagBBox.getMaxX();
+        var flagRightExtentSs = (flagBBox == null) ? 0.0 : flagBBox.rightSs();
 
         var rightExtentSs = Math.max(baseRightExtentSs, flagRightExtentSs);
 
@@ -263,7 +246,7 @@ public class ElementColumnBuilder {
     }
 
     /**
-     * For a note whose {@linkplain StemGeometry#effectiveDirection drawn} stem points up: when
+     * For a note whose {@linkplain NoteElement#direction drawn} stem points up: when
      * {@code beaming} is {@link Beaming#UNBEAMED}, the drawn tip of the stem
      * ({@link StemGeometry#unbeamedStemLengthSs}); when it is {@link Beaming#BEAMED}, the tip of a
      * stem at the {@linkplain StemGeometry#stemLengthSs standard length}, because spacing reads the
@@ -275,7 +258,7 @@ public class ElementColumnBuilder {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
-            var direction = StemGeometry.effectiveDirection(note);
+            var direction = note.direction();
 
             if (direction.isUp()) {
                 return -columnStemLengthSs(note, direction, beaming);
@@ -293,7 +276,7 @@ public class ElementColumnBuilder {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem()) {
-            var direction = StemGeometry.effectiveDirection(note);
+            var direction = note.direction();
 
             if (direction.isDown()) {
                 return columnStemLengthSs(note, direction, beaming);

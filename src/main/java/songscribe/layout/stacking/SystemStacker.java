@@ -29,7 +29,6 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.AttributionMetrics;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
@@ -149,7 +148,7 @@ public class SystemStacker {
         }
 
         var columnXSs = column.getXSs();
-        var staffPosition = ElementSeat.seatSp(note).value();
+        var staffPosition = note.seatSp().value();
         var annotationValue = annotation.getAnnotation();
         var content = TextBlock.forAnnotation(annotationValue, annotationFont());
         var widthSs = content.widthSs();
@@ -186,7 +185,7 @@ public class SystemStacker {
         LayoutResult.Builder builder) {
 
         var xSs = column.getXSs();
-        var staffPosition = ElementSeat.seatSp(column.getElement()).value();
+        var staffPosition = column.getElement().seatSp().value();
         var font = annotationFont();
         var content = switch (attachment) {
             case BeatChangeAttachment beatChangeAttachment ->

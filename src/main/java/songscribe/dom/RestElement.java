@@ -47,6 +47,7 @@ public final class RestElement extends StructuralElement implements Dottable {
         return appearance().glyph();
     }
 
+    @Override
     public StaffPosition seatSp() {
         return new StaffPosition(appearance().seatSp());
     }

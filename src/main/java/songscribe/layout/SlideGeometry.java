@@ -56,7 +56,6 @@ public final class SlideGeometry {
     public record NoteContext(
         NoteElement note,
         double cySs,
-        double columnRightXSs,
         double glissLeftXSs,
         double glissRightXSs
     ) {
@@ -65,7 +64,6 @@ public final class SlideGeometry {
             return new NoteContext(
                 note,
                 cySs,
-                columnRightXSs + shiftSs,
                 glissLeftXSs + shiftSs,
                 glissRightXSs + shiftSs
             );
@@ -85,12 +83,12 @@ public final class SlideGeometry {
     ) {
         var cy = NoteGeometry.noteStaffPositionToCoordinateSs(note.getStaffPosition().value(), middleLineYSs);
 
-        var attachExtent = NoteColumnGeometry.glissandoAttachExtentSs(note, beaming);
-        var columnRightXSs = elementXSs + NoteColumnGeometry.extentSs(note, attachExtent).rightSs();
-        var glissLeftXSs = elementXSs + attachExtent.leftSs();
-        var glissRightXSs = elementXSs + attachExtent.rightSs();
+        // Ledger lines and the flag are excluded: a glissando, pinned at notehead-center Y, never
+        // meets them.
+        var glissLeftXSs = elementXSs + NoteGeometry.inkLeftSs(note);
+        var glissRightXSs = elementXSs + DotGeometry.dotsRightExtentSs(note, beaming, note.direction());
 
-        return new NoteContext(note, cy, columnRightXSs, glissLeftXSs, glissRightXSs);
+        return new NoteContext(note, cy, glissLeftXSs, glissRightXSs);
     }
 
     /**
@@ -140,7 +138,7 @@ public final class SlideGeometry {
     }
 
     public static Rectangle2D.Double computeFallBoundsSs(NoteContext src) {
-        var glyphXSs = src.columnRightXSs() + FALL_GAP_SS;
+        var glyphXSs = src.glissRightXSs() + FALL_GAP_SS;
         var glyphYSs = src.cySs();
 
         // The glyph bbox is in staff spaces with the renderer's Y-down convention, relative to the

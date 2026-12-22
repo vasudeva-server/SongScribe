@@ -24,13 +24,13 @@ public final class DotGeometry {
      * notehead, unless an unbeamed up-stem flag extends further right.
      */
     public static double firstDotXSs(NoteElement note, Beaming beaming, Direction direction) {
-        var obstructionRightSs = SMuFLMetadata.bboxSs(note.notehead().glyph()).rightSs();
+        var obstructionRightSs = note.headBBoxSs().rightSs();
 
         if (direction.isUp()) {
             var flagBBox = StemGeometry.flagBBoxLocalSs(note, Direction.UP, beaming);
 
             if (flagBBox != null) {
-                obstructionRightSs = Math.max(obstructionRightSs, flagBBox.getMaxX());
+                obstructionRightSs = Math.max(obstructionRightSs, flagBBox.rightSs());
             }
         }
 
@@ -55,10 +55,14 @@ public final class DotGeometry {
         }
     }
 
-    /** Derived from the dot positions {@link #forEachDotPosition} feeds the renderer, so reserved space matches the ink. */
-    public static double dotsRightExtentSs(
-        NoteElement note, Beaming beaming, Direction direction, double baseRightSs
-    ) {
+    /**
+     * Derived from the dot positions {@link #forEachDotPosition} feeds the renderer, so reserved space matches the ink.
+     *
+     * @return the note-local right edge of the head and its dots
+     */
+    public static double dotsRightExtentSs(NoteElement note, Beaming beaming, Direction direction) {
+        var baseRightSs = note.getType().getElementWidthSs();
+
         if (note.dots() == Dots.NONE) {
             return baseRightSs;
         }

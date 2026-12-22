@@ -12,7 +12,6 @@ Read `LayoutEngine` first.
 - `HorizontalNudges`
 - `Beaming`
 - `NoteGeometry`
-- `NoteColumnGeometry`
 - `StemGeometry`
 - `DotGeometry`
 - `SlideGeometry`
@@ -23,7 +22,6 @@ Read `LayoutEngine` first.
 - `SpanEnd`
 - `DynamicGeometry`
 - `ElementAtColumn`
-- `ElementSeat`
 - `DecorationContent`
 - `TypesetItem`
 - `LineStack`

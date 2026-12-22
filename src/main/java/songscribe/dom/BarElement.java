@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import songscribe.engraving.StaffPosition;
+
 /**
  * A barline or a repeat sign: a non-sounding element drawn as a sequence of strokes across the
  * staff.
@@ -42,5 +44,10 @@ public final class BarElement extends StructuralElement {
         copy.copyStateFrom(this);
 
         return copy;
+    }
+
+    @Override
+    public StaffPosition seatSp() {
+        return StaffPosition.MIDDLE_LINE;
     }
 }

@@ -1,7 +1,5 @@
 package songscribe.layout;
 
-import java.awt.geom.Rectangle2D;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Direction;
@@ -9,6 +7,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.StemMetrics;
 import songscribe.smufl.Anchor;
+import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
 
@@ -21,19 +20,7 @@ public final class StemGeometry {
     /** LilyPond's {@code 2·stem-shorten[0]}, halved to ss. */
     private static final double MAX_FORCED_SHORTEN_SS = 1.0;
 
-    private static final Anchor GRACE_STEM_UP_SE = new Anchor(
-        SMuFLMetadata.stemAnchors(StemmedNotehead.BLACK).stemUpSE().xSs()
-            * ElementType.GRACE_NOTE_SCALE,
-        SMuFLMetadata.stemAnchors(StemmedNotehead.BLACK).stemUpSE().ySs()
-            * ElementType.GRACE_NOTE_SCALE
-    );
-
     private StemGeometry() {}
-
-    /** The <em>drawn</em> stem direction: a grace note is always drawn stem up, whatever it answers. */
-    public static Direction effectiveDirection(NoteElement note) {
-        return note.getType().isGraceNote() ? Direction.UP : note.direction();
-    }
 
     /**
      * A stem is forced when it {@linkplain NoteElement#stemOpposesNaturalDirection() opposes its
@@ -84,7 +71,9 @@ public final class StemGeometry {
     public static BaseStem computeBaseStem(NoteElement note, Direction direction) {
         var noteType = note.getType();
         var isGrace = noteType.isGraceNote();
-        var anchor = isGrace ? GRACE_STEM_UP_SE : stemSideAnchor(note.stemmedNotehead(), direction);
+        var anchor = isGrace
+            ? ElementType.graceStemUpSE(note.stemmedNotehead())
+            : stemSideAnchor(note.stemmedNotehead(), direction);
 
         return new BaseStem(stemLeftXSs(anchor, direction), anchor.ySs(), stemLengthSs(noteType));
     }
@@ -118,7 +107,7 @@ public final class StemGeometry {
      * @return {@code null} when the note is beamed, stemless, or its type has no flag glyph
      */
     @Nullable
-    public static Rectangle2D flagBBoxLocalSs(NoteElement note, Direction direction, Beaming beaming) {
+    public static BBox flagBBoxLocalSs(NoteElement note, Direction direction, Beaming beaming) {
         var noteType = note.getType();
 
         if (beaming == Beaming.BEAMED || !noteType.isNoteWithStem()) {
@@ -137,21 +126,13 @@ public final class StemGeometry {
         var flagBBox = SMuFLMetadata.bboxSs(flagGlyph);
 
         if (noteType.isGraceNote()) {
-            var scale = (double) ElementType.GRACE_NOTE_SCALE;
-            var flagOriginX = getGraceFlagOriginXSs(stemLeftXSs);
-
-            return new Rectangle2D.Double(
-                flagOriginX + flagBBox.leftSs() * scale,
-                stemTipYSs + flagBBox.topSs() * scale,
-                flagBBox.widthSs() * scale,
-                flagBBox.heightSs() * scale);
+            return flagBBox
+                .scale(ElementType.GRACE_NOTE_SCALE)
+                .translateXSs(getGraceFlagOriginXSs(stemLeftXSs))
+                .translateYSs(stemTipYSs);
         }
 
-        return new Rectangle2D.Double(
-            stemLeftXSs + flagBBox.leftSs(),
-            stemTipYSs + flagBBox.topSs(),
-            flagBBox.widthSs(),
-            flagBBox.heightSs());
+        return flagBBox.translateXSs(stemLeftXSs).translateYSs(stemTipYSs);
     }
 
     /**

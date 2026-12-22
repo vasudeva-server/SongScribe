@@ -26,6 +26,7 @@ package songscribe.smufl;
 public enum StemmedNotehead implements Notehead {
 
     BLACK(SMuFLGlyph.NOTEHEAD_BLACK),
+    BLACK_SMALL(SMuFLGlyph.NOTEHEAD_BLACK_SMALL),
     HALF(SMuFLGlyph.NOTEHEAD_HALF);
 
     private final SMuFLGlyph glyph;

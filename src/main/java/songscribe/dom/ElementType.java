@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
+import songscribe.smufl.Anchor;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
@@ -72,7 +73,7 @@ public enum ElementType {
     DEMI_SEMIQUAVER_REST(Kind.REST, NoteValue.THIRTY_SECOND,
         new DottableGlyphAppearance(SMuFLGlyph.REST_32ND, 0)),
 
-    GRACE_QUAVER(Kind.GRACE_NOTE, NoteValue.EIGHTH, new NoteheadAppearance(StemmedNotehead.BLACK)),
+    GRACE_QUAVER(Kind.GRACE_NOTE, NoteValue.EIGHTH, new NoteheadAppearance(StemmedNotehead.BLACK_SMALL)),
 
     REPEAT_LEFT(Kind.REPEAT, BarAppearance.of(THICK, THIN, DOTS)),
     REPEAT_RIGHT(Kind.REPEAT, BarAppearance.of(DOTS, THIN, THICK)),
@@ -539,17 +540,16 @@ public enum ElementType {
     private static ElementBounds computeGraceNoteBoundsSs(
         Kind kind, @Nullable NoteValue value, StemmedNotehead notehead
     ) {
-        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph());
+        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(GRACE_NOTE_SCALE);
         double scale = GRACE_NOTE_SCALE;
 
-        var headBottomSs = headBBox.bottomSs() * scale;
-        var headRightSs = headBBox.rightSs() * scale;
+        var headBottomSs = headBBox.bottomSs();
+        var headRightSs = headBBox.rightSs();
 
-        var stemUpSE = SMuFLMetadata.stemAnchors(notehead).stemUpSE();
-        var stemUpXSs = stemUpSE.xSs() * scale;
-        var stemUpYSs = stemUpSE.ySs() * scale;
+        var stemUpSE = graceStemUpSE(notehead);
+        var stemUpXSs = stemUpSE.xSs();
 
-        var upTopSs = stemUpYSs - StemMetrics.GRACE_NOTE_STEM_LENGTH_SS;
+        var upTopSs = stemUpSE.ySs() - StemMetrics.GRACE_NOTE_STEM_LENGTH_SS;
         var widthSs = headRightSs;
         var flagGlyph = flagGlyph(kind, value, Direction.UP);
 
@@ -558,7 +558,7 @@ public enum ElementType {
             widthSs = Math.max(widthSs, stemUpXSs + flagRightSs);
         }
 
-        var headTopSs = headBBox.topSs() * scale;
+        var headTopSs = headBBox.topSs();
         var heightSs = headBottomSs - upTopSs;
 
         return new ElementBounds(
@@ -571,6 +571,14 @@ public enum ElementType {
             upTopSs,
             upTopSs
         );
+    }
+
+    /**
+     * @return where the stem of a grace note, which always points up, attaches to its head
+     */
+    public static Anchor graceStemUpSE(StemmedNotehead notehead) {
+        var anchor = SMuFLMetadata.stemAnchors(notehead).stemUpSE();
+        return new Anchor(anchor.xSs() * GRACE_NOTE_SCALE, anchor.ySs() * GRACE_NOTE_SCALE);
     }
 
     private static ElementBounds computeGlyphBoundsSs(SMuFLGlyph glyph) {

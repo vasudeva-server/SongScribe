@@ -52,7 +52,7 @@ final class ElementHitGeometry {
 
         // Layout space puts the staff midline at Y = 0, so the element's Y is the seat of its ink
         // alone.
-        var elementYSs = NoteGeometry.noteStaffPositionToCoordinateSs(ElementSeat.seatSp(element).value(), 0);
+        var elementYSs = NoteGeometry.noteStaffPositionToCoordinateSs(element.seatSp().value(), 0);
         var topOffsetSs = elementType.getNoteheadTopOffsetSs();
         var minHitSizeSs = DocumentScale.toSs(MIN_HIT_SIZE).value();
 

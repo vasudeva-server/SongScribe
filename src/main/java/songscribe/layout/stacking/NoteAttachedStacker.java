@@ -34,7 +34,6 @@ import songscribe.layout.ColumnsByElement;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.ElementAtColumn;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.NoteGeometry;
@@ -260,7 +259,7 @@ public class NoteAttachedStacker {
     }
 
     public static NoteBounds computeNoteBounds(StaffElement element) {
-        var centerYSs = ElementSeat.seatSs(element);
+        var centerYSs = element.seatSp().toSs();
         var type = element.getType();
         var noteheadTopSs = centerYSs + type.getNoteheadTopOffsetSs();
         var noteheadBotSs = centerYSs + type.getNoteheadBottomOffsetSs();
@@ -289,7 +288,7 @@ public class NoteAttachedStacker {
             double botSs;
 
             if (stemLayout != null) {
-                var centerYSs = ElementSeat.seatSs(element);
+                var centerYSs = element.seatSp().toSs();
                 var type = element.getType();
                 var noteheadTopSs = centerYSs + type.getNoteheadTopOffsetSs();
                 var noteheadBotSs = centerYSs + type.getNoteheadBottomOffsetSs();

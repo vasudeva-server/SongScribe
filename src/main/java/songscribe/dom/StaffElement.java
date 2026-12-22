@@ -29,6 +29,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.engraving.StaffPosition;
 import songscribe.error.RuntimeError;
 
 /**
@@ -233,6 +234,11 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      */
     @Override
     public abstract StaffElement clone();
+
+    /**
+     * @return where the element's ink sits vertically on the staff, which for a note is its pitch
+     */
+    public abstract StaffPosition seatSp();
 
     /**
      * The notehead alone for a note, excluding stem, flag and augmentation dots. Prefer it to

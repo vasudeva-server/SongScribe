@@ -54,6 +54,17 @@ public record BBox(double leftSs, double topSs, double rightSs, double bottomSs)
         return new BBox(leftSs + dxSs, topSs, rightSs + dxSs, bottomSs);
     }
 
+    public BBox translateYSs(double dySs) {
+        return new BBox(leftSs, topSs + dySs, rightSs, bottomSs + dySs);
+    }
+
+    /**
+     * @param factor scales about the pen origin; not negative
+     */
+    public BBox scale(double factor) {
+        return new BBox(leftSs * factor, topSs * factor, rightSs * factor, bottomSs * factor);
+    }
+
     public BBox union(BBox other) {
         return new BBox(
             Math.min(leftSs, other.leftSs),

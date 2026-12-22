@@ -29,7 +29,9 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
 import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.smufl.BBox;
 import songscribe.smufl.Notehead;
+import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
 
 /**
@@ -71,6 +73,15 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
+     * @return the box of the head as drawn, note-local; a grace note's is at
+     * {@link ElementType#GRACE_NOTE_SCALE}
+     */
+    public BBox headBBoxSs() {
+        var bbox = SMuFLMetadata.bboxSs(notehead().glyph());
+        return getType().isGraceNote() ? bbox.scale(ElementType.GRACE_NOTE_SCALE) : bbox;
+    }
+
+    /**
      * Ask it only of a note whose type {@link ElementType#isNoteWithStem()}.
      */
     public StemmedNotehead stemmedNotehead() {
@@ -78,6 +89,11 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     public StaffPosition getStaffPosition() {
+        return staffPosition;
+    }
+
+    @Override
+    public StaffPosition seatSp() {
         return staffPosition;
     }
 

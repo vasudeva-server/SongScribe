@@ -141,14 +141,14 @@ public final class ElementColumn {
     }
 
     /**
-     * The <em>drawn</em> stem direction ({@link StemGeometry#effectiveDirection}), so a grace note
+     * The <em>drawn</em> stem direction ({@link NoteElement#direction}), so a grace note
      * reports {@code UP}, the only direction it ever renders.
      *
      * @return {@code null} when this column's element renders no stem
      */
     public @Nullable Direction stemDirection() {
         return element.getType().isNoteWithStem() && element instanceof NoteElement note
-            ? StemGeometry.effectiveDirection(note)
+            ? note.direction()
             : null;
     }
 
@@ -200,8 +200,8 @@ public final class ElementColumn {
 
         // The bbox is note-local; getPositionSs() lifts it onto the same absolute axis as the span.
         var positionSs = getPositionSs();
-        var flagTopYSs = positionSs + flagBoundsSs.getMinY();
-        var flagBottomYSs = positionSs + flagBoundsSs.getMaxY();
+        var flagTopYSs = positionSs + flagBoundsSs.topSs();
+        var flagBottomYSs = positionSs + flagBoundsSs.bottomSs();
 
         if (flagBottomYSs <= neighbourTopYSs || flagTopYSs >= neighbourBottomYSs) {
             return noteheadWidthSs;
@@ -271,7 +271,7 @@ public final class ElementColumn {
 
     /** Screen-down: a more negative value is higher on the staff. The absolute vertical anchor. */
     public double getPositionSs() {
-        return ElementSeat.seatSs(element);
+        return element.seatSp().toSs();
     }
 
     public double getAbsoluteTopYSs() {

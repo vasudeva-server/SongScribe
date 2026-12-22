@@ -2,14 +2,11 @@ package songscribe.layout;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Direction;
-import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.LedgerLine;
 import songscribe.engraving.Staff;
 import songscribe.smufl.BBox;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Stateless calculations for a note's staff position, notehead and ledger lines, so layout
@@ -74,32 +71,27 @@ public final class NoteGeometry {
 
     /** Compute this once per note and reuse it across the note's ledger lines. */
     public static LedgerLineGeometry getLedgerLineGeometry(NoteElement note) {
-        var noteType = note.getType();
-        var bbox = SMuFLMetadata.bboxSs(note.notehead().glyph());
-        var direction = StemGeometry.effectiveDirection(note);
-        var offsetSs = getNoteheadXOffsetSs(noteType, direction);
-        var headLeftSs = offsetSs + bbox.leftSs();
-        var headRightSs = offsetSs + bbox.rightSs();
-        var widthSs = headRightSs - headLeftSs;
-        var extensionSs = LedgerLine.LENGTH_FRACTION * widthSs;
+        var bbox = note.headBBoxSs();
+        var headLeftSs = bbox.leftSs();
+        var headRightSs = bbox.rightSs();
+        var extensionSs = LedgerLine.LENGTH_FRACTION * bbox.widthSs();
         var baseExtentSs = new LedgerExtentSs(headLeftSs - extensionSs, headRightSs + extensionSs);
 
         return new LedgerLineGeometry(baseExtentSs, AccidentalGeometry.getAccidentalBoundsSs(note), headLeftSs);
     }
 
-    public static LedgerExtentSs getLedgerLineBaseExtentSs(NoteElement note) {
-        return getLedgerLineGeometry(note).baseExtentSs();
-    }
+    /**
+     * @return the note-local X of the left edge of the note's head or accidental, whichever reaches
+     *     further left
+     */
+    public static double inkLeftSs(NoteElement note) {
+        var headLeftSs = note.headBBoxSs().leftSs();
 
-    /** Callers drawing all of a note's ledger lines should reuse one {@link LedgerLineGeometry}. */
-    public static LedgerExtentSs getLedgerLineExtentSs(NoteElement note, double yOffsetSs) {
-        return getLedgerLineGeometry(note).extentAtSs(yOffsetSs);
-    }
+        if (note.accidentalState().drawn() == null) {
+            return headLeftSs;
+        }
 
-    /** Always zero: noteheads are drawn at the column X regardless of stem direction. */
-    @SuppressWarnings("SameReturnValue")
-    public static float getNoteheadXOffsetSs(ElementType noteType, Direction direction) {
-        return 0f;
+        return Math.min(headLeftSs, AccidentalGeometry.getAccidentalStartXSs(note));
     }
 
     /** Anything centered over the notehead measures from here, not from the column X. */

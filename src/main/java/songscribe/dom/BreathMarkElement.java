@@ -43,6 +43,7 @@ public final class BreathMarkElement extends StructuralElement {
         return appearance().glyph();
     }
 
+    @Override
     public StaffPosition seatSp() {
         return new StaffPosition(appearance().seatSp());
     }

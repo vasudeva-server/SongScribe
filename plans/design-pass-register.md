@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
+| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | 🔄 | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
 | 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
@@ -615,44 +615,16 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18c2.** What is drawn for a grace note today is an ordinary
-  `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
-  Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
-  notehead actually uses. The open question is whether grace notes should be
-  drawn with `noteheadBlackSmall` at all, which is a change to the notehead,
-  its flag and its accidentals together, not a one-line fix. The grace stem
-  anchor is derived by scaling in two places, `StemGeometry.GRACE_STEM_UP_SE`
-  and `ElementType.computeGraceNoteBoundsSs`, with nothing making them agree.
-  `StemmedNotehead.BLACK_SMALL` and `SMuFLGlyph.NOTEHEAD_BLACK_SMALL` are
-  deleted, so re-adding them is part of that future change rather than a
-  prerequisite for it.
-- **→ Pass 18c2.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
-  have no caller in either tree; only a Javadoc `{@link}` in `NoteGeometry` names them. Dead.
-- **→ Pass 18c2.** Note geometry owns a note's note-local horizontal extent: the notehead, its
-  accidentals and its dots. Today `NoteColumnGeometry.glissandoAttachExtentSs` / `extentSs` and
-  `ElementColumnBuilder.calculateLeftExtentSs` / `calculateRightExtentInternal` (18f) each compute it.
-  The dots are already shared through `DotGeometry.dotsRightExtentSs`; the accidental left edge is
-  written twice (`ElementColumnBuilder.java:188-191` against `NoteColumnGeometry.java:51-57`). Step 2
-  decides which type holds the extent. The column extent adds the flag and the fall reservation, the
-  slide extent adds the stem, so the shared type gives parts, not two totals. Settled at the map of
-  pass 18c.
-- **→ Pass 18c2, step 2.** `ElementSeat` is a type switch over `StaffElement` subtypes. `RestElement`
-  and `BreathMarkElement` already expose `seatSp()`, so the seat can be a method on `StaffElement`.
-- **→ Pass 18c2, step 2.** `NoteGeometry.getNoteheadXOffsetSs` always returns 0 and carries
-  `@SuppressWarnings`. Its parameters are unused.
-- **→ Pass 18c2, step 3.** `NoteColumnGeometry` holds the nested record `ColumnExtent`.
-- **→ Pass 18c2, step 5.** Only `StemGeometry` has a test (`layout/StemGeometryTest`). `DotGeometry`,
-  `AccidentalGeometry`, `NoteGeometry`, `Beaming`, `ElementSeat` and `NoteColumnGeometry` have none.
 - **→ Pass 18c3, step 3.** `SlideGeometry` holds the nested records `NoteContext` and `Endpoints`.
 - **→ Pass 18c3, step 5.** `SlideGeometry` has no test.
-- **→ Pass 18c2, 18g, 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+- **→ Pass 18g, 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
   not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
-- **→ Pass 18c2, 18g, 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+- **→ Pass 18g, 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
@@ -976,6 +948,11 @@ when the user changes the decision.
 - The score shows "1975", "May 1975" and "May 4, 1975".
 - A damaged date in a file keeps each part that is valid, and the change report names the change. A day
   past the end of the month becomes the last day. A year that is not four digits gives no date.
+
+**Grace notes**
+
+- The head of a grace note is the font's small black notehead, `noteheadBlackSmall`, drawn at the grace
+  size. The user chose it over a reduced copy of the ordinary head.
 
 **Attachments and playback**
 

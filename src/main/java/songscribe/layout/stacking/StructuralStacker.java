@@ -43,7 +43,6 @@ import songscribe.layout.Chord;
 import songscribe.layout.ColumnsByElement;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.ElementSeat;
 import songscribe.layout.EndingBracketGeometry;
 import songscribe.layout.Footprint;
 import songscribe.layout.HairpinEndpoints;
@@ -344,8 +343,8 @@ public class StructuralStacker {
 
         // Step 2: contour veto (chord-free). A valid ascending/descending contour has tipRise and
         // staffRise pointing the same way; if they disagree — or either is flat — force flat.
-        var staffRise = ElementSeat.seatSp(rightEnd.getElement()).value()
-            - ElementSeat.seatSp(leftEnd.getElement()).value();
+        var staffRise = rightEnd.getElement().seatSp().value()
+            - leftEnd.getElement().seatSp().value();
 
         if (Math.signum(tipRise) != Math.signum((double) staffRise)) {
             slope = 0.0;
@@ -480,7 +479,7 @@ public class StructuralStacker {
     }
 
     private static StaffAnchor hairpinAnchor(HairpinEndpoints.Endpoints endpoints) {
-        var staffPosition = ElementSeat.seatSp(endpoints.spanColumns().anchor()).value();
+        var staffPosition = endpoints.spanColumns().anchor().seatSp().value();
 
         return new StaffAnchor(Direction.UP, staffPosition, HAIRPIN_MARGIN_SS);
     }
@@ -542,7 +541,7 @@ public class StructuralStacker {
                 element -> columnsByElement.require(element));
 
             var regions = EndingBracketGeometry.computeCollisionRegions(brackets);
-            var staffPosition = ElementSeat.seatSp(ending.getAnchorElement()).value();
+            var staffPosition = ending.getAnchorElement().seatSp().value();
 
             var placed = structuralLayer.reserveAbove(
                 regions, EndingBracketGeometry.inkLeftXSs(brackets), staffPosition, ENDING_MARGIN_SS);

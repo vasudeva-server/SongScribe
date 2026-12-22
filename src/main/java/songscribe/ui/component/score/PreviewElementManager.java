@@ -36,7 +36,6 @@ import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
-import songscribe.layout.ElementSeat;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
@@ -510,7 +509,7 @@ public final class PreviewElementManager {
         // the same xIndex) is not silently dropped.
         var newXMatch = elementAtX != null;
         var newYMatch = elementAtX != null
-            && Math.abs(staffPosition.value() - ElementSeat.seatSp(line.getElement(elementAtX)).value()) <= 1;
+            && Math.abs(staffPosition.value() - line.getElement(elementAtX).seatSp().value()) <= 1;
 
         // A breath mark never replaces an existing element, and it is not placed where a
         // glissando reaches the slot. At any such position the ghost preview is hidden, and

@@ -112,7 +112,7 @@ class StemGeometryTest extends UnitTest {
         var flagBox = StemGeometry.flagBBoxLocalSs(note, direction, Beaming.UNBEAMED);
 
         assertThat(flagBox).isNotNull();
-        assertThat(flagBox.getMinY() - glyphTopFromOriginSs).isCloseTo(storedTipLocalSs, within(TOLERANCE_SS));
+        assertThat(flagBox.topSs() - glyphTopFromOriginSs).isCloseTo(storedTipLocalSs, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")

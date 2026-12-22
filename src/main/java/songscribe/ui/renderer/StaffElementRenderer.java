@@ -138,15 +138,13 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
     ) {
         var noteType = note.getType();
         var glyph = note.notehead().glyph();
-        var direction = StemGeometry.effectiveDirection(note);
+        var direction = note.direction();
 
         // Note: Don't set color here - respect the color set by the caller
 
-        var noteHeadXPosSs = NoteGeometry.getNoteheadXOffsetSs(noteType, direction);
-
         try (var _ = GraphicsState.save(g2, FONT)) {
             g2.setFont(noteType.isGraceNote() ? RenderingUtils.GRACE_NOTE_FONT : RenderingUtils.MUSIC_FONT);
-            g2.drawString(glyph.asString(), noteHeadXPosSs, 0f);
+            g2.drawString(glyph.asString(), 0f, 0f);
         }
 
         // Beamed notes need their stems to connect to the beams.
@@ -178,7 +176,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             return null;
         }
 
-        var direction = StemGeometry.effectiveDirection(note);
+        var direction = note.direction();
 
         var upper = direction.isUp();
         var geom = StemGeometry.computeBaseStem(note, direction);
@@ -274,7 +272,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         }
 
         var noteType = note.getType();
-        var flagGlyph = noteType.getFlagGlyph(StemGeometry.effectiveDirection(note));
+        var flagGlyph = noteType.getFlagGlyph(note.direction());
 
         if (flagGlyph == null) {
             return;
@@ -359,9 +357,8 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
                 g2.setColor(accidentalColor);
             }
 
-            // Grace-note accidentals are drawn at grace scale, matching the clearance reserved
-            // by NoteColumnGeometry via getAccidentalStartXSs (the two must agree or the glissando
-            // gap is computed against the wrong glyph size).
+            // Grace-note accidentals are drawn at grace scale, to match the clearance that
+            // getAccidentalStartXSs reserves.
             g2.setFont(RenderingUtils.getGlyphFont(note));
 
             var startX = AccidentalGeometry.getAccidentalStartXSs(note);

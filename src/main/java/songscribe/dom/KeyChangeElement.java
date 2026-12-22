@@ -24,6 +24,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.engraving.StaffPosition;
+
 /**
  * A key change written into the middle of a line: one {@link Key}, taking effect at this
  * element's position and holding until the next key change or the end of the song.
@@ -142,5 +144,10 @@ public final class KeyChangeElement extends StructuralElement {
      */
     void setKey(Key key) {
         this.key = key;
+    }
+
+    @Override
+    public StaffPosition seatSp() {
+        return StaffPosition.MIDDLE_LINE;
     }
 }

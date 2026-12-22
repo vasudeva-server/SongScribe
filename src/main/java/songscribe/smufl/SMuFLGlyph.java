@@ -36,6 +36,7 @@ public enum SMuFLGlyph {
     NOTEHEAD_WHOLE("noteheadWhole", '\uE0A2'),
     NOTEHEAD_HALF("noteheadHalf", '\uE0A3'),
     NOTEHEAD_BLACK("noteheadBlack", '\uE0A4'),
+    NOTEHEAD_BLACK_SMALL("noteheadBlackSmall", '\uF46A'),
 
     // Individual notes / augmentation (U+E1D0-U+E1EF)
     NOTE_WHOLE("noteWhole", '\uE1D2'),
