@@ -28,12 +28,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Every clickable area of one staff line, immutable once built. Of all regions containing the
- * point, the highest {@link HitPriority} wins; equal priorities fall to the smallest
- * bounding-box area. Insertion order carries no meaning.
+ * Every clickable area of one staff line, immutable once built.
  *
  * <p>Coordinates are layout space: X in line-local staff spaces, Y in staff spaces relative to
- * the staff midline, positive downward. The caller converts a click point into that space.
+ * the staff midline, positive downward.
  */
 public final class HitRegistry {
 
@@ -50,8 +48,11 @@ public final class HitRegistry {
     }
 
     /**
-     * @return the target of the highest-priority region containing the point, or {@code null}
-     *         if no region contains it
+     * Of the regions containing the point, the highest {@link HitPriority} wins; equal
+     * priorities fall to the smallest bounding-box area.
+     *
+     * @param pointSs in layout space. A point in view pixels finds the wrong target or none.
+     * @return the winning region's target, or {@code null} if no region contains the point
      */
     public @Nullable HitTarget hitTest(Point2D.Double pointSs) {
         HitRegion best = null;

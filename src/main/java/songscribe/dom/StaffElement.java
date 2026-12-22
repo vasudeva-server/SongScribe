@@ -123,25 +123,21 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * Copies all cloneable state from {@code source} onto this element,
-     * replacing the existing state while preserving this element's identity.
+     * Replaces this element's state with that of {@code source}, keeping its identity and its
+     * parent line.
      * <p>
-     * Identity is preserved because undo replay restores an element in place through this
-     * method: a swap would leave stale references inside span records still sitting on the undo
-     * and redo stacks.
+     * Identity is kept because undo replay restores an element in place through this method: a
+     * swap would leave stale references inside span records still sitting on the undo and redo
+     * stacks. The parent line is kept because undo replay passes a detached snapshot as the
+     * source, and taking the snapshot's parent would orphan this element.
      * <p>
      * Final so that every subtype's state travels by that one route: an override could copy
      * the subtype's fields and leave the base ones behind.
      *
-     * @param source an element of this element's own class and type, whose state to take
-     * @effects replaces this element's state; leaves its identity and its parent line alone
+     * @param source an element of this element's own class and type
      */
     final void copyStateFrom(StaffElement source) {
         userXOffset = source.userXOffset;
-
-        // parentLine is deliberately not copied. Line.attach/detach own it, and
-        // undo replay calls this on a *live* element using a detached snapshot as
-        // the source — copying the snapshot's pointer would orphan the target.
 
         attachments.replaceWithCopiesOf(source.attachments);
 

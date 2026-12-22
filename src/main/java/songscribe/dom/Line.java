@@ -849,9 +849,6 @@ public final class Line implements LyricRun<Line> {
         return ties;
     }
 
-    /**
-     * Whether this line draws any part of {@code tie}. Both lines of a tie across a line break do.
-     */
     public boolean draws(Tie tie) {
         return contains(tie.anchor()) || contains(tie.end());
     }

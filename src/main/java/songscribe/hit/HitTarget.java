@@ -32,12 +32,13 @@ import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 
 /**
- * The complete vocabulary of things a click on a staff line can address.
+ * The complete vocabulary of things on a staff line that a click can resolve to and a selection
+ * can name.
  *
  * <p>A kind outside {@link Selectable} can be resolved to and acted on, but never becomes the
  * selection.
  *
- * <p>Every {@code Selectable} names what it selects by object reference, never by index: an
+ * <p>A {@code Selectable} that names notation does so by object reference, never by index: an
  * index silently names a different live element after a mutation.
  */
 public sealed interface HitTarget {
@@ -47,9 +48,9 @@ public sealed interface HitTarget {
     sealed interface Selectable extends HitTarget {
 
         /**
-         * Whether a selection of this target made on {@code line} still addresses notation that
-         * exists there. A span answers from the line's span registry, since removing a span
-         * leaves its endpoints in place.
+         * Whether this target still addresses notation on {@code line}. A span target is live
+         * only while the line's span registry holds the span, since removing a span leaves its
+         * endpoints in place.
          */
         boolean isLiveOn(Line line);
     }
@@ -58,7 +59,7 @@ public sealed interface HitTarget {
         return line.spanRegistry().getSpans().contains(span);
     }
 
-    /** A note head. Not {@link Selectable}: a note is selected as an index range. */
+    /** An element of any kind. Not {@link Selectable}: elements are selected as an index range. */
     record Element(StaffElement element) implements HitTarget {
 
         @Override
@@ -80,7 +81,7 @@ public sealed interface HitTarget {
         }
     }
 
-    /** The target of the slide on {@code note}. A grace note's slide is not {@link Selectable}. */
+    /** The slide of a grace note is a {@link GraceGlissando}, which is not {@link Selectable}. */
     static HitTarget ofSlide(NoteElement note) {
         if (note.getType().isGraceNote()) {
             return new GraceGlissando(note);

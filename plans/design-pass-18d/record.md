@@ -21,7 +21,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -56,14 +56,6 @@ delete every note that no later step acts on. A finding for a later step goes in
 
 ## Findings raised
 
-- **→ Step 4.** `hit/package-info.java:5` says that the package depends only on `songscribe.dom`, but
-  `HitTarget` imports `songscribe.error.RuntimeError`, which stays. Correct the sentence.
-- **→ Step 4.** Step 3 added `Tie.isTied`, `Line.draws`, `HitTarget.Slide.requireSlide` and
-  `HitTarget.ofSlide`, and changed the parameter of `HitRegistry.hitTest` to a `Point2D.Double`. Check
-  their Javadocs, and the paragraph on coordinates of `HitRegistry`.
-- **→ Step 4.** `HitTarget.java:59` calls `Element` "a note head", but it holds any `StaffElement`.
-  The Javadoc of `HitTarget` says "a click can address", but renderers also build targets as
-  selection keys.
 - **→ Step 5.** `HitRegistry.regions()` (`HitRegistry.java:94`) is read only by
   `LayoutResult.toString` (`LayoutResult.java:432`) and the e2e `HitRegionDriver.java:90`. After step 2,
   `HitRegion` and `shapeSs` are public for e2e alone. `HitPriority`, `rank()` and

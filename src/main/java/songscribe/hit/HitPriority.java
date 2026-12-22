@@ -21,9 +21,8 @@
 package songscribe.hit;
 
 /**
- * How the regions in a {@link HitRegistry} resolve against one another: the highest
- * {@link #rank()} wins, and equal ranks fall to the smallest bounding-box area. Each
- * {@link HitTarget} kind names its own constant.
+ * The order in which overlapping regions of a {@link HitRegistry} resolve: the highest
+ * {@link #rank()} wins.
  *
  * <p>Changing the order of {@link #LYRIC}, {@link #ELEMENT}, {@link #SLIDE}, {@link #HAIRPIN},
  * {@link #ENDING} and {@link #STAFF_LINE} changes what the user selects when two overlap.

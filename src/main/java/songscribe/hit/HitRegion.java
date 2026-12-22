@@ -23,11 +23,8 @@ package songscribe.hit;
 import java.awt.Shape;
 
 /**
- * One clickable area on a staff line: a shape and what clicking it addresses. Its priority
- * follows from the target, never from the registration site.
- *
- * <p>Coordinates are layout space: X in line-local staff spaces, Y in staff spaces relative to
- * the staff midline, positive downward.
+ * One clickable area on a staff line: a shape, in the layout space of {@link HitRegistry}, and
+ * what clicking it addresses.
  */
 public record HitRegion(Shape shapeSs, HitTarget target) {
 
