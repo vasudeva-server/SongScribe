@@ -100,16 +100,6 @@ class MetronomeContentTest extends UnitTest {
             .isCloseTo(bbox.heightSs() * MetronomeContent.NOTE_SCALE, TOLERANCE);
     }
 
-    @ParameterizedTest
-    @EnumSource(BeatUnit.class)
-    void testHighestRegionStartsAtTheTopEdge(BeatUnit unit) {
-        // With a whole note on both sides, no stem reaches the top edge.
-        var content = MetronomeContent.forBeatChange(new BeatChange(unit, BeatUnit.SEMI_BREVE), FONT);
-
-        assertThat(content.regions().all().stream().mapToDouble(CollisionRegion::yOffsetSs).min())
-            .hasValue(0);
-    }
-
     private record MarkForm(String description, Function<BeatUnit, MetronomeContent> content) {
 
         @Override

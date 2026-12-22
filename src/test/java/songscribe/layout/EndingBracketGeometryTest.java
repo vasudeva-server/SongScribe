@@ -124,8 +124,6 @@ class EndingBracketGeometryTest extends UnitTest {
     /** The regions of a bracket with a closing stroke: arm, both legs, label. */
     private static final int CLOSED_REGION_COUNT = 4;
 
-    private static final int ARM_REGION = 0;
-
     /**
      * Checks where a bracket end lies against the column of the element it lands on, by the
      * engraving rule for that kind of element, stated as a difference from the column.
@@ -287,16 +285,16 @@ class EndingBracketGeometryTest extends UnitTest {
 
         assertThat(regions).hasSize(CLOSED_REGION_COUNT + regionCase.expectedRegionCount());
 
-        var arm = regions.get(CLOSED_REGION_COUNT + ARM_REGION);
         var halfStrokeSs = STROKE_SS / 2;
 
-        assertThat(arm.xOffsetSs())
-            .as("the arm reaches half a stroke left of the bracket's left path")
-            .isCloseTo(REGION_X_BASE_SS - halfStrokeSs, within(TOLERANCE_SS));
-        assertThat(arm.xOffsetSs() + arm.widthSs())
-            .as("the arm reaches half a stroke right of the bracket's right path")
-            .isCloseTo(REGION_X_BASE_SS + REGION_BRACKET_LENGTH_SS + halfStrokeSs, within(TOLERANCE_SS));
-        assertThat(arm.heightSs()).as("the arm is one stroke high").isCloseTo(STROKE_SS, within(TOLERANCE_SS));
+        assertThat(regions)
+            .as("one region is the second bracket's arm: it reaches half a stroke past both of the "
+                + "bracket's paths and is one stroke high")
+            .anyMatch(region ->
+                Math.abs(region.xOffsetSs() - (REGION_X_BASE_SS - halfStrokeSs)) < TOLERANCE_SS
+                    && Math.abs(region.xOffsetSs() + region.widthSs()
+                        - (REGION_X_BASE_SS + REGION_BRACKET_LENGTH_SS + halfStrokeSs)) < TOLERANCE_SS
+                    && Math.abs(region.heightSs() - STROKE_SS) < TOLERANCE_SS);
     }
 
     /** An open bracket has no right leg; a closed one does. */

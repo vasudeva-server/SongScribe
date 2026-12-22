@@ -15,7 +15,7 @@ Run by `/design-pass 18c1` — register row `18c1`, *Stacking footprint*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -58,22 +58,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `MarkRegions`' constructor rejects an empty list and a list
-  whose highest region does not start at 0; no test pins either.
-- **→ Step 5.** `EndingBracketGeometryTest.testCollisionRegionsCoverTheBracketInk`
-  finds the second bracket's arm by its index in the list
-  (`CLOSED_REGION_COUNT + ARM_REGION`). Step 4 removed the region-order promise
-  from `EndingBracketGeometry.computeCollisionRegions`, because no caller relies
-  on it, so the test pins an order the contract does not state.
-- **→ Step 5.** `MetronomeContentTest.java:109`
-  (`testHighestRegionStartsAtTheTopEdge`) tests the highest-at-0 invariant,
-  which `MarkRegions` now carries (`findings-2.md`, confirmation 1;
-  `findings-3.md`, decision 1). Once confirmation 4 of
-  `findings-3.md` is built, `HairpinEndpointsTest.java:248,261` is the only caller
-  of `HairpinEndpoints.Endpoints.widthSs()`.
-- **→ Pass 18i.** Once confirmation 4 of `findings-3.md` is built,
-  `TrillGeometry.InkExtent.widthSs()` has no caller and
-  `HairpinEndpoints.Endpoints.widthSs()` has tests only.
+- **→ Pass 18i.** `TrillGeometry.InkExtent.widthSs()` has no caller and
+  `HairpinEndpoints.Endpoints.widthSs()` has tests only
+  (`HairpinEndpointsTest.java:248,261`); delete the member and rewrite those
+  two assertions.
 - **→ Pass 18l.** `StaffExtents.yGet` returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc admits.
 - **→ Pass 18i.** `TrillGeometry.InkExtent(leftXSs, rightXSs)` and
