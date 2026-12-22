@@ -426,10 +426,9 @@ public final class LayoutResult {
     @Override
     public String toString() {
         return String.format(
-            "LayoutResult{columns=%d, decorations=%d, hitRegions=%d, contentAbove=%.1f, contentBelow=%.1f}",
+            "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
             elementColumns.size(),
             decorationLayouts.size(),
-            hitRegistry.regions().size(),
             contentAboveStaffSs,
             contentBelowStaffSs
         );

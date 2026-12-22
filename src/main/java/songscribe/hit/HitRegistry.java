@@ -79,13 +79,9 @@ public final class HitRegistry {
         return best == null ? null : best.target();
     }
 
-    public List<HitRegion> regions() {
-        return regions;
-    }
-
     private static boolean winsOver(HitRegion region, double area, HitRegion best, double bestArea) {
-        var rank = region.priority().rank();
-        var bestRank = best.priority().rank();
+        var rank = region.target().priority().rank();
+        var bestRank = best.target().priority().rank();
 
         if (rank != bestRank) {
             return rank > bestRank;

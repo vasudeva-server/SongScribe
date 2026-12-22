@@ -29,6 +29,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.dialog.AnnotationDialog;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.AttachmentDialogDriver.ANNOTATION;
 import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
@@ -57,9 +58,16 @@ class BelowStaffAnnotationTest extends E2ETest {
         var note = SongFixture.BELOW_STAFF_ANNOTATION.at(Place.FIRST_NOTE);
         putBelowStaffAnnotation(note);
 
-        var annotationSs = hitRegions.regionBoundsSs(
-            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.ANNOTATION));
-        var annotationHeightViewPx = AppDriver.readOnEventThread(() -> score.layoutRectInLine(score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationSs).height);
+        var annotationHeightViewPx = AppDriver.readOnEventThread(() -> {
+            var annotation = requireNonNull(
+                score.song().elementAt(note).findAttachment(AttachmentKind.ANNOTATION), "the note holds no annotation");
+            var layoutResult = score.lineComponentOf(ScoreDriver.FIRST_LINE).requireLayoutResult();
+            var annotationLayout = requireNonNull(
+                layoutResult.decorationLayouts().getDecorationLayout(annotation), "the layout draws no annotation");
+
+            return score.layoutRectInLine(
+                score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationLayout.inkRectSs()).height;
+        });
         assertThat(lineTopViewPx(SECOND_LINE) - secondLineTopBefore)
             .as("the second line moves down by at least the annotation's height")
             .isGreaterThanOrEqualTo(annotationHeightViewPx);

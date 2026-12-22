@@ -21,7 +21,11 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +42,9 @@ import songscribe.hit.HitTarget;
  * song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
+
+    /** The grid spacing of the search for a region to click: one narrower than this can be missed. */
+    private static final double PROBE_STEP_SS = 0.25;
 
     private final AppDriver app;
     private final ScoreDriver score;
@@ -67,16 +74,19 @@ final class HitRegionDriver {
         return target;
     }
 
+    /** A point the target answers to a click, found by asking the registry as a click does. */
     Point screenPointOf(int lineIndex, HitTarget target) {
-        return AppDriver.readOnEventThread(() -> score.layoutCenterOnScreen(
-                score.lineComponentOf(lineIndex), regionBoundsSsOnEventThread(lineIndex, target)));
-    }
+        return AppDriver.readOnEventThread(() -> {
+            var hits = hitPointsSsOnEventThread(lineIndex, target);
+            var centerXSs = hits.stream().mapToDouble(hit -> hit.x).average().orElseThrow();
+            var centerYSs = hits.stream().mapToDouble(hit -> hit.y).average().orElseThrow();
+            var clickPoint = hits.stream()
+                .min(Comparator.comparingDouble(hit -> hit.distanceSq(centerXSs, centerYSs)))
+                .orElseThrow();
 
-    /**
-     * The bounds are in the layout's line-local, midline-relative staff spaces.
-     */
-    Rectangle2D regionBoundsSs(int lineIndex, HitTarget target) {
-        return AppDriver.readOnEventThread(() -> regionBoundsSsOnEventThread(lineIndex, target));
+            return score.layoutCenterOnScreen(
+                score.lineComponentOf(lineIndex), new Rectangle2D.Double(clickPoint.x, clickPoint.y, 0, 0));
+        });
     }
 
     /** The selected target, or {@code null} when nothing is selected or the selection is a run of notes. */
@@ -84,15 +94,36 @@ final class HitRegionDriver {
         return GuiActionRunner.execute(() -> score.scoreView().getSelectionCoordinator().getSelectedTarget());
     }
 
-    /** It reads a live line component, so call it on the event thread. */
-    private Rectangle2D regionBoundsSsOnEventThread(int lineIndex, HitTarget target) {
-        var layoutResult = score.lineComponentOf(lineIndex).requireLayoutResult();
+    /**
+     * The points of a grid over the line component at which the registry answers {@code target}.
+     * A part of the target's region that a region of higher priority covers is not a hit, which is
+     * also true of a click.
+     *
+     * <p>It reads a live line component, so call it on the event thread.
+     */
+    private List<Point2D.Double> hitPointsSsOnEventThread(int lineIndex, HitTarget target) {
+        var lineComponent = score.lineComponentOf(lineIndex);
+        var registry = lineComponent.requireLayoutResult().getHitRegistry();
+        var pixelsPerSs = lineComponent.getViewPixelsPerStaffSpace();
+        var widthSs = lineComponent.getWidth() / pixelsPerSs;
+        var topSs = -lineComponent.getMiddleLineYSs();
+        var bottomSs = lineComponent.getHeight() / pixelsPerSs + topSs;
+        var hits = new ArrayList<Point2D.Double>();
 
-        return layoutResult.getHitRegistry().regions().stream()
-            .filter(candidate -> candidate.target().equals(target))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("the layout holds no region for " + target))
-            .shapeSs()
-            .getBounds2D();
+        for (var ySs = topSs; ySs <= bottomSs; ySs += PROBE_STEP_SS) {
+            for (var xSs = 0.0; xSs <= widthSs; xSs += PROBE_STEP_SS) {
+                var pointSs = new Point2D.Double(xSs, ySs);
+
+                if (target.equals(registry.hitTest(pointSs))) {
+                    hits.add(pointSs);
+                }
+            }
+        }
+
+        if (hits.isEmpty()) {
+            throw new AssertionError("a click on the line reaches no region for " + target);
+        }
+
+        return hits;
     }
 }

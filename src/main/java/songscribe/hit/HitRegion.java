@@ -26,9 +26,4 @@ import java.awt.Shape;
  * One clickable area on a staff line: a shape, in the layout space of {@link HitRegistry}, and
  * what clicking it addresses.
  */
-public record HitRegion(Shape shapeSs, HitTarget target) {
-
-    public HitPriority priority() {
-        return target.priority();
-    }
-}
+record HitRegion(Shape shapeSs, HitTarget target) { }

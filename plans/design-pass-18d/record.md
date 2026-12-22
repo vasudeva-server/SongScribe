@@ -14,6 +14,7 @@ Run by `/design-pass 18d` — register row `18d`, *Hit vocabulary*.
 
 Tests:
 
+- `src/test/java/songscribe/hit/HitRegistryTest.java`
 - `src/test/java/songscribe/hit/HitTargetLivenessTest.java`
 
 | Step | Status | Gate | Plan | Notes |
@@ -22,9 +23,9 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ⏳ | n/a | — | e2e methods to run, by *Choosing e2e targets*: `HitRegionDriver` now finds a point to click by probing `hitTest` over a grid (step 5), so one method per use of it — `AnnotationDialogKeepsOffsetTest.testAHandPlacedAnnotationEditedInTheDialogKeepsItsOffsetAndStaysSelected` (click and double-click of an attachment), `SongTempoDialogTest.testInEditModeADoubleClickOnTheMarkEntersANoteAndOpensNoDialog` (a target that is not selectable), `AttributionBlockTest.testADoubleClickOnTheBlockOpensTheAttributionTab`. Steps 2 to 4 changed the slide target and the tie's liveness: `DecorationDeleteUndoTest.testDeleteRemovesASelectedDecorationAndUndoPutsBackAnEqualOne` (selects every decoration kind, the slide among them) and `DecorationSelectionRevalidationTest.testAnEditThatRemovesASelectedDecorationsNotationDeselectsIt` (reaches `isLiveOn`). Step 5 changed `BelowStaffAnnotationTest.testABelowStaffAnnotationMovesTheNextLineDown` itself |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
@@ -50,18 +51,8 @@ delete every note that no later step acts on. A finding for a later step goes in
 
 ## Findings claimed
 
-- **→ Step 5.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
-  write each decoration through `Line.write` on a song whose rules keep it, and check liveness
-  across the undo of an edit in place of a snapshot copy. It imports no `layout` type.
-
 ## Findings raised
 
-- **→ Step 5.** `HitRegistry.regions()` (`HitRegistry.java:94`) is read only by
-  `LayoutResult.toString` (`LayoutResult.java:432`) and the e2e `HitRegionDriver.java:90`. After step 2,
-  `HitRegion` and `shapeSs` are public for e2e alone. `HitPriority`, `rank()` and
-  `HitRegion.priority()` have no reader outside `hit`.
-- **→ Step 5.** `Tie.isTied` and `Line.draws` are new and have no test. `HitRegistry.hitTest` has none
-  for its order of priority and area. Judge each against the testing floor.
 - **→ Pass 18m.** `LayoutResult.java:113` uses `HitRegistry.EMPTY` as a placeholder until
   `withHitRegistry` attaches the registry. `getHitRegistry` (`:213`) promises `EMPTY` for a line with
   nothing clickable, which cannot occur, because `HitRegionBuilder.addStaffLine` always adds a region.

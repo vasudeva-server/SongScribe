@@ -72,7 +72,7 @@ public enum HitPriority {
         this.rank = rank;
     }
 
-    public int rank() {
+    int rank() {
         return rank;
     }
 }

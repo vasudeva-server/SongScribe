@@ -24,6 +24,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -33,20 +34,35 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.dom.Beam;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Ending;
+import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
+import songscribe.dom.Span;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.Trill;
+import songscribe.dom.Tuplet;
 import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
+import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.endingOver;
+import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.trillOver;
+import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.TempoSongs.songOfElements;
 
 /**
@@ -54,8 +70,25 @@ import static songscribe.dom.TempoSongs.songOfElements;
  * type, the slide, or the lyric of a script) stays live when a put replaces the decoration or an
  * edit to the note is undone, and is not live once the decoration is removed. Every
  * attachment kind, articulation type, slide and script is a row.
+ *
+ * <p>A target that names a span is live only while the line holds the span, though removing the
+ * span leaves its endpoint notes in place. A target that names a tie is live on the line of each
+ * of the tie's two notes, and only while the anchor is tied.
  */
 class HitTargetLivenessTest extends UnitTest {
+
+    private static final int FIRST_LINE = 0;
+    private static final int SECOND_LINE = 1;
+    private static final int THIRD_LINE = 2;
+    private static final int FIRST_ELEMENT = 0;
+    private static final int THIRD_ELEMENT = 2;
+    private static final int ENDING_ANCHOR = 1;
+    private static final int ENDING_END = 5;
+    private static final int FIRST_QUAVER = 6;
+    private static final int SECOND_QUAVER = 7;
+    private static final ElementRange THREE_NOTES = new ElementRange(FIRST_ELEMENT, THIRD_ELEMENT);
+    private static final ElementRange ENDING_RANGE = new ElementRange(ENDING_ANCHOR, ENDING_END);
+    private static final ElementRange TWO_QUAVERS = new ElementRange(FIRST_QUAVER, SECOND_QUAVER);
 
     /**
      * A note on a line that holds a decoration, and the target that names the decoration's place.
@@ -258,5 +291,95 @@ class HitTargetLivenessTest extends UnitTest {
         subject.remove();
 
         assertThat(target.isLiveOn(subject.line)).isFalse();
+    }
+
+    private record Placed(Span<?> span, HitTarget.Selectable target) { }
+
+    private static <S extends Span<?>> Placed placed(S span, Function<? super S, HitTarget.Selectable> targetOf) {
+        return new Placed(span, targetOf.apply(span));
+    }
+
+    /**
+     * @param kind  the kind of span the row places
+     * @param place builds the span over the elements of {@link #lineOfEverySpan}, not yet added
+     */
+    private record SpanCase(String description, Class<? extends Span<?>> kind, Function<Line, Placed> place) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** A repeat bar precedes the notes that an ending spans, and two quavers end the line for a beam. */
+    private static Line lineOfEverySpan() {
+        return songOfElements(DOTTED_BEAT_TEMPO, List.of(List.of(
+            crotchet(), crotchet(), crotchet(), repeatRight(), crotchet(), crotchet(), quaver(), quaver()
+        ))).getLine(FIRST_LINE);
+    }
+
+    static Stream<SpanCase> spanCases() {
+        return Stream.of(
+            new SpanCase("hairpin", Hairpin.class, line -> placed(
+                hairpinOver(line, Hairpin.Kind.CRESCENDO, THREE_NOTES), HitTarget.Hairpin::new)),
+            new SpanCase("beam", Beam.class, line -> placed(beamOver(line, TWO_QUAVERS), HitTarget.Beam::new)),
+            new SpanCase("trill", Trill.class, line -> placed(trillOver(line, THREE_NOTES), HitTarget.Trill::new)),
+            new SpanCase("tuplet", Tuplet.class, line -> placed(
+                tripletOver(line, THREE_NOTES, NoteValue.QUARTER), HitTarget.Tuplet::new)),
+            new SpanCase("ending", Ending.class, line -> placed(
+                endingOver(line, ENDING_RANGE), HitTarget.Ending::new))
+        );
+    }
+
+    @Test
+    void testTheSpanCasesCoverEveryKindOfSpan() {
+        assertThat(spanCases().<Class<?>>map(SpanCase::kind))
+            .containsExactlyInAnyOrder(Span.class.getPermittedSubclasses());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("spanCases")
+    void testASpanTargetIsLiveExactlyWhileItsLineHoldsTheSpan(SpanCase testCase) {
+        var line = lineOfEverySpan();
+        var placed = testCase.place().apply(line);
+
+        line.getSong().withModification(placed.span()::addTo);
+        assertThat(placed.target().isLiveOn(line)).as("while the line holds the span").isTrue();
+
+        line.getSong().withModification(placed.span()::removeFrom);
+        assertThat(placed.target().isLiveOn(line)).as("after the span is removed").isFalse();
+    }
+
+    @Test
+    void testATieAcrossALineBreakIsLiveOnEachOfItsTwoLinesAndOnNoOther() {
+        var song = songOfElements(DOTTED_BEAT_TEMPO,
+            List.of(List.of(crotchet()), List.of(crotchet()), List.of(crotchet())));
+        var anchor = (NoteElement) song.getLine(FIRST_LINE).getElement(0);
+        song.withModification(() -> song.getLine(FIRST_LINE).addTie(anchor));
+        var tie = anchor.tie();
+
+        assertThat(tie).isNotNull();
+
+        var target = new HitTarget.Tie(tie);
+
+        assertThat(target.isLiveOn(song.getLine(FIRST_LINE))).as("the anchor's line").isTrue();
+        assertThat(target.isLiveOn(song.getLine(SECOND_LINE))).as("the end's line").isTrue();
+        assertThat(target.isLiveOn(song.getLine(THIRD_LINE))).as("a line that draws neither note").isFalse();
+    }
+
+    @Test
+    void testATieTargetIsNotLiveOnceItsNoteIsUntied() {
+        var song = songOfElements(DOTTED_BEAT_TEMPO, List.of(List.of(crotchet(), crotchet())));
+        var line = song.getLine(FIRST_LINE);
+        var anchor = (NoteElement) line.getElement(0);
+        song.withModification(() -> line.addTie(anchor));
+        var tie = anchor.tie();
+
+        assertThat(tie).isNotNull();
+
+        var target = new HitTarget.Tie(tie);
+        song.withModification(() -> line.removeTie(anchor));
+
+        assertThat(target.isLiveOn(line)).isFalse();
     }
 }
