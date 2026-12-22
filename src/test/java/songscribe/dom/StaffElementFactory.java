@@ -34,6 +34,25 @@ public final class StaffElementFactory {
     private StaffElementFactory() {}
 
     /**
+     * @param type a note type
+     * @return a note of {@code type} with the position, stem and dots given
+     */
+    public static NoteElement noteOfType(ElementType type, int staffPosition, Stem stem, Dots dots) {
+        var note = stemmed((NoteElement) type.newInstance(), staffPosition, stem);
+        note.setDots(dots);
+
+        return note;
+    }
+
+    /** A grace quaver at {@code staffPosition}, chosen to sound {@code accidental}. */
+    public static NoteElement graceQuaver(int staffPosition, Accidental accidental) {
+        var note = graceQuaver(staffPosition);
+        note.choose(accidental);
+
+        return note;
+    }
+
+    /**
      * A crotchet at {@code staffPosition}, {@link AccidentalState.Chosen Chosen} to sound
      * {@code accidental}, or bare and {@link AccidentalState.Adopting Adopting} what is in force
      * where it lands.
