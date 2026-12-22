@@ -81,12 +81,12 @@ public final class SlideGeometry {
     public static NoteContext noteContextAt(
         NoteElement note, double elementXSs, Beaming beaming, double middleLineYSs
     ) {
-        var cy = NoteGeometry.noteStaffPositionToCoordinateSs(note.getStaffPosition().value(), middleLineYSs);
+        var cy = middleLineYSs + note.getStaffPosition().toSs();
 
         // Ledger lines and the flag are excluded: a glissando, pinned at notehead-center Y, never
         // meets them.
         var glissLeftXSs = elementXSs + NoteGeometry.inkLeftSs(note);
-        var glissRightXSs = elementXSs + DotGeometry.dotsRightExtentSs(note, beaming, note.direction());
+        var glissRightXSs = elementXSs + DotGeometry.dotsRightExtentSs(note, beaming);
 
         return new NoteContext(note, cy, glissLeftXSs, glissRightXSs);
     }

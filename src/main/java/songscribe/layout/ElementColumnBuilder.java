@@ -27,12 +27,12 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
-import songscribe.dom.Direction;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedLine;
+import songscribe.dom.RestElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
@@ -204,11 +204,13 @@ public class ElementColumnBuilder {
 
         var includeAugmentation = augmentation == Augmentation.INCLUDED;
 
+        if (element instanceof RestElement rest && includeAugmentation) {
+            return DotGeometry.dotsRightExtentSs(rest);
+        }
+
         if (!(element instanceof NoteElement note)) {
             return element.getGlyphWidthSs();
         }
-
-        var direction = note.direction();
 
         // Element head right edge — per type, so a whole note is measured as a whole note and a
         // grace note as the grace-scaled head.
@@ -218,10 +220,10 @@ public class ElementColumnBuilder {
         // draws (see DotGeometry.dotsRightExtentSs), so spacing reserves exactly what is painted —
         // the dots already clear the flag when an unbeamed up-stem one is present.
         var baseRightExtentSs = includeAugmentation
-            ? DotGeometry.dotsRightExtentSs(note, beaming, direction)
+            ? DotGeometry.dotsRightExtentSs(note, beaming)
             : noteheadRightExtentSs;
 
-        var flagBBox = StemGeometry.flagBBoxLocalSs(note, direction, beaming);
+        var flagBBox = StemGeometry.flagBBoxLocalSs(note, beaming);
         var flagRightExtentSs = (flagBBox == null) ? 0.0 : flagBBox.rightSs();
 
         var rightExtentSs = Math.max(baseRightExtentSs, flagRightExtentSs);
@@ -261,7 +263,7 @@ public class ElementColumnBuilder {
             var direction = note.direction();
 
             if (direction.isUp()) {
-                return -columnStemLengthSs(note, direction, beaming);
+                return -columnStemLengthSs(note, beaming);
             }
         }
 
@@ -279,16 +281,16 @@ public class ElementColumnBuilder {
             var direction = note.direction();
 
             if (direction.isDown()) {
-                return columnStemLengthSs(note, direction, beaming);
+                return columnStemLengthSs(note, beaming);
             }
         }
 
         return elementType.getNoteheadBottomOffsetSs();
     }
 
-    private static double columnStemLengthSs(NoteElement note, Direction direction, Beaming beaming) {
+    private static double columnStemLengthSs(NoteElement note, Beaming beaming) {
         return beaming == Beaming.BEAMED
             ? StemGeometry.stemLengthSs(note.getType())
-            : StemGeometry.unbeamedStemLengthSs(note, direction);
+            : StemGeometry.unbeamedStemLengthSs(note);
     }
 }

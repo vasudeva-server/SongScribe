@@ -468,7 +468,7 @@ public class LayoutEngine {
 
             var direction = element.direction();
             var elementYSs = element.getStaffPosition().toSs();
-            var effectiveLenSs = StemGeometry.unbeamedStemLengthSs(element, direction);
+            var effectiveLenSs = StemGeometry.unbeamedStemLengthSs(element);
 
             var topYSs = direction.isUp() ? elementYSs - effectiveLenSs : elementYSs;
             var bottomYSs = direction.isUp() ? elementYSs : elementYSs + effectiveLenSs;
@@ -752,7 +752,7 @@ public class LayoutEngine {
         var elementXSs = columnsByElement.require(note).getXSs();
 
         return SlideGeometry.noteContextAt(
-            note, elementXSs, Beaming.of(line.spanRegistry().findBeamJoining(noteIndex)), 0);
+            note, elementXSs, Beaming.of(line, noteIndex), 0);
     }
 
     /** Null when there is nothing to connect to; a non-note follower counts as no follower. */
@@ -847,16 +847,16 @@ public class LayoutEngine {
      * @param arcSign +1 when the arc bulges downward, -1 upward
      */
     static boolean tieSeatRowHasDot(NoteElement note, StaffPosition notePosition, int arcSign) {
-        if (note.dots() == Dots.NONE || !notePosition.isOnLine()) {
+        if (note.dots() == Dots.NONE) {
             return false;
         }
 
-        // Dot row = note row displaced up (Y-down); seat row = note row + one half-space in the arc
-        // direction (LilyPond position_ += dir). They meet only for an upward arc into the dot's space.
-        var dotRowSp = notePosition.value() + Staff.ssToHalfSpaces(DotGeometry.DOT_ON_LINE_Y_SHIFT_SS);
+        // Seat row = note row + one half-space in the arc direction (LilyPond position_ += dir).
+        // It meets the dot row only for an upward arc into the space the dot of a note on a line
+        // moves to.
         var seatRowSp = notePosition.value() + arcSign;
 
-        return dotRowSp == seatRowSp;
+        return DotGeometry.dotRowSp(notePosition) == seatRowSp;
     }
 
     /**

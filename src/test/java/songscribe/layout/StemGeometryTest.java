@@ -109,7 +109,7 @@ class StemGeometryTest extends UnitTest {
         var scale = noteType.isGraceNote() ? (double) ElementType.GRACE_NOTE_SCALE : 1.0;
         var glyphTopFromOriginSs = SMuFLMetadata.bboxSs(flagGlyph).topSs() * scale;
 
-        var flagBox = StemGeometry.flagBBoxLocalSs(note, direction, Beaming.UNBEAMED);
+        var flagBox = StemGeometry.flagBBoxLocalSs(note, Beaming.UNBEAMED);
 
         assertThat(flagBox).isNotNull();
         assertThat(flagBox.topSs() - glyphTopFromOriginSs).isCloseTo(storedTipLocalSs, within(TOLERANCE_SS));

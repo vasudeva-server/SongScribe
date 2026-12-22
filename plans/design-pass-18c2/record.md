@@ -25,7 +25,7 @@ taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Note geometry*: the seven production types and `StemGeometryTest`. No order to fix, and no open ownership question. |
 | 2 Class design | ✅ | ✅ | — | For the report of step 9: the ledger lines of a grace note were sized from the full-size head (`NoteGeometry.getLedgerLineGeometry`); they now come from `NoteElement.headBBoxSs`. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | For the report of step 9, two defects fixed: a grace note could hold dots that reserved space and were never drawn (`NoteElement.dots`); the dots of a rest had no reserved space (`ElementColumnBuilder`). |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -92,34 +92,12 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis. Harvested to the register at step 9, before this file is
 deleted.
 
-- **→ Step 3.** `ui/renderer/RestRenderer.java:73-85` places the augmentation dots of a rest itself, and
-  `layout/ElementColumnBuilder.java:222-224` gives a rest only its glyph width. No space reserved for
-  those dots was found. `DotGeometry` should own both.
-- **→ Step 3.** `layout/LayoutEngine.java:856` derives the dot row from `DOT_ON_LINE_Y_SHIFT_SS`, and
-  repeats what `DotGeometry.forEachDotPosition` knows.
-- **→ Step 3.** The `direction` parameter of `DotGeometry.firstDotXSs` / `forEachDotPosition` /
-  `dotsRightExtentSs` and of `StemGeometry.flagBBoxLocalSs`, `computeBaseStem`, `unbeamedStemLengthSs`
-  is the note's own direction at every caller, and can disagree with the note. Only `stemCenterXSs` takes
-  the beam's (`LayoutEngine.java:367,455`).
-- **→ Step 3.** `NoteGeometry.noteStaffPositionToCoordinateSs(int, double)` (`NoteGeometry.java:26`) takes
-  an unwrapped `StaffPosition` at each caller (`ElementHitGeometry.java:55`, `SlideGeometry.java:86`,
-  `StaffElementRenderer.java:121`, `RenderingUtils.java:197`) and repeats `StaffPosition.toSs()`.
-- **→ Step 3.** `Beaming.of(line.spanRegistry().findBeamJoining(index))` is written at
-  `LayoutEngine.java:755`, `StaffElementRenderer.java:382` and `SlideRenderer.java:275`.
-- **→ Step 3.** `NoteGeometry.noteNeedsLedgerLines` (`:71`) and `getNoteheadCenterXSs` (`:106`) are
-  pass-throughs with one caller each.
-- **→ Step 3.** `AccidentalGeometry.getAccidentalWidthSs` returns 0 for "no accidental" (`:29-31`);
-  `AccidentalTables` indexes arrays by `ordinal()` (`:33,63`).
-- **→ Step 3.** `StaffElementRenderer.java:159` draws no dots for a grace note, but
-  `DotGeometry.dotsRightExtentSs` reserves them.
-- **→ Step 3.** `DotGeometry.firstDotXSs` and `StemGeometry.forcedShorteningSs` are public with only
-  in-class callers. Step 5 also reads this.
-- **→ Step 3.** `ElementType.computeStemmedNoteBoundsSs` and `computeGraceNoteBoundsSs` put the right
-  edge of a flag at `stemUpX + flag.rightSs`; `StemGeometry.java:151` puts it at
-  `stemUpX - thickness + flag.leftSs + width`. They differ by 0.12 ss, so `getFullElementWidthSs`
-  disagrees with the flag box.
 - **→ Step 7b.** The visual gate covers the small grace head with its stem, flag and ledger lines, and
   the narrower space that a grace accidental reserves.
+- **→ Step 4.** The `flagBBoxLocalSs` Javadoc (`layout/StemGeometry.java:101-106`) says that the renderer
+  attaches the flag at the unbeamed tip. The insertion preview draws a standard-length stem
+  (`ui/renderer/StaffElementRenderer.java:197-201`).
+- **→ Step 7b.** The visual gate covers the wider space of a dotted rest.
 
 ## Domain promises decided
 

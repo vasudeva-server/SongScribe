@@ -135,7 +135,7 @@ final class NoteBuilder {
         noteType.setValue(typeToken);
         pmNote.setType(noteType);
 
-        var dotCount = isGrace ? 0 : writtenDots.count();
+        var dotCount = writtenDots.count();
 
         for (var i = 0; i < dotCount; i++) {
             pmNote.getDot().add(factory.createEmptyPlacement());

@@ -159,10 +159,6 @@ public enum ElementType {
         };
     }
 
-    public double getFullElementWidthSs() {
-        return bounds.fullWidthSs();
-    }
-
     public double getElementHeightSs(Direction direction) {
         return direction.isUp() ? bounds.heightUpSs() : bounds.heightDownSs();
     }
@@ -486,8 +482,8 @@ public enum ElementType {
             // A stemmed notehead is the only appearance whose bounds reach past the glyph,
             // so it is the only one that needs the stem and flag.
             case NoteheadAppearance(StemmedNotehead notehead) -> kind == Kind.GRACE_NOTE
-                ? computeGraceNoteBoundsSs(kind, value, notehead)
-                : computeStemmedNoteBoundsSs(kind, value, notehead);
+                ? computeGraceNoteBoundsSs(notehead)
+                : computeStemmedNoteBoundsSs(notehead);
 
             // A semibreve carries no stem, so its bounds are its glyph's, exactly as a
             // rest's are.
@@ -504,27 +500,18 @@ public enum ElementType {
     }
 
     private static ElementBounds computeStemmedNoteBoundsSs(
-        Kind kind, @Nullable NoteValue value, StemmedNotehead notehead
+        StemmedNotehead notehead
     ) {
         var headBBox = SMuFLMetadata.bboxSs(notehead.glyph());
         var anchors = SMuFLMetadata.stemAnchors(notehead);
         var headTopSs = headBBox.topSs();
         var headBottomSs = headBBox.bottomSs();
         var headRightSs = headBBox.rightSs();
-        var stemUpXSs = anchors.stemUpSE().xSs();
 
         var upTopSs = anchors.stemUpSE().ySs() - StemMetrics.STEM_LENGTH_SS;
         var downBottomSs = anchors.stemDownNW().ySs() + StemMetrics.STEM_LENGTH_SS;
 
-        var widthSs = headRightSs;
-        var flagGlyph = flagGlyph(kind, value, Direction.UP);
-
-        if (flagGlyph != null) {
-            widthSs = Math.max(widthSs, stemUpXSs + SMuFLMetadata.bboxSs(flagGlyph).rightSs());
-        }
-
         return new ElementBounds(
-            widthSs,
             headRightSs,
             headBottomSs - headTopSs,
             headTopSs,
@@ -538,31 +525,17 @@ public enum ElementType {
     }
 
     private static ElementBounds computeGraceNoteBoundsSs(
-        Kind kind, @Nullable NoteValue value, StemmedNotehead notehead
+        StemmedNotehead notehead
     ) {
         var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(GRACE_NOTE_SCALE);
-        double scale = GRACE_NOTE_SCALE;
-
         var headBottomSs = headBBox.bottomSs();
         var headRightSs = headBBox.rightSs();
 
-        var stemUpSE = graceStemUpSE(notehead);
-        var stemUpXSs = stemUpSE.xSs();
-
-        var upTopSs = stemUpSE.ySs() - StemMetrics.GRACE_NOTE_STEM_LENGTH_SS;
-        var widthSs = headRightSs;
-        var flagGlyph = flagGlyph(kind, value, Direction.UP);
-
-        if (flagGlyph != null) {
-            var flagRightSs = SMuFLMetadata.bboxSs(flagGlyph).rightSs() * scale;
-            widthSs = Math.max(widthSs, stemUpXSs + flagRightSs);
-        }
-
+        var upTopSs = graceStemUpSE(notehead).ySs() - StemMetrics.GRACE_NOTE_STEM_LENGTH_SS;
         var headTopSs = headBBox.topSs();
         var heightSs = headBottomSs - upTopSs;
 
         return new ElementBounds(
-            widthSs,
             headRightSs,
             headBottomSs - headTopSs,
             headTopSs,

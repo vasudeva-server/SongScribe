@@ -27,7 +27,7 @@ public final class StemGeometry {
      * natural direction}, whoever turned it. An unbeamed auto stem is never shortened, and neither
      * is a grace stem.
      */
-    public static double forcedShorteningSs(NoteElement note) {
+    private static double forcedShorteningSs(NoteElement note) {
         if (!note.stemOpposesNaturalDirection()) {
             return 0.0;
         }
@@ -51,8 +51,9 @@ public final class StemGeometry {
      *
      * @param note must satisfy {@link ElementType#isNoteWithStem()}
      */
-    public static double unbeamedStemLengthSs(NoteElement note, Direction direction) {
+    public static double unbeamedStemLengthSs(NoteElement note) {
         var noteType = note.getType();
+        var direction = note.direction();
         var standardLenSs = stemLengthSs(noteType);
         var lengtheningSs = 0.0;
 
@@ -68,8 +69,9 @@ public final class StemGeometry {
     /**
      * @param note must satisfy {@link ElementType#isNoteWithStem()}
      */
-    public static BaseStem computeBaseStem(NoteElement note, Direction direction) {
+    public static BaseStem computeBaseStem(NoteElement note) {
         var noteType = note.getType();
+        var direction = note.direction();
         var isGrace = noteType.isGraceNote();
         var anchor = isGrace
             ? ElementType.graceStemUpSE(note.stemmedNotehead())
@@ -93,8 +95,15 @@ public final class StemGeometry {
         return direction.isUp() ? anchors.stemUpSE() : anchors.stemDownNW();
     }
 
-    /** Flag rendering and glissando column-extent computation must agree on where the grace flag sits. */
-    public static double getGraceFlagOriginXSs(double stemLeftXSs) {
+    /**
+     * @return the X of the origin a flag glyph is drawn from. A grace flag is narrower than the
+     *     stem it hangs on, so it is centered on it.
+     */
+    public static double flagOriginXSs(ElementType noteType, double stemLeftXSs) {
+        if (!noteType.isGraceNote()) {
+            return stemLeftXSs;
+        }
+
         return stemLeftXSs + StemMetrics.thicknessSs() * (1 - ElementType.GRACE_NOTE_SCALE) / 2;
     }
 
@@ -104,35 +113,33 @@ public final class StemGeometry {
      * coordinate space. The box's tip side lies at the tip of the unbeamed stem
      * ({@link #unbeamedStemLengthSs}), where the renderer attaches the flag.
      *
-     * @return {@code null} when the note is beamed, stemless, or its type has no flag glyph
+     * @return {@code null} when the note is beamed or its type has no flag glyph
      */
     @Nullable
-    public static BBox flagBBoxLocalSs(NoteElement note, Direction direction, Beaming beaming) {
+    public static BBox flagBBoxLocalSs(NoteElement note, Beaming beaming) {
         var noteType = note.getType();
 
-        if (beaming == Beaming.BEAMED || !noteType.isNoteWithStem()) {
+        if (beaming == Beaming.BEAMED) {
             return null;
         }
 
+        var direction = note.direction();
         var flagGlyph = noteType.getFlagGlyph(direction);
 
         if (flagGlyph == null) {
             return null;
         }
 
-        var stemLeftXSs = computeBaseStem(note, direction).stemLeftXSs();
-        var stemLenSs = unbeamedStemLengthSs(note, direction);
+        var stemLenSs = unbeamedStemLengthSs(note);
         var stemTipYSs = direction.isUp() ? -stemLenSs : stemLenSs;
-        var flagBBox = SMuFLMetadata.bboxSs(flagGlyph);
+        var glyphBBox = SMuFLMetadata.bboxSs(flagGlyph);
+        var drawnBBox = noteType.isGraceNote()
+            ? glyphBBox.scale(ElementType.GRACE_NOTE_SCALE)
+            : glyphBBox;
 
-        if (noteType.isGraceNote()) {
-            return flagBBox
-                .scale(ElementType.GRACE_NOTE_SCALE)
-                .translateXSs(getGraceFlagOriginXSs(stemLeftXSs))
-                .translateYSs(stemTipYSs);
-        }
-
-        return flagBBox.translateXSs(stemLeftXSs).translateYSs(stemTipYSs);
+        return drawnBBox
+            .translateXSs(flagOriginXSs(noteType, computeBaseStem(note).stemLeftXSs()))
+            .translateYSs(stemTipYSs);
     }
 
     /**

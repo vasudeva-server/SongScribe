@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.BarElement;
 import songscribe.dom.BreathMarkElement;
-import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
@@ -96,7 +95,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // (e.g., blue for insertion notes, black for song notes)
         try (var _ = GraphicsState.save(g2, TRANSFORM, FONT)) {
             var noteX = frame.resolveElementXSs(element, invariants);
-            var noteY = RenderingUtils.noteStaffPositionToCoordinateSs(element.getStaffPosition().value(), invariants.getMiddleLineYSs());
+            var noteY = invariants.getMiddleLineYSs() + element.getStaffPosition().toSs();
 
             g2.translate(noteX, noteY);
             g2.setFont(RenderingUtils.MUSIC_FONT);
@@ -118,8 +117,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // The glyph and its seat both come from the element's type, and the hit rect is built
         // from that same staff position, so the drawn glyph and its clickable area cannot
         // disagree.
-        var breathY = NoteGeometry.noteStaffPositionToCoordinateSs(
-            element.seatSp().value(), invariants.getMiddleLineYSs());
+        var breathY = invariants.getMiddleLineYSs() + element.seatSp().toSs();
 
         RenderingUtils.drawBravuraGlyph(
             g2,
@@ -138,8 +136,6 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
     ) {
         var noteType = note.getType();
         var glyph = note.notehead().glyph();
-        var direction = note.direction();
-
         // Note: Don't set color here - respect the color set by the caller
 
         try (var _ = GraphicsState.save(g2, FONT)) {
@@ -154,9 +150,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             renderFlags(g2, note, stemTip);
         }
 
-        if (!noteType.isGraceNote()) {
-            renderDots(g2, note, beaming, direction);
-        }
+        renderDots(g2, note, beaming);
     }
 
     /**
@@ -179,7 +173,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var direction = note.direction();
 
         var upper = direction.isUp();
-        var geom = StemGeometry.computeBaseStem(note, direction);
+        var geom = StemGeometry.computeBaseStem(note);
         var stemWidthSs = StemMetrics.thicknessSs();
 
         // Both stem directions keep their exact (sub-pixel) position. The score draws glyphs with
@@ -280,14 +274,13 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
         // SMuFL flag glyphs have their origin at the left edge of the stem, so stemTip.x is
         // already the left edge.
-        var flagX = (float) stemTip.x;
+        var flagX = (float) StemGeometry.flagOriginXSs(noteType, stemTip.x);
         var flagY = (float) stemTip.y;
 
         Font flagFont;
 
         if (noteType.isGraceNote()) {
             flagFont = RenderingUtils.GRACE_NOTE_FONT;
-            flagX = (float) StemGeometry.getGraceFlagOriginXSs(stemTip.x);
         } else {
             flagFont = RenderingUtils.MUSIC_FONT;
         }
@@ -298,12 +291,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         }
     }
 
-    private void renderDots(
-        Graphics2D g2,
-        NoteElement note,
-        Beaming beaming,
-        Direction direction
-    ) {
+    private void renderDots(Graphics2D g2, NoteElement note, Beaming beaming) {
         if (note.dots() == Dots.NONE) {
             return;
         }
@@ -312,13 +300,13 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             g2.setFont(RenderingUtils.MUSIC_FONT);
             var dotStr = SMuFLGlyph.AUGMENTATION_DOT.asString();
             DotGeometry.forEachDotPosition(
-                note, beaming, direction, (dotX, yOffset) ->
+                note, beaming, (dotX, yOffset) ->
                 g2.drawString(dotStr, dotX.floatValue(), yOffset.floatValue()));
         }
     }
 
     private void renderLedgerLines(Graphics2D g2, NoteElement note, LineInvariants invariants) {
-        if (!NoteGeometry.noteNeedsLedgerLines(note)) {
+        if (!note.getStaffPosition().needsLedgerLines()) {
             return;
         }
 
@@ -343,9 +331,9 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         LineInvariants invariants,
         ElementFrame frame
     ) {
-        var accidental = note.accidentalState().drawn();
+        var placed = AccidentalGeometry.placedAccidental(note);
 
-        if (accidental == null) {
+        if (placed == null) {
             return;
         }
 
@@ -358,11 +346,9 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             }
 
             // Grace-note accidentals are drawn at grace scale, to match the clearance that
-            // getAccidentalStartXSs reserves.
+            // placedAccidental reserves.
             g2.setFont(RenderingUtils.getGlyphFont(note));
-
-            var startX = AccidentalGeometry.getAccidentalStartXSs(note);
-            g2.drawString(accidental.glyph().asString(), startX, 0f);
+            g2.drawString(placed.accidental().glyph().asString(), placed.startXSs(), 0f);
         }
     }
 

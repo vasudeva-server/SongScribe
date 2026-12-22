@@ -21,19 +21,15 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import songscribe.dom.Dots;
 import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.FONT;
 import static songscribe.util.GraphicsState.Property.TRANSFORM;
 
 public final class RestRenderer implements ElementRenderer<RestElement> {
-
-    private static final double DOT_GAP_SS = 0.5;
 
     private static final RestRenderer INSTANCE = new RestRenderer();
 
@@ -69,19 +65,10 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
     }
 
     private void renderDots(Graphics2D g2, RestElement rest) {
-        if (rest.dots() == Dots.NONE) {
-            return;
-        }
-
-        var dotX = (float) (SMuFLMetadata.advanceWidthSs(rest.glyph()) + DOT_GAP_SS);
-
         try (var _ = GraphicsState.save(g2, FONT)) {
             g2.setFont(RenderingUtils.MUSIC_FONT);
-
-            for (var i = 0; i < rest.dots().count(); i++) {
-                g2.drawString(SMuFLGlyph.AUGMENTATION_DOT.asString(), dotX, 0f);
-                dotX += DotGeometry.DOT_SPACING_SS;
-            }
+            var dotStr = SMuFLGlyph.AUGMENTATION_DOT.asString();
+            DotGeometry.forEachDotPosition(rest, dotX -> g2.drawString(dotStr, (float) dotX, 0f));
         }
     }
 }

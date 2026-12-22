@@ -5,7 +5,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.LedgerLine;
-import songscribe.engraving.Staff;
 import songscribe.smufl.BBox;
 
 /**
@@ -15,14 +14,6 @@ import songscribe.smufl.BBox;
 public final class NoteGeometry {
 
     private NoteGeometry() {}
-
-    /**
-     * Pass {@code middleLineYSs = 0} to get the midline-relative layout-space Y; pass the line's
-     * actual middle-line Y to get component space.
-     */
-    public static double noteStaffPositionToCoordinateSs(int staffPosition, double middleLineYSs) {
-        return middleLineYSs + staffPosition * Staff.HALF_SPACE_SS;
-    }
 
     /**
      * The X span of one ledger line, note-relative and right-positive: it reaches past the note
@@ -65,10 +56,6 @@ public final class NoteGeometry {
         }
     }
 
-    public static boolean noteNeedsLedgerLines(NoteElement note) {
-        return note.getStaffPosition().needsLedgerLines();
-    }
-
     /** Compute this once per note and reuse it across the note's ledger lines. */
     public static LedgerLineGeometry getLedgerLineGeometry(NoteElement note) {
         var bbox = note.headBBoxSs();
@@ -86,12 +73,9 @@ public final class NoteGeometry {
      */
     public static double inkLeftSs(NoteElement note) {
         var headLeftSs = note.headBBoxSs().leftSs();
+        var placed = AccidentalGeometry.placedAccidental(note);
 
-        if (note.accidentalState().drawn() == null) {
-            return headLeftSs;
-        }
-
-        return Math.min(headLeftSs, AccidentalGeometry.getAccidentalStartXSs(note));
+        return placed == null ? headLeftSs : Math.min(headLeftSs, placed.startXSs());
     }
 
     /** Anything centered over the notehead measures from here, not from the column X. */

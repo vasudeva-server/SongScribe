@@ -290,7 +290,7 @@ class KeySignatureExtentTest extends UnitTest {
             Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_FLAT),
             Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_SHARP));
 
-        assertThat(ElementType.KEY_CHANGE.getFullElementWidthSs())
+        assertThat(ElementType.KEY_CHANGE.getElementWidthSs())
             .as("the type alone knows only the narrowest signature that draws anything")
             .isCloseTo(narrowestAccidentalSs, within(TOLERANCE_SS))
             .as("so it never over-reserves for a real one")

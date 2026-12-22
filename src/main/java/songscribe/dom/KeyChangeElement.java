@@ -106,18 +106,13 @@ public final class KeyChangeElement extends StructuralElement {
         return extent().accidentals();
     }
 
-    @Override
-    public double getAdvanceWidthSs() {
-        return extent().widthSs();
-    }
-
     /**
      * The glyph run and the content are the same extent; the type's own width is only the floor
      * described in {@code ElementType.computeKeySignatureBoundsSs}.
      */
     @Override
     public double getGlyphWidthSs() {
-        return getAdvanceWidthSs();
+        return extent().widthSs();
     }
 
     private Key previousKey() {

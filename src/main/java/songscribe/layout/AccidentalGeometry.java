@@ -12,10 +12,7 @@ import songscribe.smufl.SMuFLMetadata;
 /** Constants and stateless calculations for the accidental drawn left of a notehead. */
 public final class AccidentalGeometry {
 
-    /**
-     * The accidental-to-notehead gap, shared by the renderer and the layout's reserved left extent
-     * ({@code ElementColumnBuilder.calculateLeftExtentSs}).
-     */
+    /** The accidental-to-notehead gap. */
     public static final float ACCIDENTAL_PADDING_SS = 0.3375f; // 2.7px / 8 px/ss
 
     private static final float GRACE_ACCIDENTAL_PADDING_SS =
@@ -23,25 +20,35 @@ public final class AccidentalGeometry {
 
     private AccidentalGeometry() {}
 
-    public static float getAccidentalWidthSs(NoteElement note) {
+    /**
+     * @param accidental the accidental the note draws
+     * @param startXSs   the note-local X of its left edge
+     */
+    public record PlacedAccidental(Accidental accidental, float startXSs) {}
+
+    /**
+     * The renderer and {@link NoteGeometry#inkLeftSs} must share this, or the drawn glyphs and the
+     * reserved space drift apart.
+     *
+     * @return {@code null} when the note draws no accidental
+     */
+    public static @Nullable PlacedAccidental placedAccidental(NoteElement note) {
         var accidental = note.accidentalState().drawn();
 
         if (accidental == null) {
-            return 0;
+            return null;
         }
 
         var widthSs = AccidentalTables.WIDTHS_SS[accidental.ordinal()];
+        var startXSs = note.getType().isGraceNote()
+            ? startXSs(GRACE_ACCIDENTAL_PADDING_SS, ElementType.GRACE_NOTE_SCALE * widthSs)
+            : startXSs(ACCIDENTAL_PADDING_SS, widthSs);
 
-        return note.getType().isGraceNote() ? ElementType.GRACE_NOTE_SCALE * widthSs : widthSs;
+        return new PlacedAccidental(accidental, startXSs);
     }
 
-    /** The renderer and {@link NoteGeometry#inkLeftSs} must share this, or the drawn glyphs and the reserved space drift apart. */
-    public static float getAccidentalStartXSs(NoteElement note) {
-        var paddingSs = note.getType().isGraceNote()
-            ? GRACE_ACCIDENTAL_PADDING_SS
-            : ACCIDENTAL_PADDING_SS;
-
-        return -paddingSs - getAccidentalWidthSs(note);
+    private static float startXSs(float paddingSs, float widthSs) {
+        return -paddingSs - widthSs;
     }
 
     /**
@@ -64,9 +71,8 @@ public final class AccidentalGeometry {
     }
 
     private static BBox computeAccidentalBounds(SMuFLGlyph accidentalGlyph, float totalWidthSs) {
-        var startX = -ACCIDENTAL_PADDING_SS - totalWidthSs;
-
-        return SMuFLMetadata.bboxSs(accidentalGlyph).translateXSs(startX);
+        return SMuFLMetadata.bboxSs(accidentalGlyph)
+            .translateXSs(startXSs(ACCIDENTAL_PADDING_SS, totalWidthSs));
     }
 
     private static final class AccidentalTables {

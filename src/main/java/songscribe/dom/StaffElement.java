@@ -250,10 +250,6 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
         return getType().getElementWidthSs();
     }
 
-    public double getAdvanceWidthSs() {
-        return getType().getFullElementWidthSs();
-    }
-
     /**
      * The result is an unmodifiable view, which shows later writes to this element.
      */

@@ -23,6 +23,7 @@ package songscribe.layout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
+import songscribe.dom.Line;
 
 /**
  * Whether a note belongs to a beam group, which decides whether it draws a flag.
@@ -35,5 +36,12 @@ public enum Beaming {
 
     public static Beaming of(@Nullable Beam beam) {
         return beam != null ? BEAMED : UNBEAMED;
+    }
+
+    /**
+     * @return how the element at {@code index} of {@code line} is beamed
+     */
+    public static Beaming of(Line line, int index) {
+        return of(line.spanRegistry().findBeamJoining(index));
     }
 }

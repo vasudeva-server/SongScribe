@@ -272,7 +272,7 @@ public final class SlideRenderer {
         return SlideGeometry.noteContextAt(
             element,
             layoutResult.getElementXSs(element) + shiftSs,
-            Beaming.of(line.spanRegistry().findBeamJoining(elementIndex)),
+            Beaming.of(line, elementIndex),
             LAYOUT_MIDLINE_Y_SS
         );
     }

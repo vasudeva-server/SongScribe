@@ -30,7 +30,6 @@ import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.LedgerLine;
 import songscribe.hit.HitTarget;
-import songscribe.layout.NoteGeometry;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -189,11 +188,4 @@ public final class RenderingUtils {
         return layoutTopYSs - bbox.topSs();
     }
 
-    /**
-     * The arithmetic lives in {@link NoteGeometry#noteStaffPositionToCoordinateSs} because layout
-     * needs the same quantity and must not depend on {@code songscribe.ui}.
-     */
-    public static double noteStaffPositionToCoordinateSs(int staffPosition, double middleLineYSs) {
-        return NoteGeometry.noteStaffPositionToCoordinateSs(staffPosition, middleLineYSs);
-    }
 }

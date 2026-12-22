@@ -171,7 +171,7 @@ public final class NoteElement extends StaffElement implements Dottable {
 
     @Override
     public Dots dots() {
-        return dots;
+        return getType().isGraceNote() ? Dots.NONE : dots;
     }
 
     @Override
@@ -447,7 +447,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         stem = sourceNote.stem;
         slide = sourceNote.slide;
         tiedToNext = sourceNote.tiedToNext && canCarryTie();
-        dots = sourceNote.dots;
+        dots = sourceNote.dots();
         copyArticulationsFrom(sourceNote);
     }
 

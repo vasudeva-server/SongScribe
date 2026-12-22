@@ -21,11 +21,10 @@
 package songscribe.dom;
 
 /**
- * The eight measurements of an element type in staff spaces, computed once from the type's
+ * The seven measurements of an element type in staff spaces, computed once from the type's
  * appearance and never changed.
  */
 record ElementBounds(
-    double fullWidthSs,
     double baseWidthSs,
     double fullElementHeightSs,
     double noteheadTopOffsetSs,
@@ -39,6 +38,6 @@ record ElementBounds(
         var heightSs = glyphSize.heightSs();
 
         return new ElementBounds(
-            widthSs, widthSs, heightSs, topOffsetSs, heightSs, heightSs, topOffsetSs, topOffsetSs);
+            widthSs, heightSs, topOffsetSs, heightSs, heightSs, topOffsetSs, topOffsetSs);
     }
 }

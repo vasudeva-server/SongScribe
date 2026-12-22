@@ -182,17 +182,15 @@ public final class ElementColumn {
      * @param neighbourBottomYSs bottom (lower, numerically larger) of the neighbour's vertical span
      */
     public double getRightExtentFacingSs(double neighbourTopYSs, double neighbourBottomYSs) {
-        var direction = stemDirection();
         var rightExtentSs = getRightExtentSs();
 
         if (getFlagExtentSs() <= 0
             || rightExtentSs > getRightExtentExcludingAugmentationSs()
-            || !(element instanceof NoteElement note)
-            || direction == null) {
+            || !(element instanceof NoteElement note)) {
             return rightExtentSs;
         }
 
-        var flagBoundsSs = StemGeometry.flagBBoxLocalSs(note, direction, beaming());
+        var flagBoundsSs = StemGeometry.flagBBoxLocalSs(note, beaming());
 
         if (flagBoundsSs == null) {
             return rightExtentSs;
