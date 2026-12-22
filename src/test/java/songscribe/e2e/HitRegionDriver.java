@@ -34,11 +34,14 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.hit.HitTarget;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * Drives the marks of a line through their hit regions: finds the region of an attachment, an
- * articulation, a slide or a song mark, and selects the mark with a click. A song mark, such as the
+ * articulation, a slide, a tie, a lyric or a song mark, and selects the mark with a click. A song mark, such as the
  * song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
@@ -65,6 +68,19 @@ final class HitRegionDriver {
     HitTarget.Slide slideTarget(ElementLocation noteLocation) {
         return AppDriver.readOnEventThread(() ->
             (HitTarget.Slide) HitTarget.ofSlide((NoteElement) score.song().elementAt(noteLocation)));
+    }
+
+    HitTarget.Lyric lyricTarget(ElementLocation noteLocation, Script script) {
+        return AppDriver.readOnEventThread(() -> new HitTarget.Lyric(score.song().elementAt(noteLocation), script));
+    }
+
+    /** @param anchorLocation a tied note */
+    HitTarget.Tie tieTarget(ElementLocation anchorLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var anchor = (NoteElement) score.song().elementAt(anchorLocation);
+
+            return new HitTarget.Tie(requireNonNull(anchor.tie(), "the note is not tied"));
+        });
     }
 
     <T extends HitTarget.Selectable> T selectDecoration(int lineIndex, T target) {
