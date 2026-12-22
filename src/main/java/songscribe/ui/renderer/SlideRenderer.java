@@ -25,14 +25,11 @@ import java.awt.Graphics2D;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.Beaming;
-import songscribe.layout.LayoutResult;
-import songscribe.layout.SlideGeometry;
 import songscribe.layout.SlideLayout;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
@@ -40,9 +37,8 @@ import songscribe.util.GraphicsState;
 import static songscribe.util.GraphicsState.Property.COLOR;
 
 /**
- * Draws the two {@link Slide} kinds attached to a note. Geometry is computed at layout time by
- * {@link SlideGeometry}; only the preview renders, which draw a slide for a note that does not own
- * one yet, compute it through {@link SlideGeometry} directly.
+ * Draws the {@link Slide} of a note where its {@link SlideLayout} stands, and the glissando that a
+ * preview shows before the song holds it.
  */
 public final class SlideRenderer {
 
@@ -67,57 +63,47 @@ public final class SlideRenderer {
         LineInvariants invariants,
         ElementFrame frame
     ) {
-        var line = invariants.requireCurrentLine();
+        var elementCount = invariants.requireCurrentLine().effectiveElementCount();
 
-        for (var i = 0; i < line.effectiveElementCount(); i++) {
-            if (line.getElement(i) instanceof NoteElement note && note.getSlide() != null) {
-                renderSlide(g2, line, note, i, invariants, frame);
-            }
+        for (var i = 0; i < elementCount; i++) {
+            renderSlide(g2, i, invariants, frame);
         }
     }
 
-    public void renderSlide(
+    private void renderSlide(
         Graphics2D g2,
-        Line line,
-        NoteElement note,
-        int noteIndex,
+        int elementIndex,
         LineInvariants invariants,
         ElementFrame frame
     ) {
+        if (!(invariants.requireCurrentLine().getElement(elementIndex) instanceof NoteElement note)) {
+            return;
+        }
+
         var slide = note.getSlide();
 
         if (slide == null) {
             return;
         }
 
-        var layoutResult = invariants.getLayoutResult();
         var middleLineYSs = invariants.getMiddleLineYSs();
-        var color = determineSlideColor(note, noteIndex, invariants);
+        var color = determineSlideColor(note, elementIndex, invariants);
 
         switch (slide) {
-            // A fall is a standalone trailing glyph with no target note, so it never looks at
-            // the following element — which would crash on a non-renderable type such as a
-            // barline at the line end.
             case FALL -> {
-                if (layoutResult.getSlideLayout(note) instanceof SlideLayout.Fall fall) {
+                if (invariants.getLayoutResult().getSlideLayout(note) instanceof SlideLayout.Fall fall) {
                     // The grace-note insert preview displaces the host note without relaying the
                     // line out, so the fall travels with it.
-                    var shiftedFall = fall.translateXSs(previewShiftSs(noteIndex, frame));
+                    var shiftedFall = fall.translateXSs(previewShiftSs(elementIndex, frame));
                     drawFallGlyph(g2, shiftedFall, middleLineYSs, color);
                 }
             }
 
             case GLISSANDO -> {
-                // The layout already withholds geometry for a glissando between two notes at
-                // one pitch, but the grace-note insert preview below recomputes endpoints
-                // rather than reading the layout, so the check is needed here to cover that
-                // branch too.
-                if (!line.isSamePitchAsFollower(noteIndex)) {
-                    var glissando = glissandoLayout(note, noteIndex, line, layoutResult, frame);
+                var glissando = glissandoLayout(note, elementIndex, invariants, frame);
 
-                    if (glissando != null) {
-                        drawGlissando(g2, glissando, middleLineYSs, color);
-                    }
+                if (glissando != null) {
+                    drawGlissando(g2, glissando, middleLineYSs, color);
                 }
             }
         }
@@ -127,7 +113,7 @@ public final class SlideRenderer {
      * A connecting glissando belongs to both its notes, so selecting either colors it. A fall has
      * no target note and never picks up the following element's selection.
      */
-    Color determineSlideColor(
+    private Color determineSlideColor(
         NoteElement note,
         int noteIndex,
         LineInvariants invariants
@@ -152,78 +138,72 @@ public final class SlideRenderer {
     }
 
     /**
-     * @param g2 Graphics context (staff-space coordinate system)
+     * Draws a glissando that the song does not hold, from a note of the line to the pitched note
+     * after it, at the same pitch included.
+     *
+     * @param g2          Graphics context (staff-space coordinate system)
+     * @param sourceIndex the index of a note
      */
     public void renderPreviewGlissando(
         Graphics2D g2,
         int sourceIndex,
         LineInvariants invariants
     ) {
-        var line = invariants.requireCurrentLine();
+        var target = invariants.requireCurrentLine().pitchedNoteAfter(sourceIndex);
 
-        if (!line.hasIndex(sourceIndex)) {
-            return;
+        if (target != null) {
+            renderPreviewGlissandoToPreviewElement(
+                g2, sourceIndex, noteAnchors(target, sourceIndex + 1, invariants, NO_SHIFT_SS), invariants);
         }
-
-        if (!(line.getElement(sourceIndex) instanceof NoteElement source)) {
-            return;
-        }
-
-        var layoutResult = invariants.getLayoutResult();
-        var sourceAnchors = noteAnchors(source, sourceIndex, line, layoutResult, NO_SHIFT_SS);
-        var targetAnchors = targetAnchors(sourceIndex, line, layoutResult, NO_SHIFT_SS);
-
-        drawGlissandoIfDrawable(g2, sourceAnchors, targetAnchors, invariants.getMiddleLineYSs());
     }
 
     /**
-     * The host note exists only as the ghost the user is positioning, so its geometry cannot be
-     * looked up the way {@link #renderPreviewGlissando}'s target is. Everything else is the
-     * committed glissando's geometry.
+     * Draws a glissando that the song does not hold, from a note of the line to a target that need
+     * not be on the line.
      *
-     * @param g2                Graphics context (staff-space coordinate system)
+     * @param g2          Graphics context (staff-space coordinate system)
+     * @param sourceIndex the index of a note
      */
     public void renderPreviewGlissandoToPreviewElement(
         Graphics2D g2,
         int sourceIndex,
-        Line line,
-        NoteElement previewElement,
-        double previewElementXSs,
+        SlideLayout.NoteAnchors target,
         LineInvariants invariants
     ) {
-        if (!line.hasIndex(sourceIndex)
-            || !(line.getElement(sourceIndex) instanceof NoteElement source)) {
-            return;
+        var source = invariants.requireCurrentLine().noteAt(sourceIndex);
+        var glissando = noteAnchors(source, sourceIndex, invariants, NO_SHIFT_SS).glissandoTo(target);
+
+        if (glissando != null) {
+            drawGlissando(g2, glissando, invariants.getMiddleLineYSs(), g2.getColor());
         }
-
-        var sourceAnchors = noteAnchors(source, sourceIndex, line, invariants.getLayoutResult(), NO_SHIFT_SS);
-
-        // A preview element is not on the line, so no beam can span it.
-        var targetAnchors = SlideGeometry.noteAnchorsAt(previewElement, previewElementXSs, Beaming.UNBEAMED);
-
-        drawGlissandoIfDrawable(g2, sourceAnchors, targetAnchors, invariants.getMiddleLineYSs());
     }
 
     /**
-     * Null when the glissando is too short to draw or has no following note.
+     * Null when the glissando is too short to draw or has no note to lead to.
      * <p>
      * During the grace-note insert preview the endpoints are recomputed, because the preview
      * displaces elements without relaying the line out, and its insertion index can fall between a
      * glissando's two notes.
      */
     private static SlideLayout.@Nullable Glissando glissandoLayout(
-        NoteElement note, int noteIndex, Line line, LayoutResult layoutResult, ElementFrame frame
+        NoteElement note, int noteIndex, LineInvariants invariants, ElementFrame frame
     ) {
         if (frame.previewShift() == null) {
-            return layoutResult.getSlideLayout(note) instanceof SlideLayout.Glissando glissando
+            return invariants.getLayoutResult().getSlideLayout(note) instanceof SlideLayout.Glissando glissando
                 ? glissando
                 : null;
         }
 
-        return SlideGeometry.computeGlissando(
-            noteAnchors(note, noteIndex, line, layoutResult, previewShiftSs(noteIndex, frame)),
-            targetAnchors(noteIndex, line, layoutResult, previewShiftSs(noteIndex + 1, frame))
-        );
+        var target = invariants.requireCurrentLine().glissandoTargetAt(noteIndex);
+
+        if (target == null) {
+            return null;
+        }
+
+        var targetIndex = noteIndex + 1;
+
+        return noteAnchors(note, noteIndex, invariants, previewShiftSs(noteIndex, frame))
+            .glissandoTo(noteAnchors(target, targetIndex, invariants, previewShiftSs(targetIndex, frame)));
     }
 
     private static double previewShiftSs(int index, ElementFrame frame) {
@@ -233,47 +213,14 @@ public final class SlideRenderer {
             : NO_SHIFT_SS;
     }
 
-    private static SlideGeometry.NoteAnchors noteAnchors(
-        NoteElement element, int elementIndex, Line line, LayoutResult layoutResult, double shiftSs
+    private static SlideLayout.NoteAnchors noteAnchors(
+        NoteElement note, int noteIndex, LineInvariants invariants, double shiftSs
     ) {
-        return SlideGeometry.noteAnchorsAt(
-            element,
-            layoutResult.getElementXSs(element) + shiftSs,
-            Beaming.of(line, elementIndex)
+        return SlideLayout.NoteAnchors.of(
+            note,
+            invariants.getLayoutResult().getElementXSs(note) + shiftSs,
+            Beaming.of(invariants.requireCurrentLine(), noteIndex)
         );
-    }
-
-    /**
-     * Null when there is nothing to connect to. A non-note follower counts as no follower, as in
-     * the layout pass.
-     */
-    private static SlideGeometry.@Nullable NoteAnchors targetAnchors(
-        int sourceIndex, Line line, LayoutResult layoutResult, double shiftSs
-    ) {
-        var targetIndex = sourceIndex + 1;
-
-        if (targetIndex >= line.elementCount()) {
-            return null;
-        }
-
-        if (!(line.getElement(targetIndex) instanceof NoteElement target)) {
-            return null;
-        }
-
-        return noteAnchors(target, targetIndex, line, layoutResult, shiftSs);
-    }
-
-    private void drawGlissandoIfDrawable(
-        Graphics2D g2,
-        SlideGeometry.NoteAnchors source,
-        SlideGeometry.@Nullable NoteAnchors target,
-        double middleLineYSs
-    ) {
-        var glissando = SlideGeometry.computeGlissando(source, target);
-
-        if (glissando != null) {
-            drawGlissando(g2, glissando, middleLineYSs, g2.getColor());
-        }
     }
 
     /**

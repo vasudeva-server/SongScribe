@@ -36,7 +36,6 @@ import songscribe.dom.RestElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Builds {@link ElementColumn} instances from a Line's elements.
@@ -237,10 +236,9 @@ public class ElementColumnBuilder {
         // extent, not the comfortable-spacing extent — the next element shifts only when the minimum
         // gap would otherwise be violated.
         if (includeAugmentation && note.hasFall()) {
-            var fallAdvanceWidthSs = SMuFLMetadata.advanceWidthSs(SlideLayout.Fall.GLYPH);
             // The fall anchors after the notehead/dots right edge, not the flag, so compute its
             // extent independently and take the max to avoid stacking it on top of the flag width.
-            var fallRightExtentSs = baseRightExtentSs + SlideGeometry.FALL_GAP_SS + fallAdvanceWidthSs;
+            var fallRightExtentSs = baseRightExtentSs + SlideLayout.Fall.reservedWidthSs();
             rightExtentSs = Math.max(rightExtentSs, fallRightExtentSs);
         }
 

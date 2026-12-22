@@ -22,6 +22,9 @@ package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
 
+import org.jspecify.annotations.Nullable;
+
+import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -31,16 +34,115 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public sealed interface SlideLayout {
 
+    /**
+     * The points of a note at which a slide attaches, in layout space.
+     *
+     * @param inkExtent the accidental, the notehead and the dots. It has no ledger lines and no flag,
+     *                  because a glissando, pinned at the Y of the notehead center, never meets them
+     */
+    record NoteAnchors(Footprint inkExtent, double centerYSs) {
+
+        public static NoteAnchors of(NoteElement note, double elementXSs, Beaming beaming) {
+            return new NoteAnchors(
+                Footprint.spanning(
+                    elementXSs + NoteGeometry.inkLeftSs(note),
+                    elementXSs + DotGeometry.dotsRightExtentSs(note, beaming)),
+                note.getStaffPosition().toSs());
+        }
+
+        /**
+         * @return null when the two notes are too close together for a glissando to be drawn
+         */
+        public @Nullable Glissando glissandoTo(NoteAnchors target) {
+            return Glissando.between(this, target);
+        }
+    }
+
     /** The drawn segment of a {@link Slide#GLISSANDO}. */
-    record Glissando(
-        double startXSs, double startYSs, double endXSs, double endYSs,
-        double angle, double length
-    ) implements SlideLayout {}
+    final class Glissando implements SlideLayout {
+
+        private static final double DRAWN_GAP_SS = 0.4;
+
+        private static final double MIN_DRAWN_LENGTH_SS = 0.75;
+
+        private static final double RESERVED_LENGTH_SS = 1.0;
+
+        /** The least space between the ink of two notes that a glissando connects. */
+        public static final double MIN_RESERVATION_SS = RESERVED_LENGTH_SS + 2 * DRAWN_GAP_SS;
+
+        private final double startXSs;
+        private final double startYSs;
+        private final double endXSs;
+        private final double endYSs;
+
+        private Glissando(double startXSs, double startYSs, double endXSs, double endYSs) {
+            this.startXSs = startXSs;
+            this.startYSs = startYSs;
+            this.endXSs = endXSs;
+            this.endYSs = endYSs;
+        }
+
+        private static @Nullable Glissando between(NoteAnchors source, NoteAnchors target) {
+            var attachStartXSs = source.inkExtent().rightXSs();
+            var attachStartYSs = source.centerYSs();
+            var attachEndXSs = target.inkExtent().xSs();
+            var attachEndYSs = target.centerYSs();
+
+            var deltaXSs = attachEndXSs - attachStartXSs;
+            var deltaYSs = attachEndYSs - attachStartYSs;
+            var attachLengthSs = Math.hypot(deltaXSs, deltaYSs);
+
+            if (attachLengthSs - 2 * DRAWN_GAP_SS < MIN_DRAWN_LENGTH_SS) {
+                return null;
+            }
+
+            var gapXSs = deltaXSs / attachLengthSs * DRAWN_GAP_SS;
+            var gapYSs = deltaYSs / attachLengthSs * DRAWN_GAP_SS;
+
+            return new Glissando(
+                attachStartXSs + gapXSs,
+                attachStartYSs + gapYSs,
+                attachEndXSs - gapXSs,
+                attachEndYSs - gapYSs);
+        }
+
+        public double startXSs() {
+            return startXSs;
+        }
+
+        public double startYSs() {
+            return startYSs;
+        }
+
+        public double endXSs() {
+            return endXSs;
+        }
+
+        public double endYSs() {
+            return endYSs;
+        }
+
+        public double lengthSs() {
+            return Math.hypot(endXSs - startXSs, endYSs - startYSs);
+        }
+    }
 
     /** The drawn glyph of a {@link Slide#FALL}, by its glyph origin. */
     record Fall(double originXSs, double originYSs) implements SlideLayout {
 
         public static final SMuFLGlyph GLYPH = SMuFLGlyph.BRASS_FALL_LIP_SHORT;
+
+        /** LilyPond's {@code BendAfter} padding. */
+        private static final double GAP_SS = 0.5;
+
+        public static Fall after(NoteAnchors note) {
+            return new Fall(note.inkExtent().rightXSs() + GAP_SS, note.centerYSs());
+        }
+
+        /** The room that a fall needs to the right of the ink of its note. */
+        public static double reservedWidthSs() {
+            return GAP_SS + SMuFLMetadata.advanceWidthSs(GLYPH);
+        }
 
         public Rectangle2D.Double inkBoundsSs() {
             var bbox = SMuFLMetadata.bboxSs(GLYPH);

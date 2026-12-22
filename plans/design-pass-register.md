@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c3 | Slide geometry | `layout`: `SlideGeometry` | 🔄 | |
+| 18c3 | Slide geometry | `layout`: `SlideLayout` | 🔄 | |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
@@ -637,7 +637,7 @@ the reason for it is still in hand.
   (`ElementColumnBuilder.java:179-249`) read the note-local extent that the `layout` note geometry owns: the
   left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
   `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
-  room for a fall (`SlideGeometry.FALL_GAP_SS`, `:244`). Settled at the map of pass 18c.
+  room for a fall (`SlideLayout.Fall.reservedWidthSs`). Settled at the map of pass 18c.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
   move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:441`, `:473`,
   `:523`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
@@ -697,7 +697,7 @@ the reason for it is still in hand.
   the right edge (`HitRegionBuilder.java:266`, `SweepRange.java:97`, `SystemStacker.java:101`,
   `LayoutHitTester.java:52`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
   right-end counterpart, has no owner either; step 2 places it.
-- **→ Pass 18i.** The tie curve gets a geometry type beside `SlideGeometry` and `TrillGeometry`. The
+- **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
   computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:481`, `tieLayout` `:550`,
   constants from `:78`) and the Bezier evaluation (`NoteAttachedStacker.java:339-371`) move into it;
   `LayoutResult.TieLayout` stays the stored result. `ui/renderer/TieRenderer.java:51` reads
@@ -783,7 +783,7 @@ the reason for it is still in hand.
 - **→ Pass 18f.** `layout/ElementColumnBuilderTest` was added by pass 18c2 and is untriaged.
 - **→ Pass 18f.** `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
   that pairs the two, and do not pass `@Nullable Beam` in its place. Callers that hold a note in no line
-  state the answer themselves (`layout/LayoutHitTester.java:232`, `ui/renderer/SlideRenderer.java:206`, and
+  state the answer themselves (`layout/LayoutHitTester.java:232`, `GraceGlissandoPreviewOverlay`, and
   `ElementColumnBuilder.buildOffLineColumn`, which has no beam), so a pair would have to accept any
   `Beaming` for any note, and a wrong pairing would still compile.
 - **→ Pass 18f, 18q, 19.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
@@ -898,6 +898,8 @@ when the user changes the decision.
 - On a line with room, the insertion preview after the last element stands where the element lands. The
   preview of a grace note's host stands where the host lands, so its glissando has the length that it has
   after placement.
+- While a grace note waits for its host between the two notes of a glissando, that glissando is hidden. It
+  comes back when the user cancels.
 
 **Spacing**
 

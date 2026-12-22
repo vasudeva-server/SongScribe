@@ -25,6 +25,8 @@ import java.awt.geom.Rectangle2D;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
+import songscribe.layout.Beaming;
+import songscribe.layout.SlideLayout;
 import songscribe.ui.renderer.SlideRenderer;
 import songscribe.util.GraphicUtils;
 
@@ -60,7 +62,6 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        var domLine = line.getLine();
         var lockedXSs = line.getGraceModeLockedXSs();
 
         // The preview a grace note awaits is its host note, so a preview element of any other
@@ -80,10 +81,11 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 
             recorder.reset();
             GraphicUtils.setRenderingHints(recorder);
+
+            // A preview element is not on the line, so no beam can span it.
+            var hostAnchors = SlideLayout.NoteAnchors.of(previewElement, lockedXSs, Beaming.UNBEAMED);
             SlideRenderer.getInstance().renderPreviewGlissandoToPreviewElement(
-                recorder, graceIndex, domLine, previewElement,
-                lockedXSs, invariants
-            );
+                recorder, graceIndex, hostAnchors, invariants);
             setDisplayList(recorder.displayList());
         }
 

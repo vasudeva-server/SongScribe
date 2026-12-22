@@ -823,7 +823,7 @@ public final class HorizontalSpacingCalculator {
 
         return rightExtentFacingSs(prev, curr)
             - curr.getLeftExtentSs()
-            + SlideGeometry.MIN_GLISSANDO_RESERVATION_SS;
+            + SlideLayout.Glissando.MIN_RESERVATION_SS;
     }
 
     /**

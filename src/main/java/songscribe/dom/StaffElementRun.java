@@ -248,9 +248,30 @@ public interface StaffElementRun {
     }
 
     /**
+     * @return the pitched note directly after {@code index}, which can be a note at the same pitch;
+     *     {@code null} when another element, or nothing, stands there
+     */
+    default @Nullable NoteElement pitchedNoteAfter(int index) {
+        return hasIndex(index + 1)
+            && getElement(index + 1) instanceof NoteElement note
+            && note.getType().isPitchedNote()
+            ? note
+            : null;
+    }
+
+    /**
      * A glissando leads to the pitched note directly after its first note. A barline breaks it,
      * although a word can run over one.
      *
+     * @return the note that a glissando from the note at {@code sourceIndex} is drawn to;
+     *     {@code null} when no pitched note stands directly after it, as while a grace note waits
+     *     there for its host, or when the two sound the same pitch
+     */
+    default @Nullable NoteElement glissandoTargetAt(int sourceIndex) {
+        return isSamePitchAsFollower(sourceIndex) ? null : pitchedNoteAfter(sourceIndex);
+    }
+
+    /**
      * @return whether the element at {@code index} is a note with a glissando and no pitched note
      *     stands directly after it in this run; false when {@code index} is outside the run
      */
@@ -258,7 +279,7 @@ public interface StaffElementRun {
         return hasIndex(index)
             && getElement(index) instanceof NoteElement note
             && note.hasGlissando()
-            && !(hasIndex(index + 1) && getElement(index + 1).getType().isPitchedNote());
+            && pitchedNoteAfter(index) == null;
     }
 
     /**

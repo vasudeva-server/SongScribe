@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -689,8 +688,8 @@ public class LayoutEngine {
     }
 
     /**
-     * A connecting glissando that is too short to draw, or that spans two notes at the same pitch,
-     * yields no entry at all; a fall always yields one.
+     * A glissando that is too short to draw, or that has no note to lead to, yields no entry at all;
+     * a fall always yields one.
      */
     private void calculateSlides(
         Line line,
@@ -715,21 +714,17 @@ public class LayoutEngine {
             var source = slideNoteAnchors(note, i, line, columnsByElement);
 
             switch (slide) {
-                // A fall is a standalone trailing glyph with no target note, so it never
-                // resolves the following element.
-                case FALL -> builder.putSlideLayout(note, SlideGeometry.computeFall(source));
+                case FALL -> builder.putSlideLayout(note, SlideLayout.Fall.after(source));
 
                 case GLISSANDO -> {
-                    // The slide tool refuses to create a glissando between two notes at one
-                    // pitch and a pitch move strips one that becomes so, leaving import as the
-                    // only way one can get here. Storing no geometry keeps hit-testing and the
-                    // MusicXML writer agreeing with the renderer, which draws nothing for it.
-                    if (line.isSamePitchAsFollower(i)) {
+                    var target = line.glissandoTargetAt(i);
+
+                    if (target == null) {
                         continue;
                     }
 
-                    var glissando = SlideGeometry.computeGlissando(
-                        source, slideTargetAnchors(i, line, columnsByElement));
+                    var glissando = source.glissandoTo(
+                        slideNoteAnchors(target, i + 1, line, columnsByElement));
 
                     if (glissando != null) {
                         builder.putSlideLayout(note, glissando);
@@ -739,7 +734,7 @@ public class LayoutEngine {
         }
     }
 
-    private static SlideGeometry.NoteAnchors slideNoteAnchors(
+    private static SlideLayout.NoteAnchors slideNoteAnchors(
         NoteElement note,
         int noteIndex,
         Line line,
@@ -747,24 +742,7 @@ public class LayoutEngine {
 
         var elementXSs = columnsByElement.require(note).getXSs();
 
-        return SlideGeometry.noteAnchorsAt(note, elementXSs, Beaming.of(line, noteIndex));
-    }
-
-    /** Null when there is nothing to connect to; a non-note follower counts as no follower. */
-    private static SlideGeometry.@Nullable NoteAnchors slideTargetAnchors(
-        int sourceIndex,
-        Line line,
-        ColumnsByElement columnsByElement) {
-
-        if (sourceIndex + 1 >= line.elementCount()) {
-            return null;
-        }
-
-        if (!(line.getElement(sourceIndex + 1) instanceof NoteElement nextNote)) {
-            return null;
-        }
-
-        return slideNoteAnchors(nextNote, sourceIndex + 1, line, columnsByElement);
+        return SlideLayout.NoteAnchors.of(note, elementXSs, Beaming.of(line, noteIndex));
     }
 
     /**

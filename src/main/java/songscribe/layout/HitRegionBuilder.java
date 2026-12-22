@@ -327,20 +327,15 @@ public final class HitRegionBuilder {
 
     private static Path2D.Double glissandoStripSs(SlideLayout.Glissando glissando) {
         var halfHitSs = DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2;
-        var cos = Math.cos(glissando.angle());
-        var sin = Math.sin(glissando.angle());
-
-        // Perpendicular to the segment direction (cos, sin), scaled to half the strip width.
-        var offsetXSs = -sin * halfHitSs;
-        var offsetYSs = cos * halfHitSs;
-
         var startXSs = glissando.startXSs();
         var startYSs = glissando.startYSs();
+        var endXSs = glissando.endXSs();
+        var endYSs = glissando.endYSs();
+        var lengthSs = glissando.lengthSs();
 
-        // Walked out from the start along the angle rather than read from the record's end point,
-        // so the strip covers exactly the span 0 ≤ localX ≤ length in the glissando's local frame.
-        var endXSs = startXSs + cos * glissando.length();
-        var endYSs = startYSs + sin * glissando.length();
+        // Perpendicular to the segment, scaled to half the strip width.
+        var offsetXSs = -(endYSs - startYSs) / lengthSs * halfHitSs;
+        var offsetYSs = (endXSs - startXSs) / lengthSs * halfHitSs;
 
         var strip = new Path2D.Double();
         strip.moveTo(startXSs + offsetXSs, startYSs + offsetYSs);
