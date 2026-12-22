@@ -153,7 +153,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
 
-        enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
+        dialogs.enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the number is typed");
 
         cancel(dialog);
@@ -167,7 +167,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         var normalizedTitle = new SongTitle(TYPED_TITLE).text();
         assertThat(normalizedTitle).as("the typed title carries a typographic substitution").isNotEqualTo(TYPED_TITLE.strip());
-        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
         preview = requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the title is typed");
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
@@ -214,17 +214,17 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(previewHeight(dialog)).as("the fixture has no subtitle, so its preview is collapsed").isZero();
         var windowHeight = dialog.target().getHeight();
 
-        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         assertThat(previewHeight(dialog)).as("typing a subtitle expands its preview").isPositive();
         assertThat(dialog.target().getHeight()).as("the tab has room for the subtitle, so the window keeps its height")
             .isEqualTo(windowHeight);
 
-        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, EMPTY);
+        dialogs.enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, EMPTY);
         assertThat(previewHeight(dialog)).as("emptying the subtitle collapses its preview").isZero();
         assertThat(dialog.target().getHeight()).as("collapsing it leaves the window's height alone")
             .isEqualTo(windowHeight);
 
-        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         assertThat(dialog.target().getHeight()).as("expanding it again leaves the window's height alone")
             .isEqualTo(windowHeight);
 
@@ -236,7 +236,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
 
-        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
 
         assertThat(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD).text())
@@ -288,7 +288,7 @@ class SongSettingsDialogTest extends E2ETest {
         var year = dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD);
         year.requireEmpty();
 
-        enterText(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD, TYPED_YEAR);
+        dialogs.enterText(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD, TYPED_YEAR);
         GuiActionRunner.execute(() -> dialogs.dispatchKey(year.target(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
 
         awaitFocusOn(SongSettingsDialog.MUSIC_MONTH_COMBO);
@@ -314,16 +314,16 @@ class SongSettingsDialogTest extends E2ETest {
         var scoreTitle = PixelCapture.capture(titleComponent());
         var dialog = dialogs.openSongSettings();
 
-        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
-        enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
-        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
+        dialogs.enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
 
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         commitYear(dialog, TYPED_YEAR);
         dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).selectItem(MONTH);
         dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).selectItem(DAY);
         app.pause();
-        enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
+        dialogs.enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
         clickOn(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD);
 
         ok(dialog);
@@ -345,7 +345,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.newSong();
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
+        dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
         clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
         var preview = capturePreview(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW);
 
@@ -373,7 +373,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
 
-        enterText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
         dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
@@ -395,9 +395,9 @@ class SongSettingsDialogTest extends E2ETest {
         var before = metadata();
         var dialog = dialogs.openSongSettings();
 
-        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
+        dialogs.enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
 
         cancel(dialog);
         assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
@@ -478,7 +478,7 @@ class SongSettingsDialogTest extends E2ETest {
         var fixtureTitle = PixelCapture.capture(titleComponent());
 
         var dialog = dialogs.openSongSettings();
-        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
         chooseSmallestTitleFont(dialog);
         ok(dialog);
 
@@ -542,7 +542,7 @@ class SongSettingsDialogTest extends E2ETest {
     void testOkOnAComposerWhoseYearsExcludeTheDateClearsItWithAWarningAndTheNextOkCommits(OkGesture gesture) {
         score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
+        dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
 
         switch (gesture) {
             case CLICK -> {
@@ -608,7 +608,7 @@ class SongSettingsDialogTest extends E2ETest {
         clickOn(dialog, SongSettingsDialog.DIFFERENT_DATE_CHECK);
         commitYear(dialog, SongSettingsDialog.WORDS_YEAR_FIELD, YEAR_TEXT_OF_ANOTHER_PERSON);
 
-        enterText(dialog, SongSettingsDialog.LYRICIST_FIELD, EMPTY);
+        dialogs.enterText(dialog, SongSettingsDialog.LYRICIST_FIELD, EMPTY);
         clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
         dismissDateClearedWarning();
 
@@ -626,7 +626,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.DATE_AFTER_2007);
         var before = metadata();
         var dialog = openOnASongByAnotherPerson();
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
+        dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
 
         cancel(dialog);
 
@@ -640,7 +640,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.newSong();
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
+        dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
 
         commitYear(dialog, YEAR_TEXT_OF_ANOTHER_PERSON);
 
@@ -698,7 +698,7 @@ class SongSettingsDialogTest extends E2ETest {
     private JTextComponent changeComposerToSriChinmoyAndTabAway(DialogFixture dialog) {
         var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
 
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
+        dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
         dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
         dismissDateClearedWarning();
 
@@ -764,7 +764,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private void commitYear(DialogFixture dialog, String yearField, String year) {
-        enterText(dialog, yearField, year);
+        dialogs.enterText(dialog, yearField, year);
         clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
     }
 
@@ -781,12 +781,6 @@ class SongSettingsDialogTest extends E2ETest {
         var owner = app.focusOwner();
 
         return owner == null ? null : GuiActionRunner.execute(owner::getName);
-    }
-
-    /** Focuses the field with a click and replaces its text. */
-    private void enterText(DialogFixture dialog, String fieldName, String text) {
-        clickOn(dialog, fieldName);
-        dialogs.replaceText(dialog.textBox(fieldName).target(), text);
     }
 
     private void clickOn(DialogFixture dialog, String name) {

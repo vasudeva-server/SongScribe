@@ -152,8 +152,6 @@ public final class ScoreView
         return FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR);
     }
 
-    private final Dimension sheetSize = new Dimension();
-
     // Per-view zoom state — the sole source of truth for this view's zoom.
     // On-score components read it on demand via getViewScale(). ViewScale is a value,
     // so a zoom change replaces this instance rather than mutating it.
@@ -169,9 +167,6 @@ public final class ScoreView
     private final Bindings bindings = new Bindings();
 
     private final ScoreViewState viewState;
-
-    // In some contexts (such as playback), we don't want to allow dragging
-    private boolean dragDisabled = false;
 
     private SongDocument document;
 
@@ -280,10 +275,6 @@ public final class ScoreView
 
     public MainPanel getMainPanel() {
         return mainPanel;
-    }
-
-    public boolean isDragDisabled() {
-        return dragDisabled;
     }
 
     /** Null if not found. */
@@ -460,7 +451,10 @@ public final class ScoreView
         return EditModeManager.getPreviewElement();
     }
 
-    @Override
+    /**
+     * The preview is placed under the pointer at once, so after a change of a line, discard the
+     * layout of that line first.
+     */
     public void setPreviewElement(@Nullable StaffElement element) {
         replacePreviewElement(element);
 
@@ -757,17 +751,9 @@ public final class ScoreView
         return selectionCoordinator.getSingleSelectedElement();
     }
 
-    public Dimension getSheetSize() {
-        return sheetSize;
-    }
-
     @Override
     public SelectionCoordinator getSelectionCoordinator() {
         return selectionCoordinator;
-    }
-
-    public ScoreViewState getViewState() {
-        return viewState;
     }
 
     @Override
@@ -782,10 +768,6 @@ public final class ScoreView
 
     public void setMode(Mode mode) {
         viewState.setMode(mode);
-    }
-
-    public void setDragDisabled(boolean dragDisabled) {
-        this.dragDisabled = dragDisabled;
     }
 
     /**
@@ -1024,12 +1006,6 @@ public final class ScoreView
     @Nullable
     public ElementSelection getSelection() {
         return selectionCoordinator.getSelection();
-    }
-
-    public enum ConnectionType {
-        BEAM,
-        TIE,
-        SLUR,
     }
 
     public int getClipboardSize() {

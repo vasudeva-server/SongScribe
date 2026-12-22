@@ -23,7 +23,6 @@ import java.awt.Graphics2D;
 
 import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
-import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.FONT;
@@ -56,20 +55,11 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
             // Note: Don't set color here - respect the color set by the caller
             // (e.g., blue for insertion notes, black for song notes)
             g2.drawString(element.glyph().asString(), 0f, 0f);
-            renderDots(g2, element);
+            RenderingUtils.drawDots(g2, DotGeometry.dotRow(element));
         }
     }
 
     double calculateRestYSs(RestElement rest, double middleLineYSs) {
         return middleLineYSs + rest.seatSp().toSs();
-    }
-
-    private void renderDots(Graphics2D g2, RestElement rest) {
-        try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(RenderingUtils.MUSIC_FONT);
-            var dotStr = SMuFLGlyph.AUGMENTATION_DOT.asString();
-            DotGeometry.forEachDotPosition(
-                rest, (dotX, yOffset) -> g2.drawString(dotStr, dotX.floatValue(), yOffset.floatValue()));
-        }
     }
 }

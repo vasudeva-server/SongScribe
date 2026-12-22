@@ -98,3 +98,52 @@ deleted.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
+
+`DotGeometry.dotRow(NoteElement, Beaming)` and `DotGeometry.dotRow(RestElement)`
+
+  Proposing: when a note or a rest has two or more dots, each dot is to the right of the one
+  before it, with space between them.
+
+  Today: the dots are spaced two dot widths apart, so the proposal is a description.
+
+  Also defensible: no promise, which leaves the spacing of the dots free to change, even to dots
+  that touch. I favor the promise because touching dots cannot be counted at a glance.
+
+  Not settled: no line in this record settles the spacing of dots.
+
+`DotGeometry.dotRow(RestElement)`
+
+  Proposing: the first dot of a rest does not overlap the rest.
+
+  Today: the first dot starts a fixed gap after the width of the rest, so the proposal is a
+  description.
+
+  Also defensible: a dot tucked into the hollow of a short rest's shape, which would be narrower
+  and would overlap the rest's outline box. I favor the clear dot because the code places it so.
+
+  Not settled: no line in this record settles where the dot of a rest stands.
+
+`LayoutHitTester.previewXSs` and `LayoutHitTester.insertionMarkerXSs`
+
+  Proposing: after the last element of a line that has room to spare, the preview and the paste
+  marker show the place where the layout puts the element once it is in the line.
+
+  Today: both use the spacing that the layout uses, so the proposal is a description.
+
+  Also defensible: a fixed distance after the last element, which would be simpler, but the element
+  would jump sideways after the click. I favor the promise because the preview shows the result of
+  the click.
+
+  Not settled: no line in this record settles where the preview or the paste marker stands.
+
+`LayoutHitTester.previewXSs` and `LayoutHitTester.insertionMarkerXSs`
+
+  Proposing: when the element does not fit after the last element, it is centered in the room
+  between the last element and the final barline, or the end of the staff when the line has none.
+
+  Today: the element is centered there, so the proposal is a description.
+
+  Also defensible: the element pinned against the final barline or the end of the staff. I favor the
+  center because an element against the boundary looks attached to it.
+
+  Not settled: no line in this record settles where the preview stands on a full line.

@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -52,7 +53,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  */
 class MusicXmlPositionStandardTest extends UnitTest {
 
-    private static final String STEM = "stem";
     private static final String ATTR_DEFAULT_Y = "default-y";
 
     private static final double OFFSET_SS = 0.25;
@@ -61,10 +61,18 @@ class MusicXmlPositionStandardTest extends UnitTest {
     private static final String RIGHT_IN_STANDARD = "2.50";
     private static final String DOWN_IN_STANDARD = "-2.50";
 
+    /** Staff positions, half a staff space apart, negative above the middle line. */
+    private static final int ABOVE_MIDDLE_LINE = -1;
     private static final int MIDDLE_LINE = 0;
+    private static final int BELOW_MIDDLE_LINE = 1;
 
-    /** The tip of a grace stem of 2.8 staff spaces that starts at the middle line, 2 staff spaces below the top line. */
+    /*
+     * The tip of an upward grace stem of 2.8 staff spaces, in tenths above the top line. The middle
+     * line is 2 staff spaces below the top line, and a staff position is half a staff space.
+     */
+    private static final String ABOVE_MIDDLE_LINE_STEM_TIP_IN_STANDARD = "13.00";
     private static final String MIDDLE_LINE_STEM_TIP_IN_STANDARD = "8.00";
+    private static final String BELOW_MIDDLE_LINE_STEM_TIP_IN_STANDARD = "3.00";
 
     static Stream<MovedMarkCase> marksWithAPosition() {
         return MovedMarkCase.cases().filter(testCase -> !testCase.writtenOn().isEmpty());
@@ -110,11 +118,20 @@ class MusicXmlPositionStandardTest extends UnitTest {
             .containsOnly(DOWN_IN_STANDARD);
     }
 
-    @Test
-    void testTheStemOfAGraceNoteIsMeasuredFromTheTopLine() throws Exception {
-        var xml = writeToString(songOfLines(List.of(graceQuaver(MIDDLE_LINE), crotchet())));
+    static Stream<Arguments> graceStemTips() {
+        return Stream.of(
+            Arguments.of(ABOVE_MIDDLE_LINE, ABOVE_MIDDLE_LINE_STEM_TIP_IN_STANDARD),
+            Arguments.of(MIDDLE_LINE, MIDDLE_LINE_STEM_TIP_IN_STANDARD),
+            Arguments.of(BELOW_MIDDLE_LINE, BELOW_MIDDLE_LINE_STEM_TIP_IN_STANDARD)
+        );
+    }
 
-        assertThat(writtenValues(xml, STEM, ATTR_DEFAULT_Y)).containsOnly(MIDDLE_LINE_STEM_TIP_IN_STANDARD);
+    @ParameterizedTest(name = "staff position {0}")
+    @MethodSource("graceStemTips")
+    void testTheStemOfAGraceNoteIsMeasuredFromTheTopLine(int staffPosition, String stemTip) throws Exception {
+        var xml = writeToString(songOfLines(List.of(graceQuaver(staffPosition), crotchet())));
+
+        assertThat(writtenValues(xml, MusicXmlTags.STEM, ATTR_DEFAULT_Y)).containsExactly(stemTip);
     }
 
     private static List<String> writtenValues(String xml, String element, String attribute) {

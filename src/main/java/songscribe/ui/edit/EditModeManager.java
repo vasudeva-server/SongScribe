@@ -22,7 +22,6 @@ package songscribe.ui.edit;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -288,26 +287,22 @@ public final class EditModeManager {
 
         line.getSong().whenAccepted(() -> {
             armInsertion(line, elementIndex);
-
-            // This runs before the layout of the line is discarded, so nothing here may ask what
-            // is under the pointer: the layout does not hold the placed element yet. The handler of
-            // the song change in PreviewElementManager places the preview.
-            renewPreviewElement(placedElement, instance().scoreActions::replacePreviewElement);
+            renewPreviewElement(placedElement);
         });
     }
 
     /**
-     * For a placement that no edit records. The element does not become the last insertion.
+     * For a placement that no edit records. The element does not become the last insertion. The
+     * preview is not placed, because no song change follows: discard the layout of the line, then
+     * place the preview.
      *
      * @param elementIndex the index the placed element has now
      */
     public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
-        renewPreviewElement(line.getElement(elementIndex), instance().scoreActions::setPreviewElement);
+        renewPreviewElement(line.getElement(elementIndex));
     }
 
-    private static void renewPreviewElement(
-        StaffElement placedElement, Consumer<? super StaffElement> previewSetter
-    ) {
+    private static void renewPreviewElement(StaffElement placedElement) {
         var inst = instance();
 
         if (inst.previewElement == null) {
@@ -318,7 +313,12 @@ public final class EditModeManager {
 
         var renewed = inst.previewElement.getType().newInstance();
         decorate(renewed);
-        previewSetter.accept(renewed);
+
+        // This runs before the layout of the line is discarded, so nothing here may ask what is
+        // under the pointer: the layout does not hold the placed element yet. After an edit, the
+        // handler of the song change in PreviewElementManager places the preview. After a
+        // provisional placement, the caller does, once it has discarded the layout.
+        inst.scoreActions.replacePreviewElement(renewed);
         inst.scoreActions.repaint();
 
         if (playedNote != null) {

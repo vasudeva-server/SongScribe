@@ -141,8 +141,8 @@ public final class ElementColumn {
     }
 
     /**
-     * The <em>drawn</em> stem direction ({@link NoteElement#direction}), so a grace note
-     * reports {@code UP}, the only direction it ever renders.
+     * The <em>drawn</em> stem direction, so a grace note reports {@code UP}, the only direction
+     * it ever renders.
      *
      * @return {@code null} when this column's element renders no stem
      */

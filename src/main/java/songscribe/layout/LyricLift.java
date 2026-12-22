@@ -22,7 +22,6 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The lyric lift pass: widens the rest gaps of a line's springs so adjacent syllables clear each
@@ -59,9 +58,8 @@ public final class LyricLift {
                 continue;
             }
 
-            var beforePrev = i >= 1 ? columns.get(i - 1) : null;
-            var afterCurr = i + 2 < columns.size() ? columns.get(i + 2) : null;
-            var requirementSs = lyricRequirementSs(columns.get(i), columns.get(i + 1), beforePrev, afterCurr);
+            var gap = ColumnGap.at(columns, i);
+            var requirementSs = lyricRequirementSs(gap);
             requirementsSs[i] = requirementSs;
 
             // The largest shortfall on the line becomes the even lift; a tight beam gap contributes
@@ -72,7 +70,7 @@ public final class LyricLift {
             // from the notehead, and the flag has no bearing on it. Leaving the flag in would let an
             // unrelated stem flip change which gap "wins" the largest-shortfall vote and so silently
             // change the lift applied to the whole line.
-            var restExcludingFlagSs = spring.restSs() - columns.get(i).getFlagExtentSs();
+            var restExcludingFlagSs = spring.restSs() - gap.prev().getFlagExtentSs();
             var shortfallSs = requirementSs - restExcludingFlagSs;
 
             liftSs = Math.max(liftSs, shortfallSs);
@@ -98,11 +96,7 @@ public final class LyricLift {
         return lifted;
     }
 
-    private static double lyricRequirementSs(
-        ElementColumn prev, ElementColumn curr,
-        @Nullable ElementColumn beforePrev, @Nullable ElementColumn afterCurr) {
-
-        return HorizontalSpacingCalculator.lyricGapRequirementSs(
-            prev, curr, beforePrev, afterCurr, ElementColumn::getMinGapToNextSyllableSs);
+    private static double lyricRequirementSs(ColumnGap gap) {
+        return HorizontalSpacingCalculator.lyricGapRequirementSs(gap, ElementColumn::getMinGapToNextSyllableSs);
     }
 }

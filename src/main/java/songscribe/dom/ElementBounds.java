@@ -21,23 +21,30 @@
 package songscribe.dom;
 
 /**
- * The measurements of an element type in staff spaces, computed once from the type's appearance
- * and never changed.
+ * The measurements of an element type in staff spaces.
  */
 record ElementBounds(
-    double baseWidthSs,
-    double fullElementHeightSs,
-    double noteheadTopOffsetSs,
-    double heightUpSs,
-    double heightDownSs,
-    double topOffsetUpSs,
-    double topOffsetDownSs
+    double rightSs,
+    double headTopSs,
+    double headBottomSs,
+    double upStemTipSs,
+    double downStemTipSs
 ) {
-    static ElementBounds symmetric(Size glyphSize, double topOffsetSs) {
-        var widthSs = glyphSize.widthSs();
-        var heightSs = glyphSize.heightSs();
+    static ElementBounds symmetric(Size glyphSize, double topSs) {
+        var bottomSs = topSs + glyphSize.heightSs();
 
-        return new ElementBounds(
-            widthSs, heightSs, topOffsetSs, heightSs, heightSs, topOffsetSs, topOffsetSs);
+        return new ElementBounds(glyphSize.widthSs(), topSs, bottomSs, topSs, bottomSs);
+    }
+
+    double headHeightSs() {
+        return headBottomSs - headTopSs;
+    }
+
+    double heightUpSs() {
+        return headBottomSs - upStemTipSs;
+    }
+
+    double heightDownSs() {
+        return downStemTipSs - headTopSs;
     }
 }

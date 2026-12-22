@@ -9,8 +9,7 @@ import songscribe.smufl.BBox;
 
 /**
  * The notehead of a note, its ledger lines, and what is centered over it. Unless a member says
- * otherwise, coordinates are in staff spaces from the note's origin, at the center of its
- * notehead, with Y growing downward.
+ * otherwise, coordinates are in staff spaces from the note's origin.
  */
 public final class NoteGeometry {
 

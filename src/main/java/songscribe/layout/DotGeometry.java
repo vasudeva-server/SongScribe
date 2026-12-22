@@ -20,8 +20,7 @@
 
 package songscribe.layout;
 
-import java.util.function.BiConsumer;
-import java.util.stream.DoubleStream;
+import java.util.List;
 import java.util.stream.IntStream;
 
 import songscribe.dom.Dots;
@@ -57,40 +56,36 @@ public final class DotGeometry {
     }
 
     /**
-     * @param consumer takes the X and then the Y of each dot's origin, from the note's origin
      * @invariant the first dot is clear of the notehead, and of the flag of a note whose stem
      *     points up and that is {@link Beaming#UNBEAMED}
      * @invariant each dot is in the row that {@link #dotRowSp} gives
+     * @invariant each dot is to the right of the one before it and does not touch it
      */
-    public static void forEachDotPosition(
-        NoteElement note, Beaming beaming, BiConsumer<? super Double, ? super Double> consumer
-    ) {
+    public static DotRow dotRow(NoteElement note, Beaming beaming) {
         var position = note.getStaffPosition();
-        var yOffsetSs = rowOffsetSs(position, position);
 
-        dotXsSs(firstDotXSs(note, beaming), note.dots())
-            .forEach(dotXSs -> consumer.accept(dotXSs, yOffsetSs));
+        return new DotRow(
+            rowOffsetSs(position) - position.toSs(),
+            dotXsSs(firstDotXSs(note, beaming), note.dots()));
     }
 
     /**
-     * @param consumer takes the X and then the Y of each dot's origin, from the rest's origin
      * @invariant each dot is centered in the space above the middle line, whatever the rest's seat
+     * @invariant the first dot is clear of the rest's glyph
+     * @invariant each dot is to the right of the one before it and does not touch it
      */
-    public static void forEachDotPosition(
-        RestElement rest, BiConsumer<? super Double, ? super Double> consumer
-    ) {
-        var yOffsetSs = rowOffsetSs(StaffPosition.MIDDLE_LINE, rest.seatSp());
-
-        dotXsSs(firstDotXSs(rest), rest.dots())
-            .forEach(dotXSs -> consumer.accept(dotXSs, yOffsetSs));
+    public static DotRow dotRow(RestElement rest) {
+        return new DotRow(
+            rowOffsetSs(StaffPosition.MIDDLE_LINE) - rest.seatSp().toSs(),
+            dotXsSs(firstDotXSs(rest), rest.dots()));
     }
 
     /**
      * @param dotted the position whose {@link #dotRowSp} the dots are in
-     * @param origin the position that the offset is measured from
+     * @return the Y of the row, from the middle line
      */
-    private static double rowOffsetSs(StaffPosition dotted, StaffPosition origin) {
-        return (dotRowSp(dotted) - origin.value()) * Staff.HALF_SPACE_SS;
+    private static double rowOffsetSs(StaffPosition dotted) {
+        return dotRowSp(dotted) * Staff.HALF_SPACE_SS;
     }
 
     /**
@@ -98,15 +93,14 @@ public final class DotGeometry {
      *     does not count, although it can push the dots to the right
      */
     public static double dotsRightExtentSs(NoteElement note, Beaming beaming) {
-        return rightExtentSs(
-            note.getType().getElementWidthSs(), dotXsSs(firstDotXSs(note, beaming), note.dots()));
+        return rightExtentSs(note.getType().getElementWidthSs(), dotRow(note, beaming));
     }
 
     /**
      * @return the X, from the rest's origin, of the right edge of the rest and its dots
      */
     public static double dotsRightExtentSs(RestElement rest) {
-        return rightExtentSs(rest.getGlyphWidthSs(), dotXsSs(firstDotXSs(rest), rest.dots()));
+        return rightExtentSs(rest.getGlyphWidthSs(), dotRow(rest));
     }
 
     private static double firstDotXSs(NoteElement note, Beaming beaming) {
@@ -127,13 +121,17 @@ public final class DotGeometry {
         return SMuFLMetadata.advanceWidthSs(rest.glyph()) + REST_DOT_GAP_SS;
     }
 
-    private static DoubleStream dotXsSs(double firstXSs, Dots dots) {
-        return IntStream.range(0, dots.count()).mapToDouble(i -> firstXSs + i * DOT_SPACING_SS);
+    private static List<Double> dotXsSs(double firstXSs, Dots dots) {
+        return IntStream.range(0, dots.count())
+            .mapToObj(i -> firstXSs + i * DOT_SPACING_SS)
+            .toList();
     }
 
-    private static double rightExtentSs(double baseRightSs, DoubleStream dotXsSs) {
+    private static double rightExtentSs(double baseRightSs, DotRow row) {
         var dotRightSs = SMuFLMetadata.bboxSs(SMuFLGlyph.AUGMENTATION_DOT).rightSs();
 
-        return dotXsSs.map(dotXSs -> dotXSs + dotRightSs).reduce(baseRightSs, Math::max);
+        return row.xsSs().stream()
+            .mapToDouble(dotXSs -> dotXSs + dotRightSs)
+            .reduce(baseRightSs, Math::max);
     }
 }

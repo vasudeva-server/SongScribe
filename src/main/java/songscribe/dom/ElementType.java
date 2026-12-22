@@ -23,10 +23,9 @@ package songscribe.dom;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.engraving.GraceNoteMetrics;
+import songscribe.engraving.NotePartScales;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
-import songscribe.smufl.Anchor;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
@@ -136,7 +135,7 @@ public enum ElementType {
         this.kind = kind;
         this.value = value;
         this.appearance = appearance;
-        bounds = computeBounds(kind, value, appearance);
+        bounds = computeBounds(kind, appearance);
     }
 
     /**
@@ -169,34 +168,34 @@ public enum ElementType {
      * {@link SMuFLMetadata#bboxSs} instead leaves a whole note about half a staff space short.
      */
     public double getElementWidthSs() {
-        return bounds.baseWidthSs();
+        return bounds.rightSs();
     }
 
     /**
      * @return the center of the glyph alone, never of a flag
      */
     public double getElementCenterXSs() {
-        return bounds.baseWidthSs() / 2;
+        return bounds.rightSs() / 2;
     }
 
     public double flushRightXSs(double lineWidthSs) {
-        return lineWidthSs - bounds.baseWidthSs();
+        return lineWidthSs - bounds.rightSs();
     }
 
     public double getFullElementHeightSs() {
-        return bounds.fullElementHeightSs();
+        return bounds.headHeightSs();
     }
 
     public double getNoteheadTopOffsetSs() {
-        return bounds.noteheadTopOffsetSs();
+        return bounds.headTopSs();
     }
 
     public double getNoteheadBottomOffsetSs() {
-        return bounds.noteheadTopOffsetSs() + bounds.fullElementHeightSs();
+        return bounds.headBottomSs();
     }
 
     public double getTopYOffsetSs(Direction direction) {
-        return direction.isUp() ? bounds.topOffsetUpSs() : bounds.topOffsetDownSs();
+        return direction.isUp() ? bounds.upStemTipSs() : bounds.headTopSs();
     }
 
     public Kind kind() {
@@ -220,6 +219,18 @@ public enum ElementType {
 
     public ElementAppearance appearance() {
         return appearance;
+    }
+
+    public NotePartScales partScales() {
+        return partScales(kind);
+    }
+
+    /**
+     * Takes the kind so that the constructor's bounds computation can ask it before any constant
+     * of this enum exists.
+     */
+    private static NotePartScales partScales(Kind kind) {
+        return kind == Kind.GRACE_NOTE ? NotePartScales.GRACE : NotePartScales.FULL_SIZE;
     }
 
     public boolean isPitchedNote() {
@@ -474,15 +485,12 @@ public enum ElementType {
     /**
      * Runs inside the constructor, so it references no constant of this enum.
      */
-    private static ElementBounds computeBounds(
-        Kind kind, @Nullable NoteValue value, ElementAppearance appearance
-    ) {
+    private static ElementBounds computeBounds(Kind kind, ElementAppearance appearance) {
         return switch (appearance) {
             // A stemmed notehead is the only appearance whose bounds reach past the glyph,
             // so it is the only one that needs the stem.
-            case NoteheadAppearance(StemmedNotehead notehead) -> kind == Kind.GRACE_NOTE
-                ? computeGraceNoteBoundsSs(notehead)
-                : computeStemmedNoteBoundsSs(notehead);
+            case NoteheadAppearance(StemmedNotehead notehead) ->
+                computeStemmedNoteBoundsSs(notehead, partScales(kind));
 
             // A semibreve carries no stem, so its bounds are its glyph's, exactly as a
             // rest's are.
@@ -499,76 +507,32 @@ public enum ElementType {
     }
 
     private static ElementBounds computeStemmedNoteBoundsSs(
-        StemmedNotehead notehead
+        StemmedNotehead notehead, NotePartScales scales
     ) {
-        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph());
+        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(scales.head());
         var anchors = SMuFLMetadata.stemAnchors(notehead);
-        var headTopSs = headBBox.topSs();
-        var headBottomSs = headBBox.bottomSs();
-        var headRightSs = headBBox.rightSs();
-
-        var upTopSs = anchors.stemUpSE().ySs() - StemMetrics.STEM_LENGTH_SS;
-        var downBottomSs = anchors.stemDownNW().ySs() + StemMetrics.STEM_LENGTH_SS;
+        var stemLengthSs = StemMetrics.standardLengthSs(scales);
 
         return new ElementBounds(
-            headRightSs,
-            headBottomSs - headTopSs,
-            headTopSs,
-            // Height up: from top of stem to bottom of notehead
-            headBottomSs - upTopSs,
-            // Height down: from top of notehead to bottom of stem
-            downBottomSs - headTopSs,
-            upTopSs,    // stem tip above center (negative)
-            headTopSs   // notehead top above center (negative)
+            headBBox.rightSs(),
+            headBBox.topSs(),
+            headBBox.bottomSs(),
+            anchors.stemUpSE().scale(scales.head()).ySs() - stemLengthSs,
+            anchors.stemDownNW().scale(scales.head()).ySs() + stemLengthSs
         );
-    }
-
-    private static ElementBounds computeGraceNoteBoundsSs(
-        StemmedNotehead notehead
-    ) {
-        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(GraceNoteMetrics.HEAD_SCALE);
-        var headBottomSs = headBBox.bottomSs();
-        var headRightSs = headBBox.rightSs();
-
-        var upTopSs = graceStemUpSE(notehead).ySs() - StemMetrics.GRACE_NOTE_STEM_LENGTH_SS;
-        var headTopSs = headBBox.topSs();
-        var heightSs = headBottomSs - upTopSs;
-
-        return new ElementBounds(
-            headRightSs,
-            headBottomSs - headTopSs,
-            headTopSs,
-            heightSs,
-            heightSs,
-            upTopSs,
-            upTopSs
-        );
-    }
-
-    /**
-     * @return where the stem of a grace note with this head, which always points up, attaches to
-     *     it: from the head's origin, at {@link GraceNoteMetrics#HEAD_SCALE}
-     */
-    public static Anchor graceStemUpSE(StemmedNotehead notehead) {
-        var anchor = SMuFLMetadata.stemAnchors(notehead).stemUpSE();
-        var scale = GraceNoteMetrics.HEAD_SCALE;
-
-        return new Anchor(anchor.xSs() * scale, anchor.ySs() * scale);
     }
 
     private static ElementBounds computeGlyphBoundsSs(SMuFLGlyph glyph) {
         var bbox = SMuFLMetadata.bboxSs(glyph);
         // Width is the glyph's right edge from the origin, not the bbox width, so that
-        // baseWidthSs means the same thing for every glyph-bearing type (see
+        // rightSs means the same thing for every glyph-bearing type (see
         // getElementWidthSs()). The two differ only when bBoxSW's x is non-zero.
         return ElementBounds.symmetric(new Size(bbox.rightSs(), bbox.heightSs()), bbox.topSs());
     }
 
     /**
-     * Only the floor: the narrowest key signature that draws anything. The real width depends on
-     * the {@link Key} the element carries and cancels, so it comes from the element instance
-     * ({@code KeyChangeElement.getContentWidthSs()}); a caller reasoning from the type alone
-     * never over-reserves.
+     * Only the lowest width: that of the narrowest key signature that draws anything. The element
+     * gives the real one, {@link KeyChangeElement#getGlyphWidthSs()}.
      */
     private static ElementBounds computeKeySignatureBoundsSs() {
         var narrowestAccidentalSs = Math.min(

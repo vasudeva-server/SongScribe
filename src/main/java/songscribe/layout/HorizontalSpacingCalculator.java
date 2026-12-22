@@ -62,14 +62,13 @@ public final class HorizontalSpacingCalculator {
      * closer than this to the previous element. Lyric spacing may require more.
      */
     public static final double MIN_COLUMN_GAP_SS = 1.0;  // 8px
-    public static final double DEFAULT_COLUMN_GAP_SS = 2.5;  // 20px
     /**
      * Ideal gap between a grace note and its host note: independent of the song's line rest and of
      * the line's syllables, and the one gap the lyric lift never widens.
      */
     private static final double GRACE_HOST_REST_SS = 2.0;  // 16px
     /** How far a compressed line may tighten a grace→host gap below {@link #GRACE_HOST_REST_SS}. */
-    public static final double GRACE_HOST_COMPRESSION_ALLOWANCE_SS = 0.5;  // 4px
+    private static final double GRACE_HOST_COMPRESSION_ALLOWANCE_SS = 0.5;  // 4px
     /**
      * Reducing factor applied to the line rest for a gap internal to a beam group whose two notes
      * are both shorter than an eighth note. A pair touching an eighth note (or longer) packs at
@@ -244,77 +243,72 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The single source of truth for per-pair horizontal spacing, shared by full layout and
-     * insertion: a delta-X (Ss) between the two columns' origins. Grace, key signature and
-     * glissando are folded in here, so a {@code Spring} needs no post-processing.
+     * The smallest distance allowed between the origins of two adjacent columns, their syllables
+     * included. It counts no hairpin between them, and no other column: when {@code prev} hosts a grace
+     * note, the syllable of that grace note is not counted.
      */
-    public static Spring buildSpring(ElementColumn prev, ElementColumn curr, LineRest lineRest) {
-        return buildSpring(prev, curr, lineRest, null, null, null);
+    static double calculateMinimumPairDistanceSs(ElementColumn prev, ElementColumn curr) {
+        return strutBeforeHairpinSs(new ColumnGap(prev, curr, null, null));
     }
 
-    /**
-     * @param line {@code null} when no hairpin between the pair can reserve room, as at the
-     *             flush-right terminal. Only the hairpin minimum-length reservation consults it.
-     */
-    public static Spring buildSpring(
-        ElementColumn prev,
-        ElementColumn curr,
-        LineRest lineRest,
-        @Nullable Line line,
-        @Nullable ElementColumn beforePrev,
-        @Nullable ElementColumn afterCurr) {
+    private static double strutBeforeHairpinSs(ColumnGap gap) {
+        var prev = gap.prev();
+        var curr = gap.curr();
 
-        var gapKind = GapKind.from(prev, curr);
-        var restSs = leftInkSs(prev, curr) + gapKind.restSs(lineRest);
-        var strutSs = Math.max(
+        return Math.max(
             calculateMinimumColumnSpacingSs(prev, curr),
             Math.max(
-                syllableCollisionFloorSs(prev, curr, beforePrev, afterCurr),
+                syllableCollisionFloorSs(gap),
                 Math.max(
                     glissandoReservationFloorSs(prev, curr),
-                    Math.max(
-                        graceCompressionFloorSs(prev, restSs),
-                        hairpinReservationFloorSs(line, prev, curr)))));
+                    graceCompressionFloorSs(prev, curr))));
+    }
+
+    private static Spring buildSpring(ColumnGap gap, Line line) {
+        var prev = gap.prev();
+        var curr = gap.curr();
+        var gapKind = GapKind.from(prev, curr);
+        var leftInkSs = leftInkSs(prev, curr);
+        var restSs = leftInkSs + gapKind.restSs(line.getSong().getLineRest());
+        var strutSs = Math.max(strutBeforeHairpinSs(gap), hairpinReservationFloorSs(line, prev, curr));
 
         // The gap's glyph-ink component becomes the spring's level offset, so the whitespace-aware
         // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. The
         // weight matches the reducing factor applied to the line rest in the base rest, so
         // levelOffset + weight × lineRest reproduces the base rest exactly — whitespace levelling is
         // a strict generalisation of the rest model, not a second spacing scheme.
-        return Spring.of(
-            restSs, strutSs, gapKind.weight(), gapKind.isLiftExempt(), leftInkSs(prev, curr));
+        return Spring.of(restSs, strutSs, gapKind.weight(), gapKind.isLiftExempt(), leftInkSs);
     }
 
     /**
      * Allows {@link #GRACE_HOST_COMPRESSION_ALLOWANCE_SS} of give, so a fixed grace gap cannot turn
      * an otherwise-fittable line infeasible. Measured from the <em>uncorrected</em> ideal
-     * {@code baseRestSs}, since {@link OpticalSpacing} shifts rests without touching struts.
+     * distance, since {@link OpticalSpacing} shifts rests without touching struts.
      */
-    private static double graceCompressionFloorSs(ElementColumn prev, double baseRestSs) {
+    private static double graceCompressionFloorSs(ElementColumn prev, ElementColumn curr) {
         if (!prev.isGraceNote()) {
             return 0;
         }
 
-        return baseRestSs - GRACE_HOST_COMPRESSION_ALLOWANCE_SS;
+        return idealGraceHostDistanceSs(prev, curr) - GRACE_HOST_COMPRESSION_ALLOWANCE_SS;
+    }
+
+    /** From origin to origin, before any optical correction. */
+    private static double idealGraceHostDistanceSs(ElementColumn grace, ElementColumn host) {
+        return rightExtentFacingSs(grace, host) + GRACE_HOST_REST_SS;
     }
 
     /**
-     * Beam handling ends here: every downstream stage can stay beam-unaware.
-     *
      * @param columns These need not be the line's own elements in the line's own order — an
      *                insertion preview splices a not-yet-added column in — so any line-scoped
      *                floor must key off the pair's elements rather than off their position in
      *                this list.
      */
     private static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
-        var lineRest = line.getSong().getLineRest();
         var springs = new ArrayList<Spring>();
 
-        for (var i = 1; i < columns.size(); i++) {
-            var beforePrev = i >= 2 ? columns.get(i - 2) : null;
-            var afterCurr = i + 1 < columns.size() ? columns.get(i + 1) : null;
-            springs.add(
-                buildSpring(columns.get(i - 1), columns.get(i), lineRest, line, beforePrev, afterCurr));
+        for (var i = 0; i < columns.size() - 1; i++) {
+            springs.add(buildSpring(ColumnGap.at(columns, i), line));
         }
 
         return springs;
@@ -630,7 +624,7 @@ public final class HorizontalSpacingCalculator {
             return grace.getRightExtentSs() + GRACE_HOST_REST_SS;
         }
 
-        return rightExtentFacingSs(grace, host) + GRACE_HOST_REST_SS + host.getNoteheadWidthSs();
+        return idealGraceHostDistanceSs(grace, host) + host.getNoteheadWidthSs();
     }
 
     /**
@@ -685,19 +679,13 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * Each column contributes the half of its own syllable that overhangs toward the gap,
-     * separated by the floor {@code prev} carries as its
+     * separated by the floor {@link ColumnGap#prev()} carries as its
      * {@link ElementColumn#getMinCollisionGapToNextSyllableSs()}. A lone syllable still reserves
      * its footprint against an unlyriced neighbour. A syllable never reaches the "?" of a missing
      * lyric, because the "?" is held apart from it as a syllable of its width is.
      */
-    private static double syllableCollisionFloorSs(
-        ElementColumn prev,
-        ElementColumn curr,
-        @Nullable ElementColumn beforePrev,
-        @Nullable ElementColumn afterCurr) {
-
-        return lyricGapRequirementSs(
-            prev, curr, beforePrev, afterCurr, ElementColumn::getMinCollisionGapToNextSyllableSs);
+    private static double syllableCollisionFloorSs(ColumnGap gap) {
+        return lyricGapRequirementSs(gap, ElementColumn::getMinCollisionGapToNextSyllableSs);
     }
 
     /**
@@ -709,13 +697,10 @@ public final class HorizontalSpacingCalculator {
      * of them stay clear of each other with no gap, and one beside a column with no text requires
      * nothing.
      */
-    static double lyricGapRequirementSs(
-        ElementColumn prev,
-        ElementColumn curr,
-        @Nullable ElementColumn beforePrev,
-        @Nullable ElementColumn afterCurr,
-        ToDoubleFunction<? super ElementColumn> gapAccessor) {
-
+    static double lyricGapRequirementSs(ColumnGap gap, ToDoubleFunction<? super ElementColumn> gapAccessor) {
+        var prev = gap.prev();
+        var curr = gap.curr();
+        var beforePrev = gap.beforePrev();
         var prevTextColumn = lyricTextColumn(prev, beforePrev);
         var isMissingBefore = prevTextColumn.isLyricMissing();
         var isMissingAfter = curr.isLyricMissing();
@@ -725,7 +710,7 @@ public final class HorizontalSpacingCalculator {
         }
 
         var right = lyricRightExtentSs(prev, beforePrev);
-        var left = lyricLeftExtentSs(curr, afterCurr);
+        var left = lyricLeftExtentSs(curr, gap.afterCurr());
 
         if (right <= 0 && left <= 0) {
             return 0;
@@ -784,8 +769,8 @@ public final class HorizontalSpacingCalculator {
         }
 
         if (beforeColumn != null && beforeColumn.isGraceNote()) {
-            var graceHostGapSs = rightExtentFacingSs(beforeColumn, column) + GRACE_HOST_REST_SS;
-            return Math.max(0, graceLyricRightInkSs(beforeColumn, column) - graceHostGapSs);
+            return Math.max(
+                0, graceLyricRightInkSs(beforeColumn, column) - idealGraceHostDistanceSs(beforeColumn, column));
         }
 
         if (column.hasLyricText()) {
@@ -853,13 +838,7 @@ public final class HorizontalSpacingCalculator {
      * element <em>outside</em> the span, and the back-to-back rule, also move a tip inward and are
      * not reserved for.
      */
-    private static double hairpinReservationFloorSs(
-        @Nullable Line line, ElementColumn prev, ElementColumn curr) {
-
-        if (line == null) {
-            return 0;
-        }
-
+    private static double hairpinReservationFloorSs(Line line, ElementColumn prev, ElementColumn curr) {
         var anchorElement = prev.getElement();
         var endElement = curr.getElement();
 

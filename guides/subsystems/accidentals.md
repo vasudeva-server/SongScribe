@@ -8,6 +8,7 @@ Read `AccidentalChain` first.
 - `AccidentalState`
 - `AccidentalScanView`
 - `ChainEdit`
+- `ProvisionalStamps`
 - `AccidentalGeometry`
 - `AccidentalAction`
 - `AccidentalMenu`

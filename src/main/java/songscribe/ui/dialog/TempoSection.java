@@ -24,6 +24,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -41,7 +42,6 @@ import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 
@@ -68,6 +68,8 @@ class TempoSection extends JPanel {
 
     static final String TEMPO_TYPE_COMBO = "tempo-type-combo";
     static final String TEMPO_SPINNER = "tempo-spinner";
+    static final String TEMPO_DESCRIPTION_COMBO = "tempo-description-combo";
+    static final String TEMPO_SHOW_ONLY_DESCRIPTION = "tempo-show-only-description";
 
     private final JComboBox<BeatUnit> tempoTypeCombo;
     private final NumericSpinner tempoSpinner = new NumericSpinner(
@@ -83,14 +85,13 @@ class TempoSection extends JPanel {
     private final Property<Boolean> showOnlyDescription;
 
     /**
-     * @param mainFrame the owner of the prompt that the description combo opens
-     * @param bindings  the owning dialog's bindings, which the two rule bindings belong to and
-     *                  which the dialog's close disposes
-     * @param fileNames resource file names from which to load description values
-     * @effects declares two bindings on {@code bindings}, and settles both controls through
-     *          them before returning
+     * @param promptOpener opens the prompt of the {@code Other…} row for the combo it is given
+     * @param bindings     the owning dialog's bindings, which the two rule bindings belong to and
+     *                     which the dialog's close disposes
+     * @param fileNames    resource file names from which to load description values
+     * @effects the controls are consistent with one another on return
      */
-    TempoSection(MainFrame mainFrame, Bindings bindings, List<String> fileNames) {
+    TempoSection(Consumer<OtherValueComboBox> promptOpener, Bindings bindings, List<String> fileNames) {
         tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
@@ -98,18 +99,14 @@ class TempoSection extends JPanel {
         showOnlyDescriptionCheckBox = new JCheckBox(
             Strings.get(Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION)
         );
-
-        var prompt = new OtherValuePrompt(
-            Strings.get(Strings.DIALOG_TEMPO_TITLE),
-            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT)
-        );
+        showOnlyDescriptionCheckBox.setName(TEMPO_SHOW_ONLY_DESCRIPTION);
 
         tempoDescriptionCombo = new OtherValueComboBox(
-            combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())
-                .setVisible(true),
+            promptOpener,
             OtherValueComboBox.EmptyChoice.OFFERED,
             fileNames
         );
+        tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
         beat = Controls.item(tempoTypeCombo);
         beatsPerMinute = Controls.number(tempoSpinner.getModel());
@@ -160,13 +157,10 @@ class TempoSection extends JPanel {
     }
 
     /**
-     * Populates all four controls from {@code tempo}.
-     *
-     * <p>The "show only description" checkbox is checked for a {@link TempoMarking.TextOnly}
+     * The "show only description" checkbox is checked for a {@link TempoMarking.TextOnly}
      * marking, which is the marking that leaves the metronome out.
      *
      * @param tempo the tempo the controls are to show
-     * @effects writes all four controls
      */
     void setTempo(Tempo tempo) {
         var marking = tempo.marking();

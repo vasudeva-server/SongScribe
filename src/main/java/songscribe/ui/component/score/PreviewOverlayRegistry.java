@@ -24,6 +24,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.edit.EditModeManager;
+
 /**
  * Owns the hover-preview overlays. Static like the rest of the preview subsystem's state: only
  * one line across all hosts can carry the preview at a time.
@@ -58,6 +60,8 @@ final class PreviewOverlayRegistry {
      * whether it is visible, so the caller need not know which one applies.
      */
     static void previewDidChange() {
+        EditModeManager.getGraceModeManager().previewDidChange();
+
         var previewLine = PreviewElementManager.getCurrentInsertionLine();
 
         for (var installed : installed()) {
@@ -82,33 +86,22 @@ final class PreviewOverlayRegistry {
      * index and staff position.
      */
     static void previewTypeDidChange() {
+        // First, so that nothing the restore runs can read the place that the old element gave the
+        // host of a grace note.
+        EditModeManager.getGraceModeManager().previewDidChange();
         PreviewElementManager.restorePreviewElement(PreviewElementManager.getCurrentMouseLine());
         previewDidChange();
     }
 
     /**
      * Only legal when the glyphs the renderers would emit are unchanged and just the insertion X
-     * moved.
+     * moved. Never while a grace note awaits its host, whose slot is fixed.
      */
     static void previewDidMove() {
         var previewLine = PreviewElementManager.getCurrentInsertionLine();
 
         if (overlay != null) {
             overlay.previewDidMove(previewLine);
-        }
-
-        // This is the path on which the grace-host glissando first appears. Entering the insert
-        // phase hides the preview element (enterGraceNote) and then restores it
-        // (enterGraceNoteInsert), which drops the hover and re-enters trackMouse — so the next
-        // move reports a changed x index while the configuration is unchanged, and lands here.
-        // The visibility flag that restore flipped is not one of the fields
-        // configurationChanged tracks, so nothing else would rebuild this overlay's ink.
-        //
-        // Its own X never moves while grace mode holds it (trackMouse pins the mouse X to the
-        // locked insertion slot), so off this transition the rebuild is a no-op beyond a rejected
-        // gate check.
-        if (graceGlissandoOverlay != null) {
-            graceGlissandoOverlay.previewDidChange(previewLine);
         }
     }
 

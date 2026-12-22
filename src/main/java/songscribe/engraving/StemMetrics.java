@@ -43,12 +43,14 @@ public final class StemMetrics {
      */
     public static final double STEM_LENGTH_SS = 3.5;
 
-    public static final double GRACE_NOTE_STEM_LENGTH_SS = STEM_LENGTH_SS * GraceNoteMetrics.STEM_LENGTH_FRACTION;
-
     private StemMetrics() {}
+
+    public static double standardLengthSs(NotePartScales scales) {
+        return STEM_LENGTH_SS * scales.stemLength();
+    }
 
     /** A grace stem always points up. */
     public static double graceStemTopYSs(StaffPosition head) {
-        return head.toSs() - GRACE_NOTE_STEM_LENGTH_SS;
+        return head.toSs() - standardLengthSs(NotePartScales.GRACE);
     }
 }

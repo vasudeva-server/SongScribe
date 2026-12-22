@@ -21,6 +21,7 @@ package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +38,8 @@ public class TempoDialog extends MarkDialog<Tempo> {
 
     public static final String TEMPO_TYPE_COMBO = TempoSection.TEMPO_TYPE_COMBO;
     public static final String TEMPO_SPINNER = TempoSection.TEMPO_SPINNER;
+    public static final String TEMPO_DESCRIPTION_COMBO = TempoSection.TEMPO_DESCRIPTION_COMBO;
+    public static final String TEMPO_SHOW_ONLY_DESCRIPTION = TempoSection.TEMPO_SHOW_ONLY_DESCRIPTION;
 
     /**
      * Which tempo the dialog edits. A description relative to the tempo before it, such as
@@ -61,8 +64,19 @@ public class TempoDialog extends MarkDialog<Tempo> {
         MainFrame mainFrame, Subject subject, DialogOps<? extends @Nullable Tempo, Tempo> ops) {
         super(mainFrame, Strings.get(subject.titleKey), ops);
 
-        tempoSection = new TempoSection(mainFrame, bindings(),subject.descriptionFileNames);
+        tempoSection = new TempoSection(
+            descriptionPromptOpener(mainFrame), bindings(), subject.descriptionFileNames);
         contentPanel.add(BorderLayout.CENTER, tempoSection);
+    }
+
+    private static Consumer<OtherValueComboBox> descriptionPromptOpener(MainFrame mainFrame) {
+        var prompt = new OtherValuePrompt(
+            Strings.get(Strings.DIALOG_TEMPO_TITLE),
+            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT)
+        );
+
+        return combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())
+            .setVisible(true);
     }
 
     @Override

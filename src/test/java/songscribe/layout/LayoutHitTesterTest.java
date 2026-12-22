@@ -20,17 +20,25 @@
 
 package songscribe.layout;
 
+import java.util.EnumSet;
 import java.util.List;
-import java.util.function.IntFunction;
-import java.util.stream.IntStream;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.SongFactory;
+import songscribe.dom.StaffElement;
+import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
 
@@ -41,6 +49,7 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.layOut;
 
@@ -58,42 +67,101 @@ class LayoutHitTesterTest extends UnitTest {
     /** Wide enough that it widens every gap of its line. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
 
-    private static final int GRACE_POSITION = 3;
+    private static final int APPENDED_POSITION = 3;
 
-    /** The positions of the note in front of the preview, which reach both stem directions. */
-    static IntStream staffPositions() {
-        return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value());
+    /**
+     * The types that no edit appends, although {@link Line#canInsertRunAt} does not refuse them. A
+     * key change stands only behind a barline and in front of a note, and only the song places its
+     * final double barline.
+     */
+    private static final Set<ElementType> NEVER_APPENDED =
+        EnumSet.of(ElementType.KEY_CHANGE, ElementType.FINAL_DOUBLE_BARLINE);
+
+    private record AppendedCase(String description, Supplier<StaffElement> newElement) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /**
+     * Every type that may be inserted after the last element of a line, and a note with an
+     * accidental.
+     */
+    static Stream<AppendedCase> appendedCases() {
+        var line = lineNotLastInItsSong(draft -> draft.append(crotchet()));
+        var end = line.effectiveElementCount();
+
+        var types = Stream.of(ElementType.values())
+            .filter(type -> !NEVER_APPENDED.contains(type))
+            .filter(type -> line.canInsertRunAt(end, List.of(type.newInstance())))
+            .map(type -> new AppendedCase(type.name(), () -> atAppendedPosition(type)));
+
+        return Stream.concat(types, Stream.of(new AppendedCase(
+            "CROTCHET with a sharp", () -> note(APPENDED_POSITION, Accidental.SHARP))));
     }
 
     @ParameterizedTest
-    @MethodSource("staffPositions")
-    void testAnAppendedNoteLandsWhereItsPreviewIs(int positionBefore) {
-        for (var newAppended : List.<IntFunction<NoteElement>>of(position -> graceQuaver(position), position -> note(position))) {
-            var line = buildSong(draft -> draft.append(note(positionBefore))).getLine(0);
+    @MethodSource("appendedCases")
+    void testAnAppendedElementLandsWhereItsPreviewIs(AppendedCase appendedCase) {
+        // The positions of the note in front of the preview reach both stem directions.
+        for (var positionBefore = StaffPosition.MIN.value(); positionBefore <= StaffPosition.MAX.value(); positionBefore++) {
+            var noteBefore = note(positionBefore);
+            var line = lineNotLastInItsSong(draft -> draft.append(noteBefore));
 
-            assertAppendedLandsWherePreviewed(line, newAppended.apply(GRACE_POSITION));
+            assertAppendedLandsWherePreviewed(line, appendedCase.newElement().get());
         }
     }
 
     @Test
     void testAGraceNoteAppendedToALineThatItsLyricsWidenLandsWhereItsPreviewIs() {
-        var line = buildSong(draft -> {
+        var widenedLine = lineNotLastInItsSong(draft -> {
             draft.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             draft.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             draft.append(crotchet());
-        }).getLine(0);
+        });
+        var bareLine = lineNotLastInItsSong(draft -> {
+            draft.append(crotchet());
+            draft.append(crotchet());
+            draft.append(crotchet());
+        });
+        var appended = graceQuaver(APPENDED_POSITION);
 
-        assertAppendedLandsWherePreviewed(line, graceQuaver(GRACE_POSITION));
+        assertThat(previewGapSs(widenedLine, appended)).isGreaterThan(previewGapSs(bareLine, appended));
+        assertAppendedLandsWherePreviewed(widenedLine, appended);
     }
 
-    private static void assertAppendedLandsWherePreviewed(Line line, NoteElement appended) {
-        var index = line.effectiveElementCount();
-        var previewXSs = layOut(line).calculateInsertionXSs(index, MOUSE_PAST_THE_LINE_SS, appended, line, false);
+    /** A line with no final barline, which only the last line of a song ends with. */
+    private static Line lineNotLastInItsSong(SongFactory.LineBuilder builder) {
+        return buildSong(builder, draft -> {}).getLine(0);
+    }
 
-        line.insertProvisionally(index, appended);
+    /** A new element of {@code type}, at {@link #APPENDED_POSITION} when it is a note. */
+    private static StaffElement atAppendedPosition(ElementType type) {
+        var element = type.newInstance();
+
+        return element instanceof NoteElement ? noteOfType(type, APPENDED_POSITION, Stem.AUTO, Dots.NONE) : element;
+    }
+
+    private static double previewXSs(Line line, StaffElement appended) {
+        return layOut(line).previewXSs(line.effectiveElementCount(), MOUSE_PAST_THE_LINE_SS, appended, line);
+    }
+
+    /** From the origin of the last element of {@code line} to that of the preview after it. */
+    private static double previewGapSs(Line line, StaffElement appended) {
+        var lastElement = line.getElement(line.effectiveElementCount() - 1);
+
+        return previewXSs(line, appended) - layOut(line).getElementXSs(lastElement);
+    }
+
+    private static void assertAppendedLandsWherePreviewed(Line line, StaffElement appended) {
+        var index = line.effectiveElementCount();
+        var previewXSs = previewXSs(line, appended);
+
+        line.getSong().withModification(() -> line.insertRun(index, List.of(appended)));
 
         assertThat(previewXSs)
-            .as("%s", appended.getType())
+            .as("%s after %s", appended.getType(), line.getElement(index - 1))
             .isCloseTo(layOut(line).getElementXSs(appended), within(TOLERANCE_SS));
     }
 }

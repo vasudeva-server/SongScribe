@@ -200,8 +200,8 @@ pass 18n (`:641-649`) assign the move to 18n.
 
 ### Q1. Which glyph is a grace note's head
 
-**Decision:** The head is the ordinary black notehead drawn at 70%. The flag is the ordinary flag at 67%,
-the stem is 2.8 staff spaces, and the accidental is a copy reduced to 75%. `GraceNoteMetrics` holds the sizes.
+**Decision:** The head is the ordinary black notehead drawn at 80%. The flag is the ordinary flag at 67%,
+the stem is 2.8 staff spaces, and the accidental is a copy reduced to 75%. `NotePartScales.GRACE` holds the sizes.
 
 Today a grace note's head is the ordinary black notehead, drawn at the grace size
 (`ui/renderer/StaffElementRenderer.java:148`). The font also has a notehead drawn for small notes,

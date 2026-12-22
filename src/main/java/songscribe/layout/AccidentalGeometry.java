@@ -4,13 +4,12 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Accidental;
 import songscribe.dom.NoteElement;
-import songscribe.engraving.GraceNoteMetrics;
+import songscribe.engraving.NotePartScales;
 import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * The accidental drawn left of a notehead. Coordinates are in staff spaces from the note's origin,
- * at the center of its notehead, with Y growing downward.
+ * The accidental drawn left of a notehead. Coordinates are in staff spaces from the note's origin.
  */
 public final class AccidentalGeometry {
 
@@ -25,9 +24,9 @@ public final class AccidentalGeometry {
     public record PlacedAccidental(Accidental accidental, float startXSs) {}
 
     /**
-     * The place of a grace note's accidental holds for the glyph drawn at
-     * {@link GraceNoteMetrics#ACCIDENTAL_SCALE}. Spacing reserves room from this place, so an accidental
-     * drawn elsewhere or at another scale collides with what is in front of it.
+     * The place holds for the glyph drawn at the {@link NotePartScales#accidental()} of the note's
+     * type. Spacing reserves room from this place, so an accidental drawn elsewhere or at another
+     * scale collides with what is in front of it.
      *
      * @return {@code null} when the note draws no accidental
      */
@@ -68,7 +67,7 @@ public final class AccidentalGeometry {
         return note.getType().isGraceNote() ? null : drawnBoundsSs(note);
     }
 
-    private static float drawnScale(NoteElement note) {
-        return note.getType().isGraceNote() ? GraceNoteMetrics.ACCIDENTAL_SCALE : 1;
+    private static double drawnScale(NoteElement note) {
+        return note.getType().partScales().accidental();
     }
 }

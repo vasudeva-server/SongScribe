@@ -132,7 +132,7 @@ public final class ProvisionalInsertion {
         // after that record changes nothing. Each is put back to what it replaced and recorded as
         // a restamp from there, so undo restores the state the walk replaced, not the one it decided.
         for (var provisionalStamp : provisionalStamps) {
-            var restampedNote = provisionalStamp.note();
+            var restampedNote = provisionalStamp.restamp().note();
             var decided = restampedNote.accidentalState();
             provisionalStamp.restore();
 

@@ -87,13 +87,11 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             return null;
         }
 
-        // betweenElementsOnly=true: a placement never snaps onto an existing element's own
-        // position, so mouseXSs is ignored.
-        var previewElement = ElementType.CROTCHET.newInstance();
+        var element = ElementType.CROTCHET.newInstance();
         // Center the marker on the head the insertion X was computed for, measured per type rather
         // than with the black-notehead constant.
-        var xSs = layoutResult.calculateInsertionXSs(targetIndex, 0, previewElement, domLine, true)
-            + previewElement.getGlyphWidthSs() / 2;
+        var xSs = layoutResult.insertionMarkerXSs(targetIndex, element, domLine)
+            + element.getGlyphWidthSs() / 2;
 
         var middleLineYSs = line.getMiddleLineYSs();
         var topYSs = middleLineYSs + StaffPosition.MIN.toSs();

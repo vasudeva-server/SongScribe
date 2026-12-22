@@ -21,20 +21,24 @@
 package songscribe.engraving;
 
 /**
- * The size of each part of a grace note, as a share of the size of the same part of a full-size
- * note. A grace note is drawn with the glyphs of a full-size note.
+ * The size of each part of a note, as a share of the size of the same part of a full-size note.
+ * Every note is drawn with the glyphs of a full-size note.
  */
-public final class GraceNoteMetrics {
+public record NotePartScales(double head, double flag, double accidental, double stemLength) {
 
-    public static final float HEAD_SCALE = 0.8f;
+    /** The user chose this size by its look. Do not derive it from LilyPond. */
+    private static final double GRACE_HEAD = 0.8;
 
     /** The proportion of LilyPond's grace flag to its full-size flag. */
-    public static final float FLAG_SCALE = 0.67f;
+    private static final double GRACE_FLAG = 0.67;
 
-    public static final float ACCIDENTAL_SCALE = 0.75f;
+    private static final double GRACE_ACCIDENTAL = 0.75;
 
     /** LilyPond's {@code length-fraction} for a grace stem. */
-    public static final double STEM_LENGTH_FRACTION = 0.8;
+    private static final double GRACE_STEM_LENGTH = 0.8;
 
-    private GraceNoteMetrics() {}
+    public static final NotePartScales FULL_SIZE = new NotePartScales(1, 1, 1, 1);
+
+    public static final NotePartScales GRACE =
+        new NotePartScales(GRACE_HEAD, GRACE_FLAG, GRACE_ACCIDENTAL, GRACE_STEM_LENGTH);
 }

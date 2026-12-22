@@ -23,11 +23,11 @@ package songscribe.layout;
 import java.util.List;
 import java.util.TreeMap;
 
-import songscribe.dom.AccidentalChain;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.ProvisionalStamps;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 
@@ -61,53 +61,40 @@ public final class InsertionSpacingCalculator {
 
         // The projection measures a tie by the pitches of its notes, and a note not yet on a line
         // can have none.
-        var provisionalStamps = edit.walk().stream().map(AccidentalChain.Restamp::stampProvisionally).toList();
+        try (var _ = new ProvisionalStamps(edit.walk())) {
+            var line = edit.line();
+            var insertIndex = edit.index();
+            var projectedLine = edit.projectedLine();
+            var measuredLine = MeasuredLine.from(edit, lyricMeasurement);
 
-        try {
-            return calculateStampedInsertion(edit, layout, lyricMeasurement);
-        } finally {
-            provisionalStamps.forEach(AccidentalChain.ProvisionalStamp::restore);
+            // Layout pins the terminal barline flush right, so the insertion does not shift it.
+            var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
+            var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line);
+
+            // The element lands where its left neighbor's spring wants it, measured from that
+            // neighbor's *current* position — only what follows the insertion point moves.
+            double insertedElementXSs;
+
+            if (insertIndex == 0) {
+                insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns.getFirst(), line);
+            } else {
+                var previousIndex = insertIndex - 1;
+                // The live element, because the projection can hold a copy of it that is in no layout.
+                insertedElementXSs = layout.getElementXSs(line.getElement(previousIndex))
+                    + springs.get(previousIndex).naturalLengthSs();
+            }
+
+            var shiftSs = 0.0;
+            var nextIndex = insertIndex + 1;
+
+            if (nextIndex < columns.size()) {
+                var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
+                // Never negative: a gap that is already wide enough stays as it is.
+                shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(line.getElement(insertIndex)));
+            }
+
+            return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
         }
-    }
-
-    /**
-     * @param edit its notes hold the accidental states that the edit gives them
-     */
-    private static InsertionResult calculateStampedInsertion(
-        ProjectedEdit edit, LayoutResult layout, LyricMeasurement lyricMeasurement) {
-
-        var line = edit.line();
-        var insertIndex = edit.index();
-        var projectedLine = edit.projectedLine();
-        var measuredLine = MeasuredLine.from(edit, lyricMeasurement);
-
-        // Layout pins the terminal barline flush right, so the insertion does not shift it.
-        var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
-        var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line);
-
-        // The element lands where its left neighbor's spring wants it, measured from that
-        // neighbor's *current* position — only what follows the insertion point moves.
-        double insertedElementXSs;
-
-        if (insertIndex == 0) {
-            insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns.getFirst(), line);
-        } else {
-            var previousIndex = insertIndex - 1;
-            // The live element, because the projection can hold a copy of it that is in no layout.
-            insertedElementXSs = layout.getElementXSs(line.getElement(previousIndex))
-                + springs.get(previousIndex).naturalLengthSs();
-        }
-
-        var shiftSs = 0.0;
-        var nextIndex = insertIndex + 1;
-
-        if (nextIndex < columns.size()) {
-            var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
-            // Never negative: a gap that is already wide enough stays as it is.
-            shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(line.getElement(insertIndex)));
-        }
-
-        return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
     }
 
     public static boolean hasRoomForGraceNote(

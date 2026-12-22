@@ -23,14 +23,17 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.engraving.GraceNoteMetrics;
 import songscribe.engraving.LedgerLine;
+import songscribe.engraving.NotePartScales;
 import songscribe.hit.HitTarget;
+import songscribe.layout.DotRow;
+import songscribe.layout.NoteGeometry;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -50,9 +53,7 @@ public final class RenderingUtils {
 
     public static final Font MUSIC_FONT;
 
-    private static final Font GRACE_HEAD_FONT;
-    private static final Font GRACE_FLAG_FONT;
-    private static final Font GRACE_ACCIDENTAL_FONT;
+    private static final Map<Double, Font> SCALED_MUSIC_FONTS = new ConcurrentHashMap<>();
 
     /**
      * Callers needing a different size should call {@code deriveFont()}.
@@ -64,28 +65,22 @@ public final class RenderingUtils {
     static {
         try {
             MUSIC_FONT = getMusicFont();
-            GRACE_HEAD_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.HEAD_SCALE);
-            GRACE_FLAG_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.FLAG_SCALE);
-            GRACE_ACCIDENTAL_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.ACCIDENTAL_SCALE);
         } catch (Exception e) {
             throw new RuntimeException("Cannot load required fonts for rendering.", e);
         }
     }
 
-    static Font headFont(NoteElement note) {
-        return fontFor(note, GRACE_HEAD_FONT);
-    }
+    /**
+     * @param scale the share of the full size, one of the shares of a {@link NotePartScales}: the
+     *     font of each distinct value is kept for the life of the app
+     */
+    static Font musicFontAt(double scale) {
+        if (scale == 1) {
+            return MUSIC_FONT;
+        }
 
-    static Font flagFont(NoteElement note) {
-        return fontFor(note, GRACE_FLAG_FONT);
-    }
-
-    static Font accidentalFont(NoteElement note) {
-        return fontFor(note, GRACE_ACCIDENTAL_FONT);
-    }
-
-    private static Font fontFor(NoteElement note, Font graceFont) {
-        return note.getType().isGraceNote() ? graceFont : MUSIC_FONT;
+        return SCALED_MUSIC_FONTS.computeIfAbsent(
+            scale, share -> MUSIC_FONT.deriveFont((float) (FONT_SIZE * share)));
     }
 
     public static final Color STAFF_LINE_COLOR = Color.BLACK;
@@ -164,11 +159,11 @@ public final class RenderingUtils {
         return middleLineYSs + layoutYSs;
     }
 
-    static void drawLedgerLine(Graphics2D g2, double leftXSs, double rightXSs, double ySs, LineInvariants invariants) {
+    static void drawLedgerLine(Graphics2D g2, NoteGeometry.LedgerExtentSs extent, double ySs) {
         // Color is intentionally not set — inherited from caller so insertion notes
         // draw ledger lines in their own color.
         var thicknessSs = LedgerLine.THICKNESS_SS;
-        GraphicUtils.drawRoundedLine(g2, leftXSs, ySs, rightXSs, ySs, thicknessSs);
+        GraphicUtils.drawRoundedLine(g2, extent.leftSs(), ySs, extent.rightSs(), ySs, thicknessSs);
     }
 
     static void drawBravuraGlyph(
@@ -193,6 +188,17 @@ public final class RenderingUtils {
                 g2.setColor(ELEMENT_COLOR);
             }
             g2.drawString(glyph.asString(), (float) xSs, (float) ySs);
+        }
+    }
+
+    /**
+     * Draws in the color that is set on {@code g2}.
+     *
+     * @param g2 the graphics, translated to the origin of the note or the rest
+     */
+    static void drawDots(Graphics2D g2, DotRow row) {
+        for (var dotXSs : row.xsSs()) {
+            drawBravuraGlyph(g2, SMuFLGlyph.AUGMENTATION_DOT, dotXSs, row.yOffsetSs(), true);
         }
     }
 

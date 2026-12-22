@@ -26,6 +26,13 @@ package songscribe.smufl;
  */
 public record Anchor(double xSs, double ySs) {
 
+    /**
+     * @param factor scales about the pen origin; not negative
+     */
+    public Anchor scale(double factor) {
+        return new Anchor(xSs * factor, ySs * factor);
+    }
+
     static Anchor fromSMuFL(double xSs, double ySs) {
         return new Anchor(xSs, -ySs);
     }

@@ -22,6 +22,8 @@ package songscribe.layout;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -32,6 +34,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.AccidentalState;
+import songscribe.dom.ElementSubstitution;
+import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -41,6 +45,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,18 +56,27 @@ import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.layout.LineLayouts.EditOutcome;
+import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fineLineWidths;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
+import static songscribe.layout.LineLayouts.restOnSecondNote;
+import static songscribe.layout.LineLayouts.substitutionAt;
 
 /**
  * {@link EditFitGate#judge}'s promise: a refusal leaves every note — live and detached —
  * exactly as it was, and an acceptance leaves live notes exactly as they were too, stamping only
  * the notes not yet on any line, which nothing else will stamp before the caller inserts them. An
  * edit that changes another line is accepted exactly where that line then fits, and one that leaves
- * it as it was is accepted however full it is.
+ * it as it was is accepted however full it is. An edit of the only line of a song is accepted exactly
+ * where the line that it leaves fits.
  */
 class EditFitGateTest extends UnitTest {
 
@@ -77,9 +91,6 @@ class EditFitGateTest extends UnitTest {
     private static final int EDITED_LINE = 0;
 
     private static final int OTHER_LINE = 1;
-
-    /** Wide enough to reach back past the note in front of it. */
-    private static final String LONG_SYLLABLE = "supercalifragilistic";
 
     private static final String SHORT_SYLLABLE = "a";
 
@@ -227,39 +238,130 @@ class EditFitGateTest extends UnitTest {
                 })));
     }
 
-    /**
-     * @param accepted     whether the gate accepts the edit, with room on the edited line
-     * @param leftLineFits whether the other line fits once the edit is made
-     */
-    private record VerdictAt(double lineWidthSs, boolean accepted, boolean leftLineFits) {}
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineBreakCases")
     void testANoteThatBreaksWhatRunsOntoTheNextLineIsAcceptedExactlyWhereThatLineThenFits(LineBreakCase testCase) {
-        var verdicts = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS)
-            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
-                var songBefore = testCase.newSong().get();
-                var songLeft = testCase.newSong().get();
-                var edit = appending(songBefore.getLine(EDITED_LINE), StaffElementFactory.note(F));
-                var editedLine = songLeft.getLine(EDITED_LINE);
-                songLeft.withModification(
-                    () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
+        var lineWidthsSs = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS);
 
-                return new VerdictAt(
-                    lineWidthSs,
-                    EditFitGate.judge(edit, LYRIC_MEASUREMENT, () -> true) == EditFitGate.Verdict.FITS,
-                    committedLineFits(songLeft.getLine(OTHER_LINE)));
-            }))
-            .toList();
+        assertAcceptedExactlyWhereTheLineLeftFits(lineWidthsSs, () -> {
+            var songBefore = testCase.newSong().get();
+            var songLeft = testCase.newSong().get();
+            var edit = appending(songBefore.getLine(EDITED_LINE), StaffElementFactory.note(F));
+            var editedLine = songLeft.getLine(EDITED_LINE);
+            songLeft.withModification(
+                () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
 
-        assertThat(verdicts).allSatisfy(verdict ->
-            assertThat(verdict.accepted())
-                .as("at a line width of %s ss", verdict.lineWidthSs())
-                .isEqualTo(verdict.leftLineFits()));
-        assertThat(verdicts)
-            .as("the widths measured include one where the line overflows and one where it fits")
-            .anySatisfy(verdict -> assertThat(verdict.leftLineFits()).isFalse())
-            .anySatisfy(verdict -> assertThat(verdict.leftLineFits()).isTrue());
+            return new EditOutcome(
+                EditFitGate.judge(edit, LYRIC_MEASUREMENT, () -> true) == EditFitGate.Verdict.FITS,
+                committedLineFits(songLeft.getLine(OTHER_LINE)));
+        });
+    }
+
+    /**
+     * An edit that can change which notes of its line miss a syllable.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param newSong     builds the song before the edit
+     * @param projected   the edit of the line it is given, not made
+     * @param make        makes the same edit on the line it is given
+     */
+    private record MissingSyllableCase(
+        String description, Supplier<Song> newSong, Function<Line, ProjectedEdit> projected, Consumer<Line> make) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<MissingSyllableCase> missingSyllableCases() {
+        return Stream.of(
+            new MissingSyllableCase("a note between two tied notes at their pitch, so the tie ends on it",
+                LineLayouts::songWithTiedNotes,
+                line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(crotchet())),
+                line -> line.insertRun(SECOND_NOTE_INDEX, List.of(crotchet()))),
+            new MissingSyllableCase("a note between two tied notes at another pitch, so the tie goes",
+                LineLayouts::songWithTiedNotes,
+                line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(StaffElementFactory.note(F))),
+                line -> line.insertRun(SECOND_NOTE_INDEX, List.of(StaffElementFactory.note(F)))),
+            new MissingSyllableCase("a note at their pitch in the place of the second tied note, so the tie stays",
+                LineLayouts::songWithTiedNotes,
+                line -> noteOnSecondNote(line).projectedEdit(),
+                line -> noteOnSecondNote(line).make()),
+            new MissingSyllableCase("a paste at their pitch over the second tied note, which deletes it, so the tie goes",
+                LineLayouts::songWithTiedNotes,
+                line -> ProjectedEdit.replacing(
+                    line, ElementRange.single(SECOND_NOTE_INDEX), List.of(crotchet())),
+                line -> pasteNoteOver(line, SECOND_NOTE_INDEX)),
+            new MissingSyllableCase("a repeat inside a word, which ends the word",
+                EditFitGateTest::songWithWord,
+                line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(repeatLeft())),
+                line -> line.insertRun(SECOND_NOTE_INDEX, List.of(repeatLeft()))),
+            new MissingSyllableCase("a repeat inside a melisma, which ends the melisma",
+                EditFitGateTest::songWithMelisma,
+                line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(repeatLeft())),
+                line -> line.insertRun(SECOND_NOTE_INDEX, List.of(repeatLeft()))),
+            new MissingSyllableCase("a rest in the place of a note inside a melisma",
+                EditFitGateTest::songWithMelisma,
+                line -> restOnSecondNote(line).projectedEdit(),
+                line -> restOnSecondNote(line).make()),
+            new MissingSyllableCase("a rest in the place of the note that starts a melisma",
+                EditFitGateTest::songWithMelisma,
+                line -> restOnFirstNote(line).projectedEdit(),
+                line -> restOnFirstNote(line).make()),
+            new MissingSyllableCase("a paste over the start of a melisma",
+                EditFitGateTest::songWithMelisma,
+                line -> ProjectedEdit.replacing(line, ElementRange.single(0), List.of(crotchet())),
+                line -> pasteNoteOver(line, 0)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("missingSyllableCases")
+    void testAnEditThatCanLeaveASyllableMissingIsAcceptedExactlyWhereTheLineItLeavesFits(
+        MissingSyllableCase testCase) {
+
+        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), () -> {
+            var edit = testCase.projected().apply(testCase.newSong().get().getLine(0));
+            var songLeft = testCase.newSong().get();
+            var lineLeft = songLeft.getLine(0);
+            songLeft.withModification(() -> testCase.make().accept(lineLeft));
+
+            return new EditOutcome(
+                EditFitGate.judge(edit, LYRIC_MEASUREMENT) == EditFitGate.Verdict.FITS,
+                committedLineFits(lineLeft));
+        });
+    }
+
+    private static void pasteNoteOver(Line line, int index) {
+        line.deleteRange(line.effectiveRange(ElementRange.single(index)));
+        line.insertRun(index, List.of(crotchet()));
+    }
+
+    /** One line: a word of two syllables with a note between them, the second syllable long. */
+    private static Song songWithWord() {
+        return buildSong(line -> {
+            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.CONTINUES));
+            line.append(carrier(Lyric.Carrier.Kind.HYPHEN));
+            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+        });
+    }
+
+    /** One line: a melisma of three notes, then a long syllable. */
+    private static Song songWithMelisma() {
+        return buildSong(line -> {
+            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
+            line.append(carrier(Lyric.Carrier.Kind.MELISMA));
+            line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
+            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+        });
+    }
+
+    private static ElementSubstitution restOnFirstNote(Line line) {
+        return substitutionAt(line, 0, ElementType.CROTCHET_REST);
+    }
+
+    private static ElementSubstitution noteOnSecondNote(Line line) {
+        return substitutionAt(line, SECOND_NOTE_INDEX, ElementType.CROTCHET);
     }
 
     @ParameterizedTest(name = "{0}")

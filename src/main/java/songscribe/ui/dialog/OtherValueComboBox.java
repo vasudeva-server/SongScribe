@@ -77,12 +77,7 @@ final class OtherValueComboBox extends JComboBox<String> {
         WITHHELD
     }
 
-    /**
-     * The position of the {@code (none)} row, which is always the first.
-     *
-     * <p>Package-private because the class contract promises the position, and a test that
-     * checks the promise names this rather than repeating the number.
-     */
+    /** The position of the {@code (none)} row, which is always the first. */
     static final int EMPTY_INDEX = 0;
 
     private final Consumer<OtherValueComboBox> promptOpener;
@@ -99,7 +94,6 @@ final class OtherValueComboBox extends JComboBox<String> {
      * @param emptyChoice  whether the list offers the {@code (none)} row first
      * @param fileNames    names of the {@code /conf} resources to read values from, one value per
      *                     line; blank lines are skipped
-     * @effects installs this combo's model and renderer, and reads each named resource
      * @throws RuntimeException via {@link RuntimeError#missingResource}, exiting the application,
      *                          when a named resource is absent or unreadable, or when the rows
      *                          leave nothing selectable — each is a damaged installation
@@ -146,15 +140,7 @@ final class OtherValueComboBox extends JComboBox<String> {
      * Selects {@code anObject}, or opens the prompt when {@code anObject} is the value the
      * {@code Other…} row holds.
      *
-     * <p>Every route ends here, which is what lets position alone identify the command.
-     * {@link #setSelectedIndex(int)} calls this. The drop-down's mouse handling calls that. The
-     * Enter key calls this directly, with the value the drop-down highlights. So the command is
-     * intercepted at the one point nothing reaches past.
-     *
-     * <p>The prompt opens through {@link SwingUtilities#invokeLater} because this can run inside
-     * the drop-down's mouse handling, before the drop-down hides, and a modal dialog shown there
-     * would re-enter the event loop with the drop-down still up. The call therefore returns
-     * before the user has answered, with the selection unchanged.
+     * <p>The prompt opens after this call returns, with the selection unchanged.
      *
      * <p>This never refuses the {@code (none)} row. Barring governs the user's routes only, so a
      * caller may write a value the user may not pick.
@@ -172,6 +158,9 @@ final class OtherValueComboBox extends JComboBox<String> {
             var index = comboModel.getIndexOf(text);
 
             if (index == otherIndex()) {
+                // This can run inside the drop-down's mouse handling, before the drop-down
+                // hides, and a modal dialog shown there would re-enter the event loop with the
+                // drop-down still up.
                 SwingUtilities.invokeLater(() -> promptOpener.accept(this));
                 return;
             }

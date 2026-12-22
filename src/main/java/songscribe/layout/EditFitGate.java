@@ -20,18 +20,16 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedSong;
+import songscribe.dom.ProvisionalStamps;
 import songscribe.dom.StaffElement;
 
 /**
@@ -48,9 +46,6 @@ import songscribe.dom.StaffElement;
  * edit, however full it is.
  */
 public final class EditFitGate {
-
-    private record Stamped(Line line, AccidentalChain.ProvisionalStamp provisional, boolean drawnChanged) {
-    }
 
     /**
      * What an edit leaves, and what its chain walk decided.
@@ -110,44 +105,28 @@ public final class EditFitGate {
      *            entry, whatever the verdict
      */
     public static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement, BooleanSupplier editedLinesFit) {
-        var stamped = stamp(edit.restamps());
-        Set<StaffElement> keepStamped = Collections.emptySet();
-
-        try {
+        try (var stamps = new ProvisionalStamps(edit.restamps())) {
             if (!editedLinesFit.getAsBoolean()) {
                 return Verdict.EDITED_LINE_FULL;
             }
 
-            if (!otherLinesFit(edit, stamped, lyricMeasurement)) {
+            if (!otherLinesFit(edit, stamps, lyricMeasurement)) {
                 return Verdict.OTHER_LINE_FULL;
             }
 
-            keepStamped = identities(edit.detached());
+            stamps.release(edit.detached());
             return Verdict.FITS;
-        } finally {
-            restore(stamped, keepStamped);
         }
     }
 
-    private static List<Stamped> stamp(List<AccidentalChain.Restamp> restamps) {
-        var stamped = new ArrayList<Stamped>(restamps.size());
-
-        for (var restamp : restamps) {
-            var note = restamp.note();
-            var drawnBefore = note.accidentalState().drawn();
-            var provisional = restamp.stampProvisionally();
-            var drawnChanged = !Objects.equals(drawnBefore, note.accidentalState().drawn());
-            stamped.add(new Stamped(restamp.line(), provisional, drawnChanged));
-        }
-
-        return stamped;
-    }
-
-    private static boolean otherLinesFit(Edit edit, List<Stamped> stamped, LyricMeasurement lyricMeasurement) {
+    private static boolean otherLinesFit(Edit edit, ProvisionalStamps stamps, LyricMeasurement lyricMeasurement) {
         var projectedSong = edit.projectedSong();
-        Set<Line> changed = identities(List.of());
+        var changed = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
 
-        stamped.stream().filter(Stamped::drawnChanged).map(Stamped::line).forEach(changed::add);
+        stamps.stamps().stream()
+            .filter(AccidentalChain.ProvisionalStamp::changesDrawnAccidental)
+            .map(stamp -> stamp.restamp().line())
+            .forEach(changed::add);
 
         // Asked only now, with the stamps in place.
         for (var projectedLine : projectedSong.linesWithChangedLyrics(lyricMeasurement.script())) {
@@ -158,22 +137,5 @@ public final class EditFitGate {
 
         return changed.stream()
             .allMatch(line -> MeasuredLine.from(projectedSong.projectedLine(line), lyricMeasurement).fits());
-    }
-
-    private static void restore(List<Stamped> stamped, Set<StaffElement> keepStamped) {
-        for (var stamp : stamped) {
-            var provisional = stamp.provisional();
-
-            if (!keepStamped.contains(provisional.note())) {
-                provisional.restore();
-            }
-        }
-    }
-
-    /** A set that matches by identity, not equality. */
-    private static <T> Set<T> identities(List<? extends T> members) {
-        Set<T> identities = Collections.newSetFromMap(new IdentityHashMap<>());
-        identities.addAll(members);
-        return identities;
     }
 }

@@ -39,7 +39,9 @@ import songscribe.util.StringUtils;
  * lives inside a dialog.
  */
 @TestName("other-value")
-final class OtherValueDialog extends StandardDialog<OtherValue, String> {
+public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
+
+    public static final String VALUE_FIELD = "value-field";
 
     private static final int FIELD_COLUMNS = 24;
 
@@ -49,6 +51,7 @@ final class OtherValueDialog extends StandardDialog<OtherValue, String> {
     OtherValueDialog(MainFrame mainFrame, OtherValuePrompt prompt, DialogOps<OtherValue, ? super String> ops) {
         super(mainFrame, prompt.title(), ops);
 
+        field.setName(VALUE_FIELD);
         addLabeledField(contentPanel, prompt.label(), field, LabelPosition.TOP);
         requireValid(bindings().computed(() -> !enteredValue().isEmpty()));
     }

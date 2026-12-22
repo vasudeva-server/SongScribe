@@ -9,6 +9,7 @@ Read `HorizontalSpacingCalculator` first.
 - `EditFitGate`
 - `ElementColumn`
 - `ElementColumnBuilder`
+- `ColumnGap`
 - `ColumnsByElement`
 - `MeasuredLine`
 - `Spring`

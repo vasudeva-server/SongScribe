@@ -133,8 +133,8 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | 🔄 | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
-| 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
+| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `DotRow`, `NoteGeometry` | 🔄 | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
+| 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteGeometry.inkLeftSs`, `DotGeometry.dotsRightExtentSs` and the note geometry types. |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
@@ -356,7 +356,7 @@ the reason for it is still in hand.
     `PreviewElementInserter.java:191`.
   - rows 22 and 26: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then), `ui/SlideOperations.java:115`, `ui/edit/PasteModeManager.java:92`.
-- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:648`) has no caller, so
+- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:642`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -454,9 +454,9 @@ the reason for it is still in hand.
   preview.
 - **→ Pass 22.** `ui/edit/EditModeManager.java:249-250` writes the renewed preview element through
   `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
-  `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:82`), which commits or aborts it, and
+  `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:88`), which commits or aborts it, and
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
-  (`:565-575`). The edit-mode pass keeps the three routes: an element setter is package-private in
+  (`:608-624`). The edit-mode pass keeps the three routes: an element setter is package-private in
   `dom`, so no other one compiles.
 - **→ Pass 28.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
@@ -511,7 +511,7 @@ the reason for it is still in hand.
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
-  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:258`), so
+  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:253`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
   `Disposable` (`lifecycle/Disposable.java:26-27` bars that). The owner decides whether each has an
   owner, and whether it stays reachable.
@@ -536,7 +536,7 @@ the reason for it is still in hand.
   `ui/component/score/LintCalloutController.java:75`, `ui/component/ScoreViewController.java:152`,
   `ui/component/StatusBar.java:92`, `ui/component/ModeCycleButton.java:61`,
   `ui/component/MainFrame.java:236`, `ui/component/ReportPanel.java:179`,
-  `ui/component/TupletPopupButton.java:48`, `ui/component/ScoreView.java:258`.
+  `ui/component/TupletPopupButton.java:48`, `ui/component/ScoreView.java:253`.
 - **→ Pass 26.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -581,7 +581,7 @@ the reason for it is still in hand.
   contract of `canToggleTie` from row 20, decides whether every route to `toggleTieBetween` is gated; if so,
   an untied anchor becomes the precondition of `addTie`, the return becomes a throw, and the Javadoc
   sentence goes.
-- **→ Pass 25 (Score components).** `ScoreView.openFile` (`ui/component/ScoreView.java:320-386`) is the one
+- **→ Pass 25 (Score components).** `ScoreView.openFile` (`ui/component/ScoreView.java:311-377`) is the one
   place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
   writing its own log line and yielding `refuse(...)` (`:388`), which shows the error alert under
   `Strings.ALERT_TITLE_FILE_ERROR` and returns `false`. Pass 16e kept it so, and rejected two alternatives: a
@@ -634,18 +634,18 @@ the reason for it is still in hand.
   `SystemStacker.java:176`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
-  (`ElementColumnBuilder.java:184-263`) read the note-local extent that Note geometry (18c2) owns,
-  and add only the flag and the fall reservation (`SlideGeometry.FALL_GAP_SS`, `:258`). The accidental
-  left edge is today written here and in `NoteColumnGeometry.java:51-57`. Settled at the map of pass
-  18c.
-- **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:442`, `:474`,
-  `:524`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  (`ElementColumnBuilder.java:179-249`) read the note-local extent that Note geometry (18c2) owns: the
+  left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
+  `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
+  room for a fall (`SlideGeometry.FALL_GAP_SS`, `:244`). Settled at the map of pass 18c.
+- **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:441`, `:473`,
+  `:523`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
-  `TrillGeometry.java:47` call `centeredOffsetSs`. Settled at the map of pass 18c.
-  `guides/subsystems/line-layout.md:25` lists `ElementAtColumn` under its membership; delete that line
+  `TrillGeometry.java:40` call `centeredOffsetSs`. Settled at the map of pass 18c.
+  `guides/subsystems/line-layout.md:26` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
-  `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:121` and
+  `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
 - **→ Pass 18e.** `LyricLayoutBuilder.Widths` (the word space and the hyphen cell) and
   `LyricLayoutBuilder.PLACEHOLDER_TEXT` (`layout/LyricLayoutBuilder.java:129,98`) belong to lyric
@@ -659,10 +659,10 @@ the reason for it is still in hand.
 - **→ Pass 18f.** `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
   inside a column. Step 2 decides whether a column owns them.
 - **→ Pass 18f.** A beamed member's column holds a standard-length stem edge on purpose.
-  `ElementColumnBuilder.calculateStemTopSs` (`:274`) and `calculateStemBottomSs` (`:292`) take the
-  column's `Beaming`: `StemGeometry.stemTipYSs` gives an unbeamed note's drawn tip, and for a
-  beamed member the tip of a standard-length stem, because three readers of the column's stem extent run
-  before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:98-99`),
+  `ElementColumnBuilder.calculateStemTopSs` and `calculateStemBottomSs` choose by the column's
+  `Beaming` between `StemGeometry.unbeamedStemTipYSs`, the drawn tip of an unbeamed note, and, for a
+  beamed member, `StemGeometry.standardStemTipYSs`, because three readers of the column's stem extent
+  run before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:98-99`),
   `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:170`) and `StructuralStacker.rawObstacleTopSs`
   (`layout/stacking/StructuralStacker.java:246`). The drawn ends of a beamed stem are its
   `LayoutResult.StemLayout`, not the column. Do not replace that edge with the notehead edge while
@@ -721,8 +721,8 @@ the reason for it is still in hand.
   (`BeamScoring.java:693`). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
   through `LayoutEngine.horizontalNudges` (`:149`) and `OpeningBeamOffsetLimits`. `solveLine` stays the read-only solve for `MeasuredLine.java:56`;
-  `InsertionSpacingCalculator.java:65` and `LayoutHitTester.java:272` read the springs
-  (`buildSprings`, `buildSpring`) and solve nothing. Four test fixtures write
+  `InsertionSpacingCalculator.java:72` and `LayoutHitTester.java:282` read the springs
+  (`buildIdealSprings`) and solve nothing. Four test fixtures write
   `setXSs` too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`, `HairpinEndpointsTest`,
   `HorizontalSpacingCalculatorTest`).
 - **→ Pass 18j.** `HorizontalSpacingCalculator` (895 lines) holds the solve, the header X rules, the
@@ -738,16 +738,16 @@ the reason for it is still in hand.
 - **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it
   points to `clearance` for a caller that must tell the two apart.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:114,138`, six
-  delegates at `:345-413`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:675,682,689`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:95`,
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:114,138`, seven
+  delegates at `:323-393`). Remove the delegation, so that its callers hold a tester:
+  `LineComponent.java:675,682,689`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:93`,
   `PreviewElementManager.java:477,482`, `InsertionPointMode.java:339`. Hit resolution (18p) comes after
   Layout result. `LayoutResult.elementHitRectSs` (`:174-176`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:646-663`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:624-641`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
   statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
@@ -772,22 +772,23 @@ the reason for it is still in hand.
   `SystemStacker.java:105,117,202`. A caller passes no separate footprint or width beside the regions,
   because the two could disagree. The `int staffPosition` sits between `xSs` and `marginSs` on
   purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do not reorder.
-- **→ Pass 18o.** The preview and marker X move out of `LayoutHitTester.calculateInsertionXSs`
-  (`LayoutHitTester.java:196`) into the edit-placement type, with no change of behavior.
-  `LayoutHitTester.firstElementXSs` (`:323-328`) restates `InsertionSpacingCalculator.java:71-72`, and
-  `LayoutHitTester.java:270-272` restates its rule at `:74-77`. `LayoutHitTester` keeps the hit tests and
-  `findInsertionIndex`.
-- **→ Pass 18o.** `InsertionSpacingCalculatorTest` (a rest in the place of the second note of a glissando)
-  was changed by pass 12c, and `layout/EditFitGateTest` (named `AccidentalFitGateTest` until pass 18d)
-  and `layout/KeyEditFitCalculatorTest` (whether an edit fits on a line) by pass 12d. Pass 18d added cases
-  to all three, and added `layout/LyricEditFitCalculatorTest`. All four are untriaged.
+- **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
+  `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
+  type, with no change of behavior. `LayoutHitTester.firstElementXSs` restates
+  `InsertionSpacingCalculator.java:71-72`, and the natural X in `LayoutHitTester.besideElementsXSs`
+  restates its rule at `:74-77`. `LayoutHitTester` keeps the hit tests and `findInsertionIndex`.
+- **→ Pass 18o.** `layout/MeasuredLineTest` (a rest in the place of the second note of a glissando)
+  holds a case that pass 12c changed, and `layout/EditFitGateTest` (named `AccidentalFitGateTest` until
+  pass 18d) and `layout/KeyEditFitCalculatorTest` (whether an edit fits on a line) were changed by pass
+  12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
+  `layout/LyricEditFitCalculatorTest`. All five are untriaged.
 - **→ Pass 18q.** `LayoutEngine` (929 lines) holds beam, stem, tie, slide, placement and header work
   together. 18h, 18i and 18j take the header, the tie and the placing work out of it.
 - **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for seven test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `EndingInkRectTest`,
   `InsertionSpacingCalculatorTest`, `LayoutEngineTest`, `MovedMarkHeightTest`, `StemGeometryTest`). Its
   `narrowestSongToFit` and `committedLineFits` drive no engine: they serve the fit tests
-  (`EditFitGateTest`, `InsertionSpacingCalculatorTest`, `LyricEditFitCalculatorTest`,
+  (`EditFitGateTest`, `InsertionSpacingCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`).
 - **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:113`)
   as a placeholder until `withHitRegistry` (`:145`) attaches the registry of the line. A built line always
@@ -818,6 +819,11 @@ the reason for it is still in hand.
   Do not add a nullable field for one of the three beside it. `ElementColumnBuilder` decides the slot, from
   `StaffElementRun.isSyllableMissingAt` and the width in `LyricRenderMetrics`; the spacing and
   `LyricLayoutBuilder` read the slot and never ask again whether a lyric is missing.
+- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets four of its values: the
+  notehead width (`buildInkColumn`), the width of the first letter of its syllable, and its two gaps to
+  the next syllable (`buildColumn`). Make a column take all four at construction, and remove the four
+  setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
+  then goes too.
 - **→ Pass 25.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
   `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:
   their subject is the press on a mark of the score.
@@ -952,8 +958,9 @@ when the user changes the decision.
 
 **Grace notes**
 
-- The head of a grace note is the ordinary black notehead, `noteheadBlack`, drawn at 70%. Do not use the
-  font's `noteheadBlackSmall`: it is wider than the ordinary head.
+- The head of a grace note is the ordinary black notehead, `noteheadBlack`, drawn at the size that the
+  head share of `NotePartScales.GRACE` owns. Do not use the font's `noteheadBlackSmall`: it is wider than
+  the ordinary head.
 - The stem of a grace note is 2.8 staff spaces long, as in LilyPond.
 - The flag of a grace note is the ordinary flag drawn at 67%, the proportion in LilyPond.
 

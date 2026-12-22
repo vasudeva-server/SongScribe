@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -51,22 +50,16 @@ class DotGeometryTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 0.0001;
 
-    /** A position on a staff line and the one in the space next to it. */
-    private static final int[] STAFF_POSITIONS = {0, 1};
-
     private static final StaffPosition SPACE_ABOVE_MIDDLE_LINE = new StaffPosition(-1);
 
-    private record Point(double xSs, double yOffsetSs) {}
-
     private static Stream<ElementType> noteTypes() {
-        return Arrays.stream(ElementType.values()).filter(type -> type.newInstance() instanceof NoteElement);
+        return Arrays.stream(ElementType.values()).filter(ElementType::isNote);
     }
-
 
     @ParameterizedTest
     @MethodSource("noteTypes")
-    void testNoteDotsClearTheInkAndFillTheReservedSpace(ElementType type) {
-        for (var position : STAFF_POSITIONS) {
+    void testNoteDotsStandApartInASpaceClearOfTheInkAndFillTheReservedSpace(ElementType type) {
+        for (var position = StaffPosition.MIN.value(); position <= StaffPosition.MAX.value(); position++) {
             for (var direction : Direction.values()) {
                 for (var beaming : Beaming.values()) {
                     for (var dots : Dots.values()) {
@@ -82,47 +75,52 @@ class DotGeometryTest extends UnitTest {
 
     @ParameterizedTest
     @EnumSource(NoteValue.class)
-    void testRestDotsAreAboveTheMiddleLineClearTheGlyphAndFillTheReservedSpace(NoteValue value) {
+    void testRestDotsStandApartAboveTheMiddleLineClearOfTheGlyphAndFillTheReservedSpace(NoteValue value) {
         for (var dots : Dots.values()) {
             var rest = restOf(value, dots);
-            var points = new ArrayList<Point>();
-            DotGeometry.forEachDotPosition(rest, (xSs, yOffsetSs) -> points.add(new Point(xSs, yOffsetSs)));
+            var row = DotGeometry.dotRow(rest);
 
-            assertThat(points).as("%s", dots).hasSize(dots.count()).allSatisfy(point -> {
-                assertThat(dotLeftSs(point.xSs())).isGreaterThan(rest.getGlyphWidthSs());
-                assertThat(rest.seatSp().toSs() + point.yOffsetSs())
-                    .isCloseTo(SPACE_ABOVE_MIDDLE_LINE.toSs(), within(TOLERANCE_SS));
-            });
-
-            var dotXsSs = points.stream().map(Point::xSs).toList();
+            assertThat(row.xsSs()).as("%s", dots).hasSize(dots.count()).allSatisfy(dotXSs ->
+                assertThat(dotLeftSs(dotXSs)).isGreaterThan(rest.getGlyphWidthSs()));
+            assertThat(rest.seatSp().toSs() + row.yOffsetSs()).as("%s", dots)
+                .isCloseTo(SPACE_ABOVE_MIDDLE_LINE.toSs(), within(TOLERANCE_SS));
+            assertDotsStandApart(row, dots.toString());
 
             assertThat(DotGeometry.dotsRightExtentSs(rest)).as("%s", dots)
-                .isCloseTo(rightExtentSs(rest.getGlyphWidthSs(), dotXsSs), within(TOLERANCE_SS));
+                .isCloseTo(rightExtentSs(rest.getGlyphWidthSs(), row.xsSs()), within(TOLERANCE_SS));
         }
     }
 
     private static void assertNoteDots(NoteElement note, Beaming beaming, String description) {
-        var points = new ArrayList<Point>();
-        DotGeometry.forEachDotPosition(note, beaming, (xSs, yOffsetSs) -> points.add(new Point(xSs, yOffsetSs)));
-
+        var row = DotGeometry.dotRow(note, beaming);
         var headRightSs = note.headBBoxSs().rightSs();
         var flagBox = StemGeometry.flagBBoxLocalSs(note, beaming);
         var obstructionRightSs = note.direction().isUp() && flagBox != null
             ? Math.max(headRightSs, flagBox.rightSs())
             : headRightSs;
         var position = note.getStaffPosition();
-        var rowSp = position.isOnLine() ? position.value() - 1 : position.value();
+        var rowSp = (position.toSs() + row.yOffsetSs()) / Staff.HALF_SPACE_SS;
+        var nearestRowSp = (int) Math.round(rowSp);
 
-        assertThat(points).as(description).hasSize(note.dots().count()).allSatisfy(point -> {
-            assertThat(dotLeftSs(point.xSs())).isGreaterThanOrEqualTo(obstructionRightSs);
-            assertThat(position.toSs() + point.yOffsetSs())
-                .isCloseTo(rowSp * Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
-        });
-
-        List<Double> dotXsSs = points.stream().map(Point::xSs).toList();
+        assertThat(row.xsSs()).as(description).hasSize(note.dots().count()).allSatisfy(dotXSs ->
+            assertThat(dotLeftSs(dotXSs)).isGreaterThanOrEqualTo(obstructionRightSs));
+        assertDotsStandApart(row, description);
+        assertThat(rowSp).as(description).isCloseTo(nearestRowSp, within(TOLERANCE_SS));
+        // Staff lines are at the even positions, so an odd one is a space.
+        assertThat(Math.floorMod(nearestRowSp, 2)).as(description).isOne();
+        assertThat(nearestRowSp).as(description).isIn(position.value(), position.value() - 1);
 
         assertThat(DotGeometry.dotsRightExtentSs(note, beaming)).as(description)
-            .isCloseTo(rightExtentSs(headRightSs, dotXsSs), within(TOLERANCE_SS));
+            .isCloseTo(rightExtentSs(headRightSs, row.xsSs()), within(TOLERANCE_SS));
+    }
+
+    private static void assertDotsStandApart(DotRow row, String description) {
+        var xsSs = row.xsSs();
+        var dotRightSs = SMuFLMetadata.bboxSs(SMuFLGlyph.AUGMENTATION_DOT).rightSs();
+
+        for (var i = 1; i < xsSs.size(); i++) {
+            assertThat(dotLeftSs(xsSs.get(i))).as(description).isGreaterThan(xsSs.get(i - 1) + dotRightSs);
+        }
     }
 
     private static double dotLeftSs(double dotXSs) {

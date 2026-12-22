@@ -25,7 +25,6 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -53,7 +52,8 @@ class NoteGeometryTest extends UnitTest {
     private static final double LINE_RIGHT_SS = 1.5;
     private static final double HEAD_LEFT_SS = 0.0;
     private static final double ACCIDENTAL_HALF_HEIGHT_SS = 1.0;
-    private static final double OUTSIDE_ACCIDENTAL_SS = ACCIDENTAL_HALF_HEIGHT_SS + 0.5;
+    private static final double BEYOND_ACCIDENTAL_SS = 0.5;
+    private static final double OUTSIDE_ACCIDENTAL_SS = ACCIDENTAL_HALF_HEIGHT_SS + BEYOND_ACCIDENTAL_SS;
 
     /** Near enough to the head that midway between them is inside the ledger line. */
     private static final BBox NEAR_ACCIDENTAL = accidentalBox(-0.2);
@@ -104,22 +104,64 @@ class NoteGeometryTest extends UnitTest {
         assertThat(extent.rightSs()).isEqualTo(LINE_RIGHT_SS);
     }
 
-    private static Stream<Arguments> accidentedNotes() {
-        return Arrays.stream(Accidental.values()).flatMap(accidental -> Stream.of(
-            Arguments.of("full-size", note(LEDGERED_POSITION, accidental)),
-            Arguments.of("grace", graceQuaver(LEDGERED_POSITION, accidental))));
+    private enum NoteSize {
+        FULL_SIZE,
+        GRACE
     }
 
-    @ParameterizedTest(name = "{0} {1}")
+    private record NoteCase(NoteSize size, @Nullable Accidental accidental) {
+
+        NoteElement build() {
+            return switch (size) {
+                case FULL_SIZE -> note(LEDGERED_POSITION, accidental);
+                case GRACE -> accidental == null
+                    ? graceQuaver(LEDGERED_POSITION)
+                    : graceQuaver(LEDGERED_POSITION, accidental);
+            };
+        }
+
+        @Override
+        public String toString() {
+            return size + " " + (accidental == null ? "with no accidental" : accidental);
+        }
+    }
+
+    private static Stream<NoteCase> accidentedNotes() {
+        return Arrays.stream(NoteSize.values()).flatMap(size ->
+            Arrays.stream(Accidental.values()).map(accidental -> new NoteCase(size, accidental)));
+    }
+
+    private static Stream<NoteCase> notesWithAndWithoutAnAccidental() {
+        return Stream.concat(
+            accidentedNotes(),
+            Arrays.stream(NoteSize.values()).map(size -> new NoteCase(size, null)));
+    }
+
+    @ParameterizedTest(name = "{0}")
     @MethodSource("accidentedNotes")
-    void testTheDrawnAccidentalLiesInTheReservedSpaceAndShortensTheLedgerLines(String size, NoteElement note) {
+    void testALedgerLineAtTheHeightOfTheAccidentalStopsMidwayToTheHead(NoteCase testCase) {
+        var note = testCase.build();
         var box = AccidentalGeometry.drawnBoundsSs(note);
         assertThat(box).isNotNull();
-        var ledgerLine = NoteGeometry.getLedgerLineGeometry(note).extentAtSs(0);
+        var geometry = NoteGeometry.getLedgerLineGeometry(note);
+        var midwaySs = (box.rightSs() + note.headBBoxSs().leftSs()) / 2;
 
-        assertThat(box.leftSs()).isGreaterThanOrEqualTo(NoteGeometry.inkLeftSs(note) - TOLERANCE_SS);
-        assertThat(box.rightSs()).isLessThan(note.headBBoxSs().leftSs());
-        assertThat(ledgerLine.leftSs()).isGreaterThan(box.rightSs());
+        assertThat(geometry.extentAtSs((box.topSs() + box.bottomSs()) / 2).leftSs())
+            .isCloseTo(midwaySs, within(TOLERANCE_SS));
+        assertThat(geometry.extentAtSs(box.topSs() - BEYOND_ACCIDENTAL_SS).leftSs()).isLessThan(midwaySs);
+        assertThat(geometry.extentAtSs(box.bottomSs() + BEYOND_ACCIDENTAL_SS).leftSs()).isLessThan(midwaySs);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("notesWithAndWithoutAnAccidental")
+    void testTheInkStartsAtTheHeadOrTheAccidentalWhicheverReachesFurtherLeft(NoteCase testCase) {
+        var note = testCase.build();
+        var box = AccidentalGeometry.drawnBoundsSs(note);
+        var headLeftSs = note.headBBoxSs().leftSs();
+        var expectedLeftSs = box == null ? headLeftSs : Math.min(headLeftSs, box.leftSs());
+
+        assertThat(box == null).isEqualTo(testCase.accidental() == null);
+        assertThat(NoteGeometry.inkLeftSs(note)).isCloseTo(expectedLeftSs, within(TOLERANCE_SS));
     }
 
     private static double accidentalGapSs(NoteElement note) {

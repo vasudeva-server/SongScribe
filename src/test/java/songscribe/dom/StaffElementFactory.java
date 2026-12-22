@@ -217,7 +217,7 @@ public final class StaffElementFactory {
     }
 
     /**
-     * A grace quaver one staff position above a note at its type's default position, because no
+     * A grace quaver one staff position below a note at its type's default position, because no
      * grace note may sound the pitch of the note after it ({@link SamePitchRule}), and a test
      * that puts this grace note in front of such a note must not lose it to the rule.
      */

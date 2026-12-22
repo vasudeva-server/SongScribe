@@ -37,6 +37,9 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
         columns = List.copyOf(columns);
     }
 
+    /**
+     * The notes that the edit reaches hold the accidental states that the edit gives them.
+     */
     public static MeasuredLine from(ProjectedLine projectedLine, LyricMeasurement lyricMeasurement) {
         return new MeasuredLine(
             projectedLine.line(),
@@ -44,6 +47,9 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
             LineKeys.from(projectedLine));
     }
 
+    /**
+     * The notes that the edit reaches hold the accidental states that the edit gives them.
+     */
     public static MeasuredLine from(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
         return from(edit.projectedLine(), lyricMeasurement);
     }

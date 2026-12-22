@@ -243,8 +243,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     /**
      * The notehead alone for a note, excluding stem, flag and augmentation dots. Prefer it to
      * {@link ElementType#getElementWidthSs()}, which for a mid-line key signature is only a
-     * floor: the spacing column and the click hit rect read this, so a key signature is as wide
-     * to the mouse as on the staff.
+     * floor.
      */
     public double getGlyphWidthSs() {
         return getType().getElementWidthSs();

@@ -59,7 +59,8 @@ public final class AcceptedInsertion<E extends StaffElement> {
     }
 
     /**
-     * Lands the note with no undo record and no repairs, which the returned insertion owes.
+     * Lands the note with no undo record and no repairs, which the returned insertion owes. No song
+     * change follows, so discard the layout of the line, then place the preview.
      */
     public static ProvisionalInsertion landProvisionally(AcceptedInsertion<NoteElement> accepted) {
         var provisional = accepted.line.insertProvisionally(accepted.index, accepted.element);

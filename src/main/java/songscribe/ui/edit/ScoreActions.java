@@ -44,11 +44,9 @@ public interface ScoreActions {
 
     void repaint();
 
-    void setPreviewElement(@Nullable StaffElement element);
-
     /**
-     * The preview is not placed. Call this only inside an edit, because the change of the song
-     * then places it. Elsewhere, call {@link #setPreviewElement}.
+     * The preview is not placed. Inside an edit, the change of the song then places it. Elsewhere,
+     * the preview must be placed once the layout of the changed line is discarded.
      */
     void replacePreviewElement(@Nullable StaffElement element);
 

@@ -15,6 +15,7 @@ Read `LayoutEngine` first.
 - `AccidentalGeometry`
 - `StemGeometry`
 - `DotGeometry`
+- `DotRow`
 - `SlideGeometry`
 - `TrillGeometry`
 - `TupletGeometry`

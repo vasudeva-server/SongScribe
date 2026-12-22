@@ -148,7 +148,7 @@ public class ElementColumnBuilder {
      * @return the column of the element with no beam and no lyric; its X is unset, and it reserves
      *     no gap to a following syllable, so no column with a lyric can follow it
      */
-    static ElementColumn buildLightweightColumn(StaffElement element) {
+    static ElementColumn buildOffLineColumn(StaffElement element) {
         return buildInkColumn(element, new ElementColumn.NoLyric(), null);
     }
 
@@ -198,10 +198,6 @@ public class ElementColumnBuilder {
         EXCLUDED
     }
 
-    /**
-     * The direction that decides a note's right extent is the drawn one
-     * ({@link NoteElement#direction}).
-     */
     private static double calculateRightExtentInternal(
         StaffElement element,
         Beaming beaming,
@@ -254,14 +250,15 @@ public class ElementColumnBuilder {
 
     /**
      * For a note whose {@linkplain NoteElement#direction drawn} stem points up, the
-     * {@linkplain StemGeometry#stemTipYSs tip of the stem}, which for a beamed note is not where the
-     * stem is drawn to. For any other element, the top of its head.
+     * tip of the stem, which for a beamed note is that of a
+     * {@linkplain StemGeometry#standardStemTipYSs standard-length stem} and not where the stem is
+     * drawn to. For any other element, the top of its head.
      */
     static double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isUp()) {
-            return StemGeometry.stemTipYSs(note, beaming);
+            return calculateStemTipYSs(note, beaming);
         }
 
         return elementType.getNoteheadTopOffsetSs();
@@ -275,9 +272,15 @@ public class ElementColumnBuilder {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isDown()) {
-            return StemGeometry.stemTipYSs(note, beaming);
+            return calculateStemTipYSs(note, beaming);
         }
 
         return elementType.getNoteheadBottomOffsetSs();
+    }
+
+    private static double calculateStemTipYSs(NoteElement note, Beaming beaming) {
+        return beaming == Beaming.BEAMED
+            ? StemGeometry.standardStemTipYSs(note)
+            : StemGeometry.unbeamedStemTipYSs(note);
     }
 }

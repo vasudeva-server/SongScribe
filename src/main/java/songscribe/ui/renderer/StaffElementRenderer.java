@@ -28,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.BarElement;
 import songscribe.dom.BreathMarkElement;
-import songscribe.dom.Dots;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
@@ -42,7 +41,6 @@ import songscribe.layout.Beaming;
 import songscribe.layout.DotGeometry;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.StemGeometry;
-import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
@@ -100,7 +98,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             g2.setFont(RenderingUtils.MUSIC_FONT);
 
             renderNoteHead(g2, element, noteBeaming(element, invariants), invariants);
-            renderLedgerLines(g2, element, invariants);
+            renderLedgerLines(g2, element);
             renderAccidental(g2, element, invariants, frame);
         }
     }
@@ -137,7 +135,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // Note: Don't set color here - respect the color set by the caller
 
         try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(RenderingUtils.headFont(note));
+            g2.setFont(RenderingUtils.musicFontAt(note.getType().partScales().head()));
             g2.drawString(glyph.asString(), 0f, 0f);
         }
 
@@ -148,7 +146,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             renderFlags(g2, note, stemTip);
         }
 
-        renderDots(g2, note, beaming);
+        RenderingUtils.drawDots(g2, DotGeometry.dotRow(note, beaming));
     }
 
     /**
@@ -189,7 +187,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // The insertion preview is the one stemmed note with no stem layout: it is not an element
         // of the line. It shows the stem that the note gets when it is inserted in no beam.
         if (stemLayout == null) {
-            stemTipY = StemGeometry.stemTipYSs(note, Beaming.UNBEAMED);
+            stemTipY = StemGeometry.unbeamedStemTipYSs(note);
             frenchShorteningLevels = 0;
         } else {
             stemTipY = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
@@ -276,26 +274,12 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var flagY = (float) stemTip.y;
 
         try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(RenderingUtils.flagFont(note));
+            g2.setFont(RenderingUtils.musicFontAt(noteType.partScales().flag()));
             g2.drawString(flagGlyph.asString(), flagX, flagY);
         }
     }
 
-    private void renderDots(Graphics2D g2, NoteElement note, Beaming beaming) {
-        if (note.dots() == Dots.NONE) {
-            return;
-        }
-
-        try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(RenderingUtils.MUSIC_FONT);
-            var dotStr = SMuFLGlyph.AUGMENTATION_DOT.asString();
-            DotGeometry.forEachDotPosition(
-                note, beaming, (dotX, yOffset) ->
-                g2.drawString(dotStr, dotX.floatValue(), yOffset.floatValue()));
-        }
-    }
-
-    private void renderLedgerLines(Graphics2D g2, NoteElement note, LineInvariants invariants) {
+    private void renderLedgerLines(Graphics2D g2, NoteElement note) {
         if (!note.getStaffPosition().needsLedgerLines()) {
             return;
         }
@@ -304,10 +288,8 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // the per-line accidental clamp inside the loop.
         var geometry = NoteGeometry.getLedgerLineGeometry(note);
 
-        LedgerLine.forEachOffsetSs(note.getStaffPosition(), yOffsetSs -> {
-            var extent = geometry.extentAtSs(yOffsetSs);
-            RenderingUtils.drawLedgerLine(g2, extent.leftSs(), extent.rightSs(), yOffsetSs, invariants);
-        });
+        LedgerLine.forEachOffsetSs(note.getStaffPosition(), yOffsetSs ->
+            RenderingUtils.drawLedgerLine(g2, geometry.extentAtSs(yOffsetSs), yOffsetSs));
     }
 
     /**
@@ -335,9 +317,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
                 g2.setColor(accidentalColor);
             }
 
-            // Grace-note accidentals are drawn at grace scale, to match the clearance that
-            // placedAccidental reserves.
-            g2.setFont(RenderingUtils.accidentalFont(note));
+            g2.setFont(RenderingUtils.musicFontAt(note.getType().partScales().accidental()));
             g2.drawString(placed.accidental().glyph().asString(), placed.startXSs(), 0f);
         }
     }

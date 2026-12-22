@@ -1,6 +1,6 @@
 Here are the tables, derived from `OpticalSpacing` + `HorizontalSpacingCalculator.GRACE_HOST_REST_SS`.
 
-**Setup.** A grace column always stems UP on a 2.8 ss stem (`NoteElement.direction`, `GRACE_NOTE_STEM_LENGTH_SS`), so its vertical span is `[pos − 2.8, pos + 0.4]` (0.4 = half the height of a black notehead at `GraceNoteMetrics.HEAD_SCALE`). Relative position below is **host − grace, in staff positions** (1 sp = 0.5 ss); positive = host lower. Full range is −22…+22 (`MIN_STAFF_POSITION_SP` −10 … `MAX_STAFF_POSITION_SP` 12). "Space" = `GRACE_HOST_REST_SS` (2.0 ss) + adjustment — the uncompressed whitespace the spring holds between the grace's charged right ink edge and the host's origin.
+**Setup.** A grace column always stems UP on a 2.8 ss stem (`NoteElement.direction`, `StemMetrics.STEM_LENGTH_SS` × `NotePartScales.GRACE.stemLength()`), so its vertical span is `[pos − 2.8, pos + 0.4]` (0.4 = half the height of a black notehead at `NotePartScales.GRACE.head()`). Relative position below is **host − grace, in staff positions** (1 sp = 0.5 ss); positive = host lower. Full range is −22…+22 (`MIN_STAFF_POSITION_SP` −10 … `MAX_STAFF_POSITION_SP` 12). "Space" = `GRACE_HOST_REST_SS` (2.0 ss) + adjustment — the uncompressed whitespace the spring holds between the grace's charged right ink edge and the host's origin.
 
 ## Downstem host
 

@@ -217,22 +217,6 @@ public final class LayoutResult {
         return staffHeader;
     }
 
-    /**
-     * Unfloored: a line with nothing above its staff returns 0. A <em>spacing</em> value, not the
-     * staff's position; for that use {@link #staffTopYSsInLine}.
-     */
-    public double getContentAboveStaffSs() {
-        return contentAboveStaffSs;
-    }
-
-    /**
-     * Unfloored: a line with nothing below its staff returns 0. A <em>spacing</em> value, not the
-     * lyric anchor: the row is placed by {@link LyricRowGeometry#baselineBelowStaffSs} instead.
-     */
-    public double getContentBelowStaffSs() {
-        return contentBelowStaffSs;
-    }
-
     public double aboveMidlineSs() {
         return Staff.STAFF_HALF_SS + contentAboveStaffSs;
     }
@@ -275,14 +259,9 @@ public final class LayoutResult {
     }
 
     /**
-     * Derived from {@link #paintAboveMidlineSs}, not from {@code contentAboveStaffSs}: this is a
-     * <em>geometry</em> query, and {@code LineComponent} draws the staff at the painted midline.
+     * Derived from {@link #paintAboveMidlineSs}, not from the measured content above the staff,
+     * because the staff is drawn at the painted midline.
      */
-    public double staffTopYSsInLine() {
-        return paintAboveMidlineSs() - Staff.STAFF_HALF_SS;
-    }
-
-    /** Anchored on the painted midline for the reason given in {@link #staffTopYSsInLine}. */
     public double staffBottomYSsInLine() {
         return paintAboveMidlineSs() + Staff.STAFF_HALF_SS;
     }
@@ -349,6 +328,7 @@ public final class LayoutResult {
         return hitTester.hitTestCautionaryKeyEdit(mouseXSs, line);
     }
 
+    /** The contract is that of {@link LayoutHitTester#hitTestMidLineKeyEdit}. */
     public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs, Line line) {
         return hitTester.hitTestMidLineKeyEdit(mouseXSs, line);
     }
@@ -392,26 +372,24 @@ public final class LayoutResult {
         return overflowsStaffWidth;
     }
 
-    /**
-     * @return {@code null} when no element's glyph body contains the X
-     */
+    /** The contract is that of {@link LayoutHitTester#findElementAtXSs}. */
     public @Nullable Integer findElementAtXSs(double mouseXSs, Line line) {
         return hitTester.findElementAtXSs(mouseXSs, line);
     }
 
+    /** The contract is that of {@link LayoutHitTester#findInsertionIndex}. */
     public int findInsertionIndex(double mouseXSs, Line line) {
         return hitTester.findInsertionIndex(mouseXSs, line);
     }
 
-    public double calculateInsertionXSs(
-        int insertionIndex,
-        double mouseXSs,
-        StaffElement previewElement,
-        Line line,
-        boolean betweenElementsOnly) {
+    /** The contract is that of {@link LayoutHitTester#previewXSs}. */
+    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
+        return hitTester.previewXSs(insertionIndex, mouseXSs, previewElement, line);
+    }
 
-        return hitTester.calculateInsertionXSs(
-            insertionIndex, mouseXSs, previewElement, line, betweenElementsOnly);
+    /** The contract is that of {@link LayoutHitTester#insertionMarkerXSs}. */
+    public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
+        return hitTester.insertionMarkerXSs(insertionIndex, element, line);
     }
 
     public static Builder builder(

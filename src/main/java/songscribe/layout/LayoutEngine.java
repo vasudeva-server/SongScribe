@@ -318,14 +318,12 @@ public class LayoutEngine {
 
         // Snapping to the margin moves the terminal independently of the solved chain, so on a
         // line whose content already reaches the margin it could land on top of — or left of —
-        // the preceding column. Its strut is the collision floor the solver would have honoured.
+        // the preceding column.
         if (columns.size() > 1) {
             var prevColumn = columns.get(columns.size() - 2);
-            var strutXSs = prevColumn.getXSs()
-                + HorizontalSpacingCalculator
-                    .buildSpring(prevColumn, lastColumn, song.getLineRest())
-                    .strutSs();
-            flushRightXSs = Math.max(flushRightXSs, strutXSs);
+            var leftmostXSs = prevColumn.getXSs()
+                + HorizontalSpacingCalculator.calculateMinimumPairDistanceSs(prevColumn, lastColumn);
+            flushRightXSs = Math.max(flushRightXSs, leftmostXSs);
         }
 
         lastColumn.setXSs(flushRightXSs);
@@ -467,7 +465,7 @@ public class LayoutEngine {
             }
 
             var elementYSs = element.getStaffPosition().toSs();
-            var tipYSs = elementYSs + StemGeometry.stemTipYSs(element, Beaming.UNBEAMED);
+            var tipYSs = elementYSs + StemGeometry.unbeamedStemTipYSs(element);
 
             var topYSs = Math.min(elementYSs, tipYSs);
             var bottomYSs = Math.max(elementYSs, tipYSs);

@@ -82,6 +82,8 @@ public final class LayoutHitTester {
     }
 
     /**
+     * {@code line} must be the line that this result lays out, as it is now.
+     *
      * @return {@code null} when {@code mouseXSs} does not fall within a mid-line key signature's
      *         column
      */
@@ -102,17 +104,14 @@ public final class LayoutHitTester {
      * <p>
      * On an overlap the lower index wins: a grace note's column can overlap its host's, and the
      * grace note precedes its host.
+     * <p>
+     * {@code line} must be the line that this result lays out, as it is now.
      *
      * @return {@code null} if mouseXSs is not within any element column's bounds
      */
     public @Nullable Integer findElementAtXSs(double mouseXSs, Line line) {
         for (var i = 0; i < line.elementCount(); i++) {
-            var element = line.getElement(i);
-            var column = layoutResult.getElementColumn(element);
-
-            if (column == null) {
-                continue;
-            }
+            var column = layoutResult.requireElementColumn(line.getElement(i));
 
             if (mouseXSs < column.getXSs()) {
                 break;
@@ -129,6 +128,8 @@ public final class LayoutHitTester {
     /**
      * Indexes 0 to elementCount-1 are over an existing element (replacement); elementCount is
      * after the last element (append).
+     * <p>
+     * {@code line} must be the line that this result lays out, as it is now.
      */
     public int findInsertionIndex(double mouseXSs, Line line) {
         // Exclude the auto-maintained terminal: insertions always occur before it,
@@ -146,38 +147,21 @@ public final class LayoutHitTester {
             return elementAtX;
         }
 
-        var firstElement = line.getElement(0);
-        var firstColumn = layoutResult.getElementColumn(firstElement);
-
-        if (firstColumn == null) {
-            return 0;
-        }
+        var firstColumn = layoutResult.requireElementColumn(line.getElement(0));
 
         if (mouseXSs < firstColumn.getXSs()) {
             return 0;
         }
 
-        var lastElement = line.getElement(elementCount - 1);
-        var lastColumn = layoutResult.getElementColumn(lastElement);
-
-        if (lastColumn == null) {
-            return elementCount;
-        }
+        var lastColumn = layoutResult.requireElementColumn(line.getElement(elementCount - 1));
 
         if (mouseXSs > lastColumn.getRightEdgeXSs()) {
             return elementCount;
         }
 
         for (var i = 0; i < elementCount - 1; i++) {
-            var currentElement = line.getElement(i);
-            var nextElement = line.getElement(i + 1);
-
-            var currentColumn = layoutResult.getElementColumn(currentElement);
-            var nextColumn = layoutResult.getElementColumn(nextElement);
-
-            if (currentColumn == null || nextColumn == null) {
-                continue;
-            }
+            var currentColumn = layoutResult.requireElementColumn(line.getElement(i));
+            var nextColumn = layoutResult.requireElementColumn(line.getElement(i + 1));
 
             var currentRight = currentColumn.getRightEdgeXSs();
             var nextLeft = nextColumn.getXSs();
@@ -191,80 +175,96 @@ public final class LayoutHitTester {
     }
 
     /**
-     * @param mouseXSs            ignored when {@code betweenElementsOnly} is true
-     * @param betweenElementsOnly for callers (e.g. the paste-mode insertion marker) that never
-     *                            merge onto an existing element's own position
+     * {@code line} must be the line that this result lays out, as it is now.
+     * <p>
+     * While the mouse is over an element, the final barline included, the preview is placed on that
+     * element, whatever {@code insertionIndex} is. The invariants hold while it is over none.
+     *
+     * @return the X of the preview element's origin
+     * @invariant after the last element of a line that has room to spare, the X is where the
+     *            committed layout puts the element
+     * @invariant when the element does not fit after the last element, it is centered in the room
+     *            between the last element and the final barline, or the end of the staff when the
+     *            line has none
      */
-    public double calculateInsertionXSs(
-        int insertionIndex,
-        double mouseXSs,
-        StaffElement previewElement,
-        Line line,
-        boolean betweenElementsOnly) {
+    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
+        if (line.effectiveElementCount() > 0) {
+            var onHoveredElementXSs = onHoveredElementXSs(mouseXSs, previewElement, line);
 
+            if (onHoveredElementXSs != null) {
+                return onHoveredElementXSs;
+            }
+        }
+
+        return besideElementsXSs(insertionIndex, previewElement, line);
+    }
+
+    /**
+     * {@code line} must be the line that this result lays out, as it is now.
+     *
+     * @param element the element whose place the marker shows
+     * @return the X of the element's origin, not of its center
+     * @invariant after the last element of a line that has room to spare, the X is where the
+     *            committed layout puts the element
+     * @invariant when the element does not fit after the last element, it is centered in the room
+     *            between the last element and the final barline, or the end of the staff when the
+     *            line has none
+     */
+    public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
+        return besideElementsXSs(insertionIndex, element, line);
+    }
+
+    /** @return {@code null} when the mouse is over no element */
+    private @Nullable Double onHoveredElementXSs(double mouseXSs, StaffElement previewElement, Line line) {
+        // The loop includes the terminal so hovering over it snaps the preview to its position.
+        for (var i = 0; i < line.elementCount(); i++) {
+            var element = line.getElement(i);
+            var column = layoutResult.requireElementColumn(element);
+            var elementXSs = column.getXSs();
+            var rightEdgeXSs = elementXSs + column.getRightExtentSs();
+
+            if (mouseXSs >= elementXSs && mouseXSs <= rightEdgeXSs) {
+                // For the terminal, right-align the preview to the terminal's right edge
+                // so a wider replacement (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE)
+                // doesn't overflow the staff boundary.
+                if (line.isTerminalAt(i)) {
+                    return rightEdgeXSs
+                        - ElementColumnBuilder.calculateRightExtentSs(previewElement, Beaming.UNBEAMED);
+                }
+
+                // Center the preview's glyph on the hovered element's glyph rather than
+                // aligning the two origins: a preview narrower than what it would replace —
+                // a thin barline over a notehead — otherwise sits against that element's
+                // left edge instead of on it. Both widths are measured the same
+                // way, so a preview of the hovered element's own type still lands exactly
+                // on it.
+                return centeredInRoomSs(
+                    elementXSs, elementXSs + element.getGlyphWidthSs(), previewElement);
+            }
+        }
+
+        return null;
+    }
+
+    private double besideElementsXSs(int insertionIndex, StaffElement previewElement, Line line) {
         // Exclude the auto-maintained terminal from positioning decisions —
         // it sits at the line's right edge and must not be treated as a real
-        // neighbour for spacing the preview.
+        // neighbor for spacing the preview.
         var elementCount = line.effectiveElementCount();
 
         if (elementCount == 0) {
             return firstElementXSs(previewElement, line);
         }
 
-        // The loop includes the terminal so hovering over it snaps the preview to its position.
-        if (!betweenElementsOnly) {
-            for (var i = 0; i < line.elementCount(); i++) {
-                var element = line.getElement(i);
-                var column = layoutResult.getElementColumn(element);
-
-                if (column == null) {
-                    continue;
-                }
-
-                var elementX = column.getXSs();
-
-                if (mouseXSs >= elementX && mouseXSs <= elementX + column.getRightExtentSs()) {
-                    // For the terminal, right-align the preview to the terminal's right edge
-                    // so a wider replacement (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE)
-                    // doesn't overflow the staff boundary.
-                    if (line.isTerminalAt(i)) {
-                        var previewRightExtentSs = ElementColumnBuilder.calculateRightExtentSs(
-                                previewElement, Beaming.UNBEAMED);
-                        return elementX + column.getRightExtentSs() - previewRightExtentSs;
-                    }
-
-                    // Center the preview's glyph on the hovered element's glyph rather than
-                    // aligning the two origins: a preview narrower than what it would replace —
-                    // a thin barline over a notehead — otherwise sits against that element's
-                    // left edge instead of on it. Both widths are measured the same
-                    // way, so a preview of the hovered element's own type still lands exactly
-                    // on it.
-                    return centeredInRoomSs(
-                        elementX, elementX + element.getGlyphWidthSs(), previewElement);
-                }
-            }
-        }
-
         if (insertionIndex == 0) {
-            var firstElement = line.getElement(0);
-            var firstColumn = layoutResult.getElementColumn(firstElement);
-
-            if (firstColumn == null) {
-                return firstElementXSs(previewElement, line);
-            }
-
+            var firstColumn = layoutResult.requireElementColumn(line.getElement(0));
             return firstColumn.getXSs() - PREVIEW_BEFORE_FIRST_OFFSET_SS;
         }
 
         if (insertionIndex >= elementCount) {
             var lastElement = line.getElement(elementCount - 1);
-            var lastColumn = layoutResult.getElementColumn(lastElement);
-
-            if (lastColumn == null) {
-                return firstElementXSs(previewElement, line);
-            }
-
-            var insertionColumn = ElementColumnBuilder.buildLightweightColumn(previewElement);
+            var lastColumn = layoutResult.requireElementColumn(lastElement);
+            var insertionColumn = ElementColumnBuilder.buildOffLineColumn(previewElement);
 
             var song = line.getSong();
 
@@ -287,14 +287,9 @@ public final class LayoutHitTester {
             // the line has one, otherwise the staff margin itself. Splitting the remaining room
             // between the last real element and that boundary reads as the preview floating past
             // the end of the line, rather than pinned flush against the boundary.
-            var boundarySs = song.getLineWidthSs().value();
-            var terminalColumn = line.elementCount() > elementCount
-                ? layoutResult.getElementColumn(line.getElement(elementCount))
-                : null;
-
-            if (terminalColumn != null) {
-                boundarySs = terminalColumn.getXSs();
-            }
+            var boundarySs = line.elementCount() > elementCount
+                ? layoutResult.requireElementColumn(line.getElement(elementCount)).getXSs()
+                : song.getLineWidthSs().value();
 
             if (naturalXSs + insertionColumn.getRightExtentSs() > boundarySs) {
                 // The room starts at the last element's drawn right edge, measured the same way as
@@ -307,14 +302,8 @@ public final class LayoutHitTester {
         }
 
         var prevElement = line.getElement(insertionIndex - 1);
-        var currElement = line.getElement(insertionIndex);
-
-        var prevColumn = layoutResult.getElementColumn(prevElement);
-        var currColumn = layoutResult.getElementColumn(currElement);
-
-        if (prevColumn == null || currColumn == null) {
-            return firstElementXSs(previewElement, line);
-        }
+        var prevColumn = layoutResult.requireElementColumn(prevElement);
+        var currColumn = layoutResult.requireElementColumn(line.getElement(insertionIndex));
 
         // The room runs from the previous element's drawn right edge to the next element's origin,
         // which is that element's drawn left edge. Extents are deliberately not consulted: a flag,
@@ -335,7 +324,7 @@ public final class LayoutHitTester {
      */
     private static double firstElementXSs(StaffElement previewElement, Line line) {
         return HorizontalSpacingCalculator.calculateAnchorXSs(
-            ElementColumnBuilder.buildLightweightColumn(previewElement), line);
+            ElementColumnBuilder.buildOffLineColumn(previewElement), line);
     }
 
     /**

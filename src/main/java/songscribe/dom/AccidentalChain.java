@@ -58,23 +58,33 @@ public final class AccidentalChain {
         }
 
         /**
-         * Stamps the note without recording.
+         * Package-private so that code outside this package stamps provisionally only through
+         * {@link ProvisionalStamps}, which guarantees the restore.
          *
-         * @return the note's state before the stamp, to put back with {@link ProvisionalStamp#restore}
+         * @return holds the note's state before the stamp, to put back with
+         *     {@link ProvisionalStamp#restore}
          */
-        public ProvisionalStamp stampProvisionally() {
-            var provisional = new ProvisionalStamp(note, note.accidentalState());
-            note.stamp(state);
+        ProvisionalStamp stampProvisionally() {
+            var provisional = new ProvisionalStamp(this, note.accidentalState());
+            stamp();
             return provisional;
         }
     }
 
-    /** The state of a note before a stamp that no recorded change holds. */
-    public record ProvisionalStamp(NoteElement note, AccidentalState prior) {
+    /**
+     * A stamp that no recorded change holds.
+     *
+     * @param prior the note's state before the stamp
+     */
+    public record ProvisionalStamp(Restamp restamp, AccidentalState prior) {
 
-        /** Writes {@link #prior} back on {@link #note} without recording. */
-        public void restore() {
-            note.restoreAccidentalState(prior);
+        public boolean changesDrawnAccidental() {
+            return prior.drawn() != restamp.state().drawn();
+        }
+
+        /** Records nothing. */
+        void restore() {
+            restamp.note().restoreAccidentalState(prior);
         }
     }
 

@@ -189,6 +189,14 @@ final class DialogDriver {
         return awaitDialogFromMenu(Actions.SONG_SETTINGS_ACTION, SongSettingsDialog.class);
     }
 
+    /** Focuses the field with a click and replaces its text. */
+    void enterText(DialogFixture dialog, String fieldName, String text) {
+        var field = dialog.textBox(fieldName).target();
+        app.robot().click(field);
+        app.pause();
+        replaceText(field, text);
+    }
+
     /**
      * The key events reach the field through the focus manager, so the field must have the focus.
      */

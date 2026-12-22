@@ -23,6 +23,7 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.KeyStroke;
 
@@ -97,6 +98,41 @@ class GraceEntryTest extends E2ETest {
         assertThat(score.elementsOf(FIRST_LINE))
             .as("a grace note pressed and then dragged away is removed on release")
             .containsExactlyElementsOf(before);
+    }
+
+    @Test
+    void testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var firstNote = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var graceNote = new ElementLocation(FIRST_LINE, firstNote.elementIndex() + 1);
+        var hostIndex = graceNote.elementIndex() + 1;
+        var expected = new ArrayList<>(lineNotes());
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPointAfter(firstNote, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        var withGraceNote = lineNotes();
+        var placedGraceNote = withGraceNote.get(graceNote.elementIndex());
+        expected.add(graceNote.elementIndex(), placedGraceNote);
+        assertThat(placedGraceNote.getType())
+            .as("the click places a grace note after the first note")
+            .isEqualTo(ElementType.GRACE_QUAVER);
+        assertThat(withGraceNote)
+            .as("the grace note stands between the first and the second note")
+            .containsExactlyElementsOf(expected);
+        assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+
+        app.clickAt(score.insertionPointAfter(graceNote, HOST_STAFF_POSITION));
+
+        var withHost = lineNotes();
+        var host = (NoteElement) withHost.get(hostIndex);
+        expected.add(hostIndex, host);
+        assertThat(AppDriver.readOnEventThread(host::getStaffPosition))
+            .as("the note directly after the grace note is the host that the click placed")
+            .isEqualTo(HOST_STAFF_POSITION);
+        assertThat(withHost)
+            .as("the host is the only note that the click adds")
+            .containsExactlyElementsOf(expected);
     }
 
     @Test

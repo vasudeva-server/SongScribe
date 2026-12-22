@@ -140,7 +140,7 @@ class KeySignatureExtentTest extends UnitTest {
      */
     static Stream<KerningCase> kerningCases() {
         return Stream.of(
-            new KerningCase("a natural three positions above its neighbour touches it",
+            new KerningCase("a natural three positions below its neighbour touches it",
                 0, -3, Kerning.TOUCHING),
             new KerningCase("the same two positions the other way round overlap",
                 -3, 0, Kerning.OVERLAPPING),
@@ -264,28 +264,14 @@ class KeySignatureExtentTest extends UnitTest {
             && Integer.signum(sourceKey.fifths()) != Integer.signum(newKey.fifths());
     }
 
-    /**
-     * One key signature the {@link ElementType#KEY_CHANGE} floor has to stay under.
-     *
-     * @param description the case, as the test's display name
-     * @param previousKey the key in effect before the change
-     * @param newKey      the key taking effect
-     */
-    private record KeySignatureFloorCase(String description, Key previousKey, Key newKey) {}
-
-    static Stream<KeySignatureFloorCase> keySignatureFloorCases() {
-        return Stream.of(
-            new KeySignatureFloorCase("a signature of sharps", Key.NO_ACCIDENTALS, Key.THREE_SHARPS),
-            new KeySignatureFloorCase("a signature of flats", Key.NO_ACCIDENTALS, Key.FOUR_FLATS),
-            new KeySignatureFloorCase("a signature that cancels the one before it",
-                Key.TWO_SHARPS, Key.THREE_FLATS));
+    /** The {@link #accidentalRunCases} that change the key, and so draw something. */
+    static Stream<AccidentalRunCase> drawnSignatureCases() {
+        return accidentalRunCases().filter(testCase -> testCase.sourceKey() != testCase.newKey());
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("keySignatureFloorCases")
-    void testTheKeyChangeTypeReservesAFloorNoDrawnSignatureFallsUnder(
-        KeySignatureFloorCase testCase
-    ) {
+    @MethodSource("drawnSignatureCases")
+    void testTheKeyChangeTypeReservesAFloorNoDrawnSignatureFallsUnder(AccidentalRunCase testCase) {
         var narrowestAccidentalSs = Math.min(
             Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_FLAT),
             Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_SHARP));
@@ -295,6 +281,6 @@ class KeySignatureExtentTest extends UnitTest {
             .isCloseTo(narrowestAccidentalSs, within(TOLERANCE_SS))
             .as("so it never over-reserves for a real one")
             .isLessThanOrEqualTo(
-                new KeySignatureExtent(testCase.previousKey(), testCase.newKey()).widthSs());
+                new KeySignatureExtent(testCase.sourceKey(), testCase.newKey()).widthSs());
     }
 }

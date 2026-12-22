@@ -143,12 +143,11 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        return layoutResult.calculateInsertionXSs(
+        return layoutResult.previewXSs(
             hover.insertionIndex(),
             PreviewElementManager.getCurrentMouseXSs(),
             previewElement,
-            musicLine,
-            false);
+            musicLine);
     }
 
     /**

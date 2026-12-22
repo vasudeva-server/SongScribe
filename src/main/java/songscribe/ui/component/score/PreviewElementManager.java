@@ -87,7 +87,6 @@ public final class PreviewElementManager {
      */
     private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = HandlerPriority.BELOW_LOW;
 
-    /** Used by LineRenderer to avoid Swing getMousePosition() returning null. */
     private static double currentMouseXSs = 0.0;
 
     public PreviewElementManager() {
@@ -283,16 +282,12 @@ public final class PreviewElementManager {
         }
     }
 
-    /**
-     * The single home for "is the preview visible".
-     */
     static boolean shouldShowPreviewOn(LineComponent lc) {
         return activePreviewElementOn(lc) != null && lc.isPreviewElementVisible();
     }
 
     /**
-     * Null when no connecting glissando should be drawn there. The single home for "is the
-     * grace-host preview glissando visible".
+     * Null when no connecting glissando should be drawn there.
      */
     static @Nullable Integer graceHostPreviewSourceIndexOn(LineComponent lc) {
         if (!shouldShowPreviewOn(lc)) {
@@ -430,15 +425,6 @@ public final class PreviewElementManager {
         var graceModeManager = EditModeManager.getGraceModeManager();
         var inGraceMode = graceModeManager.isInProgress();
 
-        // Not a conditional expression: it would unbox the locked x, which can be null.
-        Double mouseXSs;
-
-        if (inGraceMode) {
-            mouseXSs = graceModeManager.getLockedInsertionXSs();
-        } else {
-            mouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
-        }
-
         // Distance of the mouse from the middle staff line, the form the pitch grid is
         // addressed in.
         var mouseOffsetSs = mouseYSs - lc.getMiddleLineYSs();
@@ -457,28 +443,29 @@ public final class PreviewElementManager {
         var layoutResult = lc.getLayoutResult();
         var line = lc.getLine();
 
-        if (layoutResult == null || mouseXSs == null) {
-            // Layout is being recalculated (e.g., mid-drag). A stale hover is no hover: drop it
-            // so that the next repaint does not show a highlight on the wrong element.
+        if (layoutResult == null || (inGraceMode && !graceModeManager.canPlaceHost())) {
+            // Layout is being recalculated (e.g., mid-drag), or grace entry has no place for a
+            // host. A stale hover is no hover: drop it so that the next repaint does not show a
+            // highlight on the wrong element.
             hover = null;
             return;
         }
 
-        currentMouseXSs = mouseXSs;
+        int xIndex;
+        Integer elementAtX;
 
-        // A host note belongs in the slot immediately after its grace note, so in grace mode the
-        // index comes from the pairing rather than from the locked x. The two disagree when a
-        // breath mark trails the grace note: it occupies that slot, and the locked x — which sits
-        // a fixed gap past the grace note — resolves past it. Inserting there would leave the
-        // breath mark between the pair, with the glissando pointing at it instead of the host.
-        var xIndex = inGraceMode
-            ? graceModeManager.getHostInsertionIndex()
-            : layoutResult.findInsertionIndex(mouseXSs, line);
-
-        // In grace mode the locked x coincides with an existing note that will be
-        // shifted (not replaced), so suppress the element-at-x match to avoid
-        // painting it red as if it were the replacement target.
-        var elementAtX = inGraceMode ? null : layoutResult.findElementAtXSs(mouseXSs, line);
+        if (inGraceMode) {
+            // A host note belongs in the slot immediately after its grace note, wherever the
+            // pointer is and whatever stands there now: a breath mark that trails the grace note
+            // must not come between the pair. An element at that slot is shifted, not replaced, so
+            // none is matched, which would paint it red as if it were the replacement target.
+            xIndex = graceModeManager.getHostInsertionIndex();
+            elementAtX = null;
+        } else {
+            currentMouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
+            xIndex = layoutResult.findInsertionIndex(currentMouseXSs, line);
+            elementAtX = layoutResult.findElementAtXSs(currentMouseXSs, line);
+        }
 
         // Suppress preview over the song's auto-maintained terminal (unless the
         // active preview element can legally replace it — exemption in isPositionBlockedByTerminal).

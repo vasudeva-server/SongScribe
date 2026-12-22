@@ -25,6 +25,7 @@ import javax.swing.JList;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -41,6 +42,11 @@ class OtherValueComboBoxTest extends UnitTest {
 
     /** The combos whose prompt opened, in order. */
     private final List<OtherValueComboBox> prompted = new CopyOnWriteArrayList<>();
+
+    @BeforeEach
+    void clearPrompted() {
+        prompted.clear();
+    }
 
     private OtherValueComboBox combo(OtherValueComboBox.EmptyChoice emptyChoice) {
         return new OtherValueComboBox(prompted::add, emptyChoice, List.of(CHOICES_FILE));

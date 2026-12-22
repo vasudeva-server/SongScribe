@@ -27,7 +27,7 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.engraving.GraceNoteMetrics;
+import songscribe.engraving.NotePartScales;
 import songscribe.engraving.StaffPosition;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.smufl.BBox;
@@ -74,12 +74,11 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * @return the box of the head as drawn, note-local; a grace note's is at
-     * {@link GraceNoteMetrics#HEAD_SCALE}
+     * @return the box of the head as drawn, at the {@link NotePartScales#head()} of the note's type,
+     *     note-local
      */
     public BBox headBBoxSs() {
-        var bbox = SMuFLMetadata.bboxSs(notehead().glyph());
-        return getType().isGraceNote() ? bbox.scale(GraceNoteMetrics.HEAD_SCALE) : bbox;
+        return SMuFLMetadata.bboxSs(notehead().glyph()).scale(getType().partScales().head());
     }
 
     /**

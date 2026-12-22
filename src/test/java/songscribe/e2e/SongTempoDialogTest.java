@@ -32,6 +32,7 @@ import songscribe.dom.NoteElement;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
+import songscribe.ui.dialog.OtherValueDialog;
 import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +43,8 @@ import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
  * it changes as one undo step. In edit mode the click enters a note instead.
  */
 class SongTempoDialogTest extends E2ETest {
+
+    private static final String ENTERED_DESCRIPTION = "Like a quiet river";
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
@@ -76,6 +79,47 @@ class SongTempoDialogTest extends E2ETest {
             .isEqualTo(before.beatsPerMinute().value() + 1);
         undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_CHANGE_TEMPO, cleanTitle);
         assertThat(score.songTempo()).as("one Undo restores it").isEqualTo(before);
+    }
+
+    @Test
+    void testShowOnlyTheDescriptionNeedsADescriptionAndKeepsIt() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var description = score.songTempo().marking().description();
+        var none = Strings.get(Strings.LABEL_NONE);
+
+        var dialog = attachments.openSongTempo();
+        var descriptions = dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO);
+        var showOnlyDescription = dialog.checkBox(TempoDialog.TEMPO_SHOW_ONLY_DESCRIPTION);
+
+        descriptions.selectItem(none);
+        descriptions.requireSelection(none);
+        showOnlyDescription.requireDisabled();
+
+        descriptions.selectItem(description);
+        showOnlyDescription.requireEnabled();
+
+        showOnlyDescription.check();
+        descriptions.selectItem(none);
+        descriptions.requireSelection(description);
+
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    @Test
+    void testTheOtherRowOpensThePromptAndOkSelectsTheEnteredDescription() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        var dialog = attachments.openSongTempo();
+        var descriptions = dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO);
+        descriptions.selectItem(Strings.get(Strings.LABEL_OTHER));
+
+        var prompt = dialogs.awaitDialog(OtherValueDialog.class);
+        dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, ENTERED_DESCRIPTION);
+        dialogs.pressButton(prompt, Strings.get(Strings.DIALOG_BUTTON_OK));
+
+        descriptions.requireSelection(ENTERED_DESCRIPTION);
+
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
     @Test

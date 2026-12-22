@@ -106,10 +106,6 @@ public final class KeyChangeElement extends StructuralElement {
         return extent().accidentals();
     }
 
-    /**
-     * The width of what this key change draws, which the type's own width
-     * ({@link ElementType#getElementWidthSs()}) only bounds from below.
-     */
     @Override
     public double getGlyphWidthSs() {
         return extent().widthSs();
