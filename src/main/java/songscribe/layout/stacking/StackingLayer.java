@@ -176,9 +176,11 @@ final class StackingLayer {
     }
 
     /**
-     * The placement is returned, not recorded.
+     * Each region clears what is already reserved above its own footprint by at least
+     * {@code marginSs}, and reserves only down to its own top, so that a later mark can nestle
+     * beside a shorter region.
      *
-     * @param regions the mark's regions, each offset from the footprint's left edge
+     * @param regions the mark's regions; their X offsets are from the footprint's left edge
      * @return the placement, whose Y is the top edge of the mark and whose height is the full height
      *         of the mark
      */

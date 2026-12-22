@@ -27,10 +27,8 @@ import java.util.List;
  * stacking. A mark has at least one region, and its highest region starts at the mark's top edge,
  * so that the Y at which the mark is placed is the top edge of its reservation.
  *
- * @param all the regions, each offset from the mark's top-left corner
- * @throws java.util.NoSuchElementException if {@code all} is empty
- * @throws IllegalArgumentException         if the highest region of {@code all} does not start at a
- *                                          vertical offset of 0
+ * @param all the regions, each offset from the mark's top-left corner. A list that is empty, or
+ *            whose highest region does not start at a vertical offset of 0, is rejected.
  */
 public record MarkRegions(List<CollisionRegion> all) {
 
@@ -45,16 +43,12 @@ public record MarkRegions(List<CollisionRegion> all) {
         }
     }
 
-    /**
-     * @return the regions of a mark that is one rectangle
-     */
     public static MarkRegions ofBox(double widthSs, double heightSs) {
         return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
     }
 
     /**
-     * Moves regions measured in another vertical frame so that the highest starts at the mark's top
-     * edge. A producer whose drawn content shares that frame moves the content by the same
+     * A producer whose drawn content shares the regions' frame must move the content by the same
      * {@link Aligned#topYSs}, or the reservation and the ink part.
      *
      * @param regions not empty
@@ -71,16 +65,12 @@ public record MarkRegions(List<CollisionRegion> all) {
         return regions.stream().mapToDouble(CollisionRegion::yOffsetSs).min().orElseThrow();
     }
 
-    /**
-     * @return the full height of the mark
-     */
     public double heightSs() {
         return all.stream().mapToDouble(CollisionRegion::bottomYSs).max().orElseThrow();
     }
 
     /**
-     * @param regions the regions, moved
-     * @param topYSs  where the highest region started in the original frame
+     * @param topYSs where the highest region started in the original frame
      */
     public record Aligned(MarkRegions regions, double topYSs) {
     }

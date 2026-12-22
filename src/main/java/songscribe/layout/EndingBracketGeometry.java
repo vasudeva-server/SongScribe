@@ -160,17 +160,14 @@ public final class EndingBracketGeometry {
     }
 
     /**
-     * Computes the collision regions of a whole ending, so that higher stacking layers can nestle
-     * into the open space between each bracket's arm, its legs and its label.
-     * <p>
-     * Every region describes ink. The path is stroked {@link EngravingConstants#VOLTA_BRACKET_SS}
-     * wide and centered on itself, so each stroke's ink reaches half that width past the path on
+     * Every region describes ink, so that higher stacking layers can nestle into the open space
+     * between each bracket's arm, its legs and its label. The path is stroked
+     * {@link EngravingConstants#VOLTA_BRACKET_SS} wide and centered on itself, so each stroke's ink reaches half that width past the path on
      * both sides, horizontally as well as vertically. X offsets are relative to the ending's anchor
      * X, the first bracket's {@link BracketRange#x1Ss}; Y offsets are measured downward from the
      * top of the arms' ink.
      * <p>
-     * The first bracket's regions come first, then the second's. Each bracket's regions, in this
-     * order:
+     * Each bracket contributes:
      * <ol>
      *   <li>the top arm: from half a stroke left of {@link BracketRange#x1Ss} to half a stroke
      *       right of {@link BracketRange#x2Ss}, one stroke high — an open arm's capped end and a
@@ -183,7 +180,6 @@ public final class EndingBracketGeometry {
      *   <li>the label's ink box, drawn {@value #LABEL_X_INSET_SS} staff spaces right of the left
      *       leg's path and {@value #LABEL_Y_OFFSET_SS} below the arm's.</li>
      * </ol>
-     * A bracket's label is that of its {@link BracketRange.Bracket} slot.
      */
     public static MarkRegions computeCollisionRegions(BracketRange.Pair brackets) {
         var anchorXSs = brackets.first().x1Ss();

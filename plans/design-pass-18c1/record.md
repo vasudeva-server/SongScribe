@@ -14,7 +14,7 @@ Run by `/design-pass 18c1` — register row `18c1`, *Stacking footprint*.
 | 1 Map | ✅ | ✅ | — | Row 18c split into 18c1, 18c2 and 18c3; the map is `findings-1.md`. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -58,24 +58,17 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4.** `MarkRegions` (with `ofBox`, `topAligned`, `heightSs` and
-  `Aligned`), the whole-ending
-  `EndingBracketGeometry.computeCollisionRegions(BracketRange.Pair)`,
-  `Footprint.spanning`, `rightXSs`, `expandedBy`, and
-  `CollisionRegion.footprintAt`, `bottomYSs` are new or rewritten contracts of
-  steps 2 and 3.
-- **→ Step 4.** `Footprint`'s Javadoc does not say that `xSs` is absolute on the
-  line. `CollisionRegion`'s states only the Y frame, not that X is from the
-  mark's left edge.
-- **→ Step 4.** `CollisionRegion.java` has no license header; the other files of
-  the target have one.
+- **→ Step 5.** `MarkRegions`' constructor rejects an empty list and a list
+  whose highest region does not start at 0; no test pins either.
+- **→ Step 5.** `EndingBracketGeometryTest.testCollisionRegionsCoverTheBracketInk`
+  finds the second bracket's arm by its index in the list
+  (`CLOSED_REGION_COUNT + ARM_REGION`). Step 4 removed the region-order promise
+  from `EndingBracketGeometry.computeCollisionRegions`, because no caller relies
+  on it, so the test pins an order the contract does not state.
 - **→ Step 5.** `MetronomeContentTest.java:109`
-  (`testHighestRegionStartsAtTheTopEdge`) tests the invariant that
-  `findings-2.md`, confirmation 1, moves into a type.
-- **→ Step 4.** The Javadoc of `CollisionRegion.footprintAt` (step 3) states that it
-  returns an absolute X.
-- **→ Step 5.** `MetronomeContentTest.java:109` tests the highest-at-0 invariant;
-  decision 1 of `findings-3.md` settles whether it goes. Once confirmation 4 of
+  (`testHighestRegionStartsAtTheTopEdge`) tests the highest-at-0 invariant,
+  which `MarkRegions` now carries (`findings-2.md`, confirmation 1;
+  `findings-3.md`, decision 1). Once confirmation 4 of
   `findings-3.md` is built, `HairpinEndpointsTest.java:248,261` is the only caller
   of `HairpinEndpoints.Endpoints.widthSs()`.
 - **→ Pass 18i.** Once confirmation 4 of `findings-3.md` is built,
