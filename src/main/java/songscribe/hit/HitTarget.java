@@ -84,13 +84,17 @@ public sealed interface HitTarget {
     /** The slide of a grace note is a {@link GraceGlissando}, which is not {@link Selectable}. */
     static HitTarget ofSlide(NoteElement note) {
         if (note.getType().isGraceNote()) {
-            return new GraceGlissando(note);
+            return new GraceGlissando();
         }
 
         return new Slide(note);
     }
 
-    /** Not a record, because a public constructor would accept a grace note. */
+    /**
+     * Equal to every other slide target of the same note, so a selection stays on the slide when
+     * the line's regions are rebuilt. Not a record, because a public constructor would accept a
+     * grace note.
+     */
     final class Slide implements Selectable {
 
         private final NoteElement note;
@@ -142,36 +146,12 @@ public sealed interface HitTarget {
         }
     }
 
-    /**
-     * Not selectable; exists so the click can be answered with an explanation. Not a record,
-     * because a public constructor would accept a note that is not a grace note.
-     */
-    final class GraceGlissando implements HitTarget {
-
-        private final NoteElement note;
-
-        private GraceGlissando(NoteElement note) {
-            this.note = note;
-        }
+    /** Not selectable; exists so the click can be answered with an explanation. */
+    record GraceGlissando() implements HitTarget {
 
         @Override
         public HitPriority priority() {
             return HitPriority.SLIDE;
-        }
-
-        @Override
-        public boolean equals(@Nullable Object other) {
-            return other instanceof GraceGlissando glissando && note.equals(glissando.note);
-        }
-
-        @Override
-        public int hashCode() {
-            return note.hashCode();
-        }
-
-        @Override
-        public String toString() {
-            return "GraceGlissando{note=" + note + '}';
         }
     }
 

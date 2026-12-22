@@ -293,6 +293,25 @@ class HitTargetLivenessTest extends UnitTest {
         assertThat(target.isLiveOn(subject.line)).isFalse();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("livenessCases")
+    void testATargetIsNotLiveOnALineThatDoesNotHoldItsNote(LivenessCase testCase) {
+        var subject = testCase.subject().get();
+        var otherSubject = testCase.subject().get();
+
+        assertThat(subject.target().isLiveOn(otherSubject.line)).isFalse();
+    }
+
+    @Test
+    void testASlideTargetEqualsEveryOtherSlideTargetOfTheSameNoteAndNoneOfAnotherNote() {
+        var subject = new SlideSubject(Slide.values()[0]);
+        var otherNote = subject.line.getElement(FIRST_ELEMENT);
+
+        assertThat(subject.target()).isEqualTo(subject.target());
+        assertThat(subject.target()).hasSameHashCodeAs(subject.target());
+        assertThat(subject.target()).isNotEqualTo(HitTarget.ofSlide((NoteElement) otherNote));
+    }
+
     private record Placed(Span<?> span, HitTarget.Selectable target) { }
 
     private static <S extends Span<?>> Placed placed(S span, Function<? super S, HitTarget.Selectable> targetOf) {

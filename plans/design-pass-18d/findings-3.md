@@ -13,9 +13,10 @@ registry's point* adds one type under one of its three structures.
 
 ### What closes `new HitTarget.Slide(graceNote)` and `new HitTarget.GraceGlissando(ordinaryNote)`
 
-**Decision:** structure B. Its two cons do not hold: no element class overrides `equals`, so a
+**Decision:** structure B for `Slide`. `GraceGlissando` is a record with no component, because
+nothing reads its note, so it cannot hold a note of the wrong kind. The two cons of B do not hold: no element class overrides `equals`, so a
 written `equals` compares the note as the record does, and `case HitTarget.Slide slideTarget` still
-compiles. `GraceGlissando` has no `note()` accessor, because nothing reads it.
+compiles.
 
 **Question.** `HitTarget.ofSlide` (`HitTarget.java:82`) is the only producer in production and test
 (`ide_find_references` on `HitTarget#ofSlide`: `HitRegionBuilder.java:138`,

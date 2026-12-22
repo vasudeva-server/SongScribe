@@ -24,7 +24,7 @@ Tests:
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | e2e methods to run, by *Choosing e2e targets*: `HitRegionDriver` now finds a point to click by probing `hitTest` over a grid (step 5), so one method per use of it — `AnnotationDialogKeepsOffsetTest.testAHandPlacedAnnotationEditedInTheDialogKeepsItsOffsetAndStaysSelected` (click and double-click of an attachment), `SongTempoDialogTest.testInEditModeADoubleClickOnTheMarkEntersANoteAndOpensNoDialog` (a target that is not selectable), `AttributionBlockTest.testADoubleClickOnTheBlockOpensTheAttributionTab`. Steps 2 to 4 changed the slide target and the tie's liveness: `DecorationDeleteUndoTest.testDeleteRemovesASelectedDecorationAndUndoPutsBackAnEqualOne` (selects every decoration kind, the slide among them) and `DecorationSelectionRevalidationTest.testAnEditThatRemovesASelectedDecorationsNotationDeselectsIt` (reaches `isLiveOn`). Step 5 changed `BelowStaffAnnotationTest.testABelowStaffAnnotationMovesTheNextLineDown` itself |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
