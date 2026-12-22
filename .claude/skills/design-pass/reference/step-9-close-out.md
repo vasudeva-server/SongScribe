@@ -44,4 +44,5 @@ change, and step 9's commit holds them.
 Then report: what the types now carry that runtime checks used to — with step 3's
 two counts as they actually landed — what the contracts turned out to promise,
 what the advisor and the review changed about what you proposed, and anything you
-carried forward.
+carried forward. Report no fixed defect, as *Messages to the user* in `SKILL.md`
+states.

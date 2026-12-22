@@ -333,6 +333,11 @@ report of step 9 gives what the user needs from the whole pass.
 end because an agent or a command is still at work, the message is one line that
 names the step in progress. A recap that a tool requires is the same line.
 
+**A fixed defect is not reported.** This overrides every rule elsewhere that asks
+for a report of each defect found or fixed. Write no fixed defect into the record,
+into a message to the user, or into the report of step 9. The commits hold the
+fixes. A defect that is not fixed is still reported.
+
 ### Delegated steps
 
 **Steps 4, 5 and 6 each run in one fresh agent**, in that order, one at a time.
@@ -364,7 +369,8 @@ session can too. The prompt gives:
   goes to the record — *Domain promises decided* for a promise about music,
   *Findings raised* for anything else — and into the agent's report;
 - that before it returns, the agent leaves the record as *Every step leaves the
-  pass resumable* states, and reports what it changed and what it recorded;
+  pass resumable* states, with no fixed defect in the record, and reports what it
+  changed and what it recorded;
 - an instruction to report and stop, not to widen the search, when something is
   not in the named places.
 
