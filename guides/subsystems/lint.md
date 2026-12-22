@@ -17,8 +17,9 @@ Read `LintRule` first.
 
 ## Rules
 
-- Keep the lint report out of layout, because whether an edit fits must never depend on a
-  finding.
+- Keep the lint report out of layout. The room for a "?" comes from the lyrics of the song, through
+  the query that the linter also asks, so the layout and the linter cannot disagree on which notes
+  have one.
 - Let a `LintCheck` read only state that an edit of the song changes, and the active script it is
   given, because the `Linter` lints again only when one of the two changes.
 - Announce each such change with a `LintInputsDidChangeNotification`, because what shows or obeys a

@@ -19,9 +19,10 @@
  */
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
-
-import org.jspecify.annotations.Nullable;
+import java.util.SortedMap;
+import java.util.function.Consumer;
 
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -33,7 +34,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * ({@link #movingLineKeyTo}).
  *
  * <p>Built before the edit and read before it commits: the removed elements and the projected
- * line are taken from the line when this is built.
+ * song are taken from the song when this is built.
  */
 public final class ProjectedEdit {
 
@@ -41,16 +42,29 @@ public final class ProjectedEdit {
     private final int index;
     private final List<StaffElement> removed;
     private final List<StaffElement> inserted;
-    private final ProjectedLine projectedLine;
+    private final ProjectedSong projectedSong;
 
-    private ProjectedEdit(
-        int index, List<StaffElement> removed, List<? extends StaffElement> inserted, ProjectedLine projectedLine) {
+    /**
+     * @param projectedSong the song with the edit made on {@code line}
+     */
+    private ProjectedEdit(Line line, Change change, ProjectedSong projectedSong) {
+        this.line = line;
+        index = change.index();
+        removed = change.removed();
+        inserted = change.inserted();
+        this.projectedSong = projectedSong;
+    }
 
-        line = projectedLine.line();
-        this.index = index;
-        this.removed = List.copyOf(removed);
-        this.inserted = List.copyOf(inserted);
-        this.projectedLine = projectedLine;
+    /**
+     * What the edit does to the elements of its line.
+     *
+     * @param index where the first removed element stood, and the first inserted one will stand
+     */
+    private record Change(int index, List<StaffElement> removed, List<StaffElement> inserted) {
+
+        static Change of(int index, List<StaffElement> removed, List<? extends StaffElement> inserted) {
+            return new Change(index, List.copyOf(removed), List.copyOf(inserted));
+        }
     }
 
     /**
@@ -58,19 +72,84 @@ public final class ProjectedEdit {
      * @param index in {@code 0..line.elementCount()}
      */
     public static ProjectedEdit inserting(Line line, int index, List<? extends StaffElement> inserted) {
-        return new ProjectedEdit(
-            index, List.of(), inserted, ProjectedLine.asItStands(line).inserting(index, inserted));
+        var projectedSong = ProjectedSong.asItStands(line.getSong());
+        projectedSong.projectedLine(line).insertRun(index, inserted);
+
+        return new ProjectedEdit(line, Change.of(index, List.of(), inserted), projectedSong);
     }
 
     /**
+     * The edit that makes a grace note on a line permanent, puts {@code host} directly behind it, and
+     * pairs the two.
+     *
+     * @param insertion waits for its host
+     */
+    static ProjectedEdit pairing(ProvisionalInsertion insertion, StaffElement host) {
+        var line = insertion.line();
+        var graceIndex = insertion.index();
+        var hostIndex = graceIndex + 1;
+        var projectedSong = ProjectedSong.asItStands(line.getSong());
+        var projectedLine = projectedSong.projectedLine(line);
+
+        projectedLine.repairNeighborsAfterUntrackedInsertion(graceIndex);
+        projectedLine.insertRun(hostIndex, List.of(host));
+        projectedLine.write(insertion.note(), new ElementWrite.SetSlide(Slide.GLISSANDO));
+        projectedLine.normalizeGracePair(graceIndex);
+
+        return new ProjectedEdit(line, Change.of(hostIndex, List.of(), List.of(host)), projectedSong);
+    }
+
+    /**
+     * An edit that puts {@code newElement} in the place of {@code taken}, as {@code projectedSong}
+     * already holds it.
+     *
+     * @param line  one of its song's lines
+     * @param taken the replaced element and what it takes along
+     */
+    static ProjectedEdit substituted(
+        Line line, ElementRange taken, StaffElement newElement, ProjectedSong projectedSong) {
+
+        return new ProjectedEdit(
+            line, Change.of(taken.begin(), line.getElements(taken), List.of(newElement)), projectedSong);
+    }
+
+    /**
+     * An edit that puts each of {@code newElements} in the place of the element at its index, so a
+     * tie into that element stays when it holds to what then follows it, and so does its beam.
+     *
+     * @param line        one of its song's lines
+     * @param newElements not empty; one for the song's terminal is not projected, because the song
+     *                    itself maintains the terminal
+     */
+    public static ProjectedEdit substituting(
+        Line line, SortedMap<Integer, ? extends StaffElement> newElements) {
+
+        var changed = new ElementRange(newElements.firstKey(), newElements.lastKey());
+        var removed = line.getElements(changed);
+        var inserted = new ArrayList<>(removed);
+        newElements.forEach((index, element) -> inserted.set(index - changed.begin(), element));
+
+        var projectedSong = ProjectedSong.asItStands(line.getSong());
+        projectedSong.projectedLine(line).replaceInBeams(newElements.headMap(line.effectiveElementCount()));
+
+        return new ProjectedEdit(line, Change.of(changed.begin(), removed, inserted), projectedSong);
+    }
+
+    /**
+     * An edit that deletes {@code replaced} and then inserts {@code inserted}, so a tie into the
+     * deleted elements goes, whatever is inserted. {@link #substituting} is the edit that keeps it.
+     *
      * @param line one of its song's lines
      */
     public static ProjectedEdit replacing(Line line, ElementRange replaced, List<? extends StaffElement> inserted) {
         var begin = replaced.begin();
+        var projectedSong = ProjectedSong.asItStands(line.getSong());
+        var projectedLine = projectedSong.projectedLine(line);
 
-        return new ProjectedEdit(
-            begin, line.getElements(replaced), inserted,
-            ProjectedLine.asItStands(line).withoutRanges(List.of(replaced)).inserting(begin, inserted));
+        projectedLine.deleteRange(replaced);
+        projectedLine.insertRun(begin, inserted);
+
+        return new ProjectedEdit(line, Change.of(begin, line.getElements(replaced), inserted), projectedSong);
     }
 
     /**
@@ -78,7 +157,23 @@ public final class ProjectedEdit {
      * @return this edit, with its line starting in {@code key}
      */
     public ProjectedEdit movingLineKeyTo(Key key) {
-        return new ProjectedEdit(index, removed, inserted, projectedLine.rekeyedTo(key));
+        return adjusted(projectedLine -> projectedLine.rekeyTo(key));
+    }
+
+    /**
+     * This edit when it also removes the {@link StaffElementRun#restatingKeyChangeRange} of each key
+     * change on its line that then restates the key in effect.
+     */
+    public ProjectedEdit withoutRestatedKeyChanges() {
+        return adjusted(projectedLine ->
+            projectedLine.deleteRanges(projectedLine.redundantKeyChangeRanges(projectedLine.startKey())));
+    }
+
+    private ProjectedEdit adjusted(Consumer<ProjectedLine> adjustment) {
+        var adjustedSong = projectedSong.copy();
+        adjustment.accept(adjustedSong.projectedLine(line));
+
+        return new ProjectedEdit(line, new Change(index, removed, inserted), adjustedSong);
     }
 
     public Line line() {
@@ -97,15 +192,12 @@ public final class ProjectedEdit {
         return inserted;
     }
 
-    public ProjectedLine projectedLine() {
-        return projectedLine;
+    public ProjectedSong projectedSong() {
+        return projectedSong;
     }
 
-    /**
-     * @return null when the line is its song's last line
-     */
-    public @Nullable Key nextLineStartKey() {
-        return line.isLast() ? null : projectedSong().startKey(line.index() + 1);
+    public ProjectedLine projectedLine() {
+        return projectedSong.projectedLine(line);
     }
 
     /**
@@ -120,7 +212,7 @@ public final class ProjectedEdit {
             ? ChainEdit.lineRekeyedAndReplaced(start, removed, inserted)
             : ChainEdit.replaced(start, removed, inserted);
 
-        return AccidentalChain.walk(projectedSong(), edit);
+        return AccidentalChain.walk(projectedSong, edit);
     }
 
     /**
@@ -137,11 +229,7 @@ public final class ProjectedEdit {
             .orElse(note.accidentalState());
     }
 
-    private ProjectedSong projectedSong() {
-        return new ProjectedSong(List.of(projectedLine));
-    }
-
     private boolean movesKey() {
-        return !projectedLine.startKey().equals(line.getRunningKey());
+        return projectedLine().startsInMovedKey();
     }
 }

@@ -36,6 +36,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedLine;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -75,7 +76,10 @@ public class ElementColumnBuilder {
         var columns = new ArrayList<ElementColumn>(elementCount);
 
         for (var i = 0; i < elementCount; i++) {
-            columns.add(buildColumn(line.getElement(i), line, i));
+            // The beam is needed to calculate the right extent. A grace note sitting inside a beam
+            // span is not a member: the beam passes over it and it keeps its own short stem and flag.
+            columns.add(buildColumn(
+                line.getElement(i), lyricSlotAt(line, i), line.spanRegistry().findBeamJoining(i)));
         }
 
         return columns;
@@ -94,21 +98,32 @@ public class ElementColumnBuilder {
             var measured = element instanceof KeyChangeElement keyChange
                 ? KeyChangeElement.forMeasurement(keyChange.getKey(), projectedLine.keyBefore(i))
                 : element;
-            columns.add(buildColumnForBeam(measured, projectedLine.beamJoining(i)));
+            columns.add(buildColumn(measured, lyricSlotAt(projectedLine, i), projectedLine.beamJoining(i)));
         }
 
         return columns;
     }
 
-    private ElementColumn buildColumn(StaffElement element, Line line, int elementIndex) {
-        // Determine beam membership first — needed for right extent calculation. A grace
-        // note sitting inside a beam span is not a member: the beam passes over it and it
-        // keeps its own short stem and flag.
-        var beam = line.spanRegistry().findBeamJoining(elementIndex);
-        return buildColumnForBeam(element, beam);
+    private ElementColumn.LyricSlot lyricSlotAt(StaffElementRun run, int index) {
+        var lyric = run.lyricAt(index, script);
+
+        if (lyric != null) {
+            return new ElementColumn.MeasuredLyric(lyric, lyricRenderMetrics.lyricBoxWidthSs(textOf(lyric)));
+        }
+
+        return run.isSyllableMissingAt(index, script)
+            ? new ElementColumn.MissingLyric(lyricRenderMetrics.placeholderWidthSs())
+            : new ElementColumn.NoLyric();
     }
 
-    private ElementColumn buildColumnForBeam(StaffElement element, @Nullable Beam beam) {
+    /** Empty for a carrier, which has no text. */
+    private static String textOf(Lyric lyric) {
+        return lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
+    }
+
+    private ElementColumn buildColumn(
+        StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
+
         var beaming = Beaming.of(beam);
         var extents = new ElementColumn.Extents(
             calculateLeftExtentSs(element),
@@ -117,15 +132,11 @@ public class ElementColumnBuilder {
             calculateStemTopSs(element, beaming),
             calculateStemBottomSs(element, beaming));
 
-        var lyric = element.getLyricForScript(script);
-        var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
-        var measuredLyric = lyric != null
-            ? new ElementColumn.MeasuredLyric(lyric, measureSyllableWidthSs(lyricText))
-            : null;
-        var column = new ElementColumn(element, extents, measuredLyric, beam);
+        var column = new ElementColumn(element, extents, lyricSlot, beam);
+        var lyric = column.getLyric();
 
         if (lyric != null) {
-            column.setSyllableFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(lyricText));
+            column.setLyricTextFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(textOf(lyric)));
         }
 
         // Lyric centering must use the notehead alone, not the (possibly flag-inflated) right extent,
@@ -167,7 +178,7 @@ public class ElementColumnBuilder {
             0,
             0);
 
-        return new ElementColumn(element, extents, null, null);
+        return new ElementColumn(element, extents, new ElementColumn.NoLyric(), null);
     }
 
     public static double calculateLeftExtentSs(StaffElement element) {
@@ -296,13 +307,5 @@ public class ElementColumnBuilder {
         return beaming == Beaming.BEAMED
             ? StemGeometry.stemLengthSs(note.getType())
             : StemGeometry.unbeamedStemLengthSs(note, direction);
-    }
-
-    private double measureSyllableWidthSs(String syllable) {
-        if (syllable.isEmpty()) {
-            return 0;
-        }
-
-        return lyricRenderMetrics.lyricBoxWidthSs(syllable);
     }
 }

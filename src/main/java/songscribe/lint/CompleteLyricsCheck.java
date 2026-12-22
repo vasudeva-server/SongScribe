@@ -23,7 +23,6 @@ package songscribe.lint;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 
@@ -54,11 +53,8 @@ final class CompleteLyricsCheck implements LintCheck {
 
         for (var line : song.getLines()) {
             for (var index = 0; index < line.elementCount(); index++) {
-                if (line.getElement(index) instanceof NoteElement note
-                    && line.canBearSyllableAt(index)
-                    && note.getLyricForScript(activeScript) == null
-                    && note.incomingTie() == null) {
-                    findings.add(new LintFinding(LintReason.LYRIC_MISSING, note));
+                if (line.isSyllableMissingAt(index, activeScript)) {
+                    findings.add(new LintFinding(LintReason.LYRIC_MISSING, line.getElement(index)));
                 }
             }
         }

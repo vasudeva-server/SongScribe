@@ -140,7 +140,7 @@ class HairpinEndpointsTest extends UnitTest {
         for (var index = 0; index < FixtureLine.LENGTH; index++) {
             var element = line.getElement(index);
             var extents = new ElementColumn.Extents(COLUMN_LEFT_EXTENT_SS, columnSs, columnSs, 0.0, 0.0);
-            var column = new ElementColumn(element, extents, null, null);
+            var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null);
 
             column.setXSs(index * pitchSs);
             columns.add(column);

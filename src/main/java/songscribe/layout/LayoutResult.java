@@ -169,7 +169,7 @@ public final class LayoutResult {
 
     /**
      * @param element an element this result laid out
-     * @return a new rectangle in the hit registry's line-local, midline-relative staff spaces
+     * @return a new rectangle in the layout space of {@link songscribe.hit.HitRegistry}
      */
     public Rectangle2D.Double elementHitRectSs(StaffElement element) {
         return ElementHitGeometry.elementHitRectSs(getElementXSs(element), element);
@@ -209,9 +209,6 @@ public final class LayoutResult {
         return decorationLayouts;
     }
 
-    /**
-     * @return {@link HitRegistry#EMPTY} if nothing on the line is clickable
-     */
     public HitRegistry getHitRegistry() {
         return hitRegistry;
     }
@@ -310,9 +307,8 @@ public final class LayoutResult {
     }
 
     /**
-     * The placeholder takes no space.
-     *
-     * @return null when the element has a syllable or cannot bear one
+     * @return {@code null} unless a lyric is missing at the element
+     *     ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}) in {@link #script()}
      */
     public @Nullable LyricBoxLayout getLyricPlaceholder(StaffElement element) {
         return lyricPlaceholders.get(element);
@@ -321,7 +317,7 @@ public final class LayoutResult {
     /**
      * @param box a syllable box ({@link #getLyricBoxes}) or a placeholder box
      *            ({@link #getLyricPlaceholder}) of this result
-     * @return a new rectangle in the hit registry's line-local, midline-relative staff spaces
+     * @return a new rectangle in the layout space of {@link songscribe.hit.HitRegistry}
      */
     public Rectangle2D lyricBoxRectSs(LyricBoxLayout box) {
         // The lyric boxes are the one geometry source in line-top origin. paintAboveMidlineSs()

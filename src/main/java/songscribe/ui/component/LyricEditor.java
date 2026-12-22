@@ -82,6 +82,7 @@ import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
+import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
@@ -766,48 +767,34 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * Returns false, warning the user and leaving the model untouched, when the commit would turn
-     * a fitting line into one that overflows the staff. An already-overflowing line is never
-     * blocked, nor is a commit that erases the syllable.
+     * Returns false, warning the user and leaving the model untouched, when the edit would turn
+     * a fitting line, this one or another, into one that overflows the staff. An
+     * already-overflowing line never blocks an edit, and an edit that erases the syllable is never
+     * blocked.
      */
-    private boolean ensureLyricFits(CommitSpec commitSpec) {
+    private boolean ensureLyricFits(LyricEdit edit) {
         if (showingLyricFitAlert) {
             // The alert's focus-steal re-entered this check; refuse without stacking a second alert.
             return false;
         }
 
-        var text = commitText();
-
-        if (!(commitSpec.write(text) instanceof LyricWrite.Store(var lyric))) {
+        if (edit instanceof LyricEdit.Write(LyricWrite.Erase _)) {
             trace("fit check: the commit erases the lyric, allowing it");
             return true;
         }
 
         var lyricMeasurement = new LyricMeasurement(score.getLyricRenderMetrics(), activeScript);
-        var index = line.getElementIndex(element);
-        var candidate = new LyricEditFitCalculator.Candidate(index, lyric);
+        var verdict = LyricEditFitCalculator.judge(position(), edit, lyricMeasurement);
 
-        // Probe the candidate first: it accepts almost every real edit, and returning here spares the
-        // already-overflowing check below its own full rebuild-and-solve of the line.
-        if (LyricEditFitCalculator.lyricEditFits(line, candidate, lyricMeasurement)) {
-            return true;
-        }
-
-        if (!LyricEditFitCalculator.lineFits(line, lyricMeasurement)) {
-            trace("fit check: line was already overflowing, allowing the edit anyway");
-            return true;
-        }
-
-        trace("fit check: '{}' at {} would overflow the line, refusing", text, index);
+        trace("fit check: {} at {}: {}", edit, line.getElementIndex(element), verdict);
         showingLyricFitAlert = true;
 
         try {
-            OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_LYRIC));
+            return FitRefusals.accepts(verdict, null, () -> OptionDialogs.showErrorMessage(
+                null, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_LYRIC)));
         } finally {
             showingLyricFitAlert = false;
         }
-
-        return false;
     }
 
     /**
@@ -865,8 +852,8 @@ public final class LyricEditor extends MyJTextField {
         return carrier.kind().isMelisma() ? new Placeholder.Melisma() : new Placeholder.Hyphen();
     }
 
-    private void commitWrite(CommitSpec commitSpec) {
-        commitEdit(new LyricEdit.Write(commitSpec.write(commitText())));
+    private LyricEdit writeEdit(CommitSpec commitSpec) {
+        return new LyricEdit.Write(commitSpec.write(commitText()));
     }
 
     /**
@@ -897,12 +884,14 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void advanceTo(CommitSpec commitSpec, @Nullable LyricPosition<Line> target) {
-        if (!ensureLyricFits(commitSpec)) {
+        var edit = writeEdit(commitSpec);
+
+        if (!ensureLyricFits(edit)) {
             trace("advance: refused, the lyric does not fit");
             return;
         }
 
-        commitWrite(commitSpec);
+        commitEdit(edit);
         openOrDismiss(target);
     }
 
@@ -974,7 +963,7 @@ public final class LyricEditor extends MyJTextField {
      * an open editor calls {@link #openOn} directly.
      */
     public static void deselectAndOpenOn(ScoreView score, Line line, int index) {
-        score.deselect();
+        score.clearSelection();
         openOn(score, line, line.getElement(index));
     }
 
@@ -1071,11 +1060,13 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        if (!ensureLyricFits(new CommitSpec.Syllable(SyllableEnd.MELISMA))) {
+        var edit = new LyricEdit.RunMelismaOn(text);
+
+        if (!ensureLyricFits(edit)) {
             return;
         }
 
-        var stop = commitEdit(new LyricEdit.RunMelismaOn(text));
+        var stop = commitEdit(edit);
 
         if (stop == null) {
             reject("underscore with no free element to carry the melisma");
@@ -1110,15 +1101,15 @@ public final class LyricEditor extends MyJTextField {
         // focusLost that would otherwise re-enter.
         focused = false;
         logState("finish");
-        var commitSpec = neutralCommitSpec();
+        var edit = writeEdit(neutralCommitSpec());
 
-        if (!ensureLyricFits(commitSpec)) {
+        if (!ensureLyricFits(edit)) {
             focused = true;
             requestFocusInWindow();
             return false;
         }
 
-        commitWrite(commitSpec);
+        commitEdit(edit);
         dismiss(true);
         return true;
     }

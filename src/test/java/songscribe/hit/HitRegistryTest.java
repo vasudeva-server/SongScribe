@@ -38,8 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Of the regions that contain a point, {@link HitRegistry#hitTest} answers the target of the one
  * with the highest priority, and among equal priorities the one whose bounding box is smallest.
- * Each row is asked with its regions added in both orders; no row has two regions that tie on both
- * priority and bounding-box area, because the answer for such a tie is not promised.
+ * Each row is asked with its regions added in both orders.
  */
 class HitRegistryTest extends UnitTest {
 
@@ -92,8 +91,6 @@ class HitRegistryTest extends UnitTest {
             new HitCase("no region holds the point",
                 List.of(new Region(square(SMALL_SIDE), LOWER)),
                 new Point2D.Double(SMALL_SIDE + 1, SMALL_SIDE + 1), null),
-            new HitCase("a registry with no region",
-                List.of(), INSIDE_EVERY_REGION, null),
             new HitCase("the higher priority wins although its region is larger",
                 List.of(new Region(square(SMALL_SIDE), LOWER), new Region(square(LARGE_SIDE), HIGHER)),
                 INSIDE_EVERY_REGION, HIGHER),

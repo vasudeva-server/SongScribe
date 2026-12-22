@@ -55,6 +55,6 @@ public final class DeselectAction extends UIAction {
             return;
         }
 
-        getScoreView().deselect();
+        getScoreView().clearSelection();
     }
 }

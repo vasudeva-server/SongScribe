@@ -24,43 +24,55 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
+import songscribe.dom.ProjectedEdit;
+import songscribe.dom.ProjectedSong;
 import songscribe.dom.StaffElement;
 
 /**
- * The fit gate for an edit whose chain walk restamps notes: answers whether the edit still fits
- * with every accidental the walk decided drawn, and guarantees that a refusal leaves every note
- * exactly as it was.
+ * The fit gate for an edit that is checked before it is made: answers whether every line that the
+ * edit changes still fits, with the accidentals and the lyrics that the edit leaves, and guarantees
+ * that a refusal leaves every note exactly as it was.
  *
  * <p>The gate is called before the edit's modification bracket opens; the live notes it stamped are
  * put back before it returns, so the song's own chain walk finds them as they stood.
  *
- * <p>A chain crosses line breaks, so a restamp may land on a line outside {@link Edit#lines}. Such a
- * line is measured as it stands, and only when the restamp changes what its note draws.
+ * <p>An accidental chain, a word, a melisma and a tie cross line breaks, so an edit can change a line
+ * outside {@link Edit#editedLines}. Such a line is measured as the edit leaves it, and only when the
+ * edit changes what one of its notes draws. A line that the edit leaves as it was never refuses the
+ * edit, however full it is.
  */
-public final class AccidentalFitGate {
+public final class EditFitGate {
 
     private record Stamped(Line line, AccidentalChain.ProvisionalStamp provisional, boolean drawnChanged) {
     }
 
     /**
-     * The lines an edit touches, and what the edit's chain walk decided.
+     * What an edit leaves, and what its chain walk decided.
      *
-     * @param lines    every line that the edit's own fit check measures
-     * @param restamps the walk's decisions for the edit, naming each note at most once;
-     *                 {@link AccidentalChain.Restamp#line} is the live line each note is on or is
-     *                 about to land on
-     * @param detached elements not on any line — a preview note, a selection action's stand-in, a
-     *                 replacement, a pasted clone — that the edit will place on one of {@code lines}
+     * @param editedLines every line that the edit's own fit check measures
+     * @param restamps    the walk's decisions for the edit, naming each note at most once;
+     *                    {@link AccidentalChain.Restamp#line} is the live line each note is on or is
+     *                    about to land on
+     * @param detached    elements not on any line — a preview note, a selection action's stand-in, a
+     *                    replacement, a pasted clone — that the edit will place on one of
+     *                    {@code editedLines}
      */
     public record Edit(
-        List<Line> lines, List<AccidentalChain.Restamp> restamps, List<? extends StaffElement> detached) {}
+        ProjectedSong projectedSong, List<Line> editedLines, List<AccidentalChain.Restamp> restamps,
+        List<? extends StaffElement> detached) {
+
+        public static Edit of(ProjectedEdit edit) {
+            var detached = edit.inserted().stream().filter(element -> element.getParentLine() == null).toList();
+
+            return new Edit(edit.projectedSong(), List.of(edit.line()), edit.walk(), detached);
+        }
+    }
 
     public enum Verdict {
         FITS,
@@ -68,22 +80,28 @@ public final class AccidentalFitGate {
         OTHER_LINE_FULL
     }
 
-    private AccidentalFitGate() {}
+    private EditFitGate() {}
 
     /**
-     * Judges whether {@code edit} fits: its lines as the edit will leave them, and every other line a
-     * restamp widens as it stands, each with the walk's decisions drawn.
-     *
-     * <p>Call before the edit's modification bracket opens. The edit's own walk, run by the song
+     * As {@link #judge(Edit, LyricMeasurement, BooleanSupplier)}, where the edited line fits when it
+     * fits as {@code edit} leaves it.
+     */
+    public static Verdict judge(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
+        return judge(Edit.of(edit), lyricMeasurement, () -> MeasuredLine.from(edit, lyricMeasurement).fits());
+    }
+
+    /**
+     * Call before the edit's modification bracket opens. The edit's own walk, run by the song
      * once the bracket records the edit, is what stamps the live notes for good and records the
      * stamps into the same undo step.
      *
-     * @param editedLinesFit the edit's fit check over its lines as the edit will leave them,
+     * @param editedLinesFit the edit's fit check over its edited lines as the edit will leave them,
      *                       evaluated exactly once, with every restamp in place. It shows nothing;
      *                       the caller tells the user from the verdict
      * @return {@link Verdict#EDITED_LINE_FULL} when {@code editedLinesFit} answers false;
-     *         otherwise {@link Verdict#OTHER_LINE_FULL} when another line a restamp widens no
-     *         longer fits its song's line width; otherwise {@link Verdict#FITS}
+     *         otherwise {@link Verdict#OTHER_LINE_FULL} when another line that the edit changes has no
+     *         room, whether for an accidental or for the mark of a missing lyric; otherwise
+     *         {@link Verdict#FITS}
      * @effects nothing is recorded. A refusal leaves every note, live and detached, in the state
      *          it held on entry. {@link Verdict#FITS} leaves every live note as it was and leaves
      *          each note in {@link Edit#detached} stamped as the projection decided, so a replacement
@@ -100,7 +118,7 @@ public final class AccidentalFitGate {
                 return Verdict.EDITED_LINE_FULL;
             }
 
-            if (!otherLinesFit(edit.lines(), stamped, lyricMeasurement)) {
+            if (!otherLinesFit(edit, stamped, lyricMeasurement)) {
                 return Verdict.OTHER_LINE_FULL;
             }
 
@@ -125,25 +143,21 @@ public final class AccidentalFitGate {
         return stamped;
     }
 
-    private static boolean otherLinesFit(
-        List<Line> editedLines, List<Stamped> stamped, LyricMeasurement lyricMeasurement) {
+    private static boolean otherLinesFit(Edit edit, List<Stamped> stamped, LyricMeasurement lyricMeasurement) {
+        var projectedSong = edit.projectedSong();
+        Set<Line> changed = identities(List.of());
 
-        Set<Line> measured = Collections.newSetFromMap(new IdentityHashMap<>());
-        measured.addAll(editedLines);
+        stamped.stream().filter(Stamped::drawnChanged).map(Stamped::line).forEach(changed::add);
 
-        for (var stamp : stamped) {
-            var line = stamp.line();
-
-            if (!stamp.drawnChanged() || !measured.add(line)) {
-                continue;
-            }
-
-            if (!InsertionSpacingCalculator.fitsInPlace(line, Map.of(), lyricMeasurement)) {
-                return false;
-            }
+        // Asked only now, with the stamps in place.
+        for (var projectedLine : projectedSong.linesWithChangedLyrics(lyricMeasurement.script())) {
+            changed.add(projectedLine.line());
         }
 
-        return true;
+        edit.editedLines().forEach(changed::remove);
+
+        return changed.stream()
+            .allMatch(line -> MeasuredLine.from(projectedSong.projectedLine(line), lyricMeasurement).fits());
     }
 
     private static void restore(List<Stamped> stamped, Set<StaffElement> keepStamped) {
@@ -156,10 +170,10 @@ public final class AccidentalFitGate {
         }
     }
 
-    /** Detached notes are matched by identity, not equality. */
-    private static Set<StaffElement> identities(List<? extends StaffElement> elements) {
-        Set<StaffElement> identities = Collections.newSetFromMap(new IdentityHashMap<>());
-        identities.addAll(elements);
+    /** A set that matches by identity, not equality. */
+    private static <T> Set<T> identities(List<? extends T> members) {
+        Set<T> identities = Collections.newSetFromMap(new IdentityHashMap<>());
+        identities.addAll(members);
         return identities;
     }
 }

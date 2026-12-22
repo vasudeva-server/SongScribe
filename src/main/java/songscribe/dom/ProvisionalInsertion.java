@@ -33,7 +33,8 @@ import songscribe.message.mutation.ElementInsertion;
  * <p>The insertion and the accidental states its chain walk decides are on the song from the
  * moment it lands, so the score shows them. It ends in exactly one of {@link #commit} and
  * {@link #abort}; until then the song holds a change that undo does not know about and that
- * repairs nothing around the note.
+ * repairs nothing around the note. Until then too, the song misses the same syllables as before the
+ * insertion ({@link Line#isSyllableMissingAt}).
  */
 public final class ProvisionalInsertion {
 
@@ -96,11 +97,33 @@ public final class ProvisionalInsertion {
     }
 
     /**
+     * The edit that commits this insertion, inserts {@code host} directly after the note, and pairs
+     * the two with a glissando.
+     *
+     * @param host in no line
+     */
+    public ProjectedEdit projectedPairing(StaffElement host) {
+        return ProjectedEdit.pairing(this, host);
+    }
+
+    /**
+     * Whether a tie that ended on the element at {@code endIndex} of {@code endLine} before this
+     * insertion now meets the note first. The tie is judged only when the insertion is committed.
+     */
+    boolean isPassedByTieInto(Line endLine, int endIndex) {
+        return Tie.anchorBefore(endLine, endIndex) == note
+            && Tie.anchorBefore(line, index) instanceof NoteElement anchor
+            && anchor.isTiedToNext();
+    }
+
+    /**
      * Must be called inside a modification bracket, before any other change to the line. Undo of
      * that bracket then takes the note away, restores the accidental states its landing
      * decided, and restores the lyric chains and the glissando it broke.
      */
     public void commit() {
+        line.getSong().setProvisionalInsertion(null);
+
         // The note is already on the line, so the mutator is empty: the record exists only so
         // that undo removes the note and redo puts it back.
         line.applyChange(new ElementInsertion(line, index, note), () -> {});
@@ -130,6 +153,7 @@ public final class ProvisionalInsertion {
     public void abort() {
         var song = line.getSong();
         song.withoutMutationTracking(() -> line.removeElement(index));
+        song.setProvisionalInsertion(null);
 
         // The suspended removal ran no chain walk either, so the notes the landing restamped are
         // walked back the same way.

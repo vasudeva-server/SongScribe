@@ -101,7 +101,6 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.platform.mac.PinchZoomGesture;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.renderer.RenderContext;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
@@ -121,7 +120,6 @@ public final class ScoreView
     InputHandlerCallback,
     LineComponent.SelectionProvider,
     OverlayHost,
-    RenderContext,
     ScoreActions {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
@@ -422,18 +420,13 @@ public final class ScoreView
     }
 
     @Override
-    public boolean isElementSelected(int elementIndex, int lineIndex) {
-        return selectionCoordinator.isElementSelected(elementIndex, lineIndex);
+    public boolean isElementSelected(int elementIndex, Line line) {
+        return selectionCoordinator.isElementSelected(elementIndex, line);
     }
 
     @Override
-    public boolean isSelected(HitTarget target, int lineIndex) {
-        return selectionCoordinator.isSelected(target, lineIndex);
-    }
-
-    @Override
-    public boolean isElementRangeSelected(int elementIndex, int lineIndex) {
-        return selectionCoordinator.isElementRangeSelected(elementIndex, lineIndex);
+    public boolean isSelected(HitTarget target, Line line) {
+        return selectionCoordinator.isSelected(target, line);
     }
 
     @Override
@@ -488,43 +481,18 @@ public final class ScoreView
         EditModeManager.setPreviewElement(element);
     }
 
+    @Override
     public void clearSelection() {
-        // Callers repaint the line they are acting on, not the one losing its selection,
-        // so the outgoing line would keep painting a stale highlight without this.
-        var activeLineIndex = selectionCoordinator.getActiveLineIndex();
-        var deselectedLine = activeLineIndex == null ? null : getLineComponent(activeLineIndex);
-
-        // Read before the clear: afterwards there is no selection left to ask which lines
-        // were drawing it.
-        var deselectedTarget = selectionCoordinator.getSelectedTarget();
-
         selectionCoordinator.clearSelection();
         selectionChanged();
-
-        if (deselectedLine != null) {
-            deselectedLine.repaint();
-        }
-
-        repaintTieHalves(deselectedTarget);
     }
 
     /**
-     * A tie can cross a line break, half drawn by each line, and
-     * {@link SelectionCoordinator#isSelected} answers "selected" for both; the far half would
-     * keep the stale color. Both lines are repainted so no caller has to work out which half
-     * it holds.
+     * Does nothing for a line that is no longer in the song, because the selection of a deleted
+     * line can still be cleared.
      */
-    public void repaintTieHalves(@Nullable HitTarget target) {
-        if (!(target instanceof HitTarget.Tie(var tie))) {
-            return;
-        }
-
-        repaintLine(tie.anchor().requireParentLine());
-        repaintLine(tie.end().requireParentLine());
-    }
-
-    private void repaintLine(@Nullable Line line) {
-        if (line == null || !getSong().contains(line)) {
+    public void repaintLine(Line line) {
+        if (!getSong().contains(line)) {
             return;
         }
 
@@ -533,12 +501,6 @@ public final class ScoreView
         if (lineComponent != null) {
             lineComponent.repaint();
         }
-    }
-
-    @Override
-    public void deselect() {
-        clearSelection();
-        repaint();
     }
 
     @Override
@@ -555,7 +517,7 @@ public final class ScoreView
         }
 
         if (selectionCoordinator.isInSelectMode()) {
-            deselect();
+            clearSelection();
         }
     }
 
@@ -570,7 +532,6 @@ public final class ScoreView
         // A target selection has no anchor to extend from, and extendSelectionTo no-ops on it.
         selectionCoordinator.extendSelectionTo(targetIndex);
         selectionChanged();
-        repaint();
     }
 
     @Override
@@ -660,7 +621,6 @@ public final class ScoreView
         return document;
     }
 
-    @Override
     public Song getSong() {
         return document.getSong();
     }

@@ -39,12 +39,17 @@ import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
+import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * A key edit is judged on the lines that it changes, and only on those.
@@ -77,7 +82,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     private static final int LYRICS_FONT_SIZE = 12;
 
-    /** The notes here hold no lyrics, so the lyrics font measures nothing. */
     private static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
         LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE)), Script.LATIN);
 
@@ -218,8 +222,30 @@ class KeyEditFitCalculatorTest extends UnitTest {
             new KeyEditCase("a swapped key change that makes a later key change cancel more",
                 Key.TWO_SHARPS, List.of(TWO_KEY_CHANGES_LINE),
                 KeyEditFitCalculatorTest::keyChangeIn, Key.SEVEN_FLATS),
+            new KeyEditCase("a key change inserted in front of a note that a tie from the line before ends on",
+                KeyEditFitCalculatorTest::songWithTieOntoSecondLine,
+                song -> new KeyChangeSite.NewPosition(song.getLine(SECOND_LINE), INSERTION_INDEX), EDITED_KEY),
             new KeyEditCase("a key change given the key in front of it, which deletes it",
                 Key.TWO_SHARPS, List.of(KEY_CHANGE_LINE), KeyEditFitCalculatorTest::keyChangeIn, Key.TWO_SHARPS));
+    }
+
+    /**
+     * The first line ends in a note tied to the first note of the second line, which stands behind a
+     * barline, holds no lyric, and has a long syllable behind it.
+     */
+    private static Song songWithTieOntoSecondLine() {
+        return buildSong(
+            line -> {
+                line.line().setKey(DOCUMENT_KEY);
+                var anchor = syllable("a", SyllableEnd.WORD_END);
+                line.append(anchor);
+                line.line().addTie(anchor);
+            },
+            line -> {
+                line.append(singleBarline());
+                line.append(crotchet());
+                line.append(syllable("supercalifragilistic", SyllableEnd.WORD_END));
+            });
     }
 
     static Stream<FullLineCase> fullLineCases() {

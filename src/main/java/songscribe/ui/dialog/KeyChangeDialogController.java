@@ -41,9 +41,8 @@ import songscribe.ui.component.MainFrame;
  * the place the change is bound to.
  *
  * <p><strong>An edit that cannot be drawn is refused before it is written.</strong> A key change
- * claims horizontal space on every line it re-keys, and can add accidentals to other lines. A
- * refusal names the line with no room: "this line" only for the line that holds the key change, and
- * the accidentals when they are what does not fit. The dialog stays open on the refused choice.
+ * claims horizontal space on every line it re-keys, and can add accidentals to other lines. The
+ * dialog stays open on the refused choice.
  */
 public final class KeyChangeDialogController extends DialogController<Key, Key> {
 
@@ -100,7 +99,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     /**
      * Refuses a key change that will not fit, and takes no other view of the notator's choice.
      * The refusal names the line with no room: "this line" only for the line that holds the key
-     * change, and the accidentals when they are what does not fit.
+     * change, and "another line" for a line whose key the change does not move.
      */
     @Override
     protected ValidationResult validate(Key values) {
@@ -108,7 +107,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
             case FITS -> ValidationResult.valid();
             case EDITED_LINE_FULL -> refusal(editedLineFull());
             case OTHER_LINE_FULL -> refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE));
-            case ACCIDENTALS_FULL -> refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
+            case LINE_IN_SAME_KEY_FULL ->refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
         };
     }
 

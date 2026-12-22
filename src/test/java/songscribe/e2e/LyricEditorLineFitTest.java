@@ -52,6 +52,9 @@ class LyricEditorLineFitTest extends E2ETest {
      */
     private static final String LONG_SYLLABLE = "swell";
 
+    /** The rounding that a position collects from the sum of the gaps of a line, and nothing more. */
+    private static final double TOLERANCE_SS = 1.0e-9;
+
     private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
@@ -83,7 +86,8 @@ class LyricEditorLineFitTest extends E2ETest {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
                 assertThat(connector.sourceElementIndex()).isEqualTo(lastNote.elementIndex());
                 assertThat(connector.endXSs()).isLessThanOrEqualTo(lineWidthSs);
-                assertThat(connector.endXSs() - connector.startXSs()).isGreaterThanOrEqualTo(hyphenWidthSs);
+                assertThat(connector.endXSs() - connector.startXSs())
+                    .isGreaterThanOrEqualTo(hyphenWidthSs - TOLERANCE_SS);
             });
     }
 

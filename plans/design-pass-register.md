@@ -146,7 +146,7 @@ table, never up the numbers.
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | |
 | 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | |
 | 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | |
-| 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `AccidentalFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
+| 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
 | 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |

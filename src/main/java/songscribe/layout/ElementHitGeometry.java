@@ -27,8 +27,8 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.StaffElement;
 
 /**
- * The clickable rectangle of a note head, in layout space: X in line-local staff spaces, Y in
- * staff spaces relative to the staff midline.
+ * The clickable rectangle of a note head, in the layout space of
+ * {@link songscribe.hit.HitRegistry}.
  */
 final class ElementHitGeometry {
 

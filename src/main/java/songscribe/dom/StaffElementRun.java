@@ -516,6 +516,60 @@ public interface StaffElementRun {
     }
 
     /**
+     * A rule about the lyrics of a run asks this and not the element, because the projection of an
+     * edit answers with the lyric that the edit leaves, which the element does not hold yet.
+     *
+     * @return {@code null} when nothing is written there in that script
+     */
+    default @Nullable Lyric lyricAt(int index, Script script) {
+        return getElement(index).getLyricForScript(script);
+    }
+
+    /**
+     * Whether a syllable is missing here: the element can bear one, holds no lyric for
+     * {@code script}, and no tie reaches it, since a tied note continues a note already sung.
+     */
+    default boolean isSyllableMissingAt(int index, Script script) {
+        return canBearSyllableAt(index)
+            && lyricAt(index, script) == null
+            && !isReachedByTie(index);
+    }
+
+    /**
+     * @return whether a tie ends on the element at {@code index}, from a note of this run or of the
+     *     line before it; a run that belongs to no line has no line before it
+     */
+    boolean isReachedByTie(int index);
+
+    /**
+     * @param from a position in {@code 0..elementCount()}
+     * @return {@code null} when every element from {@code from} on is a legal tie separator
+     *     ({@link ElementType#isLegalTieSeparator})
+     */
+    default @Nullable Integer firstNonTieSeparatorIndexFrom(int from) {
+        return firstIndexFrom(this::getElement, from, elementCount(), type -> !type.isLegalTieSeparator());
+    }
+
+    /**
+     * @param before a position in {@code 0..elementCount()}; the element there is not examined
+     * @return {@code null} when every element before {@code before} is a legal tie separator
+     *     ({@link ElementType#isLegalTieSeparator})
+     */
+    default @Nullable Integer lastNonTieSeparatorIndexBefore(int before) {
+        return lastIndexBefore(this::getElement, before, type -> !type.isLegalTieSeparator());
+    }
+
+    /**
+     * @return whether the walk of a tie from a note before {@code range} ends on an element of
+     *     {@code range}, whatever that element is
+     */
+    default boolean endsTieWalk(ElementRange range) {
+        var reachedIndex = firstNonTieSeparatorIndexFrom(range.begin());
+
+        return reachedIndex != null && reachedIndex <= range.end();
+    }
+
+    /**
      * A grace-host pair's lyric lives on the grace note, so a gesture on the host resolves
      * to the grace note.
      *
@@ -549,8 +603,14 @@ public interface StaffElementRun {
     static @Nullable Integer firstIndexFrom(
         List<? extends StaffElement> elements, int from, Predicate<ElementType> matches
     ) {
-        for (var i = from; i < elements.size(); i++) {
-            if (matches.test(elements.get(i).getType())) {
+        return firstIndexFrom(elements::get, from, elements.size(), matches);
+    }
+
+    private static @Nullable Integer firstIndexFrom(
+        IntFunction<? extends StaffElement> elementAt, int from, int elementCount, Predicate<ElementType> matches
+    ) {
+        for (var i = from; i < elementCount; i++) {
+            if (matches.test(elementAt.apply(i).getType())) {
                 return i;
             }
         }

@@ -49,7 +49,9 @@ public final class HitRegistry {
 
     /**
      * Of the regions containing the point, the highest {@link HitPriority} wins; equal
-     * priorities fall to the smallest bounding-box area.
+     * priorities fall to the smallest bounding-box area. The order in which regions are added does
+     * not change the answer, except between two regions equal in both priority and bounding-box
+     * area, where either may win.
      *
      * @param pointSs in layout space. A point in view pixels finds the wrong target or none.
      * @return the winning region's target, or {@code null} if no region contains the point
@@ -90,10 +92,13 @@ public final class HitRegistry {
         return area < bestArea;
     }
 
+    private record HitRegion(Shape shapeSs, HitTarget target) { }
+
     public static final class Builder {
 
         private final List<HitRegion> regions = new ArrayList<>();
 
+        /** The caller does not change {@code shapeSs} afterwards, because the registry keeps it. */
         public Builder add(Shape shapeSs, HitTarget target) {
             regions.add(new HitRegion(shapeSs, target));
             return this;

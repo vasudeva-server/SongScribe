@@ -34,9 +34,8 @@ import songscribe.dom.ProjectedLine;
  * the committed layout runs, so an edit this accepts is one the layout can always place.
  *
  * <p><b>Deliberate divergence from {@link LyricEditFitCalculator}, decided by the domain owner.</b>
- * That class's callers first ask {@link LyricEditFitCalculator#lineFits} and let the edit through
- * when the line was <em>already</em> overflowing, so a user can still shorten a syllable to
- * recover. Key edits get no such escape for the lines they change, and this class deliberately
+ * That class lets the edit through when the line was <em>already</em> overflowing, so a user can
+ * still shorten a syllable to recover. Key edits get no such escape for the lines they change, and this class deliberately
  * exposes no query that would grant one; do not "fix" it.
  *
  * <p>Rejection covers these interactive edits only; a line that overflows on load or from any
@@ -49,8 +48,8 @@ public final class KeyEditFitCalculator {
 
     /**
      * When several of {@link KeyEdit#lines()} have no room, the first one in song order decides
-     * between {@link #EDITED_LINE_FULL} and {@link #OTHER_LINE_FULL}. {@link #ACCIDENTALS_FULL}
-     * means that all of them have room.
+     * between {@link #EDITED_LINE_FULL} and {@link #OTHER_LINE_FULL}.
+     * {@link #LINE_IN_SAME_KEY_FULL} means that all of them have room.
      */
     public enum Verdict {
 
@@ -67,45 +66,37 @@ public final class KeyEditFitCalculator {
         OTHER_LINE_FULL,
 
         /**
-         * A line outside {@link KeyEdit#lines()} has no room for the accidentals that the edit adds
-         * to it.
+         * A line outside {@link KeyEdit#lines()} has no room for the accidentals, or for the marks
+         * of missing lyrics, that the edit adds to it.
          */
-        ACCIDENTALS_FULL
+        LINE_IN_SAME_KEY_FULL
     }
 
     private KeyEditFitCalculator() {
     }
 
     public static Verdict judge(KeyEdit edit, LyricMeasurement lyricMeasurement) {
-        var gateEdit = new AccidentalFitGate.Edit(
-            edit.lines().stream().map(ProjectedLine::line).toList(), edit.walk(), List.of());
+        var gateEdit = new EditFitGate.Edit(
+            edit.projectedSong(), edit.lines().stream().map(ProjectedLine::line).toList(), edit.walk(), List.of());
         var changedLinesVerdict = new AtomicReference<>(Verdict.FITS);
 
         // The changed lines are measured inside the gate, because the edit's accidentals are on the
         // notes only there.
-        var gateVerdict = AccidentalFitGate.judge(gateEdit, lyricMeasurement, () -> {
+        var gateVerdict = EditFitGate.judge(gateEdit, lyricMeasurement, () -> {
             var verdict = judgeChangedLines(edit, lyricMeasurement);
             changedLinesVerdict.set(verdict);
 
             return verdict == Verdict.FITS;
         });
 
-        return gateVerdict == AccidentalFitGate.Verdict.OTHER_LINE_FULL
-            ? Verdict.ACCIDENTALS_FULL
+        return gateVerdict == EditFitGate.Verdict.OTHER_LINE_FULL
+            ? Verdict.LINE_IN_SAME_KEY_FULL
             : changedLinesVerdict.get();
     }
 
     private static Verdict judgeChangedLines(KeyEdit edit, LyricMeasurement lyricMeasurement) {
-        var lines = edit.lines();
-        var lastIndex = lines.size() - 1;
-
-        for (var i = 0; i <= lastIndex; i++) {
-            var projectedLine = lines.get(i);
-            var nextLineStartKey = i < lastIndex
-                ? lines.get(i + 1).startKey()
-                : projectedLine.line().nextLineRunningKey();
-
-            if (!MeasuredLine.from(projectedLine, nextLineStartKey, lyricMeasurement).fits()) {
+        for (var projectedLine : edit.lines()) {
+            if (!MeasuredLine.from(projectedLine, lyricMeasurement).fits()) {
                 return projectedLine.line() == edit.editedLine()
                     ? Verdict.EDITED_LINE_FULL
                     : Verdict.OTHER_LINE_FULL;

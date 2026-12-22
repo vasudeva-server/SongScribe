@@ -127,7 +127,7 @@ class NoteDragHandler {
 
         ElementRange dragRange;
 
-        if (range != null && coordinator.isElementSelected(hitIndex, lc.getLineIndex())) {
+        if (range != null && coordinator.isElementSelected(hitIndex, line)) {
             // The existing range is kept so the drag group spans all originally-selected notes
             // even after a collapse on release.
             dragRange = range.range();
@@ -156,7 +156,6 @@ class NoteDragHandler {
         PreviewElementManager.clearPreviewElement();
         EditModeManager.setPreviewElementVisible(false);
 
-        lc.repaint();
         return true;
     }
 
@@ -240,10 +239,8 @@ class NoteDragHandler {
         if (!dragMoved && pressPreservedMultiSelection) {
             // Click without drag on a preserved selection — collapse to the clicked note.
             // Use selectElementAtIndex (not selectAndPlayElement) so we don't re-play the note
-            // that was already played on press. Explicit repaint ensures the visual updates
-            // immediately — selectionChanged() posts a message but does not trigger a LineComponent repaint.
+            // that was already played on press.
             lc.getSelectionHandler().selectElementAtIndex(elementIndex);
-            lc.repaint();
         }
 
         var shift = dragShift;

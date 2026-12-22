@@ -139,53 +139,15 @@ class LineSelectionHandler {
     }
 
     /**
-     * @return {@code null} when the point is not over a "?"
-     */
-    LintMark.@Nullable MissingLyric hitTestMissingLyricViewPoint(Point viewPoint) {
-        var line = lc.getLine();
-        var report = lc.getScoreView().getLintReport();
-
-        if (report.isEmpty()) {
-            return null;
-        }
-
-        var layoutResult = lc.requireLayoutResult();
-        var pointSs = layoutPointSs(viewPoint);
-
-        for (var element : line.getElements()) {
-            for (var mark : report.marksOn(element)) {
-                if (!(mark instanceof LintMark.MissingLyric missingLyric)) {
-                    continue;
-                }
-
-                if (markBoundsSs(missingLyric, layoutResult).contains(pointSs)) {
-                    return missingLyric;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * When the point is on both a "?" and a target, the "?" wins, because it stands in the lyric
-     * row and a lyric outranks every other target.
-     *
-     * @param target       {@code null} means the point is on no target
-     * @param missingLyric {@code null} means the point is on no "?"
+     * @param target {@code null} means the point is on no target
      * @return {@code null} when no mark is hit
      */
     @Nullable LintMarkHit lintMarkAt(
         @Nullable HitTarget target,
-        LintMark.@Nullable MissingLyric missingLyric,
         LintReport report,
         LayoutResult layoutResult
     ) {
-        LintMark mark = missingLyric;
-
-        if (mark == null && target != null) {
-            mark = lintMarkOf(target, report);
-        }
+        var mark = target == null ? null : lintMarkOf(target, report);
 
         if (mark == null) {
             return null;
@@ -199,8 +161,8 @@ class LineSelectionHandler {
     }
 
     /**
-     * The box is in line-local, midline-relative staff spaces, before the registry's inclusive
-     * edge margin.
+     * The box is in the layout space of {@link songscribe.hit.HitRegistry}, before the registry's
+     * inclusive edge margin.
      */
     static Rectangle2D markBoundsSs(LintMark mark, LayoutResult layoutResult) {
         return switch (mark) {
@@ -254,28 +216,20 @@ class LineSelectionHandler {
      * @return {@code null} when no lint mark can sit on the target
      */
     private static @Nullable StaffElement markableElementOf(HitTarget target) {
-        if (target instanceof HitTarget.Element(var element)) {
-            return element;
-        }
-
-        if (target instanceof HitTarget.Attachment attachmentTarget
-            && attachmentTarget.kind() == AttachmentKind.ANNOTATION) {
-            return attachmentTarget.element();
-        }
-
-        return null;
+        return switch (target) {
+            case HitTarget.Element(var element) -> element;
+            case HitTarget.MissingLyric(var element) -> element;
+            case HitTarget.Attachment(var element, var kind) when kind == AttachmentKind.ANNOTATION -> element;
+            default -> null;
+        };
     }
 
-    /**
-     * A missing lyric's "?" is not a hit region, so no target hovers it here: the pointer reaches it
-     * through {@link #hitTestMissingLyricViewPoint}.
-     */
     private static boolean isHoveredAt(LintMark mark, HitTarget target) {
         return switch (mark) {
             case LintMark.Flagged _ -> target instanceof HitTarget.Element;
             case LintMark.FlaggedAnnotation _ -> target instanceof HitTarget.Attachment attachmentTarget
                 && attachmentTarget.kind() == AttachmentKind.ANNOTATION;
-            case LintMark.MissingLyric _ -> false;
+            case LintMark.MissingLyric _ -> target instanceof HitTarget.MissingLyric;
         };
     }
 
@@ -358,7 +312,7 @@ class LineSelectionHandler {
             // Double-click targets only, never selected: a press over one does exactly what a
             // press over the empty space above the staff does. Yielding false is also what leaves
             // the rubber band armed there.
-            case HitTarget.Attribution _, HitTarget.SongTempo _ -> false;
+            case HitTarget.MissingLyric _, HitTarget.Attribution _, HitTarget.SongTempo _ -> false;
         };
 
         // A band is possible only after a genuine miss — a stem, the space around a glyph,
@@ -373,10 +327,8 @@ class LineSelectionHandler {
             && isWithinStaffY(e.getPoint())
             && hasSweepableColumns();
 
-        // Unconditional, so that "the press changed what is selected" and "the press selected
-        // nothing" repaint alike. Which arm produced the answer must not decide it: a target
-        // that yields false is indistinguishable on screen from a miss, and registering a new
-        // kind of region turns misses into hits without changing what the user sees.
+        // Erases the band of a drag whose release never reached handleRelease: the reset of
+        // dragging above ends that drag, and the selection repaints only its own lines.
         lc.repaint();
     }
 
@@ -384,8 +336,7 @@ class LineSelectionHandler {
      * A lyric is the <b>only</b> thing selectable in EDIT mode, because insertion cannot reach it
      * anyway: {@code mouseMoved} clears the insertion preview over a lyric box. The
      * {@link LineComponent#hasPreviewElement()} guard is only for a layout that changes with no
-     * song change, which can put lyric text under the preview; insertion wins there. Takes the
-     * already-computed cascade result, so an element head over the lyric still wins.
+     * song change, which can put lyric text under the preview; insertion wins there.
      *
      * @param target {@code null} when the press landed on nothing
      */
@@ -398,14 +349,8 @@ class LineSelectionHandler {
             return false;
         }
 
-        var selected = target instanceof HitTarget.Lyric(var element, var script)
+        return target instanceof HitTarget.Lyric(var element, var script)
             && selectLyric(element, script);
-
-        if (selected) {
-            lc.repaint();
-        }
-
-        return selected;
     }
 
     void handleDrag(MouseEvent e) {
@@ -479,12 +424,9 @@ class LineSelectionHandler {
 
     private void prepareSelection() {
         lc.getScoreView().clearSelection();
-        lc.getScoreView().getSelectionCoordinator().activateLine(lc.getLineIndex());
+        lc.getScoreView().getSelectionCoordinator().activateLine(lc.getLine());
     }
 
-    /**
-     * Always succeeds: a lyric names its own line, so there is no registration to find missing.
-     */
     @SuppressWarnings("SameReturnValue")
     private boolean selectLyric(StaffElement element, Script script) {
         var scoreView = lc.getScoreView();
@@ -493,45 +435,20 @@ class LineSelectionHandler {
         return true;
     }
 
+    @SuppressWarnings("SameReturnValue")
     private boolean selectTarget(HitTarget.Selectable target) {
-        var scoreView = lc.getScoreView();
-        var coordinator = scoreView.getSelectionCoordinator();
-
-        if (coordinator.getLine(lc.getLineIndex()) == null) {
-            return false;
-        }
-
         prepareSelection();
-        coordinator.select(target);
-        scoreView.selectionChanged();
 
-        // The caller repaints this line only. A cross-line tie is also drawn by the line
-        // holding its other half, which reports the tie selected too and so has to repaint
-        // for the highlight to reach both halves.
-        scoreView.repaintTieHalves(target);
+        var scoreView = lc.getScoreView();
+        scoreView.getSelectionCoordinator().select(target);
+        scoreView.selectionChanged();
         return true;
     }
 
     void selectElementAtIndex(int elementIndex) {
         var scoreView = lc.getScoreView();
-        var coordinator = scoreView.getSelectionCoordinator();
-
-        // Repaint the previously active line, since its selection highlight would
-        // otherwise stay on screen even though selectSingleElement clears its selection.
-        // This is for the NoteDragHandler path, which selects a pressed note without
-        // clearing first, so the outgoing line is still active here. On the handlePress
-        // path there is nothing to do — it calls ScoreView.clearSelection() up front,
-        // which repaints the outgoing line itself and leaves no active line behind.
-        var activeLineIndex = coordinator.getActiveLineIndex();
-        var deselectedLine = activeLineIndex == null ? null : scoreView.getLineComponent(activeLineIndex);
-
-        if (coordinator.selectSingleElement(lc.getLineIndex(), elementIndex)) {
-            scoreView.selectionChanged();
-        }
-
-        if (deselectedLine != null && deselectedLine != lc) {
-            deselectedLine.repaint();
-        }
+        scoreView.getSelectionCoordinator().selectSingleElement(lc.getLine(), elementIndex);
+        scoreView.selectionChanged();
     }
 
     void selectAndPlayElement(int elementIndex) {
@@ -611,7 +528,7 @@ class LineSelectionHandler {
      */
     private void selectSweptColumns(SweepRange sweepRange, SelectionBand band) {
         var coordinator = lc.getScoreView().getSelectionCoordinator();
-        coordinator.activateLine(lc.getLineIndex());
+        coordinator.activateLine(lc.getLine());
 
         var touched = sweepRange.overlapping(band.leftSs().value(), band.rightSs().value());
 

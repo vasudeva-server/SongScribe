@@ -49,7 +49,7 @@ class ScoreMarkClickTest extends E2ETest {
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
 
     @Test
-    void testAClickOnOneHalfOfATieAcrossALineBreakDrawsBothHalvesInTheSelectionColor() {
+    void testATieAcrossALineBreakSelectedFromOneHalfIsDrawnSelectedByBothLines() {
         score.loadFixture(SongFixture.TIE_ACROSS_LINE_BREAK);
         var tie = hitRegions.tieTarget(SongFixture.TIE_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE));
 
@@ -69,10 +69,14 @@ class ScoreMarkClickTest extends E2ETest {
     void testAClickOnAFallDrawsItInTheSelectionColor() {
         score.loadFixture(SongFixture.DECORATED_NOTES);
 
-        hitRegions.selectDecoration(
-            FIRST_LINE, hitRegions.slideTarget(SongFixture.DECORATED_NOTES.at(Place.FALL_NOTE)));
+        var fallNote = SongFixture.DECORATED_NOTES.at(Place.FALL_NOTE);
+        var fall = hitRegions.slideTarget(fallNote);
 
-        assertThat(hasSelectionColor(FIRST_LINE)).as("the line draws the selected fall").isTrue();
+        hitRegions.selectDecoration(FIRST_LINE, fall);
+
+        assertThat(hitRegions.selectedTarget()).as("the click selects the fall").isEqualTo(fall);
+        assertThat(hasSelectionColor(FIRST_LINE, hitRegions.fallBoundsInLine(fallNote)))
+            .as("the fall's own box is drawn selected").isTrue();
     }
 
     @Test
@@ -119,5 +123,11 @@ class ScoreMarkClickTest extends E2ETest {
 
         return containsColor(
             image, new Rectangle(image.getWidth(), image.getHeight()), ScoreView.getSelectionColor());
+    }
+
+    private boolean hasSelectionColor(int lineIndex, Rectangle boundsInLine) {
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
+
+        return containsColor(capture(lineComponent), boundsInLine, ScoreView.getSelectionColor());
     }
 }

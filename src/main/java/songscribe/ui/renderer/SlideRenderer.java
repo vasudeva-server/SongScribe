@@ -33,7 +33,6 @@ import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.Beaming;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.NoteGeometry;
 import songscribe.layout.SlideGeometry;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -130,8 +129,6 @@ public final class SlideRenderer {
     /**
      * A connecting glissando belongs to both its notes, so selecting either colors it. A fall has
      * no target note and never picks up the following element's selection.
-     *
-     * @param note the note the slide hangs off, which is what a click on the slide selects
      */
     Color determineSlideColor(
         NoteElement note,
@@ -150,7 +147,7 @@ public final class SlideRenderer {
             return slideColor;
         }
 
-        if (note.hasGlissando() && invariants.isElementRangeSelected(noteIndex + 1)) {
+        if (note.hasGlissando() && invariants.isElementSelected(noteIndex + 1)) {
             return invariants.getSelectionColor();
         }
 

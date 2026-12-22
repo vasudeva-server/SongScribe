@@ -33,6 +33,13 @@ public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Store {
         return text == null ? new Erase() : new Store(new Lyric.Syllable(text, end));
     }
 
+    default ElementWrite<StaffElement> toElementWrite(Script script) {
+        return switch (this) {
+            case Erase() -> new ElementWrite.RemoveLyric(script);
+            case Store(var lyric) -> new ElementWrite.PutLyric(script, lyric);
+        };
+    }
+
     /**
      * A write that removes the element's lyric.
      */

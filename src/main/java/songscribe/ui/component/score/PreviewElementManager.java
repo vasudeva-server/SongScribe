@@ -32,6 +32,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
@@ -580,9 +581,24 @@ public final class PreviewElementManager {
     /**
      * @return {@code null} when the insertion may not go ahead
      */
-    public static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(
+    public static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(
         LineComponent lc, NoteElement previewNote) {
-        var accepted = PreviewElementInserter.acceptForGraceMode(lc, previewNote);
+
+        return takingGesture(PreviewElementInserter.acceptGraceNote(lc, previewNote));
+    }
+
+    /**
+     * As {@link #acceptGraceNote}, for the host of the grace note that {@code graceInsertion} put on
+     * the line.
+     */
+    public static @Nullable AcceptedInsertion<NoteElement> acceptHost(
+        LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
+
+        return takingGesture(PreviewElementInserter.acceptHost(lc, graceInsertion, previewNote));
+    }
+
+    private static @Nullable AcceptedInsertion<NoteElement> takingGesture(
+        @Nullable AcceptedInsertion<NoteElement> accepted) {
 
         if (accepted != null) {
             EntryGesture.take();

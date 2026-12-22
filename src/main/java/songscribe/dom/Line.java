@@ -21,8 +21,6 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 
@@ -62,7 +60,7 @@ import songscribe.message.mutation.TieRemoval;
  * <em>inherits</em> is held by {@link KeyInheritance} ({@link KeyInheritance#inheritedKeyOf}), so a line cannot carry
  * a stale inherited key out of the song it was removed from.
  */
-public final class Line implements LyricRun<Line> {
+public final class Line implements LyricRun<Line>, EditableRun {
 
     private final LineSpans spans = new LineSpans(this);
 
@@ -361,27 +359,7 @@ public final class Line implements LyricRun<Line> {
      *     ({@link ElementType#bearsSyllableText()}), as {@link StaffElement#convertedFrom} builds it
      */
     public void replace(ElementChange.Replacement replacement) {
-        var newElements = replacement.newElements();
-        var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Script>>();
-
-        newElements.forEach((index, element) -> {
-            if (changesLyricChains(elements.get(index), element)) {
-                scriptsWithWordEndByIndex.put(index, scriptsWithWordEndIn(ElementRange.single(index)));
-            }
-        });
-
-        replaceStructurally(replacement);
-        scriptsWithWordEndByIndex.forEach(this::repairChainsAfterReplacement);
-        newElements.keySet().forEach(index -> settleGlissandoOutOf(index - 1));
-    }
-
-    private static boolean changesLyricChains(StaffElement replaced, StaffElement replacing) {
-        var replacedType = replaced.getType();
-        var replacingType = replacing.getType();
-
-        return !replaced.getLyrics().equals(replacing.getLyrics())
-            || replacedType.bearsSyllableText() != replacingType.bearsSyllableText()
-            || replacedType.interruptsLyricChain() != replacingType.interruptsLyricChain();
+        replaceWithRepairs(replacement.newElements(), () -> replaceStructurally(replacement));
     }
 
     /**
@@ -438,6 +416,7 @@ public final class Line implements LyricRun<Line> {
      * @throws IllegalStateException if the replacement breaks the song's terminal policy — see
      *     {@link TerminalMaintainer#checkTerminalPolicyForReplacement}
      */
+    @Override
     public void setElement(int index, StaffElement element) {
         replace(ElementChange.Replacement.single(this, index, element));
     }
@@ -558,43 +537,6 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Removes the glissando of the note at {@code index} when no pitched note follows it, after an
-     * insertion or a replacement puts the element in front of {@code index + 1}. Must be called
-     * inside a modification bracket.
-     */
-    private void settleGlissandoOutOf(int index) {
-        if (hasGlissandoWithoutSecondNote(index)) {
-            removeSlide(index);
-        }
-    }
-
-    /**
-     * Removes the glissando into {@code index}, whatever follows the first note afterwards: a
-     * deletion takes the second note away although another note can move into its place. Must be
-     * called inside a modification bracket and before the deletion, because an element must stand
-     * at {@code index} when the glissando pairs a grace note ({@link #removeSlide}).
-     */
-    private void removeGlissandoInto(int index) {
-        if (hasGlissandoInto(index)) {
-            removeSlide(index - 1);
-        }
-    }
-
-    /**
-     * Grace mode inserts its grace note with mutation tracking suspended, where a repair would be
-     * applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
-     * that makes the grace-host pairing undoable and calls this from there.
-     *
-     * <p>The inserted note is on the run at {@code insertedIndex}. Must be called inside a
-     * modification bracket. The repairs are recorded after the insertion they belong to,
-     * because undo runs in reverse order.
-     */
-    void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
-        repairChainsAfterUntrackedInsertion(insertedIndex);
-        settleGlissandoOutOf(insertedIndex - 1);
-    }
-
-    /**
      * An insertion assembled from {@link #addElement(int, StaffElement)} calls instead leaves its
      * neighbors unrepaired: a glissando that points at a barline, or a word hyphenated into an
      * empty note.
@@ -606,24 +548,26 @@ public final class Line implements LyricRun<Line> {
      *     repairs applied
      */
     public void insertRun(int index, List<? extends StaffElement> run) {
-        settleLyricChainsBeforeInsertion(index, run);
-
-        for (var i = 0; i < run.size(); i++) {
-            addElement(index + i, run.get(i));
-        }
-
-        settleGlissandoOutOf(index - 1);
+        insertWithRepairs(index, run, () -> {
+            for (var i = 0; i < run.size(); i++) {
+                addElement(index + i, run.get(i));
+            }
+        });
     }
 
     /**
      * The note is on the line at once, but no undo step records it and nothing around it is
      * repaired until the returned insertion is committed. The caller ends it in exactly one of
-     * {@link ProvisionalInsertion#commit} and {@link ProvisionalInsertion#abort}.
+     * {@link ProvisionalInsertion#commit} and {@link ProvisionalInsertion#abort}, before the song
+     * gets another.
      *
      * @param index the position {@code note} will occupy, {@code 0..}{@link #elementCount()}
      */
     public ProvisionalInsertion insertProvisionally(int index, NoteElement note) {
-        return new ProvisionalInsertion(this, index, note);
+        var insertion = new ProvisionalInsertion(this, index, note);
+        song.setProvisionalInsertion(insertion);
+
+        return insertion;
     }
 
     /**
@@ -653,16 +597,11 @@ public final class Line implements LyricRun<Line> {
      * @effects removes the elements {@code effectiveRange} covers, and the glissando into them
      *     from the note in front of the range
      */
+    @Override
     public void deleteRange(EffectiveRange effectiveRange) {
         var range = effectiveRange.range();
-        var scriptsWithWordEnd = scriptsWithWordEndIn(range);
 
-        // Recorded like every other change here — stripping it raw would leave undo restoring the
-        // deleted elements but not the glissando.
-        removeGlissandoInto(range.begin());
-
-        removeRange(range);
-        repairChainsAfterDeletion(range.begin(), scriptsWithWordEnd);
+        removeWithRepairs(range, () -> removeRange(range));
     }
 
     /**
@@ -763,9 +702,9 @@ public final class Line implements LyricRun<Line> {
      *     {@code range} is tied
      */
     void untieEndingIn(ElementRange range) {
-        var endIndex = firstNonTieSeparatorIndexFrom(range.begin());
-
-        if (endIndex != null && endIndex <= range.end()) {
+        // A tie that passes over a provisional note still belongs to the note behind it, so the
+        // abort that takes the provisional note away leaves the tie.
+        if (endsTieWalk(range) && !song.isProvisional(getElement(range.begin()))) {
             untieAnchorBefore(range.begin());
         }
     }
@@ -799,21 +738,23 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * @param from a position in {@code 0..elementCount()}
-     * @return {@code null} when every element from {@code from} on is a legal tie separator
-     *     ({@link ElementType#isLegalTieSeparator})
+     * While a {@link ProvisionalInsertion} waits, this answers as before it landed: its note
+     * misses no syllable, and a tie that passes over the note still reaches the note behind it.
      */
-    public @Nullable Integer firstNonTieSeparatorIndexFrom(int from) {
-        return StaffElementRun.firstIndexFrom(elements, from, type -> !type.isLegalTieSeparator());
+    @Override
+    public boolean isSyllableMissingAt(int index, Script script) {
+        return !song.isProvisional(getElement(index)) && LyricRun.super.isSyllableMissingAt(index, script);
     }
 
-    /**
-     * @param before a position in {@code 0..elementCount()}; the element there is not examined
-     * @return {@code null} when every element before {@code before} is a legal tie separator
-     *     ({@link ElementType#isLegalTieSeparator})
-     */
-    public @Nullable Integer lastNonTieSeparatorIndexBefore(int before) {
-        return StaffElementRun.lastIndexBefore(elements, before, type -> !type.isLegalTieSeparator());
+    @Override
+    public boolean isReachedByTie(int index) {
+        if (!(getElement(index) instanceof NoteElement note)) {
+            return false;
+        }
+
+        var provisional = song.provisionalInsertion();
+
+        return note.incomingTie() != null || (provisional != null && provisional.isPassedByTieInto(this, index));
     }
 
     /**

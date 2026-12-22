@@ -20,18 +20,17 @@
 
 package songscribe.layout;
 
-import java.util.Map;
-
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
-import songscribe.dom.Lyric;
+import songscribe.dom.LyricChain;
+import songscribe.dom.LyricEdit;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.ProjectedLine;
+import songscribe.dom.ProjectedSong;
 
 /**
  * Answers "will this lyric still fit?" for the in-place lyric editor, so a widening edit can be
- * refused <em>before</em> it is written to the model. An already-overflowing line is deliberately
- * not blocked, so the user can still shorten a syllable to recover. It runs the same horizontal
- * solve as the committed layout, so a line it accepts is one the layout can always place.
+ * refused <em>before</em> it is written to the model. It runs the same horizontal solve as the
+ * committed layout, so a line it finds room on is one the layout can always place.
  */
 public final class LyricEditFitCalculator {
 
@@ -43,25 +42,39 @@ public final class LyricEditFitCalculator {
      */
     public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement) {
         return MeasuredLine
-            .from(ProjectedLine.asItStands(line), line.nextLineRunningKey(), lyricMeasurement)
+            .from(ProjectedSong.asItStands(line.getSong()).projectedLine(line), lyricMeasurement)
             .fits();
     }
 
     /**
-     * A lyric that an edit would write on the element at {@code index}, for the script that is
-     * measured.
+     * Judges the edit on every line where it changes a lyric, or changes whether a syllable is
+     * missing. A line that overflows before the edit never refuses it, so that the user can still
+     * shorten a syllable to recover.
+     *
+     * @param position the element that the edit is made on
+     * @param edit     in the script that is measured; one that {@link LyricChain#commit} refuses
+     *                 changes nothing, so it fits
+     * @return {@link EditFitGate.Verdict#EDITED_LINE_FULL} when the line of {@code position} fits
+     *     before the edit and not after it; otherwise {@link EditFitGate.Verdict#OTHER_LINE_FULL}
+     *     when that is true of another line; otherwise {@link EditFitGate.Verdict#FITS}
      */
-    public record Candidate(int index, Lyric lyric) {}
+    public static EditFitGate.Verdict judge(
+        LyricPosition<Line> position, LyricEdit edit, LyricMeasurement lyricMeasurement) {
 
-    /**
-     * The end of a syllable candidate need only carry the correct continues-status
-     * ({@link songscribe.dom.SyllableEnd#continuesWord}).
-     */
-    public static boolean lyricEditFits(Line line, Candidate candidate, LyricMeasurement lyricMeasurement) {
-        var index = candidate.index();
-        var put = new ElementWrite.PutLyric(lyricMeasurement.script(), candidate.lyric());
+        var script = lyricMeasurement.script();
+        var filledLines = ProjectedSong.afterLyricEdit(position, script, edit)
+            .linesWithChangedLyrics(script).stream()
+            .filter(projectedLine -> !MeasuredLine.from(projectedLine, lyricMeasurement).fits())
+            .map(ProjectedLine::line)
+            .filter(line -> lineFits(line, lyricMeasurement))
+            .toList();
 
-        return InsertionSpacingCalculator.fitsInPlace(
-            line, Map.of(index, put.applied(line.getElement(index))), lyricMeasurement);
+        if (filledLines.isEmpty()) {
+            return EditFitGate.Verdict.FITS;
+        }
+
+        return filledLines.contains(position.run())
+            ? EditFitGate.Verdict.EDITED_LINE_FULL
+            : EditFitGate.Verdict.OTHER_LINE_FULL;
     }
 }

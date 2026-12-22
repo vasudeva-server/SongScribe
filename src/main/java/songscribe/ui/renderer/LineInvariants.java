@@ -37,7 +37,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LyricBoxLayout;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
@@ -157,10 +156,6 @@ public final class LineInvariants {
         return middleLineYSs;
     }
 
-    public int getLineIndex() {
-        return lineIndex;
-    }
-
     /**
      * Already carries the zoom, unlike the document-scale conversion. Used only by the
      * stripped-transform lyric path.
@@ -206,14 +201,12 @@ public final class LineInvariants {
     }
 
     /**
-     * @param flagged          whether the element itself is drawn in the lint color, when
-     *                          no fact that outranks {@link ColorPriority#LINT} holds for it
-     * @param lyricPlaceholder  the placeholder box a "?" is drawn in, or {@code null} when no
-     *                          "?" is drawn on the element
+     * @param flagged whether the element itself is drawn in the lint color, when no fact that
+     *                outranks {@link ColorPriority#LINT} holds for it
      */
-    public record ElementLint(boolean flagged, boolean annotationFlagged, @Nullable LyricBoxLayout lyricPlaceholder) {
+    public record ElementLint(boolean flagged, boolean annotationFlagged) {
 
-        static final ElementLint NONE = new ElementLint(false, false, null);
+        static final ElementLint NONE = new ElementLint(false, false);
     }
 
     /**
@@ -228,17 +221,18 @@ public final class LineInvariants {
 
         var flagged = false;
         var annotationFlagged = false;
-        LyricBoxLayout lyricPlaceholder = null;
 
         for (var mark : marks) {
             switch (mark) {
                 case LintMark.Flagged _ -> flagged = true;
                 case LintMark.FlaggedAnnotation _ -> annotationFlagged = true;
-                case LintMark.MissingLyric _ -> lyricPlaceholder = layoutResult.getLyricPlaceholder(element);
+                case LintMark.MissingLyric _ -> {
+                    // Drawn from the layout, which holds the box of the "?".
+                }
             }
         }
 
-        return new ElementLint(flagged, annotationFlagged, lyricPlaceholder);
+        return new ElementLint(flagged, annotationFlagged);
     }
 
     /**
@@ -259,7 +253,7 @@ public final class LineInvariants {
             facts.add(ColorPriority.PLAYING);
         }
 
-        if (isElementRangeSelected(elementIndex)) {
+        if (isElementSelected(elementIndex)) {
             facts.add(ColorPriority.SELECTED);
         }
 
@@ -280,7 +274,7 @@ public final class LineInvariants {
             facts.add(ColorPriority.PLAYING);
         }
 
-        if (isSelected(new HitTarget.Lyric(element, script)) || isElementRangeSelected(elementIndex)) {
+        if (isSelected(new HitTarget.Lyric(element, script)) || isElementSelected(elementIndex)) {
             facts.add(ColorPriority.SELECTED);
         }
 
@@ -311,7 +305,7 @@ public final class LineInvariants {
             facts.add(ColorPriority.PLAYING);
         }
 
-        if (isElementRangeSelected(anchorIndex)) {
+        if (isElementSelected(anchorIndex)) {
             facts.add(ColorPriority.SELECTED);
         }
 
@@ -373,7 +367,9 @@ public final class LineInvariants {
     }
 
     private boolean isSelected(HitTarget target) {
-        return selectionProvider != null && selectionProvider.isSelected(target, lineIndex);
+        return selectionProvider != null
+            && currentLine != null
+            && selectionProvider.isSelected(target, currentLine);
     }
 
     /**
@@ -417,14 +413,14 @@ public final class LineInvariants {
      * Package-private because {@code SlideRenderer} needs the same answer for the note a
      * connecting glissando lands on.
      */
-    boolean isElementRangeSelected(int elementIndex) {
+    boolean isElementSelected(int elementIndex) {
         if (selectionProvider == null
                 || currentLine == null
                 || !currentLine.hasIndex(elementIndex)) {
             return false;
         }
 
-        return selectionProvider.isElementRangeSelected(elementIndex, lineIndex);
+        return selectionProvider.isElementSelected(elementIndex, currentLine);
     }
 
     public boolean isElementHovered(int elementIndex) {

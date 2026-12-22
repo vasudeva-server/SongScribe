@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -124,7 +123,6 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
         var result = build(
             List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
-            NARROW_PLACEHOLDER_WIDTH_SS,
             new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
@@ -186,7 +184,6 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         var result = build(
             List.of(stop),
-            NARROW_PLACEHOLDER_WIDTH_SS,
             new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
@@ -223,7 +220,6 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAWordThatRunsOffTheLineThroughCarriersReachesTheExitLimit(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            NARROW_PLACEHOLDER_WIDTH_SS,
             new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
@@ -240,7 +236,6 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testTheMarkIntoTheNextLineIsTheChainThatRunsOffTheLine(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            NARROW_PLACEHOLDER_WIDTH_SS,
             new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
 
         assertThat(result.markIntoNextLine()).isEqualTo(testCase.expected());
@@ -248,11 +243,12 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("placeholderCases")
-    void testOnlyAnElementThatCanBearASyllableButHasNoLyricGetsAPlaceholder(PlaceholderCase testCase) {
+    void testOnlyAColumnWithAMissingLyricGetsAPlaceholder(PlaceholderCase testCase) {
         var result = build(testCase.columns());
 
-        var expectedBearers = testCase.bearerIndexes().stream()
-            .map(index -> testCase.columns().get(index).getElement())
+        var expectedBearers = testCase.columns().stream()
+            .filter(ElementColumn::isLyricMissing)
+            .map(ElementColumn::getElement)
             .toList();
 
         assertThat(result.placeholders().keySet()).containsExactlyInAnyOrderElementsOf(expectedBearers);
@@ -263,47 +259,42 @@ class LyricLayoutBuilderTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("placementCases")
     void testAPlaceholderSitsWhereASyllableOfItsWidthWould(PlacementCase testCase) {
-        var result = build(testCase.columns(), testCase.placeholderWidthSs());
-
-        var placeholder = result.placeholders().get(testCase.columns().get(testCase.bearerIndex()).getElement());
+        var bearer = testCase.columns().getFirst();
+        var placeholder = build(testCase.columns()).placeholders().get(bearer.getElement());
 
         assertThat(placeholder).isNotNull();
-        assertThat(placeholder.widthSs()).isEqualTo(testCase.placeholderWidthSs());
+        assertThat(placeholder.widthSs()).isEqualTo(bearer.getLyricTextWidthSs());
         assertThat(placeholder.xSs()).isCloseTo(testCase.expectedLeftXSs(), within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("openingSyllables")
-    void testAPlaceholderTakesNoSpaceAndTouchesNoConnector(OpeningSyllable testCase) {
-        var opening = StaffElementFactory.crotchet();
-        var closing = StaffElementFactory.crotchet();
+    void testAPlaceholderNeitherOpensNorClosesAConnector(OpeningSyllable testCase) {
         var openingLyric = new Lyric.Syllable(text(FIRST_SYLLABLE), testCase.end());
         var closingLyric = new Lyric.Syllable(text(LAST_SYLLABLE), SyllableEnd.WORD_END);
 
         var withPlaceholder = build(List.of(
-            column(0, opening, openingLyric),
-            bareColumn(1, StaffElementFactory.crotchet()),
-            column(2, closing, closingLyric)));
+            column(0, StaffElementFactory.crotchet(), openingLyric),
+            missingLyricColumn(1, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS),
+            column(2, StaffElementFactory.crotchet(), closingLyric)));
         var withoutPlaceholder = build(List.of(
-            column(0, opening, openingLyric),
+            column(0, StaffElementFactory.crotchet(), openingLyric),
             bareColumn(1, StaffElementFactory.crotchetRest()),
-            column(2, closing, closingLyric)));
+            column(2, StaffElementFactory.crotchet(), closingLyric)));
 
         assertThat(withPlaceholder.placeholders()).hasSize(1);
         assertThat(withoutPlaceholder.placeholders()).isEmpty();
         assertThat(withPlaceholder.connectors()).isNotEmpty();
-        assertThat(withPlaceholder.boxes()).isEqualTo(withoutPlaceholder.boxes());
         assertThat(withPlaceholder.connectors()).isEqualTo(withoutPlaceholder.connectors());
     }
 
     /**
-     * One line, and which of its columns get a placeholder.
+     * One line, whose columns with a missing lyric get a placeholder.
      *
-     * @param description   the case, which doubles as the parameterized display name
-     * @param columns       the line's columns
-     * @param bearerIndexes the indexes of the columns that get a placeholder
+     * @param description the case, which doubles as the parameterized display name
+     * @param columns     the line's columns
      */
-    private record PlaceholderCase(String description, List<ElementColumn> columns, List<Integer> bearerIndexes) {
+    private record PlaceholderCase(String description, List<ElementColumn> columns) {
 
         @Override
         public String toString() {
@@ -312,19 +303,15 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     /**
-     * One line, and where the placeholder of one of its columns goes.
+     * One line, and where the placeholder of its first column goes.
      *
-     * @param description         the case, which doubles as the parameterized display name
-     * @param columns             the line's columns
-     * @param bearerIndex         the index of the column whose placeholder is measured
-     * @param placeholderWidthSs  the width of the placeholder
-     * @param expectedLeftXSs     the left edge of the placeholder's box
+     * @param description     the case, which doubles as the parameterized display name
+     * @param columns         the line's columns
+     * @param expectedLeftXSs the left edge of the placeholder's box
      */
     private record PlacementCase(
         String description,
         List<ElementColumn> columns,
-        int bearerIndex,
-        double placeholderWidthSs,
         double expectedLeftXSs
     ) {
 
@@ -445,37 +432,37 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     static Stream<PlaceholderCase> placeholderCases() {
-        var graceColumn = bareColumn(0, pairedGraceNote());
-        var hostColumn = bareColumn(1, StaffElementFactory.crotchet());
-
         return Stream.of(
-            new PlaceholderCase("a note with no lyric", List.of(bareColumn(0, StaffElementFactory.crotchet())),
-                List.of(0)),
-            new PlaceholderCase("a note with a lyric",
-                List.of(column(0, StaffElementFactory.crotchet(), lyricOf(FIRST_SYLLABLE))), List.of()),
-            new PlaceholderCase("a rest", List.of(bareColumn(0, StaffElementFactory.crotchetRest())), List.of()),
-            new PlaceholderCase("a barline", List.of(bareColumn(0, StaffElementFactory.singleBarline())), List.of()),
-            new PlaceholderCase("a breath mark", List.of(bareColumn(0, StaffElementFactory.breathMark())), List.of()),
-            new PlaceholderCase("a key change",
-                List.of(bareColumn(0, StaffElementFactory.keyChange(Key.NO_ACCIDENTALS))), List.of()),
-            new PlaceholderCase("a grace note and its host, the placeholder going to the grace",
-                List.of(graceColumn, hostColumn), List.of(0))
+            new PlaceholderCase("a note whose lyric is missing",
+                List.of(missingLyricColumn(0, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS))),
+            new PlaceholderCase("a note with a syllable",
+                List.of(column(0, StaffElementFactory.crotchet(), lyricOf(FIRST_SYLLABLE)))),
+            new PlaceholderCase("a note with a carrier",
+                List.of(carrierColumn(0, Lyric.Carrier.Kind.HYPHEN))),
+            new PlaceholderCase("a note that has no lyric and needs none",
+                List.of(bareColumn(0, StaffElementFactory.crotchet()))),
+            new PlaceholderCase("a grace note whose lyric is missing, and its host",
+                pairedGraceAndHost(NARROW_PLACEHOLDER_WIDTH_SS)),
+            new PlaceholderCase("two notes whose lyrics are missing around one with a syllable", List.of(
+                missingLyricColumn(0, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS),
+                column(1, StaffElementFactory.crotchet(), lyricOf(FIRST_SYLLABLE)),
+                missingLyricColumn(2, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS)))
         );
     }
 
     static Stream<PlacementCase> placementCases() {
         return Stream.of(
             new PlacementCase("a note's placeholder is centered on its notehead",
-                List.of(bareColumn(0, StaffElementFactory.crotchet())), 0, NARROW_PLACEHOLDER_WIDTH_SS,
+                List.of(missingLyricColumn(0, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS)),
                 (COLUMN_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder narrower than its notehead is centered on it",
-                pairedGraceAndHost(), 0, NARROW_PLACEHOLDER_WIDTH_SS,
+                pairedGraceAndHost(NARROW_PLACEHOLDER_WIDTH_SS),
                 (COLUMN_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder wider than its notehead starts centered on it",
-                pairedGraceAndHost(), 0, MID_PLACEHOLDER_WIDTH_SS,
+                pairedGraceAndHost(MID_PLACEHOLDER_WIDTH_SS),
                 (COLUMN_WIDTH_SS - MID_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder wider than the pair is centered on the pair",
-                pairedGraceAndHost(), 0, WIDE_PLACEHOLDER_WIDTH_SS,
+                pairedGraceAndHost(WIDE_PLACEHOLDER_WIDTH_SS),
                 -(WIDE_PLACEHOLDER_WIDTH_SS - (COLUMN_PITCH_SS + COLUMN_WIDTH_SS)) / 2.0)
         );
     }
@@ -487,10 +474,13 @@ class LyricLayoutBuilderTest extends UnitTest {
         );
     }
 
-    /** A paired grace note and its host, the pair spanning {@code COLUMN_PITCH_SS + COLUMN_WIDTH_SS}. */
-    private static List<ElementColumn> pairedGraceAndHost() {
+    /**
+     * A paired grace note whose lyric is missing, and its host, the pair spanning
+     * {@code COLUMN_PITCH_SS + COLUMN_WIDTH_SS}.
+     */
+    private static List<ElementColumn> pairedGraceAndHost(double placeholderWidthSs) {
         return List.of(
-            bareColumn(0, pairedGraceNote()),
+            missingLyricColumn(0, pairedGraceNote(), placeholderWidthSs),
             bareColumn(1, StaffElementFactory.crotchet()));
     }
 
@@ -505,23 +495,16 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns) {
-        return build(columns, NARROW_PLACEHOLDER_WIDTH_SS);
-    }
-
-    private static LyricLayoutBuilder.Result build(List<ElementColumn> columns, double placeholderWidthSs) {
         return build(
-            columns, placeholderWidthSs, new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            columns,
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
     }
 
     private static LyricLayoutBuilder.Result build(
-        List<ElementColumn> columns,
-        double placeholderWidthSs,
-        LyricLayoutBuilder.LineEdges edges
-    ) {
+        List<ElementColumn> columns, LyricLayoutBuilder.LineEdges edges) {
+
         return LyricLayoutBuilder.build(
-            columns,
-            new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS, HYPHEN_CELL_WIDTH_SS),
-            edges);
+            columns, new LyricLayoutBuilder.Widths(SPACE_WIDTH_SS, HYPHEN_CELL_WIDTH_SS), edges);
     }
 
     /**
@@ -548,17 +531,24 @@ class LyricLayoutBuilderTest extends UnitTest {
             new Lyric.Syllable(text(text), end));
     }
 
+    /** A column that has no lyric and needs none. */
     private static ElementColumn bareColumn(int index, StaffElement element) {
-        return column(index, element, null);
+        return column(index, element, new ElementColumn.NoLyric());
     }
 
-    private static ElementColumn column(int index, StaffElement element, @Nullable Lyric lyric) {
-        var extents = new ElementColumn.Extents(0.0, COLUMN_WIDTH_SS, COLUMN_WIDTH_SS, 0.0, 0.0);
+    private static ElementColumn missingLyricColumn(int index, StaffElement element, double placeholderWidthSs) {
+        return column(index, element, new ElementColumn.MissingLyric(placeholderWidthSs));
+    }
+
+    private static ElementColumn column(int index, StaffElement element, Lyric lyric) {
         // A carrier — a lyric with no text — is a melisma marker, not a drawn syllable.
-        var measured = lyric == null
-            ? null
-            : new ElementColumn.MeasuredLyric(lyric, lyric instanceof Lyric.Carrier ? 0.0 : SYLLABLE_WIDTH_SS);
-        var column = new ElementColumn(element, extents, measured, null);
+        return column(index, element,
+            new ElementColumn.MeasuredLyric(lyric, lyric instanceof Lyric.Carrier ? 0.0 : SYLLABLE_WIDTH_SS));
+    }
+
+    private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
+        var extents = new ElementColumn.Extents(0.0, COLUMN_WIDTH_SS, COLUMN_WIDTH_SS, 0.0, 0.0);
+        var column = new ElementColumn(element, extents, lyricSlot, null);
 
         column.setXSs(index * COLUMN_PITCH_SS);
 

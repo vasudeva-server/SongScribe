@@ -46,8 +46,7 @@ import songscribe.dom.StartingMark;
 import songscribe.dom.TieReach;
 import songscribe.dom.TupletGrade;
 import songscribe.hit.HitTarget;
-import songscribe.layout.AccidentalFitGate;
-import songscribe.layout.InsertionSpacingCalculator;
+import songscribe.layout.EditFitGate;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.AccidentalRestamp;
@@ -196,8 +195,8 @@ public final class ScoreViewController {
         var song = score.getSong();
         var index = switch (placement) {
             case ADD_AT_END -> song.lineCount();
-            case INSERT_BEFORE -> selectionCoordinator.requireSelectedLine();
-            case INSERT_AFTER -> selectionCoordinator.requireSelectedLine() + 1;
+            case INSERT_BEFORE -> selectionCoordinator.requireSelectedLine().index();
+            case INSERT_AFTER -> selectionCoordinator.requireSelectedLine().index() + 1;
         };
 
         if (!SplitWordPrompt.confirmInsertion(song, index)) {
@@ -205,7 +204,7 @@ public final class ScoreViewController {
         }
 
         song.insertEmptyLine(index);
-        score.deselect();
+        score.clearSelection();
     }
 
     /**
@@ -290,7 +289,7 @@ public final class ScoreViewController {
 
     public void makeFirstSecondEnding() {
         operations.makeFirstSecondEnding();
-        score.deselect();
+        score.clearSelection();
     }
 
     public TupletToggleInfo tupletToggleInfo() {
@@ -567,8 +566,9 @@ public final class ScoreViewController {
             return;
         }
 
-        // Not fit-gated: the range freed the head and accidental of the note after it, so the line
-        // can never get wider.
+        // Not fit-gated, although a deletion can add an accidental or a "?" to a note that stays and
+        // so make a line too long: a deletion is never refused, and such a line is drawn in the
+        // overflow color.
         editSelection(label, () -> {
             line.deleteElements(bounds);
             startingMarkStep.run();
@@ -605,14 +605,14 @@ public final class ScoreViewController {
      */
     private void endSelectionEdit() {
         selectionCoordinator.getActionReflector().restoreSelectedActionStates();
-        score.deselect();
+        score.clearSelection();
     }
 
     /** The caller must have a range selected. The score must hold keyboard focus. */
     public void copy() {
         var range = selectionCoordinator.requireRange();
         clipboardManager.setFragment(Fragment.capture(range.line(), range.range()));
-        score.deselect();
+        score.clearSelection();
     }
 
     /** The score must hold keyboard focus. */
@@ -629,9 +629,7 @@ public final class ScoreViewController {
                 line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();
-            selectionCoordinator.clearSelection();
-            score.selectionChanged();
-            score.repaint();
+            score.clearSelection();
             return;
         }
 
@@ -662,8 +660,7 @@ public final class ScoreViewController {
         if (selectedTarget != null && targetLine != null) {
             outcome = deleteSelectedTarget(targetLine, selectedTarget);
         } else if (score.canDeleteLine()) {
-            var lineIndex = selectionCoordinator.requireSelectedLine();
-            var line = song.getLine(lineIndex);
+            var line = selectionCoordinator.requireSelectedLine();
 
             if (!SplitWordPrompt.confirmDeletion(line)) {
                 return;
@@ -676,7 +673,7 @@ public final class ScoreViewController {
             }
 
             outcome = song.edit(OpNames.removeLineName(), () -> {
-                song.deleteLine(lineIndex);
+                song.deleteLine(line.index());
                 startingMarkStep.run();
             });
         }
@@ -876,7 +873,10 @@ public final class ScoreViewController {
         });
     }
 
-    /** The line as the paste will leave it, starting in the key a dropped key change moves onto it. */
+    /**
+     * The line as the paste will leave it: starting in the key a dropped key change moves onto it, and
+     * without the key changes that the fragment's key makes restate the key in effect.
+     */
     private static ProjectedEdit projectedPaste(
         Line line, StaffElementRun.InsertionTarget target, Fragment.Reduction reduction
     ) {
@@ -888,7 +888,9 @@ public final class ScoreViewController {
         var droppedBars = reduction.droppedLeadingBars();
         var movedKey = (droppedBars == null) ? null : droppedBars.movedKey();
 
-        return (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
+        var landed = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
+
+        return landed.withoutRestatedKeyChanges();
     }
 
     /**
@@ -918,17 +920,8 @@ public final class ScoreViewController {
             return FragmentInsertOutcome.DECLINED_BY_ALERT;
         }
 
-        var lyricMeasurement = score.getLyricMeasurement();
-
-        // The check runs inside the fit gate, with the walk's accidentals stamped so the projection
-        // measures the right widths.
-        var verdict = AccidentalFitGate.judge(
-            new AccidentalFitGate.Edit(List.of(line), edit.walk(), clones), lyricMeasurement,
-            () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricMeasurement)
-                .fits());
-
         var fits = FitRefusals.accepts(
-            verdict, null,
+            EditFitGate.judge(edit, score.getLyricMeasurement()), null,
             () -> OptionDialogs.showErrorMessage(
                 null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(Strings.ERROR_LINE_FULL_PASTE)));
 
@@ -964,6 +957,5 @@ public final class ScoreViewController {
     public void selectAllElements() {
         selectionCoordinator.selectAll();
         score.selectionChanged();
-        score.repaint();
     }
 }

@@ -109,7 +109,7 @@ enum SongFixture {
     FULL_LINE("full-line", Map.of(
         Place.FIRST_NOTE, onFirstLine(0))),
 
-    /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2. */
+    /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2, joined by a glissando. */
     GRACE_PAIR("grace-pair", Map.of(
         Place.GRACE_NOTE, onFirstLine(0),
         Place.HOST_NOTE, onFirstLine(1))),

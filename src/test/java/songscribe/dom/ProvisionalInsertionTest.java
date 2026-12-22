@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,8 @@ import static songscribe.dom.SongFactory.songOfLines;
  * {@link ProvisionalInsertion#abort} at once, and {@link ProvisionalInsertion#commit} once its
  * bracket is undone. That covers the accidental states the landing decided, and the lyric chain and
  * the glissando the landing broke. And before either end, a grace note answers whether it sounds
- * the pitch of the note after it, one already there or one still to land there.
+ * the pitch of the note after it, one already there or one still to land there. Until the commit,
+ * the song misses the same syllables as before the insertion.
  */
 class ProvisionalInsertionTest extends UnitTest {
 
@@ -136,6 +138,64 @@ class ProvisionalInsertionTest extends UnitTest {
     private static PairingCase hostToInsert(String description, Supplier<NoteElement> host, boolean expected) {
         return new PairingCase(description, "R", SHARP_GRACE, 1,
             insertion -> insertion.soundsPitchOfHostToInsert(host.get()), expected);
+    }
+
+    /**
+     * A song with no lyric, and where a grace note lands in its first line.
+     *
+     * @param description the case, as the test's display name
+     * @param notations   the compact notation of each line before the grace note lands
+     */
+    private record WaitingCase(String description, List<String> notations) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<WaitingCase> waitingCases() {
+        return Stream.of(
+            new WaitingCase("between two notes", List.of("3 3")),
+            new WaitingCase("between two tied notes", List.of("3 ~ 3")),
+            new WaitingCase("after a note tied to the first note of the next line", List.of("3 ~", "3")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("waitingCases")
+    void testAWaitingNoteChangesNoMissingSyllableAndNoTie(WaitingCase testCase) {
+        var song = compactSong(Key.NO_ACCIDENTALS, testCase.notations().toArray(String[]::new));
+        var line = song.getLine(0);
+        var anchor = line.noteAt(INSERTION_INDEX - 1);
+        var wasTied = anchor.isTiedToNext();
+        var missingBefore = elementsMissingASyllable(song);
+
+        var insertion = line.insertProvisionally(INSERTION_INDEX, (NoteElement) compactElement("g4"));
+
+        assertThat(elementsMissingASyllable(song)).as("while the note waits").isEqualTo(missingBefore);
+
+        insertion.abort();
+
+        assertThat(elementsMissingASyllable(song)).as("after the abort").isEqualTo(missingBefore);
+        assertThat(anchor.isTiedToNext()).as("the tie after the abort").isEqualTo(wasTied);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("waitingCases")
+    void testACommittedNoteMissesItsSyllable(WaitingCase testCase) {
+        var song = compactSong(Key.NO_ACCIDENTALS, testCase.notations().toArray(String[]::new));
+        var insertion = song.getLine(0).insertProvisionally(INSERTION_INDEX, (NoteElement) compactElement("g4"));
+
+        song.withModification(insertion::commit);
+
+        assertThat(elementsMissingASyllable(song)).contains(insertion.note());
+    }
+
+    private static List<StaffElement> elementsMissingASyllable(Song song) {
+        return song.getLines().stream()
+            .flatMap(line -> IntStream.range(0, line.elementCount())
+                .filter(index -> line.isSyllableMissingAt(index, Script.LATIN))
+                .mapToObj(line::getElement))
+            .toList();
     }
 
     @ParameterizedTest(name = "{0}")

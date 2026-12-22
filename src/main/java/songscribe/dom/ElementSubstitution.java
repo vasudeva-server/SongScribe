@@ -19,8 +19,6 @@
 */
 package songscribe.dom;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -67,8 +65,11 @@ public final class ElementSubstitution {
     private final StaffElement replaced;
     private final StaffElement newElement;
 
-    /** The replaced element and what it takes along. */
-    private final ElementRange takenRange;
+    /** Null when the replaced element takes no grace note along. */
+    private final @Nullable StaffElement takenGraceNote;
+
+    /** Null when the replaced element takes no breath mark along. */
+    private final @Nullable StaffElement takenBreathMark;
 
     private final @Nullable Join join;
     private final ProjectedEdit projectedEdit;
@@ -84,16 +85,21 @@ public final class ElementSubstitution {
         this.line = line;
         this.newElement = newElement;
         replaced = line.getElement(index);
-        takenRange = takenRange(line, index, newElement.getType());
 
+        var takenRange = takenRange(line, index, newElement.getType());
         var begin = takenRange.begin();
-        var unjoined = ProjectedEdit.replacing(line, takenRange, List.of(newElement));
-        var projectedLine = unjoined.projectedLine();
+        takenGraceNote = begin < index ? line.getElement(begin) : null;
+        takenBreathMark = takenRange.end() > index ? line.getElement(takenRange.end()) : null;
+
+        var projectedSong = ProjectedSong.asItStands(line.getSong());
+        var projectedLine = projectedSong.projectedLine(line);
+        replaceOn(projectedLine);
+
         var neighborIndex = projectedLine.joinedRepeatIndex(begin);
 
         if (neighborIndex == null) {
             join = null;
-            projectedEdit = unjoined;
+            projectedEdit = ProjectedEdit.substituted(line, takenRange, newElement, projectedSong);
             return;
         }
 
@@ -102,7 +108,8 @@ public final class ElementSubstitution {
             : new ElementRange(begin, takenRange.end() + 1);
 
         join = Join.of(projectedLine, neighborIndex, newElement);
-        projectedEdit = ProjectedEdit.replacing(line, joinedRange, List.of(join.sign()));
+        joinOn(projectedLine, join);
+        projectedEdit = ProjectedEdit.substituted(line, joinedRange, join.sign(), projectedSong);
     }
 
     private static ElementRange takenRange(Line line, int index, ElementType newType) {
@@ -130,24 +137,9 @@ public final class ElementSubstitution {
      */
     public int make() {
         var song = line.getSong();
-        var index = line.getElementIndex(replaced);
-        var breathMark = takenRange.end() > index ? line.getElement(index + 1) : null;
 
         RecordedChange.attachmentsLostTo(newElement.getType(), line, replaced).forEach(song::report);
-
-        // Before the replacement, which would separate the pair and so end a word on the syllable
-        // of the grace note. A deletion closes the word up instead.
-        if (takenRange.begin() < index) {
-            delete(line.getElement(index - 1));
-        }
-
-        // A replacement and not a deletion, so that a span that ends on the replaced element
-        // follows to the new one.
-        line.setElement(line.getElementIndex(replaced), newElement);
-
-        if (breathMark != null) {
-            delete(breathMark);
-        }
+        replaceOn(line);
 
         if (join == null) {
             return line.getElementIndex(newElement);
@@ -160,15 +152,35 @@ public final class ElementSubstitution {
                 line, lostAnnotation, ChangeReason.General.REPEATS_JOINED));
         }
 
-        // The sign takes the place of the neighbor and not of the new element, because a key change
-        // can stand behind the neighbor, and a deletion of the neighbor would take it along.
-        line.setElement(line.getElementIndex(join.neighbor()), join.sign());
-        delete(newElement);
+        joinOn(line, join);
 
         return line.getElementIndex(join.sign());
     }
 
-    private void delete(StaffElement element) {
-        line.deleteRange(line.effectiveRange(ElementRange.single(line.getElementIndex(element))));
+    private void replaceOn(EditableRun run) {
+        // Before the replacement, which would separate the pair and so end a word on the syllable
+        // of the grace note. A deletion closes the word up instead.
+        if (takenGraceNote != null) {
+            delete(run, takenGraceNote);
+        }
+
+        // A replacement and not a deletion, so that a span that ends on the replaced element
+        // follows to the new one.
+        run.setElement(run.indexOf(replaced), newElement);
+
+        if (takenBreathMark != null) {
+            delete(run, takenBreathMark);
+        }
+    }
+
+    private void joinOn(EditableRun run, Join joinToMake) {
+        // The sign takes the place of the neighbor and not of the new element, because a key change
+        // can stand behind the neighbor, and a deletion of the neighbor would take it along.
+        run.setElement(run.indexOf(joinToMake.neighbor()), joinToMake.sign());
+        delete(run, newElement);
+    }
+
+    private static void delete(EditableRun run, StaffElement element) {
+        run.deleteRange(run.effectiveRange(ElementRange.single(run.indexOf(element))));
     }
 }

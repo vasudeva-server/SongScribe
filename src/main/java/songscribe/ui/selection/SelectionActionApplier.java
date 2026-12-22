@@ -20,17 +20,14 @@
 
 package songscribe.ui.selection;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
+import java.util.TreeMap;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.layout.AccidentalFitGate;
-import songscribe.layout.InsertionSpacingCalculator;
+import songscribe.layout.EditFitGate;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -92,7 +89,7 @@ public final class SelectionActionApplier {
         var line = selection.line();
 
         if (plan.widensColumn()) {
-            var verdict = judgeWithChainsWalked(line, plan.changes(), score);
+            var verdict = EditFitGate.judge(projectedEdit(line, plan.changes()), score.getLyricMeasurement());
 
             if (!FitRefusals.accepts(verdict, score, () -> refuse(plan, score))) {
                 return;
@@ -120,34 +117,14 @@ public final class SelectionActionApplier {
         }
     }
 
-    /**
-     * Mutates no live note: a refusal leaves every live element as it was.
-     *
-     * @param changes non-empty and in index order
-     */
-    private static AccidentalFitGate.Verdict judgeWithChainsWalked(
-        Line line, List<PendingChange> changes, ScoreView score) {
-
-        var changed = new ElementRange(changes.getFirst().index(), changes.getLast().index());
-        var begin = changed.begin();
-        var inserted = new ArrayList<StaffElement>(line.getElements(changed));
-
-        for (var change : changes) {
-            inserted.set(change.index() - begin, change.standIn());
-        }
-
-        var restamps = ProjectedEdit.replacing(line, changed, inserted).walk();
-
-        var standIns = new HashMap<Integer, StaffElement>();
+    /** @param changes non-empty and in index order */
+    private static ProjectedEdit projectedEdit(Line line, List<PendingChange> changes) {
+        var standIns = new TreeMap<Integer, StaffElement>();
 
         for (var change : changes) {
             standIns.put(change.index(), change.standIn());
         }
 
-        var lyricMeasurement = score.getLyricMeasurement();
-
-        return AccidentalFitGate.judge(
-            new AccidentalFitGate.Edit(List.of(line), restamps, List.copyOf(standIns.values())), lyricMeasurement,
-            () -> InsertionSpacingCalculator.fitsInPlace(line, standIns, lyricMeasurement));
+        return ProjectedEdit.substituting(line, standIns);
     }
 }

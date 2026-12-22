@@ -20,10 +20,13 @@
 
 package songscribe.dom;
 
+import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
@@ -44,6 +47,14 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      */
     @SuppressWarnings("unchecked")
     <E extends StaffElement> void write(E element, ElementWrite<? super E> first, ElementWrite<? super E>... rest);
+
+    /**
+     * {@code element} is on this run.
+     */
+    @SuppressWarnings("unchecked")
+    default void writeLyric(StaffElement element, Script script, LyricWrite lyricWrite) {
+        write(element, lyricWrite.toElementWrite(script));
+    }
 
     /**
      * {@code null} for the song's first line, and for a run that belongs to no line.
@@ -79,10 +90,107 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called <em>before</em> {@link Line#addElement(int, StaffElement)}, while the
-     * pre-insertion indices still hold.
+     * Makes an insertion with the repairs that it owes to the elements around it.
+     *
+     * @param insertion puts {@code inserted} on this run at {@code index}, and repairs nothing
      */
-    default void settleLyricChainsBeforeInsertion(int insertionIndex, List<? extends StaffElement> insertedRun) {
+    default void insertWithRepairs(int index, List<? extends StaffElement> inserted, Runnable insertion) {
+        settleLyricChainsBeforeInsertion(index, inserted);
+        insertion.run();
+        settleGlissandoOutOf(index - 1);
+    }
+
+    /**
+     * Makes a removal with the repairs that it owes to the elements around it.
+     *
+     * @param removal takes {@code range} off this run, and repairs no lyric and no glissando
+     */
+    default void removeWithRepairs(ElementRange range, Runnable removal) {
+        var scriptsWithWordEnd = scriptsWithWordEndIn(range);
+
+        // Recorded like every other change here — stripping it raw would leave undo restoring the
+        // deleted elements but not the glissando.
+        removeGlissandoInto(range.begin());
+
+        removal.run();
+        repairChainsAfterDeletion(range.begin(), scriptsWithWordEnd);
+    }
+
+    /**
+     * Makes a replacement with the repairs that it owes to the elements around it.
+     *
+     * @param newElements each replaced index, mapped to the element that takes the place
+     * @param replacement puts {@code newElements} on this run, and repairs nothing
+     */
+    default void replaceWithRepairs(SortedMap<Integer, ? extends StaffElement> newElements, Runnable replacement) {
+        var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Script>>();
+
+        newElements.forEach((index, element) -> {
+            if (changesLyricChains(index, element)) {
+                scriptsWithWordEndByIndex.put(index, scriptsWithWordEndIn(ElementRange.single(index)));
+            }
+        });
+
+        replacement.run();
+        scriptsWithWordEndByIndex.forEach(this::repairChainsAfterReplacement);
+        newElements.keySet().forEach(index -> settleGlissandoOutOf(index - 1));
+    }
+
+    private boolean changesLyricChains(int index, StaffElement replacing) {
+        var replacedType = getElement(index).getType();
+        var replacingType = replacing.getType();
+
+        return !holdsLyricsOf(replacing, index)
+            || replacedType.bearsSyllableText() != replacingType.bearsSyllableText()
+            || replacedType.interruptsLyricChain() != replacingType.interruptsLyricChain();
+    }
+
+    private boolean holdsLyricsOf(StaffElement element, int index) {
+        return Arrays.stream(Script.values())
+            .allMatch(script -> Objects.equals(lyricAt(index, script), element.getLyricForScript(script)));
+    }
+
+    /**
+     * Removes the glissando of the note at {@code index} when no pitched note follows it, after an
+     * insertion or a replacement puts the element in front of {@code index + 1}.
+     *
+     * @param index can be outside the run, and nothing is then done
+     */
+    private void settleGlissandoOutOf(int index) {
+        if (hasGlissandoWithoutSecondNote(index)) {
+            removeSlide(index);
+        }
+    }
+
+    /**
+     * Removes the glissando into {@code index}, whatever follows the first note afterwards: a
+     * deletion takes the second note away although another note can move into its place. Must be
+     * called before the deletion, because an element must stand at {@code index} when the glissando
+     * pairs a grace note ({@link #removeSlide}).
+     */
+    private void removeGlissandoInto(int index) {
+        if (hasGlissandoInto(index)) {
+            removeSlide(index - 1);
+        }
+    }
+
+    /**
+     * Grace mode inserts its grace note with mutation tracking suspended, where a repair would be
+     * applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
+     * that makes the grace-host pairing undoable and calls this from there.
+     *
+     * <p>The inserted note is on the run at {@code insertedIndex}. The repairs are recorded after
+     * the insertion they belong to, because undo runs in reverse order.
+     */
+    default void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
+        settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
+        settleGlissandoOutOf(insertedIndex - 1);
+    }
+
+    /**
+     * Must be called <em>before</em> the insertion, while the pre-insertion indices still hold.
+     */
+    private void settleLyricChainsBeforeInsertion(int insertionIndex, List<? extends StaffElement> insertedRun) {
         if (!interruptsLyricChains(insertedRun)) {
             return;
         }
@@ -94,23 +202,15 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         return run.stream().anyMatch(element -> element.getType().interruptsLyricChain());
     }
 
-    /**
-     * The element at {@code insertedIndex} is on the run, and it interrupts lyric chains
-     * ({@link ElementType#interruptsLyricChain()}).
-     */
-    default void repairChainsAfterUntrackedInsertion(int insertedIndex) {
-        settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
-    }
-
     default Set<Script> scriptsWithWordEndIn(ElementRange range) {
         var scripts = EnumSet.noneOf(Script.class);
 
         for (var index = range.begin(); index <= range.end(); index++) {
-            getElement(index).getLyrics().forEach((script, lyric) -> {
-                if (lyric instanceof Lyric.Syllable syllable && !syllable.end().continuesWord()) {
+            for (var script : Script.values()) {
+                if (lyricAt(index, script) instanceof Lyric.Syllable syllable && !syllable.end().continuesWord()) {
                     scripts.add(script);
                 }
-            });
+            }
         }
 
         return scripts;
@@ -140,7 +240,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * @param scriptsWithWordEnd what {@link #scriptsWithWordEndIn} answered for the replaced
      *     element before the replacement
      */
-    default void repairChainsAfterReplacement(int index, Set<Script> scriptsWithWordEnd) {
+    private void repairChainsAfterReplacement(int index, Set<Script> scriptsWithWordEnd) {
         if (getElement(index).getType().interruptsLyricChain()) {
             endChainsAround(index);
         } else {
@@ -185,10 +285,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * An element follows {@code graceIndex} on this run.
      */
     private void syncGraceHostMelisma(int graceIndex) {
-        var scripts = new LinkedHashSet<>(getElement(graceIndex).getLyrics().keySet());
-        scripts.addAll(getElement(graceIndex + 1).getLyrics().keySet());
-
-        for (var script : scripts) {
+        for (var script : Script.values()) {
             lyricChain(script).syncGraceHostMelisma(graceIndex);
         }
     }
@@ -207,8 +304,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     private void moveHostSyllablesToGrace(int graceIndex) {
-        // moveHostSyllableToGrace changes the host's lyrics, so the loop reads a copy of them.
-        for (var script : getElement(graceIndex + 1).getLyrics().keySet()) {
+        for (var script : Script.values()) {
             lyricChain(script).moveHostSyllableToGrace(graceIndex);
         }
     }

@@ -90,13 +90,13 @@ public class LineComponent extends ScoreComponent
      */
     public interface SelectionProvider {
 
-        boolean isSelected(HitTarget target, int lineIndex);
+        boolean isSelected(HitTarget target, Line line);
 
         /**
          * An index range has no {@link HitTarget}; routing the question through
          * {@link #isSelected} would scan the line once per drawn element on every repaint.
          */
-        boolean isElementRangeSelected(int elementIndex, int lineIndex);
+        boolean isElementSelected(int elementIndex, Line line);
     }
 
     private final Line line;
@@ -154,10 +154,6 @@ public class LineComponent extends ScoreComponent
         this.line = line;
         this.lineIndex = lineIndex;
         setName(ComponentNames.line(lineIndex));
-
-        // The selection itself is the coordinator's and is untouched by a rebuild — all that
-        // is registered here is which line this index now holds.
-        scoreView.getSelectionCoordinator().registerLine(lineIndex, line);
 
         // This listener must be added before the tooltip manager registers below, and the order
         // must stay: Swing calls motion listeners in the order they were added, so mouseMoved
@@ -442,11 +438,11 @@ public class LineComponent extends ScoreComponent
     }
 
     boolean refusesPreviewAt(Point viewPoint) {
-        return refusesPreview(viewPoint, pointerHitAt(viewPoint));
+        return refusesPreview(viewPoint, selectionHandler.hitTestViewPoint(viewPoint));
     }
 
-    /** @param pointerHit what is under {@code viewPoint} */
-    private boolean refusesPreview(Point viewPoint, PointerHit pointerHit) {
+    /** @param pointerHit what is under {@code viewPoint}, or {@code null} for no target */
+    private boolean refusesPreview(Point viewPoint, @Nullable HitTarget pointerHit) {
         // No preview anywhere in the clef/key signature column or over the lyrics, since a click
         // there selects rather than inserting an element.
         //
@@ -460,8 +456,7 @@ public class LineComponent extends ScoreComponent
         // double-click on it opens the lyric editor there.
         return getScoreView().getMode() == Mode.EDIT
             && (selectionHandler.isWithinHeaderX(viewPoint)
-                || pointerHit.target() instanceof HitTarget.Lyric
-                || pointerHit.missingLyric() != null);
+                || isLyricOrMissingLyric(pointerHit));
     }
 
     @Override
@@ -520,23 +515,14 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        // The same cascade the press path runs, so both agree on what is under the pointer, and
-        // every test below shares its one result, as hitTestViewPoint's own contract asks. A lyric
-        // outranks every other target. A "?" drawn where a lyric is missing stands where its
-        // syllable would, so it is tested next and handled as one.
         var clickHit = selectionHandler.hitTestViewPoint(e.getPoint());
-        var lyricHit = clickHit instanceof HitTarget.Lyric lyric ? lyric : null;
-        var missingLyric = lyricHit == null
-            ? selectionHandler.hitTestMissingLyricViewPoint(e.getPoint())
-            : null;
-        var missingLyricElement = missingLyric == null ? null : missingLyric.element();
 
-        if (lyricHit != null || missingLyricElement != null) {
+        if (isLyricOrMissingLyric(clickHit)) {
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
             // preview over the "?", and nothing below this should insert an element or
             // re-resolve the click to a note.
             if (UIUtils.isLeftDoubleClick(e) && scoreView.getActiveLyricEditor() == null) {
-                var element = lyricHit != null ? editableLyricElement(lyricHit) : missingLyricElement;
+                var element = editableLyricElement(clickHit);
 
                 if (element != null) {
                     LyricEditor.deselectAndOpenOn(scoreView, line, line.getElementIndex(element));
@@ -586,11 +572,21 @@ public class LineComponent extends ScoreComponent
         PreviewElementManager.handleClick(this);
     }
 
-    /** Null when the element holds no syllable in the script. */
-    private static @Nullable StaffElement editableLyricElement(HitTarget.Lyric lyricHit) {
-        var element = lyricHit.element();
-        var lyric = element.getLyricForScript(lyricHit.script());
-        return lyric instanceof Lyric.Syllable ? element : null;
+    private static boolean isLyricOrMissingLyric(@Nullable HitTarget target) {
+        return target instanceof HitTarget.Lyric || target instanceof HitTarget.MissingLyric;
+    }
+
+    /**
+     * @return {@code null} when a double-click on the target opens no lyric editor: it is neither a
+     *     syllable nor the "?" of a missing one
+     */
+    private static @Nullable StaffElement editableLyricElement(@Nullable HitTarget clickHit) {
+        return switch (clickHit) {
+            case HitTarget.Lyric(var element, var script) ->
+                element.getLyricForScript(script) instanceof Lyric.Syllable ? element : null;
+            case HitTarget.MissingLyric(var element) -> element;
+            case null, default -> null;
+        };
     }
 
     /**
@@ -819,22 +815,13 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * @param target       {@code null} when the point is on no target
-     * @param missingLyric {@code null} when the point is on no "?"
+     * @return {@code null} when the point is on no target
      */
-    private record PointerHit(@Nullable HitTarget target, LintMark.@Nullable MissingLyric missingLyric) {}
-
-    private PointerHit pointerHitAt(Point viewPoint) {
-        return new PointerHit(
-            selectionHandler.hitTestViewPoint(viewPoint),
-            selectionHandler.hitTestMissingLyricViewPoint(viewPoint));
-    }
-
-    private PointerHit lookUpPointer(Point viewPoint) {
+    private @Nullable HitTarget lookUpPointer(Point viewPoint) {
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
-        var pointerHit = pointerHitAt(viewPoint);
-        var hit = selectionHandler.lintMarkAt(pointerHit.target(), pointerHit.missingLyric(), report, layout);
+        var pointerHit = selectionHandler.hitTestViewPoint(viewPoint);
+        var hit = selectionHandler.lintMarkAt(pointerHit, report, layout);
         var previous = pointerMark;
         var previousHit = previous == null ? null : previous.hit();
 

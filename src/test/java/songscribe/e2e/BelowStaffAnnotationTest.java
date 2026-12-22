@@ -58,19 +58,27 @@ class BelowStaffAnnotationTest extends E2ETest {
         var note = SongFixture.BELOW_STAFF_ANNOTATION.at(Place.FIRST_NOTE);
         putBelowStaffAnnotation(note);
 
-        var annotationHeightViewPx = AppDriver.readOnEventThread(() -> {
+        var annotationBottomRelativeToLineViewPx = AppDriver.readOnEventThread(() -> {
             var annotation = requireNonNull(
                 score.song().elementAt(note).findAttachment(AttachmentKind.ANNOTATION), "the note holds no annotation");
             var layoutResult = score.lineComponentOf(ScoreDriver.FIRST_LINE).requireLayoutResult();
             var annotationLayout = requireNonNull(
                 layoutResult.decorationLayouts().getDecorationLayout(annotation), "the layout draws no annotation");
 
-            return score.layoutRectInLine(
-                score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationLayout.inkRectSs()).height;
+            var box = score.layoutRectInLine(
+                score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationLayout.inkRectSs());
+
+            return box.y + box.height;
         });
-        assertThat(lineTopViewPx(SECOND_LINE) - secondLineTopBefore)
-            .as("the second line moves down by at least the annotation's height")
-            .isGreaterThanOrEqualTo(annotationHeightViewPx);
+        var annotationBottomViewPx = lineTopViewPx(ScoreDriver.FIRST_LINE) + annotationBottomRelativeToLineViewPx;
+        var secondLineTopAfter = lineTopViewPx(SECOND_LINE);
+
+        assertThat(secondLineTopAfter)
+            .as("the second line moves down")
+            .isGreaterThan(secondLineTopBefore);
+        assertThat(annotationBottomViewPx)
+            .as("the annotation's box ends above the top of the second line")
+            .isLessThanOrEqualTo(secondLineTopAfter);
     }
 
     @Test

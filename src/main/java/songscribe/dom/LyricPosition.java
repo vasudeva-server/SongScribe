@@ -178,7 +178,11 @@ public record LyricPosition<R extends LyricRun<R>>(R run, StaffElement element) 
         BACKWARD
     }
 
-    void write(ElementWrite<StaffElement> write) {
-        run.write(element(), write);
+    @Nullable Lyric lyric(Script script) {
+        return run.lyricAt(index(), script);
+    }
+
+    void write(Script script, LyricWrite lyricWrite) {
+        run.writeLyric(element, script, lyricWrite);
     }
 }

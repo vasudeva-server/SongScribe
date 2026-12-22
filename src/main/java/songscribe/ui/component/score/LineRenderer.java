@@ -146,9 +146,8 @@ class LineRenderer {
 
     private void drawStaffLines(Graphics2D g2, LineInvariants invariants) {
         var selectionProvider = invariants.getSelectionProvider();
-        var lineIndex = invariants.getLineIndex();
         var staffSelected = selectionProvider != null
-            && selectionProvider.isSelected(new HitTarget.StaffLine(), lineIndex);
+            && selectionProvider.isSelected(new HitTarget.StaffLine(), invariants.requireCurrentLine());
         var layoutResult = invariants.getLayoutResult();
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {

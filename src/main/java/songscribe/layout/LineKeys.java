@@ -40,10 +40,8 @@ public record LineKeys(Key headerKey, Key keyAtEndOfLine, @Nullable Key nextRunn
         return new LineKeys(line.getRunningKey(), line.keyAtEndOfLine(), line.nextLineRunningKey());
     }
 
-    /**
-     * @param nextRunningKey as the component
-     */
-    public static LineKeys from(ProjectedLine projectedLine, @Nullable Key nextRunningKey) {
-        return new LineKeys(projectedLine.startKey(), projectedLine.keyAtEndOfLine(), nextRunningKey);
+    public static LineKeys from(ProjectedLine projectedLine) {
+        return new LineKeys(
+            projectedLine.startKey(), projectedLine.keyAtEndOfLine(), projectedLine.nextLineStartKey());
     }
 }

@@ -21,8 +21,8 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -36,6 +36,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.hit.HitTarget;
+import songscribe.ui.component.score.LineComponent;
 
 import static java.util.Objects.requireNonNull;
 
@@ -45,9 +46,6 @@ import static java.util.Objects.requireNonNull;
  * song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
-
-    /** The grid spacing of the search for a region to click: one narrower than this can be missed. */
-    private static final double PROBE_STEP_SS = 0.25;
 
     private final AppDriver app;
     private final ScoreDriver score;
@@ -70,6 +68,19 @@ final class HitRegionDriver {
             (HitTarget.Slide) HitTarget.ofSlide((NoteElement) score.song().elementAt(noteLocation)));
     }
 
+    /** The box in which the layout draws the fall of a note, in the pixels of its line component. */
+    Rectangle fallBoundsInLine(ElementLocation noteLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = score.lineComponentOf(noteLocation.lineIndex());
+            var note = score.song().elementAt(noteLocation);
+            var slideLayout = requireNonNull(
+                lineComponent.requireLayoutResult().getSlideLayout(note), "the note owns no drawn slide");
+
+            return score.layoutRectInLine(
+                lineComponent, requireNonNull(slideLayout.fallBounds(), "the note's slide is not a fall"));
+        });
+    }
+
     HitTarget.Lyric lyricTarget(ElementLocation noteLocation, Script script) {
         return AppDriver.readOnEventThread(() -> new HitTarget.Lyric(score.song().elementAt(noteLocation), script));
     }
@@ -90,18 +101,19 @@ final class HitRegionDriver {
         return target;
     }
 
-    /** A point the target answers to a click, found by asking the registry as a click does. */
+    /** A point on the screen at which a click reaches the target, found by asking the registry as a click does. */
     Point screenPointOf(int lineIndex, HitTarget target) {
         return AppDriver.readOnEventThread(() -> {
-            var hits = hitPointsSsOnEventThread(lineIndex, target);
-            var centerXSs = hits.stream().mapToDouble(hit -> hit.x).average().orElseThrow();
-            var centerYSs = hits.stream().mapToDouble(hit -> hit.y).average().orElseThrow();
-            var clickPoint = hits.stream()
-                .min(Comparator.comparingDouble(hit -> hit.distanceSq(centerXSs, centerYSs)))
+            var lineComponent = score.lineComponentOf(lineIndex);
+            var hits = hitPixelsOnEventThread(lineComponent, target);
+            var centerX = hits.stream().mapToDouble(hit -> hit.x).average().orElseThrow();
+            var centerY = hits.stream().mapToDouble(hit -> hit.y).average().orElseThrow();
+            var clickPixel = hits.stream()
+                .min(Comparator.comparingDouble(hit -> hit.distanceSq(centerX, centerY)))
                 .orElseThrow();
+            var locationOnScreen = lineComponent.getLocationOnScreen();
 
-            return score.layoutCenterOnScreen(
-                score.lineComponentOf(lineIndex), new Rectangle2D.Double(clickPoint.x, clickPoint.y, 0, 0));
+            return new Point(locationOnScreen.x + clickPixel.x, locationOnScreen.y + clickPixel.y);
         });
     }
 
@@ -111,27 +123,25 @@ final class HitRegionDriver {
     }
 
     /**
-     * The points of a grid over the line component at which the registry answers {@code target}.
-     * A part of the target's region that a region of higher priority covers is not a hit, which is
-     * also true of a click.
+     * The pixels of the line component at which the registry answers {@code target}. Each pixel is converted to
+     * the layout space as {@code LineSelectionHandler} converts the point of a mouse event. A part of the target's
+     * region that a region of higher priority covers is not a hit, which is also true of a click.
      *
      * <p>It reads a live line component, so call it on the event thread.
      */
-    private List<Point2D.Double> hitPointsSsOnEventThread(int lineIndex, HitTarget target) {
-        var lineComponent = score.lineComponentOf(lineIndex);
+    private List<Point> hitPixelsOnEventThread(LineComponent lineComponent, HitTarget target) {
         var registry = lineComponent.requireLayoutResult().getHitRegistry();
         var pixelsPerSs = lineComponent.getViewPixelsPerStaffSpace();
-        var widthSs = lineComponent.getWidth() / pixelsPerSs;
-        var topSs = -lineComponent.getMiddleLineYSs();
-        var bottomSs = lineComponent.getHeight() / pixelsPerSs + topSs;
-        var hits = new ArrayList<Point2D.Double>();
+        var hits = new ArrayList<Point>();
 
-        for (var ySs = topSs; ySs <= bottomSs; ySs += PROBE_STEP_SS) {
-            for (var xSs = 0.0; xSs <= widthSs; xSs += PROBE_STEP_SS) {
-                var pointSs = new Point2D.Double(xSs, ySs);
+        for (var y = 0; y < lineComponent.getHeight(); y++) {
+            var ySs = y / pixelsPerSs - lineComponent.getMiddleLineYSs();
 
-                if (target.equals(registry.hitTest(pointSs))) {
-                    hits.add(pointSs);
+            for (var x = 0; x < lineComponent.getWidth(); x++) {
+                var xSs = x / pixelsPerSs;
+
+                if (target.equals(registry.hitTest(new Point2D.Double(xSs, ySs)))) {
+                    hits.add(new Point(x, y));
                 }
             }
         }

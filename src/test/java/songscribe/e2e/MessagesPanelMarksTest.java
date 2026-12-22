@@ -22,18 +22,15 @@ package songscribe.e2e;
 
 import java.awt.Color;
 import java.awt.Rectangle;
-import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
-import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
-import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
@@ -59,19 +56,6 @@ class MessagesPanelMarksTest extends E2ETest {
     @AfterEach
     void forgetTheOpenedFile() {
         app.forgetCurrentFile();
-    }
-
-    @Test
-    void testAMissingLyricMarkTakesNoHorizontalSpace() {
-        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
-        var middleNote = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
-        panel.missingLyricScreenPoint(middleNote);
-        var withTheMark = elementXs();
-
-        giveLyric(middleNote);
-        assertThat(panel.findings()).as("the lyric removes the mark").isEmpty();
-
-        assertThat(elementXs()).as("the notes do not move when the mark goes").isEqualTo(withTheMark);
     }
 
     @Test
@@ -184,24 +168,6 @@ class MessagesPanelMarksTest extends E2ETest {
         assertThat(panel.findings().stream().map(finding -> (Object) finding.mark().getClass()))
             .as("one finding of each kind of mark")
             .containsExactlyInAnyOrder((Object[]) LintMark.class.getPermittedSubclasses());
-    }
-
-    private void giveLyric(ElementLocation noteLocation) {
-        lyrics.openLyricEditorOn(noteLocation);
-        lyrics.type(LyricEditorDriver.SYLLABLE);
-        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
-    }
-
-    private List<Double> elementXs() {
-        return AppDriver.readOnEventThread(() -> {
-            var lineComponent = score.lineComponentOf(LINE);
-            var layoutResult = lineComponent.requireLayoutResult();
-            var line = lineComponent.getLine();
-
-            return IntStream.range(0, line.effectiveElementCount())
-                .mapToObj(index -> layoutResult.getElementXSs(line.getElement(index)))
-                .toList();
-        });
     }
 
     /**

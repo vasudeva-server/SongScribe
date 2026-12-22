@@ -18,12 +18,21 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.hit;
-
-import java.awt.Shape;
+package songscribe.dom;
 
 /**
- * One clickable area on a staff line: a shape, in the layout space of {@link HitRegistry}, and
- * what clicking it addresses.
+ * A run whose elements an edit replaces and deletes, with the repairs that the edit owes to the
+ * elements around them. An edit written against this type makes the same steps on a line and on the
+ * projection that predicts what they leave.
  */
-record HitRegion(Shape shapeSs, HitTarget target) { }
+interface EditableRun extends StaffElementRun {
+
+    /**
+     * @param element on this run
+     */
+    int indexOf(StaffElement element);
+
+    void setElement(int index, StaffElement element);
+
+    void deleteRange(EffectiveRange effectiveRange);
+}

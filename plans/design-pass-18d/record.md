@@ -54,11 +54,7 @@ delete every note that no later step acts on. A finding for a later step goes in
 ## Findings raised
 
 - **→ Pass 18m.** `LayoutResult.java:113` uses `HitRegistry.EMPTY` as a placeholder until
-  `withHitRegistry` attaches the registry. `getHitRegistry` (`:213`) promises `EMPTY` for a line with
-  nothing clickable, which cannot occur, because `HitRegionBuilder.addStaffLine` always adds a region.
-  Without the placeholder, `HitRegistry.EMPTY` has no reader: delete it.
-- **→ Pass 18p.** `HitRegionBuilder.build` (`HitRegionBuilder.java:66`) makes the same promise.
-- **→ Pass 20.** `SelectionCoordinator.isSelected` (`SelectionCoordinator.java:297`) has an arm for
-  `Tie` that throws `AssertionError`.
+  `withHitRegistry` attaches the registry. Without the placeholder, `HitRegistry.EMPTY` has no reader:
+  delete it.
 
 ## Domain promises decided

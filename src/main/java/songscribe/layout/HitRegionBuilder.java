@@ -44,8 +44,8 @@ import songscribe.hit.HitTarget;
  * <p><b>Registration happens at layout, never at render</b>, so a hit test before the first paint
  * still answers.
  *
- * <p>Coordinates are layout space: X in line-local staff spaces, Y in staff spaces relative to the
- * staff midline, positive downward. The lyric boxes are converted into it once, here.
+ * <p>Coordinates are in the layout space of {@link songscribe.hit.HitRegistry}. The lyric boxes are
+ * converted into it once, here.
  */
 public final class HitRegionBuilder {
 
@@ -63,7 +63,6 @@ public final class HitRegionBuilder {
     /**
      * @param layoutResult that line's finished layout — every map this reads must already
      *                     be populated
-     * @return {@link HitRegistry#EMPTY} if the line has nothing clickable
      */
     public static HitRegistry build(Line line, LayoutResult layoutResult) {
         var builder = HitRegistry.builder();
@@ -102,6 +101,12 @@ public final class HitRegionBuilder {
             for (var box : layoutResult.getLyricBoxes(element)) {
                 var rectSs = layoutResult.lyricBoxRectSs(box);
                 addRegion(builder, rectSs, new HitTarget.Lyric(element, layoutResult.script()));
+            }
+
+            var placeholder = layoutResult.getLyricPlaceholder(element);
+
+            if (placeholder != null) {
+                addRegion(builder, layoutResult.lyricBoxRectSs(placeholder), new HitTarget.MissingLyric(element));
             }
         }
     }

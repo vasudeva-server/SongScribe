@@ -129,7 +129,7 @@ public final class ScoreInputHandler extends KeyAdapter
                 var window = callback.getWindow();
 
                 if (window == null || !UIUtils.isEditingTextIn(window)) {
-                    callback.deselect();
+                    callback.clearSelection();
                 }
             }
         }
@@ -339,7 +339,7 @@ public final class ScoreInputHandler extends KeyAdapter
             }
 
             // Up/Down repaint via the SongDidChangeNotification the pitch shift commits;
-            // Left/Right repaint inside selectSingle.
+            // Left/Right repaint through the selection coordinator.
         }
 
         private void moveSelection(SelectionCoordinator coordinator, ElementSelection selection, int direction) {
@@ -347,12 +347,11 @@ public final class ScoreInputHandler extends KeyAdapter
             var bounds = selection.range();
             var begin = bounds.begin();
             var end = bounds.end();
-            var lineIndex = line.index();
 
             if (end > begin) {
                 // Collapse the range toward the arrow, landing one step in from the trailing edge.
                 var trailingEdge = (direction == MOVE_LEFT) ? end : begin;
-                selectSingle(coordinator, lineIndex, trailingEdge + direction);
+                selectSingle(coordinator, line, trailingEdge + direction);
                 return;
             }
 
@@ -365,15 +364,15 @@ public final class ScoreInputHandler extends KeyAdapter
             var boundary = (direction == MOVE_LEFT) ? 0 : Math.max(current, line.effectiveElementCount() - 1);
 
             if (current != boundary) {
-                selectSingle(coordinator, lineIndex, current + direction);
+                selectSingle(coordinator, line, current + direction);
                 return;
             }
 
-            crossToAdjacentLine(coordinator, line, lineIndex, direction);
+            crossToAdjacentLine(coordinator, line, direction);
         }
 
-        private void crossToAdjacentLine(SelectionCoordinator coordinator, Line line, int lineIndex, int direction) {
-            var adjacentIndex = lineIndex + direction;
+        private void crossToAdjacentLine(SelectionCoordinator coordinator, Line line, int direction) {
+            var adjacentIndex = line.index() + direction;
             var song = line.getSong();
 
             if (adjacentIndex < 0 || adjacentIndex >= song.lineCount()) {
@@ -389,16 +388,12 @@ public final class ScoreInputHandler extends KeyAdapter
 
             // Land on the element nearest the boundary just crossed: the last going left, first going right.
             var landingIndex = (direction == MOVE_LEFT) ? elementCount - 1 : 0;
-            selectSingle(coordinator, adjacentIndex, landingIndex);
+            selectSingle(coordinator, adjacentLine, landingIndex);
         }
 
-        private void selectSingle(SelectionCoordinator coordinator, int lineIndex, int elementIndex) {
-            if (!coordinator.selectSingleElement(lineIndex, elementIndex)) {
-                return;
-            }
-
+        private void selectSingle(SelectionCoordinator coordinator, Line line, int elementIndex) {
+            coordinator.selectSingleElement(line, elementIndex);
             callback.selectionChanged();
-            callback.repaint();
         }
     }
 }

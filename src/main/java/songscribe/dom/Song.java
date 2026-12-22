@@ -99,6 +99,8 @@ public final class Song {
 
     private int revision = 0;
 
+    private @Nullable ProvisionalInsertion provisionalInsertion = null;
+
     private @Nullable EditRecorder recorder = null;
 
     public Song(LineWidth lineWidth) {
@@ -224,6 +226,21 @@ public final class Song {
 
     void advanceRevision() {
         revision++;
+    }
+
+    /**
+     * @return {@code null} when no note waits on a line for its undo step
+     */
+    @Nullable ProvisionalInsertion provisionalInsertion() {
+        return provisionalInsertion;
+    }
+
+    void setProvisionalInsertion(@Nullable ProvisionalInsertion provisionalInsertion) {
+        this.provisionalInsertion = provisionalInsertion;
+    }
+
+    boolean isProvisional(StaffElement element) {
+        return provisionalInsertion != null && provisionalInsertion.note() == element;
     }
 
     public KeyInheritance keyInheritance() {

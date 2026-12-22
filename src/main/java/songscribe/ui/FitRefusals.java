@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
-import songscribe.layout.AccidentalFitGate;
+import songscribe.layout.EditFitGate;
 
 /**
  * Tells the user that an edit was refused because a line has no room for it.
@@ -54,7 +54,7 @@ public final class FitRefusals {
 
     /** @param parent {@code null} for the default */
     public static boolean accepts(
-        AccidentalFitGate.Verdict verdict, @Nullable Component parent, Runnable tellEditedLineFull) {
+        EditFitGate.Verdict verdict, @Nullable Component parent, Runnable tellEditedLineFull) {
 
         switch (verdict) {
             case FITS -> {

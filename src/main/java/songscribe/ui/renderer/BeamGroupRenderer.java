@@ -103,7 +103,6 @@ public final class BeamGroupRenderer {
 
         var selectionProvider = invariants.getSelectionProvider();
         var line = invariants.requireCurrentLine();
-        var lineIndex = invariants.getLineIndex();
         var anySelected = false;
         var anyHovered = false;
         var remainingBeamableNotes = 0;
@@ -111,7 +110,7 @@ public final class BeamGroupRenderer {
         for (var i = beam.requireAnchorElementIndex(); i <= beam.requireEndElementIndex(); i++) {
             var element = line.getElement(i);
             var isSelected = selectionProvider != null
-                && selectionProvider.isSelected(new HitTarget.Element(element), lineIndex);
+                && selectionProvider.isSelected(new HitTarget.Element(element), line);
 
             if (isSelected) {
                 anySelected = true;

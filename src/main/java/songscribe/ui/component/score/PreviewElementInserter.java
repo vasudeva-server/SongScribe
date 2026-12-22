@@ -32,12 +32,12 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
-import songscribe.layout.AccidentalFitGate;
-import songscribe.layout.MeasuredLine;
+import songscribe.layout.EditFitGate;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.component.StartingMarkPrompt;
 import songscribe.ui.edit.EditModeManager;
@@ -89,7 +89,7 @@ final class PreviewElementInserter {
 
     /**
      * A grace-note preview is refused: a grace note enters a line only through grace mode, via
-     * {@link #acceptForGraceMode}.
+     * {@link #acceptGraceNote}.
      */
     static void handleClick(LineComponent lc) {
         var click = resolveClick(lc);
@@ -168,7 +168,8 @@ final class PreviewElementInserter {
             return;
         }
 
-        var projectedLine = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement)).projectedLine();
+        var inserting = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement));
+        var projectedLine = inserting.projectedLine();
         var joinedRepeatIndex = projectedLine.joinedRepeatIndex(insertionIndex);
 
         if (joinedRepeatIndex != null) {
@@ -177,7 +178,7 @@ final class PreviewElementInserter {
             return;
         }
 
-        var accepted = accept(lc, line, insertionIndex, previewElement);
+        var accepted = accept(lc, inserting, previewElement);
 
         if (accepted != null) {
             editClearingSelection(lc, opLabel, accepted::land);
@@ -203,29 +204,51 @@ final class PreviewElementInserter {
      *     {@code lc}, the slot is refused, or {@link #accept} refused it for want of room
      * @param previewNote the note that is the current preview element
      */
-    static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc, NoteElement previewNote) {
+    static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(LineComponent lc, NoteElement previewNote) {
+        var click = insertionClick(lc);
+
+        return click == null
+            ? null
+            : accept(
+                lc, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)), previewNote);
+    }
+
+    /**
+     * As {@link #acceptGraceNote}, for the host of the grace note that {@code graceInsertion} put on
+     * the line.
+     */
+    static @Nullable AcceptedInsertion<NoteElement> acceptHost(
+        LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
+
+        return insertionClick(lc) == null
+            ? null
+            : accept(lc, graceInsertion.projectedPairing(previewNote), previewNote);
+    }
+
+    /**
+     * {@code null} when the preview element owns no click there, or when nothing may be inserted
+     * there.
+     */
+    private static @Nullable PreviewClick insertionClick(LineComponent lc) {
         var click = resolveClick(lc);
 
-        if (click == null || !click.line().canInsertElementAt(click.insertionIndex())) {
-            return null;
-        }
-
-        return accept(lc, click.line(), click.insertionIndex(), previewNote);
+        return click != null && click.line().canInsertElementAt(click.insertionIndex()) ? click : null;
     }
 
     /**
      * Mutates nothing on the line.
      *
-     * @return {@code null} when the edited line or another line the walk widens has no room
+     * @param edit inserts {@code element} alone, and is not made yet
+     * @return {@code null} when the edited line or another line that the edit changes has no room
      */
     private static <E extends StaffElement> @Nullable AcceptedInsertion<E> accept(
-        LineComponent lc, Line line, int index, E element) {
+        LineComponent lc, ProjectedEdit edit, E element) {
 
-        if (!fits(lc, ProjectedEdit.inserting(line, index, List.of(element)), element)) {
+        if (!fits(lc, edit, element)) {
             return null;
         }
 
-        return new AcceptedInsertion<>(line, index, element);
+        return new AcceptedInsertion<>(edit.line(), edit.index(), element);
     }
 
     /**
@@ -282,7 +305,7 @@ final class PreviewElementInserter {
     }
 
     /**
-     * Shows the line-full error when the edited line, or another line that the walk widens, has no
+     * Shows the line-full error when the edited line, or another line that the edit changes, has no
      * room. Mutates no live note; on true, {@code element} is left stamped as the walk decided, and
      * the song's own walk stamps the live notes once the bracket closes.
      *
@@ -290,16 +313,9 @@ final class PreviewElementInserter {
      * @param element the element that the click places, which the error names
      */
     private static boolean fits(LineComponent lc, ProjectedEdit edit, StaffElement element) {
-        var lyricMeasurement = lc.getLyricMeasurement();
-
-        // The line is measured inside the fit gate, with the walk's accidentals stamped, so that
-        // the projection measures the right widths.
-        var verdict = AccidentalFitGate.judge(
-            new AccidentalFitGate.Edit(List.of(edit.line()), edit.walk(), edit.inserted()), lyricMeasurement,
-            () -> MeasuredLine.from(edit, lyricMeasurement).fits());
-
         return FitRefusals.accepts(
-            verdict, null, () -> FitRefusals.tellElementDoesNotFit(null, element.getType().kind()));
+            EditFitGate.judge(edit, lc.getLyricMeasurement()), null,
+            () -> FitRefusals.tellElementDoesNotFit(null, element.getType().kind()));
     }
 
     private static boolean isDirectClickOnTerminal(Line line, int xIndex) {

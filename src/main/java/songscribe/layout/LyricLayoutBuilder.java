@@ -53,8 +53,9 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  *   <li>note-with-Lyric(extend = CONTINUE) → continues current EXTENDER silently (cross-line
  *       carrier); emits no lyric box</li>
  *   <li>note-with-no-Lyric + active EXTENDER → continues current EXTENDER</li>
- *   <li>note-with-no-Lyric → a placeholder box ({@link Result#placeholders()}), placed as a
- *       syllable would be, that takes no space and neither opens nor closes a span</li>
+ *   <li>note-with-a-missing-Lyric ({@link ElementColumn#isLyricMissing}) → a "?"
+ *       ({@link Result#placeholders()}), placed where a syllable of its width would stand, that
+ *       neither opens nor closes a span</li>
  *   <li>rest + active EXTENDER → continues EXTENDER through the rest, which bears a chain but
  *       never a syllable ({@link songscribe.dom.ElementType#bearsSyllableText()}), exactly as a
  *       barline, a breath mark or a key change does</li>
@@ -98,9 +99,9 @@ public final class LyricLayoutBuilder {
 
     /**
      * @param boxes                   the syllable boxes, by the element that carries each
-     * @param placeholders            for every note that can bear a syllable but has none in
-     *                                the script laid out, a box of {@link #PLACEHOLDER_TEXT}; it
-     *                                takes no space and touches no connector
+     * @param placeholders            for every column whose lyric is missing, a box of
+     *                                {@link #PLACEHOLDER_TEXT} where a syllable of its width would
+     *                                stand; it neither opens nor closes a connector
      * @param connectors              the hyphens and extenders
      * @param markIntoNextLine        the next line's {@link LineEdges#enteringMark}:
      *                                {@link EnteringMark#EXTENDER} when a melisma runs off the
@@ -119,11 +120,13 @@ public final class LyricLayoutBuilder {
     ) {}
 
     /**
-     * @param placeholderWidthSs the width of {@link #PLACEHOLDER_TEXT} in the placeholder font
-     * @param spaceWidthSs       the width of a word space in the lyrics font
-     * @param hyphenCellWidthSs  the room one hyphen takes between two syllables
+     * The widths that no column holds: a syllable and the "?" of a missing one bring their own
+     * ({@link ElementColumn#getLyricTextWidthSs}).
+     *
+     * @param spaceWidthSs      the width of a word space in the lyrics font
+     * @param hyphenCellWidthSs the room one hyphen takes between two syllables
      */
-    public record Widths(double placeholderWidthSs, double spaceWidthSs, double hyphenCellWidthSs) {}
+    public record Widths(double spaceWidthSs, double hyphenCellWidthSs) {}
 
     /**
      * The connector that enters a line through its left edge.
@@ -176,7 +179,6 @@ public final class LyricLayoutBuilder {
 
         var boxesByElement = new HashMap<StaffElement, List<LyricBoxLayout>>(columns.size());
         var placeholders = new HashMap<StaffElement, LyricBoxLayout>(columns.size());
-        var placeholderWidthSs = widths.placeholderWidthSs();
         var connectors = new ArrayList<LyricConnectorLayout>(columns.size());
         var state = new ExtenderState(edges);
 
@@ -224,18 +226,18 @@ public final class LyricLayoutBuilder {
             }
 
             if (lyric == null) {
-                if (columnCanBearSyllable(columns, columnIndex)) {
+                if (column.isLyricMissing()) {
                     var placeholderXSs = computeLyricBoxLeftXSs(new BoxPlacement(
                         column,
                         new GraceSyllable(
-                            placeholderWidthSs,
-                            // The placeholder text is one grapheme, so its first grapheme is all of it.
-                            placeholderWidthSs,
+                            column.getLyricTextWidthSs(),
+                            column.getLyricTextFirstGraphemeWidthSs(),
                             graceUnionWidthSs(columns, columnIndex),
                             // A note with no lyric starts no melisma, so its pair carries none.
                             PairMelisma.NONE)));
                     placeholders.put(
-                        element, new LyricBoxLayout(placeholderXSs, placeholderWidthSs, PLACEHOLDER_TEXT));
+                        element,
+                        new LyricBoxLayout(placeholderXSs, column.getLyricTextWidthSs(), PLACEHOLDER_TEXT));
                 }
 
                 continue;
@@ -252,7 +254,7 @@ public final class LyricLayoutBuilder {
             var text = syllable.text().value();
             // ElementColumnBuilder measured this syllable's width when it resolved the lyric above;
             // reuse the cached value to avoid a redundant TextLayout allocation per layout pass.
-            var widthSs = column.getSyllableWidthSs();
+            var widthSs = column.getLyricTextWidthSs();
             var hostColumn = graceHostColumn(columns, columnIndex);
             var hostLyric = hostColumn != null ? hostColumn.getLyric() : null;
             var graceUnionWidthSs = graceUnionWidthSs(columns, columnIndex);
@@ -260,7 +262,7 @@ public final class LyricLayoutBuilder {
                 column,
                 new GraceSyllable(
                     widthSs,
-                    column.getSyllableFirstGraphemeWidthSs(),
+                    column.getLyricTextFirstGraphemeWidthSs(),
                     graceUnionWidthSs,
                     new GracePairLyrics(lyric, hostLyric).pairMelisma())));
             var box = new LyricBoxLayout(boxXSs, widthSs, text);

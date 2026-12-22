@@ -6,6 +6,7 @@ Read `HorizontalSpacingCalculator` first.
 
 - `HorizontalSpacingCalculator`
 - `InsertionSpacingCalculator`
+- `EditFitGate`
 - `ElementColumn`
 - `ElementColumnBuilder`
 - `ColumnsByElement`

@@ -73,7 +73,7 @@ import static songscribe.dom.TempoSongs.songOfElements;
  *
  * <p>A target that names a span is live only while the line holds the span, though removing the
  * span leaves its endpoint notes in place. A target that names a tie is live on the line of each
- * of the tie's two notes, and only while the anchor is tied.
+ * of the tie's two notes, and only while the anchor's tie ends on the same note.
  */
 class HitTargetLivenessTest extends UnitTest {
 
@@ -192,6 +192,7 @@ class HitTargetLivenessTest extends UnitTest {
     private static final class SlideSubject extends Subject {
 
         private final Slide slide;
+        private int putCount = 0;
 
         SlideSubject(Slide slide) {
             this.slide = slide;
@@ -205,7 +206,14 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         ElementWrite<? super NoteElement> putting() {
-            return new ElementWrite.SetSlide(slide);
+            var written = putCount == 0 ? slide : otherSlide();
+            putCount++;
+            return new ElementWrite.SetSlide(written);
+        }
+
+        private Slide otherSlide() {
+            var slides = Slide.values();
+            return slides[(slide.ordinal() + 1) % slides.length];
         }
 
         @Override
@@ -284,7 +292,7 @@ class HitTargetLivenessTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("livenessCases")
-    void testATargetIsNotLiveAfterItsPlaceIsRemoved(LivenessCase testCase) {
+    void testATargetIsNotLiveOnceItsDecorationIsRemoved(LivenessCase testCase) {
         var subject = testCase.subject().get();
         var target = subject.target();
 
@@ -399,6 +407,23 @@ class HitTargetLivenessTest extends UnitTest {
         var target = new HitTarget.Tie(tie);
         song.withModification(() -> line.removeTie(anchor));
 
+        assertThat(target.isLiveOn(line)).isFalse();
+    }
+
+    @Test
+    void testATieTargetIsNotLiveOnceItsNoteIsTiedToAnotherNote() {
+        var song = songOfElements(DOTTED_BEAT_TEMPO, List.of(List.of(crotchet(), crotchet())));
+        var line = song.getLine(FIRST_LINE);
+        var anchor = (NoteElement) line.getElement(0);
+        song.withModification(() -> line.addTie(anchor));
+        var tie = anchor.tie();
+
+        assertThat(tie).isNotNull();
+
+        var target = new HitTarget.Tie(tie);
+        song.withModification(() -> line.insertRun(1, List.of(crotchet())));
+
+        assertThat(anchor.tie()).as("the anchor is still tied").isNotNull();
         assertThat(target.isLiveOn(line)).isFalse();
     }
 }

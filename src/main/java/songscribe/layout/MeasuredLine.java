@@ -22,9 +22,6 @@ package songscribe.layout;
 
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedLine;
@@ -40,21 +37,15 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
         columns = List.copyOf(columns);
     }
 
-    /**
-     * @param nextLineStartKey the key the next line starts in once the edit lands; null when the
-     *                         line is its song's last line
-     */
-    public static MeasuredLine from(
-        ProjectedLine projectedLine, @Nullable Key nextLineStartKey, LyricMeasurement lyricMeasurement) {
-
+    public static MeasuredLine from(ProjectedLine projectedLine, LyricMeasurement lyricMeasurement) {
         return new MeasuredLine(
             projectedLine.line(),
             new ElementColumnBuilder(lyricMeasurement).buildColumns(projectedLine),
-            LineKeys.from(projectedLine, nextLineStartKey));
+            LineKeys.from(projectedLine));
     }
 
     public static MeasuredLine from(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return from(edit.projectedLine(), edit.nextLineStartKey(), lyricMeasurement);
+        return from(edit.projectedLine(), lyricMeasurement);
     }
 
     /**

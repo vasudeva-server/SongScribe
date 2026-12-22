@@ -21,8 +21,10 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -33,20 +35,30 @@ import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * {@link ProjectedEdit}'s promise, stated on its class Javadoc: an edit's preview and its result
  * cannot disagree about a note. A projected walk, taken before anything commits, is compared
  * against the same edit committed for real, over every note: one the projection restamped holds
- * the state it predicted, and every other note keeps the state it had.
+ * the state it predicted, and every other note keeps the state it had. The projected lyrics are
+ * compared in the same way.
  */
 class ProjectedEditTest extends UnitTest {
 
     private static final int F = 3;
     private static final int OTHER = 4;
+
+    private static final int SECOND_NOTE = 1;
 
     /** A song, the projected edit, and the same edit committed through the live route. */
     private record Fixture(Song song, ProjectedEdit edit, Runnable land) {}
@@ -115,7 +127,156 @@ class ProjectedEditTest extends UnitTest {
     void testTheLineAfterTheEditedOneStartsInTheKeyItWillHaveOnceTheEditLands(NextLineCase testCase) {
         var line = testCase.song().get().getLine(0);
 
-        assertThat(testCase.edit().apply(line).nextLineStartKey()).isEqualTo(testCase.expected());
+        assertThat(testCase.edit().apply(line).projectedLine().nextLineStartKey()).isEqualTo(testCase.expected());
+    }
+
+    /**
+     * An edit that ends or moves a word or a melisma, or that could.
+     *
+     * @param arrange builds the song, projects the edit, and gives the same edit through the live route
+     */
+    private record LyricsCase(String description, Supplier<LyricsFixture> arrange) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record LyricsFixture(Song song, ProjectedSong projectedSong, Runnable land) {
+
+        static LyricsFixture of(Song song, ProjectedEdit edit, Runnable land) {
+            return new LyricsFixture(song, edit.projectedSong(), land);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lyricsCases")
+    void testTheProjectedLyricsAreTheOnesThatTheEditLeavesOnEveryLine(LyricsCase testCase) {
+        var fixture = testCase.arrange().get();
+        var song = fixture.song();
+        var projectedSong = fixture.projectedSong();
+        var projected = song.getLines().stream()
+            .map(line -> lyricsOf(projectedSong.projectedLine(line)))
+            .toList();
+
+        song.withModification(fixture.land());
+
+        assertThat(projected).isEqualTo(song.getLines().stream().map(ProjectedEditTest::lyricsOf).toList());
+    }
+
+    /** The lyric of each element of {@code run}, null for none. */
+    private static List<@Nullable Lyric> lyricsOf(StaffElementRun run) {
+        return IntStream.range(0, run.elementCount())
+            .<@Nullable Lyric>mapToObj(index -> run.lyricAt(index, Script.LATIN))
+            .toList();
+    }
+
+    static Stream<LyricsCase> lyricsCases() {
+        return Stream.of(
+            new LyricsCase("a repeat inside a word", () -> insertionAtSecondNote(songWithWord(), repeatLeft())),
+            new LyricsCase("a repeat inside a melisma", () -> insertionAtSecondNote(songWithMelisma(), repeatLeft())),
+            new LyricsCase("a note inside a melisma", () -> insertionAtSecondNote(songWithMelisma(), crotchet())),
+            new LyricsCase("a barline inside a word", () -> insertionAtSecondNote(songWithWord(), singleBarline())),
+            new LyricsCase("a rest in the place of a note inside a melisma", () -> restAt(SECOND_NOTE)),
+            new LyricsCase("a rest in the place of the note that starts a melisma", () -> restAt(0)),
+            new LyricsCase("a paste over the start of a melisma", ProjectedEditTest::pasteOverMelismaStart),
+            new LyricsCase("a note at the end of a line that a melisma crosses", ProjectedEditTest::noteAtLineBreak),
+            new LyricsCase("new note values for notes of a melisma", ProjectedEditTest::newNoteValues),
+            new LyricsCase("a grace note and its host inside a word", ProjectedEditTest::gracePairInWord),
+            new LyricsCase("a syllable on a note inside a melisma", ProjectedEditTest::syllableInMelisma));
+    }
+
+    private static Song songWithWord() {
+        return songOfLines(List.of(
+            syllable("a", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
+            syllable("b", SyllableEnd.WORD_END)));
+    }
+
+    private static Song songWithMelisma() {
+        return songOfLines(List.of(
+            syllable("a", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA_END), syllable("b", SyllableEnd.WORD_END)));
+    }
+
+    private static LyricsFixture insertionAtSecondNote(Song song, StaffElement inserted) {
+        var line = song.getLine(0);
+        var run = List.of(inserted);
+
+        return LyricsFixture.of(
+            song, ProjectedEdit.inserting(line, SECOND_NOTE, run), () -> line.insertRun(SECOND_NOTE, run));
+    }
+
+    private static LyricsFixture restAt(int index) {
+        var song = songWithMelisma();
+        var line = song.getLine(0);
+        var substitution = new ElementSubstitution(
+            line, index, StaffElement.convertedFrom(ElementType.CROTCHET_REST, line.getElement(index)));
+
+        return LyricsFixture.of(song, substitution.projectedEdit(), substitution::make);
+    }
+
+    private static LyricsFixture pasteOverMelismaStart() {
+        var song = songWithMelisma();
+        var line = song.getLine(0);
+        var replaced = ElementRange.single(0);
+        var pasted = List.<StaffElement>of(syllable("c", SyllableEnd.WORD_END));
+
+        return LyricsFixture.of(song, ProjectedEdit.replacing(line, replaced, pasted), () -> {
+            line.deleteRange(line.effectiveRange(replaced));
+            line.insertRun(0, pasted);
+        });
+    }
+
+    private static LyricsFixture noteAtLineBreak() {
+        var song = songOfLines(
+            List.of(syllable("a", SyllableEnd.MELISMA)),
+            List.of(carrier(Lyric.Carrier.Kind.MELISMA_END), syllable("b", SyllableEnd.WORD_END)));
+        var line = song.getLine(0);
+        var inserted = List.<StaffElement>of(crotchet());
+
+        return LyricsFixture.of(
+            song, ProjectedEdit.inserting(line, line.elementCount(), inserted),
+            () -> line.insertRun(line.elementCount(), inserted));
+    }
+
+    private static LyricsFixture newNoteValues() {
+        var song = songWithMelisma();
+        var line = song.getLine(0);
+        var minims = new TreeMap<Integer, StaffElement>();
+
+        for (var index : List.of(0, SECOND_NOTE)) {
+            minims.put(index, StaffElement.convertedFrom(ElementType.MINIM, line.getElement(index)));
+        }
+
+        return LyricsFixture.of(
+            song, ProjectedEdit.substituting(line, minims),
+            () -> line.replace(new ElementChange.Replacement(line, minims)));
+    }
+
+    private static LyricsFixture gracePairInWord() {
+        var song = songWithWord();
+        var line = song.getLine(0);
+        var grace = graceQuaver();
+        var host = crotchet();
+        var insertion = line.insertProvisionally(SECOND_NOTE, grace);
+
+        return LyricsFixture.of(song, insertion.projectedPairing(host), () -> {
+            insertion.commit();
+            line.insertRun(SECOND_NOTE + 1, List.of(host));
+            line.write(grace, new ElementWrite.SetSlide(Slide.GLISSANDO));
+            line.normalizeGracePair(SECOND_NOTE);
+        });
+    }
+
+    private static LyricsFixture syllableInMelisma() {
+        var song = songWithMelisma();
+        var line = song.getLine(0);
+        var edit = new LyricEdit.Write(
+            new LyricWrite.Store(new Lyric.Syllable(LyricNotes.text("c"), SyllableEnd.WORD_END)));
+
+        return new LyricsFixture(
+            song, ProjectedSong.afterLyricEdit(LyricPosition.at(line, SECOND_NOTE), Script.LATIN, edit),
+            () -> line.lyricChain(Script.LATIN).commit(SECOND_NOTE, edit));
     }
 
     static Stream<NextLineCase> nextLineCases() {

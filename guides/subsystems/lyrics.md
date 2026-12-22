@@ -53,6 +53,8 @@ Read `LyricChain` first.
   below the first.
 - Rebuild the columns in a test that exercises a second script, because columns built for the
   first one still carry its lyrics.
+- Read a lyric in a rule about a run through the run and never from the element, because the
+  projection of an edit holds lyrics that its elements do not hold yet.
 - Make every edit of a single lyric through `LyricChain.commit`, so the lyric editor and the
   Delete key keep the words and melismas whole by one set of rules.
 - Ask through `SplitWordPrompt` before a command inserts or deletes a line, because the edit deletes

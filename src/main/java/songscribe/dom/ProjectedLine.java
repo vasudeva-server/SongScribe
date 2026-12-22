@@ -20,124 +20,199 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * One line as an edit will leave it: the line, its elements after the edit, and the key it starts
- * in. The line itself does not change.
+ * One line as an edit will leave it: its elements, their lyrics and the key it starts in. The line
+ * itself does not change.
  *
  * <p>Read before the edit commits.
  *
+ * <p>An element is the live one, so its own lyrics are those from before the edit: ask
+ * {@link #lyricAt}. Only a note whose slide the edit changes is a copy. A write to this run changes
+ * the projection, and never an element of the line.
+ *
  * <p>The edit leaves the song's terminal, when the line holds it, as the last element.
  */
-public final class ProjectedLine implements StaffElementRun {
+public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun {
 
     /**
-     * @param lineIndex the index on the line whose place the element keeps; null for an element
-     *                  that the edit inserts
+     * @param lineIndex the index on the line whose place the element keeps, its beam included; null
+     *                  for an element that the edit inserts
+     * @param lyrics    the lyrics that the edit leaves on the element
      */
-    private record Slot(StaffElement element, @Nullable Integer lineIndex) {}
+    private record Slot(StaffElement element, @Nullable Integer lineIndex, Map<Script, Lyric> lyrics) {
 
-    private final Line line;
-    private final List<Slot> slots;
-    private final Start start;
-
-    private sealed interface Start {
-        Key key();
-
-        /**
-         * The line establishes {@code key}.
-         */
-        record Own(Key key) implements Start {}
-
-        /**
-         * The line inherits {@code key}.
-         */
-        record Inherited(Key key) implements Start {}
-    }
-
-    private ProjectedLine(Line line, List<Slot> slots, Start start) {
-        this.line = line;
-        this.slots = List.copyOf(slots);
-        this.start = start;
-    }
-
-    private ProjectedLine withSlots(List<Slot> newSlots) {
-        return new ProjectedLine(line, newSlots, start);
-    }
-
-    /**
-     * @param line one of its song's lines
-     */
-    public static ProjectedLine asItStands(Line line) {
-        var elementCount = line.elementCount();
-        var slots = new ArrayList<Slot>(elementCount);
-
-        for (var i = 0; i < elementCount; i++) {
-            slots.add(new Slot(line.getElement(i), i));
+        static Slot of(StaffElement element, @Nullable Integer lineIndex) {
+            return new Slot(element, lineIndex, element.getLyrics());
         }
 
-        var runningKey = line.getRunningKey();
-        Start start = line.getKey() != null ? new Start.Own(runningKey) : new Start.Inherited(runningKey);
+        Slot withElement(StaffElement newElement) {
+            return new Slot(newElement, lineIndex, lyrics);
+        }
 
-        return new ProjectedLine(line, slots, start);
+        Slot after(Script script, LyricWrite lyricWrite) {
+            var written = new EnumMap<Script, Lyric>(Script.class);
+            written.putAll(lyrics);
+
+            switch (lyricWrite) {
+                case LyricWrite.Erase() -> written.remove(script);
+                case LyricWrite.Store(var lyric) -> written.put(script, lyric);
+            }
+
+            return new Slot(element, lineIndex, written);
+        }
     }
 
+    private final ProjectedSong projectedSong;
+    private final Line line;
+    private final List<Slot> slots;
+
+    /** Null when the line inherits the key it starts in. */
+    private @Nullable Key ownKey;
+
     /**
-     * The line with {@code key} as its own.
+     * The line as it stands.
+     *
+     * @param line one of its song's lines
      */
-    ProjectedLine rekeyedTo(Key key) {
-        return new ProjectedLine(line, slots, new Start.Own(key));
+    ProjectedLine(ProjectedSong projectedSong, Line line) {
+        this(projectedSong, line, new ArrayList<>(line.elementCount()), line.getKey());
+
+        for (var i = 0; i < line.elementCount(); i++) {
+            slots.add(Slot.of(line.getElement(i), i));
+        }
+    }
+
+    private ProjectedLine(ProjectedSong projectedSong, Line line, List<Slot> slots, @Nullable Key ownKey) {
+        this.projectedSong = projectedSong;
+        this.line = line;
+        this.slots = slots;
+        this.ownKey = ownKey;
+    }
+
+    ProjectedLine copyIn(ProjectedSong copiedSong) {
+        return new ProjectedLine(copiedSong, line, new ArrayList<>(slots), ownKey);
+    }
+
+    void rekeyTo(Key key) {
+        ownKey = key;
     }
 
     /**
-     * The line with no key of its own, after a line that ends in {@code key}.
-     */
-    ProjectedLine inheriting(Key key) {
-        return new ProjectedLine(line, slots, new Start.Inherited(key));
-    }
-
-    /**
+     * As {@link Line#insertRun}.
+     *
      * @param index in {@code 0..elementCount()}
      */
-    ProjectedLine inserting(int index, List<? extends StaffElement> inserted) {
-        var projected = new ArrayList<>(slots);
-        projected.addAll(index, inserted.stream().map(element -> new Slot(element, null)).toList());
+    void insertRun(int index, List<? extends StaffElement> run) {
+        insertWithRepairs(
+            index, run, () -> slots.addAll(index, run.stream().map(element -> Slot.of(element, null)).toList()));
+    }
 
-        return withSlots(projected);
+    @Override
+    public void deleteRange(EffectiveRange effectiveRange) {
+        deleteRange(effectiveRange.range());
+    }
+
+    /**
+     * As {@link Line#deleteRange}, so a tie that ends on a deleted element is gone.
+     */
+    void deleteRange(ElementRange range) {
+        removeWithRepairs(range, () -> {
+            var anchor = endsTieWalk(range) ? tieAnchorBefore(range.begin()) : null;
+
+            if (anchor != null) {
+                projectedSong.untie(anchor);
+            }
+
+            slots.subList(range.begin(), range.end() + 1).clear();
+        });
     }
 
     /**
      * @param ranges indices of this projection, ascending and pairwise disjoint
      */
-    ProjectedLine withoutRanges(List<ElementRange> ranges) {
-        var projected = new ArrayList<>(slots);
+    void deleteRanges(List<EffectiveRange> ranges) {
+        ranges.reversed().forEach(this::deleteRange);
+    }
 
-        for (var range : ranges.reversed()) {
-            projected.subList(range.begin(), range.end() + 1).clear();
+    /**
+     * As {@link Line#setElement}. A tie into the replaced element is judged against what then
+     * follows its anchor.
+     */
+    @Override
+    public void setElement(int index, StaffElement element) {
+        var newElements = new TreeMap<Integer, StaffElement>();
+        newElements.put(index, element);
+
+        replaceWithRepairs(newElements, () -> slots.set(index, Slot.of(element, null)));
+    }
+
+    /**
+     * As {@link Line#replace}, with each new element in the beam of the element it replaces.
+     */
+    void replaceInBeams(SortedMap<Integer, ? extends StaffElement> newElements) {
+        replaceWithRepairs(newElements, () -> newElements.forEach((index, element) ->
+            slots.set(index, Slot.of(element, slots.get(index).lineIndex()))));
+    }
+
+    @SafeVarargs
+    @Override
+    public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
+                                                     ElementWrite<? super E>... rest) {
+        var index = indexOf(element);
+        var written = ElementWrite.appliedAll(element, ElementWrite.listOf(first, rest));
+
+        slots.set(index, slots.get(index).withElement(written));
+    }
+
+    @Override
+    public void writeLyric(StaffElement element, Script script, LyricWrite lyricWrite) {
+        var index = indexOf(element);
+
+        slots.set(index, slots.get(index).after(script, lyricWrite));
+    }
+
+    @Override
+    public @Nullable Lyric lyricAt(int index, Script script) {
+        return slots.get(index).lyrics().get(script);
+    }
+
+    /**
+     * Whether this is a line that {@link ProjectedSong#linesWithChangedLyrics} answers.
+     */
+    boolean changesLyrics(Script script) {
+        var elementCount = elementCount();
+
+        if (elementCount != line.elementCount()) {
+            return true;
         }
 
-        return withSlots(projected);
+        for (var i = 0; i < elementCount; i++) {
+            if (getElement(i) != line.getElement(i)
+                    || !Objects.equals(lyricAt(i, script), line.lyricAt(i, script))
+                    || isSyllableMissingAt(i, script) != line.isSyllableMissingAt(i, script)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
-     * @param standIn takes the place of the element at {@code index}, its beam included
+     * @param before a position in {@code 0..elementCount()}; the element there is not examined
+     * @return the element that a tie into {@code before} starts on, here or on the line before;
+     *     null when neither holds one
      */
-    public ProjectedLine withStandIn(int index, StaffElement standIn) {
-        var projected = new ArrayList<>(slots);
-        projected.set(index, new Slot(standIn, projected.get(index).lineIndex()));
-
-        return withSlots(projected);
-    }
-
-    /**
-     * Without the {@link #restatingKeyChangeRange} of each key change that restates the key in
-     * effect: an edit that leaves one removes it.
-     */
-    public ProjectedLine withoutRestatedKeyChanges() {
-        return withoutRanges(redundantKeyChangeRanges(start.key()).stream().map(EffectiveRange::range).toList());
+    private @Nullable StaffElement tieAnchorBefore(int before) {
+        return Tie.anchorBefore(this, before);
     }
 
     public Line line() {
@@ -145,25 +220,42 @@ public final class ProjectedLine implements StaffElementRun {
     }
 
     public Key startKey() {
-        return start.key();
+        var key = ownKey;
+
+        if (key != null) {
+            return key;
+        }
+
+        var previous = previousRun();
+
+        return previous == null ? line.getRunningKey() : previous.keyAtEndOfLine();
+    }
+
+    /**
+     * @return null when the line is its song's last line
+     */
+    public @Nullable Key nextLineStartKey() {
+        var next = nextRun();
+
+        return next == null ? null : next.startKey();
     }
 
     boolean startsInMovedKey() {
-        return start.key() != line.getRunningKey();
+        return startKey() != line.getRunningKey();
     }
 
     /**
      * @return null when the line inherits the key it starts in
      */
     @Nullable Key ownKey() {
-        return start instanceof Start.Own own ? own.key() : null;
+        return ownKey;
     }
 
     /**
      * @param index an insertion index, {@code 0..elementCount()}
      */
     public Key keyBefore(int index) {
-        return keyBefore(index, start.key());
+        return keyBefore(index, startKey());
     }
 
     public Key keyAtEndOfLine() {
@@ -196,11 +288,71 @@ public final class ProjectedLine implements StaffElementRun {
     }
 
     /**
-     * The song-start slot depends only on the lines before this one, and the edit changes none of
-     * them.
+     * The edit must not empty or fill a line before this one, because the answer is that of the
+     * line as it stands.
      */
     @Override
     public boolean isSongStartAt(int index) {
         return line.isSongStartAt(index);
+    }
+
+    /**
+     * Whether a tie reaches the element once the edit lands. Asked with the accidental states that
+     * the edit gives the notes in place, because a tie stays only between two notes that sound one
+     * alteration.
+     */
+    @Override
+    public boolean isReachedByTie(int index) {
+        var anchor = tieAnchorBefore(index);
+
+        return anchor != null && !projectedSong.isUntied(anchor) && Tie.holdsFrom(anchor, getElement(index));
+    }
+
+    @Override
+    public @Nullable ProjectedLine previousRun() {
+        var lineIndex = line.index();
+
+        return lineIndex == 0 ? null : projectedSong.run(lineIndex - 1);
+    }
+
+    @Override
+    public @Nullable ProjectedLine nextRun() {
+        var nextIndex = line.index() + 1;
+
+        return nextIndex == projectedSong.lineCount() ? null : projectedSong.run(nextIndex);
+    }
+
+    @Override
+    public int indexOf(StaffElement element) {
+        var index = positionOf(element);
+
+        if (index == null) {
+            throw new IllegalArgumentException("element is not in this projection");
+        }
+
+        return index;
+    }
+
+    @Override
+    public boolean contains(StaffElement element) {
+        return positionOf(element) != null;
+    }
+
+    /**
+     * @return null when {@code element} is not in this projection
+     */
+    private @Nullable Integer positionOf(StaffElement element) {
+        for (var i = 0; i < slots.size(); i++) {
+            if (slots.get(i).element() == element) {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    @Override
+    public LyricChain<ProjectedLine> lyricChain(Script script) {
+        return new LyricChain<>(this, script);
     }
 }

@@ -1132,15 +1132,15 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private @Nullable Lyric lyricAt(LyricPosition<R> position) {
-        return position.element().getLyricForScript(script);
+        return position.lyric(script);
     }
 
     private void replaceLyric(LyricPosition<R> position, Lyric lyric) {
-        position.write(new ElementWrite.PutLyric(script, lyric));
+        position.write(script, new LyricWrite.Store(lyric));
     }
 
     private void eraseLyric(LyricPosition<R> position) {
-        position.write(new ElementWrite.RemoveLyric(script));
+        position.write(script, new LyricWrite.Erase());
     }
 
     private static @Nullable Integer indexOf(@Nullable LyricAt<?, ?> found) {

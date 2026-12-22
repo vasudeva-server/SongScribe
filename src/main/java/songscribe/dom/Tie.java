@@ -109,7 +109,7 @@ public final class Tie {
     }
 
     /**
-     * The anchor of this tie is in a line.
+     * The anchor of this tie must be in a line.
      *
      * @return {@code null} when no beam holds both notes
      */
@@ -128,7 +128,10 @@ public final class Tie {
         return end;
     }
 
-    /** Whether the anchor is tied, and its tie ends on this tie's end. */
+    /**
+     * False once an edit has removed the anchor's tie or made it end on another note. A
+     * {@code Tie} held across an edit can be stale in this way.
+     */
     public boolean isTied() {
         return equals(anchor.tie());
     }
@@ -136,6 +139,23 @@ public final class Tie {
     boolean holds() {
         return anchor.getStaffPosition().equals(end.getStaffPosition())
             && anchor.accidentalState().sounding() == end.accidentalState().sounding();
+    }
+
+    /**
+     * The answer {@link #judge} gives once an edit lands, for two elements that can be in no line.
+     *
+     * @param anchor the last element before {@code end} that is not a legal tie separator
+     *     ({@link ElementType#isLegalTieSeparator})
+     * @return whether {@code anchor} is tied and its tie to {@code end} stays
+     */
+    static boolean holdsFrom(StaffElement anchor, StaffElement end) {
+        if (!(anchor instanceof NoteElement anchorNote) || !anchorNote.isTiedToNext()) {
+            return false;
+        }
+
+        var tie = between(anchorNote, end);
+
+        return tie != null && tie.holds();
     }
 
     /**
@@ -231,21 +251,20 @@ public final class Tie {
     }
 
     /**
-     * @param line   a line of its song
-     * @param before a position in {@code 0..line.elementCount()}; the element there is not
+     * @param before a position in {@code 0..run.elementCount()}; the element there is not
      *               examined
-     * @return the last element before {@code before} in {@code line} that is not a legal tie
-     *     separator, else the last such element of the line before; {@code null} when neither
+     * @return the last element before {@code before} in {@code run} that is not a legal tie
+     *     separator, else the last such element of the run before; {@code null} when neither
      *     holds one
      */
-    static @Nullable StaffElement anchorBefore(Line line, int before) {
-        var anchorIndex = line.lastNonTieSeparatorIndexBefore(before);
+    static <R extends LyricRun<R>> @Nullable StaffElement anchorBefore(R run, int before) {
+        var anchorIndex = run.lastNonTieSeparatorIndexBefore(before);
 
         if (anchorIndex != null) {
-            return line.getElement(anchorIndex);
+            return run.getElement(anchorIndex);
         }
 
-        var preceding = line.previousLine();
+        var preceding = run.previousRun();
 
         if (preceding == null) {
             return null;

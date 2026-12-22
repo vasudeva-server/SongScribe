@@ -37,12 +37,22 @@ public final class KeyEdit {
 
     private final Write write;
     private final KeyChangeStranding stranding;
+    private final ProjectedSong projectedSong;
     private final List<ProjectedLine> lines;
 
     private KeyEdit(Write write) {
         this.write = write;
         stranding = write.stranding();
-        lines = projectLines();
+        projectedSong = ProjectedSong.asItStands(write.line().getSong());
+
+        // In the order of apply(), because the ranges name indices from before the insertion.
+        for (var stranded : stranding.lines()) {
+            projectedSong.projectedLine(stranded.line()).deleteRanges(stranded.ranges());
+        }
+
+        var editedLine = projectedSong.projectedLine(write.line());
+        write.project(editedLine);
+        lines = linesInMovedKeysAround(editedLine);
     }
 
     /**
@@ -79,36 +89,25 @@ public final class KeyEdit {
         return new Insertion(line, index, key, List.copyOf(inserted));
     }
 
-    private List<ProjectedLine> projectLines() {
-        var strandedLines = stranding.lines();
-        var editedLine = write.project(afterSweep(strandedLines.getFirst()));
-        var previousLine = write.line().previousLine();
-        var projected = new ArrayList<ProjectedLine>();
+    private static List<ProjectedLine> linesInMovedKeysAround(ProjectedLine editedLine) {
+        var changed = new ArrayList<ProjectedLine>();
+        var previousLine = editedLine.previousRun();
 
         if (previousLine != null && editedLine.startsInMovedKey()) {
-            projected.add(ProjectedLine.asItStands(previousLine));
+            changed.add(previousLine);
         }
 
-        projected.add(editedLine);
+        changed.add(editedLine);
 
-        for (var stranded : strandedLines.subList(1, strandedLines.size())) {
-            var followingLine = afterSweep(stranded).inheriting(projected.getLast().keyAtEndOfLine());
-
-            // A line that starts in the key it started in also ends in the key it ended in, so no
-            // line after it changes.
-            if (!followingLine.startsInMovedKey()) {
-                break;
-            }
-
-            projected.add(followingLine);
+        // A line that starts in the key it started in also ends in the key it ended in, so no line
+        // after it changes.
+        for (var followingLine = editedLine.nextRun();
+                followingLine != null && followingLine.startsInMovedKey();
+                followingLine = followingLine.nextRun()) {
+            changed.add(followingLine);
         }
 
-        return List.copyOf(projected);
-    }
-
-    private static ProjectedLine afterSweep(KeyChangeStranding.Stranded stranded) {
-        return ProjectedLine.asItStands(stranded.line())
-            .withoutRanges(stranded.ranges().stream().map(EffectiveRange::range).toList());
+        return List.copyOf(changed);
     }
 
     /**
@@ -122,10 +121,15 @@ public final class KeyEdit {
      * In song order and consecutive: the line before the edited one, when the edit moves the key
      * that the edited line starts in, because its cautionary key signature shows that key; the
      * edited line; then each following line whose starting key the edit moves. No other line is laid
-     * out differently, except one where a note gains or loses an accidental.
+     * out differently, except one where a note gains or loses an accidental or the mark of a missing
+     * lyric.
      */
     public List<ProjectedLine> lines() {
         return lines;
+    }
+
+    public ProjectedSong projectedSong() {
+        return projectedSong;
     }
 
     /**
@@ -135,7 +139,7 @@ public final class KeyEdit {
      * the edit lands; the notes can be on lines that this edit does not hold
      */
     public List<AccidentalChain.Restamp> walk() {
-        return AccidentalChain.walk(new ProjectedSong(lines), write.chainEdit());
+        return AccidentalChain.walk(projectedSong, write.chainEdit());
     }
 
     /**
@@ -159,7 +163,7 @@ public final class KeyEdit {
         /**
          * @param swept the line without the ranges that {@link #stranding} names on it
          */
-        ProjectedLine project(ProjectedLine swept);
+        void project(ProjectedLine swept);
 
         ChainEdit chainEdit();
 
@@ -177,8 +181,8 @@ public final class KeyEdit {
         }
 
         @Override
-        public ProjectedLine project(ProjectedLine swept) {
-            return swept.rekeyedTo(key);
+        public void project(ProjectedLine swept) {
+            swept.rekeyTo(key);
         }
 
         @Override
@@ -215,8 +219,8 @@ public final class KeyEdit {
         }
 
         @Override
-        public ProjectedLine project(ProjectedLine swept) {
-            return swept.withStandIn(index(), new KeyChangeElement(key));
+        public void project(ProjectedLine swept) {
+            swept.setElement(index(), new KeyChangeElement(key));
         }
 
         @Override
@@ -246,8 +250,8 @@ public final class KeyEdit {
         }
 
         @Override
-        public ProjectedLine project(ProjectedLine swept) {
-            return swept;
+        public void project(ProjectedLine swept) {
+            // The key change is in its own stranding, so the sweep removed it.
         }
 
         @Override
@@ -270,8 +274,8 @@ public final class KeyEdit {
         }
 
         @Override
-        public ProjectedLine project(ProjectedLine swept) {
-            return swept.inserting(index, inserted);
+        public void project(ProjectedLine swept) {
+            swept.insertRun(index, inserted);
         }
 
         @Override

@@ -123,9 +123,6 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * Replaces this element's state with that of {@code source}, keeping its identity and its
-     * parent line.
-     * <p>
      * Identity is kept because undo replay restores an element in place through this method: a
      * swap would leave stale references inside span records still sitting on the undo and redo
      * stacks. The parent line is kept because undo replay passes a detached snapshot as the

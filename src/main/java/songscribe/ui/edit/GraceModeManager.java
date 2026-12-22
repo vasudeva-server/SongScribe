@@ -23,7 +23,6 @@ package songscribe.ui.edit;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
-import java.util.List;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -35,7 +34,6 @@ import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
@@ -232,11 +230,10 @@ public final class GraceModeManager {
             return null;
         }
 
-        var line = grace.line();
         var component = grace.component();
 
         var result = InsertionSpacingCalculator.calculateInsertion(
-            ProjectedEdit.inserting(line, grace.hostIndex(), List.of(previewElement)),
+            grace.insertion().projectedPairing(previewElement),
             component.requireLayoutResult(), component.getLyricMeasurement()
         );
 
@@ -434,7 +431,7 @@ public final class GraceModeManager {
     ) {
         selectionCoordinator.getActionReflector().saveActionStates();
 
-        var accepted = PreviewElementManager.acceptForGraceMode(lineComponent, previewNote);
+        var accepted = PreviewElementManager.acceptGraceNote(lineComponent, previewNote);
 
         if (accepted == null) {
             resetState();
@@ -556,7 +553,9 @@ public final class GraceModeManager {
         // A host note to insert passes its gate before the bracket opens, with its pitch now
         // known, so its accidental is measured. A host the line has no room for leaves nothing
         // recorded: the gate has told the user, and the grace note goes with the interaction.
-        var hostInsertion = previewNote == null ? null : PreviewElementManager.acceptForGraceMode(lineComponent, previewNote);
+        var hostInsertion = previewNote == null
+            ? null
+            : PreviewElementManager.acceptHost(lineComponent, grace.insertion(), previewNote);
 
         if (previewNote != null && hostInsertion == null) {
             abort(grace);

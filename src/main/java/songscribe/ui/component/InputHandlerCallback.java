@@ -65,7 +65,7 @@ public interface InputHandlerCallback {
     void cancelPlacementAndDeselect();
 
     /** Clears the selection whether or not the score holds focus. */
-    void deselect();
+    void clearSelection();
 
     /**
      * Extends the active element selection to {@code targetIndex}, keeping the anchor

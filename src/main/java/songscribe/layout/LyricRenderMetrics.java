@@ -44,6 +44,7 @@ public final class LyricRenderMetrics {
     private final Font lyricsFont;
     private final Font scaledLyricsFont;
     private final Font placeholderFont;
+    private final double placeholderWidthSs;
     private final double hyphenWidthSs;
     private final LyricLayoutBuilder.Widths layoutWidths;
     private final LyricRowGeometry rowGeometry;
@@ -54,9 +55,10 @@ public final class LyricRenderMetrics {
         // SemiBold so the mark stands out from the lyrics; the face ships with the
         // application, so every document draws the mark at the same weight.
         placeholderFont = LocalFonts.load(SourceSans3Font.STYLE_SEMIBOLD, lyricsFont.getSize2D());
+        placeholderWidthSs =
+            TextMeasurement.textWidthSs(placeholderFont, LyricLayoutBuilder.PLACEHOLDER_TEXT).value();
         hyphenWidthSs = TextMeasurement.textWidthSs(lyricsFont, "-").value();
         layoutWidths = new LyricLayoutBuilder.Widths(
-            TextMeasurement.textWidthSs(placeholderFont, LyricLayoutBuilder.PLACEHOLDER_TEXT).value(),
             TextMeasurement.textWidthSs(lyricsFont, " ").value(),
             HYPHEN_WIDENING_FACTOR * hyphenWidthSs);
         var lyricInk = lyricInk(lyricsFont);
@@ -85,6 +87,11 @@ public final class LyricRenderMetrics {
      */
     public Font placeholderFont() {
         return placeholderFont;
+    }
+
+    /** The width of the "?" for a missing lyric in {@link #placeholderFont()}. */
+    public double placeholderWidthSs() {
+        return placeholderWidthSs;
     }
 
     public double hyphenWidthSs() {

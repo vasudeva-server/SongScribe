@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.Map;
 import java.util.function.Supplier;
 
 import songscribe.dom.Line;
@@ -67,12 +66,19 @@ public final class LineLayouts {
         while (lineWidths.hasNext()) {
             var song = atLineWidth(lineWidths.nextDouble(), build);
 
-            if (InsertionSpacingCalculator.fitsInPlace(song.getLine(lineIndex), Map.of(), lyricMeasurement)) {
+            if (LyricEditFitCalculator.lineFits(song.getLine(lineIndex), lyricMeasurement)) {
                 return song;
             }
         }
 
         throw new AssertionError("the line fits at no width in the sweep");
+    }
+
+    /** Whether {@code line} fits, as the committed layout solves it. */
+    static boolean committedLineFits(Line line) {
+        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+
+        return !HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible();
     }
 
     /** Lays out {@code line} as a line that no word continues onto. */

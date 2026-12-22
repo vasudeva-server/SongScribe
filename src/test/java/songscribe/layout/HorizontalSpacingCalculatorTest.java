@@ -21,12 +21,15 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -36,6 +39,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
@@ -43,11 +47,13 @@ import songscribe.engraving.StaffHeaderMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.note;
 
 /**
@@ -56,7 +62,8 @@ import static songscribe.dom.StaffElementFactory.note;
  * syllable is at least its minimum length, so it shows inside the staff that clips everything past
  * its end. A line's first note keeps the first-note gap before its ink, its accidental included,
  * and its syllable keeps its clearance from the header; removing the accidental or the syllable
- * never moves the note right.
+ * never moves the note right. The "?" of a missing lyric keeps the usual gap from a syllable beside
+ * it, and a note that a tie reaches has no "?" and gets no room for one.
  */
 class HorizontalSpacingCalculatorTest extends UnitTest {
 
@@ -69,6 +76,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
+
+    private static final double LONG_SYLLABLE_WIDTH_SS = LYRIC_RENDER_METRICS.lyricBoxWidthSs(LONG_SYLLABLE);
 
     /**
      * Narrower than a notehead, which the test checks, so it reaches less far left than the note's
@@ -272,6 +281,139 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     private static ElementColumn firstColumn(Line line) {
         return new ElementColumnBuilder(LATIN).buildColumns(line).getFirst();
+    }
+
+    /**
+     * A line that starts with two notes, one with a wide syllable and one with a missing lyric.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param notes       makes the two notes
+     */
+    private record MissingLyricCase(String description, Supplier<List<NoteElement>> notes) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<MissingLyricCase> missingLyricCases() {
+        return Stream.of(
+            new MissingLyricCase("a \"?\" before a syllable",
+                () -> List.of(crotchet(), syllable(LONG_SYLLABLE, SyllableEnd.WORD_END))),
+            new MissingLyricCase("a syllable before a \"?\"",
+                () -> List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END), crotchet())));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("missingLyricCases")
+    void testAMissingLyricMarkAndASyllableKeepTheUsualGap(MissingLyricCase testCase) {
+        // The rests give a compressed line gaps that close up.
+        Supplier<Song> build = () -> buildSong(
+            line -> {
+                testCase.notes().get().forEach(line::append);
+                line.append(crotchetRest());
+                line.append(crotchetRest());
+            },
+            line -> line.append(crotchet()));
+        var lineLengthsSs = new ArrayList<Double>();
+
+        for (var widthSs : lineWidths(NARROWEST_MARGIN_SS, WIDEST_MARGIN_SS, MARGIN_STEP_SS).toArray()) {
+            var line = atLineWidth(widthSs, build).getLine(0);
+            var columns = placedColumnsIfFits(line);
+
+            if (columns == null) {
+                continue;
+            }
+
+            var first = columns.getFirst();
+            var second = columns.get(1);
+
+            assertThat(LONG_SYLLABLE_WIDTH_SS / 2)
+                .as("the fixture reaches the case only if the notes alone do not keep the two apart")
+                .isGreaterThan(line.getSong().getLineRest().valueSs() + first.getRightExtentSs());
+
+            var result = LyricLayoutBuilder.build(
+                columns,
+                LYRIC_RENDER_METRICS.layoutWidths(),
+                new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, 0, widthSs));
+            var firstBox = textBox(result, first);
+            var secondBox = textBox(result, second);
+
+            assertThat(secondBox.xSs() - (firstBox.xSs() + firstBox.widthSs()))
+                .as("the gap at a staff width of %s", widthSs)
+                .isGreaterThanOrEqualTo(first.getMinGapToNextSyllableSs() - TOLERANCE_SS);
+
+            lineLengthsSs.add(columns.getLast().getXSs());
+        }
+
+        assertThat(lineLengthsSs.getFirst())
+            .as("the range holds a line compressed to its limit and one that is not compressed")
+            .isLessThan(lineLengthsSs.getLast());
+    }
+
+    @Test
+    void testANoteThatATieReachesAsksForNoRoomBeforeASyllable() {
+        var tiedGapSs = gapBeforeTheSyllable(TieToSecondNote.TIED);
+        var untiedGapSs = gapBeforeTheSyllable(TieToSecondNote.UNTIED);
+
+        assertThat(tiedGapSs).isLessThan(untiedGapSs);
+    }
+
+    private enum TieToSecondNote {
+        TIED,
+        UNTIED
+    }
+
+    /**
+     * The distance from the second of two notes with no lyric to a note after it that has a wide
+     * syllable.
+     */
+    private static double gapBeforeTheSyllable(TieToSecondNote tie) {
+        var line = atLineWidth(WIDEST_MARGIN_SS, () -> buildSong(draft -> {
+            var anchor = crotchet();
+            draft.append(anchor);
+            draft.append(crotchet());
+            draft.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+
+            if (tie == TieToSecondNote.TIED) {
+                draft.line().addTie(anchor);
+            }
+        })).getLine(0);
+        var columns = Objects.requireNonNull(placedColumnsIfFits(line));
+
+        return columns.get(2).getXSs() - columns.get(1).getXSs();
+    }
+
+    /**
+     * @return the columns of {@code line} where the solve puts them, or {@code null} when the line
+     *     does not fit
+     */
+    private static @Nullable List<ElementColumn> placedColumnsIfFits(Line line) {
+        var columns = new ElementColumnBuilder(LATIN).buildColumns(line);
+        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
+        var gapLengthsSs = solution.result().gapLengthsSs();
+
+        if (gapLengthsSs == null) {
+            return null;
+        }
+
+        columns.getFirst().setXSs(solution.firstXSs());
+
+        for (var i = 1; i < columns.size(); i++) {
+            columns.get(i).setXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
+        }
+
+        return columns;
+    }
+
+    /** The box of the syllable, or of the "?" of a missing one, under {@code column}. */
+    private static LyricBoxLayout textBox(LyricLayoutBuilder.Result result, ElementColumn column) {
+        var element = column.getElement();
+
+        return column.isLyricMissing()
+            ? Objects.requireNonNull(result.placeholders().get(element))
+            : Objects.requireNonNull(result.boxes().get(element)).getFirst();
     }
 
     /** The syllable box of the line's first note, laid out after the first column is placed. */

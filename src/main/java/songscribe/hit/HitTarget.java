@@ -49,8 +49,7 @@ public sealed interface HitTarget {
 
         /**
          * Whether this target still addresses notation on {@code line}. A span target is live
-         * only while the line's span registry holds the span, since removing a span leaves its
-         * endpoints in place.
+         * only while its span is on the line, since removing a span leaves its endpoints in place.
          */
         boolean isLiveOn(Line line);
     }
@@ -81,6 +80,18 @@ public sealed interface HitTarget {
         }
     }
 
+    /**
+     * The "?" where a lyric is missing. Not {@link Selectable}: there is no lyric to delete or copy.
+     * A double-click on it opens the lyric editor.
+     */
+    record MissingLyric(StaffElement element) implements HitTarget {
+
+        @Override
+        public HitPriority priority() {
+            return HitPriority.LYRIC;
+        }
+    }
+
     /** The slide of a grace note is a {@link GraceGlissando}, which is not {@link Selectable}. */
     static HitTarget ofSlide(NoteElement note) {
         if (note.getType().isGraceNote()) {
@@ -108,7 +119,7 @@ public sealed interface HitTarget {
         }
 
         /**
-         * This target is live ({@link #isLiveOn}) on its note's line.
+         * The target must be live ({@link #isLiveOn}) on its note's line.
          */
         public songscribe.dom.Slide requireSlide() {
             var slide = note.getSlide();
@@ -233,7 +244,7 @@ public sealed interface HitTarget {
         }
 
         /**
-         * This target is live ({@link #isLiveOn}) on its element's line.
+         * The target must be live ({@link #isLiveOn}) on its element's line.
          */
         public songscribe.dom.Attachment requireAttachment() {
             var attachment = element.findAttachment(kind);

@@ -20,15 +20,13 @@
 
 package songscribe.layout;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.TreeMap;
 
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.ProjectedLine;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 
@@ -74,7 +72,8 @@ public final class InsertionSpacingCalculator {
             insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns.getFirst(), line);
         } else {
             var previousIndex = insertIndex - 1;
-            insertedElementXSs = layout.getElementXSs(projectedLine.getElement(previousIndex))
+            // The live element, because the projection can hold a copy of it that is in no layout.
+            insertedElementXSs = layout.getElementXSs(line.getElement(previousIndex))
                 + springs.get(previousIndex).naturalLengthSs();
         }
 
@@ -84,19 +83,10 @@ public final class InsertionSpacingCalculator {
         if (nextIndex < columns.size()) {
             var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
             // Never negative: a gap that is already wide enough stays as it is.
-            shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(projectedLine.getElement(nextIndex)));
+            shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(line.getElement(insertIndex)));
         }
 
         return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
-    }
-
-    /**
-     * The line is measured in the keys the paste leaves it in, and without the key changes that the
-     * paste removes because the fragment's key makes them restate the key in effect.
-     */
-    public static MeasuredLine calculateFragmentInsertion(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return MeasuredLine.from(
-            edit.projectedLine().withoutRestatedKeyChanges(), edit.nextLineStartKey(), lyricMeasurement);
     }
 
     public static boolean hasRoomForGraceNote(
@@ -118,7 +108,7 @@ public final class InsertionSpacingCalculator {
         Line line, int[] sourceIndices, Slide slide, LyricMeasurement lyricMeasurement) {
 
         var effectiveCount = line.effectiveElementCount();
-        var sourcesWithSlide = new HashMap<Integer, StaffElement>();
+        var sourcesWithSlide = new TreeMap<Integer, StaffElement>();
 
         for (var sourceIndex : sourceIndices) {
             if (sourceIndex < 0 || sourceIndex >= effectiveCount) {
@@ -138,36 +128,8 @@ public final class InsertionSpacingCalculator {
             return true;
         }
 
-        return fitsInPlace(line, sourcesWithSlide, lyricMeasurement);
-    }
-
-    /**
-     * Whether {@code line} fits its song's line width with each element of {@code standIns} in the
-     * place of the element at its index. A stand-in for the terminal barline is not measured,
-     * because layout pins the terminal flush right, and a line that holds only its terminal always
-     * fits.
-     */
-    public static boolean fitsInPlace(
-        Line line, Map<Integer, ? extends StaffElement> standIns, LyricMeasurement lyricMeasurement) {
-
-        var effectiveCount = line.effectiveElementCount();
-
-        if (effectiveCount == 0) {
-            return true;
-        }
-
-        var projectedLine = ProjectedLine.asItStands(line);
-
-        for (var standIn : standIns.entrySet()) {
-            var index = standIn.getKey();
-
-            if (index < effectiveCount) {
-                projectedLine = projectedLine.withStandIn(index, standIn.getValue());
-            }
-        }
-
         return MeasuredLine
-            .from(projectedLine, line.nextLineRunningKey(), lyricMeasurement)
+            .from(ProjectedEdit.substituting(line, sourcesWithSlide), lyricMeasurement)
             .fits();
     }
 }

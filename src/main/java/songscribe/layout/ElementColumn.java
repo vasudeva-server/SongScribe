@@ -41,17 +41,11 @@ public final class ElementColumn {
 
     private final StaffElement element;
     private final Extents extents;
-    // The element's lyric for the script this column was built for — the active script, and
-    // the one its width measures. Null when the element carries no lyric in that script. The
-    // syllable text is read off the lyric rather than stored alongside it, so the text and the
-    // script it came from cannot drift apart.
-    private final @Nullable MeasuredLyric lyric;
+    private final LyricSlot lyricSlot;
     // The beam this column belongs to, or null when not beamed. Kept so the spacing calculator
     // can keep adjacent beam groups separate rather than merging them.
     private final @Nullable Beam beam;
-    // Width of the syllable's first grapheme cluster — what a grace note centers on its notehead.
-    // Measured by ElementColumnBuilder; falls back to the whole syllable width.
-    private double syllableFirstGraphemeWidthSs;
+    private double lyricTextFirstGraphemeWidthSs;
     // Minimum required gap between this column's right edge and the next column's syllable
     // left edge. Always set by ElementColumnBuilder: lyric space width for non-hyphenated or
     // lyric-less columns, hyphen cell width for hyphenated ones.
@@ -73,19 +67,18 @@ public final class ElementColumn {
     /**
      * Use {@link ElementColumnBuilder} rather than calling this constructor directly.
      *
-     * @param lyric null when the element carries none in the script being laid out
-     * @param beam  null when the element is unbeamed
+     * @param beam null when the element is unbeamed
      */
     public ElementColumn(
         StaffElement element,
         Extents extents,
-        @Nullable MeasuredLyric lyric,
+        LyricSlot lyricSlot,
         @Nullable Beam beam) {
         this.element = element;
         this.extents = extents;
         noteheadWidthSs = extents.rightExcludingAugmentationSs();
-        this.lyric = lyric;
-        syllableFirstGraphemeWidthSs = getSyllableWidthSs();
+        this.lyricSlot = lyricSlot;
+        lyricTextFirstGraphemeWidthSs = getLyricTextWidthSs();
         this.beam = beam;
     }
 
@@ -107,9 +100,25 @@ public final class ElementColumn {
         double stemBottomSs) {}
 
     /**
-     * @param widthSs 0 when the text is empty
+     * What stands under a column in the lyric row, in the one script the column was built for.
      */
-    public record MeasuredLyric(Lyric lyric, double widthSs) {}
+    public sealed interface LyricSlot {}
+
+    /**
+     * @param widthSs 0 for a lyric with no text
+     */
+    public record MeasuredLyric(Lyric lyric, double widthSs) implements LyricSlot {}
+
+    /**
+     * A syllable is missing ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}), and a "?"
+     * stands in its place.
+     *
+     * @param widthSs the width of the "?"
+     */
+    public record MissingLyric(double widthSs) implements LyricSlot {}
+
+    /** The element has no lyric and needs none. */
+    public record NoLyric() implements LyricSlot {}
 
     public StaffElement getElement() {
         return element;
@@ -292,11 +301,7 @@ public final class ElementColumn {
      * @return null if no syllable
      */
     public @Nullable String getSyllable() {
-        if (lyric != null && lyric.lyric() instanceof Lyric.Syllable syllable) {
-            return syllable.text().value();
-        }
-
-        return null;
+        return getLyric() instanceof Lyric.Syllable syllable ? syllable.text().value() : null;
     }
 
     public boolean hasSyllable() {
@@ -304,24 +309,38 @@ public final class ElementColumn {
         return syllable != null && !syllable.isEmpty();
     }
 
-    /**
-     * @return 0 if no syllable
-     */
-    public double getSyllableWidthSs() {
-        return lyric != null ? lyric.widthSs() : 0;
+    /** Whether a "?" stands under this column in place of a syllable. */
+    public boolean isLyricMissing() {
+        return lyricSlot instanceof MissingLyric;
+    }
+
+    /** Whether a syllable, or the "?" of a missing one, stands under this column. */
+    public boolean hasLyricText() {
+        return hasSyllable() || isLyricMissing();
     }
 
     /**
-     * Defaults to the whole syllable width until {@link ElementColumnBuilder} measures it.
-     *
-     * @return 0 if no syllable
+     * @return the width of the syllable, or of the "?" of a missing one; 0 when neither stands
+     *     under this column
      */
-    public double getSyllableFirstGraphemeWidthSs() {
-        return syllableFirstGraphemeWidthSs;
+    public double getLyricTextWidthSs() {
+        return switch (lyricSlot) {
+            case MeasuredLyric measured -> measured.widthSs();
+            case MissingLyric missing -> missing.widthSs();
+            case NoLyric _ -> 0;
+        };
     }
 
-    void setSyllableFirstGraphemeWidthSs(double syllableFirstGraphemeWidthSs) {
-        this.syllableFirstGraphemeWidthSs = syllableFirstGraphemeWidthSs;
+    /**
+     * What a grace note centers on its notehead. The whole of {@link #getLyricTextWidthSs()} until
+     * {@link ElementColumnBuilder} measures it.
+     */
+    public double getLyricTextFirstGraphemeWidthSs() {
+        return lyricTextFirstGraphemeWidthSs;
+    }
+
+    void setLyricTextFirstGraphemeWidthSs(double lyricTextFirstGraphemeWidthSs) {
+        this.lyricTextFirstGraphemeWidthSs = lyricTextFirstGraphemeWidthSs;
     }
 
     /**
@@ -330,7 +349,7 @@ public final class ElementColumn {
      * for.
      */
     public @Nullable Lyric getLyric() {
-        return lyric != null ? lyric.lyric() : null;
+        return lyricSlot instanceof MeasuredLyric measured ? measured.lyric() : null;
     }
 
     public double getMinGapToNextSyllableSs() {
@@ -385,7 +404,11 @@ public final class ElementColumn {
 
         if (hasSyllable()) {
             sb.append(", syllable='").append(getSyllable()).append('\'');
-            sb.append(", syllableWidth=").append(getSyllableWidthSs());
+            sb.append(", syllableWidth=").append(getLyricTextWidthSs());
+        }
+
+        if (isLyricMissing()) {
+            sb.append(", lyric missing");
         }
 
         if (beaming() == Beaming.BEAMED) {

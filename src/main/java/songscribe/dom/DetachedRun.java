@@ -85,6 +85,13 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         return false;
     }
 
+    @Override
+    public boolean isReachedByTie(int index) {
+        var anchorIndex = lastNonTieSeparatorIndexBefore(index);
+
+        return anchorIndex != null && Tie.holdsFrom(getElement(anchorIndex), getElement(index));
+    }
+
     @SafeVarargs
     @Override
     public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,

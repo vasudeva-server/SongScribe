@@ -174,13 +174,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      */
     private static @Nullable AttachmentTarget selectionTarget(MainFrame mainFrame) {
         var scoreView = mainFrame.getScoreView();
-        var activeLineIndex = scoreView.getSelectionCoordinator().getActiveLineIndex();
+        var line = scoreView.getSelectionCoordinator().getActiveLine();
 
-        if (activeLineIndex == null) {
+        if (line == null) {
             return null;
         }
-
-        var line = scoreView.getSong().getLine(activeLineIndex);
 
         return AttachmentTarget.forElement(line, scoreView.getSingleSelectedElement());
     }
