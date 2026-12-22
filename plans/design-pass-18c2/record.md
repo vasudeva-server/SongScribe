@@ -30,8 +30,8 @@ taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move
 | 4 Contracts | ✅ | n/a | — | For the report of step 9: the insertion preview now draws the stem and flag that the note gets when inserted in no beam, where it drew a standard-length stem. |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | The three affected `GraceEntryTest` methods passed. The pixel checklist waits for the user. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
