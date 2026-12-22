@@ -20,7 +20,9 @@
 package songscribe.ui.dialog;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.JList;
+import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
 import org.junit.jupiter.api.Test;
@@ -37,12 +39,11 @@ class OtherValueComboBoxTest extends UnitTest {
     private static final String CHOICES_FILE = "test-choices";
     private static final String FIRST_CHOICE = "Andante";
 
-    private static OtherValueComboBox combo(OtherValueComboBox.EmptyChoice emptyChoice) {
-        return new OtherValueComboBox(
-            new OtherValuePrompt("Title", "Label"),
-            emptyChoice,
-            List.of(CHOICES_FILE)
-        );
+    /** The combos whose prompt opened, in order. */
+    private final List<OtherValueComboBox> prompted = new CopyOnWriteArrayList<>();
+
+    private OtherValueComboBox combo(OtherValueComboBox.EmptyChoice emptyChoice) {
+        return new OtherValueComboBox(prompted::add, emptyChoice, List.of(CHOICES_FILE));
     }
 
     @Test
@@ -111,7 +112,7 @@ class OtherValueComboBoxTest extends UnitTest {
     }
 
     @Test
-    void testSelectingTheOtherRowOpensThePromptAndCommitsNoValue() {
+    void testSelectingTheOtherRowOpensThePromptAndCommitsNoValue() throws Exception {
         var combo = combo(OtherValueComboBox.EmptyChoice.WITHHELD);
         combo.setSelectedItem(FIRST_CHOICE);
         var otherLabel = combo.getItemAt(combo.getItemCount() - 1);
@@ -119,6 +120,10 @@ class OtherValueComboBoxTest extends UnitTest {
         // The route the Enter key takes, which does not pass through setSelectedIndex.
         combo.setSelectedItem(otherLabel);
 
+        // The prompt opens later on the event dispatch thread, so let what is queued there run.
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertThat(prompted).containsExactly(combo);
         assertThat(combo.getSelectedItem()).isEqualTo(FIRST_CHOICE);
     }
 

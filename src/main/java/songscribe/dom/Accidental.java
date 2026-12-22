@@ -1,5 +1,6 @@
 package songscribe.dom;
 
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
@@ -26,7 +27,7 @@ public enum Accidental {
     }
 
     /**
-     * Grace notes draw this glyph at {@link ElementType#GRACE_NOTE_SCALE}; Bravura's "small"
+     * Grace notes draw this glyph at {@link GraceNoteMetrics#ACCIDENTAL_SCALE}; Bravura's "small"
      * accidentals have non-proportional metrics and no double variants, so they cannot replace it.
      */
     public SMuFLGlyph glyph() {

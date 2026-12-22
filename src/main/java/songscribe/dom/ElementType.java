@@ -23,6 +23,7 @@ package songscribe.dom;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
 import songscribe.smufl.Anchor;
@@ -73,7 +74,7 @@ public enum ElementType {
     DEMI_SEMIQUAVER_REST(Kind.REST, NoteValue.THIRTY_SECOND,
         new DottableGlyphAppearance(SMuFLGlyph.REST_32ND, 0)),
 
-    GRACE_QUAVER(Kind.GRACE_NOTE, NoteValue.EIGHTH, new NoteheadAppearance(StemmedNotehead.BLACK_SMALL)),
+    GRACE_QUAVER(Kind.GRACE_NOTE, NoteValue.EIGHTH, new NoteheadAppearance(StemmedNotehead.BLACK)),
 
     REPEAT_LEFT(Kind.REPEAT, BarAppearance.of(THICK, THIN, DOTS)),
     REPEAT_RIGHT(Kind.REPEAT, BarAppearance.of(DOTS, THIN, THICK)),
@@ -116,8 +117,6 @@ public enum ElementType {
             return Strings.get(labelKey);
         }
     }
-
-    public static final float GRACE_NOTE_SCALE = 0.75f;
 
     private final Kind kind;
     @Nullable
@@ -527,7 +526,7 @@ public enum ElementType {
     private static ElementBounds computeGraceNoteBoundsSs(
         StemmedNotehead notehead
     ) {
-        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(GRACE_NOTE_SCALE);
+        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(GraceNoteMetrics.HEAD_SCALE);
         var headBottomSs = headBBox.bottomSs();
         var headRightSs = headBBox.rightSs();
 
@@ -548,11 +547,13 @@ public enum ElementType {
 
     /**
      * @return where the stem of a grace note with this head, which always points up, attaches to
-     *     it: from the head's origin, at {@link #GRACE_NOTE_SCALE}
+     *     it: from the head's origin, at {@link GraceNoteMetrics#HEAD_SCALE}
      */
     public static Anchor graceStemUpSE(StemmedNotehead notehead) {
         var anchor = SMuFLMetadata.stemAnchors(notehead).stemUpSE();
-        return new Anchor(anchor.xSs() * GRACE_NOTE_SCALE, anchor.ySs() * GRACE_NOTE_SCALE);
+        var scale = GraceNoteMetrics.HEAD_SCALE;
+
+        return new Anchor(anchor.xSs() * scale, anchor.ySs() * scale);
     }
 
     private static ElementBounds computeGlyphBoundsSs(SMuFLGlyph glyph) {

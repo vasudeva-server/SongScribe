@@ -952,8 +952,10 @@ when the user changes the decision.
 
 **Grace notes**
 
-- The head of a grace note is the font's small black notehead, `noteheadBlackSmall`, drawn at the grace
-  size. The user chose it over a reduced copy of the ordinary head.
+- The head of a grace note is the ordinary black notehead, `noteheadBlack`, drawn at 70%. Do not use the
+  font's `noteheadBlackSmall`: it is wider than the ordinary head.
+- The stem of a grace note is 2.8 staff spaces long, as in LilyPond.
+- The flag of a grace note is the ordinary flag drawn at 67%, the proportion in LilyPond.
 
 **Attachments and playback**
 

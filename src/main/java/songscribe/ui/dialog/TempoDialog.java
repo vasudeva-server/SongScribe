@@ -61,7 +61,7 @@ public class TempoDialog extends MarkDialog<Tempo> {
         MainFrame mainFrame, Subject subject, DialogOps<? extends @Nullable Tempo, Tempo> ops) {
         super(mainFrame, Strings.get(subject.titleKey), ops);
 
-        tempoSection = new TempoSection(bindings(), subject.descriptionFileNames);
+        tempoSection = new TempoSection(mainFrame, bindings(),subject.descriptionFileNames);
         contentPanel.add(BorderLayout.CENTER, tempoSection);
     }
 

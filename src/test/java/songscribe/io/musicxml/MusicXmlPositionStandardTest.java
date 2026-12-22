@@ -63,8 +63,8 @@ class MusicXmlPositionStandardTest extends UnitTest {
 
     private static final int MIDDLE_LINE = 0;
 
-    /** The tip of a stem of 3.5 staff spaces that starts at the middle line, 2 staff spaces below the top line. */
-    private static final String MIDDLE_LINE_STEM_TIP_IN_STANDARD = "15";
+    /** The tip of a grace stem of 2.8 staff spaces that starts at the middle line, 2 staff spaces below the top line. */
+    private static final String MIDDLE_LINE_STEM_TIP_IN_STANDARD = "8.00";
 
     static Stream<MovedMarkCase> marksWithAPosition() {
         return MovedMarkCase.cases().filter(testCase -> !testCase.writtenOn().isEmpty());

@@ -3,8 +3,8 @@ package songscribe.layout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Accidental;
-import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -14,19 +14,19 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public final class AccidentalGeometry {
 
-    /** The accidental-to-notehead gap. */
+    /** The gap from the ink of the accidental to the notehead, the same for a grace note. */
     public static final float ACCIDENTAL_PADDING_SS = 0.3375f; // 2.7px / 8 px/ss
 
     private AccidentalGeometry() {}
 
     /**
-     * @param startXSs the X of the glyph's left edge
+     * @param startXSs the X of the glyph's origin
      */
     public record PlacedAccidental(Accidental accidental, float startXSs) {}
 
     /**
      * The place of a grace note's accidental holds for the glyph drawn at
-     * {@link ElementType#GRACE_NOTE_SCALE}. Spacing reserves room from this place, so an accidental
+     * {@link GraceNoteMetrics#ACCIDENTAL_SCALE}. Spacing reserves room from this place, so an accidental
      * drawn elsewhere or at another scale collides with what is in front of it.
      *
      * @return {@code null} when the note draws no accidental
@@ -38,10 +38,9 @@ public final class AccidentalGeometry {
             return null;
         }
 
-        var widthSs = (float) SMuFLMetadata.advanceWidthSs(accidental.glyph());
-        var startXSs = -drawnScale(note) * (ACCIDENTAL_PADDING_SS + widthSs);
+        var inkRightSs = SMuFLMetadata.bboxSs(accidental.glyph()).scale(drawnScale(note)).rightSs();
 
-        return new PlacedAccidental(accidental, startXSs);
+        return new PlacedAccidental(accidental, (float) -(ACCIDENTAL_PADDING_SS + inkRightSs));
     }
 
     /**
@@ -70,6 +69,6 @@ public final class AccidentalGeometry {
     }
 
     private static float drawnScale(NoteElement note) {
-        return note.getType().isGraceNote() ? ElementType.GRACE_NOTE_SCALE : 1;
+        return note.getType().isGraceNote() ? GraceNoteMetrics.ACCIDENTAL_SCALE : 1;
     }
 }

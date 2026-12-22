@@ -25,13 +25,13 @@ taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Note geometry*: the seven production types and `StemGeometryTest`. No order to fix, and no open ownership question. |
-| 2 Class design | ✅ | ✅ | — | For the report of step 9: the ledger lines of a grace note were sized from the full-size head (`NoteGeometry.getLedgerLineGeometry`); they now come from `NoteElement.headBBoxSs`. |
-| 3 Unrepresentable states and placement | ✅ | ✅ | — | For the report of step 9, two defects fixed: a grace note could hold dots that reserved space and were never drawn (`NoteElement.dots`); the dots of a rest had no reserved space (`ElementColumnBuilder`). Step 4 fixed one more: the accidental of a grace note did not shorten the ledger lines beside it (`NoteGeometry.getLedgerLineGeometry`). |
-| 4 Contracts | ✅ | n/a | — | For the report of step 9: the insertion preview now draws the stem and flag that the note gets when inserted in no beam, where it drew a standard-length stem. |
+| 2 Class design | ✅ | ✅ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The three affected `GraceEntryTest` methods passed. The pixel checklist waits for the user. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -92,13 +92,6 @@ to be. Deleted from the register when claimed.
 Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis. Harvested to the register at step 9, before this file is
 deleted.
-
-- **→ Step 7b.** The visual gate covers the small grace head with its stem, flag and ledger lines, and
-  the narrower space that a grace accidental reserves, and the ledger line that a grace accidental
-  shortens.
-- **→ Step 7b.** The visual gate covers the stem and flag of the insertion preview, for a note far
-  from the middle line and for a forced stem: they match the inserted unbeamed note.
-- **→ Step 7b.** The visual gate covers the wider space of a dotted rest.
 
 ## Domain promises decided
 

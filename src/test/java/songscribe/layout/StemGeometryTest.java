@@ -34,6 +34,7 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.engraving.StaffPosition;
 import songscribe.engraving.StemMetrics;
 import songscribe.smufl.SMuFLMetadata;
@@ -112,7 +113,7 @@ class StemGeometryTest extends UnitTest {
 
         var flagGlyph = noteType.getFlagGlyph(direction);
         assertThat(flagGlyph).as("the note has a flag").isNotNull();
-        var scale = noteType.isGraceNote() ? (double) ElementType.GRACE_NOTE_SCALE : 1.0;
+        var scale = noteType.isGraceNote() ? (double) GraceNoteMetrics.FLAG_SCALE : 1.0;
         var glyphTopFromOriginSs = SMuFLMetadata.bboxSs(flagGlyph).topSs() * scale;
 
         var flagBox = StemGeometry.flagBBoxLocalSs(note, Beaming.UNBEAMED);

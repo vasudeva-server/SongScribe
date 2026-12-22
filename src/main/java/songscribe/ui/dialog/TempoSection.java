@@ -41,6 +41,7 @@ import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 
@@ -82,13 +83,14 @@ class TempoSection extends JPanel {
     private final Property<Boolean> showOnlyDescription;
 
     /**
+     * @param mainFrame the owner of the prompt that the description combo opens
      * @param bindings  the owning dialog's bindings, which the two rule bindings belong to and
      *                  which the dialog's close disposes
      * @param fileNames resource file names from which to load description values
      * @effects declares two bindings on {@code bindings}, and settles both controls through
      *          them before returning
      */
-    TempoSection(Bindings bindings, List<String> fileNames) {
+    TempoSection(MainFrame mainFrame, Bindings bindings, List<String> fileNames) {
         tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
@@ -97,11 +99,14 @@ class TempoSection extends JPanel {
             Strings.get(Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION)
         );
 
+        var prompt = new OtherValuePrompt(
+            Strings.get(Strings.DIALOG_TEMPO_TITLE),
+            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT)
+        );
+
         tempoDescriptionCombo = new OtherValueComboBox(
-            new OtherValuePrompt(
-                Strings.get(Strings.DIALOG_TEMPO_TITLE),
-                Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT)
-            ),
+            combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())
+                .setVisible(true),
             OtherValueComboBox.EmptyChoice.OFFERED,
             fileNames
         );

@@ -39,8 +39,6 @@ import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.ElementColumnBuilder;
-import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
@@ -64,7 +62,9 @@ public final class GraceModeManager {
 
     private enum Phase {
         BUTTON_HELD,
-        AWAITING_HOST
+        AWAITING_HOST,
+        /** The insertion is over, so nothing may project the pair from it. */
+        PAIRING
     }
 
     /** How far the mouse may move on screen before a release stops counting as a click. */
@@ -85,8 +85,16 @@ public final class GraceModeManager {
             return new ActiveGrace(insertion, component, Phase.AWAITING_HOST);
         }
 
+        ActiveGrace pairing() {
+            return new ActiveGrace(insertion, component, Phase.PAIRING);
+        }
+
         boolean isAwaitingHost() {
             return phase == Phase.AWAITING_HOST;
+        }
+
+        boolean isPairing() {
+            return phase == Phase.PAIRING;
         }
 
         NoteElement note() {
@@ -115,10 +123,6 @@ public final class GraceModeManager {
     /** Null when no grace note entry is in progress. */
     @Nullable
     private ActiveGrace activeGrace = null;
-
-    // The locked x, grace index, preview element and layout are all fixed while the grace note
-    // awaits its host, so this is not recomputed per paint frame.
-    private InsertionSpacingCalculator.@Nullable InsertionResult cachedHostInsertion;
 
     @Nullable
     private Point mouseDownPoint;
@@ -162,25 +166,17 @@ public final class GraceModeManager {
     }
 
     /**
-     * Null when grace mode is not in progress, or when the layout or the grace note's column in
-     * it is not available.
+     * The X the host note gets when it is inserted as the preview element now stands. It does not
+     * follow the mouse horizontally, but it changes with the pitch of the preview element, because
+     * the flag of the grace note takes room only from a host that is level with it.
+     *
+     * @return null when grace mode is not in progress, when the host is already placed, when there is
+     *     no preview element, or when the layout or the grace note's column in it is not available
      */
     public @Nullable Double getLockedInsertionXSs() {
-        var graceColumn = activeGrace == null ? null : activeGrace.column();
+        var hostInsertion = activeGrace == null ? null : computeHostInsertion(activeGrace);
 
-        if (graceColumn == null) {
-            return null;
-        }
-
-        var previewElement = EditModeManager.getPreviewElement();
-        var hostLeftExtentSs = previewElement != null
-            ? ElementColumnBuilder.calculateLeftExtentSs(previewElement)
-            : 0;
-
-        return graceColumn.getXSs()
-            + graceColumn.getRightExtentSs()
-            + HorizontalSpacingCalculator.GRACE_HOST_REST_SS
-            + Math.abs(hostLeftExtentSs);
+        return hostInsertion == null ? null : hostInsertion.insertedElementXSs();
     }
 
     /** Null if not in progress. */
@@ -217,31 +213,33 @@ public final class GraceModeManager {
         return grace.index();
     }
 
-    /** Null when no grace note awaits its host. */
+    /**
+     * Null when no grace note awaits its host, and under the conditions of
+     * {@link #getLockedInsertionXSs}.
+     */
     public InsertionSpacingCalculator.@Nullable InsertionResult getHostInsertionPreview() {
-        return cachedHostInsertion;
+        var grace = activeGrace;
+
+        return grace == null || !grace.isAwaitingHost() ? null : computeHostInsertion(grace);
     }
 
-    /** Null if no preview element is showing or the host note would not fit on the line. */
-    private InsertionSpacingCalculator.@Nullable InsertionResult computeHostInsertion(ActiveGrace grace) {
+    /**
+     * Null if the host is already placed, if there is no preview element, or if the layout or the
+     * grace note's column in it is not available.
+     */
+    private static InsertionSpacingCalculator.@Nullable InsertionResult computeHostInsertion(ActiveGrace grace) {
         var previewElement = EditModeManager.getPreviewElement();
 
-        if (previewElement == null) {
+        if (grace.isPairing() || previewElement == null || grace.column() == null) {
             return null;
         }
 
         var component = grace.component();
 
-        var result = InsertionSpacingCalculator.calculateInsertion(
+        return InsertionSpacingCalculator.calculateInsertion(
             grace.insertion().projectedPairing(previewElement),
             component.requireLayoutResult(), component.getLyricMeasurement()
         );
-
-        if (!result.measuredLine().fits()) {
-            return null;
-        }
-
-        return result;
     }
 
     public boolean mousePressed(LineComponent lineComponent, MouseEvent e) {
@@ -484,14 +482,14 @@ public final class GraceModeManager {
         activeGrace = grace.awaitingHost();
         justEnteredInsert = suppressNextClick;
 
-        if (getLockedInsertionXSs() == null) {
+        var hostInsertion = computeHostInsertion(grace);
+
+        if (hostInsertion == null) {
             abort(grace);
             return;
         }
 
-        var hostInsertion = computeHostInsertion(grace);
-
-        if (hostInsertion == null) {
+        if (!hostInsertion.measuredLine().fits()) {
             abort(grace);
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(grace.component()),
@@ -501,7 +499,6 @@ public final class GraceModeManager {
             return;
         }
 
-        cachedHostInsertion = hostInsertion;
         PreviewElementManager.restorePreviewElement(grace.component());
     }
 
@@ -562,6 +559,9 @@ public final class GraceModeManager {
             return;
         }
 
+        // The song change that the bracket posts places the preview while grace mode is in progress.
+        activeGrace = grace.pairing();
+
         line.getSong().withModification(() -> {
             // Before the host insertion below, while the element after the grace note is still
             // the one the grace note was inserted in front of.
@@ -605,7 +605,6 @@ public final class GraceModeManager {
         // Grace mode must be over before the message is posted, so that
         // enableFromGraceModeState() enables the actions lacking ENABLED_IN_GRACE_MODE again.
         activeGrace = null;
-        cachedHostInsertion = null;
         mouseDownPoint = null;
         mouseDownTime = 0;
         justEnteredInsert = false;
@@ -621,8 +620,7 @@ public final class GraceModeManager {
         SwingUtilities.invokeLater(() -> Actions.GRACE_EIGHTH_NOTE_ACTION.setEnabled(true));
 
         // An abort posts no song change. A commit posts one while grace mode is still in
-        // progress, so the preview it places has the locked position of the host. The host
-        // preview's connecting glissando also shows only while a grace note awaits its host, and
+        // progress, when the preview has no position. The host preview's connecting glissando also shows only while a grace note awaits its host, and
         // nothing else takes its overlay down.
         PreviewElementManager.reanchorPreviewElement();
     }

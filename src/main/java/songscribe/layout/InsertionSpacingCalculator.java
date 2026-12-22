@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.List;
 import java.util.TreeMap;
 
+import songscribe.dom.AccidentalChain;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
@@ -34,7 +35,7 @@ import songscribe.dom.StaffElement;
  * Spacing calculations for an edit of a line's elements, answering where an inserted element goes
  * and whether the line still fits, without committing to a full relayout.
  * <p>
- * Pure measurement: neither the line nor the elements of the edit are mutated. The verdict is that
+ * Pure measurement: the line and the elements of the edit are left as they were. The verdict is that
  * of the committed layout, so an edit this accepts always lays out. An edit is refused only when
  * even full compression to every gap's strut overflows the margin.
  */
@@ -49,10 +50,30 @@ public final class InsertionSpacingCalculator {
     private InsertionSpacingCalculator() {}
 
     /**
+     * On a line with room to spare, the inserted element lands at the X that the committed layout
+     * gives it, for as long as the elements in front of it stay where they are.
+     *
      * @param edit   inserts one element, at or before the line's effective end, and removes none
      * @param layout the line's layout as it stands
      */
     public static InsertionResult calculateInsertion(
+        ProjectedEdit edit, LayoutResult layout, LyricMeasurement lyricMeasurement) {
+
+        // The projection measures a tie by the pitches of its notes, and a note not yet on a line
+        // can have none.
+        var provisionalStamps = edit.walk().stream().map(AccidentalChain.Restamp::stampProvisionally).toList();
+
+        try {
+            return calculateStampedInsertion(edit, layout, lyricMeasurement);
+        } finally {
+            provisionalStamps.forEach(AccidentalChain.ProvisionalStamp::restore);
+        }
+    }
+
+    /**
+     * @param edit its notes hold the accidental states that the edit gives them
+     */
+    private static InsertionResult calculateStampedInsertion(
         ProjectedEdit edit, LayoutResult layout, LyricMeasurement lyricMeasurement) {
 
         var line = edit.line();
@@ -62,7 +83,7 @@ public final class InsertionSpacingCalculator {
 
         // Layout pins the terminal barline flush right, so the insertion does not shift it.
         var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
-        var springs = LyricLift.applyLyricLift(HorizontalSpacingCalculator.buildSprings(columns, line), columns);
+        var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line);
 
         // The element lands where its left neighbor's spring wants it, measured from that
         // neighbor's *current* position — only what follows the insertion point moves.

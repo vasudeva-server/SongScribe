@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.KeyChangeElement;
@@ -266,11 +268,18 @@ public final class LayoutHitTester {
 
             var song = line.getSong();
 
-            // Space the pair through the spring engine the committed layout uses, so the preview
-            // honours the song's line rest instead of a fixed default gap.
+            // The whole line is measured, not the last pair alone, because the lyrics of any gap
+            // widen every gap of the line.
+            var columns = new ArrayList<ElementColumn>(elementCount + 1);
+
+            for (var i = 0; i < elementCount; i++) {
+                columns.add(layoutResult.requireElementColumn(line.getElement(i)));
+            }
+
+            columns.add(insertionColumn);
+
             var naturalXSs = lastColumn.getXSs()
-                + HorizontalSpacingCalculator.buildSpring(
-                    lastColumn, insertionColumn, song.getLineRest()).naturalLengthSs();
+                + HorizontalSpacingCalculator.buildIdealSprings(columns, line).getLast().naturalLengthSs();
 
             // The line can already be visually full — its committed elements compressed to fit —
             // so the preview's default spacing can overrun what room is actually left. The nearest

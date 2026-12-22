@@ -114,26 +114,11 @@ public class ElementColumnBuilder {
     private ElementColumn buildColumn(
         StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
 
-        var beaming = Beaming.of(beam);
-        var extents = new ElementColumn.Extents(
-            calculateLeftExtentSs(element),
-            calculateRightExtentSs(element, beaming),
-            calculateRightExtentExcludingAugmentationSs(element, beaming),
-            calculateStemTopSs(element, beaming),
-            calculateStemBottomSs(element, beaming));
-
-        var column = new ElementColumn(element, extents, lyricSlot, beam);
+        var column = buildInkColumn(element, lyricSlot, beam);
         var lyric = column.getLyric();
 
         if (lyric != null) {
             column.setLyricTextFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(textOf(lyric)));
-        }
-
-        // Lyric centering must use the notehead alone, not the (possibly flag-inflated) right extent,
-        // so a flag never shifts the syllable off the notehead. Non-note columns keep the default
-        // (their augmentation-excluded right extent).
-        if (element.getType().isNote()) {
-            column.setNoteheadWidthSs(element.getType().getElementWidthSs());
         }
 
         var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
@@ -158,20 +143,40 @@ public class ElementColumnBuilder {
     }
 
     /**
-     * @return the column; its X is unset
+     * For an element that is on no line, as a preview is.
+     *
+     * @return the column of the element with no beam and no lyric; its X is unset, and it reserves
+     *     no gap to a following syllable, so no column with a lyric can follow it
      */
     static ElementColumn buildLightweightColumn(StaffElement element) {
-        var extents = new ElementColumn.Extents(
-            calculateLeftExtentSs(element),
-            calculateRightExtentSs(element, Beaming.UNBEAMED),
-            calculateRightExtentExcludingAugmentationSs(element, Beaming.UNBEAMED),
-            0,
-            0);
-
-        return new ElementColumn(element, extents, new ElementColumn.NoLyric(), null);
+        return buildInkColumn(element, new ElementColumn.NoLyric(), null);
     }
 
-    public static double calculateLeftExtentSs(StaffElement element) {
+    private static ElementColumn buildInkColumn(
+        StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
+
+        var beaming = Beaming.of(beam);
+        var extents = new ElementColumn.Extents(
+            calculateLeftExtentSs(element),
+            calculateRightExtentSs(element, beaming),
+            calculateRightExtentExcludingAugmentationSs(element, beaming),
+            calculateStemTopSs(element, beaming),
+            calculateStemBottomSs(element, beaming));
+
+        var column = new ElementColumn(element, extents, lyricSlot, beam);
+        var elementType = element.getType();
+
+        // Lyric centering must use the notehead alone, not the (possibly flag-inflated) right extent,
+        // so a flag never shifts the syllable off the notehead. Non-note columns keep the default
+        // (their augmentation-excluded right extent).
+        if (elementType.isNote()) {
+            column.setNoteheadWidthSs(elementType.getElementWidthSs());
+        }
+
+        return column;
+    }
+
+    private static double calculateLeftExtentSs(StaffElement element) {
         // Any other element starts at its glyph origin.
         return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
     }
@@ -252,7 +257,7 @@ public class ElementColumnBuilder {
      * {@linkplain StemGeometry#stemTipYSs tip of the stem}, which for a beamed note is not where the
      * stem is drawn to. For any other element, the top of its head.
      */
-    double calculateStemTopSs(StaffElement element, Beaming beaming) {
+    static double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isUp()) {
@@ -266,7 +271,7 @@ public class ElementColumnBuilder {
      * The mirror of {@link #calculateStemTopSs} for a stem that points down: its tip by the same
      * rule per {@code beaming}, or else the bottom of the element's head.
      */
-    double calculateStemBottomSs(StaffElement element, Beaming beaming) {
+    static double calculateStemBottomSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isDown()) {

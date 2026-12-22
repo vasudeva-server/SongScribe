@@ -21,6 +21,7 @@ package songscribe.ui.dialog;
 
 import java.awt.Component;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListSelectionModel;
@@ -33,7 +34,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.error.RuntimeError;
-import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
 /**
@@ -85,7 +85,7 @@ final class OtherValueComboBox extends JComboBox<String> {
      */
     static final int EMPTY_INDEX = 0;
 
-    private final OtherValuePrompt prompt;
+    private final Consumer<OtherValueComboBox> promptOpener;
     private final DefaultComboBoxModel<String> comboModel = new DefaultComboBoxModel<>();
     private final boolean offersEmptyChoice;
     private boolean emptyChoiceSelectable = true;
@@ -94,18 +94,19 @@ final class OtherValueComboBox extends JComboBox<String> {
      * Builds the combo: the {@code (none)} row when asked for, then the values read from
      * {@code fileNames} in the order given, then {@code Other…}.
      *
-     * @param prompt      the title and field label of the prompt that {@code Other…} opens, as
-     *                    resolved text
-     * @param emptyChoice whether the list offers the {@code (none)} row first
-     * @param fileNames   names of the {@code /conf} resources to read values from, one value per
-     *                    line; blank lines are skipped
+     * @param promptOpener opens the prompt of the {@code Other…} row for the combo it is given, and
+     *                     selects the value the user enters in that combo
+     * @param emptyChoice  whether the list offers the {@code (none)} row first
+     * @param fileNames    names of the {@code /conf} resources to read values from, one value per
+     *                     line; blank lines are skipped
      * @effects installs this combo's model and renderer, and reads each named resource
      * @throws RuntimeException via {@link RuntimeError#missingResource}, exiting the application,
      *                          when a named resource is absent or unreadable, or when the rows
      *                          leave nothing selectable — each is a damaged installation
      */
-    OtherValueComboBox(OtherValuePrompt prompt, EmptyChoice emptyChoice, List<String> fileNames) {
-        this.prompt = prompt;
+    OtherValueComboBox(
+        Consumer<OtherValueComboBox> promptOpener, EmptyChoice emptyChoice, List<String> fileNames) {
+        this.promptOpener = promptOpener;
         offersEmptyChoice = emptyChoice == EmptyChoice.OFFERED;
         setModel(comboModel);
 
@@ -171,7 +172,7 @@ final class OtherValueComboBox extends JComboBox<String> {
             var index = comboModel.getIndexOf(text);
 
             if (index == otherIndex()) {
-                SwingUtilities.invokeLater(this::promptForOther);
+                SwingUtilities.invokeLater(() -> promptOpener.accept(this));
                 return;
             }
 
@@ -260,12 +261,6 @@ final class OtherValueComboBox extends JComboBox<String> {
 
     private static String displayText(String value) {
         return value.isEmpty() ? Strings.get(Strings.LABEL_NONE) : value;
-    }
-
-    private void promptForOther() {
-        var mainFrame = MainFrame.getInstance();
-        new OtherValueDialog(mainFrame, prompt, new OtherValueController(this).ops())
-            .setVisible(true);
     }
 
     /**

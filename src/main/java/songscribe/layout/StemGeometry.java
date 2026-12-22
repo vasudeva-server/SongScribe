@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.engraving.StemMetrics;
 import songscribe.smufl.Anchor;
 import songscribe.smufl.BBox;
@@ -121,13 +122,13 @@ public final class StemGeometry {
             return stemLeftXSs;
         }
 
-        return stemLeftXSs + StemMetrics.thicknessSs() * (1 - ElementType.GRACE_NOTE_SCALE) / 2;
+        return stemLeftXSs + StemMetrics.thicknessSs() * (1 - GraceNoteMetrics.FLAG_SCALE) / 2;
     }
 
     /**
      * Spacing and dot clearance reserve this box, so the drawn flag must lie in it.
      *
-     * @return the box of the flag as drawn, at {@link ElementType#GRACE_NOTE_SCALE} for a grace
+     * @return the box of the flag as drawn, at {@link GraceNoteMetrics#FLAG_SCALE} for a grace
      *     note, hanging from the {@linkplain #stemTipYSs tip of the unbeamed stem}; {@code null}
      *     when the note is beamed or has no flag
      */
@@ -148,7 +149,7 @@ public final class StemGeometry {
 
         var glyphBBox = SMuFLMetadata.bboxSs(flagGlyph);
         var drawnBBox = noteType.isGraceNote()
-            ? glyphBBox.scale(ElementType.GRACE_NOTE_SCALE)
+            ? glyphBBox.scale(GraceNoteMetrics.FLAG_SCALE)
             : glyphBBox;
 
         return drawnBBox

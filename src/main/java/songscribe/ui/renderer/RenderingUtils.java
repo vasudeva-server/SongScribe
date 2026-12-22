@@ -26,8 +26,9 @@ import java.awt.Graphics2D;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ElementType;
+import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
+import songscribe.engraving.GraceNoteMetrics;
 import songscribe.engraving.LedgerLine;
 import songscribe.hit.HitTarget;
 import songscribe.smufl.BravuraFont;
@@ -49,7 +50,9 @@ public final class RenderingUtils {
 
     public static final Font MUSIC_FONT;
 
-    public static final Font GRACE_NOTE_FONT;
+    private static final Font GRACE_HEAD_FONT;
+    private static final Font GRACE_FLAG_FONT;
+    private static final Font GRACE_ACCIDENTAL_FONT;
 
     /**
      * Callers needing a different size should call {@code deriveFont()}.
@@ -61,14 +64,28 @@ public final class RenderingUtils {
     static {
         try {
             MUSIC_FONT = getMusicFont();
-            GRACE_NOTE_FONT = getMusicFont().deriveFont(FONT_SIZE * ElementType.GRACE_NOTE_SCALE);
+            GRACE_HEAD_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.HEAD_SCALE);
+            GRACE_FLAG_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.FLAG_SCALE);
+            GRACE_ACCIDENTAL_FONT = MUSIC_FONT.deriveFont(FONT_SIZE * GraceNoteMetrics.ACCIDENTAL_SCALE);
         } catch (Exception e) {
             throw new RuntimeException("Cannot load required fonts for rendering.", e);
         }
     }
 
-    public static Font getGlyphFont(StaffElement note) {
-        return note.getType().isGraceNote() ? GRACE_NOTE_FONT : MUSIC_FONT;
+    static Font headFont(NoteElement note) {
+        return fontFor(note, GRACE_HEAD_FONT);
+    }
+
+    static Font flagFont(NoteElement note) {
+        return fontFor(note, GRACE_FLAG_FONT);
+    }
+
+    static Font accidentalFont(NoteElement note) {
+        return fontFor(note, GRACE_ACCIDENTAL_FONT);
+    }
+
+    private static Font fontFor(NoteElement note, Font graceFont) {
+        return note.getType().isGraceNote() ? graceFont : MUSIC_FONT;
     }
 
     public static final Color STAFF_LINE_COLOR = Color.BLACK;

@@ -68,7 +68,8 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
         try (var _ = GraphicsState.save(g2, FONT)) {
             g2.setFont(RenderingUtils.MUSIC_FONT);
             var dotStr = SMuFLGlyph.AUGMENTATION_DOT.asString();
-            DotGeometry.forEachDotPosition(rest, dotX -> g2.drawString(dotStr, (float) dotX, 0f));
+            DotGeometry.forEachDotPosition(
+                rest, (dotX, yOffset) -> g2.drawString(dotStr, dotX.floatValue(), yOffset.floatValue()));
         }
     }
 }

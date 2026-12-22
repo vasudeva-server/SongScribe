@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -40,12 +41,14 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -56,6 +59,7 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
@@ -68,7 +72,8 @@ import static songscribe.layout.LineLayouts.layOut;
 /**
  * {@link InsertionSpacingCalculator} measures the line as the committed layout will: a key change
  * already on the line is measured against the key a pasted key change in front of it establishes,
- * and a note inserted first lands where the committed layout puts it. An edit is accepted exactly
+ * and a note inserted first, or as the host of a grace note, lands where the committed layout puts
+ * it: the host as far from its grace note. An edit is accepted exactly
  * where the line that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
@@ -139,6 +144,54 @@ class InsertionSpacingCalculatorTest extends UnitTest {
             .as("the fixture reaches the case only if the accidental moves the note past the gap end")
             .isGreaterThan(HorizontalSpacingCalculator.calculateFirstInkXSs(line));
         assertThat(insertion.insertedElementXSs()).isCloseTo(committedXSs, within(TOLERANCE_SS));
+    }
+
+    /** Every position but that of the grace note, because a host cannot sound its grace note's pitch. */
+    static IntStream hostPositions() {
+        return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value())
+            .filter(position -> position != STAFF_POSITION);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hostPositions")
+    void testTheHostOfAGraceNoteLandsWhereTheCommittedLayoutPutsIt(int hostPosition) {
+        var line = buildSong(draft -> draft.append(crotchet())).getLine(0);
+
+        assertHostLandsWhereCommitted(line, INSERTION_INDEX, note(hostPosition));
+    }
+
+    /** A tie that passes over the grace note is judged by the pitch of the host, which has none yet. */
+    @Test
+    void testAHostAtThePitchOfATieOverTheGraceNoteLandsWhereTheCommittedLayoutPutsIt() {
+        assertHostLandsWhereCommitted(songWithTiedNotes().getLine(0), SECOND_NOTE_INDEX, crotchet());
+    }
+
+    private static void assertHostLandsWhereCommitted(Line line, int graceIndex, NoteElement host) {
+        var song = line.getSong();
+        var grace = graceQuaver(STAFF_POSITION);
+        var provisional = line.insertProvisionally(graceIndex, grace);
+        var hostStateBefore = host.accidentalState();
+
+        var layoutBefore = layOut(line);
+
+        var insertion = InsertionSpacingCalculator.calculateInsertion(
+            provisional.projectedPairing(host), layoutBefore, LYRIC_MEASUREMENT);
+
+        assertThat(host.accidentalState()).as("the measurement leaves the host as it was").isEqualTo(hostStateBefore);
+
+        song.withModification(() -> {
+            provisional.commit();
+            line.insertRun(graceIndex + 1, List.of(host));
+            line.write(grace, new ElementWrite.SetSlide(Slide.GLISSANDO));
+            line.normalizeGracePair(graceIndex);
+        });
+
+        // From the grace note, because the lyrics of the edited line can move the grace note too.
+        var committed = layOut(line);
+        var committedGapSs = committed.getElementXSs(host) - committed.getElementXSs(grace);
+
+        assertThat(insertion.insertedElementXSs() - layoutBefore.getElementXSs(grace))
+            .isCloseTo(committedGapSs, within(TOLERANCE_SS));
     }
 
     @Test

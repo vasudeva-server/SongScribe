@@ -43,8 +43,7 @@ public final class StemMetrics {
      */
     public static final double STEM_LENGTH_SS = 3.5;
 
-    /** Stem length for grace notes in staff-space units — a SongScribe decision, not a port. */
-    public static final double GRACE_NOTE_STEM_LENGTH_SS = 2.5;
+    public static final double GRACE_NOTE_STEM_LENGTH_SS = STEM_LENGTH_SS * GraceNoteMetrics.STEM_LENGTH_FRACTION;
 
     private StemMetrics() {}
 

@@ -43,10 +43,13 @@ import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dottable;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
+import songscribe.engraving.Staff;
+import songscribe.engraving.StemMetrics;
 import songscribe.error.RuntimeError;
 
 // The document model's stem arms, imported by their nested names: the simple name Stem is the
@@ -69,14 +72,6 @@ final class NoteBuilder {
     private static final int ORDER_ARTICULATIONS = 4;
     private static final int ORDER_DYNAMICS = 5;
     private static final int ORDER_FERMATA = 6;
-
-    // A staff position is half a staff space.
-    private static final int TENTHS_PER_STAFF_POSITION = MusicXmlUnits.TENTHS_PER_STAFF_SPACE / 2;
-
-    // The usual length of a stem, 3.5 staff spaces, from the notehead up to the tip.
-    private static final int GRACE_STEM_EXTENSION_TENTHS = 35;
-
-    private static final int MIDDLE_LINE_TO_TOP_LINE_TENTHS = 2 * MusicXmlUnits.TENTHS_PER_STAFF_SPACE;
 
     private NoteBuilder() {}
 
@@ -326,12 +321,10 @@ final class NoteBuilder {
         if (element.getType().isGraceNote()) {
             var pmStem = context.factory().createStem();
             pmStem.setValue(StemMapping.toMusicXml(songscribe.dom.Direction.UP));
-            // MusicXML states the tip of the stem from the top line, positive upward. A staff
-            // position counts from the middle line, positive downward.
-            pmStem.setDefaultY(BigDecimal.valueOf(
-                element.getStaffPosition().value() * -TENTHS_PER_STAFF_POSITION
-                    + GRACE_STEM_EXTENSION_TENTHS
-                    - MIDDLE_LINE_TO_TOP_LINE_TENTHS));
+            // MusicXML states the tip of the stem from the top line, positive upward. The metrics
+            // count from the middle line, positive downward.
+            var tipAboveTopLineSs = -StemMetrics.graceStemTopYSs(element.getStaffPosition()) - Staff.STAFF_HALF_SS;
+            pmStem.setDefaultY(MusicXmlUnits.ssAsTenths(new Ss(tipAboveTopLineSs)));
 
             return pmStem;
         }

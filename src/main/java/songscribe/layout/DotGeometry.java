@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.function.BiConsumer;
-import java.util.function.DoubleConsumer;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 
@@ -67,17 +66,31 @@ public final class DotGeometry {
         NoteElement note, Beaming beaming, BiConsumer<? super Double, ? super Double> consumer
     ) {
         var position = note.getStaffPosition();
-        var yOffsetSs = (dotRowSp(position) - position.value()) * Staff.HALF_SPACE_SS;
+        var yOffsetSs = rowOffsetSs(position, position);
 
         dotXsSs(firstDotXSs(note, beaming), note.dots())
             .forEach(dotXSs -> consumer.accept(dotXSs, yOffsetSs));
     }
 
     /**
-     * @param consumer takes the X of each dot's origin, from the rest's origin
+     * @param consumer takes the X and then the Y of each dot's origin, from the rest's origin
+     * @invariant each dot is centered in the space above the middle line, whatever the rest's seat
      */
-    public static void forEachDotPosition(RestElement rest, DoubleConsumer consumer) {
-        dotXsSs(firstDotXSs(rest), rest.dots()).forEach(consumer);
+    public static void forEachDotPosition(
+        RestElement rest, BiConsumer<? super Double, ? super Double> consumer
+    ) {
+        var yOffsetSs = rowOffsetSs(StaffPosition.MIDDLE_LINE, rest.seatSp());
+
+        dotXsSs(firstDotXSs(rest), rest.dots())
+            .forEach(dotXSs -> consumer.accept(dotXSs, yOffsetSs));
+    }
+
+    /**
+     * @param dotted the position whose {@link #dotRowSp} the dots are in
+     * @param origin the position that the offset is measured from
+     */
+    private static double rowOffsetSs(StaffPosition dotted, StaffPosition origin) {
+        return (dotRowSp(dotted) - origin.value()) * Staff.HALF_SPACE_SS;
     }
 
     /**

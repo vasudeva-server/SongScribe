@@ -65,10 +65,9 @@ public final class HorizontalSpacingCalculator {
     public static final double DEFAULT_COLUMN_GAP_SS = 2.5;  // 20px
     /**
      * Ideal gap between a grace note and its host note: independent of the song's line rest and of
-     * the line's syllables, and the one gap the lyric lift never widens. Shared by the spring path
-     * ({@link #buildSpring}) and the grace-insertion lock preview.
+     * the line's syllables, and the one gap the lyric lift never widens.
      */
-    public static final double GRACE_HOST_REST_SS = 2.0;  // 16px
+    private static final double GRACE_HOST_REST_SS = 2.0;  // 16px
     /** How far a compressed line may tighten a grace→host gap below {@link #GRACE_HOST_REST_SS}. */
     public static final double GRACE_HOST_COMPRESSION_ALLOWANCE_SS = 0.5;  // 4px
     /**
@@ -254,9 +253,8 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * @param line {@code null} when the pair is not a pair of that line's own adjacent elements — a
-     *             paste-position lookup, an insertion preview, or the flush-right terminal. Only
-     *             the hairpin minimum-length reservation consults it.
+     * @param line {@code null} when no hairpin between the pair can reserve room, as at the
+     *             flush-right terminal. Only the hairpin minimum-length reservation consults it.
      */
     public static Spring buildSpring(
         ElementColumn prev,
@@ -308,7 +306,7 @@ public final class HorizontalSpacingCalculator {
      *                floor must key off the pair's elements rather than off their position in
      *                this list.
      */
-    public static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
+    private static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
         var lineRest = line.getSong().getLineRest();
         var springs = new ArrayList<Spring>();
 
@@ -320,6 +318,22 @@ public final class HorizontalSpacingCalculator {
         }
 
         return springs;
+    }
+
+    private static List<Spring> buildLiftedSprings(List<ElementColumn> columns, Line line) {
+        return LyricLift.applyLyricLift(buildSprings(columns, line), columns);
+    }
+
+    /**
+     * A preview must take its gaps from these springs: they are the ones the committed layout
+     * solves, so a gap built from fewer corrections puts the preview where the element does not
+     * land.
+     *
+     * @param columns as for a solve; a column of an element that is not on {@code line} is allowed
+     * @return one spring per gap, whose natural length is the gap on a line with room to spare
+     */
+    static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line) {
+        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line), columns);
     }
 
     /**
@@ -451,13 +465,13 @@ public final class HorizontalSpacingCalculator {
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var lifted = LyricLift.applyLyricLift(buildSprings(columns, line), columns);
-        var springs = OpticalSpacing.applyCorrections(lifted, columns);
+        var springs = buildIdealSprings(columns, line);
         var firstXSs = calculateAnchorXSs(columns.getFirst(), keys.headerKey());
         var reservationSs = trailingReservationSs(columns, line, keys);
         var result = solveChain(springs, firstXSs, reservationSs, lineWidthSs);
 
         if (LogUtils.isTracingSpacing(LOG)) {
+            var lifted = buildLiftedSprings(columns, line);
             logLineSolve(columns, line, lifted, springs, result, lineWidthSs - firstXSs - reservationSs);
         }
 

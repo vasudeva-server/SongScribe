@@ -37,6 +37,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Stem;
 import songscribe.engraving.Staff;
+import songscribe.engraving.StaffPosition;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -52,6 +53,8 @@ class DotGeometryTest extends UnitTest {
 
     /** A position on a staff line and the one in the space next to it. */
     private static final int[] STAFF_POSITIONS = {0, 1};
+
+    private static final StaffPosition SPACE_ABOVE_MIDDLE_LINE = new StaffPosition(-1);
 
     private record Point(double xSs, double yOffsetSs) {}
 
@@ -79,14 +82,20 @@ class DotGeometryTest extends UnitTest {
 
     @ParameterizedTest
     @EnumSource(NoteValue.class)
-    void testRestDotsClearTheGlyphAndFillTheReservedSpace(NoteValue value) {
+    void testRestDotsAreAboveTheMiddleLineClearTheGlyphAndFillTheReservedSpace(NoteValue value) {
         for (var dots : Dots.values()) {
             var rest = restOf(value, dots);
-            var dotXsSs = new ArrayList<Double>();
-            DotGeometry.forEachDotPosition(rest, dotXsSs::add);
+            var points = new ArrayList<Point>();
+            DotGeometry.forEachDotPosition(rest, (xSs, yOffsetSs) -> points.add(new Point(xSs, yOffsetSs)));
 
-            assertThat(dotXsSs).as("%s", dots).hasSize(dots.count())
-                .allSatisfy(dotXSs -> assertThat(dotLeftSs(dotXSs)).isGreaterThan(rest.getGlyphWidthSs()));
+            assertThat(points).as("%s", dots).hasSize(dots.count()).allSatisfy(point -> {
+                assertThat(dotLeftSs(point.xSs())).isGreaterThan(rest.getGlyphWidthSs());
+                assertThat(rest.seatSp().toSs() + point.yOffsetSs())
+                    .isCloseTo(SPACE_ABOVE_MIDDLE_LINE.toSs(), within(TOLERANCE_SS));
+            });
+
+            var dotXsSs = points.stream().map(Point::xSs).toList();
+
             assertThat(DotGeometry.dotsRightExtentSs(rest)).as("%s", dots)
                 .isCloseTo(rightExtentSs(rest.getGlyphWidthSs(), dotXsSs), within(TOLERANCE_SS));
         }

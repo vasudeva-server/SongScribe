@@ -30,6 +30,7 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
+import songscribe.ui.action.MockEnvHelper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,7 +43,7 @@ class TempoSectionTest extends UnitTest {
     private static final int NONE_INDEX = 0;
 
     private static TempoSection tempoSection() {
-        return new TempoSection(new Bindings(), List.of("tempos"));
+        return new TempoSection(MockEnvHelper.setupMockEnv().frame(), new Bindings(),List.of("tempos"));
     }
 
     /**

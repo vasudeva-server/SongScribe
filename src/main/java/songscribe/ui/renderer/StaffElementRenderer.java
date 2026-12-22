@@ -20,7 +20,6 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
@@ -134,12 +133,11 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         Beaming beaming,
         LineInvariants invariants
     ) {
-        var noteType = note.getType();
         var glyph = note.notehead().glyph();
         // Note: Don't set color here - respect the color set by the caller
 
         try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(noteType.isGraceNote() ? RenderingUtils.GRACE_NOTE_FONT : RenderingUtils.MUSIC_FONT);
+            g2.setFont(RenderingUtils.headFont(note));
             g2.drawString(glyph.asString(), 0f, 0f);
         }
 
@@ -277,16 +275,8 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var flagX = (float) StemGeometry.flagOriginXSs(noteType, stemTip.x);
         var flagY = (float) stemTip.y;
 
-        Font flagFont;
-
-        if (noteType.isGraceNote()) {
-            flagFont = RenderingUtils.GRACE_NOTE_FONT;
-        } else {
-            flagFont = RenderingUtils.MUSIC_FONT;
-        }
-
         try (var _ = GraphicsState.save(g2, FONT)) {
-            g2.setFont(flagFont);
+            g2.setFont(RenderingUtils.flagFont(note));
             g2.drawString(flagGlyph.asString(), flagX, flagY);
         }
     }
@@ -347,7 +337,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
             // Grace-note accidentals are drawn at grace scale, to match the clearance that
             // placedAccidental reserves.
-            g2.setFont(RenderingUtils.getGlyphFont(note));
+            g2.setFont(RenderingUtils.accidentalFont(note));
             g2.drawString(placed.accidental().glyph().asString(), placed.startXSs(), 0f);
         }
     }

@@ -26,6 +26,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -119,5 +120,19 @@ class NoteGeometryTest extends UnitTest {
         assertThat(box.leftSs()).isGreaterThanOrEqualTo(NoteGeometry.inkLeftSs(note) - TOLERANCE_SS);
         assertThat(box.rightSs()).isLessThan(note.headBBoxSs().leftSs());
         assertThat(ledgerLine.leftSs()).isGreaterThan(box.rightSs());
+    }
+
+    private static double accidentalGapSs(NoteElement note) {
+        var box = AccidentalGeometry.drawnBoundsSs(note);
+        assertThat(box).isNotNull();
+
+        return note.headBBoxSs().leftSs() - box.rightSs();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Accidental.class)
+    void testAGraceAccidentalIsAsFarFromItsHeadAsAFullSizeOne(Accidental accidental) {
+        assertThat(accidentalGapSs(graceQuaver(LEDGERED_POSITION, accidental)))
+            .isCloseTo(accidentalGapSs(note(LEDGERED_POSITION, accidental)), within(TOLERANCE_SS));
     }
 }
