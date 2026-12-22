@@ -520,7 +520,7 @@ public interface StaffElementRun {
      * side included.
      */
     default boolean isSamePitchAsFollower(int index) {
-        if (index < 0 || index + 1 >= elementCount()) {
+        if (index + 1 >= elementCount()) {
             return false;
         }
 
