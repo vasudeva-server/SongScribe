@@ -263,7 +263,7 @@ public interface StaffElementRun {
      * A glissando leads to the pitched note directly after its first note. A barline breaks it,
      * although a word can run over one.
      *
-     * @return the note that a glissando from the note at {@code sourceIndex} is drawn to;
+     * @return the note that the song's glissando from the note at {@code sourceIndex} leads to;
      *     {@code null} when no pitched note stands directly after it, as while a grace note waits
      *     there for its host, or when the two sound the same pitch
      */
@@ -516,8 +516,8 @@ public interface StaffElementRun {
     }
 
     /**
-     * The one definition of the span a glissando may never cover, for every caller that attaches,
-     * strips, lays out or draws one. Grace notes count on either side.
+     * The song keeps no glissando between two notes that sound the same pitch, a grace note on either
+     * side included.
      */
     default boolean isSamePitchAsFollower(int index) {
         if (index < 0 || index + 1 >= elementCount()) {

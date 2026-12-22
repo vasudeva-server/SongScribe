@@ -37,17 +37,16 @@ import songscribe.util.GraphicsState;
 import static songscribe.util.GraphicsState.Property.COLOR;
 
 /**
- * Draws the {@link Slide} of a note where its {@link SlideLayout} stands, and the glissando that a
- * preview shows before the song holds it.
+ * Draws the {@link Slide} of a note, and the glissando that a preview shows before the song holds it.
  */
 public final class SlideRenderer {
 
     private static final double NO_SHIFT_SS = 0.0;
 
-    /** The glissando stroke width as a multiple of the LilyPond base thickness. */
-    private static final double GLISSANDO_MULTIPLIER = 1.75;
+    private static final double GLISSANDO_STROKE_MULTIPLIER = 1.75;
 
-    private static final double GLISSANDO_SS = EngravingConstants.LILYPOND_BASE_THICKNESS_SS * GLISSANDO_MULTIPLIER;
+    private static final double GLISSANDO_STROKE_WIDTH_SS =
+        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * GLISSANDO_STROKE_MULTIPLIER;
 
     private static final SlideRenderer INSTANCE = new SlideRenderer();
 
@@ -92,8 +91,6 @@ public final class SlideRenderer {
         switch (slide) {
             case FALL -> {
                 if (invariants.getLayoutResult().getSlideLayout(note) instanceof SlideLayout.Fall fall) {
-                    // The grace-note insert preview displaces the host note without relaying the
-                    // line out, so the fall travels with it.
                     var shiftedFall = fall.translateXSs(previewShiftSs(elementIndex, frame));
                     drawFallGlyph(g2, shiftedFall, middleLineYSs, color);
                 }
@@ -138,8 +135,8 @@ public final class SlideRenderer {
     }
 
     /**
-     * Draws a glissando that the song does not hold, from a note of the line to the pitched note
-     * after it, at the same pitch included.
+     * Unlike a glissando of the song, this one is drawn also between two notes that sound the same
+     * pitch. It takes the current color of {@code g2}.
      *
      * @param g2          Graphics context (staff-space coordinate system)
      * @param sourceIndex the index of a note
@@ -158,10 +155,9 @@ public final class SlideRenderer {
     }
 
     /**
-     * Draws a glissando that the song does not hold, from a note of the line to a target that need
-     * not be on the line.
+     * The glissando takes the current color of {@code g2}.
      *
-     * @param g2          Graphics context (staff-space coordinate system)
+     * @param g2         Graphics context (staff-space coordinate system)
      * @param sourceIndex the index of a note
      */
     public void renderPreviewGlissandoToPreviewElement(
@@ -179,11 +175,7 @@ public final class SlideRenderer {
     }
 
     /**
-     * Null when the glissando is too short to draw or has no note to lead to.
-     * <p>
-     * During the grace-note insert preview the endpoints are recomputed, because the preview
-     * displaces elements without relaying the line out, and its insertion index can fall between a
-     * glissando's two notes.
+     * @return null when the glissando is too short to draw or has no note to lead to
      */
     private static SlideLayout.@Nullable Glissando glissandoLayout(
         NoteElement note, int noteIndex, LineInvariants invariants, ElementFrame frame
@@ -202,10 +194,15 @@ public final class SlideRenderer {
 
         var targetIndex = noteIndex + 1;
 
+        // The preview can insert between the two notes, so each end takes its own shift.
         return noteAnchors(note, noteIndex, invariants, previewShiftSs(noteIndex, frame))
             .glissandoTo(noteAnchors(target, targetIndex, invariants, previewShiftSs(targetIndex, frame)));
     }
 
+    /**
+     * The grace-note insert preview displaces elements without relaying the line out, so what the
+     * layout stores for a displaced element is stale by this shift.
+     */
     private static double previewShiftSs(int index, ElementFrame frame) {
         var previewShift = frame.previewShift();
         return previewShift != null && previewShift.displaces(index)
@@ -240,7 +237,7 @@ public final class SlideRenderer {
                 RenderingUtils.layoutYToComponentYSs(glissando.startYSs(), middleLineYSs),
                 glissando.endXSs(),
                 RenderingUtils.layoutYToComponentYSs(glissando.endYSs(), middleLineYSs),
-                GLISSANDO_SS);
+                GLISSANDO_STROKE_WIDTH_SS);
         }
     }
 

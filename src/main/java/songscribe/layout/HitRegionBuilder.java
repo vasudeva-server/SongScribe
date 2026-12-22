@@ -143,8 +143,9 @@ public final class HitRegionBuilder {
             var target = HitTarget.ofSlide(note);
 
             switch (slideLayout) {
-                // A fall is one glyph that cannot overlap anything else, so its drawn box is exact.
                 case SlideLayout.Fall fall -> addRegion(builder, fall.inkBoundsSs(), target);
+                // A strip and not the bounding box, which for a slanted line also covers space far
+                // from the line.
                 case SlideLayout.Glissando glissando ->
                     addRegion(builder, glissandoStripSs(glissando), target);
             }

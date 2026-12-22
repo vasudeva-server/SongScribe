@@ -252,7 +252,6 @@ class LineRenderer {
      * drag would leak an untracked change into undo's before-state clones.
      */
     private void renderPendingConnectGlissando(Graphics2D g2, LineInvariants invariants) {
-        // Common case: no grace-mode drag is active anywhere — skip the per-element scan.
         if (!GraceModeManager.hasPendingConnect()) {
             return;
         }

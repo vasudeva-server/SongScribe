@@ -687,10 +687,6 @@ public class LayoutEngine {
         return tieEndpointXSs(column.getXSs(), -1, centerAttach, column.getElement().getType());
     }
 
-    /**
-     * A glissando that is too short to draw, or that has no note to lead to, yields no entry at all;
-     * a fall always yields one.
-     */
     private void calculateSlides(
         Line line,
         LayoutResult.Builder builder) {

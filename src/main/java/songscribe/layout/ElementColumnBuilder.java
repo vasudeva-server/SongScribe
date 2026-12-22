@@ -227,17 +227,12 @@ public class ElementColumnBuilder {
 
         var rightExtentSs = Math.max(baseRightExtentSs, flagRightExtentSs);
 
-        // A fall's glyph hangs off the note's right edge, one gap past the column edge. Reserve that
-        // gap plus the glyph's advance width so the next element (or a barline / end-of-line) does
-        // not overlap it. Unlike a connecting glissando — whose room is reserved between two notes by
-        // HorizontalSpacingCalculator's glissando reservation — a fall has no following note, so its
-        // own column must carry the reservation.
-        // Gated on the augmentation (like dots) so the fall only expands the minimum-spacing
-        // extent, not the comfortable-spacing extent — the next element shifts only when the minimum
-        // gap would otherwise be violated.
+        // A fall leads to no second note, so no gap between two notes can hold its room, and the
+        // column of its own note does. Like the dots, the room counts only toward the minimum extent,
+        // so the next element moves only when the minimum gap needs it.
         if (includeAugmentation && note.hasFall()) {
-            // The fall anchors after the notehead/dots right edge, not the flag, so compute its
-            // extent independently and take the max to avoid stacking it on top of the flag width.
+            // The fall starts after the notehead and the dots, not after the flag, so its room is not
+            // added to the width of the flag.
             var fallRightExtentSs = baseRightExtentSs + SlideLayout.Fall.reservedWidthSs();
             rightExtentSs = Math.max(rightExtentSs, fallRightExtentSs);
         }

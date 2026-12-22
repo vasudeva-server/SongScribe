@@ -31,16 +31,8 @@ import songscribe.ui.renderer.SlideRenderer;
 import songscribe.util.GraphicUtils;
 
 /**
- * The connecting glissando between a grace note awaiting its host and the host-note insertion
- * preview the user is positioning.
- * <p>
- * The pair is connected only once the host note commits; until then the grace note carries no
- * slide (see {@code GraceModeManager.mouseDragged}) and the host is not on the line, so the line
- * has nothing to draw from. The target is the preview element, so it tracks the mouse vertically
- * while its X stays pinned to grace mode's locked host slot.
- *
- * <p>The ink is already in the target line's own coordinate space, so no translate is applied at
- * paint time.
+ * The preview of the glissando from a grace note that waits for its host to the host note that the
+ * user is placing.
  */
 public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 

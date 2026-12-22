@@ -51,19 +51,28 @@ public sealed interface SlideLayout {
         }
 
         /**
-         * @return null when the two notes are too close together for a glissando to be drawn
+         * @param target the anchors of the note that the glissando leads to, which stands to the right of this one
+         * @return null when the segment would be shorter than {@value Glissando#MIN_DRAWN_LENGTH_SS} staff
+         *     spaces. It is never null when the ink of {@code target} starts at least
+         *     {@value Glissando#MIN_RESERVATION_SS} staff spaces right of the end of this ink.
+         * @invariant the segment lies on the straight line from the right end of this ink, at this
+         *     {@code centerYSs}, to the left end of the ink of {@code target}, at its {@code centerYSs},
+         *     and stops {@value Glissando#DRAWN_GAP_SS} staff spaces short of each of these two points
          */
         public @Nullable Glissando glissandoTo(NoteAnchors target) {
             return Glissando.between(this, target);
         }
     }
 
-    /** The drawn segment of a {@link Slide#GLISSANDO}. */
+    /**
+     * The drawn segment of a {@link Slide#GLISSANDO}. It is never shorter than
+     * {@value #MIN_DRAWN_LENGTH_SS} staff spaces.
+     */
     final class Glissando implements SlideLayout {
 
-        private static final double DRAWN_GAP_SS = 0.4;
+        public static final double DRAWN_GAP_SS = 0.4;
 
-        private static final double MIN_DRAWN_LENGTH_SS = 0.75;
+        public static final double MIN_DRAWN_LENGTH_SS = 0.75;
 
         private static final double RESERVED_LENGTH_SS = 1.0;
 

@@ -14,7 +14,7 @@ Tests: none for `SlideLayout`; `src/test/java/songscribe/dom/StaffElementRunTest
 | 1 Map | ✅ | ✅ | — | One system, *Slide geometry*; no ownership question. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -31,9 +31,6 @@ Tests: none for `SlideLayout`; `src/test/java/songscribe/dom/StaffElementRunTest
 - **→ Pass 18f.** The reservation for a fall takes the advance width of the glyph
   (`SlideLayout.Fall.reservedWidthSs`), but the drawn extent of a fall is its bbox
   (`SlideLayout.Fall.inkBoundsSs`).
-- **→ Step 4.** The Javadoc of `StaffElementRun.isSamePitchAsFollower` says that it covers every caller that
-  draws a glissando. The preview of a drag from a grace note (`SlideRenderer.renderPreviewGlissando`) and the
-  preview toward its host draw glissandos between notes at one pitch.
 - **→ Step 5.** Step 3 added `StaffElementRun.pitchedNoteAfter` and `glissandoTargetAt`, which have no test.
   `StaffElementRunTest.java:721-739` pins `hasGlissandoWithoutSecondNote`, which reads the first of them.
 - **→ Step 5.** `glissandoTargetAt` hides the glissando of the note in front of a grace note that waits for its

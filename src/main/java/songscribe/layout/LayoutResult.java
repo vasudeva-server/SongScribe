@@ -198,8 +198,8 @@ public final class LayoutResult {
     }
 
     /**
-     * Null when the note owns no slide, or when the slide has no drawable geometry — a connecting
-     * glissando too short to render.
+     * @return null when the note owns no slide, or when its glissando is not drawn because it is too
+     *     short or leads to no note
      */
     public @Nullable SlideLayout getSlideLayout(StaffElement note) {
         return slideLayouts.get(note);
