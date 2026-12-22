@@ -53,20 +53,6 @@ public final class HitRegistry {
      *         if no region contains it
      */
     public @Nullable HitTarget hitTest(double xSs, double layoutYSs) {
-        var region = hitRegion(xSs, layoutYSs);
-
-        if (region == null) {
-            return null;
-        }
-
-        return region.target();
-    }
-
-    /**
-     * @return the region whose target {@link #hitTest} returns, or {@code null} if no region
-     *         contains the point
-     */
-    public @Nullable HitRegion hitRegion(double xSs, double layoutYSs) {
         HitRegion best = null;
         var bestArea = 0.0;
 
@@ -88,7 +74,7 @@ public final class HitRegistry {
             bestArea = area;
         }
 
-        return best;
+        return best == null ? null : best.target();
     }
 
     public List<HitRegion> regions() {
@@ -116,10 +102,6 @@ public final class HitRegistry {
         }
 
         public HitRegistry build() {
-            if (regions.isEmpty()) {
-                return EMPTY;
-            }
-
             return new HitRegistry(List.copyOf(regions));
         }
     }

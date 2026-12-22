@@ -35,7 +35,6 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
-import songscribe.hit.HitRegion;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.HorizontalSpacingCalculator;
@@ -115,19 +114,8 @@ class LineSelectionHandler {
      * @return {@code null} when the point landed on nothing clickable
      */
     @Nullable HitTarget hitTestViewPoint(Point viewPoint) {
-        var region = hitRegionAtViewPoint(viewPoint);
-
-        if (region == null) {
-            return null;
-        }
-
-        return region.target();
-    }
-
-    /** Null when {@link #hitTestViewPoint} returns null. */
-    @Nullable HitRegion hitRegionAtViewPoint(Point viewPoint) {
         var registry = lc.requireLayoutResult().getHitRegistry();
-        return registry.hitRegion(layoutXSs(viewPoint), layoutYSs(viewPoint));
+        return registry.hitTest(layoutXSs(viewPoint), layoutYSs(viewPoint));
     }
 
     /**
@@ -176,24 +164,23 @@ class LineSelectionHandler {
     }
 
     /**
-     * When the point is on both a "?" and a region, the "?" wins, because it stands in the lyric
+     * When the point is on both a "?" and a target, the "?" wins, because it stands in the lyric
      * row and a lyric outranks every other target.
      *
-     * @param region       {@code null} means the point is on no region, or this component has no
-     *                     line laid out
+     * @param target       {@code null} means the point is on no target
      * @param missingLyric {@code null} means the point is on no "?"
      * @return {@code null} when no mark is hit
      */
     @Nullable LintMarkHit lintMarkAt(
-        @Nullable HitRegion region,
+        @Nullable HitTarget target,
         LintMark.@Nullable MissingLyric missingLyric,
         LintReport report,
         LayoutResult layoutResult
     ) {
         LintMark mark = missingLyric;
 
-        if (mark == null && region != null) {
-            mark = lintMarkOf(region.target(), report);
+        if (mark == null && target != null) {
+            mark = lintMarkOf(target, report);
         }
 
         if (mark == null) {

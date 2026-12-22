@@ -74,11 +74,21 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return element.getParentLine() == line && element.getLyricForScript(script) != null;
+            return line.contains(element) && element.getLyricForScript(script) != null;
         }
     }
 
-    record Slide(NoteElement owner) implements Selectable {
+    /** The target of the slide on {@code note}. A grace note's slide is not {@link Selectable}. */
+    static HitTarget ofSlide(NoteElement note) {
+        if (note.getType().isGraceNote()) {
+            return new GraceGlissando(note);
+        }
+
+        return new Slide(note);
+    }
+
+    /** Build one with {@link #ofSlide}. */
+    record Slide(NoteElement note) implements Selectable {
 
         @Override
         public HitPriority priority() {
@@ -87,12 +97,15 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return owner.getParentLine() == line && owner.getSlide() != null;
+            return line.contains(note) && note.getSlide() != null;
         }
     }
 
-    /** Not selectable; exists so the click can be answered with an explanation. */
-    record GraceGlissando(NoteElement owner) implements HitTarget {
+    /**
+     * Not selectable; exists so the click can be answered with an explanation. Build one with
+     * {@link #ofSlide}.
+     */
+    record GraceGlissando(NoteElement note) implements HitTarget {
 
         @Override
         public HitPriority priority() {
@@ -153,7 +166,7 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return note.getParentLine() == line && note.findArticulation(type) != null;
+            return line.contains(note) && note.findArticulation(type) != null;
         }
     }
 
@@ -174,7 +187,7 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return element.getParentLine() == line && element.findAttachment(kind) != null;
+            return line.contains(element) && element.findAttachment(kind) != null;
         }
 
         /**

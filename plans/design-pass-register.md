@@ -135,7 +135,7 @@ table, never up the numbers.
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
 | 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
-| 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
+| 18d | Hit vocabulary | `hit` | 🔄 | |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
@@ -147,7 +147,7 @@ table, never up the numbers.
 | 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | |
 | 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | |
 | 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `AccidentalFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
-| 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
+| 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
 | 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
@@ -675,9 +675,6 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:121` and
   `NoteAttachedStacker`.
-- **→ Pass 18d.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
-  write each decoration through `Line.write` on a song whose rules keep it, and check liveness
-  across the undo of an edit in place of a snapshot copy. It imports no `layout` type.
 - **→ Pass 18e.** `LyricLayoutBuilder.Widths` and `LyricLayoutBuilder.PLACEHOLDER_TEXT`
   (`LyricLayoutBuilder.java:97,126`) belong to lyric measurement: `LyricRenderMetrics` holds and builds
   them (`LyricRenderMetrics.java:48,58-59`), and Lyric placement (18k) comes later. Move them. Decide
@@ -768,7 +765,10 @@ the reason for it is still in hand.
   delegates at `:348-416`). Remove the delegation, so that its callers hold a tester:
   `LineComponent.java:682,689,696`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:95`,
   `PreviewElementManager.java:476,481`, `InsertionPointMode.java:339`. Hit resolution (18p) comes after
-  Layout result and Hit vocabulary (18d) before it.
+  Layout result and Hit vocabulary (18d) before it. `LayoutResult.elementHitRectSs` (`:174-176`)
+  delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
+  `HitRegionBuilder.java:96`, `LineSelectionHandler.java:216`, and in the e2e tree
+  `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:242` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:643-660`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based

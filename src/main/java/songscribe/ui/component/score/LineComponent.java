@@ -43,7 +43,6 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
-import songscribe.hit.HitRegion;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutResult;
@@ -459,11 +458,9 @@ public class LineComponent extends ScoreComponent
         // is drawn, and the reason a lyric is the one kind selectable in EDIT mode at all (see
         // handleEditModePress). A "?" drawn where a lyric is missing counts as lyric text: a
         // double-click on it opens the lyric editor there.
-        var region = pointerHit.region();
-
         return getScoreView().getMode() == Mode.EDIT
             && (selectionHandler.isWithinHeaderX(viewPoint)
-                || (region != null && region.target() instanceof HitTarget.Lyric)
+                || pointerHit.target() instanceof HitTarget.Lyric
                 || pointerHit.missingLyric() != null);
     }
 
@@ -822,14 +819,14 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * @param region       {@code null} when a click there gets none
+     * @param target       {@code null} when the point is on no target
      * @param missingLyric {@code null} when the point is on no "?"
      */
-    private record PointerHit(@Nullable HitRegion region, LintMark.@Nullable MissingLyric missingLyric) {}
+    private record PointerHit(@Nullable HitTarget target, LintMark.@Nullable MissingLyric missingLyric) {}
 
     private PointerHit pointerHitAt(Point viewPoint) {
         return new PointerHit(
-            selectionHandler.hitRegionAtViewPoint(viewPoint),
+            selectionHandler.hitTestViewPoint(viewPoint),
             selectionHandler.hitTestMissingLyricViewPoint(viewPoint));
     }
 
@@ -837,7 +834,7 @@ public class LineComponent extends ScoreComponent
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
         var pointerHit = pointerHitAt(viewPoint);
-        var hit = selectionHandler.lintMarkAt(pointerHit.region(), pointerHit.missingLyric(), report, layout);
+        var hit = selectionHandler.lintMarkAt(pointerHit.target(), pointerHit.missingLyric(), report, layout);
         var previous = pointerMark;
         var previousHit = previous == null ? null : previous.hit();
 

@@ -56,7 +56,8 @@ final class HitRegionDriver {
     }
 
     HitTarget.Slide slideTarget(ElementLocation noteLocation) {
-        return AppDriver.readOnEventThread(() -> new HitTarget.Slide((NoteElement) score.song().elementAt(noteLocation)));
+        return AppDriver.readOnEventThread(() ->
+            (HitTarget.Slide) HitTarget.ofSlide((NoteElement) score.song().elementAt(noteLocation)));
     }
 
     <T extends HitTarget.Selectable> T selectDecoration(int lineIndex, T target) {

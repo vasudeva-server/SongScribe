@@ -118,7 +118,6 @@ public final class HitRegionBuilder {
         }
     }
 
-    /** A grace note's slide is registered as {@link HitTarget.GraceGlissando}: not selectable, but answered. */
     private static void addSlides(
         Line line,
         LayoutResult layoutResult,
@@ -136,7 +135,7 @@ public final class HitRegionBuilder {
                 continue;
             }
 
-            var target = slideTarget(note);
+            var target = HitTarget.ofSlide(note);
             var fallBoundsSs = slideLayout.fallBounds();
 
             // A fall is one glyph that cannot overlap anything else, so its drawn box is exact.
@@ -433,13 +432,5 @@ public final class HitRegionBuilder {
             maxXSs, outerEndYSs,
             minXSs, outerStartYSs + innerOffsetSs,
             maxXSs, outerEndYSs + innerOffsetSs);
-    }
-
-    private static HitTarget slideTarget(NoteElement note) {
-        if (note.getType().isGraceNote()) {
-            return new HitTarget.GraceGlissando(note);
-        }
-
-        return new HitTarget.Slide(note);
     }
 }

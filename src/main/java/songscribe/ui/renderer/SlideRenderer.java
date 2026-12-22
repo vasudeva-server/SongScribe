@@ -144,7 +144,7 @@ public final class SlideRenderer {
             return color;
         }
 
-        var slideColor = invariants.colorFor(new HitTarget.Slide(note));
+        var slideColor = invariants.colorFor(HitTarget.ofSlide(note));
 
         if (!LineInvariants.isDefaultColor(slideColor)) {
             return slideColor;

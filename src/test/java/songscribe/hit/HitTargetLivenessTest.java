@@ -167,7 +167,7 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         HitTarget.Selectable target() {
-            return new HitTarget.Slide(note);
+            return (HitTarget.Slide) HitTarget.ofSlide(note);
         }
 
         @Override
