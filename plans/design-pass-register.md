@@ -133,8 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c1 | Stacking footprint | `layout`: `Footprint`, `CollisionRegion`, `MarkRegions`, `ElementAtColumn` | 🔄 | `ElementAtColumn` stays here until 18n moves it. |
-| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | After 18c1: `NoteGeometry.centeredOverNotehead` takes `Footprint` and `ElementAtColumn`. |
+| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) stays, taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move it. |
 | 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
 | 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
@@ -183,7 +182,8 @@ reviewed.
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
-- `layout`: `BeamScoring`, `HorizontalNudges`, `OpeningBeamOffsetLimits`, `PageModel`
+- `layout`: `BeamScoring`, `CollisionRegion`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`,
+  `MarkRegions`, `OpeningBeamOffsetLimits`, `PageModel`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -635,7 +635,7 @@ the reason for it is still in hand.
   written twice (`ElementColumnBuilder.java:177-180` against `NoteColumnGeometry.java:51-57`). Step 2
   decides which type holds the extent. The column extent adds the flag and the fall reservation, the
   slide extent adds the stem, so the shared type gives parts, not two totals. Settled at the map of
-  pass 18c (`plans/design-pass-18c1/findings-1.md`, decision 3).
+  pass 18c.
 - **→ Pass 18c2, step 2.** `ElementSeat` is a type switch over `StaffElement` subtypes. `RestElement`
   and `BreathMarkElement` already expose `seatSp()`, so the seat can be a method on `StaffElement`.
 - **→ Pass 18c2, step 2.** `NoteGeometry.getNoteheadXOffsetSs` always returns 0 and carries
@@ -645,17 +645,36 @@ the reason for it is still in hand.
   `AccidentalGeometry`, `NoteGeometry`, `Beaming`, `ElementSeat` and `NoteColumnGeometry` have none.
 - **→ Pass 18c3, step 3.** `SlideGeometry` holds the nested records `NoteContext` and `Endpoints`.
 - **→ Pass 18c3, step 5.** `SlideGeometry` has no test.
+- **→ Pass 18c2, 18g, 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+  line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
+  (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
+  `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
+  relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
+  not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
+  reservation that need not be ink, such as a text line box. Settled at pass 18c1.
+- **→ Pass 18c2, 18g, 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+  `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
+  `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
+  `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
+  constants (for example `NoteAttachedStacker.java:233,304`, `SystemStacker.java:176`,
+  `VerticalStackingCalculator.java:101,151`, `DynamicGeometry.java:54`). A role type for each component
+  was refused because each construction site would wrap a bare `double` in place (for example
+  `SystemStacker.java:176`), so a transposed argument still compiles: the role types prevent nothing.
+  Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
   (`ElementColumnBuilder.java:173-252`) read the note-local extent that Note geometry (18c2) owns,
   and add only the flag and the fall reservation (`SlideGeometry.FALL_GAP_SS`, `:247`). The accidental
   left edge is today written here and in `NoteColumnGeometry.java:51-57`. Settled at the map of pass
-  18c (`plans/design-pass-18c1/findings-1.md`, decision 3).
+  18c.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:434`, `:467`,
-  `:523`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:442`, `:474`,
+  `:524`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
-  `TrillGeometry.java:47` call `centeredOffsetSs`. Settled at the map of pass 18c
-  (`plans/design-pass-18c1/findings-1.md`, decision 2).
+  `TrillGeometry.java:47` call `centeredOffsetSs`. Settled at the map of pass 18c.
+  `guides/subsystems/line-layout.md:25` lists `ElementAtColumn` under its membership; delete that line
+  when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
+  `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:121` and
+  `NoteAttachedStacker`.
 - **→ Pass 18d.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
   write each decoration through `Line.write` on a song whose rules keep it, and check liveness
   across the undo of an edit in place of a snapshot copy. It imports no `layout` type.
@@ -689,6 +708,14 @@ the reason for it is still in hand.
   subject is the layout of the attribution block.
 - **→ Pass 18g.** `layout/TextBlockAnnotationTest` belongs to Typeset content: its subject is
   `TextBlock`. No type of the row carries its name, so step 0 does not find it by name.
+- **→ Pass 18g.** `MetronomeContent.regions` is a `MarkRegions` (`MetronomeContent.java:56`).
+  `MetronomeContent.Builder.build` calls `MarkRegions.topAligned(regions)` (`MetronomeContent.java:271`)
+  and moves its own `items` by `Aligned.topYSs()`, so that the drawn items stay in the frame of the
+  regions: the placed Y is the top edge of the reservation, and the items are drawn from it. Keep that
+  shift; a shift of the regions alone separates the ink from the reservation. `TextBlock.regions()`
+  (`TextBlock.java:124`) is the one-box mark. `MetronomeContent` has no `widthSs` of its own; the width
+  is `regions.widthSs()`. `MarkRegions` has no test of its own; `MetronomeContentTest` is the only test
+  of the `topAligned` shift.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i).
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
@@ -705,6 +732,12 @@ the reason for it is still in hand.
   `LayoutResult.TieLayout` stays the stored result. `ui/renderer/TieRenderer.java:51` reads
   `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the new type. `shape/BezierBow.java` exists;
   step 2 decides whether the evaluation lands on it.
+- **→ Pass 18i.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
+  returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
+  `inkLeftXSs`; every region of an ending describes ink. `HairpinEndpoints.Endpoints` holds a
+  `Footprint` (`HairpinEndpoints.java:55`), and `TrillGeometry.inkExtentSs` returns a `Footprint`. A
+  producer of a mark's regions keeps two facts, which `MarkRegions` rejects when broken: its highest
+  region starts at vertical offset 0 and its leftmost at horizontal offset 0.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   the flush-right snap of the terminal on the last line and the notator's nudges, which
   `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:255`), `positionTerminalFlushRight`
@@ -728,6 +761,9 @@ the reason for it is still in hand.
 - **→ Pass 18l.** `layout/stacking/Outline` is used by `dom.ArticulationInk` and `dom.ArticulationType`, so
   `dom` depends on `layout`.
 - **→ Pass 18l.** `layout/stacking/InnerEdge.java:24` imports `LayoutResult`, and nothing in the file uses it.
+- **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
+  sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it
+  points to `clearance` for a caller that must tell the two apart.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:114,138`, six
   delegates at `:348-416`). Remove the delegation, so that its callers hold a tester:
   `LineComponent.java:682,689,696`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:95`,
@@ -751,6 +787,14 @@ the reason for it is still in hand.
 - **→ Pass 18n.** `AnnotationPlacementTest` (an annotation on a bar) was changed by pass 12c, and
   `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
   by pass 12e. Both are untriaged.
+- **→ Pass 18n.** `StackingLayer.reserveAbove(MarkRegions regions, double xSs, int staffPosition,
+  double marginSs)` (`StackingLayer.java:185`) is the one way a composite mark reserves space above.
+  It takes the mark's regions and the X of the mark's left edge, and nothing else about its footprint:
+  the returned placement's X is `xSs`, its Y is the mark's top edge, and its width and height are
+  `MarkRegions.widthSs()` and `heightSs()`. Callers: `StructuralStacker.java:547`,
+  `SystemStacker.java:105,117,202`. A caller passes no separate footprint or width beside the regions,
+  because the two could disagree. The `int staffPosition` sits between `xSs` and `marginSs` on
+  purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do not reorder.
 - **→ Pass 18o.** The preview and marker X move out of `LayoutHitTester.calculateInsertionXSs`
   (`LayoutHitTester.java:196`) into the edit-placement type, with no change of behavior.
   `LayoutHitTester.firstElementXSs` (`:323-328`) restates `InsertionSpacingCalculator.java:73-74`, and

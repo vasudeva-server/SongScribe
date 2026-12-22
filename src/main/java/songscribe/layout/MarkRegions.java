@@ -29,7 +29,7 @@ import java.util.List;
  * region starts at the mark's left edge, so that the X at which the mark is placed is the left edge
  * of its reservation.
  *
- * @param all the regions, each offset from the top-left corner of the mark's ink: its X offset
+ * @param all the regions, each offset from the top-left corner of the mark's box: its X offset
  *            rightward from the left edge, and its Y offset downward from the top edge. A list
  *            that is empty, whose highest region does not start at a vertical offset of 0, or
  *            whose leftmost region does not start at a horizontal offset of 0, is rejected.
