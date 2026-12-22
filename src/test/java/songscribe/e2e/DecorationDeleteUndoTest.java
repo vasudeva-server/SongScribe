@@ -113,7 +113,7 @@ class DecorationDeleteUndoTest extends E2ETest {
         return GuiActionRunner.execute(() -> switch (target) {
             case HitTarget.Attachment(var element, var kind) -> element.findAttachment(kind);
             case HitTarget.Articulation(var note, var type) -> note.findArticulation(type);
-            case HitTarget.Slide(var owner) -> owner.getSlide();
+            case HitTarget.Slide slideTarget -> slideTarget.note().getSlide();
             default -> throw new AssertionError("not a decoration: " + target);
         });
     }

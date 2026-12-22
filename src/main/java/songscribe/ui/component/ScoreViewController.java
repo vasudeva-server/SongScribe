@@ -45,7 +45,6 @@ import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
 import songscribe.dom.TieReach;
 import songscribe.dom.TupletGrade;
-import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
@@ -697,16 +696,11 @@ public final class ScoreViewController {
      */
     private EditOutcome deleteSelectedTarget(Line line, HitTarget.Selectable target) {
         return switch (target) {
-            case HitTarget.Slide(var slideElement) -> {
-                var elementIndex = line.getElementIndex(slideElement);
-                var slide = slideElement.getSlide();
-
-                if (slide == null) {
-                    throw RuntimeError.exit("A selected slide's element has no slide");
-                }
+            case HitTarget.Slide slideTarget -> {
+                var elementIndex = line.getElementIndex(slideTarget.note());
 
                 yield line.getSong().edit(
-                    OpNames.removeSlideName(slide), () -> line.removeSlide(elementIndex)
+                    OpNames.removeSlideName(slideTarget.requireSlide()), () -> line.removeSlide(elementIndex)
                 );
             }
 

@@ -54,7 +54,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     private final KeyedMarks<AttachmentKind<?>, Attachment> attachments =
         new KeyedMarks<>(new LinkedHashMap<>(), Attachment::kind, Attachment::copy);
 
-    private ElementType type;
+    private final ElementType type;
 
     private Ss userXOffset = new Ss(0);
 
@@ -133,12 +133,11 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * Final so that every subtype's state travels by that one route: an override could copy
      * the subtype's fields and leave the base ones behind.
      *
-     * @param source an element of this element's own class, whose state to take
+     * @param source an element of this element's own class and type, whose state to take
      * @effects replaces this element's state; leaves its identity and its parent line alone
      */
     final void copyStateFrom(StaffElement source) {
         userXOffset = source.userXOffset;
-        type = source.type;
 
         // parentLine is deliberately not copied. Line.attach/detach own it, and
         // undo replay calls this on a *live* element using a detached snapshot as

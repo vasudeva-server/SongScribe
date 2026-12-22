@@ -20,6 +20,8 @@
 
 package songscribe.hit;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
@@ -87,8 +89,31 @@ public sealed interface HitTarget {
         return new Slide(note);
     }
 
-    /** Build one with {@link #ofSlide}. */
-    record Slide(NoteElement note) implements Selectable {
+    /** Not a record, because a public constructor would accept a grace note. */
+    final class Slide implements Selectable {
+
+        private final NoteElement note;
+
+        private Slide(NoteElement note) {
+            this.note = note;
+        }
+
+        public NoteElement note() {
+            return note;
+        }
+
+        /**
+         * This target is live ({@link #isLiveOn}) on its note's line.
+         */
+        public songscribe.dom.Slide requireSlide() {
+            var slide = note.getSlide();
+
+            if (slide == null) {
+                throw RuntimeError.exit("a live slide target names no slide: " + this);
+            }
+
+            return slide;
+        }
 
         @Override
         public HitPriority priority() {
@@ -99,17 +124,53 @@ public sealed interface HitTarget {
         public boolean isLiveOn(Line line) {
             return line.contains(note) && note.getSlide() != null;
         }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Slide slide && note.equals(slide.note);
+        }
+
+        @Override
+        public int hashCode() {
+            return note.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "Slide{note=" + note + '}';
+        }
     }
 
     /**
-     * Not selectable; exists so the click can be answered with an explanation. Build one with
-     * {@link #ofSlide}.
+     * Not selectable; exists so the click can be answered with an explanation. Not a record,
+     * because a public constructor would accept a note that is not a grace note.
      */
-    record GraceGlissando(NoteElement note) implements HitTarget {
+    final class GraceGlissando implements HitTarget {
+
+        private final NoteElement note;
+
+        private GraceGlissando(NoteElement note) {
+            this.note = note;
+        }
 
         @Override
         public HitPriority priority() {
             return HitPriority.SLIDE;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof GraceGlissando glissando && note.equals(glissando.note);
+        }
+
+        @Override
+        public int hashCode() {
+            return note.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "GraceGlissando{note=" + note + '}';
         }
     }
 
@@ -214,11 +275,7 @@ public sealed interface HitTarget {
         /** A tie across a line break can be selected from either of its two lines. */
         @Override
         public boolean isLiveOn(Line line) {
-            return tie.equals(tie.anchor().tie()) && isDrawnOn(line);
-        }
-
-        public boolean isDrawnOn(Line line) {
-            return line.placementOf(tie) != null;
+            return tie.isTied() && line.draws(tie);
         }
     }
 

@@ -128,6 +128,11 @@ public final class Tie {
         return end;
     }
 
+    /** Whether the anchor is tied, and its tie ends on this tie's end. */
+    public boolean isTied() {
+        return equals(anchor.tie());
+    }
+
     boolean holds() {
         return anchor.getStaffPosition().equals(end.getStaffPosition())
             && anchor.accidentalState().sounding() == end.accidentalState().sounding();

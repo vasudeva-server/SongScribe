@@ -850,11 +850,17 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * @return {@code null} when this line holds neither of its notes
-     *     and so draws no part of it
+     * Whether this line draws any part of {@code tie}. Both lines of a tie across a line break do.
+     */
+    public boolean draws(Tie tie) {
+        return contains(tie.anchor()) || contains(tie.end());
+    }
+
+    /**
+     * @return {@code null} when this line does not draw {@code tie} ({@link #draws})
      */
     public @Nullable TiePlacement placementOf(Tie tie) {
-        return contains(tie.anchor()) || contains(tie.end()) ? placement(tie) : null;
+        return draws(tie) ? placement(tie) : null;
     }
 
     private @Nullable Tie enteringTie() {

@@ -276,7 +276,7 @@ public final class SelectionCoordinator implements Disposable {
     public boolean isSelected(HitTarget target, int lineIndex) {
         if (target instanceof HitTarget.Tie tieTarget) {
             var line = getLine(lineIndex);
-            return isSelectedTarget(target) && line != null && tieTarget.isDrawnOn(line);
+            return isSelectedTarget(target) && line != null && line.draws(tieTarget.tie());
         }
 
         if (activeLineIndex == null || activeLineIndex != lineIndex) {

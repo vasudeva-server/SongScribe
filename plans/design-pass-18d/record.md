@@ -20,7 +20,7 @@ Tests:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -57,13 +57,10 @@ delete every note that no later step acts on. A finding for a later step goes in
 ## Findings raised
 
 - **→ Step 4.** `hit/package-info.java:5` says that the package depends only on `songscribe.dom`, but
-  `HitTarget.java:30` imports `songscribe.error.RuntimeError`. If step 3 keeps the throw in
-  `Attachment.requireAttachment`, the sentence must change.
-- **→ Step 3.** `tie.equals(tie.anchor().tie())` (`HitTarget.java:204`) reads `dom.Tie` alone.
-  `HitTarget.Tie.isDrawnOn` (`:207`) builds a `TiePlacement` through `Line.placementOf` to answer a
-  boolean.
-- **→ Step 3.** `ScoreViewController.java:702-706` writes by hand for `Slide` the throw on null that
-  `HitTarget.Attachment.requireAttachment` (`HitTarget.java:183`) holds.
+  `HitTarget` imports `songscribe.error.RuntimeError`, which stays. Correct the sentence.
+- **→ Step 4.** Step 3 added `Tie.isTied`, `Line.draws`, `HitTarget.Slide.requireSlide` and
+  `HitTarget.ofSlide`, and changed the parameter of `HitRegistry.hitTest` to a `Point2D.Double`. Check
+  their Javadocs, and the paragraph on coordinates of `HitRegistry`.
 - **→ Step 4.** `HitTarget.java:59` calls `Element` "a note head", but it holds any `StaffElement`.
   The Javadoc of `HitTarget` says "a click can address", but renderers also build targets as
   selection keys.
@@ -71,13 +68,12 @@ delete every note that no later step acts on. A finding for a later step goes in
   `LayoutResult.toString` (`LayoutResult.java:432`) and the e2e `HitRegionDriver.java:90`. After step 2,
   `HitRegion` and `shapeSs` are public for e2e alone. `HitPriority`, `rank()` and
   `HitRegion.priority()` have no reader outside `hit`.
+- **→ Step 5.** `Tie.isTied` and `Line.draws` are new and have no test. `HitRegistry.hitTest` has none
+  for its order of priority and area. Judge each against the testing floor.
 - **→ Pass 18m.** `LayoutResult.java:113` uses `HitRegistry.EMPTY` as a placeholder until
   `withHitRegistry` attaches the registry. `getHitRegistry` (`:213`) promises `EMPTY` for a line with
   nothing clickable, which cannot occur, because `HitRegionBuilder.addStaffLine` always adds a region.
   Without the placeholder, `HitRegistry.EMPTY` has no reader: delete it.
-- **→ Step 3.** `StaffElement.type` is not final (`StaffElement.java:57`): `copyStateFrom` (`:141`) writes
-  it in place, from `MutationReplayer.java:112`. Check whether a replayed modification can turn the note
-  of a selected `Slide` into a grace note. If it can, `Slide.isLiveOn` must answer false.
 - **→ Pass 18p.** `HitRegionBuilder.build` (`HitRegionBuilder.java:66`) makes the same promise.
 - **→ Pass 20.** `SelectionCoordinator.isSelected` (`SelectionCoordinator.java:297`) has an arm for
   `Tie` that throws `AssertionError`.

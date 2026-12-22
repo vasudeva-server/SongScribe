@@ -21,6 +21,7 @@
 package songscribe.hit;
 
 import java.awt.Shape;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,14 +53,14 @@ public final class HitRegistry {
      * @return the target of the highest-priority region containing the point, or {@code null}
      *         if no region contains it
      */
-    public @Nullable HitTarget hitTest(double xSs, double layoutYSs) {
+    public @Nullable HitTarget hitTest(Point2D.Double pointSs) {
         HitRegion best = null;
         var bestArea = 0.0;
 
         for (var region : regions) {
             var shape = region.shapeSs();
 
-            if (!shape.contains(xSs, layoutYSs)) {
+            if (!shape.contains(pointSs)) {
                 continue;
             }
 

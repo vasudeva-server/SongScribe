@@ -115,7 +115,7 @@ class LineSelectionHandler {
      */
     @Nullable HitTarget hitTestViewPoint(Point viewPoint) {
         var registry = lc.requireLayoutResult().getHitRegistry();
-        return registry.hitTest(layoutXSs(viewPoint), layoutYSs(viewPoint));
+        return registry.hitTest(layoutPointSs(viewPoint));
     }
 
     /**
@@ -134,6 +134,10 @@ class LineSelectionHandler {
         return toSs(viewPoint.y) - lc.getMiddleLineYSs();
     }
 
+    private Point2D.Double layoutPointSs(Point viewPoint) {
+        return new Point2D.Double(layoutXSs(viewPoint), layoutYSs(viewPoint));
+    }
+
     /**
      * @return {@code null} when the point is not over a "?"
      */
@@ -146,7 +150,7 @@ class LineSelectionHandler {
         }
 
         var layoutResult = lc.requireLayoutResult();
-        var pointSs = new Point2D.Double(layoutXSs(viewPoint), layoutYSs(viewPoint));
+        var pointSs = layoutPointSs(viewPoint);
 
         for (var element : line.getElements()) {
             for (var mark : report.marksOn(element)) {
