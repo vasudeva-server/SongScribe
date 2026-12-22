@@ -19,7 +19,7 @@ Run by `/design-pass 18c1` — register row `18c1`, *Stacking footprint*.
 | 6 Coverage and mutation | ✅ | n/a | — | no contract gap, no dead code; mutation skipped |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
