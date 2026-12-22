@@ -30,8 +30,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
+import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
@@ -43,19 +45,27 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 
 /**
  * A word that continues from the line before onto a first note that holds the word's carrier is
  * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
  * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
- * ended.
+ * ended. A glissando is hidden while a grace note waits for its host between its two notes, and comes
+ * back when the insertion is aborted.
  */
 class LayoutEngineTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 0.0001;
 
     private static final int STAFF_POSITION = 3;
+
+    private static final int GLISSANDO_SOURCE_POSITION = 6;
+    private static final int GLISSANDO_TARGET_POSITION = 2;
+
+    /** Far above the first note, so a segment to the grace note would be long enough to draw. */
+    private static final int WAITING_GRACE_POSITION = -4;
 
     /**
      * The second line of a two-line song, laid out.
@@ -168,6 +178,28 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphen.endXSs() - hyphen.startXSs())
             .as("the hyphen spans one hyphen cell")
             .isCloseTo(LineLayouts.LYRIC_MEASUREMENT.metrics().preferredHyphenCellWidthSs(), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAGlissandoIsHiddenWhileAGraceNoteWaitsBetweenItsNotesAndComesBackOnAbort() {
+        var source = note(GLISSANDO_SOURCE_POSITION);
+        ElementWrite.writeDetached(source, new ElementWrite.SetSlide(Slide.GLISSANDO));
+        var song = songOfLines(List.of(source, note(GLISSANDO_TARGET_POSITION)));
+        var line = song.getLine(0);
+
+        assertThat(LineLayouts.layOut(line).getSlideLayout(source))
+            .as("before the grace note lands")
+            .isInstanceOf(SlideLayout.Glissando.class);
+
+        var insertion = line.insertProvisionally(1, graceQuaver(WAITING_GRACE_POSITION));
+
+        assertThat(LineLayouts.layOut(line).getSlideLayout(source)).as("while the grace note waits").isNull();
+
+        insertion.abort();
+
+        assertThat(LineLayouts.layOut(line).getSlideLayout(source))
+            .as("after the abort")
+            .isInstanceOf(SlideLayout.Glissando.class);
     }
 
     /** Lays out the first line too, because its layout gives the second line its entering mark. */

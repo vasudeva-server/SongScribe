@@ -29,7 +29,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -60,7 +59,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * and {@link StaffElementRun#beginIncludingKeyChangeBarline} takes the barline half of that
  * widening without the grace-note half. {@link StaffElementRun#keyBefore(int, Key)} reads the key
  * a position is in under a supposed start key. {@link StaffElementRun#joinedRepeatIndex} joins a
- * closing repeat and the opening repeat directly behind it, and no other two bars.
+ * closing repeat and the opening repeat directly behind it, and no other two bars. A glissando
+ * leads where {@link StaffElementRun#glissandoTargetAt} says, which agrees with
+ * {@link StaffElementRun#pitchedNoteAfter} and {@link StaffElementRun#hasGlissandoWithoutSecondNote}.
  */
 class StaffElementRunTest extends UnitTest {
 
@@ -115,6 +116,9 @@ class StaffElementRunTest extends UnitTest {
     private static final String NO_NOTES = "";
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
+
+    /** A staff position other than the one {@link ElementType#newInstance} gives a note. */
+    private static final int GLISSANDO_SOURCE_POSITION = 3;
 
     private Line line;
     private Line insertRunLine;
@@ -713,19 +717,53 @@ class StaffElementRunTest extends UnitTest {
         return note;
     }
 
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(ElementType.class)
-    void testAGlissandoHasItsSecondNoteOnlyWhenAPitchedNoteStandsDirectlyAfterIt(ElementType followingType) {
-        var run = new DetachedRun(List.of(noteWith(Slide.GLISSANDO), followingType.newInstance()));
+    /** What stands directly after a note with a glissando, and what the glissando queries make of it. */
+    private record FollowerCase(
+        String description,
+        Supplier<List<StaffElement>> following,
+        boolean isPitchedNote,
+        boolean isSamePitch
+    ) {
 
-        assertThat(run.hasGlissandoWithoutSecondNote(0)).isEqualTo(!followingType.isPitchedNote());
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testAGlissandoAtTheEndOfARunHasNoSecondNote() {
-        var run = new DetachedRun(List.of(crotchet(), noteWith(Slide.GLISSANDO)));
+    static Stream<FollowerCase> followerCases() {
+        var ofEachType = Stream.of(ElementType.values()).map(type -> new FollowerCase(
+            type.name(), () -> List.of(sounding(type.newInstance())), type.isPitchedNote(), false));
 
-        assertThat(run.hasGlissandoWithoutSecondNote(1)).isTrue();
+        return Stream.concat(ofEachType, Stream.of(
+            new FollowerCase("nothing", List::of, false, false),
+            new FollowerCase("a note at the same pitch",
+                () -> List.of(StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL)), true, true)));
+    }
+
+    /** {@code element}, with the accidental that a note outside a song needs to have a pitch. */
+    private static StaffElement sounding(StaffElement element) {
+        if (element instanceof NoteElement note) {
+            note.choose(Accidental.NATURAL);
+        }
+
+        return element;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("followerCases")
+    void testAGlissandoLeadsOnlyToAPitchedNoteOfAnotherPitchDirectlyAfterIt(FollowerCase testCase) {
+        var source = StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL);
+        source.setSlide(Slide.GLISSANDO);
+        var following = testCase.following().get();
+        var run = new DetachedRun(Stream.concat(Stream.of(source), following.stream()).toList());
+        var follower = testCase.isPitchedNote() ? following.getFirst() : null;
+
+        assertThat(run.pitchedNoteAfter(0)).as("the pitched note after").isSameAs(follower);
+        assertThat(run.glissandoTargetAt(0)).as("the note the glissando leads to")
+            .isSameAs(testCase.isSamePitch() ? null : follower);
+        assertThat(run.hasGlissandoWithoutSecondNote(0)).as("a glissando without a second note")
+            .isEqualTo(!testCase.isPitchedNote());
     }
 
     @Test
