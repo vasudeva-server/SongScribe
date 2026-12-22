@@ -20,14 +20,10 @@
 
 package songscribe.layout;
 
-import java.awt.geom.Rectangle2D;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
-import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Layout-time geometry for the two {@link Slide} kinds attached to a note: a connecting
@@ -53,60 +49,38 @@ public final class SlideGeometry {
     private SlideGeometry() {
     }
 
-    public record NoteContext(
-        NoteElement note,
-        double cySs,
-        double glissLeftXSs,
-        double glissRightXSs
-    ) {
-
-        public NoteContext shiftedX(double shiftSs) {
-            return new NoteContext(
-                note,
-                cySs,
-                glissLeftXSs + shiftSs,
-                glissRightXSs + shiftSs
-            );
-        }
-    }
-
-    public record Endpoints(
-        double startXSs, double startYSs, double endXSs, double endYSs,
-        double angle, double length
-    ) {}
-
     /**
-     * @param middleLineYSs pass 0 for layout space
+     * The points of a note at which a slide attaches, in layout space.
+     *
+     * @param inkExtent the accidental, the notehead and the dots. It has no ledger lines and no flag,
+     *                  because a glissando, pinned at the Y of the notehead center, never meets them
      */
-    public static NoteContext noteContextAt(
-        NoteElement note, double elementXSs, Beaming beaming, double middleLineYSs
-    ) {
-        var cy = middleLineYSs + note.getStaffPosition().toSs();
+    public record NoteAnchors(Footprint inkExtent, double centerYSs) {}
 
-        // Ledger lines and the flag are excluded: a glissando, pinned at notehead-center Y, never
-        // meets them.
-        var glissLeftXSs = elementXSs + NoteGeometry.inkLeftSs(note);
-        var glissRightXSs = elementXSs + DotGeometry.dotsRightExtentSs(note, beaming);
-
-        return new NoteContext(note, cy, glissLeftXSs, glissRightXSs);
+    public static NoteAnchors noteAnchorsAt(NoteElement note, double elementXSs, Beaming beaming) {
+        return new NoteAnchors(
+            Footprint.spanning(
+                elementXSs + NoteGeometry.inkLeftSs(note),
+                elementXSs + DotGeometry.dotsRightExtentSs(note, beaming)),
+            note.getStaffPosition().toSs());
     }
 
     /**
      * Null if the glissando is too short to render.
      *
-     * @param tgt null when there is no following note to connect to
+     * @param target null when there is no following note to connect to
      */
-    public static @Nullable Endpoints computeEndpoints(
-        NoteContext src, @Nullable NoteContext tgt
+    public static SlideLayout.@Nullable Glissando computeGlissando(
+        NoteAnchors source, @Nullable NoteAnchors target
     ) {
-        if (tgt == null) {
+        if (target == null) {
             return null;
         }
 
-        var attachStartX = src.glissRightXSs();
-        var attachStartY = src.cySs();
-        var attachEndX = tgt.glissLeftXSs();
-        var attachEndY = tgt.cySs();
+        var attachStartX = source.inkExtent().rightXSs();
+        var attachStartY = source.centerYSs();
+        var attachEndX = target.inkExtent().xSs();
+        var attachEndY = target.centerYSs();
 
         var dx = attachEndX - attachStartX;
         var dy = attachEndY - attachStartY;
@@ -134,23 +108,10 @@ public final class SlideGeometry {
 
         var angle = Math.atan2(dy, dx);
 
-        return new Endpoints(startX, startY, endX, endY, angle, length);
+        return new SlideLayout.Glissando(startX, startY, endX, endY, angle, length);
     }
 
-    public static Rectangle2D.Double computeFallBoundsSs(NoteContext src) {
-        var glyphXSs = src.glissRightXSs() + FALL_GAP_SS;
-        var glyphYSs = src.cySs();
-
-        // The glyph bbox is in staff spaces with the renderer's Y-down convention, relative to the
-        // glyph origin (the drawString baseline anchor), so translating it by the draw point gives
-        // the axis-aligned drawn rect directly.
-        var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.BRASS_FALL_LIP_SHORT);
-
-        return new Rectangle2D.Double(
-            glyphXSs + bbox.leftSs(),
-            glyphYSs + bbox.topSs(),
-            bbox.widthSs(),
-            bbox.heightSs()
-        );
+    public static SlideLayout.Fall computeFall(NoteAnchors source) {
+        return new SlideLayout.Fall(source.inkExtent().rightXSs() + FALL_GAP_SS, source.centerYSs());
     }
 }

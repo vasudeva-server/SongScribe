@@ -22,7 +22,6 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
@@ -34,8 +33,7 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.Beaming;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.SlideGeometry;
-import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
+import songscribe.layout.SlideLayout;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
@@ -47,8 +45,6 @@ import static songscribe.util.GraphicsState.Property.COLOR;
  * one yet, compute it through {@link SlideGeometry} directly.
  */
 public final class SlideRenderer {
-
-    private static final double LAYOUT_MIDLINE_Y_SS = 0.0;
 
     private static final double NO_SHIFT_SS = 0.0;
 
@@ -103,10 +99,11 @@ public final class SlideRenderer {
             // the following element — which would crash on a non-renderable type such as a
             // barline at the line end.
             case FALL -> {
-                var fallBoundsSs = fallBoundsSs(note, noteIndex, layoutResult, frame);
-
-                if (fallBoundsSs != null) {
-                    drawFallGlyph(g2, fallBoundsSs, middleLineYSs, color);
+                if (layoutResult.getSlideLayout(note) instanceof SlideLayout.Fall fall) {
+                    // The grace-note insert preview displaces the host note without relaying the
+                    // line out, so the fall travels with it.
+                    var shiftedFall = fall.translateXSs(previewShiftSs(noteIndex, frame));
+                    drawFallGlyph(g2, shiftedFall, middleLineYSs, color);
                 }
             }
 
@@ -116,10 +113,10 @@ public final class SlideRenderer {
                 // rather than reading the layout, so the check is needed here to cover that
                 // branch too.
                 if (!line.isSamePitchAsFollower(noteIndex)) {
-                    var endpoints = glissandoEndpointsSs(note, noteIndex, line, layoutResult, frame);
+                    var glissando = glissandoLayout(note, noteIndex, line, layoutResult, frame);
 
-                    if (endpoints != null) {
-                        drawGlissando(g2, endpoints, middleLineYSs, color);
+                    if (glissando != null) {
+                        drawGlissando(g2, glissando, middleLineYSs, color);
                     }
                 }
             }
@@ -173,10 +170,10 @@ public final class SlideRenderer {
         }
 
         var layoutResult = invariants.getLayoutResult();
-        var src = noteContextSs(source, sourceIndex, line, layoutResult, NO_SHIFT_SS);
-        var tgt = targetContextSs(sourceIndex, line, layoutResult, NO_SHIFT_SS);
+        var sourceAnchors = noteAnchors(source, sourceIndex, line, layoutResult, NO_SHIFT_SS);
+        var targetAnchors = targetAnchors(sourceIndex, line, layoutResult, NO_SHIFT_SS);
 
-        drawGlissandoIfDrawable(g2, src, tgt, invariants.getMiddleLineYSs());
+        drawGlissandoIfDrawable(g2, sourceAnchors, targetAnchors, invariants.getMiddleLineYSs());
     }
 
     /**
@@ -199,43 +196,12 @@ public final class SlideRenderer {
             return;
         }
 
-        var src = noteContextSs(source, sourceIndex, line, invariants.getLayoutResult(), NO_SHIFT_SS);
+        var sourceAnchors = noteAnchors(source, sourceIndex, line, invariants.getLayoutResult(), NO_SHIFT_SS);
 
         // A preview element is not on the line, so no beam can span it.
-        var tgt = SlideGeometry.noteContextAt(
-            previewElement, previewElementXSs, Beaming.UNBEAMED, LAYOUT_MIDLINE_Y_SS);
+        var targetAnchors = SlideGeometry.noteAnchorsAt(previewElement, previewElementXSs, Beaming.UNBEAMED);
 
-        drawGlissandoIfDrawable(g2, src, tgt, invariants.getMiddleLineYSs());
-    }
-
-    /**
-     * Null when the layout holds none for this note.
-     */
-    private static Rectangle2D.@Nullable Double fallBoundsSs(
-        NoteElement note, int noteIndex, LayoutResult layoutResult, ElementFrame frame
-    ) {
-        var slideLayout = layoutResult.getSlideLayout(note);
-
-        if (slideLayout == null) {
-            return null;
-        }
-
-        var boundsSs = slideLayout.fallBounds();
-
-        if (boundsSs == null) {
-            return null;
-        }
-
-        var shiftSs = previewShiftSs(noteIndex, frame);
-
-        if (shiftSs == NO_SHIFT_SS) {
-            return boundsSs;
-        }
-
-        // The grace-note insert preview displaces the host note without relaying the line out,
-        // so the fall travels with it.
-        return new Rectangle2D.Double(
-            boundsSs.x + shiftSs, boundsSs.y, boundsSs.width, boundsSs.height);
+        drawGlissandoIfDrawable(g2, sourceAnchors, targetAnchors, invariants.getMiddleLineYSs());
     }
 
     /**
@@ -245,17 +211,18 @@ public final class SlideRenderer {
      * displaces elements without relaying the line out, and its insertion index can fall between a
      * glissando's two notes.
      */
-    private static SlideGeometry.@Nullable Endpoints glissandoEndpointsSs(
+    private static SlideLayout.@Nullable Glissando glissandoLayout(
         NoteElement note, int noteIndex, Line line, LayoutResult layoutResult, ElementFrame frame
     ) {
         if (frame.previewShift() == null) {
-            var slideLayout = layoutResult.getSlideLayout(note);
-            return slideLayout != null ? slideLayout.glissando() : null;
+            return layoutResult.getSlideLayout(note) instanceof SlideLayout.Glissando glissando
+                ? glissando
+                : null;
         }
 
-        return SlideGeometry.computeEndpoints(
-            noteContextSs(note, noteIndex, line, layoutResult, previewShiftSs(noteIndex, frame)),
-            targetContextSs(noteIndex, line, layoutResult, previewShiftSs(noteIndex + 1, frame))
+        return SlideGeometry.computeGlissando(
+            noteAnchors(note, noteIndex, line, layoutResult, previewShiftSs(noteIndex, frame)),
+            targetAnchors(noteIndex, line, layoutResult, previewShiftSs(noteIndex + 1, frame))
         );
     }
 
@@ -266,14 +233,13 @@ public final class SlideRenderer {
             : NO_SHIFT_SS;
     }
 
-    private static SlideGeometry.NoteContext noteContextSs(
+    private static SlideGeometry.NoteAnchors noteAnchors(
         NoteElement element, int elementIndex, Line line, LayoutResult layoutResult, double shiftSs
     ) {
-        return SlideGeometry.noteContextAt(
+        return SlideGeometry.noteAnchorsAt(
             element,
             layoutResult.getElementXSs(element) + shiftSs,
-            Beaming.of(line, elementIndex),
-            LAYOUT_MIDLINE_Y_SS
+            Beaming.of(line, elementIndex)
         );
     }
 
@@ -281,7 +247,7 @@ public final class SlideRenderer {
      * Null when there is nothing to connect to. A non-note follower counts as no follower, as in
      * the layout pass.
      */
-    private static SlideGeometry.@Nullable NoteContext targetContextSs(
+    private static SlideGeometry.@Nullable NoteAnchors targetAnchors(
         int sourceIndex, Line line, LayoutResult layoutResult, double shiftSs
     ) {
         var targetIndex = sourceIndex + 1;
@@ -294,66 +260,58 @@ public final class SlideRenderer {
             return null;
         }
 
-        return noteContextSs(target, targetIndex, line, layoutResult, shiftSs);
+        return noteAnchors(target, targetIndex, line, layoutResult, shiftSs);
     }
 
     private void drawGlissandoIfDrawable(
         Graphics2D g2,
-        SlideGeometry.NoteContext src,
-        SlideGeometry.@Nullable NoteContext tgt,
+        SlideGeometry.NoteAnchors source,
+        SlideGeometry.@Nullable NoteAnchors target,
         double middleLineYSs
     ) {
-        var endpoints = SlideGeometry.computeEndpoints(src, tgt);
+        var glissando = SlideGeometry.computeGlissando(source, target);
 
-        if (endpoints != null) {
-            drawGlissando(g2, endpoints, middleLineYSs, g2.getColor());
+        if (glissando != null) {
+            drawGlissando(g2, glissando, middleLineYSs, g2.getColor());
         }
     }
 
     /**
      * @param g2           Graphics context (staff-space coordinate system)
-     * @param endpoints     the drawn segment's endpoints in layout space
      * @param middleLineYSs the line's middle-staff-line Y in component space
      */
     private void drawGlissando(
         Graphics2D g2,
-        SlideGeometry.Endpoints endpoints,
+        SlideLayout.Glissando glissando,
         double middleLineYSs,
         Color color
     ) {
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(color);
             GraphicUtils.drawRoundedLine(g2,
-                endpoints.startXSs(),
-                RenderingUtils.layoutYToComponentYSs(endpoints.startYSs(), middleLineYSs),
-                endpoints.endXSs(),
-                RenderingUtils.layoutYToComponentYSs(endpoints.endYSs(), middleLineYSs),
+                glissando.startXSs(),
+                RenderingUtils.layoutYToComponentYSs(glissando.startYSs(), middleLineYSs),
+                glissando.endXSs(),
+                RenderingUtils.layoutYToComponentYSs(glissando.endYSs(), middleLineYSs),
                 GLISSANDO_SS);
         }
     }
 
     /**
-     * The glyph's ink lands on {@code boundsSs}, so the drawn glyph and the rect the hit test uses
-     * cannot drift apart.
-     *
      * @param g2            Graphics context (staff-space coordinate system)
-     * @param boundsSs      the glyph's drawn rect in layout space
      * @param middleLineYSs the line's middle-staff-line Y in component space
      */
     private void drawFallGlyph(
         Graphics2D g2,
-        Rectangle2D boundsSs,
+        SlideLayout.Fall fall,
         double middleLineYSs,
         Color color
     ) {
-        var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.BRASS_FALL_LIP_SHORT);
-        var glyphXSs = boundsSs.getX() - bbox.leftSs();
-        var glyphYSs = RenderingUtils.layoutYToComponentYSs(
-            boundsSs.getY() - bbox.topSs(), middleLineYSs);
+        var originYSs = RenderingUtils.layoutYToComponentYSs(fall.originYSs(), middleLineYSs);
 
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.BRASS_FALL_LIP_SHORT, glyphXSs, glyphYSs, true);
+            RenderingUtils.drawBravuraGlyph(g2, SlideLayout.Fall.GLYPH, fall.originXSs(), originYSs, true);
         }
     }
 

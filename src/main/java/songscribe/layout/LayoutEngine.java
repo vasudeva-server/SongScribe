@@ -712,13 +712,12 @@ public class LayoutEngine {
                 continue;
             }
 
-            var src = slideNoteContext(note, i, line, columnsByElement);
+            var source = slideNoteAnchors(note, i, line, columnsByElement);
 
             switch (slide) {
                 // A fall is a standalone trailing glyph with no target note, so it never
                 // resolves the following element.
-                case FALL -> builder.putSlideLayout(note, LayoutResult.SlideLayout.ofFall(
-                    SlideGeometry.computeFallBoundsSs(src)));
+                case FALL -> builder.putSlideLayout(note, SlideGeometry.computeFall(source));
 
                 case GLISSANDO -> {
                     // The slide tool refuses to create a glissando between two notes at one
@@ -729,18 +728,18 @@ public class LayoutEngine {
                         continue;
                     }
 
-                    var endpoints = SlideGeometry.computeEndpoints(
-                        src, slideTargetContext(i, line, columnsByElement));
+                    var glissando = SlideGeometry.computeGlissando(
+                        source, slideTargetAnchors(i, line, columnsByElement));
 
-                    if (endpoints != null) {
-                        builder.putSlideLayout(note, LayoutResult.SlideLayout.ofGlissando(endpoints));
+                    if (glissando != null) {
+                        builder.putSlideLayout(note, glissando);
                     }
                 }
             }
         }
     }
 
-    private static SlideGeometry.NoteContext slideNoteContext(
+    private static SlideGeometry.NoteAnchors slideNoteAnchors(
         NoteElement note,
         int noteIndex,
         Line line,
@@ -748,12 +747,11 @@ public class LayoutEngine {
 
         var elementXSs = columnsByElement.require(note).getXSs();
 
-        return SlideGeometry.noteContextAt(
-            note, elementXSs, Beaming.of(line, noteIndex), 0);
+        return SlideGeometry.noteAnchorsAt(note, elementXSs, Beaming.of(line, noteIndex));
     }
 
     /** Null when there is nothing to connect to; a non-note follower counts as no follower. */
-    private static SlideGeometry.@Nullable NoteContext slideTargetContext(
+    private static SlideGeometry.@Nullable NoteAnchors slideTargetAnchors(
         int sourceIndex,
         Line line,
         ColumnsByElement columnsByElement) {
@@ -766,7 +764,7 @@ public class LayoutEngine {
             return null;
         }
 
-        return slideNoteContext(nextNote, sourceIndex + 1, line, columnsByElement);
+        return slideNoteAnchors(nextNote, sourceIndex + 1, line, columnsByElement);
     }
 
     /**

@@ -141,21 +141,13 @@ public final class HitRegionBuilder {
             }
 
             var target = HitTarget.ofSlide(note);
-            var fallBoundsSs = slideLayout.fallBounds();
 
-            // A fall is one glyph that cannot overlap anything else, so its drawn box is exact.
-            if (fallBoundsSs != null) {
-                addRegion(builder, fallBoundsSs, target);
-                continue;
+            switch (slideLayout) {
+                // A fall is one glyph that cannot overlap anything else, so its drawn box is exact.
+                case SlideLayout.Fall fall -> addRegion(builder, fall.inkBoundsSs(), target);
+                case SlideLayout.Glissando glissando ->
+                    addRegion(builder, glissandoStripSs(glissando), target);
             }
-
-            var glissando = slideLayout.glissando();
-
-            if (glissando == null) {
-                continue;
-            }
-
-            addRegion(builder, glissandoStripSs(glissando), target);
         }
     }
 
@@ -333,22 +325,22 @@ public final class HitRegionBuilder {
             TupletGeometry.TUPLET_NUMBER_INK_HEIGHT_SS);
     }
 
-    private static Path2D.Double glissandoStripSs(SlideGeometry.Endpoints endpoints) {
+    private static Path2D.Double glissandoStripSs(SlideLayout.Glissando glissando) {
         var halfHitSs = DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2;
-        var cos = Math.cos(endpoints.angle());
-        var sin = Math.sin(endpoints.angle());
+        var cos = Math.cos(glissando.angle());
+        var sin = Math.sin(glissando.angle());
 
         // Perpendicular to the segment direction (cos, sin), scaled to half the strip width.
         var offsetXSs = -sin * halfHitSs;
         var offsetYSs = cos * halfHitSs;
 
-        var startXSs = endpoints.startXSs();
-        var startYSs = endpoints.startYSs();
+        var startXSs = glissando.startXSs();
+        var startYSs = glissando.startYSs();
 
         // Walked out from the start along the angle rather than read from the record's end point,
         // so the strip covers exactly the span 0 ≤ localX ≤ length in the glissando's local frame.
-        var endXSs = startXSs + cos * endpoints.length();
-        var endYSs = startYSs + sin * endpoints.length();
+        var endXSs = startXSs + cos * glissando.length();
+        var endYSs = startYSs + sin * glissando.length();
 
         var strip = new Path2D.Double();
         strip.moveTo(startXSs + offsetXSs, startYSs + offsetYSs);

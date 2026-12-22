@@ -17,6 +17,7 @@ Read `LayoutEngine` first.
 - `DotGeometry`
 - `DotRow`
 - `SlideGeometry`
+- `SlideLayout`
 - `TrillGeometry`
 - `TupletGeometry`
 - `EndingBracketGeometry`

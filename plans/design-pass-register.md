@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | |
+| 18c3 | Slide geometry | `layout`: `SlideGeometry` | 🔄 | |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
@@ -617,8 +617,6 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18c3, step 3.** `SlideGeometry` holds the nested records `NoteContext` and `Endpoints`.
-- **→ Pass 18c3, step 5.** `SlideGeometry` has no test.
 - **→ Pass 18g, 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
@@ -783,7 +781,7 @@ the reason for it is still in hand.
 - **→ Pass 18o.** `layout/LayoutHitTesterTest` was added by pass 18c2 and is untriaged: its subject is the
   place of the insertion preview.
 - **→ Pass 18f.** `layout/ElementColumnBuilderTest` was added by pass 18c2 and is untriaged.
-- **→ Pass 18c3, 18f.** `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
+- **→ Pass 18f.** `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
   that pairs the two, and do not pass `@Nullable Beam` in its place. Callers that hold a note in no line
   state the answer themselves (`layout/LayoutHitTester.java:232`, `ui/renderer/SlideRenderer.java:206`, and
   `ElementColumnBuilder.buildOffLineColumn`, which has no beam), so a pair would have to accept any

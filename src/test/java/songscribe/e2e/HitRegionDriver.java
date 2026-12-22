@@ -36,6 +36,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.hit.HitTarget;
+import songscribe.layout.SlideLayout;
 import songscribe.ui.component.score.LineComponent;
 
 import static java.util.Objects.requireNonNull;
@@ -73,11 +74,10 @@ final class HitRegionDriver {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(noteLocation.lineIndex());
             var note = score.song().elementAt(noteLocation);
-            var slideLayout = requireNonNull(
+            var fall = (SlideLayout.Fall) requireNonNull(
                 lineComponent.requireLayoutResult().getSlideLayout(note), "the note owns no drawn slide");
 
-            return score.layoutRectInLine(
-                lineComponent, requireNonNull(slideLayout.fallBounds(), "the note's slide is not a fall"));
+            return score.layoutRectInLine(lineComponent, fall.inkBoundsSs());
         });
     }
 

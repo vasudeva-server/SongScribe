@@ -478,26 +478,6 @@ public final class LayoutResult {
     }
 
     /**
-     * Exactly one component is ever populated: a note owns at most one slide.
-     *
-     * @param glissando  the connecting glissando's endpoints, or null when the note owns a fall
-     * @param fallBounds the fall glyph's axis-aligned drawn rect, or null when the note owns a
-     *                   glissando
-     */
-    public record SlideLayout(
-        SlideGeometry.@Nullable Endpoints glissando,
-        Rectangle2D.@Nullable Double fallBounds) {
-
-        public static SlideLayout ofGlissando(SlideGeometry.Endpoints endpoints) {
-            return new SlideLayout(endpoints, null);
-        }
-
-        public static SlideLayout ofFall(Rectangle2D.Double bounds) {
-            return new SlideLayout(null, bounds);
-        }
-    }
-
-    /**
      * Positioned bounds of a single decoration. Each kind is its own member, recorded
      * and read back through the typed entries of {@link DecorationLayouts.Builder}, so a reader
      * never has to ask which member it holds.
