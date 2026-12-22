@@ -133,7 +133,9 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c | Element geometry | `layout`: `Beaming`, `NoteGeometry`, `StemGeometry`, `DotGeometry`, `AccidentalGeometry`, `NoteColumnGeometry`, `SlideGeometry`, `ElementSeat`, `ElementAtColumn`, `Footprint`, `CollisionRegion` | ⏳ | |
+| 18c1 | Stacking footprint | `layout`: `Footprint`, `CollisionRegion`, `ElementAtColumn` | 🔄 | `ElementAtColumn` stays here until 18n moves it. |
+| 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | After 18c1: `NoteGeometry.centeredOverNotehead` takes `Footprint` and `ElementAtColumn`. |
+| 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
 | 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
@@ -613,20 +615,47 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18c.** What is drawn for a grace note today is an ordinary
+- **→ Pass 18c2.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
   notehead actually uses. The open question is whether grace notes should be
   drawn with `noteheadBlackSmall` at all, which is a change to the notehead,
   its flag and its accidentals together, not a one-line fix. The grace stem
-  anchor is derived by scaling in two places, `NoteGeometry.GRACE_STEM_UP_SE`
+  anchor is derived by scaling in two places, `StemGeometry.GRACE_STEM_UP_SE`
   and `ElementType.computeGraceNoteBoundsSs`, with nothing making them agree.
   `StemmedNotehead.BLACK_SMALL` and `SMuFLGlyph.NOTEHEAD_BLACK_SMALL` are
   deleted, so re-adding them is part of that future change rather than a
   prerequisite for it.
-- **→ Pass 18c.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
-  (L639, L649) have no caller in either tree; only a Javadoc `{@link}` at L811
-  names them. Dead.
+- **→ Pass 18c2.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
+  have no caller in either tree; only a Javadoc `{@link}` in `NoteGeometry` names them. Dead.
+- **→ Pass 18c2.** Note geometry owns a note's note-local horizontal extent: the notehead, its
+  accidentals and its dots. Today `NoteColumnGeometry.glissandoAttachExtentSs` / `extentSs` and
+  `ElementColumnBuilder.calculateLeftExtentSs` / `calculateRightExtentInternal` (18f) each compute it.
+  The dots are already shared through `DotGeometry.dotsRightExtentSs`; the accidental left edge is
+  written twice (`ElementColumnBuilder.java:177-180` against `NoteColumnGeometry.java:51-57`). Step 2
+  decides which type holds the extent. The column extent adds the flag and the fall reservation, the
+  slide extent adds the stem, so the shared type gives parts, not two totals. Settled at the map of
+  pass 18c (`plans/design-pass-18c1/findings-1.md`, decision 3).
+- **→ Pass 18c2, step 2.** `ElementSeat` is a type switch over `StaffElement` subtypes. `RestElement`
+  and `BreathMarkElement` already expose `seatSp()`, so the seat can be a method on `StaffElement`.
+- **→ Pass 18c2, step 2.** `NoteGeometry.getNoteheadXOffsetSs` always returns 0 and carries
+  `@SuppressWarnings`. Its parameters are unused.
+- **→ Pass 18c2, step 3.** `NoteColumnGeometry` holds the nested record `ColumnExtent`.
+- **→ Pass 18c2, step 5.** Only `StemGeometry` has a test (`layout/StemGeometryTest`). `DotGeometry`,
+  `AccidentalGeometry`, `NoteGeometry`, `Beaming`, `ElementSeat` and `NoteColumnGeometry` have none.
+- **→ Pass 18c3, step 3.** `SlideGeometry` holds the nested records `NoteContext` and `Endpoints`.
+- **→ Pass 18c3, step 5.** `SlideGeometry` has no test.
+- **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
+  (`ElementColumnBuilder.java:173-252`) read the note-local extent that Note geometry (18c2) owns,
+  and add only the flag and the fall reservation (`SlideGeometry.FALL_GAP_SS`, `:247`). The accidental
+  left edge is today written here and in `NoteColumnGeometry.java:51-57`. Settled at the map of pass
+  18c (`plans/design-pass-18c1/findings-1.md`, decision 3).
+- **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:121`) and `ElementAtColumn`
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:434`, `:467`,
+  `:523`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
+  `TrillGeometry.java:47` call `centeredOffsetSs`. Settled at the map of pass 18c
+  (`plans/design-pass-18c1/findings-1.md`, decision 2).
 - **→ Pass 18d.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
   write each decoration through `Line.write` on a song whose rules keep it, and check liveness
   across the undo of an edit in place of a snapshot copy. It imports no `layout` type.
