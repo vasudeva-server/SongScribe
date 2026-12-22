@@ -24,4 +24,22 @@ package songscribe.layout;
  * An element's horizontal footprint on the staff: where it starts and how wide it is.
  */
 public record Footprint(double xSs, double widthSs) {
+
+    /**
+     * @param rightXSs not left of {@code leftXSs}
+     */
+    public static Footprint spanning(double leftXSs, double rightXSs) {
+        return new Footprint(leftXSs, rightXSs - leftXSs);
+    }
+
+    public double rightXSs() {
+        return xSs + widthSs;
+    }
+
+    /**
+     * @return this footprint widened by {@code marginSs} on each side
+     */
+    public Footprint expandedBy(double marginSs) {
+        return new Footprint(xSs - marginSs, widthSs + 2 * marginSs);
+    }
 }

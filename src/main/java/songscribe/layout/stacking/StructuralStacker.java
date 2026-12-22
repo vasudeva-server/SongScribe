@@ -480,7 +480,7 @@ public class StructuralStacker {
     }
 
     private static Footprint hairpinFootprint(HairpinEndpoints.Endpoints endpoints) {
-        return new Footprint(endpoints.x1Ss(), endpoints.widthSs());
+        return Footprint.spanning(endpoints.x1Ss(), endpoints.x2Ss());
     }
 
     private static StaffAnchor hairpinAnchor(HairpinEndpoints.Endpoints endpoints) {

@@ -28,23 +28,60 @@ import java.util.List;
  * so that the Y at which the mark is placed is the top edge of its reservation.
  *
  * @param all the regions, each offset from the mark's top-left corner
- * @throws IllegalArgumentException if {@code all} is empty, or its highest region does not start at
- *                                  a vertical offset of 0
+ * @throws java.util.NoSuchElementException if {@code all} is empty
+ * @throws IllegalArgumentException         if the highest region of {@code all} does not start at a
+ *                                          vertical offset of 0
  */
 public record MarkRegions(List<CollisionRegion> all) {
 
     public MarkRegions {
         all = List.copyOf(all);
 
-        if (all.isEmpty()) {
-            throw new IllegalArgumentException("A mark has at least one collision region");
-        }
-
-        var topYSs = all.stream().mapToDouble(CollisionRegion::yOffsetSs).min().orElseThrow();
+        var topYSs = topYSs(all);
 
         if (topYSs != 0) {
             throw new IllegalArgumentException(
                 "The highest collision region starts at " + topYSs + ", not at the mark's top edge");
         }
+    }
+
+    /**
+     * @return the regions of a mark that is one rectangle
+     */
+    public static MarkRegions ofBox(double widthSs, double heightSs) {
+        return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
+    }
+
+    /**
+     * Moves regions measured in another vertical frame so that the highest starts at the mark's top
+     * edge. A producer whose drawn content shares that frame moves the content by the same
+     * {@link Aligned#topYSs}, or the reservation and the ink part.
+     *
+     * @param regions not empty
+     */
+    public static Aligned topAligned(List<CollisionRegion> regions) {
+        var topYSs = topYSs(regions);
+
+        return new Aligned(
+            new MarkRegions(regions.stream().map(region -> region.translateYSs(-topYSs)).toList()),
+            topYSs);
+    }
+
+    private static double topYSs(List<CollisionRegion> regions) {
+        return regions.stream().mapToDouble(CollisionRegion::yOffsetSs).min().orElseThrow();
+    }
+
+    /**
+     * @return the full height of the mark
+     */
+    public double heightSs() {
+        return all.stream().mapToDouble(CollisionRegion::bottomYSs).max().orElseThrow();
+    }
+
+    /**
+     * @param regions the regions, moved
+     * @param topYSs  where the highest region started in the original frame
+     */
+    public record Aligned(MarkRegions regions, double topYSs) {
     }
 }

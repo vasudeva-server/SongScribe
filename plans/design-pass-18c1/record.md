@@ -13,7 +13,7 @@ Run by `/design-pass 18c1` — register row `18c1`, *Stacking footprint*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 18c split into 18c1, 18c2 and 18c3; the map is `findings-1.md`. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -58,20 +58,12 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** `new Footprint(xSs + region.xOffsetSs(), region.widthSs())` is
-  written twice in `StackingLayer.stackAboveWithRegions` (`StackingLayer.java:199,216`):
-  an operation of `CollisionRegion`.
-- **→ Step 3.** The mark's overall height, the max of `yOffsetSs + heightSs`, is
-  computed in the last loop of `StackingLayer.stackAboveWithRegions`: an
-  operation of `MarkRegions`, the type of `findings-2.md`, confirmation 1.
-- **→ Step 3.** Step 2 built `MarkRegions` with a constructor that rejects an
-  empty list and a list whose highest region is not at 0. A constructor that
-  shifts the regions is ruled out (`findings-2.md`, confirmation 1).
-  `MetronomeContent.Builder.build` still computes the top to shift its items by
-  the same amount. Step 3 settles the form.
-- **→ Step 4.** `MarkRegions` and the whole-ending
-  `EndingBracketGeometry.computeCollisionRegions(BracketRange.Pair)` are new or
-  rewritten contracts of step 2.
+- **→ Step 4.** `MarkRegions` (with `ofBox`, `topAligned`, `heightSs` and
+  `Aligned`), the whole-ending
+  `EndingBracketGeometry.computeCollisionRegions(BracketRange.Pair)`,
+  `Footprint.spanning`, `rightXSs`, `expandedBy`, and
+  `CollisionRegion.footprintAt`, `bottomYSs` are new or rewritten contracts of
+  steps 2 and 3.
 - **→ Step 4.** `Footprint`'s Javadoc does not say that `xSs` is absolute on the
   line. `CollisionRegion`'s states only the Y frame, not that X is from the
   mark's left edge.
@@ -80,6 +72,17 @@ register at step 9, before this file is deleted.
 - **→ Step 5.** `MetronomeContentTest.java:109`
   (`testHighestRegionStartsAtTheTopEdge`) tests the invariant that
   `findings-2.md`, confirmation 1, moves into a type.
+- **→ Step 4.** The Javadoc of `CollisionRegion.footprintAt` (step 3) states that it
+  returns an absolute X.
+- **→ Step 5.** `MetronomeContentTest.java:109` tests the highest-at-0 invariant;
+  decision 1 of `findings-3.md` settles whether it goes. Once confirmation 4 of
+  `findings-3.md` is built, `HairpinEndpointsTest.java:248,261` is the only caller
+  of `HairpinEndpoints.Endpoints.widthSs()`.
+- **→ Pass 18i.** Once confirmation 4 of `findings-3.md` is built,
+  `TrillGeometry.InkExtent.widthSs()` has no caller and
+  `HairpinEndpoints.Endpoints.widthSs()` has tests only.
+- **→ Pass 18l.** `StaffExtents.yGet` returns `0.0` for "nothing reserved", a
+  sentinel that its own Javadoc admits.
 - **→ Pass 18i.** `TrillGeometry.InkExtent(leftXSs, rightXSs)` and
   `HairpinEndpoints.Endpoints` are converted to `Footprint` by hand
   (`NoteAttachedStacker.java:599`, `StructuralStacker.java:485`). `InkExtent`

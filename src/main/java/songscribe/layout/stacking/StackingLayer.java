@@ -187,42 +187,26 @@ final class StackingLayer {
 
         var xSs = footprint.xSs();
         var anchorSs = anchorCeilingSs(staffPosition);
-        var elementYSs = Double.MAX_VALUE;
 
-        // Query phase: each sub-region finds its own ceiling independently.
-        // The element Y is the min (highest on page) across all sub-regions,
-        // so the element clears all content beneath every sub-region.
+        // Each region finds its own ceiling, and the mark is placed by the lowest of them, so that
+        // it clears everything beneath every region: elementY + bottomY <= ceiling - margin.
+        var elementYSs = regions.all().stream()
+            .mapToDouble(region -> {
+                var regionTopSs = expandedExtentYSs(Direction.UP, region.footprintAt(xSs));
+
+                return Math.min(regionTopSs, anchorSs) - marginSs - region.bottomYSs();
+            })
+            .min()
+            .orElseThrow();
+
+        // Each region reserves only down to its own top, so a later mark can nestle closer where
+        // only a shorter region stands.
         for (var region : regions.all()) {
-            var regionFootprint = new Footprint(xSs + region.xOffsetSs(), region.widthSs());
-            var regionTopSs = expandedExtentYSs(Direction.UP, regionFootprint);
-            var regionCeilingSs = Math.min(regionTopSs, anchorSs);
-
-            // Constraint: elementY + yOffset + height <= ceiling - margin
-            var regionYSs = regionCeilingSs - marginSs
-                - region.yOffsetSs() - region.heightSs();
-
-            elementYSs = Math.min(elementYSs, regionYSs);
-        }
-
-        // Set phase: reserve each sub-region at its visual top.
-        // Shorter sub-regions (e.g. text) have a higher yOffset → shallower reservation,
-        // enabling later elements to nestle closer where only the short sub-region exists.
-        for (var region : regions.all()) {
-            var regionXSs = xSs + region.xOffsetSs();
-            var regionTopSs = elementYSs + region.yOffsetSs();
-            extents.ySet(Direction.UP, new Footprint(regionXSs, region.widthSs()), regionTopSs);
-        }
-
-        // Overall height is the max extent across all sub-regions
-        double overallHeightSs = 0;
-
-        for (var region : regions.all()) {
-            overallHeightSs = Math.max(
-                overallHeightSs, region.yOffsetSs() + region.heightSs());
+            extents.ySet(Direction.UP, region.footprintAt(xSs), elementYSs + region.yOffsetSs());
         }
 
         return new LayoutResult.DecorationLayout.Plain(
-            xSs, elementYSs, footprint.widthSs(), overallHeightSs, marginSs);
+            xSs, elementYSs, footprint.widthSs(), regions.heightSs(), marginSs);
     }
 
     private static LayoutResult.DecorationLayout.Plain placementAtInnerEdge(
@@ -321,10 +305,7 @@ final class StackingLayer {
      * against a sloped reservation. Prefer {@code clearance} for anything new.
      */
     private double expandedExtentYSs(Direction direction, Footprint footprint) {
-        var expanded = new Footprint(footprint.xSs() - STRUCTURAL_HORIZONTAL_MARGIN_SS,
-            footprint.widthSs() + 2 * STRUCTURAL_HORIZONTAL_MARGIN_SS);
-
-        return extents.yGet(direction, expanded);
+        return extents.yGet(direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS));
     }
 
     /**

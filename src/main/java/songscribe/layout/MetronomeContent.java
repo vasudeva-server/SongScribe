@@ -268,16 +268,13 @@ public record MetronomeContent(
         }
 
         private MetronomeContent build() {
-            var topYSs = regions.stream()
-                .mapToDouble(CollisionRegion::yOffsetSs)
-                .min()
-                .orElseThrow();
+            var aligned = MarkRegions.topAligned(regions);
+            var topYSs = aligned.topYSs();
 
             return new MetronomeContent(
                 items.stream().map(item -> item.translateYSs(-topYSs)).toList(),
                 cursorSs,
-                new MarkRegions(
-                    regions.stream().map(region -> region.translateYSs(-topYSs)).toList()));
+                aligned.regions());
         }
     }
 }

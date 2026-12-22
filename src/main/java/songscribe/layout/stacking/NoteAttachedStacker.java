@@ -596,7 +596,7 @@ public class NoteAttachedStacker {
         // Reserve the full span at the computed inner edge; the per-note padding is already folded
         // in, so the placement adds no further margin.
         var inkExtent = TrillGeometry.inkExtentSs(trill, spanColumns);
-        var footprint = new Footprint(inkExtent.leftXSs(), inkExtent.widthSs());
+        var footprint = Footprint.spanning(inkExtent.leftXSs(), inkExtent.rightXSs());
 
         outerLayer.placeAtInnerEdge(trill, Outline.flat(footprint),
             new InnerEdge(Direction.UP, innerEdgeYSs, TRILL_LAYOUT_MARGIN_SS));

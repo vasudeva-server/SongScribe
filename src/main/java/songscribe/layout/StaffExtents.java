@@ -166,10 +166,8 @@ public class StaffExtents {
     }
 
     public void ySet(Direction direction, Footprint footprint, double ySs) {
-        var xSs = footprint.xSs();
-
-        addBuilding(direction,
-            new Chord(clampToLine(xSs), clampToLine(xSs + footprint.widthSs()), ySs, ySs));
+        addBuilding(direction, new Chord(
+            clampToLine(footprint.xSs()), clampToLine(footprint.rightXSs()), ySs, ySs));
     }
 
     public void ySetSloped(Direction direction, Chord chord) {
@@ -216,9 +214,8 @@ public class StaffExtents {
      * reserved" from "reserved exactly at the middle line" wants {@link #clearance} instead.
      */
     public double yGet(Direction direction, Footprint footprint) {
-        var xSs = footprint.xSs();
-        var xStartSs = clampToLine(xSs);
-        var xEndSs = clampToLine(xSs + footprint.widthSs());
+        var xStartSs = clampToLine(footprint.xSs());
+        var xEndSs = clampToLine(footprint.rightXSs());
         var buildings = buildingsOn(direction);
         var outermost = outermost(direction);
         var extremeYSs = 0.0;
