@@ -964,6 +964,11 @@ when the user changes the decision.
 - The stem of a grace note is 2.8 staff spaces long, as in LilyPond.
 - The flag of a grace note is the ordinary flag drawn at 67%, the proportion in LilyPond.
 
+**Dots**
+
+- The gap between a rest and its first dot is measured from the rest's ink at the height of the dot, not
+  from its bounding box, so the gap is the same for every rest.
+
 **Attachments and playback**
 
 - An annotation above the staff keeps only the first of its lines.

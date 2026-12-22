@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -34,9 +36,11 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
+import songscribe.dom.RestElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -49,6 +53,8 @@ import static songscribe.dom.StaffElementFactory.restOf;
 class DotGeometryTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 0.0001;
+
+    private static final double INK_TOLERANCE_SS = 0.001;
 
     private static final StaffPosition SPACE_ABOVE_MIDDLE_LINE = new StaffPosition(-1);
 
@@ -75,13 +81,33 @@ class DotGeometryTest extends UnitTest {
 
     @ParameterizedTest
     @EnumSource(NoteValue.class)
-    void testRestDotsStandApartAboveTheMiddleLineClearOfTheGlyphAndFillTheReservedSpace(NoteValue value) {
+    void testTheFirstDotOfARestStandsTheSameGapFromTheInkBesideIt(NoteValue value) {
+        var rest = restOf(value, Dots.ONE);
+        var row = DotGeometry.dotRow(rest);
+        var inkRightSs = dotLeftSs(row.xsSs().getFirst()) - DotGeometry.REST_DOT_GAP_SS;
+
+        assertThat(hasInkBesideTheDots(rest, row, inkRightSs - INK_TOLERANCE_SS)).isTrue();
+        assertThat(hasInkBesideTheDots(rest, row, inkRightSs + INK_TOLERANCE_SS)).isFalse();
+    }
+
+    /** Whether the rest has ink to the right of {@code fromXSs} at the height of its dots. */
+    private static boolean hasInkBesideTheDots(RestElement rest, DotRow row, double fromXSs) {
+        var dotBox = SMuFLMetadata.bboxSs(SMuFLGlyph.AUGMENTATION_DOT).translateYSs(row.yOffsetSs());
+        var ink = new Area(BravuraFont.glyphOutline(rest.glyph()));
+        ink.intersect(new Area(new Rectangle2D.Double(
+            fromXSs, dotBox.topSs(), rest.getGlyphWidthSs(), dotBox.heightSs())));
+
+        return !ink.isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(NoteValue.class)
+    void testRestDotsStandApartAboveTheMiddleLineAndFillTheReservedSpace(NoteValue value) {
         for (var dots : Dots.values()) {
             var rest = restOf(value, dots);
             var row = DotGeometry.dotRow(rest);
 
-            assertThat(row.xsSs()).as("%s", dots).hasSize(dots.count()).allSatisfy(dotXSs ->
-                assertThat(dotLeftSs(dotXSs)).isGreaterThan(rest.getGlyphWidthSs()));
+            assertThat(row.xsSs()).as("%s", dots).hasSize(dots.count());
             assertThat(rest.seatSp().toSs() + row.yOffsetSs()).as("%s", dots)
                 .isCloseTo(SPACE_ABOVE_MIDDLE_LINE.toSs(), within(TOLERANCE_SS));
             assertDotsStandApart(row, dots.toString());

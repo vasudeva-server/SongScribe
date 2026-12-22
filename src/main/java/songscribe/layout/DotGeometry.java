@@ -20,7 +20,11 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
 import songscribe.dom.Dots;
@@ -28,6 +32,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -41,9 +46,13 @@ public final class DotGeometry {
     private static final double DOT_SPACING_SS =
         SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT) * 2;
 
-    private static final double REST_DOT_GAP_SS = 0.5;
+    static final double REST_DOT_GAP_SS = 0.5;
+
+    private static final Map<InkRow, Double> INK_RIGHTS_SS = new ConcurrentHashMap<>();
 
     private DotGeometry() {}
+
+    private record InkRow(SMuFLGlyph glyph, double yOffsetSs) {}
 
     /**
      * A dot never sits on a staff line: the dots of a note on a line are in the space above it.
@@ -71,13 +80,26 @@ public final class DotGeometry {
 
     /**
      * @invariant each dot is centered in the space above the middle line, whatever the rest's seat
-     * @invariant the first dot is clear of the rest's glyph
+     * @invariant the first dot is {@value #REST_DOT_GAP_SS} staff spaces to the right of the rest's
+     *     ink at the height of the dot. Ink above or below the dot can reach further right
      * @invariant each dot is to the right of the one before it and does not touch it
      */
     public static DotRow dotRow(RestElement rest) {
-        return new DotRow(
-            rowOffsetSs(StaffPosition.MIDDLE_LINE) - rest.seatSp().toSs(),
-            dotXsSs(firstDotXSs(rest), rest.dots()));
+        var yOffsetSs = rowOffsetSs(StaffPosition.MIDDLE_LINE) - rest.seatSp().toSs();
+        var inkRightSs = INK_RIGHTS_SS.computeIfAbsent(
+            new InkRow(rest.glyph(), yOffsetSs), DotGeometry::inkRightSs);
+
+        return new DotRow(yOffsetSs, dotXsSs(inkRightSs + REST_DOT_GAP_SS, rest.dots()));
+    }
+
+    private static double inkRightSs(InkRow row) {
+        var dotBox = SMuFLMetadata.bboxSs(SMuFLGlyph.AUGMENTATION_DOT).translateYSs(row.yOffsetSs());
+        var glyphBox = SMuFLMetadata.bboxSs(row.glyph());
+        var ink = new Area(BravuraFont.glyphOutline(row.glyph()));
+        ink.intersect(new Area(new Rectangle2D.Double(
+            glyphBox.leftSs(), dotBox.topSs(), glyphBox.widthSs(), dotBox.heightSs())));
+
+        return ink.getBounds2D().getMaxX();
     }
 
     /**
@@ -115,10 +137,6 @@ public final class DotGeometry {
         }
 
         return obstructionRightSs + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT);
-    }
-
-    private static double firstDotXSs(RestElement rest) {
-        return SMuFLMetadata.advanceWidthSs(rest.glyph()) + REST_DOT_GAP_SS;
     }
 
     private static List<Double> dotXsSs(double firstXSs, Dots dots) {

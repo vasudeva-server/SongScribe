@@ -111,18 +111,6 @@ review.
 
   Not settled: no line in this record settles the spacing of dots.
 
-`DotGeometry.dotRow(RestElement)`
-
-  Proposing: the first dot of a rest does not overlap the rest.
-
-  Today: the first dot starts a fixed gap after the width of the rest, so the proposal is a
-  description.
-
-  Also defensible: a dot tucked into the hollow of a short rest's shape, which would be narrower
-  and would overlap the rest's outline box. I favor the clear dot because the code places it so.
-
-  Not settled: no line in this record settles where the dot of a rest stands.
-
 `LayoutHitTester.previewXSs` and `LayoutHitTester.insertionMarkerXSs`
 
   Proposing: after the last element of a line that has room to spare, the preview and the paste
