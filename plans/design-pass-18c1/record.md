@@ -18,7 +18,7 @@ Run by `/design-pass 18c1` — register row `18c1`, *Stacking footprint*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | no contract gap, no dead code; mutation skipped |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | Checklist given to the user; waiting for their result. No e2e surface: the pass changed only where marks are placed. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
