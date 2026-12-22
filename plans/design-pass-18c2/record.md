@@ -29,7 +29,7 @@ taking `Footprint` and `ElementAtColumn`, until 18n moves it; 18c2 does not move
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | For the report of step 9, two defects fixed: a grace note could hold dots that reserved space and were never drawn (`NoteElement.dots`); the dots of a rest had no reserved space (`ElementColumnBuilder`). Step 4 fixed one more: the accidental of a grace note did not shorten the ledger lines beside it (`NoteGeometry.getLedgerLineGeometry`). |
 | 4 Contracts | ✅ | n/a | — | For the report of step 9: the insertion preview now draws the stem and flag that the note gets when inserted in no beam, where it drew a standard-length stem. |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -93,11 +93,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis. Harvested to the register at step 9, before this file is
 deleted.
 
-- **→ Step 6.** Coverage measures `StemGeometry`, `DotGeometry`, `NoteGeometry`,
-  `AccidentalGeometry` and `Beaming` with `StemGeometryTest`, `DotGeometryTest` and
-  `NoteGeometryTest` (all in `src/test/java/songscribe/layout/`). The accidental cases are in
-  `NoteGeometryTest`. `Beaming` and the centering functions of `NoteGeometry` promise nothing to
-  test.
 - **→ Step 7b.** The visual gate covers the small grace head with its stem, flag and ledger lines, and
   the narrower space that a grace accidental reserves, and the ledger line that a grace accidental
   shortens.

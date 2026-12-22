@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -61,7 +62,12 @@ class NoteGeometryTest extends UnitTest {
 
     private static final double NEAR_SHORTENED_LEFT_SS = -0.1;
 
-    private record LedgerCase(String description, BBox accidental, double yOffsetSs, double expectedLeftSs) {
+    private record LedgerCase(
+        String description,
+        @Nullable BBox accidental,
+        double yOffsetSs,
+        double expectedLeftSs
+    ) {
 
         @Override
         public String toString() {
@@ -81,7 +87,8 @@ class NoteGeometryTest extends UnitTest {
             new LedgerCase("at its bottom edge", NEAR_ACCIDENTAL, ACCIDENTAL_HALF_HEIGHT_SS,
                 NEAR_SHORTENED_LEFT_SS),
             new LedgerCase("below the accidental", NEAR_ACCIDENTAL, OUTSIDE_ACCIDENTAL_SS, LINE_LEFT_SS),
-            new LedgerCase("an accidental too far to shorten", FAR_ACCIDENTAL, 0, LINE_LEFT_SS));
+            new LedgerCase("an accidental too far to shorten", FAR_ACCIDENTAL, 0, LINE_LEFT_SS),
+            new LedgerCase("a note that draws no accidental", null, 0, LINE_LEFT_SS));
     }
 
     @ParameterizedTest(name = "{0}")
