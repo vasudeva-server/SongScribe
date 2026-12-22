@@ -90,13 +90,7 @@ class EndingInkRectTest extends UnitTest {
     private static Rectangle2D inkOfBothBracketsSs(LayoutResult.DecorationLayout.Volta volta) {
         var anchorXSs = volta.brackets().first().x1Ss();
 
-        return Stream.of(BracketRange.Bracket.values())
-            .flatMap(slot -> {
-                var bracket = volta.brackets().get(slot);
-
-                return EndingBracketGeometry.computeCollisionRegions(
-                    bracket, slot, bracket.x1Ss() - anchorXSs).stream();
-            })
+        return EndingBracketGeometry.computeCollisionRegions(volta.brackets()).all().stream()
             .<Rectangle2D>map(region -> new Rectangle2D.Double(
                 anchorXSs + region.xOffsetSs(), volta.ySs() + region.yOffsetSs(),
                 region.widthSs(), region.heightSs()))

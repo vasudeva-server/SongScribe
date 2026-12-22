@@ -160,16 +160,17 @@ public final class EndingBracketGeometry {
     }
 
     /**
-     * Computes the collision sub-regions of one visual bracket, so that higher stacking layers can
-     * nestle into the open space between its arm, its legs and its label.
+     * Computes the collision regions of a whole ending, so that higher stacking layers can nestle
+     * into the open space between each bracket's arm, its legs and its label.
      * <p>
      * Every region describes ink. The path is stroked {@link EngravingConstants#VOLTA_BRACKET_SS}
      * wide and centered on itself, so each stroke's ink reaches half that width past the path on
      * both sides, horizontally as well as vertically. X offsets are relative to the ending's anchor
-     * X, which {@code xBaseSs} places this bracket's {@link BracketRange#x1Ss} from; Y offsets are
-     * measured downward from the top of the arm's ink.
+     * X, the first bracket's {@link BracketRange#x1Ss}; Y offsets are measured downward from the
+     * top of the arms' ink.
      * <p>
-     * The regions, in this order:
+     * The first bracket's regions come first, then the second's. Each bracket's regions, in this
+     * order:
      * <ol>
      *   <li>the top arm: from half a stroke left of {@link BracketRange#x1Ss} to half a stroke
      *       right of {@link BracketRange#x2Ss}, one stroke high — an open arm's capped end and a
@@ -182,14 +183,25 @@ public final class EndingBracketGeometry {
      *   <li>the label's ink box, drawn {@value #LABEL_X_INSET_SS} staff spaces right of the left
      *       leg's path and {@value #LABEL_Y_OFFSET_SS} below the arm's.</li>
      * </ol>
-     *
-     * @param bracket the bracket to decompose
-     * @param slot    which of the ending's two brackets it is, which decides its label
+     * A bracket's label is that of its {@link BracketRange.Bracket} slot.
+     */
+    public static MarkRegions computeCollisionRegions(BracketRange.Pair brackets) {
+        var anchorXSs = brackets.first().x1Ss();
+        var regions = new ArrayList<CollisionRegion>();
+
+        for (var slot : BracketRange.Bracket.values()) {
+            var bracket = brackets.get(slot);
+            regions.addAll(computeBracketRegions(bracket, slot, bracket.x1Ss() - anchorXSs));
+        }
+
+        return new MarkRegions(regions);
+    }
+
+    /**
      * @param xBaseSs offset of {@code bracket}'s {@link BracketRange#x1Ss} from the ending's anchor
      *                X
-     * @return the bracket's regions: four with a closing stroke, three without
      */
-    public static List<CollisionRegion> computeCollisionRegions(
+    private static List<CollisionRegion> computeBracketRegions(
         BracketRange bracket,
         BracketRange.Bracket slot,
         double xBaseSs

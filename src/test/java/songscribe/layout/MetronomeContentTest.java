@@ -91,7 +91,7 @@ class MetronomeContentTest extends UnitTest {
     void testNoteRegionCoversExactlyTheHeightOfTheNoteInk(BeatUnit unit) {
         var content = contentStartingWith(unit);
         var note = (GlyphItem) content.items().getFirst();
-        var region = content.regions().getFirst();
+        var region = content.regions().all().getFirst();
         var bbox = SMuFLMetadata.bboxSs(note.glyph());
 
         assertThat(region.yOffsetSs()).isCloseTo(
@@ -106,7 +106,7 @@ class MetronomeContentTest extends UnitTest {
         // With a whole note on both sides, no stem reaches the top edge.
         var content = MetronomeContent.forBeatChange(new BeatChange(unit, BeatUnit.SEMI_BREVE), FONT);
 
-        assertThat(content.regions().stream().mapToDouble(CollisionRegion::yOffsetSs).min())
+        assertThat(content.regions().all().stream().mapToDouble(CollisionRegion::yOffsetSs).min())
             .hasValue(0);
     }
 
@@ -141,7 +141,7 @@ class MetronomeContentTest extends UnitTest {
     @MethodSource("stemmedNoteCases")
     void testStemmedNoteStandsOnTheTextBaseline(MarkForm form, BeatUnit unit) {
         var content = form.content().apply(unit);
-        var region = content.regions().getFirst();
+        var region = content.regions().all().getFirst();
 
         assertThat(region.yOffsetSs() + region.heightSs())
             .isCloseTo(textItems(content).getLast().baselineOffsetSs(), TOLERANCE);
@@ -151,7 +151,7 @@ class MetronomeContentTest extends UnitTest {
     @MethodSource("wholeNoteCases")
     void testWholeNoteIsCenteredOnTheEqualsSign(MarkForm form, BeatUnit unit) {
         var content = form.content().apply(unit);
-        var region = content.regions().getFirst();
+        var region = content.regions().all().getFirst();
         var equalsSign = textItems(content).getFirst();
 
         assertThat(region.yOffsetSs() + region.heightSs() / 2).isCloseTo(
@@ -168,7 +168,7 @@ class MetronomeContentTest extends UnitTest {
     @MethodSource("beatChangeUnitPairs")
     void testRegionsRunLeftToRightWithEveryItemInsideOne(BeatUnit from, BeatUnit to) {
         var content = MetronomeContent.forBeatChange(new BeatChange(from, to), FONT);
-        var regions = content.regions();
+        var regions = content.regions().all();
 
         assertThat(regions).hasSize(EXPECTED_BEAT_CHANGE_REGIONS);
 
@@ -195,7 +195,7 @@ class MetronomeContentTest extends UnitTest {
     void testTextRegionsShareOneLineBoxWhenTheEqualsSignIsMoved() {
         var content = tempoContent(BeatUnit.CROTCHET, "a tempo");
         var texts = textItems(content);
-        var regions = content.regions();
+        var regions = content.regions().all();
         var equalsRegion = regions.get(regions.size() - 2);
         var descriptionRegion = regions.getLast();
 

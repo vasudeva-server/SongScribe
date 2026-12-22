@@ -20,16 +20,14 @@
 
 package songscribe.layout.stacking;
 
-import java.util.List;
-
 import songscribe.dom.Direction;
 import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.OffsetMark;
 import songscribe.engraving.Staff;
-import songscribe.layout.CollisionRegion;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.MarkRegions;
 import songscribe.layout.StaffExtents;
 
 import static songscribe.layout.stacking.StackingUtils.BOTTOM_STAFF_LINE_POSITION;
@@ -180,13 +178,12 @@ final class StackingLayer {
     /**
      * The placement is returned, not recorded.
      *
-     * @param regions the mark's sub-regions, each offset from the footprint's left edge; the highest
-     *                starts at a vertical offset of 0
+     * @param regions the mark's regions, each offset from the footprint's left edge
      * @return the placement, whose Y is the top edge of the mark and whose height is the full height
      *         of the mark
      */
     LayoutResult.DecorationLayout.Plain stackAboveWithRegions(
-        List<CollisionRegion> regions, Footprint footprint, double marginSs, int staffPosition) {
+        MarkRegions regions, Footprint footprint, double marginSs, int staffPosition) {
 
         var xSs = footprint.xSs();
         var anchorSs = anchorCeilingSs(staffPosition);
@@ -195,7 +192,7 @@ final class StackingLayer {
         // Query phase: each sub-region finds its own ceiling independently.
         // The element Y is the min (highest on page) across all sub-regions,
         // so the element clears all content beneath every sub-region.
-        for (var region : regions) {
+        for (var region : regions.all()) {
             var regionFootprint = new Footprint(xSs + region.xOffsetSs(), region.widthSs());
             var regionTopSs = expandedExtentYSs(Direction.UP, regionFootprint);
             var regionCeilingSs = Math.min(regionTopSs, anchorSs);
@@ -210,7 +207,7 @@ final class StackingLayer {
         // Set phase: reserve each sub-region at its visual top.
         // Shorter sub-regions (e.g. text) have a higher yOffset → shallower reservation,
         // enabling later elements to nestle closer where only the short sub-region exists.
-        for (var region : regions) {
+        for (var region : regions.all()) {
             var regionXSs = xSs + region.xOffsetSs();
             var regionTopSs = elementYSs + region.yOffsetSs();
             extents.ySet(Direction.UP, new Footprint(regionXSs, region.widthSs()), regionTopSs);
@@ -219,7 +216,7 @@ final class StackingLayer {
         // Overall height is the max extent across all sub-regions
         double overallHeightSs = 0;
 
-        for (var region : regions) {
+        for (var region : regions.all()) {
             overallHeightSs = Math.max(
                 overallHeightSs, region.yOffsetSs() + region.heightSs());
         }

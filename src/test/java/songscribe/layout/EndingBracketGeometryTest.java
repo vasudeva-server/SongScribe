@@ -277,15 +277,17 @@ class EndingBracketGeometryTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("regionCases")
     void testCollisionRegionsCoverTheBracketInk(RegionCase regionCase) {
-        var bracket = new BracketRange(
+        var anchorXSs = REGION_BRACKET_X1_SS - REGION_X_BASE_SS;
+        var first = new BracketRange(anchorXSs, REGION_BRACKET_X1_SS, true);
+        var second = new BracketRange(
             REGION_BRACKET_X1_SS, REGION_BRACKET_X1_SS + REGION_BRACKET_LENGTH_SS, regionCase.closed());
 
         var regions = EndingBracketGeometry.computeCollisionRegions(
-            bracket, BracketRange.Bracket.FIRST, REGION_X_BASE_SS);
+            new BracketRange.Pair(first, second)).all();
 
-        assertThat(regions).hasSize(regionCase.expectedRegionCount());
+        assertThat(regions).hasSize(CLOSED_REGION_COUNT + regionCase.expectedRegionCount());
 
-        var arm = regions.get(ARM_REGION);
+        var arm = regions.get(CLOSED_REGION_COUNT + ARM_REGION);
         var halfStrokeSs = STROKE_SS / 2;
 
         assertThat(arm.xOffsetSs())

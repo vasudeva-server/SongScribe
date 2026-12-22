@@ -11,6 +11,7 @@ Read `VerticalStackingCalculator` first.
 - `Chord`
 - `Footprint`
 - `CollisionRegion`
+- `MarkRegions`
 - `IntrinsicHeight`
 - `DecorationLayouts`
 - `AttributionMetrics`

@@ -39,9 +39,7 @@ import songscribe.dom.Tuplet;
 import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
 import songscribe.layout.Beaming;
-import songscribe.layout.BracketRange;
 import songscribe.layout.Chord;
-import songscribe.layout.CollisionRegion;
 import songscribe.layout.ColumnsByElement;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
@@ -547,17 +545,8 @@ public class StructuralStacker {
                 line,
                 element -> columnsByElement.require(element));
 
-            // The ending's anchor X is the first bracket's left edge, and every region is placed
-            // from it.
+            var regions = EndingBracketGeometry.computeCollisionRegions(brackets);
             var anchorXSs = brackets.first().x1Ss();
-            var regions = new ArrayList<CollisionRegion>();
-
-            for (var slot : BracketRange.Bracket.values()) {
-                var bracket = brackets.get(slot);
-                regions.addAll(EndingBracketGeometry.computeCollisionRegions(
-                    bracket, slot, bracket.x1Ss() - anchorXSs));
-            }
-
             var widthSs = brackets.second().x2Ss() - anchorXSs;
             var staffPosition = ElementSeat.seatSp(ending.getAnchorElement()).value();
 

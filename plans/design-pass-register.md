@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c1 | Stacking footprint | `layout`: `Footprint`, `CollisionRegion`, `ElementAtColumn` | 🔄 | `ElementAtColumn` stays here until 18n moves it. |
+| 18c1 | Stacking footprint | `layout`: `Footprint`, `CollisionRegion`, `MarkRegions`, `ElementAtColumn` | 🔄 | `ElementAtColumn` stays here until 18n moves it. |
 | 18c2 | Note geometry | `layout`: `Beaming`, `StemGeometry`, `AccidentalGeometry`, `DotGeometry`, `NoteGeometry`, `ElementSeat`, `NoteColumnGeometry` | ⏳ | After 18c1: `NoteGeometry.centeredOverNotehead` takes `Footprint` and `ElementAtColumn`. |
 | 18c3 | Slide geometry | `layout`: `SlideGeometry` | ⏳ | After 18c2: `SlideGeometry` takes `NoteColumnGeometry` and the note geometry types. |
 | 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |

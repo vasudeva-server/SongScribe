@@ -25,17 +25,18 @@ import java.util.List;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.layout.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.AttributionMetrics;
+import songscribe.layout.CollisionRegion;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineSpacing;
+import songscribe.layout.MarkRegions;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.TextBlock;
@@ -123,7 +124,7 @@ public class SystemStacker {
         var xSs = song.getLineWidthSs().value() - widthSs - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var placed = systemLayer.stackAboveWithRegions(
-            List.of(new CollisionRegion(0, 0, widthSs, heightSs)),
+            new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs))),
             new Footprint(xSs, widthSs),
             AttributionMetrics.BOTTOM_MARGIN_SS,
             StackingUtils.TOP_STAFF_LINE_POSITION);

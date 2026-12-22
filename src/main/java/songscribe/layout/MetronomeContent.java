@@ -50,11 +50,10 @@ import songscribe.smufl.SMuFLMetadata;
  *                font's line box on the baseline of the mark's number and description, even when
  *                the equals sign stands elsewhere, so that the position of the sign does not
  *                change how closely the mark stacks. In a beat change, which has neither, the
- *                equals sign itself stands on that baseline. The highest region starts at the
- *                content's top edge.
+ *                equals sign itself stands on that baseline.
  */
 public record MetronomeContent(
-    List<TypesetItem> items, double widthSs, List<CollisionRegion> regions)
+    List<TypesetItem> items, double widthSs, MarkRegions regions)
     implements DecorationContent {
 
     private static final String EQUALS_STR = " = ";
@@ -71,7 +70,6 @@ public record MetronomeContent(
 
     public MetronomeContent {
         items = List.copyOf(items);
-        regions = List.copyOf(regions);
     }
 
     private static SMuFLGlyph metronomeGlyphFor(BeatUnit unit) {
@@ -278,7 +276,8 @@ public record MetronomeContent(
             return new MetronomeContent(
                 items.stream().map(item -> item.translateYSs(-topYSs)).toList(),
                 cursorSs,
-                regions.stream().map(region -> region.translateYSs(-topYSs)).toList());
+                new MarkRegions(
+                    regions.stream().map(region -> region.translateYSs(-topYSs)).toList()));
         }
     }
 }
