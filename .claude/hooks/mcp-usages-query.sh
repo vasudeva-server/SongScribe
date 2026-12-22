@@ -4,8 +4,8 @@
 #
 # Classification is on the search *target*, not the pattern shape: everything we
 # want to catch (callers, field usages, symbol overviews, type relationships) is
-# a search over .java, and everything we want to spare (docs, scripts, gradle,
-# properties) is not.
+# a search over .java. A target is Java when it is a .java file, is inside one of
+# JAVA_ROOTS, or holds one of them.
 #
 # Each search in a command is judged on its own, by the files it names. A search at
 # the end of a pipe that names no file is judged by what the commands in front of it
@@ -16,7 +16,8 @@
 #
 #   - A search whose pattern is a single bare identifier (PascalCase,
 #     camelCase, snake_case, UPPER_SNAKE — one token, no spaces) is a symbol
-#     query by shape. PROSE=1 does not excuse it: it must show evidence that a
+#     query by shape. PROSE=1 excuses it only when the search ignores case, which
+#     asks about a word. Without that flag it must show evidence that a
 #     serena symbol tool was actually tried for that identifier recently. A
 #     self-declared flag can be typed reflexively; a prior tool call in the
 #     transcript cannot be faked the same way. If the identifier is genuinely
@@ -231,115 +232,241 @@ if ! matches '\b(rg|grep)\b'; then
   exit 0
 fi
 
-# --- Extract the search pattern (best-effort, not a shell parser) ---
+# --- Split a search into its pattern and its paths (not a shell parser) ---
 #
-# Takes the text from the rg/grep invocation to the end of its command. A quoted
-# argument is taken whole — a quoted multi-word phrase must stay one candidate
-# token, or naive whitespace-splitting would peel off its first word and that
-# first word alone can look identifier-shaped even though the phrase it came
-# from plainly isn't. Only when nothing is quoted do we fall back to word
-# splitting to find the first non-flag token.
+# A quoted argument stays one word. A multi-word phrase that splits gives a first
+# word that looks like a symbol name.
+readonly SHELL_WORD='("([^"\]|\\.)*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)+'
 
-extract_query() {
-  local seg="$1"
+query=""
+operands=""
 
-  if [[ "$seg" =~ \"([^\"]*)\" ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-    return 0
+# Set `query` to the pattern and `operands` to the paths, one on each line.
+parse_search() {
+  local word bare next=""
+  local -a positionals=()
+  query=""
+  operands=""
+
+  while IFS= read -r word; do
+    bare=${word//[\"\']/}
+
+    case "$next" in
+      pattern)
+        query="$bare"
+        next=""
+        continue
+        ;;
+      skip)
+        next=""
+        continue
+        ;;
+    esac
+
+    case "$word" in
+      -e | --regexp) next=pattern ;;
+      -f | -m | -A | -B | -C | -g | -t | -T | --glob | --type | --type-not | --context | '>' | '>>' | '2>' | '<') next=skip ;;
+      -* | *[\<\>]\&* | [0-9]\>* | \>*) ;;
+      *) positionals+=("$bare") ;;
+    esac
+  done <<< "$(grep -oE "$SHELL_WORD" <<< "$1" | tail -n +2)"
+
+  set -- ${positionals[@]+"${positionals[@]}"}
+
+  if [[ -z "$query" && $# -gt 0 ]]; then
+    query="$1"
+    shift
   fi
 
-  if [[ "$seg" =~ \'([^\']*)\' ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-    return 0
-  fi
+  for word in "$@"; do
+    word=${word//[\)\`]/}
 
-  local -a words
-  read -ra words <<< "$seg"
-  local skip_next=0
-  local i w
-  for ((i = 1; i < ${#words[@]}; i++)); do
-    w="${words[$i]}"
-
-    if ((skip_next)); then
-      skip_next=0
-      continue
+    if [[ "$word" =~ [A-Za-z.] ]]; then
+      operands+="${operands:+$'\n'}$word"
     fi
-
-    if [[ "$w" == -* ]]; then
-      if [[ "$w" =~ ^-(e|m|A|B|C|t|g|-type|-glob|-context)$ ]]; then
-        skip_next=1
-      fi
-      continue
-    fi
-
-    printf '%s' "$w"
-    return 0
   done
 }
 
 # --- Does a search read Java source? ---
 
-# src/main/java, not src/main/resources — the latter holds Strings.properties.
-readonly JAVA_TARGET='\.java\b|src/[^ ]*/java|-t[[:space:]]*java|--type[= ]java'
-readonly NON_JAVA_TARGET='\.(md|txt|json|xml|gradle|properties|sh|yml|yaml|html|csv|log|groovy|py)\b|(^|[[:space:]/])(docs|scripts|build|gradle)/|(^|[[:space:]/])\.claude(/|[[:space:]]|$)'
+# The directories that hold Java, relative to the repository root.
+readonly JAVA_ROOTS=(src/main/java src/test/java checks/src/main/java)
+
+repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+readonly repo_root
 
 # The commands that print the content of the files they name. The output of any
-# other command, such as `git status` or `find`, is not Java source.
-readonly CONTENT_PRINTER='(^|[[:space:](])(cat|sed|head|tail|awk|rg|grep|git[[:space:]]+show)([[:space:]]|$)'
+# other command, such as `git status` or `find`, is not Java source. `git show` is
+# not one: it prints a past revision, which the symbol tools do not index.
+readonly CONTENT_PRINTER='(^|[[:space:](])(cat|sed|head|tail|awk|rg|grep)([[:space:]]|$)'
 
-# Text that names no path, or only a shell variable, is judged by the whole command:
-# a path can stand in an assignment or a `cd` beside it. A command that names no
-# path at all reads the working directory, which is a Java repo — so it counts.
-names_java() {
-  local text="$1"
+# `rg` or `grep` as a word of its own, which `git log --grep` is not.
+readonly SEARCH_COMMAND='(^|[^-A-Za-z0-9_.])((rg|grep)([[:space:]].*)?)$'
 
-  if grep -qE "$JAVA_TARGET" <<< "$text"; then
+readonly JAVA_TYPE_FILTER='(^|[[:space:]])(-t[[:space:]]*|--type[= ])java([[:space:]]|$)'
+
+# A filter that names an extension or a type. `--include=*` names neither.
+readonly FILE_FILTER='(^|[[:space:]])((--include=|--glob[= ]|-g[[:space:]]*)[\"'\'']?[^![:space:]]*\.[A-Za-z{]|(--type[= ]|-t[[:space:]]+)[a-z])'
+readonly JAVA_EXCLUDED='(--exclude=|--glob[= ]!?|-g[[:space:]]*)[\"'\'']?!?\*\.java([\"'\''[:space:]]|$)'
+
+# The main checkout and each worktree of this repository.
+readonly CHECKOUT_PATH='^/.*/SongScribe(-worktrees/[^/]+)?(/(.*))?$'
+
+# The directory that the last `cd` moved to. Empty is the repository root.
+base=""
+
+# Print a path relative to the repository root, without quotes. A path outside the
+# repository stays absolute.
+normalize_path() {
+  local path="$1"
+  path=${path//[\"\'\)\`]/}
+  path=${path/#\~/$HOME}
+
+  if [[ "$path" != /* && "$path" != "~"* && "$path" != "\$"* && -n "$base" ]]; then
+    path="$base/$path"
+  fi
+
+  if [[ "$path" == "$repo_root" ]]; then
+    path=""
+  fi
+
+  path=${path#"$repo_root"/}
+
+  if [[ "$path" =~ $CHECKOUT_PATH ]]; then
+    path=${BASH_REMATCH[3]}
+  fi
+
+  while [[ "$path" == ./* || "$path" == */. ]]; do
+    path=${path#./}
+    path=${path%/.}
+  done
+
+  if [[ "$path" == . ]]; then
+    path=""
+  fi
+
+  printf '%s' "${path%/}"
+}
+
+# A path reads Java when it names a .java file, is inside a Java root, or holds one.
+is_java_path() {
+  local path root
+  path=$(normalize_path "$1")
+
+  if [[ -z "$path" || "$path" == *.java ]]; then
     return 0
   fi
 
-  if grep -qE "$NON_JAVA_TARGET" <<< "$text"; then
+  for root in "${JAVA_ROOTS[@]}"; do
+    # The unquoted pattern lets a glob such as src/*/java match a root.
+    # shellcheck disable=SC2053
+    if [[ "$path" == *"$root"* || "$root" == $path || "$root" == $path/* ]]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+# Tell a path from the other words of a command.
+is_path() {
+  local word="${1//[\"\'\)\`]/}"
+
+  if [[ "$word" == -* || "$word" == *[\<\>]* ]]; then
     return 1
   fi
 
-  matches "$JAVA_TARGET" || ! matches "$NON_JAVA_TARGET"
+  [[ "$word" == */* || "$word" =~ \.[A-Za-z]+$ || -e "$repo_root/$(normalize_path "$word")" && "$word" =~ [A-Za-z.] ]]
 }
 
-# Print the paths in the arguments of a search: every word that is not the pattern,
-# a flag, a redirection, a number or only punctuation.
-extract_operands() {
-  local arguments="$1" query="$2"
-  local before after word
+has_java_path() {
+  local word
   local -a words
-
-  # The program name goes first, because a pattern can contain it.
-  arguments=${arguments#*[[:space:]]}
-  before=${arguments%%"$query"*}
-  after=${arguments#"$before"}
-  read -ra words <<< "$before ${after#"$query"}"
+  # The target of a `cd` is where paths start, not a path that is read.
+  read -ra words <<< "$(sed -E 's/(^|[[:space:]])cd[[:space:]]+[^[:space:]]+/ /g' <<< "${1//$'\n'/ }")"
 
   for word in ${words[@]+"${words[@]}"}; do
-    if [[ "$word" == -* || "$word" == *[\<\>]* || ! "$word" =~ [A-Za-z.] ]]; then
-      continue
+    if is_path "$word" && is_java_path "${word#*:}"; then
+      return 0
     fi
-
-    printf '%s ' "$word"
   done
+
+  return 1
+}
+
+# Text that names no path reads the working directory.
+names_java() {
+  local text="$1" word
+  local -a words
+
+  if has_java_path "$text"; then
+    return 0
+  fi
+
+  read -ra words <<< "${text//$'\n'/ }"
+
+  for word in ${words[@]+"${words[@]}"}; do
+    if is_path "$word"; then
+      return 1
+    fi
+  done
+
+  is_java_path "."
+}
+
+# A variable operand can hold any path, so the whole command decides.
+searches_java() {
+  local operand
+
+  if [[ -z "$operands" ]]; then
+    is_java_path "."
+    return
+  fi
+
+  while IFS= read -r operand; do
+    if [[ "$operand" == *"\$"* ]]; then
+      if has_java_path "$cmd" || { [[ -n "$base" ]] && is_java_path "."; }; then
+        return 0
+      fi
+    elif is_java_path "$operand"; then
+      return 0
+    fi
+  done <<< "$operands"
+
+  return 1
 }
 
 # $1 is the text in front of rg/grep, which can be `xargs` or a `find` with -exec.
-# $4 holds the commands whose output is piped into this one, one on each line.
+# $3 holds the commands whose output is piped into this one, one on each line.
 reads_java() {
-  local lead="$1" arguments="$2" query="$3" upstream="$4"
-  local operands source first_source
-  operands=$(extract_operands "$arguments" "$query")
+  local lead="$1" arguments="$2" upstream="$3"
+  local source first_source
+
+  if grep -qE "$JAVA_TYPE_FILTER" <<< "$arguments"; then
+    return 0
+  fi
+
+  if grep -qE -e "$JAVA_EXCLUDED" <<< "$arguments" && grep -qF '!' <<< "$arguments$cmd"; then
+    return 1
+  fi
+
+  if grep -qE -e "$FILE_FILTER" <<< "$arguments"; then
+    grep -qE '[.{,]java\b' <<< "$arguments"
+    return
+  fi
 
   if [[ "$lead" =~ (^|[[:space:]])xargs([[:space:]]|$) ]]; then
     names_java "$upstream $lead $operands"
     return
   fi
 
+  if [[ "$lead" =~ (^|[[:space:]])find([[:space:]]|$) ]]; then
+    names_java "$lead"
+    return
+  fi
+
   if [[ -z "$upstream" || -n "$operands" ]]; then
-    names_java "$lead $operands"
+    searches_java
     return
   fi
 
@@ -351,12 +478,31 @@ reads_java() {
 
   # A later command that names no path only filters what the first one printed.
   while IFS= read -r source; do
-    if grep -qE "$CONTENT_PRINTER" <<< "$source" && grep -qE "$JAVA_TARGET" <<< "$source"; then
+    if grep -qE "$CONTENT_PRINTER" <<< "$source" && has_java_path "$source"; then
       return 0
     fi
   done <<< "$upstream"
 
   return 1
+}
+
+# Quoted text is data, not a command, unless a shell runs it.
+runs_search() {
+  local segment="$1"
+
+  if ! grep -qE '(^|[[:space:]])((ba|z)?sh[[:space:]]+-[a-z]*c|eval)([[:space:]]|$)' <<< "$segment"; then
+    segment=$(sed -E -e "s/'[^']*'//g" -e 's/"([^"$`]|\$[^("])*"//g' <<< "$segment")
+  fi
+
+  [[ "$segment" =~ $SEARCH_COMMAND ]]
+}
+
+# `grep -v` on the output of a pipe only removes lines. It asks nothing.
+only_removes_lines() {
+  local arguments="$1"
+
+  [[ -z "$operands" ]] &&
+    grep -qE '(^|[[:space:]])(-[A-Za-z]*v[A-Za-z]*|--invert-match)([[:space:]]|$)' <<< "$arguments"
 }
 
 serena_evidence() {
@@ -373,6 +519,7 @@ serena_evidence() {
 }
 
 readonly IDENT_SHAPE='^[A-Za-z_][A-Za-z0-9_]*$'
+readonly JAVA_KEYWORD='^(abstract|assert|boolean|break|case|catch|class|continue|default|do|double|else|enum|extends|final|finally|for|if|implements|import|instanceof|int|interface|new|null|package|permits|private|protected|public|record|return|sealed|static|super|switch|synchronized|this|throw|throws|try|var|void|while|yield)$'
 
 # "new SomeException(" and friends: a constructor call-site search. This is
 # multi-token (fails IDENT_SHAPE) but is still a symbol query, not prose — it
@@ -397,7 +544,13 @@ judge_java_search() {
     return 0
   fi
 
-  if [[ "$query" =~ $IDENT_SHAPE ]]; then
+  # A search that ignores case asks about a word, which no symbol tool answers.
+  if has_escape_hatch && grep -qE '(^|[[:space:]])(-[A-Za-z]*i[A-Za-z]*|--ignore-case)([[:space:]]|$)' <<< "$arguments"; then
+    return 0
+  fi
+
+  # A keyword such as `import` has the shape of an identifier and names no symbol.
+  if [[ "$query" =~ $IDENT_SHAPE && ! "$query" =~ $JAVA_KEYWORD ]]; then
     if serena_evidence "$query"; then
       return 0
     fi
@@ -451,10 +604,10 @@ answer, because they are about text rather than about symbols:
 Put PROSE=1 anywhere in the command as its own word; it need not come first, so
 it works inside a loop or a pipeline.
 
-You do not need it for a search that names only non-Java paths (docs/, scripts/,
-.claude/, or a .md/.json/.xml/.sh/.gradle/... file), or that filters output which is
+You do not need it for a search that names only paths outside the Java roots
+(src/main/java, src/test/java, checks/src/main/java), or that filters output which is
 not Java source (git status | grep ...) — those already pass untouched. A search
-naming no path at all defaults to this Java repo, so it counts as searching Java.
+naming no path at all reads this whole repo, so it counts as searching Java.
 EOF
 
   deny "$reason"
@@ -467,12 +620,20 @@ while IFS=$'\t' read -r link segment; do
     upstream=""
   fi
 
-  if grep -qE '\b(rg|grep)\b' <<< "$segment"; then
-    arguments=$(grep -oE '\b(rg|grep)\b.*' <<< "$segment")
-    lead=${segment%"$arguments"}
-    query=$(extract_query "$arguments")
+  if [[ "$segment" =~ ^[[:space:]\(\{]*cd[[:space:]]+([^[:space:]\)]+) ]]; then
+    target=${BASH_REMATCH[1]}
+    base=$(normalize_path "$target")
+  fi
 
-    if reads_java "$lead" "$arguments" "$query" "$upstream"; then
+  if runs_search "$segment"; then
+    [[ "$segment" =~ $SEARCH_COMMAND ]]
+    arguments=${BASH_REMATCH[2]}
+    lead=${segment%"$arguments"}
+    parse_search "$arguments"
+
+    if [[ "$link" == pipe ]] && only_removes_lines "$arguments"; then
+      :
+    elif reads_java "$lead" "$arguments" "$upstream"; then
       judge_java_search "$arguments" "$query"
     fi
   fi
