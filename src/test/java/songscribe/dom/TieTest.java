@@ -290,7 +290,6 @@ class TieTest extends UnitTest {
     private static final int ABOVE_THE_MIDDLE_LINE = -2;
     private static final int ON_THE_MIDDLE_LINE = 0;
     private static final int BELOW_THE_MIDDLE_LINE = 2;
-
     /**
      * Two notes at one staff position, and the side of the tie between them.
      *
@@ -303,10 +302,10 @@ class TieTest extends UnitTest {
     private record ArcCase(String description, NoteStem left, NoteStem right, int staffPosition, TieSide side) {}
 
     /**
-     * The corpus is the arc-side rule: when both notes have a stem, the tie is below when both
-     * stems are up and above otherwise; when one note has a stem, the tie is on the side away from
-     * that stem; when neither has one, the tie is above a note above or on the middle line and
-     * below a note below it.
+     * The corpus is the arc-side rule: when both stems have one direction, or only one note has
+     * a stem, the tie is on the side away from the stems; when the stems are opposed, or neither
+     * note has one, the tie is above a note above or on the middle line and below a note below
+     * it.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("arcCases")
@@ -341,8 +340,16 @@ class TieTest extends UnitTest {
         return Stream.of(
             new ArcCase("both stems up: below", NoteStem.UP, NoteStem.UP, PITCH, TieSide.BELOW),
             new ArcCase("both stems down: above", NoteStem.DOWN, NoteStem.DOWN, PITCH, TieSide.ABOVE),
-            new ArcCase("stem up, then stem down: above", NoteStem.UP, NoteStem.DOWN, PITCH, TieSide.ABOVE),
-            new ArcCase("stem down, then stem up: above", NoteStem.DOWN, NoteStem.UP, PITCH, TieSide.ABOVE),
+            new ArcCase("stem up, then stem down, above the middle line: above",
+                NoteStem.UP, NoteStem.DOWN, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
+            new ArcCase("stem down, then stem up, above the middle line: above",
+                NoteStem.DOWN, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
+            new ArcCase("opposed stems, on the middle line: above",
+                NoteStem.UP, NoteStem.DOWN, ON_THE_MIDDLE_LINE, TieSide.ABOVE),
+            new ArcCase("stem up, then stem down, below the middle line: below",
+                NoteStem.UP, NoteStem.DOWN, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
+            new ArcCase("stem down, then stem up, below the middle line: below",
+                NoteStem.DOWN, NoteStem.UP, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
             new ArcCase("only the anchor's stem, up: below", NoteStem.UP, NoteStem.NONE, PITCH, TieSide.BELOW),
             new ArcCase("only the anchor's stem, down: above", NoteStem.DOWN, NoteStem.NONE, PITCH, TieSide.ABOVE),
             new ArcCase("only the end's stem, up: below", NoteStem.NONE, NoteStem.UP, PITCH, TieSide.BELOW),

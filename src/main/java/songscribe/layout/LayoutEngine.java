@@ -547,9 +547,8 @@ public class LayoutEngine {
 
         var tie = placement.tie();
 
-        // Tie arc sign from Tie.arcSign() (LilyPond's both-stem fallthrough tree, shared with
-        // the skyline seeder and MusicXML export). Y increases downward, so +1 → arc bulges
-        // downward (tie below), -1 → arc bulges upward (tie above).
+        // Y increases downward, so +1 → arc bulges downward (tie below), -1 → arc bulges upward
+        // (tie above).
         //
         // Both halves of a broken tie get the same sign for free, because arcSign() reads the two
         // notehead elements rather than this line's columns. LilyPond arrives at the same answer
@@ -575,9 +574,7 @@ public class LayoutEngine {
         var notePosition = anchorNote.getStaffPosition();
         var dotRowCoincides = placement.holdsAnchor()
             && tieSeatRowHasDot(anchorNote, notePosition, arcSign);
-        var stems = anchorNote.direction() == tie.end().direction()
-            ? TieStems.SAME_DIRECTION
-            : TieStems.OPPOSED;
+        var stems = tie.hasOpposedStems() ? TieStems.OPPOSED : TieStems.NOT_OPPOSED;
         var seatSs = tieSeatSs(notePosition, arcSign, dotRowCoincides, stems);
         var endpointYSs = notePosition.toSs() + arcSign * seatSs;
 
@@ -729,8 +726,9 @@ public class LayoutEngine {
      * reproduce it. A dotted note on a line lifts the tie clear of its dot, and the dot never
      * moves.
      *
-     * <p>A note on a ledger line seats as one on an outer staff line does, when the two stems of
-     * the tie have the same direction.
+     * <p>A note on a ledger line seats as one on an outer staff line does, unless the stems of
+     * the tie are opposed. With opposed stems, every note above or below the staff seats at the
+     * edge of its head box, on a ledger line as in a space.
      *
      * @param arcSign +1 when the arc bulges downward, -1 upward
      */
@@ -739,11 +737,16 @@ public class LayoutEngine {
             return Staff.HALF_SPACE_SS + TIE_DOT_ROW_NUDGE_SS;
         }
 
+        var isBeyondStaff = notePosition.isAboveStaff() || notePosition.isBelowStaff();
+
+        if (stems == TieStems.OPPOSED && isBeyondStaff) {
+            return Staff.HALF_SPACE_SS;
+        }
+
         if (notePosition.isOnLine()) {
-            // Outer staff lines seat outside the staff (centered outside the notehead); inner lines
-            // tuck into the adjacent space.
-            var seatsOutside = isOuterRealStaffLine(notePosition)
-                || notePosition.needsLedgerLines() && stems == TieStems.SAME_DIRECTION;
+            // Outer staff lines and ledger lines seat outside the staff (centered outside the
+            // notehead); inner lines tuck into the adjacent space.
+            var seatsOutside = isOuterRealStaffLine(notePosition) || notePosition.needsLedgerLines();
 
             return seatsOutside
                 ? TIE_OUTER_STAFF_LINE_SEAT_SS
@@ -772,9 +775,9 @@ public class LayoutEngine {
             && Math.abs(staffPosition.value()) == StaffPosition.OUTERMOST_STAFF_LINE_SP;
     }
 
-    /** How the stems of the two notes of a tie point. */
+    /** Whether the stems of the two notes of a tie are opposed, as {@link Tie#hasOpposedStems} defines it. */
     enum TieStems {
-        SAME_DIRECTION,
+        NOT_OPPOSED,
         OPPOSED
     }
 

@@ -849,6 +849,9 @@ when the user changes the decision.
 - A tie between two notes on ledger lines, above or below the staff, is drawn as a tie on the top or bottom
   staff line is drawn, when the two stems have the same direction. A tie between two notes in a space
   beyond a ledger line attaches at the sides of the noteheads.
+- A tie between two notes with stems in opposite directions is above the noteheads when the notes are
+  above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
+  and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space.
 
 **Lines and the end of a song**
 

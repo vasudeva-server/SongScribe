@@ -37,6 +37,7 @@ import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -192,13 +193,23 @@ class LayoutEngineTest extends UnitTest {
     /** Lays out the first line too, because its layout gives the second line its entering mark. */
     @ParameterizedTest
     @ValueSource(ints = {-10, -8, -6, 6, 8, 10, 12})
-    void testATieOnALedgerLineSeatsAsOneOnAnOuterStaffLineWhenItsStemsAgree(int staffPosition) {
+    void testATieOnALedgerLineSeatsAsOneOnAnOuterStaffLineWhenItsStemsAreNotOpposed(int staffPosition) {
         var ledger = new StaffPosition(staffPosition);
         var outerLine = new StaffPosition(Integer.signum(staffPosition) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
         var arcSign = Integer.signum(staffPosition);
 
-        assertThat(LayoutEngine.tieSeatSs(ledger, arcSign, false, LayoutEngine.TieStems.SAME_DIRECTION))
-            .isEqualTo(LayoutEngine.tieSeatSs(outerLine, arcSign, false, LayoutEngine.TieStems.SAME_DIRECTION));
+        assertThat(LayoutEngine.tieSeatSs(ledger, arcSign, false, LayoutEngine.TieStems.NOT_OPPOSED))
+            .isEqualTo(LayoutEngine.tieSeatSs(outerLine, arcSign, false, LayoutEngine.TieStems.NOT_OPPOSED));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-10, -9, -8, -7, -6, -5, 5, 6, 7, 8, 9, 10, 11, 12})
+    void testATieWithOpposedStemsSeatsAtTheHeadBoxEdgeEverywhereBeyondTheStaff(int staffPosition) {
+        var arcSign = Integer.signum(staffPosition);
+
+        assertThat(LayoutEngine.tieSeatSs(
+            new StaffPosition(staffPosition), arcSign, false, LayoutEngine.TieStems.OPPOSED))
+            .isEqualTo(Staff.HALF_SPACE_SS);
     }
 
     private static LayoutResult layOutSecondLine(Song song) {

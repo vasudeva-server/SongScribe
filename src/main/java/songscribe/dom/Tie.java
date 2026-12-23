@@ -275,6 +275,16 @@ public final class Tie {
         return precedingIndex == null ? null : preceding.getElement(precedingIndex);
     }
 
+    /** False when either note has no stem. */
+    public boolean hasOpposedStems() {
+        var left = anchor();
+        var right = end();
+
+        return left.getType().isNoteWithStem()
+            && right.getType().isNoteWithStem()
+            && left.direction() != right.direction();
+    }
+
     public boolean isAbove() {
         return arcSign() < 0;
     }
@@ -298,38 +308,19 @@ public final class Tie {
         var leftHasStem = left.getType().isNoteWithStem();
         var rightHasStem = right.getType().isNoteWithStem();
 
-        if (leftHasStem && rightHasStem) {
-            // Both stems up → tie below; both down, or one each way → tie above.
-            if (left.direction().isUp() && right.direction().isUp()) {
-                return Direction.DOWN;
+        if (!hasOpposedStems()) {
+            if (leftHasStem) {
+                return left.direction().opposite();
             }
 
-            return Direction.UP;
+            if (rightHasStem) {
+                return right.direction().opposite();
+            }
         }
 
-        if (leftHasStem) {
-            return left.direction().opposite();
-        }
-
-        if (rightHasStem) {
-            return right.direction().opposite();
-        }
-
-        // Neither note has a stem → key off staff position. getStaffPosition() is Y-down
-        // (0 = middle line, positive = below), so above the middle line is negative.
-        // Same-pitch tie ⇒ both notes share a staff position; read the left.
-        var staffPositionSp = left.getStaffPosition().value();
-
-        if (staffPositionSp < 0) {
-            return Direction.UP;
-        }
-
-        if (staffPositionSp > 0) {
-            return Direction.DOWN;
-        }
-
-        // Exactly on the middle line → tie above.
-        return Direction.UP;
+        // The stems do not decide, so the staff position does. A note on the middle line takes
+        // the tie above. Both notes of a tie share a staff position.
+        return left.getStaffPosition().isBelowMiddleLine() ? Direction.DOWN : Direction.UP;
     }
 
     @Override

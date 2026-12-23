@@ -86,6 +86,18 @@ public record StaffPosition(int value) {
         return value % POSITIONS_PER_STAFF_LINE == 0;
     }
 
+    public boolean isBelowMiddleLine() {
+        return value > MIDDLE_LINE.value;
+    }
+
+    public boolean isAboveStaff() {
+        return value < -OUTERMOST_STAFF_LINE_SP;
+    }
+
+    public boolean isBelowStaff() {
+        return value > OUTERMOST_STAFF_LINE_SP;
+    }
+
     public boolean needsLedgerLines() {
         return Math.abs(value) > OUTERMOST_UNLEDGERED_SP;
     }
