@@ -142,11 +142,12 @@ public final class StringUtils {
      * {@code maxLines} lines, so text of any shape can be held in a field offering a fixed
      * number of rows.
      *
-     * <p>The budget is spent on lines that hold something. A blank line is an artifact of
-     * where the text came from rather than a line anyone asked for, so it is dropped
-     * instead of taking a line — which is what keeps a title pasted with a leading empty
-     * line from arriving as one line instead of two. The lines that survive keep their
-     * order; those past the budget are joined onto the last one with single spaces.
+     * <p>The budget is spent on lines that {@linkplain #hasVisibleText have visible text}. A
+     * line without any is blank here. It is an artifact of where the text came from rather
+     * than a line anyone asked for, so it is dropped instead of taking a line — which is
+     * what keeps a title pasted with a leading empty line from arriving as one line instead
+     * of two. The lines that survive keep their order; those past the budget are joined onto
+     * the last one with single spaces.
      *
      * <p><strong>A trailing blank line is the exception, and is kept while the budget has
      * room for it.</strong> Pressing Enter at the end of a line leaves the text ending in a
@@ -170,7 +171,7 @@ public final class StringUtils {
         var lines = new ArrayList<String>();
 
         for (var segment : LF_PATTERN.split(normalized, -1)) {
-            if (!segment.isBlank()) {
+            if (hasVisibleText(segment)) {
                 lines.add(segment);
             }
         }

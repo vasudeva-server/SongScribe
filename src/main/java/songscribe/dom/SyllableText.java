@@ -36,11 +36,12 @@ public final class SyllableText {
     }
 
     /**
-     * @return {@code null} when the cleaned text is blank
+     * @return {@code null} when {@code raw} has no {@linkplain StringUtils#hasVisibleText visible text}
      */
     public static @Nullable SyllableText from(String raw) {
-        var text = StringUtils.processText(raw, ShortA.STRIP);
-        return text.isBlank() ? null : new SyllableText(text);
+        return StringUtils.hasVisibleText(raw)
+            ? new SyllableText(StringUtils.processText(raw, ShortA.STRIP))
+            : null;
     }
 
     public String value() {

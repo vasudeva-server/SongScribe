@@ -52,7 +52,8 @@ public record SongTitle(String text) {
      * @invariant no line of {@link #text} is blank
      * @invariant no line of {@link #text} has whitespace around it
      * @invariant no carriage return survives
-     * @invariant {@link #text} is empty when the raw text is only whitespace
+     * @invariant {@link #text} is empty when the raw text has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant idempotent: {@code new SongTitle(title.text())} equals {@code title}
      */
     public SongTitle {

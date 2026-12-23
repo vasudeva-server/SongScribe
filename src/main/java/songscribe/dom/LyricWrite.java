@@ -26,7 +26,7 @@ package songscribe.dom;
 public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Store {
 
     /**
-     * Whitespace-only text erases the syllable exactly as an empty string does.
+     * Text that makes no {@link SyllableText} erases the syllable exactly as an empty string does.
      */
     static LyricWrite syllable(String rawText, SyllableEnd end) {
         var text = SyllableText.from(rawText);

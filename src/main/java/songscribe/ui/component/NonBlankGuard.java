@@ -26,6 +26,7 @@ import javax.swing.text.JTextComponent;
 import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.util.StringUtils;
 
 /**
  * An {@link InputVerifier} for a field that may not be left blank. Emptying the field beeps, says
@@ -34,8 +35,8 @@ import songscribe.ui.OptionDialogs;
  *
  * <p><strong>The field is never blank once focus has left it, and never carries leading or
  * trailing whitespace.</strong> Whoever populates the field gives the guard the value it restores,
- * by calling {@link #rememberCurrentText()}. Blank, not empty, is the test: a field holding only
- * spaces has no value.
+ * by calling {@link #rememberCurrentText()}. Blank, not empty, is the test: a field without
+ * {@linkplain StringUtils#hasVisibleText visible text} has no value.
  */
 public final class NonBlankGuard extends InputVerifier {
 
@@ -55,14 +56,14 @@ public final class NonBlankGuard extends InputVerifier {
     public void rememberCurrentText() {
         var text = field.getText();
 
-        if (!text.isBlank()) {
+        if (StringUtils.hasVisibleText(text)) {
             previousText = text.strip();
         }
     }
 
     @Override
     public boolean verify(JComponent input) {
-        return !field.getText().isBlank();
+        return StringUtils.hasVisibleText(field.getText());
     }
 
     /**

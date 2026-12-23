@@ -99,9 +99,6 @@ register at step 9, before this file is deleted.
   precondition that every caller meets already.
 - **→ Step 5.** `AnnotationSquiggleTest` and `TextBlockAttributionTest` were rewritten in step 3 for the new
   signatures, and are untriaged.
-- **→ Step 8.** A song title (`SongTitle`, `SongSettingsTitleTab`) and a syllable (`SyllableText`) still take
-  a text of only no-break spaces or zero-width characters as text. The user was asked about it at the
-  stop after step 3.
 
 ## Domain promises decided
 

@@ -54,6 +54,7 @@ import songscribe.dom.Syllabic;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.engraving.StaffPosition;
+import songscribe.util.StringUtils;
 
 public final class StaffElementIO {
 
@@ -482,7 +483,7 @@ public final class StaffElementIO {
                     } else {
                         var lyric = StoredLyric.toLyric(lyricExtend, lyricText, this::storedSyllabic);
 
-                        if (lyric instanceof Lyric.Carrier && !lyricText.isBlank()) {
+                        if (lyric instanceof Lyric.Carrier && StringUtils.hasVisibleText(lyricText)) {
                             LOG.warn("Dropping text of a lyric carrier for lyric number {}", lyricNumber);
                         }
 

@@ -82,6 +82,16 @@ class SongTitleTest extends UnitTest {
                 ""
             ),
             new TitleCase(
+                "a title of nothing but invisible characters is empty",
+                "\u00A0\n\u200B",
+                ""
+            ),
+            new TitleCase(
+                "a line of a no-break space is dropped rather than spending the title's one break",
+                "\u00A0\nOne\nTwo",
+                "One\nTwo"
+            ),
+            new TitleCase(
                 "a title with no break is left on one line",
                 "One  word",
                 "One word"

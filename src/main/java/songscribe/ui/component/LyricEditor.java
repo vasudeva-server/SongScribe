@@ -89,6 +89,7 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
+import songscribe.util.StringUtils;
 import songscribe.util.UIUtils;
 
 /**
@@ -807,10 +808,13 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * Empty while a placeholder is untouched. Model-facing code reads this, never the field text.
+     * Empty while a placeholder is untouched, and for text that makes no {@link SyllableText}.
+     * Model-facing code reads this, never the field text.
      */
     private String commitText() {
-        return isPlaceholderIntact() ? "" : getText();
+        var text = getText();
+
+        return isPlaceholderIntact() || !StringUtils.hasVisibleText(text) ? "" : text;
     }
 
     private boolean isPlaceholderIntact() {

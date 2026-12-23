@@ -189,7 +189,8 @@ throughout.
 
 **Decision:** the user decided that a text of only no-break spaces is no text. The predicate on `StringUtils`
 is true when the text has a code point that is neither Unicode `White_Space` nor a format character (category
-Cf). All four types use it, and so does each caller that tests the text before it builds one of them.
+Cf). All four types use it, and so does each caller that tests the text before it builds one of them. The user then decided the same for a title and a syllable,
+so `SongTitle`, `SongSubtitle`, `SyllableText`, `NonBlankGuard` and the lyric editor use the predicate too.
 
 Four types each test whether raw text has content, and none of them rejects a character that draws
 nothing: `Annotation.nonBlankLines` (`dom/Annotation.java`), `Attribution.addLinesOf`
