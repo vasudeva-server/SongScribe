@@ -26,9 +26,9 @@ import songscribe.font.ReferenceInk;
 
 /**
  * The vertical size of a line's lyric row, from the lyrics font a line was laid out with, and where
- * the row and its band sit below the staff. Every distance it returns is measured down from the
- * staff's bottom line, for a line whose true content extent below that line is
- * {@code contentBelowStaffSs}, which is never negative.
+ * the row and its band sit below the staff. Every {@code BelowStaffSs} method returns a distance
+ * measured down from the staff's bottom line, for a line whose true content extent below that line
+ * is {@code contentBelowStaffSs}, which is never negative.
  * <p>
  * The band is one row deep whatever the line holds: only the active script is laid out, and the
  * row is reserved even before the line has lyrics, so entering the first lyric does not re-space
@@ -41,7 +41,7 @@ public record LyricRowGeometry(ReferenceInk rowInk) {
 
     private static final String LYRIC_EXTENT_REFERENCE = "Ājyg";
 
-    private static final double LYRICS_ROW_MARGIN_SS = 0.75;  // 6px
+    private static final double LYRICS_ROW_MARGIN_SS = 0.75;
 
     /**
      * The below-staff extent credited to a line with nothing below its staff, so its lyrics clear
@@ -49,8 +49,11 @@ public record LyricRowGeometry(ReferenceInk rowInk) {
      * than a floor: a note dipping slightly below the staff puts its lyrics nearer the staff
      * bottom, because the row is then clearing note ink rather than the rule.
      */
-    private static final double EMPTY_BELOW_STAFF_LYRIC_INSET_SS = 0.5;  // 4px
+    private static final double EMPTY_BELOW_STAFF_LYRIC_INSET_SS = 0.5;
 
+    /**
+     * @param lyricsFont sized in document pixels
+     */
     static LyricRowGeometry forFont(Font lyricsFont) {
         return new LyricRowGeometry(ReferenceInk.from(LYRIC_EXTENT_REFERENCE, lyricsFont));
     }

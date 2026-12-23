@@ -23,7 +23,7 @@ package songscribe.layout;
 import songscribe.dom.Script;
 
 /**
- * How a line's lyrics are measured: the script whose syllables take room, and the widths of the
- * lyrics font.
+ * How a line's lyrics are measured: the script whose syllables take room, and the lyrics font that
+ * measures them.
  */
 public record LyricMeasurement(LyricFontMetrics metrics, Script script) {}

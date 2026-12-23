@@ -6,11 +6,14 @@ Run by `/design-pass 18e` — register row `18e`, *Line spacing and lyric measur
 
 **Target.** Production:
 
-- `src/main/java/songscribe/layout/LineSpacing.java`
+- `src/main/java/songscribe/layout/LyricFontMetrics.java`
 - `src/main/java/songscribe/layout/LyricMeasurement.java`
-- `src/main/java/songscribe/layout/LyricRenderMetrics.java`
 - `src/main/java/songscribe/layout/LyricRowGeometry.java`
-- `src/main/java/songscribe/layout/InsetsSs.java`
+- `src/main/java/songscribe/layout/LyricWidths.java`
+
+Members that steps 2 and 3 changed or added in types of other rows (`git diff 4fb74610f HEAD -- src`) are
+also in the target. `LineSpacing`, `InsetsSs` and `LyricRenderMetrics` are gone: findings documents 2 and 3
+state what replaced each.
 
 Tests: no test class has one of these types as its subject. `layout/LineLayouts`,
 `layout/KeyEditFitCalculatorTest`, `layout/HorizontalSpacingCalculatorTest`,
@@ -22,7 +25,7 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 | 1 Map | ✅ | ✅ | — | One system: `LyricRowGeometry`, `LyricRenderMetrics`, `LyricMeasurement`; `LineSpacing` and `InsetsSs` are placed at step 3. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -44,9 +47,8 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 
 ## Findings raised
 
-- **→ Step 4.** The class Javadoc of the deleted `LineSpacing` said that a line's height covers only its own
-  content, and that the layout manager alone owns the gap between lines. Write that only if a caller of
-  `LayoutResult.lineHeightSs` needs more than its Javadoc says.
+- **→ Step 5.** `LayoutResult.lineHeightSs` has no production caller (`ide_find_references`): only
+  `layout/MovedMarkHeightTest` calls it, so it is surface that exists for a test.
 - **→ Step 7.** `e2e/LyricEditorLineFitTest` changed in steps 2 and 3.
 
 ## Domain promises decided

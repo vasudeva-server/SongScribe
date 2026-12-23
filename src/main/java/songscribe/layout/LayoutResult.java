@@ -49,9 +49,10 @@ import songscribe.hit.HitRegistry;
  */
 public final class LayoutResult {
 
-    // The least room that a painted line has above and below its midline, so that the pointer
-    // reaches every staff position on it.
+    /** The room a painted line needs above its midline for the pointer to reach every staff position. */
     private static final double MIN_ABOVE_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_ABOVE_STAFF_SS;
+
+    /** The room a painted line needs below its midline for the pointer to reach every staff position. */
     private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
 
     private final ColumnsByElement elementColumns;
@@ -689,8 +690,7 @@ public final class LayoutResult {
         }
 
         /**
-         * Must never be negative: 0 means nothing below the staff, which places the lyric row by
-         * an inset that {@link LyricRowGeometry} owns instead.
+         * Must never be negative; 0 means nothing below the staff.
          */
         public Builder setContentBelowStaffSs(double contentBelowStaffSs) {
             this.contentBelowStaffSs = contentBelowStaffSs;

@@ -83,8 +83,7 @@ public class StaffLinesLayout implements LayoutManager2 {
     }
 
     /**
-     * Null when there is nothing to lay out. Always re-runs the line layouts first: a live drag
-     * moves elements without firing a mutation, so there is no dirty signal.
+     * @return null when there is no line to lay out
      */
     private @Nullable Geometry computeGeometry() {
         var results = staffPanel.ensureAllLineLayouts();
@@ -99,8 +98,6 @@ public class StaffLinesLayout implements LayoutManager2 {
 
         for (var i = 0; i < count; i++) {
             var result = results.get(i);
-            // Floored by LayoutResult, so LineComponent's own sizing and midline placement
-            // resolve to the same numbers this layout positions against.
             paintAboveMidlineSs[i] = result.paintAboveMidlineSs();
             paintBelowMidlineSs[i] = result.paintBelowMidlineSs();
         }

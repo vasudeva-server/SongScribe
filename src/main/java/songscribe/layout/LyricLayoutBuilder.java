@@ -46,8 +46,8 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  *       front of that note's syllable when it holds one</li>
  *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
  *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
- *       {@code max(syllable end + }{@value LyricWidths#MIN_MELISMA_LENGTH_SS}{@code , note's notehead right edge)},
- *       matching LilyPond's {@code LyricExtender} minimum-length rule; emits no lyric box (the
+ *       {@code max(syllable end + }{@value LyricWidths#MIN_MELISMA_LENGTH_SS}
+ *       {@code , note's notehead right edge)}, matching LilyPond's {@code LyricExtender} minimum-length rule; emits no lyric box (the
  *       lyric is a melisma terminator)</li>
  *   <li>note-with-Lyric(extend = CONTINUE) → continues current EXTENDER silently (cross-line
  *       carrier); emits no lyric box</li>
@@ -90,8 +90,8 @@ public final class LyricLayoutBuilder {
     /**
      * @param boxes                   the syllable boxes, by the element that carries each
      * @param placeholders            for every column whose lyric is missing, a box of
-     *                                {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of its width would
-     *                                stand; it neither opens nor closes a connector
+     *                                {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of
+     *                                its width would stand; it neither opens nor closes a connector
      * @param connectors              the hyphens and extenders
      * @param markIntoNextLine        the next line's {@link LineEdges#enteringMark}:
      *                                {@link EnteringMark#EXTENDER} when a melisma runs off the
@@ -535,16 +535,15 @@ public final class LyricLayoutBuilder {
             }
         }
 
-        /**
-         * The end is {@code max(startXSs + LyricWidths.MIN_MELISMA_LENGTH_SS, headRightEdgeXSs)} — LilyPond's
-         * LyricExtender minimum-length rule.
-         */
         void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs) {
             if (activeExtender == null) {
                 return;
             }
 
-            closeExtender(connectors, Math.max(activeExtender.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS, headRightEdgeXSs));
+            // The notehead's edge and not the column's, so that a stem, a flag or an augmentation
+            // dot never shifts where the extender ends.
+            var minimumEndXSs = activeExtender.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
+            closeExtender(connectors, Math.max(minimumEndXSs, headRightEdgeXSs));
         }
 
         /**

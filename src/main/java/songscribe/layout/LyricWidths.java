@@ -32,22 +32,28 @@ import songscribe.font.TextMeasurement;
  */
 public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
 
-    // LilyPond's LyricExtender minimum-length (scm/define-grobs.scm): the extender's total length,
-    // measured from the end of the syllable, so a melisma spanning few/close notes still reads as a
-    // visible line. Longer melismas are unaffected: the extender is clamped to end no earlier than
-    // the terminating note's notehead right edge (see ElementColumn#getNoteheadRightEdgeXSs), never
-    // the column's right edge, so a stem, flag, or augmentation dot never shifts where it ends.
+    /**
+     * The least length of a melisma's extender, measured from the end of its syllable, so a melisma
+     * over few or close notes still reads as a line. It is the minimum length of LilyPond's
+     * {@code LyricExtender} ({@code scm/define-grobs.scm}).
+     */
     static final double MIN_MELISMA_LENGTH_SS = 1.5;
 
     private static final double HYPHEN_WIDENING_FACTOR = 1.75;
 
+    /**
+     * @param lyricsFont sized in document pixels
+     */
     static LyricWidths forFont(Font lyricsFont) {
         return new LyricWidths(
             TextMeasurement.textWidthSs(lyricsFont, " ").value(),
             TextMeasurement.textWidthSs(lyricsFont, "-").value());
     }
 
-    /** The room one hyphen takes between two syllables. */
+    /**
+     * The width of the cell that each hyphen is centered in where several fill one gap. A single
+     * hyphen between two syllables needs only {@link #hyphenWidthSs}.
+     */
     public double hyphenCellWidthSs() {
         return HYPHEN_WIDENING_FACTOR * hyphenWidthSs;
     }

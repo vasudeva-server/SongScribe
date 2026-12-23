@@ -59,7 +59,7 @@ public final class LyricLift {
             }
 
             var gap = ColumnGap.at(columns, i);
-            var requirementSs = lyricRequirementSs(gap);
+            var requirementSs = HorizontalSpacingCalculator.lyricGapRequirementSs(gap);
             requirementsSs[i] = requirementSs;
 
             // The largest shortfall on the line becomes the even lift; a tight beam gap contributes
@@ -94,9 +94,5 @@ public final class LyricLift {
         }
 
         return lifted;
-    }
-
-    private static double lyricRequirementSs(ColumnGap gap) {
-        return HorizontalSpacingCalculator.lyricGapRequirementSs(gap, ElementColumn::getMinGapToNextSyllableSs);
     }
 }

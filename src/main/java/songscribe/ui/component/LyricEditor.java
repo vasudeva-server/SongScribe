@@ -125,11 +125,12 @@ public final class LyricEditor extends MyJTextField {
     static final String N_TILDE = "ñ";
     static final String N_TILDE_CAPITAL = "Ñ";
 
-    /**
-     * Swing highlights selected text from the allocation origin to the caret advance, so the frame
-     * is centered on that span, not on the glyph ink bounds.
-     */
     private static final Ss EDITOR_VERTICAL_PADDING_SS = new Ss(0.25);
+
+    /**
+     * The padding on each side. Swing highlights selected text from the allocation origin to the
+     * caret advance, so the frame is centered on that span, not on the glyph ink bounds.
+     */
     private static final Ss EDITOR_HORIZONTAL_PADDING_SS = new Ss(0.5);
 
     private static final int LINE_BORDER_WIDTH_VIEW_PX = 1;

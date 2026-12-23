@@ -22,7 +22,6 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.ToDoubleFunction;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -258,7 +257,7 @@ public final class HorizontalSpacingCalculator {
         return Math.max(
             calculateMinimumColumnSpacingSs(prev, curr),
             Math.max(
-                syllableCollisionFloorSs(gap),
+                lyricGapRequirementSs(gap),
                 Math.max(
                     glissandoReservationFloorSs(prev, curr),
                     graceCompressionFloorSs(prev, curr))));
@@ -382,7 +381,7 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The end of the staff is a neighbor with no lyric, as a barline is for the collision floor,
+     * The end of the staff is a neighbor with no lyric, as a barline is for the syllable gap,
      * because the score clips everything past it: a syllable that opens a hyphen into the next
      * line keeps one hyphen's width before it, and one that opens a melisma keeps the melisma's
      * minimum length. The "?" of a missing lyric asks for no room there.
@@ -399,7 +398,7 @@ public final class HorizontalSpacingCalculator {
         }
 
         var lyricRightExtentSs = lyricRightExtentSs(lastColumn, beforeLast);
-        var gapToStaffEndSs = gapAfterSyllableSs(lastColumn, beforeLast, ElementColumn::getMinCollisionGapToNextSyllableSs);
+        var gapToStaffEndSs = gapAfterSyllableSs(lastColumn, beforeLast);
 
         if (lastColumn.getLyric() instanceof Lyric.Syllable syllable && syllable.sustainsMelisma()) {
             gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
@@ -678,26 +677,15 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * Each column contributes the half of its own syllable that overhangs toward the gap,
-     * separated by the floor {@link ColumnGap#prev()} carries as its
-     * {@link ElementColumn#getMinCollisionGapToNextSyllableSs()}. A lone syllable still reserves
-     * its footprint against an unlyriced neighbour. A syllable never reaches the "?" of a missing
-     * lyric, because the "?" is held apart from it as a syllable of its width is.
-     */
-    private static double syllableCollisionFloorSs(ColumnGap gap) {
-        return lyricGapRequirementSs(gap, ElementColumn::getMinCollisionGapToNextSyllableSs);
-    }
-
-    /**
      * Each side contributes the part of its syllable that overhangs toward the gap, measured from
-     * the notehead. {@code gapAccessor} selects the inter-syllable floor: the collision floor for
-     * a strut, or the comfortable gap for a lifted rest.
+     * the notehead, and the two are separated by the syllable gap of the column that holds the
+     * first one. A lone syllable still reserves its footprint against a neighbor with no lyric.
      *
      * <p>The "?" of a missing lyric is held apart from a syllable as a syllable of its width is. Two
      * of them stay clear of each other with no gap, and one beside a column with no text requires
      * nothing.
      */
-    static double lyricGapRequirementSs(ColumnGap gap, ToDoubleFunction<? super ElementColumn> gapAccessor) {
+    static double lyricGapRequirementSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
         var beforePrev = gap.beforePrev();
@@ -720,7 +708,7 @@ public final class HorizontalSpacingCalculator {
             return right + left;
         }
 
-        return right + gapAfterSyllableSs(prev, beforePrev, gapAccessor) + left;
+        return right + gapAfterSyllableSs(prev, beforePrev) + left;
     }
 
     /**
@@ -732,12 +720,8 @@ public final class HorizontalSpacingCalculator {
         return beforeColumn != null && beforeColumn.isGraceNote() ? beforeColumn : column;
     }
 
-    private static double gapAfterSyllableSs(
-        ElementColumn prev,
-        @Nullable ElementColumn beforePrev,
-        ToDoubleFunction<? super ElementColumn> gapAccessor) {
-
-        return gapAccessor.applyAsDouble(lyricTextColumn(prev, beforePrev));
+    private static double gapAfterSyllableSs(ElementColumn prev, @Nullable ElementColumn beforePrev) {
+        return lyricTextColumn(prev, beforePrev).getMinGapToNextSyllableSs();
     }
 
     /**

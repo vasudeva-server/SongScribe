@@ -119,15 +119,11 @@ public class ElementColumnBuilder {
         // reserves the bare hyphen glyph advance — glyph plus its side bearings and nothing more,
         // so a lone hyphen sits in the tightest gap that still keeps the syllables apart. The
         // wider LyricWidths#hyphenCellWidthSs is a distribution cell, not a
-        // spacing requirement: LyricConnectorRenderer only steps up to it once a gap has room for
-        // more than one hyphen.
+        // spacing requirement.
         var gapToNextSyllableSs = isHyphenated
             ? lyricFontMetrics.widths().hyphenWidthSs()
             : lyricFontMetrics.widths().spaceWidthSs() * NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER;
-        // Ideal gap and hard collision floor coincide: this is already the tightest the syllables
-        // may sit, so a lyric gap is never widened past what it needs, nor compressed below it.
         column.setMinGapToNextSyllableSs(gapToNextSyllableSs);
-        column.setMinCollisionGapToNextSyllableSs(gapToNextSyllableSs);
 
         return column;
     }

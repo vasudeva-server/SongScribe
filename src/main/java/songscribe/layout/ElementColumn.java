@@ -45,16 +45,7 @@ public final class ElementColumn {
     // The beam this column belongs to, or null when not beamed. Kept so the spacing calculator
     // can keep adjacent beam groups separate rather than merging them.
     private final @Nullable Beam beam;
-    // Minimum required gap between this column's right edge and the next column's syllable
-    // left edge. Always set by ElementColumnBuilder: lyric space width for non-hyphenated or
-    // lyric-less columns, hyphen cell width for hyphenated ones.
     private double minGapToNextSyllableSs;
-    // Hard collision floor for the gap to the next syllable — the closest two syllables may ever
-    // come, honoured by the spring strut so lyrics never touch. Always set by ElementColumnBuilder:
-    // one lyric space width for non-hyphenated or lyric-less columns (including melisma carriers),
-    // the bare hyphen glyph width for hyphenated ones. Distinct from minGapToNextSyllableSs, which
-    // is the wider comfortable/preferred gap the rest aims for.
-    private double minCollisionGapToNextSyllableSs;
     private double xSs = 0;
     // Notehead-only width (grace-reduced or standard head) in staff spaces, excluding stem, flag,
     // and augmentation dots. Used for lyric centering so neither a flag nor a dot shifts the syllable
@@ -334,8 +325,10 @@ public final class ElementColumn {
     }
 
     /**
-     * What a grace note centers on its notehead: the first grapheme cluster of the syllable, or the
-     * whole "?" of a missing one.
+     * What a grace note centers on its notehead.
+     *
+     * @return the width of the syllable's first grapheme cluster, or of the whole "?" of a missing
+     *     one; 0 when neither stands under this column
      */
     public double getLyricTextFirstGraphemeWidthSs() {
         return switch (lyricSlot) {
@@ -358,25 +351,13 @@ public final class ElementColumn {
         };
     }
 
+    /** The closest the next syllable may ever come. */
     public double getMinGapToNextSyllableSs() {
         return minGapToNextSyllableSs;
     }
 
     void setMinGapToNextSyllableSs(double minGapToNextSyllableSs) {
         this.minGapToNextSyllableSs = minGapToNextSyllableSs;
-    }
-
-    /**
-     * The hard collision floor for the gap to the next syllable. Kept distinct from
-     * {@link #getMinGapToNextSyllableSs()} though currently equal: this one floors the spring
-     * strut so lyrics never touch, that one feeds the rest the lyric lift aims at.
-     */
-    public double getMinCollisionGapToNextSyllableSs() {
-        return minCollisionGapToNextSyllableSs;
-    }
-
-    void setMinCollisionGapToNextSyllableSs(double minCollisionGapToNextSyllableSs) {
-        this.minCollisionGapToNextSyllableSs = minCollisionGapToNextSyllableSs;
     }
 
     public Beaming beaming() {

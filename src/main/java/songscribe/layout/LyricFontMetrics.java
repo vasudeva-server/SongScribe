@@ -33,7 +33,8 @@ import songscribe.font.SourceSans3Font;
 import songscribe.font.TextMeasurement;
 
 /**
- * Lyrics-font-derived values computed once per relayout rather than per element.
+ * A lyrics font and everything measured from it. All its values come from the one font, so the
+ * renderer draws in the font that layout measured.
  */
 public final class LyricFontMetrics {
 
@@ -57,29 +58,33 @@ public final class LyricFontMetrics {
         rowGeometry = LyricRowGeometry.forFont(lyricsFont);
     }
 
+    /**
+     * @param lyricsFont sized in document pixels
+     */
     public static LyricFontMetrics forFont(Font lyricsFont) {
         return new LyricFontMetrics(lyricsFont);
     }
 
-    /** In unscaled (pixel-size) units. */
+    /**
+     * @return the font these metrics were built for, sized in document pixels
+     */
     public Font lyricsFont() {
         return lyricsFont;
     }
 
-    /** The lyrics font scaled to staff-space units. */
+    /** The lyrics font sized in staff spaces. */
     public Font scaledLyricsFont() {
         return scaledLyricsFont;
     }
 
     /**
      * Layout measures and the renderer draws the "?" for a missing lyric in this font, so the box
-     * matches the drawn glyph.
+     * matches the drawn glyph. It is sized in document pixels.
      */
     public Font placeholderFont() {
         return placeholderFont;
     }
 
-    /** The width of the "?" for a missing lyric in {@link #placeholderFont()}. */
     public double placeholderWidthSs() {
         return placeholderWidthSs;
     }
@@ -96,9 +101,6 @@ public final class LyricFontMetrics {
         return textWidthSs(text.value());
     }
 
-    /**
-     * A grace note anchors only the first grapheme cluster on its notehead.
-     */
     public double firstGraphemeWidthSs(SyllableText text) {
         var value = text.value();
         var graphemes = BreakIterator.getCharacterInstance();
@@ -111,9 +113,10 @@ public final class LyricFontMetrics {
     }
 
     /**
-     * Includes glyph overhang; plain layout callers want the advance-only {@link #lyricBoxWidthSs}.
+     * The box includes the glyph overhang, which the advance-only {@link #lyricBoxWidthSs} leaves
+     * out.
      *
-     * @param text the lyric text; empty yields {@link LyricBoxMetrics#EMPTY}
+     * @param text may be empty, which yields {@link LyricBoxMetrics#EMPTY}
      */
     public LyricBoxMetrics lyricBoxMetricsSs(String text) {
         return TextMeasurement.lyricBoxMetricsSs(lyricsFont, text);
