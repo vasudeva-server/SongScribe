@@ -183,7 +183,8 @@ public final class LayoutHitTester {
      *
      * @return the X of the preview element's origin
      * @invariant after the last element of a line that has room to spare, the X is where the
-     *            committed layout puts the element
+     *            committed layout puts the element, for as long as the elements in front of it
+     *            stay where they are
      * @invariant when the element does not fit after the last element, it is centered in the room
      *            between the last element and the final barline, or the end of the staff when the
      *            line has none
@@ -206,7 +207,8 @@ public final class LayoutHitTester {
      * @param element the element whose place the marker shows
      * @return the X of the element's origin, not of its center
      * @invariant after the last element of a line that has room to spare, the X is where the
-     *            committed layout puts the element
+     *            committed layout puts the element, for as long as the elements in front of it
+     *            stay where they are
      * @invariant when the element does not fit after the last element, it is centered in the room
      *            between the last element and the final barline, or the end of the staff when the
      *            line has none

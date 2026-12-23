@@ -637,9 +637,7 @@ public final class LayoutResult {
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
 
     /**
-     * Builder for creating {@link LayoutResult} instances incrementally. The staff header, the
-     * lyric measurement and the line's columns are taken at construction, so a builder cannot exist without
-     * them.
+     * Builder for creating {@link LayoutResult} instances incrementally.
      */
     public static final class Builder {
 

@@ -29,18 +29,22 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 
 /**
- * The fundamental horizontal spacing unit in the engraving system.
+ * The fundamental horizontal spacing unit in the engraving system: what the ink and the lyric of
+ * one element take up.
  * <p>
- * {@link HorizontalSpacingCalculator} sets {@link #xSs} once positions are computed. Every other
- * field is immutable.
+ * A column is immutable except for its X, the X of the element's origin. The X is 0 until the line
+ * is spaced, and every edge and center derived from it means nothing until then. Horizontal
+ * extents are offsets from the origin. Vertical positions are screen-down, so a smaller value is
+ * higher on the staff.
+ * <p>
+ * The vertical span of a column is that of its element head and stem. For a beamed note the stem
+ * is one of standard length, not the drawn one.
  */
 public final class ElementColumn {
 
     private final StaffElement element;
     private final Extents extents;
     private final LyricSlot lyricSlot;
-    // The beam this column belongs to, or null when not beamed. Kept so the spacing calculator
-    // can keep adjacent beam groups separate rather than merging them.
     private final @Nullable Beam beam;
     private final double minGapToNextSyllableSs;
     private double xSs = 0;
@@ -66,14 +70,10 @@ public final class ElementColumn {
     }
 
     /**
-     * The geometry extents of a column's element, all relative to the element head's left edge
-     * (the glyph origin) horizontally and to the element's staff position vertically.
-     *
-     * @param stem from the top to the bottom of the element's ink: the tip of the stem on the side
-     *             it points to, and the element head on the other; for a beamed note, not the drawn
-     *             tip
+     * The geometry extents of a column's element, all relative to the element's origin horizontally
+     * and to its staff position vertically.
      */
-    record Extents(double leftSs, RightExtents right, VerticalBand stem) {}
+    record Extents(double leftSs, RightExtents right, VerticalBand headAndStem) {}
 
     /** The right extent with and without augmentation: dots and a fall. */
     record RightExtents(double fullSs, double excludingAugmentationSs) {
@@ -143,6 +143,10 @@ public final class ElementColumn {
             : null;
     }
 
+    /**
+     * @return the offset of the column's left edge, an accidental included: negative when ink stands
+     *     left of the origin
+     */
     public double getLeftExtentSs() {
         return extents.leftSs();
     }
@@ -164,14 +168,14 @@ public final class ElementColumn {
     }
 
     /**
-     * How far this column's ink reaches right of its origin as met by a neighbour whose
-     * left-facing band is {@code neighbour}: {@link #getRightExtentSs()}
-     * except that a flag hanging entirely clear of that band is not charged. Once augmentation is
-     * present the flag no longer sets the right edge, so the full extent stands.
+     * How far this column's ink reaches right of its origin as met by a neighbor:
+     * {@link #getRightExtentSs()}, except that a flag which does not overlap the neighbor's span
+     * is not charged, one that only touches it included. When dots or a fall widen the column, the
+     * full extent stands.
      *
-     * @param neighbour the neighbour's vertical span
+     * @param neighbor the neighbor's vertical span, on the axis of {@link #absoluteBand}
      */
-    public double getRightExtentFacingSs(VerticalBand neighbour) {
+    public double getRightExtentFacingSs(VerticalBand neighbor) {
         var rightExtentSs = getRightExtentSs();
 
         if (rightExtentSs > getRightExtentExcludingAugmentationSs()
@@ -185,69 +189,60 @@ public final class ElementColumn {
             return rightExtentSs;
         }
 
-        // The bbox is note-local; getPositionSs() lifts it onto the same absolute axis as the span.
         var positionSs = getPositionSs();
         var flagTopYSs = positionSs + flagBoundsSs.topSs();
         var flagBottomYSs = positionSs + flagBoundsSs.bottomSs();
 
-        if (flagBottomYSs <= neighbour.topSs() || flagTopYSs >= neighbour.bottomSs()) {
+        if (flagBottomYSs <= neighbor.topSs() || flagTopYSs >= neighbor.bottomSs()) {
             return getNoteheadWidthSs();
         }
 
         return rightExtentSs;
     }
 
-    /**
-     * @return meaningful only after the spacing calculator has assigned this column its X
-     */
     public double getLeftEdgeXSs() {
         return xSs + getLeftExtentSs();
     }
 
-    /**
-     * @return meaningful only after the spacing calculator has assigned this column its X
-     */
     public double getRightEdgeXSs() {
         return xSs + getRightExtentSs();
     }
 
-    /** Lyric centering uses this, so neither a flag nor a dot shifts the syllable off the notehead. */
+    /**
+     * @return the width of the element's head alone, without accidental, flag, dots or fall; for an
+     *     element that is not a note, the width of its glyph
+     */
     public double getNoteheadWidthSs() {
         return element.getGlyphWidthSs();
     }
 
     /**
-     * Only valid after X position has been set by the spacing calculator. Agrees with
-     * {@link NoteGeometry#getNoteheadCenterXSs} for every type.
+     * Agrees with {@link NoteGeometry#getNoteheadCenterXSs} for every type.
      */
     public double getNoteheadCenterXSs() {
         return xSs + getNoteheadWidthSs() / 2.0;
     }
 
     /**
-     * Anchors melisma extenders, so a terminating flag or dot never shifts where the extender
-     * ends. Only valid after X position has been set by the spacing calculator.
+     * Excludes any flag and dot, so that neither shifts where a melisma extender ends.
      */
     public double getNoteheadRightEdgeXSs() {
         return xSs + getNoteheadWidthSs();
     }
 
     /**
-     * Anchors a hyphen that enters a line, so an accidental never shifts where it starts. Only
-     * valid after X position has been set by the spacing calculator.
+     * Excludes the accidental, so that it never shifts where a hyphen that enters a line starts.
      */
     public double getNoteheadLeftEdgeXSs() {
         return xSs;
     }
 
-    /** Screen-down: a more negative value is higher on the staff. The absolute vertical anchor. */
     public double getPositionSs() {
         return element.seatSp().toSs();
     }
 
-    /** The whole vertical span of this column's ink, from the staff's vertical anchor. */
     public VerticalBand absoluteBand() {
-        return extents.stem().shiftedBy(getPositionSs());
+        return extents.headAndStem().shiftedBy(getPositionSs());
     }
 
     public double getAbsoluteTopYSs() {
@@ -255,7 +250,7 @@ public final class ElementColumn {
     }
 
     /**
-     * This column's <em>left-facing</em> vertical span: the ink a neighbour approaching from the
+     * This column's <em>left-facing</em> vertical span: the ink a neighbor approaching from the
      * left can meet, not the whole span. An up-stem hangs off the notehead's right edge, so the
      * span starts at the notehead top in every case; a down-stem sits on the left edge, so the span
      * runs to the stem tip.
@@ -269,12 +264,14 @@ public final class ElementColumn {
         return absoluteBand().bottomSs();
     }
 
-    /** Whether a "?" stands under this column in place of a syllable. */
     public boolean isLyricMissing() {
         return lyricSlot instanceof MissingLyric;
     }
 
-    /** Whether a syllable, or the "?" of a missing one, stands under this column. */
+    /**
+     * @return {@code true} also for the "?" of a missing syllable, and {@code false} for a carried
+     *     lyric
+     */
     public boolean hasLyricText() {
         return lyricSlot instanceof MeasuredSyllable || isLyricMissing();
     }
@@ -304,9 +301,10 @@ public final class ElementColumn {
     }
 
     /**
-     * Null if the element carries none in the script this column was built for. Read the lyric
-     * from here rather than from the element, so it stays on the script the width was measured
-     * for.
+     * Read the lyric from here rather than from the element, so it stays on the script the width
+     * was measured for.
+     *
+     * @return {@code null} if the element carries none in that script
      */
     public @Nullable Lyric getLyric() {
         return switch (lyricSlot) {

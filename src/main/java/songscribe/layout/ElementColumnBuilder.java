@@ -37,7 +37,8 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 
 /**
- * Builds {@link ElementColumn} instances from a Line's elements.
+ * Builds the {@link ElementColumn}s of elements, with their lyrics measured in the font and script
+ * of one {@link LyricMeasurement}.
  */
 public class ElementColumnBuilder {
 
@@ -54,8 +55,6 @@ public class ElementColumnBuilder {
     }
 
     ElementColumn columnAt(Line line, int index) {
-        // The beam is needed to calculate the right extent. A grace note sitting inside a beam
-        // span is not a member: the beam passes over it and it keeps its own short stem and flag.
         return buildColumn(
             line.getElement(index), lyricSlotAt(line, index), line.spanRegistry().findBeamJoining(index));
     }
@@ -109,23 +108,20 @@ public class ElementColumnBuilder {
     /**
      * For an element that is on no line, as a preview is.
      *
-     * @return the column of the element with no beam and no lyric; its X is unset
+     * @return the column of the element with no beam and no lyric
      */
     ElementColumn buildOffLineColumn(StaffElement element) {
         return buildColumn(element, new ElementColumn.NoLyric(), null);
     }
 
     private static double calculateLeftExtentSs(StaffElement element) {
-        // Any other element starts at its glyph origin.
         return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
     }
 
-    /** Includes dots and fall, for minimum spacing. */
     private static double calculateRightExtentSs(StaffElement element, Beaming beaming) {
         return calculateRightExtentInternal(element, beaming, Augmentation.INCLUDED);
     }
 
-    /** Excludes dots and fall, for comfortable (default) spacing. */
     private static double calculateRightExtentExcludingAugmentationSs(
         StaffElement element, Beaming beaming) {
 
@@ -152,13 +148,7 @@ public class ElementColumnBuilder {
             return element.getGlyphWidthSs();
         }
 
-        // Element head right edge — per type, so a whole note is measured as a whole note and a
-        // grace note as the grace-scaled head.
         var noteheadRightExtentSs = note.getType().getElementWidthSs();
-
-        // Augmentation dots extend the right edge. Derived from the same positions the renderer
-        // draws (see DotGeometry.dotsRightExtentSs), so spacing reserves exactly what is painted —
-        // the dots already clear the flag when an unbeamed up-stem one is present.
         var baseRightExtentSs = includeAugmentation
             ? DotGeometry.dotsRightExtentSs(note, beaming)
             : noteheadRightExtentSs;
@@ -181,12 +171,6 @@ public class ElementColumnBuilder {
         return rightExtentSs;
     }
 
-    /**
-     * For a note whose {@linkplain NoteElement#direction drawn} stem points up, the
-     * tip of the stem, which for a beamed note is that of a
-     * {@linkplain StemGeometry#standardStemTipYSs standard-length stem} and not where the stem is
-     * drawn to. For any other element, the top of its head.
-     */
     private static double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
@@ -197,10 +181,6 @@ public class ElementColumnBuilder {
         return elementType.getNoteheadTopOffsetSs();
     }
 
-    /**
-     * The mirror of {@link #calculateStemTopSs} for a stem that points down: its tip by the same
-     * rule per {@code beaming}, or else the bottom of the element's head.
-     */
     private static double calculateStemBottomSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
@@ -212,6 +192,8 @@ public class ElementColumnBuilder {
     }
 
     private static double calculateStemTipYSs(NoteElement note, Beaming beaming) {
+        // Spacing reads this edge before the beam is laid out, so a beamed note has no drawn tip
+        // yet. Do not replace the standard-length tip with the notehead edge.
         return beaming == Beaming.BEAMED
             ? StemGeometry.standardStemTipYSs(note)
             : StemGeometry.unbeamedStemTipYSs(note);

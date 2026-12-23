@@ -19,7 +19,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | One system (Columns; test `ElementColumnBuilderTest`), no boundary question. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -88,12 +88,10 @@ delete every note that no later step acts on. A finding for a later step goes in
 
 ## Findings raised
 
-- **→ Step 4.** `LineColumns.of` and `VerticalBand` have no full Javadoc yet; the `Extents` Javadoc and the invariants at
-  `LayoutHitTester.previewXSs` and `insertionMarkerXSs` need a check against the code.
 - **→ Step 5.** No test covers the preview X against the committed X for an element appended after a column with a
   missing lyric (the defect of step 3, D1).
-- **→ Step 4.** The class Javadoc of `ElementColumn` (`:33-39`) narrates construction and names callers; the field
-  comments (`:45-54`) label fields; "only valid after X is set" repeats on five getters (`:208-253`).
+- **→ Step 5.** `ElementColumn.getRightExtentFacingSs` states a contract (a flag clear of the neighbor's span is not
+  charged, unless dots or a fall widen the column) that no test in *Target* covers.
 - **→ Step 5.** `EndingBracketGeometryTest`, `HairpinEndpointsTest` and `LyricLayoutBuilderTest` build columns from
   synthetic extents. `ElementColumnBuilderTest` has two tests, both on the stem-side edge.
 

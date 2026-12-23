@@ -34,9 +34,9 @@ import songscribe.dom.StaffElement;
 /**
  * The columns of one line's layout, in line order and by the element each column lays out.
  *
- * <p>Layout builds one column for every element of the line, so a lookup of an element of the line
- * uses {@link #require}: a missing column there is a defect in the layout, not a state of the
- * song. {@link #find} is for a caller that can ask about an element the line does not hold.
+ * <p>There is one column for every element of the line as it was laid out, so a lookup of such an
+ * element uses {@link #require}: a missing column there is a defect in the layout, not a state of
+ * the song. {@link #find} is for a caller that can ask about an element the line does not hold.
  */
 public final class LineColumns {
 
@@ -99,5 +99,6 @@ public final class LineColumns {
         return new SpanColumns(require(span.getAnchorElement()), require(span.getEndElement()));
     }
 
+    /** The columns of the two ends of a span. */
     public record SpanColumns(ElementColumn anchorColumn, ElementColumn endColumn) {}
 }
