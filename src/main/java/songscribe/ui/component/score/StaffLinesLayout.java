@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LineSpacing;
 
 /**
  * Lays out the {@link LinePanel} children of a {@link StaffPanel} so that the distance
@@ -44,6 +43,8 @@ import songscribe.layout.LineSpacing;
  * staff position that another line covers cannot be pointed at.
  */
 public class StaffLinesLayout implements LayoutManager2 {
+
+    private static final double INTER_LINE_GAP_SS = 3.0;
 
     private final StaffPanel staffPanel;
 
@@ -85,47 +86,31 @@ public class StaffLinesLayout implements LayoutManager2 {
      * Null when there is nothing to lay out. Always re-runs the line layouts first: a live drag
      * moves elements without firing a mutation, so there is no dirty signal.
      */
-    private @Nullable Geometry computeGeometry(Container parent) {
-        var count = parent.getComponentCount();
+    private @Nullable Geometry computeGeometry() {
+        var results = staffPanel.ensureAllLineLayouts();
+        var count = results.size();
 
         if (count == 0) {
             return null;
         }
 
-        staffPanel.ensureAllLineLayouts();
-
-        var aboveMidlineSs = new double[count];
-        var belowMidlineSs = new double[count];
-
         var paintAboveMidlineSs = new double[count];
         var paintBelowMidlineSs = new double[count];
 
         for (var i = 0; i < count; i++) {
-            var result = layoutResultOf(parent.getComponent(i));
-
-            if (result == null) {
-                // Not a line panel, or a line whose layout pass never ran; with no layout to
-                // measure, reserve the minimum staff surround so it still stacks sensibly.
-                aboveMidlineSs[i] = LineSpacing.MIN_ABOVE_MIDLINE_SS;
-                belowMidlineSs[i] = LineSpacing.MIN_BELOW_MIDLINE_SS;
-                paintAboveMidlineSs[i] = LineSpacing.MIN_ABOVE_MIDLINE_SS;
-                paintBelowMidlineSs[i] = LineSpacing.MIN_BELOW_MIDLINE_SS;
-            } else {
-                aboveMidlineSs[i] = result.aboveMidlineSs();
-                belowMidlineSs[i] = result.belowMidlineSs();
-                // Floored by LayoutResult, so LineComponent's own sizing and midline placement
-                // resolve to the same numbers this layout positions against.
-                paintAboveMidlineSs[i] = result.paintAboveMidlineSs();
-                paintBelowMidlineSs[i] = result.paintBelowMidlineSs();
-            }
+            var result = results.get(i);
+            // Floored by LayoutResult, so LineComponent's own sizing and midline placement
+            // resolve to the same numbers this layout positions against.
+            paintAboveMidlineSs[i] = result.paintAboveMidlineSs();
+            paintBelowMidlineSs[i] = result.paintBelowMidlineSs();
         }
 
         // With a single child there are no pairs, so the spacing stays 0 and it sits at y = 0.
         var spacingSs = 0.0;
-        var interLineGapSs = LineSpacing.interLineGapSs(LineSpacing.DEFAULT_INTER_LINE_GAP_SS);
 
         for (var i = 0; i < count - 1; i++) {
-            var contentPairSs = belowMidlineSs[i] + interLineGapSs + aboveMidlineSs[i + 1];
+            var contentPairSs =
+                results.get(i).belowMidlineSs() + INTER_LINE_GAP_SS + results.get(i + 1).aboveMidlineSs();
             var boundsPairSs = paintBelowMidlineSs[i] + paintAboveMidlineSs[i + 1];
             spacingSs = Math.max(spacingSs, Math.max(contentPairSs, boundsPairSs));
         }
@@ -133,18 +118,10 @@ public class StaffLinesLayout implements LayoutManager2 {
         return new Geometry(paintAboveMidlineSs, paintBelowMidlineSs, spacingSs);
     }
 
-    private @Nullable LayoutResult layoutResultOf(Component child) {
-        if (child instanceof LinePanel linePanel) {
-            return linePanel.getLineComponent().getLayoutResult();
-        }
-
-        return null;
-    }
-
     @Override
     public void layoutContainer(Container parent) {
         synchronized (parent.getTreeLock()) {
-            var geometry = computeGeometry(parent);
+            var geometry = computeGeometry();
 
             if (geometry == null) {
                 return;
@@ -174,7 +151,7 @@ public class StaffLinesLayout implements LayoutManager2 {
     @Override
     public Dimension preferredLayoutSize(Container parent) {
         synchronized (parent.getTreeLock()) {
-            var geometry = computeGeometry(parent);
+            var geometry = computeGeometry();
 
             if (geometry == null) {
                 return new Dimension(0, 0);

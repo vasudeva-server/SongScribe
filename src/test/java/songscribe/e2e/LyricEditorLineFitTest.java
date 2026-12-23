@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.util.List;
+import java.util.Objects;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.SyllableText;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
 
@@ -203,7 +205,8 @@ class LyricEditorLineFitTest extends E2ETest {
             var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
             var syllable = WIDEST_LETTER;
 
-            while (metrics.lyricBoxWidthSs(syllable) <= halfStaffWidthSs) {
+            while (metrics.lyricBoxWidthSs(Objects.requireNonNull(SyllableText.from(syllable)))
+                <= halfStaffWidthSs) {
                 syllable += WIDEST_LETTER;
             }
 

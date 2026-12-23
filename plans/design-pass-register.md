@@ -832,14 +832,13 @@ the reason for it is still in hand.
   `Slide.requireSlide` and `Attachment.requireAttachment` hold the one throw for a target whose occupant is
   gone; a consumer writes none.
 - **→ Pass 18f.** `ElementColumn.LyricSlot` is the one value for what stands under a column in the lyric
-  row: a measured lyric, a missing lyric with the width of its "?", or nothing. Keep it one sealed type.
-  Do not add a nullable field for one of the three beside it. `ElementColumnBuilder` decides the slot, from
-  `StaffElementRun.isSyllableMissingAt` and the width in `LyricRenderMetrics`; the spacing and
+  row: a measured syllable, a carrier, a missing lyric with the width of its "?", or nothing. Keep it one sealed type.
+  Do not add a nullable field for one of them beside it. `ElementColumnBuilder` decides the slot, from
+  `StaffElementRun.isSyllableMissingAt` and the width in `LyricFontMetrics`; the spacing and
   `LyricLayoutBuilder` read the slot and never ask again whether a lyric is missing.
-- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets four of its values: the
-  notehead width (`buildInkColumn`), the width of the first letter of its syllable, and its two gaps to
-  the next syllable (`buildColumn`). Make a column take all four at construction, and remove the four
-  setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
+- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets three of its values: the
+  notehead width (`buildInkColumn`), and its two gaps to the next syllable (`buildColumn`). Make a column
+  take all three at construction, and remove the three setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
   then goes too.
 - **→ Pass 25.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
   `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:

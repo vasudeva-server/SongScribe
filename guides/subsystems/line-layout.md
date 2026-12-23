@@ -27,7 +27,6 @@ Read `LayoutEngine` first.
 - `DecorationContent`
 - `TypesetItem`
 - `LineStack`
-- `LineSpacing`
 
 ## Rules
 

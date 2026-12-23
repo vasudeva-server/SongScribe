@@ -32,7 +32,6 @@ import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LineSpacing;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.TextBlock;
@@ -51,6 +50,12 @@ public class SystemStacker {
     public static final double TEMPO_MARGIN_SS = 1.0;
     public static final double BEAT_CHANGE_MARGIN_SS = 1.0;
     public static final double ANNOTATION_MARGIN_SS = 0.5;
+
+    /**
+     * The clearance a below-staff annotation keeps on its side nearest the staff: from the bottom
+     * of the lyric band, or from the below-staff annotation it stacks under.
+     */
+    private static final double BELOW_LYRICS_ANNOTATION_MARGIN_SS = 1.0;
 
     private final StackingContext context;
     private final StackingLayer systemLayer;
@@ -170,7 +175,7 @@ public class SystemStacker {
         var placement = annotationValue.placement();
         var marginSs = placement.isUp()
             ? ANNOTATION_MARGIN_SS
-            : LineSpacing.BELOW_LYRICS_ANNOTATION_MARGIN_SS;
+            : BELOW_LYRICS_ANNOTATION_MARGIN_SS;
 
         var placed = systemLayer.reserveAtAnchor(content.heightSs(), new Footprint(xSs, widthSs),
             new StaffAnchor(placement, staffPosition, marginSs));

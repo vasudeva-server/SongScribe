@@ -77,7 +77,6 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
-import songscribe.layout.InsetsSs;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
@@ -130,7 +129,8 @@ public final class LyricEditor extends MyJTextField {
      * Swing highlights selected text from the allocation origin to the caret advance, so the frame
      * is centered on that span, not on the glyph ink bounds.
      */
-    public static final InsetsSs EDITOR_PADDING_SS = new InsetsSs(0.25, 0.5, 0.25, 0.5);
+    private static final Ss EDITOR_VERTICAL_PADDING_SS = new Ss(0.25);
+    private static final Ss EDITOR_HORIZONTAL_PADDING_SS = new Ss(0.5);
 
     private static final int LINE_BORDER_WIDTH_VIEW_PX = 1;
     private static final int EXTRA_VERTICAL_PADDING_VIEW_PX = 1;
@@ -324,10 +324,10 @@ public final class LyricEditor extends MyJTextField {
         setFont(zoomedFont);
         fontMetrics = getFontMetrics(zoomedFont);
 
-        var topViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.top())).positionPx();
-        var leftViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.left())).positionPx();
-        var bottomViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.bottom())).positionPx();
-        var rightViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.right())).positionPx();
+        var topViewPx = viewScale.toViewPx(EDITOR_VERTICAL_PADDING_SS).positionPx();
+        var leftViewPx = viewScale.toViewPx(EDITOR_HORIZONTAL_PADDING_SS).positionPx();
+        var bottomViewPx = viewScale.toViewPx(EDITOR_VERTICAL_PADDING_SS).positionPx();
+        var rightViewPx = viewScale.toViewPx(EDITOR_HORIZONTAL_PADDING_SS).positionPx();
         var rightPaddingViewPx = Math.max(0, rightViewPx - TEXT_FIELD_RESERVED_TRAILING_VIEW_PX);
         setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(Color.BLACK, LINE_BORDER_WIDTH_VIEW_PX),

@@ -21,7 +21,7 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system: `LyricRowGeometry`, `LyricRenderMetrics`, `LyricMeasurement`; `LineSpacing` and `InsetsSs` are placed at step 3. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -44,19 +44,9 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 
 ## Findings raised
 
-- **→ Step 2.** `LyricRenderMetrics.spaceWidthSs()` and `preferredHyphenCellWidthSs()`
-  (`layout/LyricRenderMetrics.java:101-115`) duplicate components of `layoutWidths()`. The metrics class
-  holds a global static `HashMap` ink cache (`:166-174`).
-- **→ Step 3.** `ui/component/LyricEditor.java:786` builds a `LyricMeasurement` by hand, though
-  `ScoreView.getLyricMeasurement()` (`ui/component/ScoreView.java:1030`) exists. Check the source of
-  `activeScript`. The one caller of `LineSpacing.interLineGapSs` (`layout/LineSpacing.java:66`) passes
-  `DEFAULT_INTER_LINE_GAP_SS` (`ui/component/score/StaffLinesLayout.java:125`), so its clamp is unreachable.
-  The public constructor of `LyricRowGeometry` accepts a gap without the row margin (the decision on item 1
-  of `findings-1.md` changes it).
-- **→ Step 3.** The `firstBoundary == BreakIterator.DONE` branch (`LyricRenderMetrics.java:137-139`) follows
-  the empty-text return (`:129`): check that some text reaches it. Every `…Ss` accessor there answers a raw
-  `double` except `editorBoxHeightSs`, and `LyricRowGeometry` takes and returns raw `double`. Callers reach
-  through `LyricMeasurement.metrics()` (`LayoutEngine.java:227`, `LayoutResult.java:661`).
-  `LineSpacing.MIN_INTER_LINE_GAP_SS` has one reader, the unreachable clamp.
+- **→ Step 4.** The class Javadoc of the deleted `LineSpacing` said that a line's height covers only its own
+  content, and that the layout manager alone owns the gap between lines. Write that only if a caller of
+  `LayoutResult.lineHeightSs` needs more than its Javadoc says.
+- **→ Step 7.** `e2e/LyricEditorLineFitTest` changed in steps 2 and 3.
 
 ## Domain promises decided

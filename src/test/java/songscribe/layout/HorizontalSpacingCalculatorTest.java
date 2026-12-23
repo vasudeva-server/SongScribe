@@ -43,6 +43,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.SyllableText;
 import songscribe.engraving.StaffHeaderMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,7 +78,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
 
-    private static final double LONG_SYLLABLE_WIDTH_SS = LYRIC_FONT_METRICS.lyricBoxWidthSs(LONG_SYLLABLE);
+    private static final double LONG_SYLLABLE_WIDTH_SS =
+        LYRIC_FONT_METRICS.lyricBoxWidthSs(Objects.requireNonNull(SyllableText.from(LONG_SYLLABLE)));
 
     /**
      * Narrower than a notehead, which the test checks, so it reaches less far left than the note's

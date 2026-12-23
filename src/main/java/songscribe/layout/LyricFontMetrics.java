@@ -26,6 +26,7 @@ import javax.swing.JTextField;
 
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
+import songscribe.dom.SyllableText;
 import songscribe.font.LocalFonts;
 import songscribe.font.LyricBoxMetrics;
 import songscribe.font.SourceSans3Font;
@@ -91,31 +92,22 @@ public final class LyricFontMetrics {
         return rowGeometry;
     }
 
-    public double lyricBoxWidthSs(String text) {
-        if (text.isEmpty()) {
-            return 0.0;
-        }
-
-        return TextMeasurement.textWidthSs(lyricsFont, text).value();
+    public double lyricBoxWidthSs(SyllableText text) {
+        return textWidthSs(text.value());
     }
 
     /**
      * A grace note anchors only the first grapheme cluster on its notehead.
      */
-    public double firstGraphemeWidthSs(String text) {
-        if (text.isEmpty()) {
-            return 0.0;
-        }
-
+    public double firstGraphemeWidthSs(SyllableText text) {
+        var value = text.value();
         var graphemes = BreakIterator.getCharacterInstance();
-        graphemes.setText(text);
-        var firstBoundary = graphemes.next();
+        graphemes.setText(value);
+        return textWidthSs(value.substring(0, graphemes.next()));
+    }
 
-        if (firstBoundary == BreakIterator.DONE) {
-            return lyricBoxWidthSs(text);
-        }
-
-        return lyricBoxWidthSs(text.substring(0, firstBoundary));
+    private double textWidthSs(String text) {
+        return TextMeasurement.textWidthSs(lyricsFont, text).value();
     }
 
     /**

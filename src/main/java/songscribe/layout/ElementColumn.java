@@ -45,7 +45,6 @@ public final class ElementColumn {
     // The beam this column belongs to, or null when not beamed. Kept so the spacing calculator
     // can keep adjacent beam groups separate rather than merging them.
     private final @Nullable Beam beam;
-    private double lyricTextFirstGraphemeWidthSs;
     // Minimum required gap between this column's right edge and the next column's syllable
     // left edge. Always set by ElementColumnBuilder: lyric space width for non-hyphenated or
     // lyric-less columns, hyphen cell width for hyphenated ones.
@@ -78,7 +77,6 @@ public final class ElementColumn {
         this.extents = extents;
         noteheadWidthSs = extents.rightExcludingAugmentationSs();
         this.lyricSlot = lyricSlot;
-        lyricTextFirstGraphemeWidthSs = getLyricTextWidthSs();
         this.beam = beam;
     }
 
@@ -105,9 +103,15 @@ public final class ElementColumn {
     public sealed interface LyricSlot {}
 
     /**
-     * @param widthSs 0 for a lyric with no text
+     * @param widthSs              the width of the syllable
+     * @param firstGraphemeWidthSs the width of its first grapheme cluster, which a grace note
+     *                             centers on its notehead
      */
-    public record MeasuredLyric(Lyric lyric, double widthSs) implements LyricSlot {}
+    public record MeasuredSyllable(Lyric.Syllable lyric, double widthSs, double firstGraphemeWidthSs)
+        implements LyricSlot {}
+
+    /** A lyric with no text, so it takes no width. */
+    public record CarriedLyric(Lyric.Carrier lyric) implements LyricSlot {}
 
     /**
      * A syllable is missing ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}), and a "?"
@@ -323,22 +327,22 @@ public final class ElementColumn {
      */
     public double getLyricTextWidthSs() {
         return switch (lyricSlot) {
-            case MeasuredLyric measured -> measured.widthSs();
+            case MeasuredSyllable measured -> measured.widthSs();
             case MissingLyric missing -> missing.widthSs();
-            case NoLyric _ -> 0;
+            case CarriedLyric _, NoLyric _ -> 0;
         };
     }
 
     /**
-     * What a grace note centers on its notehead. The whole of {@link #getLyricTextWidthSs()} until
-     * {@link ElementColumnBuilder} measures it.
+     * What a grace note centers on its notehead: the first grapheme cluster of the syllable, or the
+     * whole "?" of a missing one.
      */
     public double getLyricTextFirstGraphemeWidthSs() {
-        return lyricTextFirstGraphemeWidthSs;
-    }
-
-    void setLyricTextFirstGraphemeWidthSs(double lyricTextFirstGraphemeWidthSs) {
-        this.lyricTextFirstGraphemeWidthSs = lyricTextFirstGraphemeWidthSs;
+        return switch (lyricSlot) {
+            case MeasuredSyllable measured -> measured.firstGraphemeWidthSs();
+            case MissingLyric missing -> missing.widthSs();
+            case CarriedLyric _, NoLyric _ -> 0;
+        };
     }
 
     /**
@@ -347,7 +351,11 @@ public final class ElementColumn {
      * for.
      */
     public @Nullable Lyric getLyric() {
-        return lyricSlot instanceof MeasuredLyric measured ? measured.lyric() : null;
+        return switch (lyricSlot) {
+            case MeasuredSyllable measured -> measured.lyric();
+            case CarriedLyric carried -> carried.lyric();
+            case MissingLyric _, NoLyric _ -> null;
+        };
     }
 
     public double getMinGapToNextSyllableSs() {

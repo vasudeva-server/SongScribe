@@ -93,20 +93,16 @@ public class ElementColumnBuilder {
     }
 
     private ElementColumn.LyricSlot lyricSlotAt(StaffElementRun run, int index) {
-        var lyric = run.lyricAt(index, script);
-
-        if (lyric != null) {
-            return new ElementColumn.MeasuredLyric(lyric, lyricFontMetrics.lyricBoxWidthSs(textOf(lyric)));
-        }
-
-        return run.isSyllableMissingAt(index, script)
-            ? new ElementColumn.MissingLyric(lyricFontMetrics.placeholderWidthSs())
-            : new ElementColumn.NoLyric();
-    }
-
-    /** Empty for a carrier, which has no text. */
-    private static String textOf(Lyric lyric) {
-        return lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
+        return switch (run.lyricAt(index, script)) {
+            case Lyric.Syllable syllable -> new ElementColumn.MeasuredSyllable(
+                syllable,
+                lyricFontMetrics.lyricBoxWidthSs(syllable.text()),
+                lyricFontMetrics.firstGraphemeWidthSs(syllable.text()));
+            case Lyric.Carrier carrier -> new ElementColumn.CarriedLyric(carrier);
+            case null -> run.isSyllableMissingAt(index, script)
+                ? new ElementColumn.MissingLyric(lyricFontMetrics.placeholderWidthSs())
+                : new ElementColumn.NoLyric();
+        };
     }
 
     private ElementColumn buildColumn(
@@ -114,10 +110,6 @@ public class ElementColumnBuilder {
 
         var column = buildInkColumn(element, lyricSlot, beam);
         var lyric = column.getLyric();
-
-        if (lyric != null) {
-            column.setLyricTextFirstGraphemeWidthSs(lyricFontMetrics.firstGraphemeWidthSs(textOf(lyric)));
-        }
 
         var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
             && hyphenSyllable.end().continuesWord();

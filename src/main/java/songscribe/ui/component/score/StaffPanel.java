@@ -27,6 +27,7 @@ import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
@@ -101,13 +102,21 @@ public class StaffPanel extends JPanel {
         return null;
     }
 
-    void ensureAllLineLayouts() {
+    /**
+     * @return the layout of each line, in the order of the line panels
+     */
+    List<LayoutResult> ensureAllLineLayouts() {
+        var results = new ArrayList<LayoutResult>(linePanels.size());
         var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
         for (var linePanel : linePanels) {
             var lineComponent = linePanel.getLineComponent();
             lineComponent.setEnteringLyricMark(enteringLyricMark);
-            enteringLyricMark = lineComponent.requireLayoutResult().getLyricMarkIntoNextLine();
+            var result = lineComponent.requireLayoutResult();
+            enteringLyricMark = result.getLyricMarkIntoNextLine();
+            results.add(result);
         }
+
+        return results;
     }
 }

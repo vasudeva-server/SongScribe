@@ -49,6 +49,11 @@ import songscribe.hit.HitRegistry;
  */
 public final class LayoutResult {
 
+    // The least room that a painted line has above and below its midline, so that the pointer
+    // reaches every staff position on it.
+    private static final double MIN_ABOVE_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_ABOVE_STAFF_SS;
+    private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
+
     private final ColumnsByElement elementColumns;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> allStemLayouts;
@@ -241,7 +246,7 @@ public final class LayoutResult {
      * clear of its own bounds.
      */
     public double paintAboveMidlineSs() {
-        return Math.max(aboveMidlineSs(), LineSpacing.MIN_ABOVE_MIDLINE_SS);
+        return Math.max(aboveMidlineSs(), MIN_ABOVE_MIDLINE_SS);
     }
 
     /**
@@ -250,7 +255,7 @@ public final class LayoutResult {
      * finding, so a finding never moves the score and the squiggle is not clipped.
      */
     public double paintBelowMidlineSs() {
-        return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), LineSpacing.MIN_BELOW_MIDLINE_SS);
+        return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), MIN_BELOW_MIDLINE_SS);
     }
 
     /** The height its bounds need for nothing it draws to be clipped; use this for sizing, not {@link #lineHeightSs}. */

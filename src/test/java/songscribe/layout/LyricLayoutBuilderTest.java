@@ -541,9 +541,12 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element, Lyric lyric) {
-        // A carrier — a lyric with no text — is a melisma marker, not a drawn syllable.
-        return column(index, element,
-            new ElementColumn.MeasuredLyric(lyric, lyric instanceof Lyric.Carrier ? 0.0 : SYLLABLE_WIDTH_SS));
+        var lyricSlot = switch (lyric) {
+            case Lyric.Syllable syllable ->
+                new ElementColumn.MeasuredSyllable(syllable, SYLLABLE_WIDTH_SS, SYLLABLE_WIDTH_SS);
+            case Lyric.Carrier carrier -> new ElementColumn.CarriedLyric(carrier);
+        };
+        return column(index, element, lyricSlot);
     }
 
     private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
