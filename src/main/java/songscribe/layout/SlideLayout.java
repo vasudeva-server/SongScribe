@@ -141,8 +141,7 @@ public sealed interface SlideLayout {
 
         public static final SMuFLGlyph GLYPH = SMuFLGlyph.BRASS_FALL_LIP_SHORT;
 
-        /** LilyPond's {@code BendAfter} padding. */
-        private static final double GAP_SS = 0.5;
+        private static final double GAP_SS = 0.4;
 
         public static Fall after(NoteAnchors note) {
             return new Fall(note.inkExtent().rightXSs() + GAP_SS, note.centerYSs());
