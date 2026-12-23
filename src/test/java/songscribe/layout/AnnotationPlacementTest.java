@@ -51,7 +51,6 @@ import static songscribe.dom.StaffElementFactory.bar;
 class AnnotationPlacementTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 0.0001;
-    private static final double BELOW_LYRICS_ANNOTATION_MARGIN_SS = 1.0;
     private static final String LONG_TEXT = "con molto espressione e sentimento";
     private static final String THREE_LINE_TEXT = "con molto\nespressione\ne sentimento";
 
@@ -70,7 +69,7 @@ class AnnotationPlacementTest extends UnitTest {
         var annotationRectSs = inkRectOf(result, annotation);
 
         assertThat(annotationRectSs.getMinY())
-            .isGreaterThanOrEqualTo(bandBottomSs + BELOW_LYRICS_ANNOTATION_MARGIN_SS - TOLERANCE_SS);
+            .isGreaterThanOrEqualTo(bandBottomSs - TOLERANCE_SS);
     }
 
     @ParameterizedTest

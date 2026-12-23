@@ -169,9 +169,9 @@ class MovedMarkHeightTest extends UnitTest {
     @MethodSource("markCases")
     void testALineIsLessHighByTheDistanceItsHighestMarkMovesTowardTheStaff(MarkCase testCase) {
         var mark = testCase.build().get();
-        var heightBeforeSs = mark.layOut().get().lineHeightSs();
+        var heightBeforeSs = mark.layOut().get().aboveMidlineSs();
 
-        var heightAfterSs = mark.layOutMovedBy().apply(TOWARD_THE_STAFF_SS).lineHeightSs();
+        var heightAfterSs = mark.layOutMovedBy().apply(TOWARD_THE_STAFF_SS).aboveMidlineSs();
 
         assertThat(heightBeforeSs - heightAfterSs).isCloseTo(TOWARD_THE_STAFF_SS, TOLERANCE);
     }

@@ -234,11 +234,6 @@ public final class LayoutResult {
             + markDepthBelowLyricsSs;
     }
 
-    /** Covers only this line's own content; the gap to the next line belongs to the parent layout manager. */
-    public double lineHeightSs() {
-        return aboveMidlineSs() + belowMidlineSs();
-    }
-
     /**
      * The floored counterpart of {@link #aboveMidlineSs}, which drives component bounds and the
      * staff's placement within them. A consumer of a line's geometry uses the painted pair and a
@@ -259,7 +254,7 @@ public final class LayoutResult {
         return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), MIN_BELOW_MIDLINE_SS);
     }
 
-    /** The height its bounds need for nothing it draws to be clipped; use this for sizing, not {@link #lineHeightSs}. */
+    /** The height its bounds need for nothing it draws to be clipped. */
     public Ss paintLineHeightSs() {
         return new Ss(paintAboveMidlineSs() + paintBelowMidlineSs());
     }

@@ -26,7 +26,7 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -47,8 +47,6 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 
 ## Findings raised
 
-- **→ Step 5.** `LayoutResult.lineHeightSs` has no production caller (`ide_find_references`): only
-  `layout/MovedMarkHeightTest` calls it, so it is surface that exists for a test.
 - **→ Step 7.** `e2e/LyricEditorLineFitTest` changed in steps 2 and 3.
 
 ## Domain promises decided

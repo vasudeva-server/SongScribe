@@ -362,7 +362,7 @@ public class LineComponent extends ScoreComponent
         // is meant to be clipped at the end of the staff, and these bounds are what clip it.
         //
         // The painted height, so the bounds hold everything this line draws — the measured
-        // lineHeightSs is the spacing input and can be shorter than the staff surround.
+        // extents are the spacing input and can be shorter than the staff surround.
         var heightSs = result.paintLineHeightSs();
 
         return new Dimension(
