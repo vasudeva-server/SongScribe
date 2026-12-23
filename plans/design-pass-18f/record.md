@@ -13,6 +13,7 @@ Run by `/design-pass 18f` — register row `18f`, *Columns*.
 Tests:
 
 - `src/test/java/songscribe/layout/ElementColumnBuilderTest.java`
+- `src/test/java/songscribe/layout/ElementColumnTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -20,7 +21,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -87,12 +88,5 @@ delete every note that no later step acts on. A finding for a later step goes in
   `buildOffLineColumn` that no column with a lyric can follow it then goes too.
 
 ## Findings raised
-
-- **→ Step 5.** No test covers the preview X against the committed X for an element appended after a column with a
-  missing lyric (the defect of step 3, D1).
-- **→ Step 5.** `ElementColumn.getRightExtentFacingSs` states a contract (a flag clear of the neighbor's span is not
-  charged, unless dots or a fall widen the column) that no test in *Target* covers.
-- **→ Step 5.** `EndingBracketGeometryTest`, `HairpinEndpointsTest` and `LyricLayoutBuilderTest` build columns from
-  synthetic extents. `ElementColumnBuilderTest` has two tests, both on the stem-side edge.
 
 ## Domain promises decided

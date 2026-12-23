@@ -171,13 +171,6 @@ public enum ElementType {
         return bounds.rightSs();
     }
 
-    /**
-     * @return the center of the glyph alone, never of a flag
-     */
-    public double getElementCenterXSs() {
-        return bounds.rightSs() / 2;
-    }
-
     public double flushRightXSs(double lineWidthSs) {
         return lineWidthSs - bounds.rightSs();
     }

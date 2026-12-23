@@ -36,11 +36,13 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
+import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -53,7 +55,6 @@ import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
-import static songscribe.layout.LineLayouts.layOut;
 
 /**
  * A preview shown after the last element of a line that has room to spare is where the committed
@@ -67,6 +68,18 @@ class LayoutHitTesterTest extends UnitTest {
     private static final double MOUSE_PAST_THE_LINE_SS = 2 * STAFF_RIGHT_MARGIN_SS;
 
     private static final int APPENDED_POSITION = 3;
+
+    /** Makes a "?" far wider than a notehead. */
+    private static final float LARGE_LYRIC_FONT_SCALE = 4;
+
+    private static final LyricMeasurement LARGE_LYRICS = largeLyrics();
+
+    private static LyricMeasurement largeLyrics() {
+        var font = DocumentFonts.defaultFonts().getLyricsFont();
+
+        return new LyricMeasurement(
+            LyricFontMetrics.forFont(font.deriveFont(font.getSize2D() * LARGE_LYRIC_FONT_SCALE)), Script.LATIN);
+    }
 
     /**
      * The types that no edit appends, although {@link Line#canInsertRunAt} does not refuse them. A
@@ -130,6 +143,17 @@ class LayoutHitTesterTest extends UnitTest {
         assertAppendedLandsWherePreviewed(widenedLine, appended);
     }
 
+    /** The "?" of the last note is wider than its notehead, so the element after it must give it room. */
+    @Test
+    void testAnElementAppendedAfterAWideMissingSyllableMarkLandsWhereItsPreviewIs() {
+        var line = lineNotLastInItsSong(draft -> draft.append(crotchet()));
+        var appended = crotchet();
+
+        assertThat(previewGapSs(line, appended, LARGE_LYRICS))
+            .isGreaterThan(previewGapSs(line, appended, LineLayouts.LYRIC_MEASUREMENT));
+        assertAppendedLandsWherePreviewed(line, appended, LARGE_LYRICS);
+    }
+
     /** A line with no final barline, which only the last line of a song ends with. */
     private static Line lineNotLastInItsSong(SongFactory.LineBuilder builder) {
         return buildSong(builder, draft -> {}).getLine(0);
@@ -142,25 +166,41 @@ class LayoutHitTesterTest extends UnitTest {
         return element instanceof NoteElement ? noteOfType(type, APPENDED_POSITION, Stem.AUTO, Dots.NONE) : element;
     }
 
-    private static double previewXSs(Line line, StaffElement appended) {
-        return layOut(line).previewXSs(line.effectiveElementCount(), MOUSE_PAST_THE_LINE_SS, appended, line);
+    private static LayoutResult layOut(Line line, LyricMeasurement lyricMeasurement) {
+        return new LayoutEngine(lyricMeasurement).layout(line, LyricLayoutBuilder.EnteringMark.NONE);
+    }
+
+    private static double previewXSs(Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
+        return layOut(line, lyricMeasurement)
+            .previewXSs(line.effectiveElementCount(), MOUSE_PAST_THE_LINE_SS, appended, line);
     }
 
     /** From the origin of the last element of {@code line} to that of the preview after it. */
     private static double previewGapSs(Line line, StaffElement appended) {
+        return previewGapSs(line, appended, LineLayouts.LYRIC_MEASUREMENT);
+    }
+
+    private static double previewGapSs(Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
         var lastElement = line.getElement(line.effectiveElementCount() - 1);
 
-        return previewXSs(line, appended) - layOut(line).getElementXSs(lastElement);
+        return previewXSs(line, appended, lyricMeasurement)
+            - layOut(line, lyricMeasurement).getElementXSs(lastElement);
     }
 
     private static void assertAppendedLandsWherePreviewed(Line line, StaffElement appended) {
+        assertAppendedLandsWherePreviewed(line, appended, LineLayouts.LYRIC_MEASUREMENT);
+    }
+
+    private static void assertAppendedLandsWherePreviewed(
+        Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
+
         var index = line.effectiveElementCount();
-        var previewXSs = previewXSs(line, appended);
+        var previewXSs = previewXSs(line, appended, lyricMeasurement);
 
         line.getSong().withModification(() -> line.insertRun(index, List.of(appended)));
 
         assertThat(previewXSs)
             .as("%s after %s", appended.getType(), line.getElement(index - 1))
-            .isCloseTo(layOut(line).getElementXSs(appended), within(TOLERANCE_SS));
+            .isCloseTo(layOut(line, lyricMeasurement).getElementXSs(appended), within(TOLERANCE_SS));
     }
 }

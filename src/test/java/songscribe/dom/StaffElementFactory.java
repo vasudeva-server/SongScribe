@@ -188,6 +188,13 @@ public final class StaffElementFactory {
         return (NoteElement) ElementType.CROTCHET.newInstance();
     }
 
+    public static NoteElement quaverWithFall(int staffPosition, Stem stem) {
+        var note = quaver(staffPosition, stem);
+        note.setSlide(Slide.FALL);
+
+        return note;
+    }
+
     public static NoteElement crotchetWithGlissando() {
         var note = crotchet();
         note.setSlide(Slide.GLISSANDO);
