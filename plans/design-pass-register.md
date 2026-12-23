@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
+| 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | 🔄 | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
 | 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange` | ⏳ | After 18h: the tie curve needs the header's right edge. |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | |
@@ -621,14 +621,14 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18g, 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+- **→ Pass 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
   not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
-- **→ Pass 18g, 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+- **→ Pass 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
@@ -654,18 +654,6 @@ the reason for it is still in hand.
   before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
   `getStemLayout` (`:200`), which has the same form, at step 3.
-- **→ Pass 18g.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
-  subject is the layout of the attribution block.
-- **→ Pass 18g.** `layout/TextBlockAnnotationTest` belongs to Typeset content: its subject is
-  `TextBlock`. No type of the row carries its name, so step 0 does not find it by name.
-- **→ Pass 18g.** `MetronomeContent.regions` is a `MarkRegions` (`MetronomeContent.java:56`).
-  `MetronomeContent.Builder.build` calls `MarkRegions.topAligned(regions)` (`MetronomeContent.java:271`)
-  and moves its own `items` by `Aligned.topYSs()`, so that the drawn items stay in the frame of the
-  regions: the placed Y is the top edge of the reservation, and the items are drawn from it. Keep that
-  shift; a shift of the regions alone separates the ink from the reservation. `TextBlock.regions()`
-  (`TextBlock.java:124`) is the one-box mark. `MetronomeContent` has no `widthSs` of its own; the width
-  is `regions.widthSs()`. `MarkRegions` has no test of its own; `MetronomeContentTest` is the only test
-  of the `topAligned` shift.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i).
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`

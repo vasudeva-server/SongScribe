@@ -20,53 +20,13 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import songscribe.dom.MetronomeAttachment;
-import songscribe.layout.GlyphItem;
 import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.MetronomeContent;
-import songscribe.layout.TextItem;
-import songscribe.util.GraphicsState;
-
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
 
 public abstract class MetronomeRenderer {
-
-    protected static final Font TEMPO_NOTE_FONT = RenderingUtils.getMusicFont().deriveFont(RenderingUtils.FONT_SIZE * MetronomeContent.NOTE_SCALE);
-
-    /**
-     * {@link MetronomeContent} typeset the whole marking at layout time, so this decides nothing:
-     * deciding here could let the drawn ink disagree with the measured box that layout, hit
-     * testing and vertical stacking rely on, and measuring would put a {@code TextLayout}
-     * construction back into the paint loop.
-     */
-    static void drawContent(
-        Graphics2D g2,
-        MetronomeContent content,
-        double xSs,
-        double ySs,
-        Color color
-    ) {
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
-            g2.setColor(color);
-
-            for (var item : content.items()) {
-                switch (item) {
-                    case GlyphItem glyphItem -> {
-                        g2.setFont(TEMPO_NOTE_FONT);
-                        DecorationContentRenderer.drawAt(
-                            g2, glyphItem.glyph().asString(), glyphItem, xSs, ySs);
-                    }
-                    case TextItem textItem ->
-                        DecorationContentRenderer.drawText(g2, textItem, xSs, ySs);
-                }
-            }
-        }
-    }
 
     protected void renderAttachment(
         LineInvariants invariants,
@@ -83,6 +43,7 @@ public abstract class MetronomeRenderer {
         var color = RenderingUtils.decorationColor(
             placed.hitTarget(), placed.element(), invariants, frame);
 
-        drawContent(g2, decorationLayout.content(), decorationLayout.xSs(), ySs, color);
+        DecorationContentRenderer.draw(
+            g2, decorationLayout.content(), decorationLayout.xSs(), ySs, color);
     }
 }

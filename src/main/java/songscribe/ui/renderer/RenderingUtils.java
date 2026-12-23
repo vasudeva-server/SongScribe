@@ -70,8 +70,8 @@ public final class RenderingUtils {
     }
 
     /**
-     * @param scale the share of the full size, one of the shares of a {@link NotePartScales}: the
-     *     font of each distinct value is kept for the life of the app
+     * @param scale the share of the full size, a constant such as a share of a
+     *     {@link NotePartScales}: the font of each distinct value is kept for the life of the app
      */
     static Font musicFontAt(double scale) {
         if (scale == 1) {

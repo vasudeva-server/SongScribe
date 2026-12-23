@@ -548,29 +548,34 @@ public final class LayoutResult {
         }
 
         /**
-         * The bounds are the content's own, so the box hit testing and vertical stacking measured is
-         * the box the renderer draws into.
+         * A decoration drawn from typeset content.
          *
          * @param <C> the kind of content laid out
          */
         record Typeset<C extends DecorationContent>(
             double xSs,
             double ySs,
-            double widthSs,
-            double heightSs,
             double marginSs,
             C content) implements DecorationLayout {
 
             public static <C extends DecorationContent> Typeset<C> of(Plain placed, C content) {
-                return new Typeset<>(
-                    placed.xSs(), placed.ySs(), placed.widthSs(), placed.heightSs(),
-                    placed.marginSs(), content);
+                return new Typeset<>(placed.xSs(), placed.ySs(), placed.marginSs(), content);
+            }
+
+            @Override
+            public double widthSs() {
+                return content.regions().widthSs();
+            }
+
+            @Override
+            public double heightSs() {
+                return content.regions().heightSs();
             }
 
             @Override
             public Typeset<C> shiftedBy(UserOffset offset) {
                 return new Typeset<>(
-                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), widthSs, heightSs, marginSs, content);
+                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), marginSs, content);
             }
         }
 

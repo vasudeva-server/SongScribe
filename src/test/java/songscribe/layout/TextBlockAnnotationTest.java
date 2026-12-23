@@ -76,8 +76,8 @@ class TextBlockAnnotationTest extends UnitTest {
         var content = TextBlock.forAnnotation(Annotation.of(inkCase.text()), inkCase.font());
 
         assertThat(content.heightSs()).isCloseTo(compared.heightSs(), TOLERANCE);
-        assertThat(content.lines().getFirst().baselineOffsetSs())
-            .isCloseTo(compared.lines().getFirst().baselineOffsetSs(), TOLERANCE);
+        assertThat(content.items().getFirst().baselineOffsetSs())
+            .isCloseTo(compared.items().getFirst().baselineOffsetSs(), TOLERANCE);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -87,8 +87,8 @@ class TextBlockAnnotationTest extends UnitTest {
         var content = TextBlock.forAnnotation(
             Annotation.of(String.join("\n", lines), Annotation.DEFAULT_ALIGNMENT, Direction.DOWN), font);
 
-        assertThat(content.lines()).extracting(TextItem::text).containsExactlyElementsOf(lines);
-        assertThat(content.lines()).extracting(TextItem::xSs).containsOnly(0.0);
+        assertThat(content.items()).extracting(TextItem::text).containsExactlyElementsOf(lines);
+        assertThat(content.items()).extracting(TextItem::xSs).containsOnly(0.0);
         assertThat(content.widthSs()).isCloseTo(
             lines.stream().mapToDouble(line -> TextMeasurement.textWidthSs(font, line).value()).max().orElseThrow(),
             TOLERANCE);

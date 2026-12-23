@@ -23,14 +23,15 @@ package songscribe.layout;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
- * A single SMuFL glyph in a decoration's typeset content, drawn in the music font its renderer
- * already holds.
+ * A single SMuFL glyph in a decoration's typeset content.
+ *
+ * @param scale the share of the music font's full size at which the glyph is drawn
  */
-public record GlyphItem(SMuFLGlyph glyph, double xSs, double baselineOffsetSs)
+public record GlyphItem(SMuFLGlyph glyph, double scale, double xSs, double baselineOffsetSs)
     implements TypesetItem {
 
     @Override
     public GlyphItem translateYSs(double dySs) {
-        return new GlyphItem(glyph, xSs, baselineOffsetSs + dySs);
+        return new GlyphItem(glyph, scale, xSs, baselineOffsetSs + dySs);
     }
 }

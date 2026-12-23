@@ -95,9 +95,8 @@ class MetronomeContentTest extends UnitTest {
         var bbox = SMuFLMetadata.bboxSs(note.glyph());
 
         assertThat(region.yOffsetSs()).isCloseTo(
-            note.baselineOffsetSs() + bbox.topSs() * MetronomeContent.NOTE_SCALE, TOLERANCE);
-        assertThat(region.heightSs())
-            .isCloseTo(bbox.heightSs() * MetronomeContent.NOTE_SCALE, TOLERANCE);
+            note.baselineOffsetSs() + bbox.topSs() * note.scale(), TOLERANCE);
+        assertThat(region.heightSs()).isCloseTo(bbox.heightSs() * note.scale(), TOLERANCE);
     }
 
     private record MarkForm(String description, Function<BeatUnit, MetronomeContent> content) {

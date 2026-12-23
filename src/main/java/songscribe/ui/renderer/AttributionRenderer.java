@@ -59,6 +59,6 @@ public final class AttributionRenderer {
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
     public void renderAtOrigin(Graphics2D g2, TextBlock content) {
-        DecorationContentRenderer.drawLines(g2, content.lines(), 0, 0, RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.draw(g2, content, 0, 0, RenderingUtils.ELEMENT_COLOR);
     }
 }

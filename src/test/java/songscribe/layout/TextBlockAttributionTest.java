@@ -76,7 +76,7 @@ class TextBlockAttributionTest extends UnitTest {
         ).toList();
         var fonts = new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
         var block = TextBlock.forAttributionLines(new AttributionLines(CREDITS, DETAILS), fonts);
-        var typesetLines = block.lines();
+        var typesetLines = block.items();
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);
 

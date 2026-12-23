@@ -66,7 +66,7 @@ public record MetronomeContent(
     /**
      * The size of a metronome mark's note glyphs relative to the music font.
      */
-    public static final float NOTE_SCALE = 0.8f;
+    private static final double NOTE_SCALE = 0.8;
 
     public MetronomeContent {
         items = List.copyOf(items);
@@ -206,7 +206,7 @@ public record MetronomeContent(
             var noteStartSs = cursorSs;
             var noteAdvanceSs =
                 SMuFLMetadata.advanceWidthSs(glyph) * NOTE_SCALE;
-            items.add(new GlyphItem(glyph, cursorSs, offsetFromBaselineSs));
+            items.add(new GlyphItem(glyph, NOTE_SCALE, cursorSs, offsetFromBaselineSs));
             cursorSs += noteAdvanceSs;
 
             var dotAdvanceSs = dotAdvanceWidthSs();
@@ -214,8 +214,8 @@ public record MetronomeContent(
             if (unit.dotted()) {
                 cursorSs += dotAdvanceSs;
                 // The dot sits on the note's own drawing origin.
-                items.add(
-                    new GlyphItem(SMuFLGlyph.MET_AUGMENTATION_DOT, cursorSs, offsetFromBaselineSs));
+                items.add(new GlyphItem(
+                    SMuFLGlyph.MET_AUGMENTATION_DOT, NOTE_SCALE, cursorSs, offsetFromBaselineSs));
                 cursorSs += dotAdvanceSs;
             } else {
                 pendingGapSs = dotAdvanceSs;

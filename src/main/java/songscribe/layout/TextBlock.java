@@ -35,12 +35,12 @@ import songscribe.font.TextMeasurement;
  * The measured lines of a block of text, typeset top to bottom: an annotation, or the song's
  * attribution block.
  *
- * @param lines    the typeset lines, top to bottom, positioned relative to the block's top-left
- *                 corner
+ * @param items    one item for each line, top to bottom, positioned relative to the block's
+ *                 top-left corner
  * @param widthSs  the block's width, in staff spaces
  * @param heightSs the block's height, in staff spaces
  */
-public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
+public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
     implements DecorationContent {
 
     private static final String ANNOTATION_BOX_REFERENCE = "ABCDEFGHIJKLMNOPQRSTUVWXYZgjpqy()";
@@ -54,7 +54,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
     private static final String ATTRIBUTION_BOX_REFERENCE = "Ty";
 
     public TextBlock {
-        lines = List.copyOf(lines);
+        items = List.copyOf(items);
     }
 
     /**
@@ -105,7 +105,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
             measured.addAll(stackLines(details, fonts.details(), stack));
         }
 
-        var widthSs = measured.stream().mapToDouble(MeasuredLine::inkWidthSs).max().orElseThrow();
+        var widthSs = measured.stream().mapToDouble(StackedLine::inkWidthSs).max().orElseThrow();
         var items = new ArrayList<TextItem>(measured.size());
 
         for (var line : measured) {
@@ -121,6 +121,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
+    @Override
     public MarkRegions regions() {
         return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
     }
@@ -129,20 +130,20 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
      * @return the last line's baseline offset from the block's top, in staff spaces
      */
     public double lastBaselineOffsetSs() {
-        return lines.getLast().baselineOffsetSs();
+        return items.getLast().baselineOffsetSs();
     }
 
-    private record MeasuredLine(
+    private record StackedLine(
         String text,
         Font scaledFont,
         double inkWidthSs,
         double inkXSs,
         double baselineOffsetSs) {}
 
-    private static List<MeasuredLine> stackLines(List<String> lines, Font font, LineStack stack) {
+    private static List<StackedLine> stackLines(List<String> lines, Font font, LineStack stack) {
         var lineBox = ReferenceInk.from(ATTRIBUTION_BOX_REFERENCE, font);
         var scaledFont = DocumentScale.fontSizedInSs(font);
-        var measured = new ArrayList<MeasuredLine>(lines.size());
+        var measured = new ArrayList<StackedLine>(lines.size());
 
         for (var line : lines) {
             if (!measured.isEmpty()) {
@@ -153,7 +154,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
             // (the "W" in "Words") does not overhang the box.
             var ink = TextMeasurement.requireVisualBounds(line, font);
 
-            measured.add(new MeasuredLine(
+            measured.add(new StackedLine(
                 line,
                 scaledFont,
                 DocumentScale.pxToSs(ink.getWidth()),

@@ -22,28 +22,25 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.util.List;
 
 import songscribe.layout.DecorationContent;
-import songscribe.layout.MetronomeContent;
-import songscribe.layout.TextBlock;
+import songscribe.layout.GlyphItem;
 import songscribe.layout.TextItem;
-import songscribe.layout.TypesetItem;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
 import static songscribe.util.GraphicsState.Property.FONT;
 
-/**
- * The one place a {@link DecorationContent} is told apart from its siblings, so no renderer
- * casts. The switch has no {@code default} arm, so a new kind of content fails to compile here
- * rather than silently drawing nothing.
- */
+/** Draws the typeset content of every decoration that has one. */
 final class DecorationContentRenderer {
 
     private DecorationContentRenderer() {
     }
 
+    /**
+     * @param xSs the content's left edge
+     * @param ySs the content's top edge
+     */
     static void draw(
         Graphics2D g2,
         DecorationContent content,
@@ -51,51 +48,24 @@ final class DecorationContentRenderer {
         double ySs,
         Color color) {
 
-        switch (content) {
-            case MetronomeContent metronome ->
-                MetronomeRenderer.drawContent(g2, metronome, xSs, ySs, color);
-            case TextBlock block -> drawLines(g2, block.lines(), xSs, ySs, color);
-        }
-    }
-
-    /**
-     * Draws every line in {@code color}, then restores the color and font of {@code g2}.
-     *
-     * @param xSs the content's left edge
-     * @param ySs the content's top edge
-     */
-    static void drawLines(
-        Graphics2D g2,
-        List<TextItem> lines,
-        double xSs,
-        double ySs,
-        Color color) {
-
         try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
             g2.setColor(color);
 
-            for (var line : lines) {
-                drawText(g2, line, xSs, ySs);
+            for (var item : content.items()) {
+                var text = switch (item) {
+                    case GlyphItem glyphItem -> {
+                        g2.setFont(RenderingUtils.musicFontAt(glyphItem.scale()));
+                        yield glyphItem.glyph().asString();
+                    }
+                    case TextItem textItem -> {
+                        g2.setFont(textItem.scaledFont());
+                        yield textItem.text();
+                    }
+                };
+
+                g2.drawString(
+                    text, (float) (xSs + item.xSs()), (float) (ySs + item.baselineOffsetSs()));
             }
         }
-    }
-
-    /**
-     * Sets the item's font on {@code g2} and leaves it set.
-     *
-     * @param xSs the content's left edge
-     * @param ySs the content's top edge
-     */
-    static void drawText(Graphics2D g2, TextItem item, double xSs, double ySs) {
-        g2.setFont(item.scaledFont());
-        drawAt(g2, item.text(), item, xSs, ySs);
-    }
-
-    /**
-     * @param xSs the content's left edge
-     * @param ySs the content's top edge
-     */
-    static void drawAt(Graphics2D g2, String text, TypesetItem item, double xSs, double ySs) {
-        g2.drawString(text, (float) (xSs + item.xSs()), (float) (ySs + item.baselineOffsetSs()));
     }
 }
