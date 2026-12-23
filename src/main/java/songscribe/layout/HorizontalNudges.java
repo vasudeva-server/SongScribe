@@ -50,36 +50,32 @@ import songscribe.dom.StaffElement;
  */
 final class HorizontalNudges {
 
-    private final List<ElementColumn> columns;
-
-    private final ColumnsByElement columnsByElement;
+    private final LineColumns lineColumns;
 
     private final Map<ElementColumn, Double> limitedNudgesSs;
 
     private HorizontalNudges(
-        List<ElementColumn> columns, ColumnsByElement columnsByElement, Map<ElementColumn, Double> limitedNudgesSs) {
-        this.columns = columns;
-        this.columnsByElement = columnsByElement;
+        LineColumns lineColumns, Map<ElementColumn, Double> limitedNudgesSs) {
+        this.lineColumns = lineColumns;
         this.limitedNudgesSs = limitedNudgesSs;
     }
 
     /**
-     * @param columns          every column of {@code line}, in line order, each at the X that
-     *                         spacing solved, with no nudge applied
-     * @param columnsByElement the columns of {@code columns}
+     * @param lineColumns the columns of {@code line}, each at the X that spacing solved, with no
+     *                    nudge applied
      */
-    static HorizontalNudges of(List<ElementColumn> columns, Line line, ColumnsByElement columnsByElement) {
+    static HorizontalNudges of(LineColumns lineColumns, Line line) {
         var limitedNudgesSs = new IdentityHashMap<ElementColumn, Double>();
 
-        for (var column : columns) {
+        for (var column : lineColumns.columns()) {
             limitedNudgesSs.put(column, storedNudgeSs(column));
         }
 
-        var nudges = new HorizontalNudges(columns, columnsByElement, limitedNudgesSs);
+        var nudges = new HorizontalNudges(lineColumns, limitedNudgesSs);
 
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
             nudges.keepMembersApart(
-                beam.members().stream().map(member -> columnsByElement.require(member.note())).toList());
+                beam.members().stream().map(member -> lineColumns.require(member.note())).toList());
         }
 
         return nudges;
@@ -91,7 +87,7 @@ final class HorizontalNudges {
      *     negative for a column left of it
      */
     double limitedNudgeSs(StaffElement element) {
-        return limitedNudgeSs(columnsByElement.require(element));
+        return limitedNudgeSs(lineColumns.require(element));
     }
 
     /**
@@ -100,7 +96,7 @@ final class HorizontalNudges {
      * @effects each column stands its limited nudge right of where it stood
      */
     void apply() {
-        for (var column : columns) {
+        for (var column : lineColumns.columns()) {
             column.setXSs(column.getXSs() + limitedNudgeSs(column));
         }
     }

@@ -254,7 +254,7 @@ public final class LayoutHitTester {
         var elementCount = line.effectiveElementCount();
 
         if (elementCount == 0) {
-            return firstElementXSs(previewElement, line);
+            return firstElementXSs(offLineColumn(previewElement), line);
         }
 
         if (insertionIndex == 0) {
@@ -265,7 +265,7 @@ public final class LayoutHitTester {
         if (insertionIndex >= elementCount) {
             var lastElement = line.getElement(elementCount - 1);
             var lastColumn = layoutResult.requireElementColumn(lastElement);
-            var insertionColumn = ElementColumnBuilder.buildOffLineColumn(previewElement);
+            var insertionColumn = offLineColumn(previewElement);
 
             var song = line.getSong();
 
@@ -323,9 +323,12 @@ public final class LayoutHitTester {
      * line's first, so the preview keeps the first-note gap to its accidental as the committed note
      * does.
      */
-    private static double firstElementXSs(StaffElement previewElement, Line line) {
-        return HorizontalSpacingCalculator.calculateAnchorXSs(
-            List.of(ElementColumnBuilder.buildOffLineColumn(previewElement)), line);
+    private static double firstElementXSs(ElementColumn previewColumn, Line line) {
+        return HorizontalSpacingCalculator.calculateAnchorXSs(List.of(previewColumn), line);
+    }
+
+    private ElementColumn offLineColumn(StaffElement element) {
+        return new ElementColumnBuilder(layoutResult.lyricMeasurement()).buildOffLineColumn(element);
     }
 
     /**

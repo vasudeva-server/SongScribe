@@ -40,7 +40,7 @@ import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
 import songscribe.layout.Beaming;
 import songscribe.layout.Chord;
-import songscribe.layout.ColumnsByElement;
+import songscribe.layout.LineColumns;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.EndingBracketGeometry;
@@ -94,31 +94,31 @@ public class StructuralStacker {
 
     /** Split from {@link #stackRemaining} because the outside-priority scripts stack between the two. */
     public void stackTuplets() {
-        stackTuplets(context.getLine(), context.getColumnsByElement(), context.getBuilder());
+        stackTuplets(context.getLine(), context.getLineColumns(), context.getBuilder());
     }
 
     /** Hairpins and text dynamics are placed together, group by group, since a group shares one reference line. */
     public void stackRemaining() {
         var line = context.getLine();
-        var columnsByElement = context.getColumnsByElement();
+        var lineColumns = context.getLineColumns();
         var builder = context.getBuilder();
 
         // Tier 3b/3c: hairpins and text dynamics, in left-to-right group order
         for (var group : DynamicGrouper.group(line)) {
-            stackDynamicsGroup(group, line, columnsByElement);
+            stackDynamicsGroup(group, line, lineColumns);
         }
 
         // Tier 3d: Volta brackets (endings)
-        stackEndings(line, columnsByElement, builder);
+        stackEndings(line, lineColumns, builder);
     }
 
     private void stackTuplets(
         Line line,
-        ColumnsByElement columnsByElement,
+        LineColumns lineColumns,
         LayoutResult.Builder builder) {
 
         for (var tuplet : line.spanRegistry().findSpans(Tuplet.class)) {
-            var spanColumns = ElementColumn.resolveSpan(tuplet, columnsByElement);
+            var spanColumns = lineColumns.spanColumns(tuplet);
             var anchorColumn = spanColumns.anchorColumn();
             var endColumn = spanColumns.endColumn();
 
@@ -128,7 +128,7 @@ public class StructuralStacker {
             var anchorXSs = anchorColumn.getXSs();
             var widthSs = TupletGeometry.getSpanWidthSs(anchorXSs, endColumn.getXSs());
 
-            var nonRestColumns = collectNonRestSpannedColumns(line, tuplet, columnsByElement);
+            var nonRestColumns = collectNonRestSpannedColumns(line, tuplet, lineColumns);
             var dySs = computeTupletSlopeDySs(nonRestColumns, widthSs, this::rawObstacleTopSs);
 
             // The visual bracket arms extend past the outer note columns; the clearance folds each
@@ -286,13 +286,13 @@ public class StructuralStacker {
     static List<ElementColumn> collectNonRestSpannedColumns(
         Line line,
         Span<?> element,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
         var columns = new ArrayList<ElementColumn>();
         var range = element.range();
 
         for (var i = range.begin(); i <= range.end(); i++) {
-            var column = columnsByElement.require(line.getElement(i));
+            var column = lineColumns.require(line.getElement(i));
 
             if (column.isRest()) {
                 continue;
@@ -395,12 +395,12 @@ public class StructuralStacker {
     private void stackDynamicsGroup(
         DynamicGrouper.Group group,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
         var members = group.members();
 
         if (members.size() == 1) {
-            stackSoloMember(members.getFirst(), line, columnsByElement);
+            stackSoloMember(members.getFirst(), line, lineColumns);
             return;
         }
 
@@ -410,7 +410,7 @@ public class StructuralStacker {
         var groupReferenceYSs = Double.POSITIVE_INFINITY;
 
         for (var member : members) {
-            var placement = resolvePlacement(member, line, columnsByElement);
+            var placement = resolvePlacement(member, line, lineColumns);
             placements.add(placement);
             // All dynamics sit above the staff, so the most outward demand is the smallest Y.
             groupReferenceYSs = Math.min(groupReferenceYSs, placement.referenceYSs());
@@ -430,13 +430,13 @@ public class StructuralStacker {
     private void stackSoloMember(
         DynamicGrouper.Member member,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
         switch (member) {
             case DynamicGrouper.Member.OfHairpin hairpinMember ->
-                stackHairpin(hairpinMember.hairpin(), line, columnsByElement);
+                stackHairpin(hairpinMember.hairpin(), line, lineColumns);
             case DynamicGrouper.Member.OfDynamic dynamicMember ->
-                stackTextDynamic(dynamicMember.dynamic(), dynamicColumn(dynamicMember, line, columnsByElement));
+                stackTextDynamic(dynamicMember.dynamic(), dynamicColumn(dynamicMember, line, lineColumns));
         }
     }
 
@@ -444,31 +444,31 @@ public class StructuralStacker {
     private DynamicPlacement<?> resolvePlacement(
         DynamicGrouper.Member member,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
         return switch (member) {
             case DynamicGrouper.Member.OfHairpin hairpinMember ->
-                resolveHairpinPlacement(hairpinMember.hairpin(), line, columnsByElement);
+                resolveHairpinPlacement(hairpinMember.hairpin(), line, lineColumns);
             case DynamicGrouper.Member.OfDynamic dynamicMember ->
-                resolveDynamicPlacement(dynamicMember.dynamic(), dynamicColumn(dynamicMember, line, columnsByElement));
+                resolveDynamicPlacement(dynamicMember.dynamic(), dynamicColumn(dynamicMember, line, lineColumns));
         };
     }
 
     private static ElementColumn dynamicColumn(
         DynamicGrouper.Member.OfDynamic member,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
-        return columnsByElement.require(line.getElement(member.elementIndex()));
+        return lineColumns.require(line.getElement(member.elementIndex()));
     }
 
     /** The wedge is centered on the group's line, so its inner edge sits half its height below it. */
     private DynamicPlacement<Hairpin> resolveHairpinPlacement(
         Hairpin hairpin,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
-        var endpoints = HairpinEndpoints.compute(hairpin, line, columnsByElement);
+        var endpoints = HairpinEndpoints.compute(hairpin, line, lineColumns);
         var footprint = endpoints.footprint();
         var innerEdgeOffsetSs = hairpin.intrinsicHeightSs() / 2;
         var innerEdgeYSs =
@@ -479,7 +479,7 @@ public class StructuralStacker {
     }
 
     private static StaffAnchor hairpinAnchor(HairpinEndpoints.Endpoints endpoints) {
-        var staffPosition = endpoints.spanColumns().anchor().seatSp().value();
+        var staffPosition = endpoints.spanColumns().anchorColumn().getElement().seatSp().value();
 
         return new StaffAnchor(Direction.UP, staffPosition, HAIRPIN_MARGIN_SS);
     }
@@ -516,9 +516,9 @@ public class StructuralStacker {
     private void stackHairpin(
         Hairpin hairpin,
         Line line,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
-        var endpoints = HairpinEndpoints.compute(hairpin, line, columnsByElement);
+        var endpoints = HairpinEndpoints.compute(hairpin, line, lineColumns);
 
         structuralLayer.stackAtAnchor(
             hairpin, endpoints.footprint(), hairpinAnchor(endpoints));
@@ -531,14 +531,14 @@ public class StructuralStacker {
 
     private void stackEndings(
         Line line,
-        ColumnsByElement columnsByElement,
+        LineColumns lineColumns,
         LayoutResult.Builder builder) {
 
         for (var ending : line.spanRegistry().findSpans(Ending.class)) {
             var brackets = EndingBracketGeometry.computeBracketRanges(
                 ending,
                 line,
-                element -> columnsByElement.require(element));
+                element -> lineColumns.require(element));
 
             var regions = EndingBracketGeometry.computeCollisionRegions(brackets);
             var staffPosition = ending.getAnchorElement().seatSp().value();

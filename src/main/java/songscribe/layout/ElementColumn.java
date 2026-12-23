@@ -24,18 +24,15 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
-import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 
 /**
  * The fundamental horizontal spacing unit in the engraving system.
  * <p>
- * Construction is two-phase: {@link ElementColumnBuilder} creates the column and sets the syllable
- * gap and {@link #noteheadWidthSs}, then {@link HorizontalSpacingCalculator} sets {@link #xSs}
- * once positions are computed. Every other field is immutable.
+ * {@link HorizontalSpacingCalculator} sets {@link #xSs} once positions are computed. Every other
+ * field is immutable.
  */
 public final class ElementColumn {
 
@@ -45,14 +42,8 @@ public final class ElementColumn {
     // The beam this column belongs to, or null when not beamed. Kept so the spacing calculator
     // can keep adjacent beam groups separate rather than merging them.
     private final @Nullable Beam beam;
-    private double minGapToNextSyllableSs;
+    private final double minGapToNextSyllableSs;
     private double xSs = 0;
-    // Notehead-only width (grace-reduced or standard head) in staff spaces, excluding stem, flag,
-    // and augmentation dots. Used for lyric centering so neither a flag nor a dot shifts the syllable
-    // off the notehead. Defaults to the augmentation-excluded right extent — correct for non-notes,
-    // and for synthetic test columns that carry no flag — but ElementColumnBuilder overrides it with
-    // the true notehead width for note columns (whose right extent may be flag-inflated).
-    private double noteheadWidthSs;
 
     /**
      * Use {@link ElementColumnBuilder} rather than calling this constructor directly.
@@ -63,12 +54,13 @@ public final class ElementColumn {
         StaffElement element,
         Extents extents,
         LyricSlot lyricSlot,
-        @Nullable Beam beam) {
+        @Nullable Beam beam,
+        double minGapToNextSyllableSs) {
         this.element = element;
         this.extents = extents;
-        noteheadWidthSs = extents.rightExcludingAugmentationSs();
         this.lyricSlot = lyricSlot;
         this.beam = beam;
+        this.minGapToNextSyllableSs = minGapToNextSyllableSs;
     }
 
     /**
@@ -162,7 +154,7 @@ public final class ElementColumn {
      * comfortable rest first, or a stem flip would silently change the lyric lift the line gets.
      */
     public double getFlagExtentSs() {
-        return getRightExtentExcludingAugmentationSs() - noteheadWidthSs;
+        return getRightExtentExcludingAugmentationSs() - getNoteheadWidthSs();
     }
 
     /**
@@ -195,14 +187,10 @@ public final class ElementColumn {
         var flagBottomYSs = positionSs + flagBoundsSs.bottomSs();
 
         if (flagBottomYSs <= neighbourTopYSs || flagTopYSs >= neighbourBottomYSs) {
-            return noteheadWidthSs;
+            return getNoteheadWidthSs();
         }
 
         return rightExtentSs;
-    }
-
-    public double getWidthSs() {
-        return Math.abs(getLeftExtentSs()) + getRightExtentSs();
     }
 
     /**
@@ -221,11 +209,7 @@ public final class ElementColumn {
 
     /** Lyric centering uses this, so neither a flag nor a dot shifts the syllable off the notehead. */
     public double getNoteheadWidthSs() {
-        return noteheadWidthSs;
-    }
-
-    public void setNoteheadWidthSs(double noteheadWidthSs) {
-        this.noteheadWidthSs = noteheadWidthSs;
+        return element.getGlyphWidthSs();
     }
 
     /**
@@ -233,7 +217,7 @@ public final class ElementColumn {
      * {@link NoteGeometry#getNoteheadCenterXSs} for every type.
      */
     public double getNoteheadCenterXSs() {
-        return xSs + noteheadWidthSs / 2.0;
+        return xSs + getNoteheadWidthSs() / 2.0;
     }
 
     /**
@@ -241,7 +225,7 @@ public final class ElementColumn {
      * ends. Only valid after X position has been set by the spacing calculator.
      */
     public double getNoteheadRightEdgeXSs() {
-        return xSs + noteheadWidthSs;
+        return xSs + getNoteheadWidthSs();
     }
 
     /**
@@ -344,10 +328,6 @@ public final class ElementColumn {
         return minGapToNextSyllableSs;
     }
 
-    void setMinGapToNextSyllableSs(double minGapToNextSyllableSs) {
-        this.minGapToNextSyllableSs = minGapToNextSyllableSs;
-    }
-
     public Beaming beaming() {
         return Beaming.of(beam);
     }
@@ -394,58 +374,5 @@ public final class ElementColumn {
         sb.append('}');
 
         return sb.toString();
-    }
-
-    /**
-     * @param span             a span of the line being laid out
-     * @param columnsByElement the columns of that line
-     */
-    public static SpanColumns resolveSpan(
-        Span<?> span, ColumnsByElement columnsByElement) {
-        return resolveEndpoints(span.getAnchorElement(), span.getEndElement(), columnsByElement);
-    }
-
-    private static SpanColumns resolveEndpoints(
-        StaffElement anchor, StaffElement end, ColumnsByElement columnsByElement) {
-        return new SpanColumns(
-            anchor, end, columnsByElement.require(anchor), columnsByElement.require(end));
-    }
-
-    public record SpanColumns(
-        StaffElement anchor, StaffElement end, ElementColumn anchorColumn, ElementColumn endColumn) {}
-
-    /**
-     * A tie is laid out once in each line that holds one of its notes, and each line draws the
-     * part next to the note it holds.
-     *
-     * @param placement        a tie placement of the line being laid out
-     * @param columnsByElement the columns of that line
-     * @return the whole tie when {@code placement} has no open edge, the half next to the one
-     *     note the line holds otherwise
-     */
-    public static TieColumns resolveTie(
-        Line.TiePlacement placement, ColumnsByElement columnsByElement) {
-        var tie = placement.tie();
-        var openEdge = placement.openEdge();
-
-        if (openEdge == null) {
-            return new TieColumns.Whole(resolveEndpoints(tie.anchor(), tie.end(), columnsByElement));
-        }
-
-        var attached = switch (openEdge) {
-            case START -> tie.end();
-            case END -> tie.anchor();
-        };
-
-        return new TieColumns.Half(attached, columnsByElement.require(attached), openEdge);
-    }
-
-    public sealed interface TieColumns {
-
-        record Whole(SpanColumns columns) implements TieColumns {}
-
-        /** There is deliberately no column for the far note: it belongs to another line's layout. */
-        record Half(StaffElement attached, ElementColumn attachedColumn, Line.Edge openEdge)
-            implements TieColumns {}
     }
 }

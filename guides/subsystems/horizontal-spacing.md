@@ -10,7 +10,7 @@ Read `HorizontalSpacingCalculator` first.
 - `ElementColumn`
 - `ElementColumnBuilder`
 - `ColumnGap`
-- `ColumnsByElement`
+- `LineColumns`
 - `MeasuredLine`
 - `Spring`
 - `SpringSpacer`

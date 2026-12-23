@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
+| 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | 🔄 | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
 | 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange` | ⏳ | After 18h: the tie curve needs the header's right edge. |
@@ -637,11 +637,6 @@ the reason for it is still in hand.
   was refused because each construction site would wrap a bare `double` in place (for example
   `SystemStacker.java:180`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
-- **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
-  (`ElementColumnBuilder.java:153-217`) read the note-local extent that the `layout` note geometry owns: the
-  left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
-  `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
-  room for a fall (`SlideLayout.Fall.reservedWidthSs`). Settled at the map of pass 18c.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
   move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:438`, `:470`,
   `:520`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
@@ -651,17 +646,6 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
-- **→ Pass 18f.** `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
-  inside a column. Step 2 decides whether a column owns them.
-- **→ Pass 18f.** A beamed member's column holds a standard-length stem edge on purpose.
-  `ElementColumnBuilder.calculateStemTopSs` and `calculateStemBottomSs` choose by the column's
-  `Beaming` between `StemGeometry.unbeamedStemTipYSs`, the drawn tip of an unbeamed note, and, for a
-  beamed member, `StemGeometry.standardStemTipYSs`, because three readers of the column's stem extent
-  run before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:101-102`),
-  `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:173`) and `StructuralStacker.rawObstacleTopSs`
-  (`layout/stacking/StructuralStacker.java:243`). The drawn ends of a beamed stem are its
-  `LayoutResult.StemLayout`, not the column. Do not replace that edge with the notehead edge while
-  those readers read it.
 - **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:187`) is `@Nullable`, and its
   readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:76-86,143-149,181-185`,
   `StaffElementRenderer.java:199-204`, `HitRegionBuilder.java:226-230`. No production path reaches the
@@ -802,13 +786,7 @@ the reason for it is still in hand.
   `ProvisionalStamps` lives only inside one try-with-resources statement. Do not merge them.
 - **→ Pass 18o.** `layout/LayoutHitTesterTest` was added by pass 18c2 and is untriaged: its subject is the
   place of the insertion preview.
-- **→ Pass 18f.** `layout/ElementColumnBuilderTest` was added by pass 18c2 and is untriaged.
-- **→ Pass 18f.** `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
-  that pairs the two, and do not pass `@Nullable Beam` in its place. Callers that hold a note in no line
-  state the answer themselves (`layout/LayoutHitTester.java:233`, `GraceGlissandoPreviewOverlay`, and
-  `ElementColumnBuilder.buildOffLineColumn`, which has no beam), so a pair would have to accept any
-  `Beaming` for any note, and a wrong pairing would still compile.
-- **→ Pass 18f, 18q, 19.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
+- **→ Pass 18q, 19.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. Their guarded callers
   are `ElementColumnBuilder`, `LayoutEngine.calculateUnbeamedStems` and `StaffElementRenderer.renderStem`.
   Do not add a `StemmedNoteElement` subtype to carry the fact: which types have a stem would then be stated
@@ -854,15 +832,6 @@ the reason for it is still in hand.
   to the registry, so no caller holds a region. A "?" is the kind `MissingLyric`, not `Selectable`.
   `Slide.requireSlide` and `Attachment.requireAttachment` hold the one throw for a target whose occupant is
   gone; a consumer writes none.
-- **→ Pass 18f.** `ElementColumn.LyricSlot` is the one value for what stands under a column in the lyric
-  row: a measured syllable, a carrier, a missing lyric with the width of its "?", or nothing. Keep it one sealed type.
-  Do not add a nullable field for one of them beside it. `ElementColumnBuilder` decides the slot, from
-  `StaffElementRun.isSyllableMissingAt` and the width in `LyricFontMetrics`; the spacing and
-  `LyricLayoutBuilder` read the slot and never ask again whether a lyric is missing.
-- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets two of its values: the
-  notehead width (`buildInkColumn`), and its gap to the next syllable (`buildColumn`). Make a column
-  take both at construction, and remove the two setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
-  then goes too.
 - **→ Pass 25.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
   `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:
   their subject is the press on a mark of the score.

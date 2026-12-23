@@ -20,48 +20,50 @@
 
 package songscribe.layout;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 
 /**
- * The columns of one line's layout, looked up by the element each column lays out.
+ * The columns of one line's layout, in line order and by the element each column lays out.
  *
  * <p>Layout builds one column for every element of the line, so a lookup of an element of the line
  * uses {@link #require}: a missing column there is a defect in the layout, not a state of the
  * song. {@link #find} is for a caller that can ask about an element the line does not hold.
  */
-public final class ColumnsByElement {
+public final class LineColumns {
 
-    private final Map<StaffElement, ElementColumn> columns;
+    private final List<ElementColumn> columns;
+    private final Map<StaffElement, ElementColumn> columnsByElement;
 
-    private ColumnsByElement(Map<StaffElement, ElementColumn> columns) {
+    private LineColumns(List<ElementColumn> columns, Map<StaffElement, ElementColumn> columnsByElement) {
         this.columns = columns;
+        this.columnsByElement = columnsByElement;
     }
 
     /**
-     * @param columns the columns of one line, one for each element
+     * @param columns the columns of one line, one for each element, in line order
      */
-    public static ColumnsByElement from(List<ElementColumn> columns) {
+    static LineColumns from(List<ElementColumn> columns) {
         var byElement = new HashMap<StaffElement, ElementColumn>(columns.size() * 2);
 
         for (var column : columns) {
             byElement.put(column.getElement(), column);
         }
 
-        return new ColumnsByElement(Map.copyOf(byElement));
+        return new LineColumns(List.copyOf(columns), Map.copyOf(byElement));
     }
 
     /**
      * @param element an element of the line these columns lay out
      */
     public ElementColumn require(StaffElement element) {
-        var column = columns.get(element);
+        var column = columnsByElement.get(element);
 
         if (column == null) {
             throw new IllegalStateException("no column for " + element + " in the line being laid out");
@@ -75,15 +77,24 @@ public final class ColumnsByElement {
      *     line or one not yet inserted
      */
     public @Nullable ElementColumn find(StaffElement element) {
-        return columns.get(element);
+        return columnsByElement.get(element);
     }
 
-    /** @return the columns, in no order */
-    public Collection<ElementColumn> columns() {
-        return columns.values();
+    /** @return the columns, in line order */
+    public List<ElementColumn> columns() {
+        return columns;
     }
 
     public int size() {
         return columns.size();
     }
+
+    /**
+     * @param span a span of the line these columns lay out
+     */
+    public SpanColumns spanColumns(Span<?> span) {
+        return new SpanColumns(require(span.getAnchorElement()), require(span.getEndElement()));
+    }
+
+    public record SpanColumns(ElementColumn anchorColumn, ElementColumn endColumn) {}
 }

@@ -93,7 +93,7 @@ public final class LineLayouts {
 
     /** Whether {@code line} fits, as the committed layout solves it. */
     static boolean committedLineFits(Line line) {
-        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line).columns();
 
         return !HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible();
     }

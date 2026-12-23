@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
 import songscribe.dom.StaffElement;
@@ -57,8 +58,12 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static final double COLUMN_PITCH_SS = 2.0;
 
+    private static final double NOTEHEAD_WIDTH_SS = ElementType.CROTCHET.getElementWidthSs();
+
+    private static final double GRACE_NOTEHEAD_WIDTH_SS = ElementType.GRACE_QUAVER.getElementWidthSs();
+
     /** From the left edge of a paired grace note's notehead to the right edge of its host's. */
-    private static final double PAIR_WIDTH_SS = COLUMN_PITCH_SS + COLUMN_WIDTH_SS;
+    private static final double PAIR_WIDTH_SS = COLUMN_PITCH_SS + NOTEHEAD_WIDTH_SS;
 
     /** The gap a melisma keeps from the syllable that follows it. */
     private static final double SPACE_WIDTH_SS = 0.25;
@@ -79,16 +84,16 @@ class LyricLayoutBuilderTest extends UnitTest {
     /** Far past the right edge of every fixture line's last column. */
     private static final double FAR_EXIT_LIMIT_XSS = 20.0;
 
-    /** Narrower than the one staff space of notehead every fixture column has. */
+    /** Narrower than a grace notehead. */
     private static final double NARROW_PLACEHOLDER_WIDTH_SS = 0.5;
 
-    /** Wider than a notehead, narrower than the three staff spaces a grace and its host span. */
+    /** Wider than a notehead, narrower than the width that a grace and its host span. */
     private static final double MID_PLACEHOLDER_WIDTH_SS = 2.0;
 
-    /** Wider than the three staff spaces a grace and its host span. */
+    /** Wider than the width that a grace and its host span. */
     private static final double WIDE_PLACEHOLDER_WIDTH_SS = 5.0;
 
-    /** Wider than the three staff spaces a grace note and the note after it span. */
+    /** Wider than the width that a grace note and the note after it span. */
     private static final double WIDE_SYLLABLE_WIDTH_SS = 5.0;
 
     /** Wider than a notehead, and short enough that a pair also holds the melisma's minimum length. */
@@ -403,8 +408,8 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     static Stream<PairedSyllableCase> pairedSyllableCases() {
-        var syllableCenteredOnNoteheadXSs = (COLUMN_WIDTH_SS - SYLLABLE_WIDTH_SS) / 2.0;
-        var firstGraphemeCenteredOnNoteheadXSs = (COLUMN_WIDTH_SS - FIRST_GRAPHEME_WIDTH_SS) / 2.0;
+        var syllableCenteredOnNoteheadXSs = (GRACE_NOTEHEAD_WIDTH_SS - SYLLABLE_WIDTH_SS) / 2.0;
+        var firstGraphemeCenteredOnNoteheadXSs = (GRACE_NOTEHEAD_WIDTH_SS - FIRST_GRAPHEME_WIDTH_SS) / 2.0;
         var syllableAndMelismaWidthSs = SYLLABLE_THAT_FITS_ALONE_WIDTH_SS + LyricWidths.MIN_MELISMA_LENGTH_SS;
 
         return Stream.of(
@@ -632,13 +637,13 @@ class LyricLayoutBuilderTest extends UnitTest {
         return Stream.of(
             new PlacementCase("a note's placeholder is centered on its notehead",
                 List.of(missingLyricColumn(0, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS)),
-                (COLUMN_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
+                (NOTEHEAD_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder narrower than its notehead is centered on it",
                 pairedGraceAndHost(NARROW_PLACEHOLDER_WIDTH_SS),
-                (COLUMN_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
+                (GRACE_NOTEHEAD_WIDTH_SS - NARROW_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder wider than its notehead starts centered on it",
                 pairedGraceAndHost(MID_PLACEHOLDER_WIDTH_SS),
-                (COLUMN_WIDTH_SS - MID_PLACEHOLDER_WIDTH_SS) / 2.0),
+                (GRACE_NOTEHEAD_WIDTH_SS - MID_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder wider than the pair is centered on the pair",
                 pairedGraceAndHost(WIDE_PLACEHOLDER_WIDTH_SS),
                 (PAIR_WIDTH_SS - WIDE_PLACEHOLDER_WIDTH_SS) / 2.0)
@@ -725,7 +730,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
         var extents = new ElementColumn.Extents(0.0, COLUMN_WIDTH_SS, COLUMN_WIDTH_SS, 0.0, 0.0);
-        var column = new ElementColumn(element, extents, lyricSlot, null);
+        var column = new ElementColumn(element, extents, lyricSlot, null, 0);
 
         column.setXSs(index * COLUMN_PITCH_SS);
 

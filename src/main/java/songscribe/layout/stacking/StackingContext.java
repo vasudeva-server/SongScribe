@@ -24,17 +24,16 @@ import java.util.List;
 
 import songscribe.dom.Line;
 import songscribe.engraving.Staff;
-import songscribe.layout.ColumnsByElement;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.LineColumns;
 
 /**
  * Shared context passed to all stacking delegates.
  */
 public class StackingContext {
 
-    private final List<ElementColumn> columns;
-    private final ColumnsByElement columnsByElement;
+    private final LineColumns lineColumns;
     private final Line line;
     private final LayoutResult.Builder builder;
     // Starts at the staff bottom (STAFF_HALF_SS, middle-relative) so an empty line contributes no
@@ -42,21 +41,19 @@ public class StackingContext {
     private double botContentExtentSs = Staff.STAFF_HALF_SS;
 
     public StackingContext(
-            List<ElementColumn> columns,
             Line line,
             LayoutResult.Builder builder) {
-        this.columns = columns;
         this.line = line;
         this.builder = builder;
-        columnsByElement = builder.columnsByElement();
+        lineColumns = builder.lineColumns();
     }
 
     public List<ElementColumn> getColumns() {
-        return columns;
+        return lineColumns.columns();
     }
 
-    public ColumnsByElement getColumnsByElement() {
-        return columnsByElement;
+    public LineColumns getLineColumns() {
+        return lineColumns;
     }
 
     public Line getLine() {

@@ -78,7 +78,7 @@ class HairpinEndpointsTest extends UnitTest {
     private static final double WIDE_COLUMN_SS = HairpinMetrics.MINIMUM_LENGTH_SS;
 
     /** A column pitch and width that leave the wedge shorter than its minimum length. */
-    private static final double SHORT_PITCH_SS = HairpinMetrics.MINIMUM_LENGTH_SS / 2;
+    private static final double SHORT_PITCH_SS = HairpinMetrics.MINIMUM_LENGTH_SS / 4;
     private static final double SHORT_COLUMN_SS = SHORT_PITCH_SS / 2;
 
     /**
@@ -100,7 +100,7 @@ class HairpinEndpointsTest extends UnitTest {
     }
 
     /** The wedge, its line, and a stub column for every element of the line. */
-    private record Fixture(Hairpin wedge, Line line, ColumnsByElement columns) {
+    private record Fixture(Hairpin wedge, Line line, LineColumns columns) {
 
         Endpoints endpoints() {
             var endpoints = HairpinEndpoints.compute(wedge, line, columns);
@@ -140,13 +140,13 @@ class HairpinEndpointsTest extends UnitTest {
         for (var index = 0; index < FixtureLine.LENGTH; index++) {
             var element = line.getElement(index);
             var extents = new ElementColumn.Extents(COLUMN_LEFT_EXTENT_SS, columnSs, columnSs, 0.0, 0.0);
-            var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null);
+            var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null, 0);
 
             column.setXSs(index * pitchSs);
             columns.add(column);
         }
 
-        return new Fixture(wedge, line, ColumnsByElement.from(columns));
+        return new Fixture(wedge, line, LineColumns.from(columns));
     }
 
     private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, Line line, int index) {

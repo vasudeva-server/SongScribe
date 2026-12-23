@@ -44,14 +44,14 @@ public final class TrillGeometry {
         return trill.getAnchorElement() == trill.getEndElement();
     }
 
-    public static Footprint inkExtentSs(Trill trill, ElementColumn.SpanColumns columns) {
-        var leftXSs = glyphLeftXSs(columns.anchorColumn().getXSs(), columns.anchor());
+    public static Footprint inkExtentSs(Trill trill, LineColumns.SpanColumns columns) {
+        var leftXSs = glyphLeftXSs(columns.anchorColumn().getXSs(), columns.anchorColumn().getElement());
 
         if (isSingleNote(trill)) {
             return new Footprint(leftXSs, GLYPH_WIDTH_SS);
         }
 
         return Footprint.spanning(
-            leftXSs, columns.endColumn().getXSs() + columns.end().getType().getElementWidthSs());
+            leftXSs, columns.endColumn().getXSs() + columns.endColumn().getElement().getType().getElementWidthSs());
     }
 }

@@ -42,11 +42,9 @@ import songscribe.layout.StaffExtents;
 public class VerticalStackingCalculator {
 
     /**
-     * @param columns list of element columns with X positions already set
      * @param line    must be in its song
      */
     public void calculate(
-        List<ElementColumn> columns,
         Line line,
         LayoutResult.Builder builder) {
 
@@ -57,7 +55,8 @@ public class VerticalStackingCalculator {
         var structuralExtents = new StaffExtents(lineWidthSs);
         var systemExtents = new StaffExtents(lineWidthSs);
 
-        var context = new StackingContext(columns, line, builder);
+        var context = new StackingContext(line, builder);
+        var columns = context.getColumns();
 
         // Tier 0: note and tie bounds
         var noteAttachedStacker = new NoteAttachedStacker(context, noteAttachedExtents);

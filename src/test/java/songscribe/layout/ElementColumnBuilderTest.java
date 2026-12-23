@@ -54,7 +54,7 @@ class ElementColumnBuilderTest extends UnitTest {
 
         var stemLayout = LineLayouts.layOut(line).getStemLayout(note);
         assertThat(stemLayout).as("the stem is laid out").isNotNull();
-        var column = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).getFirst();
+        var column = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).columns().getFirst();
 
         assertThat(stemSideEdgeYSs(column, note))
             .isCloseTo(stemLayout.tipYSs(note.direction()), within(TOLERANCE_SS));
@@ -65,7 +65,7 @@ class ElementColumnBuilderTest extends UnitTest {
         var notes =
             List.of(quaver(FAR_FROM_MIDDLE_POSITION, Stem.AUTO), quaver(OFF_MIDDLE_POSITION, Stem.AUTO));
         var line = beamedSong(notes).getLine(0);
-        var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line);
+        var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).columns();
 
         for (var i = 0; i < notes.size(); i++) {
             var note = notes.get(i);

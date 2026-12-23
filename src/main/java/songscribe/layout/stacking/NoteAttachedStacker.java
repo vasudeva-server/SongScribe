@@ -30,7 +30,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.layout.Chord;
-import songscribe.layout.ColumnsByElement;
+import songscribe.layout.LineColumns;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.ElementAtColumn;
 import songscribe.layout.ElementColumn;
@@ -524,11 +524,11 @@ public class NoteAttachedStacker {
 
     private void stackTrills(StackingLayer outerLayer) {
         var line = context.getLine();
-        var columnsByElement = context.getColumnsByElement();
+        var lineColumns = context.getLineColumns();
         var trills = line.spanRegistry().findSpans(Trill.class);
 
         for (var trill : trills) {
-            stackSingleTrill(trill, outerLayer, columnsByElement);
+            stackSingleTrill(trill, outerLayer, lineColumns);
         }
     }
 
@@ -541,9 +541,9 @@ public class NoteAttachedStacker {
     private void stackSingleTrill(
         Trill trill,
         StackingLayer outerLayer,
-        ColumnsByElement columnsByElement) {
+        LineColumns lineColumns) {
 
-        var spanColumns = ElementColumn.resolveSpan(trill, columnsByElement);
+        var spanColumns = lineColumns.spanColumns(trill);
         var line = context.getLine();
         var outerExtents = outerLayer.extents();
         var anchorIndex = trill.requireAnchorElementIndex();
@@ -559,7 +559,7 @@ public class NoteAttachedStacker {
 
         for (var index = anchorIndex; index <= endIndex; index++) {
             var note = line.getElement(index);
-            var column = columnsByElement.require(note);
+            var column = lineColumns.require(note);
 
             double footprintXSs;
             StaffExtents.Profile profile;

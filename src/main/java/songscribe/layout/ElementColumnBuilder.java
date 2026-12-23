@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -50,13 +49,8 @@ public class ElementColumnBuilder {
         script = lyricMeasurement.script();
     }
 
-    public List<ElementColumn> buildColumns(Line line) {
+    public LineColumns buildColumns(Line line) {
         var elementCount = line.elementCount();
-
-        if (elementCount == 0) {
-            return Collections.emptyList();
-        }
-
         var columns = new ArrayList<ElementColumn>(elementCount);
 
         for (var i = 0; i < elementCount; i++) {
@@ -66,7 +60,7 @@ public class ElementColumnBuilder {
                 line.getElement(i), lyricSlotAt(line, i), line.spanRegistry().findBeamJoining(i)));
         }
 
-        return columns;
+        return LineColumns.from(columns);
     }
 
     /**
@@ -104,30 +98,12 @@ public class ElementColumnBuilder {
     private ElementColumn buildColumn(
         StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
 
-        var column = buildInkColumn(element, lyricSlot, beam);
         var widths = lyricFontMetrics.widths();
 
         // A column with no syllable also keeps a gap, so a syllable after it stays clear.
         var gapToNextSyllableSs = lyricSlot instanceof ElementColumn.MeasuredSyllable measured
             ? widths.gapAfterSyllableSs(measured.syllable().end())
             : widths.wordGapSs();
-        column.setMinGapToNextSyllableSs(gapToNextSyllableSs);
-
-        return column;
-    }
-
-    /**
-     * For an element that is on no line, as a preview is.
-     *
-     * @return the column of the element with no beam and no lyric; its X is unset, and it reserves
-     *     no gap to a following syllable, so no column with a lyric can follow it
-     */
-    static ElementColumn buildOffLineColumn(StaffElement element) {
-        return buildInkColumn(element, new ElementColumn.NoLyric(), null);
-    }
-
-    private static ElementColumn buildInkColumn(
-        StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
 
         var beaming = Beaming.of(beam);
         var extents = new ElementColumn.Extents(
@@ -137,17 +113,16 @@ public class ElementColumnBuilder {
             calculateStemTopSs(element, beaming),
             calculateStemBottomSs(element, beaming));
 
-        var column = new ElementColumn(element, extents, lyricSlot, beam);
-        var elementType = element.getType();
+        return new ElementColumn(element, extents, lyricSlot, beam, gapToNextSyllableSs);
+    }
 
-        // Lyric centering must use the notehead alone, not the (possibly flag-inflated) right extent,
-        // so a flag never shifts the syllable off the notehead. Non-note columns keep the default
-        // (their augmentation-excluded right extent).
-        if (elementType.isNote()) {
-            column.setNoteheadWidthSs(elementType.getElementWidthSs());
-        }
-
-        return column;
+    /**
+     * For an element that is on no line, as a preview is.
+     *
+     * @return the column of the element with no beam and no lyric; its X is unset
+     */
+    ElementColumn buildOffLineColumn(StaffElement element) {
+        return buildColumn(element, new ElementColumn.NoLyric(), null);
     }
 
     private static double calculateLeftExtentSs(StaffElement element) {

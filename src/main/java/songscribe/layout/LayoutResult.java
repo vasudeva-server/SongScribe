@@ -55,7 +55,7 @@ public final class LayoutResult {
     /** The room a painted line needs below its midline for the pointer to reach every staff position. */
     private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
 
-    private final ColumnsByElement elementColumns;
+    private final LineColumns lineColumns;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> allStemLayouts;
     private final List<TieLayout> tieLayouts;
@@ -69,8 +69,7 @@ public final class LayoutResult {
     /** 0, the middle staff line, when the line holds no annotation. */
     private final double lowestSquiggleYSs;
 
-    private final Script script;
-    private final LyricRowGeometry lyricRowGeometry;
+    private final LyricMeasurement lyricMeasurement;
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
     private final List<LyricConnectorLayout> lyricConnectors;
@@ -80,7 +79,7 @@ public final class LayoutResult {
     private final LayoutHitTester hitTester;
 
     private LayoutResult(Builder builder) {
-        elementColumns = builder.elementColumns;
+        lineColumns = builder.lineColumns;
         beamLayouts = Map.copyOf(builder.beamLayouts);
 
         var mergedStems = new HashMap<>(builder.stemLayouts);
@@ -101,8 +100,7 @@ public final class LayoutResult {
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
-        script = builder.script;
-        lyricRowGeometry = builder.lyricRowGeometry;
+        lyricMeasurement = builder.lyricMeasurement;
         var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(builder.lyricBoxes.size() * 2);
 
         for (var entry : builder.lyricBoxes.entrySet()) {
@@ -121,7 +119,7 @@ public final class LayoutResult {
     }
 
     private LayoutResult(LayoutResult source, HitRegistry hitRegistry) {
-        elementColumns = source.elementColumns;
+        lineColumns = source.lineColumns;
         beamLayouts = source.beamLayouts;
         allStemLayouts = source.allStemLayouts;
         tieLayouts = source.tieLayouts;
@@ -132,8 +130,7 @@ public final class LayoutResult {
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
-        script = source.script;
-        lyricRowGeometry = source.lyricRowGeometry;
+        lyricMeasurement = source.lyricMeasurement;
         lyricBoxes = source.lyricBoxes;
         lyricPlaceholders = source.lyricPlaceholders;
         lyricConnectors = source.lyricConnectors;
@@ -156,21 +153,21 @@ public final class LayoutResult {
      * @return null if the element was not laid out
      */
     public @Nullable ElementColumn getElementColumn(StaffElement element) {
-        return elementColumns.find(element);
+        return lineColumns.find(element);
     }
 
     /**
      * @param element an element of the line this result lays out
      */
     public ElementColumn requireElementColumn(StaffElement element) {
-        return elementColumns.require(element);
+        return lineColumns.require(element);
     }
 
     /**
      * @param element an element of the line this result lays out
      */
     public double getElementXSs(StaffElement element) {
-        return elementColumns.require(element).getXSs();
+        return lineColumns.require(element).getXSs();
     }
 
     /**
@@ -230,7 +227,7 @@ public final class LayoutResult {
     /** Reaches the bottom of the lyric band, and past it the lowest mark under it. */
     public double belowMidlineSs() {
         return Staff.STAFF_HALF_SS
-            + lyricRowGeometry.bandBottomBelowStaffSs(contentBelowStaffSs)
+            + lyricRowGeometry().bandBottomBelowStaffSs(contentBelowStaffSs)
             + markDepthBelowLyricsSs;
     }
 
@@ -272,12 +269,20 @@ public final class LayoutResult {
      * per line, not per script: whichever script is active sits on this baseline.
      */
     public double lyricBaselineYSsInLine() {
-        return staffBottomYSsInLine() + lyricRowGeometry.baselineBelowStaffSs(contentBelowStaffSs);
+        return staffBottomYSsInLine() + lyricRowGeometry().baselineBelowStaffSs(contentBelowStaffSs);
     }
 
     /** The one script whose lyrics this line is laid out for. */
     public Script script() {
-        return script;
+        return lyricMeasurement.script();
+    }
+
+    LyricMeasurement lyricMeasurement() {
+        return lyricMeasurement;
+    }
+
+    private LyricRowGeometry lyricRowGeometry() {
+        return lyricMeasurement.metrics().rowGeometry();
     }
 
     /** At most one, for {@link #script()}. */
@@ -304,7 +309,7 @@ public final class LayoutResult {
         // is the distance from the top of the line's component to the staff midline, so
         // subtracting it puts the row in the midline-relative space every other region uses.
         var rowTopYSs = lyricAreaBaseYSs() - paintAboveMidlineSs();
-        return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry.lyricBoxHeightSs());
+        return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
     }
 
     /**
@@ -315,7 +320,7 @@ public final class LayoutResult {
      * @return the rightmost solved column edge, or 0 when the chain holds no columns
      */
     public double contentRightEdgeSs() {
-        return elementColumns.columns().stream()
+        return lineColumns.columns().stream()
             .mapToDouble(ElementColumn::getRightEdgeXSs)
             .max()
             .orElse(0);
@@ -338,7 +343,7 @@ public final class LayoutResult {
     // baseline LyricTextRenderer draws at. Anchoring this on contentAboveStaffSs would put the
     // clickable row above the visible text on any line short enough to hit the floor.
     private double lyricAreaBaseYSs() {
-        return staffBottomYSsInLine() + lyricRowGeometry.rowTopBelowStaffSs(contentBelowStaffSs);
+        return staffBottomYSsInLine() + lyricRowGeometry().rowTopBelowStaffSs(contentBelowStaffSs);
     }
 
     /** The Y is the line's single lyric baseline. */
@@ -394,15 +399,15 @@ public final class LayoutResult {
     }
 
     public static Builder builder(
-        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, ColumnsByElement elementColumns) {
-        return new Builder(staffHeader, lyricMeasurement, elementColumns);
+        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, LineColumns lineColumns) {
+        return new Builder(staffHeader, lyricMeasurement, lineColumns);
     }
 
     @Override
     public String toString() {
         return String.format(
             "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
-            elementColumns.size(),
+            lineColumns.size(),
             decorationLayouts.size(),
             contentAboveStaffSs,
             contentBelowStaffSs
@@ -638,7 +643,7 @@ public final class LayoutResult {
      */
     public static final class Builder {
 
-        private final ColumnsByElement elementColumns;
+        private final LineColumns lineColumns;
         private final Map<Beam, BeamLayout> beamLayouts;
         private final Map<StaffElement, StemLayout> stemLayouts;
         private final List<TieLayout> tieLayouts;
@@ -648,19 +653,17 @@ public final class LayoutResult {
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
-        private final Script script;
-        private final LyricRowGeometry lyricRowGeometry;
+        private final LyricMeasurement lyricMeasurement;
         private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
         private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
         private final List<LyricConnectorLayout> lyricConnectors;
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
         private boolean overflowsStaffWidth = false;
 
-        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, ColumnsByElement elementColumns) {
+        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, LineColumns lineColumns) {
             this.staffHeader = staffHeader;
-            script = lyricMeasurement.script();
-            lyricRowGeometry = lyricMeasurement.metrics().rowGeometry();
-            this.elementColumns = elementColumns;
+            this.lyricMeasurement = lyricMeasurement;
+            this.lineColumns = lineColumns;
             beamLayouts = new HashMap<>();
             stemLayouts = new HashMap<>();
             tieLayouts = new ArrayList<>();
@@ -671,8 +674,8 @@ public final class LayoutResult {
             lyricConnectors = new ArrayList<>();
         }
 
-        public ColumnsByElement columnsByElement() {
-            return elementColumns;
+        public LineColumns lineColumns() {
+            return lineColumns;
         }
 
         /**
@@ -698,7 +701,7 @@ public final class LayoutResult {
         }
 
         public LyricRowGeometry lyricRowGeometry() {
-            return lyricRowGeometry;
+            return lyricMeasurement.metrics().rowGeometry();
         }
 
         public Builder addLyricBox(StaffElement element, LyricBoxLayout box) {

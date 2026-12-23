@@ -316,7 +316,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("firstNoteCases")
     void testTheFirstNoteKeepsTheGapToItsInkAndItsSyllableKeepsItsClearance(FirstNoteCase testCase) {
         var line = lineWithFirstNote(testCase.key(), testCase.accidental(), testCase.syllable());
-        var columns = new ElementColumnBuilder(LATIN).buildColumns(line);
+        var columns = new ElementColumnBuilder(LATIN).buildColumns(line).columns();
         var column = columns.getFirst();
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
         var gapEndXSs = HorizontalSpacingCalculator.calculateFirstInkXSs(line);
@@ -550,7 +550,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      *     does not fit
      */
     private static @Nullable List<ElementColumn> placedColumnsIfFits(Line line, LyricMeasurement lyricMeasurement) {
-        var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
+        var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line).columns();
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
         var gapLengthsSs = solution.result().gapLengthsSs();
 
@@ -593,7 +593,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     private static double anchorXSs(Line line) {
         return HorizontalSpacingCalculator.calculateAnchorXSs(
-            new ElementColumnBuilder(LATIN).buildColumns(line), line);
+            new ElementColumnBuilder(LATIN).buildColumns(line).columns(), line);
     }
 
     /**

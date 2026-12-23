@@ -41,7 +41,6 @@ import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.engraving.StemMetrics;
-import songscribe.layout.ElementColumn.TieColumns;
 import songscribe.layout.stacking.VerticalStackingCalculator;
 import songscribe.shape.BezierBow;
 import songscribe.util.LogUtils;
@@ -163,31 +162,28 @@ public class LayoutEngine {
      * @param fitsStaffWidth false when the line overflowed and was placed on its collision floors
      */
     private record SpacedLine(
-        List<ElementColumn> columns, ColumnsByElement columnsByElement, boolean fitsStaffWidth,
+        LineColumns lineColumns, boolean fitsStaffWidth,
         HorizontalNudges nudges) {
     }
 
     private SpacedLine spaceLine(Line line) {
-        var columns = columnBuilder.buildColumns(line);
+        var lineColumns = columnBuilder.buildColumns(line);
 
         // An empty line has no chain to solve and
         // falls straight through to the shared passes of the layout, which all resolve to no-ops or
         // natural zeros on empty columns. It deliberately gets no special-cased result: the
         // extents below feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
-        var fitsStaffWidth = placeColumnsHorizontally(columns, line, line.isLast());
+        var fitsStaffWidth = placeColumnsHorizontally(lineColumns.columns(), line, line.isLast());
 
-        var columnsByElement = ColumnsByElement.from(columns);
-
-        return new SpacedLine(
-            columns, columnsByElement, fitsStaffWidth, HorizontalNudges.of(columns, line, columnsByElement));
+        return new SpacedLine(lineColumns, fitsStaffWidth, HorizontalNudges.of(lineColumns, line));
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         var spaced = spaceLine(line);
-        var columns = spaced.columns();
-        var columnsByElement = spaced.columnsByElement();
+        var lineColumns = spaced.lineColumns();
+        var columns = lineColumns.columns();
         var fitsStaffWidth = spaced.fitsStaffWidth();
 
         // The notator's horizontal nudges land on the solved columns, before anything below reads a
@@ -196,7 +192,7 @@ public class LayoutEngine {
 
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
-        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, columnsByElement);
+        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, lineColumns);
         builder.setOverflowsStaffWidth(!fitsStaffWidth);
 
         calculateBeams(line, builder);
@@ -205,7 +201,7 @@ public class LayoutEngine {
         calculateSlides(line, builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
-        verticalCalculator.calculate(columns, line, builder);
+        verticalCalculator.calculate(line, builder);
 
         buildLyricLayout(columns, line, builder, enteringLyricMark);
 
@@ -221,7 +217,7 @@ public class LayoutEngine {
         var edges = new LyricLayoutBuilder.LineEdges(
             enteringLyricMark,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, builder.columnsByElement()));
+            lineExitLimitXSs(line, builder.lineColumns()));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
             lyricMeasurement.metrics().widths(),
@@ -344,7 +340,7 @@ public class LayoutEngine {
         Line line,
         LayoutResult.Builder builder) {
         var beams = line.spanRegistry().findSpans(Beam.class);
-        var columnsByElement = builder.columnsByElement();
+        var lineColumns = builder.lineColumns();
 
         for (var beam : beams) {
             var members = beam.members();
@@ -361,7 +357,7 @@ public class LayoutEngine {
                 var forced = element.stemCountsAsForcedInBeam();
 
                 stemInputs.add(new BeamScoring.StemInput(
-                    StemGeometry.stemCenterXSs(element, columnsByElement.require(element).getXSs(), stemDirection),
+                    StemGeometry.stemCenterXSs(element, lineColumns.require(element).getXSs(), stemDirection),
                     staffPosition,
                     element.getType().beamCount(),
                     forced));
@@ -408,7 +404,7 @@ public class LayoutEngine {
             for (var i = 0; i < memberCount; i++) {
                 var member = members.get(i);
                 var element = member.note();
-                var geometry = computeBeamElementGeometry(element, columnsByElement, stemDirection, beamLine);
+                var geometry = computeBeamElementGeometry(element, lineColumns, stemDirection, beamLine);
 
                 var elementYSs = geometry.elementYSs();
                 var beamYSs = geometry.beamYSs();
@@ -445,10 +441,10 @@ public class LayoutEngine {
     }
 
     private BeamElementGeometry computeBeamElementGeometry(
-        NoteElement element, ColumnsByElement columnsByElement,
+        NoteElement element, LineColumns lineColumns,
         Direction stemDirection, LayoutResult.BeamLine beamLine) {
         var elementYSs = element.getStaffPosition().toSs();
-        var noteXSs = columnsByElement.require(element).getXSs();
+        var noteXSs = lineColumns.require(element).getXSs();
         var beamYSs = beamLine.yAtSs(StemGeometry.stemCenterXSs(element, noteXSs, stemDirection));
         var stemLenSs = stemDirection.isUp() ? (elementYSs - beamYSs) : (beamYSs - elementYSs);
         return new BeamElementGeometry(elementYSs, beamYSs, stemLenSs);
@@ -487,17 +483,16 @@ public class LayoutEngine {
             return;
         }
 
-        var columnsByElement = builder.columnsByElement();
+        var lineColumns = builder.lineColumns();
 
         // Resolved once for the line: both limits depend on the line's own edges, not on any
         // tie, so every half running off an edge stops in the same place.
         var openLimits = new OpenTieLimits(
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, columnsByElement));
+            lineExitLimitXSs(line, lineColumns));
 
         for (var placement : ties) {
-            var tieColumns = ElementColumn.resolveTie(placement, columnsByElement);
-            builder.addTieLayout(tieLayout(placement, tieColumns, openLimits));
+            builder.addTieLayout(tieLayout(placement, lineColumns, openLimits));
         }
     }
 
@@ -514,7 +509,7 @@ public class LayoutEngine {
      * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
      * included.
      */
-    private static double lineExitLimitXSs(Line line, ColumnsByElement columnsByElement) {
+    private static double lineExitLimitXSs(Line line, LineColumns lineColumns) {
         var elementCount = line.elementCount();
         var lineWidthSs = line.getSong().getLineWidthSs().value();
 
@@ -529,7 +524,7 @@ public class LayoutEngine {
             return lineWidthSs;
         }
 
-        var lastColumn = columnsByElement.require(lastElement);
+        var lastColumn = lineColumns.require(lastElement);
 
         if (lastColumn.getRightEdgeXSs() < lineWidthSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
             return lineWidthSs;
@@ -541,14 +536,13 @@ public class LayoutEngine {
     /**
      * @param placement  the tie being laid out and its place in the line; the arc is seated
      *                   against the tie's anchor note
-     * @param columns    the columns of the tie's notes in this line: both for a whole tie, and
-     *                   for a half the one note's, whose open edge terminates at the line's edge
+     * @param columns    the columns of this line
      * @param openLimits where this line's edges stop an open end; the side that attaches to a
      *                   notehead ignores its half of this
      */
     private LayoutResult.TieLayout tieLayout(
         Line.TiePlacement placement,
-        TieColumns columns,
+        LineColumns columns,
         OpenTieLimits openLimits) {
 
         var tie = placement.tie();
@@ -617,20 +611,12 @@ public class LayoutEngine {
         // test for whether an end is a notehead or a break column, so the arc stands off the
         // header and the barline by exactly what it stands off a notehead.
         var centerAttach = seatSs > Staff.HALF_SPACE_SS;
-        var startXSs = switch (columns) {
-            case TieColumns.Whole whole -> tieStartXSs(whole.columns().anchorColumn(), centerAttach);
-            case TieColumns.Half half -> switch (half.openEdge()) {
-                case START -> openLimits.startXSs() + NOTE_HEAD_GAP_SS;
-                case END -> tieStartXSs(half.attachedColumn(), centerAttach);
-            };
-        };
-        var endXSs = switch (columns) {
-            case TieColumns.Whole whole -> tieEndXSs(whole.columns().endColumn(), centerAttach);
-            case TieColumns.Half half -> switch (half.openEdge()) {
-                case START -> tieEndXSs(half.attachedColumn(), centerAttach);
-                case END -> openLimits.endXSs() - NOTE_HEAD_GAP_SS;
-            };
-        };
+        var startXSs = placement.holdsAnchor()
+            ? tieStartXSs(columns.require(tie.anchor()), centerAttach)
+            : openLimits.startXSs() + NOTE_HEAD_GAP_SS;
+        var endXSs = placement.holdsEnd()
+            ? tieEndXSs(columns.require(tie.end()), centerAttach)
+            : openLimits.endXSs() - NOTE_HEAD_GAP_SS;
 
         var tieWidthSs = endXSs - startXSs;
 
@@ -691,7 +677,7 @@ public class LayoutEngine {
         Line line,
         LayoutResult.Builder builder) {
 
-        var columnsByElement = builder.columnsByElement();
+        var lineColumns = builder.lineColumns();
 
         // The auto-maintained terminal barline can own no slide, so the effective count is enough.
         var elementCount = line.effectiveElementCount();
@@ -702,7 +688,7 @@ public class LayoutEngine {
             }
 
             var slideLayout = SlideLayout.of(
-                line, i, index -> columnsByElement.require(line.getElement(index)).getXSs());
+                line, i, index -> lineColumns.require(line.getElement(index)).getXSs());
 
             if (slideLayout != null) {
                 builder.putSlideLayout(note, slideLayout);

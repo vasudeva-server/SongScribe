@@ -32,6 +32,7 @@ import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalStamps;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -67,6 +68,14 @@ class MeasuredLineTest extends UnitTest {
 
     private static final int STAFF_POSITION = 3;
 
+    private static double offLineWidthSs(StaffElement element) {
+        return widthSs(new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildOffLineColumn(element));
+    }
+
+    private static double widthSs(ElementColumn column) {
+        return column.getRightExtentSs() - column.getLeftExtentSs();
+    }
+
     @Test
     void testAnExistingKeyChangeIsMeasuredAgainstThePastedKeyInFrontOfIt() {
         var song = buildSong(line -> {
@@ -77,13 +86,13 @@ class MeasuredLineTest extends UnitTest {
         var existingKeyChange = line.getElement(EXISTING_KEY_CHANGE_INDEX);
         var fragment = List.of(singleBarline(), keyChange(PASTED_CHANGE_KEY), crotchet());
 
-        var widthBeforePasteSs = ElementColumnBuilder.buildOffLineColumn(existingKeyChange).getWidthSs();
+        var widthBeforePasteSs = offLineWidthSs(existingKeyChange);
         var projectedColumns = measuredLineOf(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment)).columns();
-        var projectedWidthSs = projectedColumns.get(EXISTING_KEY_CHANGE_INDEX + fragment.size()).getWidthSs();
+        var projectedWidthSs = widthSs(projectedColumns.get(EXISTING_KEY_CHANGE_INDEX + fragment.size()));
 
         song.withModification(() -> line.insertRun(INSERTION_INDEX, fragment));
 
-        var committedWidthSs = ElementColumnBuilder.buildOffLineColumn(existingKeyChange).getWidthSs();
+        var committedWidthSs = offLineWidthSs(existingKeyChange);
 
         assertThat(committedWidthSs)
             .as("the fixture reaches the case only if the pasted key changes what the existing key change draws")

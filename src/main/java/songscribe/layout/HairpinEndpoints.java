@@ -52,7 +52,7 @@ public final class HairpinEndpoints {
      * @param footprint runs from the left (anchor-side) tip to the right (end-side) tip, absolute,
      *                  in staff spaces
      */
-    public record Endpoints(Footprint footprint, ElementColumn.SpanColumns spanColumns) {
+    public record Endpoints(Footprint footprint, LineColumns.SpanColumns spanColumns) {
     }
 
     /**
@@ -85,7 +85,7 @@ public final class HairpinEndpoints {
      *                         {@link Hairpin#range()}
      * @param line             the line being laid out, which serves only the neighbor lookups:
      *                         the elements just outside the bounds and the other hairpins
-     * @param columnsByElement element-to-column lookup for that line, holding a column for every
+     * @param lineColumns element-to-column lookup for that line, holding a column for every
      *                         element of it
      * @return the resolved endpoints
      * @invariant the footprint's width is not negative
@@ -93,16 +93,15 @@ public final class HairpinEndpoints {
     public static Endpoints compute(
         Hairpin hairpin,
         Line line,
-        ColumnsByElement columnsByElement
+        LineColumns lineColumns
     ) {
         var range = hairpin.range();
-        var anchor = hairpin.getAnchorElement();
-        var end = hairpin.getEndElement();
-        var anchorColumn = columnsByElement.require(anchor);
-        var endColumn = columnsByElement.require(end);
+        var spanColumns = lineColumns.spanColumns(hairpin);
+        var anchorColumn = spanColumns.anchorColumn();
+        var endColumn = spanColumns.endColumn();
 
-        var x1Ss = leftEndpointXSs(hairpin, line, columnsByElement, anchorColumn, range.begin());
-        var rightTip = rightEndpoint(hairpin, line, columnsByElement, endColumn, range.end());
+        var x1Ss = leftEndpointXSs(hairpin, line, lineColumns, anchorColumn, range.begin());
+        var rightTip = rightEndpoint(hairpin, line, lineColumns, endColumn, range.end());
         var x2Ss = rightTip.xSs();
 
         if (rightTip.placedByDynamic()) {
@@ -121,7 +120,7 @@ public final class HairpinEndpoints {
         }
 
         return new Endpoints(Footprint.spanning(x1Ss, x2Ss),
-            new ElementColumn.SpanColumns(anchor, end, anchorColumn, endColumn));
+            spanColumns);
     }
 
     private record RightTip(double xSs, boolean placedByDynamic) {
@@ -135,7 +134,7 @@ public final class HairpinEndpoints {
      */
     private static OptionalDouble dynamicTipXSs(
         Line line,
-        ColumnsByElement columnsByElement,
+        LineColumns lineColumns,
         int index,
         SpanEnd side
     ) {
@@ -154,20 +153,20 @@ public final class HairpinEndpoints {
             ? dynamicLeftTipOffsetSs(element, dynamic)
             : dynamicRightTipOffsetSs(element, dynamic);
 
-        return OptionalDouble.of(columnsByElement.require(element).getXSs() + offsetSs);
+        return OptionalDouble.of(lineColumns.require(element).getXSs() + offsetSs);
     }
 
     private static double leftEndpointXSs(
         Hairpin hairpin,
         Line line,
-        ColumnsByElement columnsByElement,
+        LineColumns lineColumns,
         ElementColumn anchorColumn,
         int anchorIndex
     ) {
         // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond checks
         // the bound's text interface (hairpin.cc:216) before the adjacent-spanners scan (:222), so
         // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-        var ownBound = dynamicTipXSs(line, columnsByElement, anchorIndex, SpanEnd.LEFT);
+        var ownBound = dynamicTipXSs(line, lineColumns, anchorIndex, SpanEnd.LEFT);
 
         if (ownBound.isPresent()) {
             return ownBound.getAsDouble();
@@ -178,19 +177,19 @@ public final class HairpinEndpoints {
             return anchorColumn.getNoteheadCenterXSs() + HairpinMetrics.BACK_TO_BACK_PADDING_SS;
         }
 
-        return dynamicTipXSs(line, columnsByElement, anchorIndex - 1, SpanEnd.LEFT)
+        return dynamicTipXSs(line, lineColumns, anchorIndex - 1, SpanEnd.LEFT)
             .orElse(anchorColumn.getXSs());
     }
 
     private static RightTip rightEndpoint(
         Hairpin hairpin,
         Line line,
-        ColumnsByElement columnsByElement,
+        LineColumns lineColumns,
         ElementColumn endColumn,
         int endIndex
     ) {
         // Own bound first, for the same reason as on the left.
-        var ownBound = dynamicTipXSs(line, columnsByElement, endIndex, SpanEnd.RIGHT);
+        var ownBound = dynamicTipXSs(line, lineColumns, endIndex, SpanEnd.RIGHT);
 
         if (ownBound.isPresent()) {
             return new RightTip(ownBound.getAsDouble(), true);
@@ -201,7 +200,7 @@ public final class HairpinEndpoints {
                 endColumn.getNoteheadCenterXSs() - HairpinMetrics.BACK_TO_BACK_PADDING_SS, false);
         }
 
-        var next = dynamicTipXSs(line, columnsByElement, endIndex + 1, SpanEnd.RIGHT);
+        var next = dynamicTipXSs(line, lineColumns, endIndex + 1, SpanEnd.RIGHT);
 
         if (next.isPresent()) {
             return new RightTip(next.getAsDouble(), true);

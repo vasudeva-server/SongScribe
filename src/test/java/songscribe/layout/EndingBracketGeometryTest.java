@@ -468,7 +468,7 @@ class EndingBracketGeometryTest extends UnitTest {
     private static ElementColumn column(int index, StaffElement element) {
         var extents = new ElementColumn.Extents(
             COLUMN_LEFT_EXTENT_SS, COLUMN_RIGHT_EXTENT_SS, COLUMN_RIGHT_EXTENT_SS, 0.0, 0.0);
-        var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null);
+        var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null, 0);
 
         column.setXSs(columnXSs(index));
 
