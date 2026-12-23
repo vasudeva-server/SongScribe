@@ -30,6 +30,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.elementOf;
 
 /**
  * That an element's copy owns its children rather than sharing the original's.
@@ -101,7 +102,7 @@ class ElementCopyIsDeepTest extends UnitTest {
      * @return a bare note of the same type, filled in the way undo replay fills a live element
      */
     private static NoteElement restored(NoteElement source) {
-        var target = new NoteElement(source.getType());
+        var target = (NoteElement) elementOf(source.getType());
         target.copyStateFrom(source);
 
         return target;
@@ -120,7 +121,7 @@ class ElementCopyIsDeepTest extends UnitTest {
      * @return a bare note of the same type carrying only the source's articulations
      */
     private static NoteElement articulationsOnly(NoteElement source) {
-        var target = new NoteElement(source.getType());
+        var target = (NoteElement) elementOf(source.getType());
         target.copyArticulationsFrom(source);
 
         return target;

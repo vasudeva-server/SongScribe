@@ -146,8 +146,10 @@ public final class HitRegionBuilder {
                 case SlideLayout.Fall fall -> addRegion(builder, fall.inkBoundsSs(), target);
                 // A strip and not the bounding box, which for a slanted line also covers space far
                 // from the line.
-                case SlideLayout.Glissando glissando ->
-                    addRegion(builder, glissandoStripSs(glissando), target);
+                case SlideLayout.Glissando glissando -> addRegion(
+                    builder,
+                    glissando.stripSs(DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2),
+                    target);
             }
         }
     }
@@ -324,28 +326,6 @@ public final class HitRegionBuilder {
             frame.boxTopYAtSs(centerXSs),
             inkWidthSs,
             TupletGeometry.TUPLET_NUMBER_INK_HEIGHT_SS);
-    }
-
-    private static Path2D.Double glissandoStripSs(SlideLayout.Glissando glissando) {
-        var halfHitSs = DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2;
-        var startXSs = glissando.startXSs();
-        var startYSs = glissando.startYSs();
-        var endXSs = glissando.endXSs();
-        var endYSs = glissando.endYSs();
-        var lengthSs = glissando.lengthSs();
-
-        // Perpendicular to the segment, scaled to half the strip width.
-        var offsetXSs = -(endYSs - startYSs) / lengthSs * halfHitSs;
-        var offsetYSs = (endXSs - startXSs) / lengthSs * halfHitSs;
-
-        var strip = new Path2D.Double();
-        strip.moveTo(startXSs + offsetXSs, startYSs + offsetYSs);
-        strip.lineTo(endXSs + offsetXSs, endYSs + offsetYSs);
-        strip.lineTo(endXSs - offsetXSs, endYSs - offsetYSs);
-        strip.lineTo(startXSs - offsetXSs, startYSs - offsetYSs);
-        strip.closePath();
-
-        return strip;
     }
 
     private static Rectangle2D.Double tieBoundsSs(LayoutResult.TieLayout tieLayout) {

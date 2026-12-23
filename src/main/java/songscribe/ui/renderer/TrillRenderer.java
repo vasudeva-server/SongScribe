@@ -23,13 +23,9 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.NoteGeometry;
 import songscribe.layout.TrillGeometry;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -71,7 +67,7 @@ public final class TrillRenderer {
 
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, xSs, y, true);
+            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, xSs, y);
 
             if (!TrillGeometry.isSingleNote(trill)) {
                 GlyphRun.startingAt(

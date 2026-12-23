@@ -41,7 +41,6 @@ import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
 import static songscribe.util.GraphicsState.Property.FONT;
 
 public final class RenderingUtils {
@@ -166,27 +165,17 @@ public final class RenderingUtils {
         GraphicUtils.drawRoundedLine(g2, extent.leftSs(), ySs, extent.rightSs(), ySs, thicknessSs);
     }
 
+    /**
+     * Draws in the color that is set on {@code g2}.
+     */
     static void drawBravuraGlyph(
         Graphics2D g2,
         SMuFLGlyph glyph,
         double xSs,
         double ySs
     ) {
-        drawBravuraGlyph(g2, glyph, xSs, ySs, false);
-    }
-
-    static void drawBravuraGlyph(
-        Graphics2D g2,
-        SMuFLGlyph glyph,
-        double xSs,
-        double ySs,
-        boolean preserveColor
-    ) {
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+        try (var _ = GraphicsState.save(g2, FONT)) {
             g2.setFont(MUSIC_FONT);
-            if (!preserveColor) {
-                g2.setColor(ELEMENT_COLOR);
-            }
             g2.drawString(glyph.asString(), (float) xSs, (float) ySs);
         }
     }
@@ -198,7 +187,7 @@ public final class RenderingUtils {
      */
     static void drawDots(Graphics2D g2, DotRow row) {
         for (var dotXSs : row.xsSs()) {
-            drawBravuraGlyph(g2, SMuFLGlyph.AUGMENTATION_DOT, dotXSs, row.yOffsetSs(), true);
+            drawBravuraGlyph(g2, SMuFLGlyph.AUGMENTATION_DOT, dotXSs, row.yOffsetSs());
         }
     }
 

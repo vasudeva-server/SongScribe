@@ -126,10 +126,17 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
+    static RecordedChange samePitchGlissandoRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.GLISSANDOS_REMOVED,
+            ChangeReason.General.GLISSANDO_SAME_PITCH,
+            ChangeLines.on(line));
+    }
+
     public static RecordedChange samePitchGraceNoteRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GRACE_NOTES_REMOVED,
-            ChangeReason.General.GRACE_NOTE_SAME_PITCH,
+            ChangeReason.General.GRACE_GLISSANDO_SAME_PITCH,
             ChangeLines.on(line));
     }
 

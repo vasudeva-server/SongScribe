@@ -228,7 +228,7 @@ reviewed.
   `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`, `ProvisionalStamps`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
-  `ReportedChange`, `RestElement`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
+  `ReportedChange`, `RestElement`, `SamePitchGracePairException`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `SpeedOutOfRangeException`, `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StrandedKeyChangeException`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,

@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.noteOf;
 
 /**
  * {@link StaffElement#playedDuration}'s promise that a fermata holds every note value and dot
@@ -44,8 +45,7 @@ class FermataDurationTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     void testAFermataHoldsTheNoteForTheCorpusTickCount(HeldDurationCase testCase) {
-        var note = (NoteElement) testCase.noteValue().note().newInstance();
-        note.setDots(testCase.dots());
+        var note = noteOf(testCase.noteValue(), testCase.dots());
 
         note.putAttachment(new FermataAttachment());
 

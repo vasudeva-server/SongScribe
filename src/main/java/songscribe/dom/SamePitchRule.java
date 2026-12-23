@@ -25,11 +25,11 @@ import java.util.List;
 import songscribe.message.mutation.Mutation;
 
 /**
- * The same-pitch rule, kept by every edit: no grace note sounds the same pitch as the note after
- * it, and no glissando joins two notes that sound the same pitch, as
- * {@link NoteElement#soundsSamePitchAs} defines it. An edit can bring two notes onto one pitch by
- * moving either of them, by changing an accidental, or through a key change that the chain walk
- * carries to them.
+ * The same-pitch rule, kept by every edit: no glissando joins two notes that sound the same pitch,
+ * as {@link NoteElement#soundsSamePitchAs} defines it. A paired grace note cannot stand without its
+ * glissando, so it is deleted. A grace note with no glissando may sound the pitch of the note after
+ * it. An edit can bring two notes onto one pitch by moving either of them, by changing an
+ * accidental, or through a key change that the chain walk carries to them.
  * <p>
  * The rule judges every line of the song, not only the lines the edit touched: a grace note it
  * deletes can take away an accidental that notes on later lines sound, and the walk that
@@ -40,14 +40,13 @@ final class SamePitchRule implements ModificationRule {
     /**
      * {@inheritDoc}
      *
-     * @effects afterwards, no grace note in {@code song} sounds the same pitch as the element
-     *     after it; each one that did is deleted as {@link Line#deleteRange} deletes it, into the
-     *     same bracket
+     * @effects afterwards, no paired grace note in {@code song} sounds the same pitch as its host;
+     *     each one that did is deleted as {@link Line#deleteRange} deletes it, into the same bracket
      * @effects reports one {@link RecordedChange#samePitchGraceNoteRemoved}
      *     entry for each line that lost a grace note
-     * @effects afterwards, no note in {@code song} holds a glissando into a note that sounds the
-     *     same pitch; each such glissando is removed, unreported, because the score draws nothing
-     *     for it and the MusicXML writer writes nothing for it
+     * @effects afterwards, no other note in {@code song} holds a glissando into a note that sounds
+     *     the same pitch; each such glissando is removed, unreported, because the score draws
+     *     nothing for it
      */
     @Override
     public void apply(Song song, List<Mutation> batch) {
@@ -69,13 +68,9 @@ final class SamePitchRule implements ModificationRule {
         var i = 0;
 
         while (i < line.elementCount()) {
-            if (line.getElement(i).getType().isGraceNote() && line.isSamePitchAsFollower(i)) {
+            if (line.isPairedGraceNote(i) && line.isSamePitchAsFollower(i)) {
                 line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(i)));
                 deleted = true;
-
-                // A grace note in front of the deleted one now leads to its follower, so it is
-                // judged again. Nothing in front of it sounds differently.
-                i = Math.max(i - 1, 0);
             } else {
                 i++;
             }

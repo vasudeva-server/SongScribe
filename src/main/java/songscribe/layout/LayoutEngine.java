@@ -701,44 +701,13 @@ public class LayoutEngine {
                 continue;
             }
 
-            var slide = note.getSlide();
+            var slideLayout = SlideLayout.of(
+                line, i, index -> columnsByElement.require(line.getElement(index)).getXSs());
 
-            if (slide == null) {
-                continue;
-            }
-
-            var source = slideNoteAnchors(note, i, line, columnsByElement);
-
-            switch (slide) {
-                case FALL -> builder.putSlideLayout(note, SlideLayout.Fall.after(source));
-
-                case GLISSANDO -> {
-                    var target = line.glissandoTargetAt(i);
-
-                    if (target == null) {
-                        continue;
-                    }
-
-                    var glissando = source.glissandoTo(
-                        slideNoteAnchors(target, i + 1, line, columnsByElement));
-
-                    if (glissando != null) {
-                        builder.putSlideLayout(note, glissando);
-                    }
-                }
+            if (slideLayout != null) {
+                builder.putSlideLayout(note, slideLayout);
             }
         }
-    }
-
-    private static SlideLayout.NoteAnchors slideNoteAnchors(
-        NoteElement note,
-        int noteIndex,
-        Line line,
-        ColumnsByElement columnsByElement) {
-
-        var elementXSs = columnsByElement.require(note).getXSs();
-
-        return SlideLayout.NoteAnchors.of(note, elementXSs, Beaming.of(line, noteIndex));
     }
 
     /**

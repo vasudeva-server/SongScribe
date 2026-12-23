@@ -106,7 +106,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
         var x = centeredInLayoutBoxXSs(layout, bbox.leftSs(), bbox.widthSs());
         var y = RenderingUtils.glyphOriginYFromLayoutTop(componentTopYSs, glyph);
-        RenderingUtils.drawBravuraGlyph(g2, glyph, x, y, true);
+        RenderingUtils.drawBravuraGlyph(g2, glyph, x, y);
     }
 
     private static void drawOutline(

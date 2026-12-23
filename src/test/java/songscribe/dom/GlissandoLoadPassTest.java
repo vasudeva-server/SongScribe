@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.ReportedChanges.placesReportedUnder;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
@@ -38,12 +39,15 @@ import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * A load removes every glissando that does not lead to a pitched note directly after its first
- * note, and reports each changed line in line order, as {@link GlissandoLoadPass#run} promises.
+ * A load removes every glissando that does not lead to a pitched note of another pitch directly
+ * after its first note, and reports each changed line in line order, but refuses a glissando from a
+ * grace note to a note of the same pitch, as {@link GlissandoLoadPass#run} promises.
  */
 class GlissandoLoadPassTest extends UnitTest {
 
@@ -55,6 +59,9 @@ class GlissandoLoadPassTest extends UnitTest {
 
     /** Where the note that has the glissando stands, behind one other note. */
     private static final int OWNER_INDEX = 1;
+
+    /** Not the position of either kind of {@link Owner}. */
+    private static final int OTHER_STAFF_POSITION = 2;
 
     /** A kind of note that can have a glissando, and the reason the report gives when it loses it. */
     private enum Owner {
@@ -83,7 +90,7 @@ class GlissandoLoadPassTest extends UnitTest {
     /**
      * What stands behind the note with the glissando, on its line.
      *
-     * @param keeps whether the first of {@code elements} is a pitched note
+     * @param keeps whether the first of {@code elements} is a pitched note, of another pitch
      */
     private record Followers(String description, Supplier<List<StaffElement>> elements, boolean keeps) {}
 
@@ -98,7 +105,7 @@ class GlissandoLoadPassTest extends UnitTest {
     static Stream<GlissandoCase> glissandoCases() {
         var followers = List.of(
             new Followers("nothing after it", List::of, false),
-            new Followers("a pitched note after it", () -> List.of(crotchet()), true),
+            new Followers("a pitched note after it", () -> List.of(note(OTHER_STAFF_POSITION)), true),
             new Followers("a rest after it", () -> List.of(crotchetRest(), crotchet()), false),
             new Followers("a barline after it", () -> List.of(singleBarline(), crotchet()), false),
             new Followers("a breath mark after it", () -> List.of(breathMark(), crotchet()), false),
@@ -129,6 +136,42 @@ class GlissandoLoadPassTest extends UnitTest {
     }
 
     @Test
+    void testAGlissandoBetweenTwoOrdinaryNotesOfTheSamePitchIsRemovedAndReported() throws RefusedSongException {
+        var loaded = loadSong(line -> {
+            line.append(crotchetWithGlissando());
+            line.append(crotchet());
+        });
+        var report = loaded.report();
+
+        assertThat(loaded.song().getLine(FIRST_LINE).noteAt(0).hasGlissando()).isFalse();
+        assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .containsExactly(ChangeReason.General.GLISSANDO_SAME_PITCH);
+        assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .containsExactly(on(FIRST_LINE));
+    }
+
+    @Test
+    void testAGlissandoFromAGraceNoteToAHostOfTheSamePitchRefusesTheSong() {
+        assertThatThrownBy(() -> loadSong(line -> {
+            var grace = pairedGrace(null);
+            line.append(grace);
+            line.append(note(grace.getStaffPosition().value()));
+        })).isInstanceOf(SamePitchGracePairException.class);
+    }
+
+    @Test
+    void testAGraceNoteWithNoGlissandoAtThePitchOfTheNoteAfterItStaysUnreported() throws RefusedSongException {
+        var loaded = loadSong(line -> {
+            var grace = graceQuaver();
+            line.append(grace);
+            line.append(note(grace.getStaffPosition().value()));
+        });
+
+        assertThat(loaded.song().getLine(FIRST_LINE).getElement(0).getType().isGraceNote()).isTrue();
+        assertThat(loaded.report().changes()).isEmpty();
+    }
+
+    @Test
     void testAGraceNoteWithNoGlissandoThatEndsItsLineIsUnreported() throws RefusedSongException {
         var loaded = loadSong(line -> {
             line.append(crotchet());
@@ -153,6 +196,8 @@ class GlissandoLoadPassTest extends UnitTest {
             },
             line -> {
                 line.append(crotchetWithGlissando());
+                line.append(crotchet());
+                line.append(crotchetWithGlissando());
                 line.append(crotchetRest());
                 line.append(pairedGrace(null));
             });
@@ -160,17 +205,11 @@ class GlissandoLoadPassTest extends UnitTest {
 
         assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .as("line %d keeps its glissando", SECOND_LINE)
-            .containsExactly(on(FIRST_LINE), on(THIRD_LINE), on(THIRD_LINE));
+            .containsExactly(on(FIRST_LINE), on(THIRD_LINE), on(THIRD_LINE), on(THIRD_LINE));
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(
-                MarkDamage.UNBOUND, ChangeReason.General.GRACE_GLISSANDO_HOST, MarkDamage.UNBOUND);
-    }
-
-    private static NoteElement crotchetWithGlissando() {
-        var note = crotchet();
-        note.setSlide(Slide.GLISSANDO);
-
-        return note;
+                MarkDamage.UNBOUND,
+                ChangeReason.General.GRACE_GLISSANDO_HOST, MarkDamage.UNBOUND, ChangeReason.General.GLISSANDO_SAME_PITCH);
     }
 
     private static LineRange on(int lineIndex) {

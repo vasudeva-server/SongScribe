@@ -64,9 +64,10 @@ public sealed interface SongLoadResult permits
     /**
      * The {@code .mssw} document cannot be read: it is not well formed, has no {@code <song>} or
      * {@code <composition>} element, has no readable {@code version} attribute on that element,
-     * has a {@code version} older than the first {@code .mssw} version, holds a value damaged beyond reading, has a speed out of range, or has a syllable on the
-     * host of a paired grace note that conflicts with the lyric of the grace note. A MusicXML
-     * document gives {@link InvalidMusicXmlDocument} instead.
+     * has a {@code version} older than the first {@code .mssw} version, holds a value damaged beyond
+     * reading, has a speed out of range, has a glissando from a grace note to a note of the same
+     * pitch, or has a syllable on the host of a paired grace note that conflicts with the lyric of
+     * the grace note. A MusicXML document gives {@link InvalidMusicXmlDocument} instead.
      *
      * @param cause what was refused, or the defect in this program that stopped the read
      */

@@ -30,8 +30,8 @@ import static songscribe.util.GraphicsState.Property.COLOR;
 
 /**
  * Renders the staff header — the treble clef and the key signature — at the positions the
- * {@link StaffHeader} carries. The signature is painted in the element color: the header is not
- * an element of the line, so no paint loop colors it for selection or playback.
+ * {@link StaffHeader} carries. The clef and the signature are both painted in the element color:
+ * the header is not an element of the line, so no paint loop colors it for selection or playback.
  */
 public final class StaffHeaderRenderer implements ElementRenderer<StaffHeader> {
 
@@ -54,10 +54,10 @@ public final class StaffHeaderRenderer implements ElementRenderer<StaffHeader> {
         Graphics2D g2
     ) {
         var clefBaselineYSs = invariants.getMiddleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
-        RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.G_CLEF, header.clefXSs(), clefBaselineYSs);
 
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(RenderingUtils.ELEMENT_COLOR);
+            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.G_CLEF, header.clefXSs(), clefBaselineYSs);
             KeySignatureRenderer.drawRun(
                 g2, header.key().signatureAccidentals(), header.keySignatureXSs(), invariants);
         }

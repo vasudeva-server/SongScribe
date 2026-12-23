@@ -79,7 +79,7 @@ public final class ProvisionalInsertion {
     /**
      * True when the note sounds the same pitch as the note after it on the line, as
      * {@link NoteElement#soundsSamePitchAs} defines it. That note may not be its host, because the
-     * song deletes a grace note on its host's pitch ({@link SamePitchRule}).
+     * song deletes a paired grace note on its host's pitch ({@link SamePitchRule}).
      */
     public boolean soundsPitchOfNextNote() {
         return line.isSamePitchAsFollower(index);

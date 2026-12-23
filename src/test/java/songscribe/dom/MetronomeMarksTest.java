@@ -225,8 +225,10 @@ class MetronomeMarksTest extends UnitTest {
     @Test
     void testAnEditAfterWhichTheSamePitchRuleDeletesTheFirstGraceNoteRemovesAndReportsTheMarkOfItsHost() {
         var mark = tempoChange(BeatUnit.CROTCHET, SLOWER_BPM);
+        var pairedGrace = (NoteElement) compactElement(GRACE_NOTE_TOKEN);
+        pairedGrace.setSlide(Slide.GLISSANDO);
         var song = songOfElements(SONG_TEMPO, List.of(List.of(
-            compactElement(GRACE_NOTE_TOKEN), marked(compactElement(HOST_TOKEN), mark), crotchet())));
+            pairedGrace, marked(compactElement(HOST_TOKEN), mark), crotchet())));
         var line = song.getLine(FIRST_LINE);
 
         ReportRecorder.whileRecording(reports -> {

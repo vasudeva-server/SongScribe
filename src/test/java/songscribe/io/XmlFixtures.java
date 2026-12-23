@@ -170,8 +170,13 @@ public final class XmlFixtures {
      * @param content the tags after its staff position
      */
     public static String legacyNote(String type, String... content) {
+        return legacyNote(type, 0, content);
+    }
+
+    /** {@link #legacyNote(String, String...)} at {@code staffPosition}. */
+    public static String legacyNote(String type, int staffPosition, String... content) {
         return openTag("note", "type", type)
-            + element("staffposition", "0")
+            + element("staffposition", Integer.toString(staffPosition))
             + String.join("", content)
             + closeTag("note");
     }

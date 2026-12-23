@@ -59,7 +59,7 @@ public final class DynamicMarkingRenderer {
             // rather than on the note it hangs off.
             RenderingUtils.applyDecorationColor(
                 g2, placed.hitTarget(), placed.element(), invariants, frame);
-            RenderingUtils.drawBravuraGlyph(g2, glyph, x, y, true);
+            RenderingUtils.drawBravuraGlyph(g2, glyph, x, y);
         }
     }
 }

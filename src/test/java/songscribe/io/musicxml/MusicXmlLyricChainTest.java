@@ -50,6 +50,7 @@ import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -191,6 +192,9 @@ class MusicXmlLyricChainTest extends UnitTest {
                 ChangeHeading.TEMPO_CHANGES_REMOVED),
             new RepairCase("a glissando from a grace note that ends its line",
                 List.of(List.of(crotchet(), pairedGrace(null)), List.of(crotchet())),
+                ChangeHeading.GLISSANDOS_REMOVED),
+            new RepairCase("a glissando between two notes of the same pitch",
+                List.of(List.of(crotchetWithGlissando(), crotchet())),
                 ChangeHeading.GLISSANDOS_REMOVED),
             new RepairCase("a final barline that is not the song's last element",
                 List.of(List.of(crotchet(), finalDoubleBarline()), List.of(crotchet())),

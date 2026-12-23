@@ -44,6 +44,7 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.StaffElementFactory.soundingElementOf;
 
 /**
  * What {@link StaffElementRun} promises about a note's real neighbors and about where content
@@ -119,6 +120,9 @@ class StaffElementRunTest extends UnitTest {
 
     /** A staff position other than the one {@link ElementType#newInstance} gives a note. */
     private static final int GLISSANDO_SOURCE_POSITION = 3;
+
+    /** One staff position lower, where an E sharp sounds the pitch of the source's F. */
+    private static final int BELOW_GLISSANDO_SOURCE_POSITION = GLISSANDO_SOURCE_POSITION + 1;
 
     private Line line;
     private Line insertRunLine;
@@ -725,56 +729,74 @@ class StaffElementRunTest extends UnitTest {
         boolean isSamePitch
     ) {
 
+        /** A run of a note with a glissando at index 0 and {@link #following} directly after it. */
+        FollowerRun build() {
+            var source = StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL);
+            source.setSlide(Slide.GLISSANDO);
+            var after = following.get();
+            var run = new DetachedRun(Stream.concat(Stream.of(source), after.stream()).toList());
+
+            return new FollowerRun(run, isPitchedNote ? after.getFirst() : null);
+        }
+
         @Override
         public String toString() {
             return description;
         }
     }
 
+    /**
+     * The run of a {@link FollowerCase}.
+     *
+     * @param run      the run
+     * @param follower the pitched note directly after the note with the glissando, or {@code null} when none is
+     */
+    private record FollowerRun(StaffElementRun run, @Nullable StaffElement follower) {}
+
     static Stream<FollowerCase> followerCases() {
         var ofEachType = Stream.of(ElementType.values()).map(type -> new FollowerCase(
-            type.name(), () -> List.of(sounding(type.newInstance())), type.isPitchedNote(), false));
+            type.name(), () -> List.of(soundingElementOf(type)), type.isPitchedNote(), false));
 
         return Stream.concat(ofEachType, Stream.of(
             new FollowerCase("nothing", List::of, false, false),
             new FollowerCase("a note at the same pitch",
-                () -> List.of(StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL)), true, true)));
+                () -> List.of(StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL)), true, true),
+            new FollowerCase("a note written differently at the same pitch",
+                () -> List.of(StaffElementFactory.note(BELOW_GLISSANDO_SOURCE_POSITION, Accidental.SHARP)), true, true),
+            new FollowerCase("a note at another pitch on the same position",
+                () -> List.of(StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.SHARP)), true, false)));
     }
 
-    /** {@code element}, with the accidental that a note outside a song needs to have a pitch. */
-    private static StaffElement sounding(StaffElement element) {
-        if (element instanceof NoteElement note) {
-            note.choose(Accidental.NATURAL);
-        }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("followerCases")
+    void testThePitchedNoteAfterIsTheOneDirectlyAfterAlsoAtTheSamePitch(FollowerCase testCase) {
+        var built = testCase.build();
 
-        return element;
+        assertThat(built.run().pitchedNoteAfter(0)).isSameAs(built.follower());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("followerCases")
     void testAGlissandoLeadsOnlyToAPitchedNoteOfAnotherPitchDirectlyAfterIt(FollowerCase testCase) {
-        var source = StaffElementFactory.note(GLISSANDO_SOURCE_POSITION, Accidental.NATURAL);
-        source.setSlide(Slide.GLISSANDO);
-        var following = testCase.following().get();
-        var run = new DetachedRun(Stream.concat(Stream.of(source), following.stream()).toList());
-        var follower = testCase.isPitchedNote() ? following.getFirst() : null;
+        var built = testCase.build();
 
-        assertThat(run.pitchedNoteAfter(0)).as("the pitched note after").isSameAs(follower);
-        assertThat(run.glissandoTargetAt(0)).as("the note the glissando leads to")
-            .isSameAs(testCase.isSamePitch() ? null : follower);
-        assertThat(run.hasGlissandoWithoutSecondNote(0)).as("a glissando without a second note")
-            .isEqualTo(!testCase.isPitchedNote());
+        assertThat(built.run().glissandoTargetAt(0)).isSameAs(testCase.isSamePitch() ? null : built.follower());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("followerCases")
+    void testAGlissandoLacksASecondNoteOnlyWhenNoPitchedNoteIsDirectlyAfterIt(FollowerCase testCase) {
+        assertThat(testCase.build().run().hasGlissandoWithoutSecondNote(0)).isEqualTo(!testCase.isPitchedNote());
     }
 
     @Test
-    void testAFallANoteWithNoSlideAndAnIndexOutsideTheRunHaveNoGlissandoWithoutASecondNote() {
+    void testAFallANoteWithNoSlideAndTheIndexBeforeTheRunHaveNoGlissandoWithoutASecondNote() {
         var run = new DetachedRun(List.of(noteWith(Slide.FALL), crotchet(), singleBarline()));
 
         assertThat(run.hasGlissandoWithoutSecondNote(0)).as("a fall").isFalse();
         assertThat(run.hasGlissandoWithoutSecondNote(1)).as("a note with no slide").isFalse();
         assertThat(run.hasGlissandoWithoutSecondNote(2)).as("a barline").isFalse();
         assertThat(run.hasGlissandoWithoutSecondNote(-1)).as("before the run").isFalse();
-        assertThat(run.hasGlissandoWithoutSecondNote(run.elementCount())).as("past the run").isFalse();
     }
 
     /** Two bars, which are the whole run, so each also stands at an end of it. */

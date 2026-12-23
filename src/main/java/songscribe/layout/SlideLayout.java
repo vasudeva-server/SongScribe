@@ -20,10 +20,13 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.util.function.IntToDoubleFunction;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.smufl.SMuFLGlyph;
@@ -33,6 +36,28 @@ import songscribe.smufl.SMuFLMetadata;
  * Where the drawn {@link Slide} of a note stands, in layout space.
  */
 public sealed interface SlideLayout {
+
+    /**
+     * @param noteIndex    the index of a note
+     * @param elementXSsAt the X, in layout space, of the element at an index of {@code line}
+     * @return null when the note has no slide, or when its glissando is too short to draw or leads to
+     *     no note
+     */
+    static @Nullable SlideLayout of(Line line, int noteIndex, IntToDoubleFunction elementXSsAt) {
+        return switch (line.noteAt(noteIndex).getSlide()) {
+            case null -> null;
+            case FALL -> Fall.after(anchorsAt(line, noteIndex, elementXSsAt));
+            case GLISSANDO -> line.glissandoTargetAt(noteIndex) == null
+                ? null
+                : anchorsAt(line, noteIndex, elementXSsAt)
+                    .glissandoTo(anchorsAt(line, noteIndex + 1, elementXSsAt));
+        };
+    }
+
+    private static NoteAnchors anchorsAt(Line line, int noteIndex, IntToDoubleFunction elementXSsAt) {
+        return NoteAnchors.of(
+            line.noteAt(noteIndex), elementXSsAt.applyAsDouble(noteIndex), Beaming.of(line, noteIndex));
+    }
 
     /**
      * The points of a note at which a slide attaches, in layout space.
@@ -131,8 +156,24 @@ public sealed interface SlideLayout {
             return endYSs;
         }
 
-        public double lengthSs() {
-            return Math.hypot(endXSs - startXSs, endYSs - startYSs);
+        /**
+         * @param halfWidthSs how far the strip reaches to each side of the segment, perpendicular to it
+         */
+        public Path2D.Double stripSs(double halfWidthSs) {
+            var lengthSs = Math.hypot(endXSs - startXSs, endYSs - startYSs);
+
+            // Perpendicular to the segment, scaled to half the strip width.
+            var offsetXSs = -(endYSs - startYSs) / lengthSs * halfWidthSs;
+            var offsetYSs = (endXSs - startXSs) / lengthSs * halfWidthSs;
+
+            var strip = new Path2D.Double();
+            strip.moveTo(startXSs + offsetXSs, startYSs + offsetYSs);
+            strip.lineTo(endXSs + offsetXSs, endYSs + offsetYSs);
+            strip.lineTo(endXSs - offsetXSs, endYSs - offsetYSs);
+            strip.lineTo(startXSs - offsetXSs, startYSs - offsetYSs);
+            strip.closePath();
+
+            return strip;
         }
     }
 
@@ -161,10 +202,6 @@ public sealed interface SlideLayout {
                 bbox.widthSs(),
                 bbox.heightSs()
             );
-        }
-
-        public Fall translateXSs(double deltaXSs) {
-            return new Fall(originXSs + deltaXSs, originYSs);
         }
     }
 }

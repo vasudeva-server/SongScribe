@@ -44,6 +44,21 @@ public final class StaffElementFactory {
         return note;
     }
 
+    public static StaffElement elementOf(ElementType type) {
+        return type.newInstance();
+    }
+
+    /** A note is chosen natural, because a note outside a song has no pitch until an accidental is chosen. */
+    public static StaffElement soundingElementOf(ElementType type) {
+        var element = elementOf(type);
+
+        if (element instanceof NoteElement note) {
+            note.choose(Accidental.NATURAL);
+        }
+
+        return element;
+    }
+
     /** A grace quaver at {@code staffPosition}, chosen to sound {@code accidental}. */
     public static NoteElement graceQuaver(int staffPosition, Accidental accidental) {
         var note = graceQuaver(staffPosition);
@@ -173,6 +188,13 @@ public final class StaffElementFactory {
         return (NoteElement) ElementType.CROTCHET.newInstance();
     }
 
+    public static NoteElement crotchetWithGlissando() {
+        var note = crotchet();
+        note.setSlide(Slide.GLISSANDO);
+
+        return note;
+    }
+
     public static RestElement semibreveRest() {
         return (RestElement) ElementType.SEMIBREVE_REST.newInstance();
     }
@@ -217,9 +239,9 @@ public final class StaffElementFactory {
     }
 
     /**
-     * A grace quaver one staff position below a note at its type's default position, because no
-     * grace note may sound the pitch of the note after it ({@link SamePitchRule}), and a test
-     * that puts this grace note in front of such a note must not lose it to the rule.
+     * A grace quaver one staff position below a note at its type's default position, so that a test
+     * that puts it in front of such a note and gives it a glissando does not lose it to
+     * {@link SamePitchRule}, or have a load refuse the song.
      */
     public static NoteElement graceQuaver() {
         return placed((NoteElement) ElementType.GRACE_QUAVER.newInstance(), GRACE_STAFF_POSITION);

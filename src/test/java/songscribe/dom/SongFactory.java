@@ -361,8 +361,7 @@ public final class SongFactory {
      *
      * @param builders one per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadSong(LineBuilder... builders)
         throws RefusedSongException {
@@ -375,8 +374,7 @@ public final class SongFactory {
      *
      * @param lines the elements of each line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadSongOfLines(List<? extends List<? extends StaffElement>> lines)
         throws RefusedSongException {
@@ -390,8 +388,7 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadCompactSong(Key startingKey, String... notations)
         throws RefusedSongException {
@@ -406,8 +403,7 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadCompactSong(
         Function<Song, PendingMarks> marksOf, Key startingKey, String... notations
@@ -424,8 +420,7 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadCompactSongWithEnding(
         ElementRange ending, Key startingKey, String... notations
@@ -442,8 +437,7 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadCompactSongWithEndings(
         List<ElementRange> endings, Key startingKey, String... notations
@@ -465,8 +459,7 @@ public final class SongFactory {
      * @param recording records changes on the lines, which exist once it is called
      * @param builders  one per line, in song order
      * @return the loaded song and its report
-     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
-     *     leaves a speed out of range
+     * @throws RefusedSongException when the load refuses the song
      */
     public static SongLoad.LoadedSong loadSongWithRecordedChanges(
         BiConsumer<Song, ReaderChanges> recording, LineBuilder... builders

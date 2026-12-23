@@ -39,9 +39,10 @@ import static songscribe.dom.SongFactory.compactElement;
 import static songscribe.dom.SongFactory.songOfLines;
 
 /**
- * {@link SamePitchRule}'s promise, kept by every edit: a grace note that an edit brings onto the
- * pitch of the note after it is deleted with the repairs of {@link Line#deleteRange} and reported
- * once, and a glissando that an edit brings between two notes of one pitch is removed unreported.
+ * {@link SamePitchRule}'s promise, kept by every edit: a paired grace note that an edit brings onto
+ * the pitch of its host is deleted with the repairs of {@link Line#deleteRange} and reported once, a
+ * glissando that an edit brings between two other notes of one pitch is removed unreported, and a
+ * grace note with no glissando stays at any pitch.
  */
 class SamePitchRuleTest extends UnitTest {
 
@@ -49,9 +50,13 @@ class SamePitchRuleTest extends UnitTest {
 
     private static final int MIDDLE_INDEX = 1;
 
-    private static final int LAST_INDEX = 2;
+    /** The note after the middle element: its host, when the middle element is a paired grace note. */
+    private static final int FOLLOWER_INDEX = 2;
 
     private static final List<String> THREE_SYLLABLE_WORD = List.of("hal-", "ri-", "le");
+
+    /** {@link #THREE_SYLLABLE_WORD} with a host, which holds no lyric, after its middle syllable. */
+    private static final List<String> WORD_OVER_A_GRACE_PAIR = List.of("hal-", "ri-", "", "le");
 
     /** The edit, inside a modification bracket. */
     @FunctionalInterface
@@ -60,8 +65,7 @@ class SamePitchRuleTest extends UnitTest {
     }
 
     /**
-     * One edit in a one-line song whose first note holds a glissando into the middle element, and
-     * whose three elements hold the word {@link #THREE_SYLLABLE_WORD}.
+     * One edit in a one-line song that {@link #word} or {@link #wordOverAGracePair} makes.
      *
      * @param description      the case, as the test's display name
      * @param elements         the line's elements, in order
@@ -105,13 +109,16 @@ class SamePitchRuleTest extends UnitTest {
     static Stream<SamePitchCase> samePitchCases() {
         return Stream.of(
             graceNoteDeletion("a grace note moved onto its host's pitch is deleted",
-                () -> word("g3", "5"), line -> moveOnto(line, MIDDLE_INDEX, LAST_INDEX)),
+                () -> wordOverAGracePair("g3", "5"), line -> moveOnto(line, MIDDLE_INDEX, FOLLOWER_INDEX)),
             graceNoteDeletion("a host moved onto its grace note's pitch deletes the grace note",
-                () -> word("g3", "5"), line -> moveOnto(line, LAST_INDEX, MIDDLE_INDEX)),
+                () -> wordOverAGracePair("g3", "5"), line -> moveOnto(line, FOLLOWER_INDEX, MIDDLE_INDEX)),
             graceNoteDeletion("a host whose accidental brings it onto its grace note's pitch deletes the grace note",
-                () -> word("g3n", "3s"), SamePitchRuleTest::chooseNaturalOnTheHost),
+                () -> wordOverAGracePair("g3n", "3s"), SamePitchRuleTest::chooseNaturalOnTheHost),
             new SamePitchCase("a host moved to a pitch other than its grace note's deletes nothing and reports nothing",
-                () -> word("g3", "5"), line -> moveOnto(line, LAST_INDEX, GLISSANDO_OWNER_INDEX),
+                () -> wordOverAGracePair("g3", "5"), line -> moveOnto(line, FOLLOWER_INDEX, GLISSANDO_OWNER_INDEX),
+                WORD_OVER_A_GRACE_PAIR, Slide.GLISSANDO, List.of()),
+            new SamePitchCase("a grace note with no glissando moved onto the pitch of the note after it stays, unreported",
+                () -> word("g3", "5"), line -> moveOnto(line, MIDDLE_INDEX, FOLLOWER_INDEX),
                 THREE_SYLLABLE_WORD, Slide.GLISSANDO, List.of()),
             new SamePitchCase("a note moved onto the pitch of the note gliding into it loses the glissando, unreported",
                 () -> word("3", "5"), line -> moveOnto(line, MIDDLE_INDEX, GLISSANDO_OWNER_INDEX),
@@ -120,27 +127,43 @@ class SamePitchRuleTest extends UnitTest {
     }
 
     /**
-     * A grace note deleted from the middle of the word: the word closes up across the gap, and
-     * the glissando into it goes, as on a deletion.
+     * A grace note deleted from the middle of the word: the word closes up across the gap and runs
+     * over the former host, and the glissando into the grace note goes, as on a deletion.
      */
     private static SamePitchCase graceNoteDeletion(String description, Supplier<List<StaffElement>> elements, Edit edit) {
         return new SamePitchCase(description, elements, edit,
-            List.of("hal-", "le"), null, List.of(ChangeHeading.GRACE_NOTES_REMOVED));
+            List.of("hal-", "-", "le"), null, List.of(ChangeHeading.GRACE_NOTES_REMOVED));
     }
 
     /**
      * The word {@link #THREE_SYLLABLE_WORD} over a note on staff position 1 that glides into the
      * middle element.
      *
-     * @param middleToken the compact token of the middle element
-     * @param lastToken   the compact token of the last element
+     * @param middleToken   the compact token of the middle element, which holds no glissando
+     * @param followerToken the compact token of the last element
      */
-    private static List<StaffElement> word(String middleToken, String lastToken) {
+    private static List<StaffElement> word(String middleToken, String followerToken) {
+        return List.of(glidingFirstSyllable(), syllableOn(middleToken, "ri", SyllableEnd.CONTINUES),
+            syllableOn(followerToken, "le", SyllableEnd.WORD_END));
+    }
+
+    /**
+     * The word {@link #WORD_OVER_A_GRACE_PAIR} over a note on staff position 1 that glides into a
+     * paired grace note, the host of that grace note, and a last note.
+     */
+    private static List<StaffElement> wordOverAGracePair(String graceToken, String hostToken) {
+        var grace = syllableOn(graceToken, "ri", SyllableEnd.CONTINUES);
+        grace.setSlide(Slide.GLISSANDO);
+
+        return List.of(glidingFirstSyllable(), grace, compactElement(hostToken),
+            syllableOn("5", "le", SyllableEnd.WORD_END));
+    }
+
+    private static NoteElement glidingFirstSyllable() {
         var first = syllableOn("1", "hal", SyllableEnd.CONTINUES);
         first.setSlide(Slide.GLISSANDO);
 
-        return List.of(first, syllableOn(middleToken, "ri", SyllableEnd.CONTINUES),
-            syllableOn(lastToken, "le", SyllableEnd.WORD_END));
+        return first;
     }
 
     private static NoteElement syllableOn(String token, String syllable, SyllableEnd end) {
@@ -156,7 +179,7 @@ class SamePitchRuleTest extends UnitTest {
     }
 
     private static void chooseNaturalOnTheHost(Line line) {
-        var host = line.noteAt(LAST_INDEX);
+        var host = line.noteAt(FOLLOWER_INDEX);
         line.write(host, new ElementWrite.Choose(Accidental.NATURAL));
     }
 }

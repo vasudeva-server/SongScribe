@@ -30,6 +30,7 @@ import songscribe.dom.BeamOffsetLimits;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
+import songscribe.dom.SamePitchGracePairException;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.StrandedKeyChangeException;
 import songscribe.io.musicxml.ForeignSoftwareException;
@@ -100,7 +101,8 @@ public final class SongFileLoader {
         } catch (RefusedSongException e) {
             return switch (e) {
                 case StrandedKeyChangeException stranded -> new SongLoadResult.StrandedKeyChange(stranded);
-                case ConflictingHostSyllableException _, SpeedOutOfRangeException _ -> damaged.apply(e);
+                case SamePitchGracePairException _, ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
+                    damaged.apply(e);
             };
         } catch (SAXException e) {
             return damaged.apply(e);

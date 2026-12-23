@@ -39,6 +39,7 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -68,13 +69,6 @@ class LineReplacementTest extends UnitTest {
      */
     private static final Set<ElementType> NOT_PLACEABLE_FOR_A_BARLINE_INSIDE_A_CHAIN =
         EnumSet.of(ElementType.FINAL_DOUBLE_BARLINE, ElementType.KEY_CHANGE);
-
-    /**
-     * The staff position of the note after the replaced barline: not the default one that a note
-     * converted from the barline takes, so a grace note there does not sound the pitch of the note
-     * after it, which the song does not hold ({@link SamePitchRule}).
-     */
-    private static final int AFTER_BARLINE_STAFF_POSITION = 1;
 
     /** The chain that runs over the replaced barline. */
     private enum ChainKind {
@@ -113,7 +107,7 @@ class LineReplacementTest extends UnitTest {
         abstract List<String> notationAfterReplacement(ElementType newType);
 
         private static NoteElement afterBarline(Lyric lyric) {
-            return withLyric(StaffElementFactory.note(AFTER_BARLINE_STAFF_POSITION), Script.LATIN, lyric);
+            return withLyric(crotchet(), Script.LATIN, lyric);
         }
     }
 

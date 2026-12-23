@@ -14,6 +14,7 @@ Read `SongLoad` first.
 - `TerminalLoadPass`
 - `BreathMarkLoadPass`
 - `RefusedSongException`
+- `SamePitchGracePairException`
 
 ## Rules
 

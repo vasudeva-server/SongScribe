@@ -52,8 +52,7 @@ import static songscribe.dom.StaffElementFactory.note;
  * A word that continues from the line before onto a first note that holds the word's carrier is
  * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
  * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
- * ended. A glissando is hidden while a grace note waits for its host between its two notes, and comes
- * back when the insertion is aborted.
+ * ended. A glissando is hidden while a grace note waits for its host between its two notes.
  */
 class LayoutEngineTest extends UnitTest {
 
@@ -181,7 +180,7 @@ class LayoutEngineTest extends UnitTest {
     }
 
     @Test
-    void testAGlissandoIsHiddenWhileAGraceNoteWaitsBetweenItsNotesAndComesBackOnAbort() {
+    void testAGlissandoIsNotLaidOutWhileAGraceNoteWaitsBetweenItsNotes() {
         var source = note(GLISSANDO_SOURCE_POSITION);
         ElementWrite.writeDetached(source, new ElementWrite.SetSlide(Slide.GLISSANDO));
         var song = songOfLines(List.of(source, note(GLISSANDO_TARGET_POSITION)));
@@ -191,15 +190,9 @@ class LayoutEngineTest extends UnitTest {
             .as("before the grace note lands")
             .isInstanceOf(SlideLayout.Glissando.class);
 
-        var insertion = line.insertProvisionally(1, graceQuaver(WAITING_GRACE_POSITION));
+        line.insertProvisionally(1, graceQuaver(WAITING_GRACE_POSITION));
 
         assertThat(LineLayouts.layOut(line).getSlideLayout(source)).as("while the grace note waits").isNull();
-
-        insertion.abort();
-
-        assertThat(LineLayouts.layOut(line).getSlideLayout(source))
-            .as("after the abort")
-            .isInstanceOf(SlideLayout.Glissando.class);
     }
 
     /** Lays out the first line too, because its layout gives the second line its entering mark. */

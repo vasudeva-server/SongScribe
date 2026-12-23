@@ -50,6 +50,7 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.Key;
+import songscribe.dom.SamePitchGracePairException;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.TempoSongs;
@@ -342,8 +343,18 @@ class SongFileLoaderTest extends UnitTest {
     private static String pairedGraceAndHostBothSung() {
         return legacyDocument("", legacyLine(
             "",
-            legacyNote("GRACE_QUAVER", element("glissando", "CONNECTED"), legacySyllable("a")),
-            legacyNote("CROTCHET", legacySyllable("b"))));
+            legacyNote("GRACE_QUAVER", LEGACY_GLISSANDO, legacySyllable("a")),
+            legacyNote("CROTCHET", HOST_STAFF_POSITION, legacySyllable("b"))));
+    }
+
+    private static final String LEGACY_GLISSANDO = element("glissando", "CONNECTED");
+
+    /** Not the position of the grace note in front of the host. */
+    private static final int HOST_STAFF_POSITION = 2;
+
+    private static String pairedGraceAndHostOfOnePitch() {
+        return legacyDocument("", legacyLine(
+            "", legacyNote("GRACE_QUAVER", LEGACY_GLISSANDO), legacyNote("CROTCHET")));
     }
 
     private static String legacySyllable(String text) {
@@ -447,6 +458,7 @@ class SongFileLoaderTest extends UnitTest {
             new UnopenableLegacyCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), damaged, DamagedDocumentException.class),
             new UnopenableLegacyCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), damaged, DamagedDocumentException.class),
             new UnopenableLegacyCase("a speed out of range", slowestSongWithBeatChangeThatSlowsIt(), damaged, SpeedOutOfRangeException.class),
+            new UnopenableLegacyCase("a glissando from a grace note to a note of the same pitch", pairedGraceAndHostOfOnePitch(), damaged, SamePitchGracePairException.class),
             new UnopenableLegacyCase("a host syllable that its paired grace note conflicts with", pairedGraceAndHostBothSung(), damaged, ConflictingHostSyllableException.class),
             new UnopenableLegacyCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class, SongIO.NewerVersionException.class));
     }

@@ -411,8 +411,8 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * The one definition of "the same pitch" for a grace note and its follower and for the two
-     * notes of a glissando: the sounding pitch, so an F sharp and a G flat are the same pitch.
+     * The one definition of "the same pitch" for the two notes of a glissando, a grace note and its
+     * host included: the sounding pitch, so an F sharp and a G flat are the same pitch.
      * Ask it only of two notes that are not {@link AccidentalState.Adopting}.
      */
     public boolean soundsSamePitchAs(NoteElement other) {

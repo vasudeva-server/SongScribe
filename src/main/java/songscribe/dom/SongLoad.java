@@ -85,7 +85,8 @@ public final class SongLoad {
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
      *     {@code build} built holds a key change that restates the key already in effect; a
-     *     {@link ConflictingHostSyllableException} when the host of a paired grace note holds a
+     *     {@link SamePitchGracePairException} when a glissando joins a grace note to a note of the
+     *     same pitch; a {@link ConflictingHostSyllableException} when the host of a paired grace note holds a
      *     syllable, in a script in which the grace note holds a syllable or a melisma that does not
      *     stop there; and a {@link SpeedOutOfRangeException} when a speed in the song is out of range
      *     once the load stages have removed every mark that the song cannot keep
@@ -194,7 +195,8 @@ public final class SongLoad {
          *       reads.</li>
          * </ul>
          */
-        RepairedLoad repair() throws ConflictingHostSyllableException, SpeedOutOfRangeException {
+        RepairedLoad repair()
+            throws SamePitchGracePairException, ConflictingHostSyllableException, SpeedOutOfRangeException {
             AttachmentLoadPass.run(song);
             GlissandoLoadPass.run(song);
             TerminalLoadPass.run(song);

@@ -154,7 +154,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * Removes the glissando of the note at {@code index} when no pitched note follows it, after an
      * insertion or a replacement puts the element in front of {@code index + 1}.
      *
-     * @param index can be outside the run, and nothing is then done
+     * @param index can be -1, before the first element, and nothing is then done
      */
     private void settleGlissandoOutOf(int index) {
         if (hasGlissandoWithoutSecondNote(index)) {

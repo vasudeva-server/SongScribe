@@ -260,12 +260,10 @@ public interface StaffElementRun {
     }
 
     /**
-     * A glissando leads to the pitched note directly after its first note. A barline breaks it,
-     * although a word can run over one.
-     *
      * @return the note that the song's glissando from the note at {@code sourceIndex} leads to;
      *     {@code null} when no pitched note stands directly after it, as while a grace note waits
-     *     there for its host, or when the two sound the same pitch
+     *     there for its host, or when the two sound the same pitch, as while a drag holds one of them
+     *     on the pitch of the other
      */
     default @Nullable NoteElement glissandoTargetAt(int sourceIndex) {
         return isSamePitchAsFollower(sourceIndex) ? null : pitchedNoteAfter(sourceIndex);
@@ -273,7 +271,7 @@ public interface StaffElementRun {
 
     /**
      * @return whether the element at {@code index} is a note with a glissando and no pitched note
-     *     stands directly after it in this run; false when {@code index} is outside the run
+     *     stands directly after it in this run; false when {@code index} is -1, before the first element
      */
     default boolean hasGlissandoWithoutSecondNote(int index) {
         return hasIndex(index)
@@ -516,8 +514,11 @@ public interface StaffElementRun {
     }
 
     /**
-     * The song keeps no glissando between two notes that sound the same pitch, a grace note on either
-     * side included.
+     * @param index not negative. A note there, and a note directly after it, must not be
+     *     {@link AccidentalState.Adopting}
+     * @return whether the element at {@code index} and the one directly after it are notes that sound
+     *     the same pitch, as {@link NoteElement#soundsSamePitchAs} defines it; false also when either
+     *     is not a note, or nothing stands after {@code index}
      */
     default boolean isSamePitchAsFollower(int index) {
         if (index + 1 >= elementCount()) {

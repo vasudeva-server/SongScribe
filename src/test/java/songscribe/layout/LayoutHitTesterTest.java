@@ -47,6 +47,7 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
@@ -94,7 +95,7 @@ class LayoutHitTesterTest extends UnitTest {
 
         var types = Stream.of(ElementType.values())
             .filter(type -> !NEVER_APPENDED.contains(type))
-            .filter(type -> line.canInsertRunAt(end, List.of(type.newInstance())))
+            .filter(type -> line.canInsertRunAt(end, List.of(elementOf(type))))
             .map(type -> new AppendedCase(type.name(), () -> atAppendedPosition(type)));
 
         return Stream.concat(types, Stream.of(new AppendedCase(
@@ -138,7 +139,7 @@ class LayoutHitTesterTest extends UnitTest {
 
     /** A new element of {@code type}, at {@link #APPENDED_POSITION} when it is a note. */
     private static StaffElement atAppendedPosition(ElementType type) {
-        var element = type.newInstance();
+        var element = elementOf(type);
 
         return element instanceof NoteElement ? noteOfType(type, APPENDED_POSITION, Stem.AUTO, Dots.NONE) : element;
     }

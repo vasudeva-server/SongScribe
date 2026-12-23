@@ -50,6 +50,7 @@ import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -214,12 +215,7 @@ class SongLoadTest extends UnitTest {
                         new LineRange(FIRST_LINE, FIRST_LINE)))),
 
             new OrderCase("a glissando that leads to a final barline is judged before the barline is removed",
-                () -> {
-                    var sliding = crotchet();
-                    sliding.setSlide(Slide.GLISSANDO);
-
-                    return loadSongOfLines(List.of(List.of(sliding, finalDoubleBarline(), crotchet())));
-                },
+                () -> loadSongOfLines(List.of(List.of(crotchetWithGlissando(), finalDoubleBarline(), crotchet()))),
                 loaded -> {
                     assertThat(loaded.song().getLine(FIRST_LINE).noteAt(0).getSlide()).isNull();
                     assertThat(loaded.report().changes()).extracting(ReportedChange::heading)

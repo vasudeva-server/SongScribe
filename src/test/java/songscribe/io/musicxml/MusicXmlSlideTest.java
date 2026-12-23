@@ -28,6 +28,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.SongFactory;
+import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -50,6 +51,9 @@ class MusicXmlSlideTest extends UnitTest {
         var song = SongFactory.buildSong(line -> {
             for (var index = FIRST_NOTE; index <= LAST_NOTE; index++) {
                 var note = crotchet();
+                // A load removes a glissando between two notes of one pitch.
+                ElementWrite.writeDetached(
+                    note, new ElementWrite.SetStaffPosition(new StaffPosition(index)));
 
                 if (index != LAST_NOTE) {
                     ElementWrite.writeDetached(note, new ElementWrite.SetSlide(slide));

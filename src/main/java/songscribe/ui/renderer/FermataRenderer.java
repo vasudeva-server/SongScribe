@@ -66,7 +66,7 @@ public final class FermataRenderer {
         try (var _ = GraphicsState.save(g2, COLOR)) {
             RenderingUtils.applyDecorationColor(
                 g2, placed.hitTarget(), placed.element(), invariants, frame);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, x, y, true);
+            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, x, y);
         }
     }
 }

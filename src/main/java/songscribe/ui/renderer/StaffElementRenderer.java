@@ -116,13 +116,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // disagree.
         var breathY = invariants.getMiddleLineYSs() + element.seatSp().toSs();
 
-        RenderingUtils.drawBravuraGlyph(
-            g2,
-            element.glyph(),
-            noteX,
-            breathY,
-            true
-        );
+        RenderingUtils.drawBravuraGlyph(g2, element.glyph(), noteX, breathY);
     }
 
     private void renderNoteHead(

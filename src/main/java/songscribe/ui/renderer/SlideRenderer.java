@@ -41,8 +41,6 @@ import static songscribe.util.GraphicsState.Property.COLOR;
  */
 public final class SlideRenderer {
 
-    private static final double NO_SHIFT_SS = 0.0;
-
     private static final double GLISSANDO_STROKE_MULTIPLIER = 1.75;
 
     private static final double GLISSANDO_STROKE_WIDTH_SS =
@@ -79,30 +77,18 @@ public final class SlideRenderer {
             return;
         }
 
-        var slide = note.getSlide();
+        var slideLayout = slideLayout(note, elementIndex, invariants, frame);
 
-        if (slide == null) {
+        if (slideLayout == null) {
             return;
         }
 
         var middleLineYSs = invariants.getMiddleLineYSs();
         var color = determineSlideColor(note, elementIndex, invariants);
 
-        switch (slide) {
-            case FALL -> {
-                if (invariants.getLayoutResult().getSlideLayout(note) instanceof SlideLayout.Fall fall) {
-                    var shiftedFall = fall.translateXSs(previewShiftSs(elementIndex, frame));
-                    drawFallGlyph(g2, shiftedFall, middleLineYSs, color);
-                }
-            }
-
-            case GLISSANDO -> {
-                var glissando = glissandoLayout(note, elementIndex, invariants, frame);
-
-                if (glissando != null) {
-                    drawGlissando(g2, glissando, middleLineYSs, color);
-                }
-            }
+        switch (slideLayout) {
+            case SlideLayout.Fall fall -> drawFallGlyph(g2, fall, middleLineYSs, color);
+            case SlideLayout.Glissando glissando -> drawGlissando(g2, glissando, middleLineYSs, color);
         }
     }
 
@@ -149,8 +135,8 @@ public final class SlideRenderer {
         var target = invariants.requireCurrentLine().pitchedNoteAfter(sourceIndex);
 
         if (target != null) {
-            renderPreviewGlissandoToPreviewElement(
-                g2, sourceIndex, noteAnchors(target, sourceIndex + 1, invariants, NO_SHIFT_SS), invariants);
+            renderPreviewGlissandoTo(
+                g2, sourceIndex, noteAnchors(target, sourceIndex + 1, invariants), invariants);
         }
     }
 
@@ -160,14 +146,14 @@ public final class SlideRenderer {
      * @param g2         Graphics context (staff-space coordinate system)
      * @param sourceIndex the index of a note
      */
-    public void renderPreviewGlissandoToPreviewElement(
+    public void renderPreviewGlissandoTo(
         Graphics2D g2,
         int sourceIndex,
         SlideLayout.NoteAnchors target,
         LineInvariants invariants
     ) {
         var source = invariants.requireCurrentLine().noteAt(sourceIndex);
-        var glissando = noteAnchors(source, sourceIndex, invariants, NO_SHIFT_SS).glissandoTo(target);
+        var glissando = noteAnchors(source, sourceIndex, invariants).glissandoTo(target);
 
         if (glissando != null) {
             drawGlissando(g2, glissando, invariants.getMiddleLineYSs(), g2.getColor());
@@ -175,47 +161,42 @@ public final class SlideRenderer {
     }
 
     /**
-     * @return null when the glissando is too short to draw or has no note to lead to
+     * @return null when the note has no slide, or when its glissando is too short to draw or leads to
+     *     no note
      */
-    private static SlideLayout.@Nullable Glissando glissandoLayout(
+    private static @Nullable SlideLayout slideLayout(
         NoteElement note, int noteIndex, LineInvariants invariants, ElementFrame frame
     ) {
-        if (frame.previewShift() == null) {
-            return invariants.getLayoutResult().getSlideLayout(note) instanceof SlideLayout.Glissando glissando
-                ? glissando
-                : null;
+        var layoutResult = invariants.getLayoutResult();
+        var previewShift = frame.previewShift();
+
+        if (previewShift == null) {
+            return layoutResult.getSlideLayout(note);
         }
 
-        var target = invariants.requireCurrentLine().glissandoTargetAt(noteIndex);
+        var line = invariants.requireCurrentLine();
 
-        if (target == null) {
-            return null;
-        }
-
-        var targetIndex = noteIndex + 1;
-
-        // The preview can insert between the two notes, so each end takes its own shift.
-        return noteAnchors(note, noteIndex, invariants, previewShiftSs(noteIndex, frame))
-            .glissandoTo(noteAnchors(target, targetIndex, invariants, previewShiftSs(targetIndex, frame)));
+        // The preview can insert between the two notes of a glissando, so each end takes its own shift.
+        return SlideLayout.of(
+            line,
+            noteIndex,
+            index -> layoutResult.getElementXSs(line.getElement(index)) + previewShiftSs(index, previewShift));
     }
 
     /**
      * The grace-note insert preview displaces elements without relaying the line out, so what the
      * layout stores for a displaced element is stale by this shift.
      */
-    private static double previewShiftSs(int index, ElementFrame frame) {
-        var previewShift = frame.previewShift();
-        return previewShift != null && previewShift.displaces(index)
-            ? previewShift.shiftSs()
-            : NO_SHIFT_SS;
+    private static double previewShiftSs(int index, ElementFrame.PreviewShift previewShift) {
+        return previewShift.displaces(index) ? previewShift.shiftSs() : 0;
     }
 
     private static SlideLayout.NoteAnchors noteAnchors(
-        NoteElement note, int noteIndex, LineInvariants invariants, double shiftSs
+        NoteElement note, int noteIndex, LineInvariants invariants
     ) {
         return SlideLayout.NoteAnchors.of(
             note,
-            invariants.getLayoutResult().getElementXSs(note) + shiftSs,
+            invariants.getLayoutResult().getElementXSs(note),
             Beaming.of(invariants.requireCurrentLine(), noteIndex)
         );
     }
@@ -255,7 +236,7 @@ public final class SlideRenderer {
 
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(g2, SlideLayout.Fall.GLYPH, fall.originXSs(), originYSs, true);
+            RenderingUtils.drawBravuraGlyph(g2, SlideLayout.Fall.GLYPH, fall.originXSs(), originYSs);
         }
     }
 

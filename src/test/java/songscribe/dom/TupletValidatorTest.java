@@ -44,6 +44,7 @@ import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.minimRest;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -348,10 +349,10 @@ class TupletValidatorTest extends UnitTest {
             .filter(type -> !type.isDuration())
             .flatMap(type -> Stream.of(
                 derivedUnderBoth(type + " that begins the span is refused",
-                    () -> withAtStart(type.newInstance()), TupletGrade.TRIPLET,
+                    () -> withAtStart(elementOf(type)), TupletGrade.TRIPLET,
                     invalid(TupletValidator.Reason.EDGE_IS_NOT_A_NOTE_OR_REST)),
                 derivedUnderBoth(type + " that ends the span is refused",
-                    () -> withAtEnd(type.newInstance()), TupletGrade.TRIPLET,
+                    () -> withAtEnd(elementOf(type)), TupletGrade.TRIPLET,
                     invalid(TupletValidator.Reason.EDGE_IS_NOT_A_NOTE_OR_REST))
             ).flatMap(cases -> cases));
     }
