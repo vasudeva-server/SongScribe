@@ -90,12 +90,17 @@ public record StaffPosition(int value) {
         return value > MIDDLE_LINE.value;
     }
 
-    public boolean isAboveStaff() {
-        return value < -OUTERMOST_STAFF_LINE_SP;
+    /** A ledger line is not a staff line. */
+    public boolean isStaffLine() {
+        return isOnLine() && !isBeyondStaff();
     }
 
-    public boolean isBelowStaff() {
-        return value > OUTERMOST_STAFF_LINE_SP;
+    public boolean isOuterStaffLine() {
+        return Math.abs(value) == OUTERMOST_STAFF_LINE_SP;
+    }
+
+    public boolean isBeyondStaff() {
+        return Math.abs(value) > OUTERMOST_STAFF_LINE_SP;
     }
 
     public boolean needsLedgerLines() {

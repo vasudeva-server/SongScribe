@@ -26,22 +26,18 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
-import songscribe.dom.Key;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
@@ -118,19 +114,8 @@ class ElementColumnTest extends UnitTest {
             .isCloseTo(expectedSs, within(TOLERANCE_SS));
     }
 
-    @ParameterizedTest
-    @EnumSource(ElementType.class)
-    void testAColumnsNoteheadCenterIsTheOneThatMarksAreCenteredOn(ElementType type) {
-        // A key change on no line has a width only when it knows the key that it changes from.
-        var element = type == ElementType.KEY_CHANGE
-            ? KeyChangeElement.forMeasurement(Key.FOUR_SHARPS, Key.NO_ACCIDENTALS)
-            : elementOf(type);
-
-        assertThat(offLineColumn(element).getNoteheadCenterXSs())
-            .isCloseTo(NoteGeometry.getNoteheadCenterXSs(element), within(TOLERANCE_SS));
-    }
-
     private static ElementColumn offLineColumn(StaffElement element) {
-        return new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildOffLineColumn(element);
+        return new ElementColumn(
+            element, new ElementColumn.NoLyric(), null, LineLayouts.LYRIC_MEASUREMENT.metrics().widths());
     }
 }

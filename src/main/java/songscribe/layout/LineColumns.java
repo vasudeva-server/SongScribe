@@ -37,13 +37,19 @@ import songscribe.dom.StaffElement;
  * <p>There is one column for every element of the line as it was laid out, so a lookup of such an
  * element uses {@link #require}: a missing column there is a defect in the layout, not a state of
  * the song. {@link #find} is for a caller that can ask about an element the line does not hold.
+ *
+ * <p>The line can be edited after it was laid out, so an index into {@link #line()} matches the
+ * columns only while the line is as it was laid out.
  */
 public final class LineColumns {
 
+    private final Line line;
     private final List<ElementColumn> columns;
     private final Map<StaffElement, ElementColumn> columnsByElement;
 
-    private LineColumns(List<ElementColumn> columns, Map<StaffElement, ElementColumn> columnsByElement) {
+    private LineColumns(
+        Line line, List<ElementColumn> columns, Map<StaffElement, ElementColumn> columnsByElement) {
+        this.line = line;
         this.columns = columns;
         this.columnsByElement = columnsByElement;
     }
@@ -59,7 +65,11 @@ public final class LineColumns {
             byElement.put(line.getElement(i), column);
         }
 
-        return new LineColumns(List.copyOf(columns), Map.copyOf(byElement));
+        return new LineColumns(line, List.copyOf(columns), Map.copyOf(byElement));
+    }
+
+    public Line line() {
+        return line;
     }
 
     /**

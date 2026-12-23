@@ -137,7 +137,7 @@ public final class GraceModeManager {
             return hostPlace.on(
                 component.requireLayoutResult(),
                 layout -> InsertionSpacingCalculator.calculateInsertion(
-                    insertion.projectedPairing(previewElement), layout, component.getLyricMeasurement()
+                    insertion.projectedPairing(previewElement), layout
                 )
             );
         }
@@ -317,8 +317,7 @@ public final class GraceModeManager {
         }
 
         if (!InsertionSpacingCalculator.hasRoomForGraceNote(
-                line, xIndex, lineComponent.requireLayoutResult(),
-                lineComponent.getLyricMeasurement())) {
+                line, xIndex, lineComponent.requireLayoutResult())) {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(lineComponent),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,

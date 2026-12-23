@@ -7,32 +7,11 @@ Paths are under `src/main/java/songscribe/layout/` unless they start with anothe
 
 ### D1. What gap to the next syllable the column of an element on no line holds
 
-**Decision:** A. `LayoutResult` holds the `LyricMeasurement` in place of its `script` and `lyricRowGeometry` fields.
-`buildOffLineColumn` is an instance method of `ElementColumnBuilder`, and `LayoutHitTester` builds the builder from
-that measurement.
-
-A column's gap to the next syllable becomes a constructor value (C3), so `ElementColumnBuilder.buildOffLineColumn`
-(`ElementColumnBuilder.java:125`) must state one. It is static and has no `LyricWidths`. Its two callers are
-`LayoutHitTester.besideElementsXSs` (`LayoutHitTester.java:268`), which appends the column after every column of the
-line (`:280`) and reads only the natural length of the last spring (`:283`), and `LayoutHitTester.firstElementXSs`
-(`:328`), which passes it as the only column. In both, no column follows it. The gap of a column with no lyric text is
-read when a syllable follows it (`HorizontalSpacingCalculator.lyricGapRequirementSs`, `HorizontalSpacingCalculator.java:644`).
-
-- **A. The column takes the word gap, as every column with no syllable does (`ElementColumnBuilder.java:111-113`).**
-  `buildOffLineColumn` gets a `LyricWidths`, as a parameter or as an instance method of the builder. `LayoutHitTester`
-  holds only a `LayoutResult` (`LayoutResult.java:120`), and `LayoutResult.Builder` reads the script and the row
-  geometry from its `LyricMeasurement` and keeps neither the metrics nor the widths (`LayoutResult.java:659-662`), so
-  `LayoutResult` keeps the `LyricMeasurement` and the hit tester reads it.
-  - Pro: every `ElementColumn` holds the gap that its lyric slot implies, so any column can stand before a column with a
-    syllable. The `@return` warning of `buildOffLineColumn` (`ElementColumnBuilder.java:122-123`) is deleted, as
-    *Findings claimed* expects.
-  - Con: `LayoutResult` holds a `LyricMeasurement` that serves only `LayoutHitTester.java:268` and `:328`, and neither
-    of those calls leads to a read of the gap that it supplies.
-- **B. `buildOffLineColumn` stays static and passes a gap of 0 to the constructor.**
-  - Pro: `LayoutResult` gains no state.
-  - Con: a column exists that gives a following syllable no clearance at `HorizontalSpacingCalculator.java:644`, and only
-    the Javadoc of `buildOffLineColumn` keeps a caller from placing a lyric column after it. The warning stays, which
-    *Findings claimed* says goes.
+**Decision:** the question does not arise, because no column is built for an element on no line. The one reader that
+needs its reach, `LayoutHitTester.onHoveredElementXSs`, reads `ElementColumn.Extents.of(element, Beaming.UNBEAMED)`, which
+holds no gap. The preview after the last element takes its column from the projected insertion (step 3, D1).
+`LayoutResult` holds the `LyricMeasurement` in place of its `script` and `lyricRowGeometry` fields, because that
+insertion needs it.
 
 ## Confirmations
 
@@ -102,7 +81,7 @@ extent for every other element.
 - **The gap to the next syllable** is a constructor value, the field is final, and `setMinGapToNextSyllableSs`
   (`ElementColumn.java:347`) is deleted. References: one caller, `ElementColumnBuilder.java:114`. `ElementColumn` owns
   the invariant that the gap is the one its lyric slot implies (`ElementColumnBuilder.java:111-113`); step 3 decides the
-  form. D1 settles the value for a column on no line.
+  form.
 - **The notehead width** is not stored. `getNoteheadWidthSs()` returns the element type's width for a note
   (`elementType.isNote()`, `getElementWidthSs()`), and `extents.rightExcludingAugmentationSs()` otherwise, which is the
   rule that the constructor default (`ElementColumn.java:69`) and `ElementColumnBuilder.java:146-148` state together.
@@ -130,11 +109,10 @@ extent for every other element.
   (*Findings claimed*).
 - **`LyricSlot`** stays one sealed type of four records, with no nullable field beside it (*Findings claimed*).
 - **`Extents`** stays one record that `ElementColumn` holds, and its stem edges stay the standard-length ones for a
-  beamed member (*Findings claimed*). It owns the fact that its five values are distinct measures: five adjacent
-  `double` components can be transposed at `ElementColumnBuilder.java:133` and at the three test constructions. Step 3
-  decides the form.
-- **The left and right extent calculations** stay in `ElementColumnBuilder` and keep reading `NoteGeometry`,
-  `DotGeometry`, `StemGeometry` and `SlideLayout.Fall` (*Findings claimed*, settled at the map of pass 18c).
+  beamed member (*Findings claimed*). Step 3 decides what keeps its measures from being transposed (D3).
+- **The left and right extent calculations** are in `ElementColumn.Extents`, whose factory `of(element, beaming)` derives
+  every extent, and they still read `NoteGeometry`, `DotGeometry`, `StemGeometry` and `SlideLayout.Fall` (*Findings
+  claimed*).
 - **The two `buildColumns` overloads** are not merged over `StaffElementRun`. They differ in where the beam comes from
   (`line.spanRegistry().findBeamJoining(i)` against `ProjectedLine.beamJoining(i)`, which is `null` for an inserted
   element) and in the key-change stand-in, and `StaffElementRun` has neither query (symbols overview of

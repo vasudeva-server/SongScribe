@@ -24,8 +24,10 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
+import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 
 /**
@@ -35,7 +37,7 @@ import songscribe.dom.StaffElement;
  * A column is immutable except for its X, the X of the element's origin. The X is 0 until the line
  * is spaced, and every edge and center derived from it means nothing until then. Horizontal
  * extents are offsets from the origin. Vertical positions are screen-down, so a smaller value is
- * higher on the staff.
+ * higher on the staff. An absolute vertical position is in staff spaces from the middle staff line.
  * <p>
  * The vertical span of a column is that of its element head and stem. For a beamed note the stem
  * is one of standard length, not the drawn one.
@@ -54,14 +56,13 @@ public final class ElementColumn {
      */
     ElementColumn(
         StaffElement element,
-        Extents extents,
         LyricSlot lyricSlot,
         @Nullable Beam beam,
         LyricWidths widths) {
         this.element = element;
-        this.extents = extents;
         this.lyricSlot = lyricSlot;
         this.beam = beam;
+        extents = Extents.of(element, Beaming.of(beam));
 
         // A column with no syllable also keeps a gap, so a syllable after it stays clear.
         minGapToNextSyllableSs = lyricSlot instanceof MeasuredSyllable measured
@@ -73,18 +74,74 @@ public final class ElementColumn {
      * The geometry extents of a column's element, all relative to the element's origin horizontally
      * and to its staff position vertically.
      */
-    record Extents(double leftSs, RightExtents right, VerticalBand headAndStem) {}
+    record Extents(double leftSs, RightExtents right, VerticalBand headAndStem) {
 
-    /** The right extent with and without augmentation: dots and a fall. */
-    record RightExtents(double fullSs, double excludingAugmentationSs) {
+        /**
+         * @param element a key change on no line must come from {@link KeyChangeElement#forMeasurement}
+         */
+        static Extents of(StaffElement element, Beaming beaming) {
+            return new Extents(leftSsOf(element), rightOf(element, beaming), headAndStemOf(element, beaming));
+        }
 
-        RightExtents {
-            if (excludingAugmentationSs > fullSs) {
-                throw new IllegalArgumentException(
-                    "extent without augmentation " + excludingAugmentationSs + " exceeds the full " + fullSs);
+        private static double leftSsOf(StaffElement element) {
+            return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
+        }
+
+        private static RightExtents rightOf(StaffElement element, Beaming beaming) {
+            if (!(element instanceof NoteElement note)) {
+                var glyphWidthSs = element.getGlyphWidthSs();
+                var fullSs = element instanceof RestElement rest
+                    ? DotGeometry.dotsRightExtentSs(rest)
+                    : glyphWidthSs;
+
+                return new RightExtents(fullSs, glyphWidthSs);
             }
+
+            var flagBoundsSs = StemGeometry.flagBBoxLocalSs(note, beaming);
+            var flagRightSs = flagBoundsSs == null ? 0.0 : flagBoundsSs.rightSs();
+            var headRightSs = note.getType().getElementWidthSs();
+            var headAndDotsRightSs = DotGeometry.dotsRightExtentSs(note, beaming);
+            var fullSs = Math.max(headAndDotsRightSs, flagRightSs);
+
+            // A fall leads to no second note, so no gap between two notes can hold its room, and the
+            // column of its own note does. Like the dots, the room counts only toward the minimum extent,
+            // so the next element moves only when the minimum gap needs it.
+            if (note.hasFall()) {
+                // The fall starts after the notehead and the dots, not after the flag, so its room is not
+                // added to the width of the flag.
+                fullSs = Math.max(fullSs, headAndDotsRightSs + SlideLayout.Fall.reservedWidthSs());
+            }
+
+            return new RightExtents(fullSs, Math.max(headRightSs, flagRightSs));
+        }
+
+        private static VerticalBand headAndStemOf(StaffElement element, Beaming beaming) {
+            var elementType = element.getType();
+            var headTopSs = elementType.getNoteheadTopOffsetSs();
+            var headBottomSs = elementType.getNoteheadBottomOffsetSs();
+
+            if (!(element instanceof NoteElement note) || !elementType.isNoteWithStem()) {
+                return new VerticalBand(headTopSs, headBottomSs);
+            }
+
+            var stemTipYSs = calculateStemTipYSs(note, beaming);
+
+            return note.direction().isUp()
+                ? new VerticalBand(stemTipYSs, headBottomSs)
+                : new VerticalBand(headTopSs, stemTipYSs);
+        }
+
+        private static double calculateStemTipYSs(NoteElement note, Beaming beaming) {
+            // Spacing reads this edge before the beam is laid out, so a beamed note has no drawn tip
+            // yet. Do not replace the standard-length tip with the notehead edge.
+            return beaming == Beaming.BEAMED
+                ? StemGeometry.standardStemTipYSs(note)
+                : StemGeometry.unbeamedStemTipYSs(note);
         }
     }
+
+    /** The right extent with and without augmentation: dots and a fall. */
+    record RightExtents(double fullSs, double excludingAugmentationSs) {}
 
     /**
      * What stands under a column in the lyric row, in the one script the column was built for.
@@ -189,11 +246,9 @@ public final class ElementColumn {
             return rightExtentSs;
         }
 
-        var positionSs = getPositionSs();
-        var flagTopYSs = positionSs + flagBoundsSs.topSs();
-        var flagBottomYSs = positionSs + flagBoundsSs.bottomSs();
+        var flagBand = new VerticalBand(flagBoundsSs.topSs(), flagBoundsSs.bottomSs()).shiftedBy(getPositionSs());
 
-        if (flagBottomYSs <= neighbor.topSs() || flagTopYSs >= neighbor.bottomSs()) {
+        if (flagBand.overlapSs(neighbor) <= 0.0) {
             return getNoteheadWidthSs();
         }
 
@@ -216,11 +271,8 @@ public final class ElementColumn {
         return element.getGlyphWidthSs();
     }
 
-    /**
-     * Agrees with {@link NoteGeometry#getNoteheadCenterXSs} for every type.
-     */
     public double getNoteheadCenterXSs() {
-        return xSs + getNoteheadWidthSs() / 2.0;
+        return xSs + NoteGeometry.getNoteheadCenterXSs(element);
     }
 
     /**
@@ -245,10 +297,6 @@ public final class ElementColumn {
         return extents.headAndStem().shiftedBy(getPositionSs());
     }
 
-    public double getAbsoluteTopYSs() {
-        return absoluteBand().topSs();
-    }
-
     /**
      * This column's <em>left-facing</em> vertical span: the ink a neighbor approaching from the
      * left can meet, not the whole span. An up-stem hangs off the notehead's right edge, so the
@@ -257,11 +305,7 @@ public final class ElementColumn {
      */
     public VerticalBand leftFacingBand() {
         return new VerticalBand(
-            getPositionSs() + element.getType().getNoteheadTopOffsetSs(), getAbsoluteBottomYSs());
-    }
-
-    public double getAbsoluteBottomYSs() {
-        return absoluteBand().bottomSs();
+            getPositionSs() + element.getType().getNoteheadTopOffsetSs(), absoluteBand().bottomSs());
     }
 
     public boolean isLyricMissing() {

@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -36,8 +35,8 @@ public final class TrillGeometry {
 
     private TrillGeometry() {}
 
-    public static double glyphLeftXSs(double columnXSs, StaffElement element) {
-        return columnXSs + NoteGeometry.centeredOffsetSs(element, GLYPH_WIDTH_SS);
+    public static double glyphLeftXSs(ElementColumn column) {
+        return column.getXSs() + NoteGeometry.centeredOffsetSs(column.getElement(), GLYPH_WIDTH_SS);
     }
 
     public static boolean isSingleNote(Trill trill) {
@@ -45,13 +44,12 @@ public final class TrillGeometry {
     }
 
     public static Footprint inkExtentSs(Trill trill, LineColumns.SpanColumns columns) {
-        var leftXSs = glyphLeftXSs(columns.anchorColumn().getXSs(), columns.anchorColumn().getElement());
+        var leftXSs = glyphLeftXSs(columns.anchorColumn());
 
         if (isSingleNote(trill)) {
             return new Footprint(leftXSs, GLYPH_WIDTH_SS);
         }
 
-        return Footprint.spanning(
-            leftXSs, columns.endColumn().getXSs() + columns.endColumn().getElement().getType().getElementWidthSs());
+        return Footprint.spanning(leftXSs, columns.endColumn().getNoteheadRightEdgeXSs());
     }
 }

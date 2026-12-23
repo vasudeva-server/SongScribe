@@ -21,21 +21,26 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.Direction;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
@@ -45,16 +50,20 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.withLyric;
+import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.noteOfType;
 
 /**
  * A word that continues from the line before onto a first note that holds the word's carrier is
  * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
  * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
- * ended. A glissando is hidden while a grace note waits for its host between its two notes.
+ * ended. A glissando is hidden while a grace note waits for its host between its two notes. The
+ * stems of two tied notes beyond the staff decide how far the tie sits from them, unless the tie must
+ * go over the dot of the first note.
  */
 class LayoutEngineTest extends UnitTest {
 
@@ -190,28 +199,103 @@ class LayoutEngineTest extends UnitTest {
         assertThat(LineLayouts.layOut(line).getSlideLayout(source)).as("while the grace note waits").isNull();
     }
 
+    /** The stems of the two notes of a tie, in the order of the notes. */
+    private enum StemPair {
+        BOTH_UP(Direction.UP, Direction.UP),
+        BOTH_DOWN(Direction.DOWN, Direction.DOWN),
+        UP_THEN_DOWN(Direction.UP, Direction.DOWN),
+        DOWN_THEN_UP(Direction.DOWN, Direction.UP);
+
+        private final Stem first;
+        private final Stem second;
+
+        StemPair(Direction first, Direction second) {
+            this.first = new Stem.Forced(first);
+            this.second = new Stem.Forced(second);
+        }
+    }
+
+    /** Two tied notes at {@code position}. */
+    private record TiedPair(StaffPosition position, StemPair stems) {}
+
+    private static Stream<TiedPair> tiedPairs(Predicate<? super StaffPosition> positions, StemPair... stemPairs) {
+        return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value())
+            .mapToObj(StaffPosition::new)
+            .filter(positions)
+            .flatMap(position -> Stream.of(stemPairs).map(stems -> new TiedPair(position, stems)));
+    }
+
+    private static boolean isLedgerLine(StaffPosition position) {
+        return position.isOnLine() && position.isBeyondStaff();
+    }
+
+    static Stream<TiedPair> pairsOnLedgerLinesWithStemsAlike() {
+        return tiedPairs(LayoutEngineTest::isLedgerLine, StemPair.BOTH_UP, StemPair.BOTH_DOWN);
+    }
+
+    static Stream<TiedPair> pairsBeyondTheStaffWithOpposedStems() {
+        return tiedPairs(StaffPosition::isBeyondStaff, StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
+    }
+
+    static Stream<TiedPair> pairsOnLedgerLinesAboveTheStaffWithOpposedStems() {
+        return tiedPairs(
+            position -> isLedgerLine(position) && !position.isBelowMiddleLine(),
+            StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
+    }
+
+    /** The corpus is the engraving rule: a tie on a ledger line sits as on the outer staff line when the stems are not opposed. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnLedgerLinesWithStemsAlike")
+    void testATieOnALedgerLineSeatsAsOneOnTheOuterStaffLineWhenItsStemsAreNotOpposed(TiedPair pair) {
+        var outerStaffLine = new StaffPosition(
+            Integer.signum(pair.position().value()) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
+
+        assertThat(tieSeatSs(pair, Dots.NONE))
+            .isCloseTo(tieSeatSs(new TiedPair(outerStaffLine, pair.stems()), Dots.NONE), within(TOLERANCE_SS));
+    }
+
+    /** The corpus is the engraving rule: with opposed stems, a tie beyond the staff attaches at the sides of the noteheads. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsBeyondTheStaffWithOpposedStems")
+    void testATieWithOpposedStemsSeatsAtTheSidesOfTheNoteheadsBeyondTheStaff(TiedPair pair) {
+        assertThat(tieSeatSs(pair, Dots.NONE)).isCloseTo(Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
+    }
+
+    /**
+     * The corpus is the engraving rule: a tie goes over the dot of its first note, and this comes
+     * before the rule for opposed stems.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnLedgerLinesAboveTheStaffWithOpposedStems")
+    void testATieWithOpposedStemsGoesOverTheDotOfItsFirstNoteOnALedgerLineAboveTheStaff(TiedPair pair) {
+        var seatSs = tieSeatSs(pair, Dots.ONE);
+
+        assertThat(seatSs)
+            .isCloseTo(tieSeatSs(new TiedPair(pair.position(), StemPair.BOTH_DOWN), Dots.ONE), within(TOLERANCE_SS))
+            .isGreaterThan(Staff.HALF_SPACE_SS + TOLERANCE_SS);
+    }
+
+    /** The distance from the notes to the start of the laid-out tie, positive on the side the tie is drawn on. */
+    private static double tieSeatSs(TiedPair pair, Dots firstNoteDots) {
+        var position = pair.position();
+        var stems = pair.stems();
+        var first = noteOfType(ElementType.CROTCHET, position.value(), stems.first, firstNoteDots);
+        var song = buildSong(line -> {
+            line.append(first);
+            line.append(note(position.value(), stems.second));
+            line.line().addTie(first);
+        });
+
+        var tieLayouts = LineLayouts.layOut(song.getLine(0)).tieLayouts();
+
+        assertThat(tieLayouts).as("the two notes are tied").hasSize(1);
+
+        var tieLayout = tieLayouts.getFirst();
+
+        return tieLayout.placement().tie().arcSign() * (tieLayout.startYSs() - position.toSs());
+    }
+
     /** Lays out the first line too, because its layout gives the second line its entering mark. */
-    @ParameterizedTest
-    @ValueSource(ints = {-10, -8, -6, 6, 8, 10, 12})
-    void testATieOnALedgerLineSeatsAsOneOnAnOuterStaffLineWhenItsStemsAreNotOpposed(int staffPosition) {
-        var ledger = new StaffPosition(staffPosition);
-        var outerLine = new StaffPosition(Integer.signum(staffPosition) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
-        var arcSign = Integer.signum(staffPosition);
-
-        assertThat(LayoutEngine.tieSeatSs(ledger, arcSign, false, LayoutEngine.TieStems.NOT_OPPOSED))
-            .isEqualTo(LayoutEngine.tieSeatSs(outerLine, arcSign, false, LayoutEngine.TieStems.NOT_OPPOSED));
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {-10, -9, -8, -7, -6, -5, 5, 6, 7, 8, 9, 10, 11, 12})
-    void testATieWithOpposedStemsSeatsAtTheHeadBoxEdgeEverywhereBeyondTheStaff(int staffPosition) {
-        var arcSign = Integer.signum(staffPosition);
-
-        assertThat(LayoutEngine.tieSeatSs(
-            new StaffPosition(staffPosition), arcSign, false, LayoutEngine.TieStems.OPPOSED))
-            .isEqualTo(Staff.HALF_SPACE_SS);
-    }
-
     private static LayoutResult layOutSecondLine(Song song) {
         var first = LineLayouts.layOut(song.getLine(0));
 

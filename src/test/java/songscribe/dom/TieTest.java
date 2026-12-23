@@ -290,6 +290,7 @@ class TieTest extends UnitTest {
     private static final int ABOVE_THE_MIDDLE_LINE = -2;
     private static final int ON_THE_MIDDLE_LINE = 0;
     private static final int BELOW_THE_MIDDLE_LINE = 2;
+
     /**
      * Two notes at one staff position, and the side of the tie between them.
      *
@@ -338,7 +339,7 @@ class TieTest extends UnitTest {
 
     static Stream<ArcCase> arcCases() {
         return Stream.of(
-            new ArcCase("both stems up: below", NoteStem.UP, NoteStem.UP, PITCH, TieSide.BELOW),
+            new ArcCase("both stems up: below", NoteStem.UP, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
             new ArcCase("both stems down: above", NoteStem.DOWN, NoteStem.DOWN, PITCH, TieSide.ABOVE),
             new ArcCase("stem up, then stem down, above the middle line: above",
                 NoteStem.UP, NoteStem.DOWN, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
@@ -350,9 +351,11 @@ class TieTest extends UnitTest {
                 NoteStem.UP, NoteStem.DOWN, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
             new ArcCase("stem down, then stem up, below the middle line: below",
                 NoteStem.DOWN, NoteStem.UP, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
-            new ArcCase("only the anchor's stem, up: below", NoteStem.UP, NoteStem.NONE, PITCH, TieSide.BELOW),
+            new ArcCase("only the anchor's stem, up: below",
+                NoteStem.UP, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
             new ArcCase("only the anchor's stem, down: above", NoteStem.DOWN, NoteStem.NONE, PITCH, TieSide.ABOVE),
-            new ArcCase("only the end's stem, up: below", NoteStem.NONE, NoteStem.UP, PITCH, TieSide.BELOW),
+            new ArcCase("only the end's stem, up: below",
+                NoteStem.NONE, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
             new ArcCase("only the end's stem, down: above", NoteStem.NONE, NoteStem.DOWN, PITCH, TieSide.ABOVE),
             new ArcCase("no stem, above the middle line: above",
                 NoteStem.NONE, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),

@@ -49,16 +49,14 @@ delete every note that no later step acts on. A finding for a later step goes in
 
 ## Findings claimed
 
-- `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
-  (`ElementColumnBuilder.java:153-217`) read the note-local extent that the `layout` note geometry owns: the
-  left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
+- The left and right extent calculators of `ElementColumn.Extents`, reached through `Extents.of(element, beaming)`,
+  read the note-local extent that the `layout` note geometry owns: the left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
   `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
   room for a fall (`SlideLayout.Fall.reservedWidthSs`). Settled at the map of pass 18c.
 - `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
   inside a column. Step 2 decides whether a column owns them.
 - A beamed member's column holds a standard-length stem edge on purpose.
-  `ElementColumnBuilder.calculateStemTopSs` and `calculateStemBottomSs` choose by the column's
-  `Beaming` between `StemGeometry.unbeamedStemTipYSs`, the drawn tip of an unbeamed note, and, for a
+  The head-and-stem calculator of `ElementColumn.Extents` chooses by the column's `Beaming` between `StemGeometry.unbeamedStemTipYSs`, the drawn tip of an unbeamed note, and, for a
   beamed member, `StemGeometry.standardStemTipYSs`, because three readers of the column's stem extent
   run before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:101-102`),
   `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:173`) and `StructuralStacker.rawObstacleTopSs`
@@ -68,12 +66,11 @@ delete every note that no later step acts on. A finding for a later step goes in
 - `layout/ElementColumnBuilderTest` was added by pass 18c2 and is untriaged.
 - `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
   that pairs the two, and do not pass `@Nullable Beam` in its place. Callers that hold a note in no line
-  state the answer themselves (`layout/LayoutHitTester.java:233`, `GraceGlissandoPreviewOverlay`, and
-  `ElementColumnBuilder.buildOffLineColumn`, which has no beam), so a pair would have to accept any
-  `Beaming` for any note, and a wrong pairing would still compile.
+  state the answer themselves (`LayoutHitTester.onHoveredElementXSs` and `GraceGlissandoPreviewOverlay`), so a
+  pair would have to accept any `Beaming` for any note, and a wrong pairing would still compile.
 - `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. Their guarded callers
-  are `ElementColumnBuilder`, `LayoutEngine.calculateUnbeamedStems` and `StaffElementRenderer.renderStem`.
+  are `ElementColumn.Extents`, `LayoutEngine.calculateUnbeamedStems` and `StaffElementRenderer.renderStem`.
   Do not add a `StemmedNoteElement` subtype to carry the fact: which types have a stem would then be stated
   by the element type and again by the class that its factory builds, and every `isNoteWithStem()` check
   would stay, as an `instanceof`. The register keeps this entry for passes 18q and 19.
@@ -82,11 +79,17 @@ delete every note that no later step acts on. A finding for a later step goes in
   Do not add a nullable field for one of them beside it. `ElementColumnBuilder` decides the slot, from
   `StaffElementRun.isSyllableMissingAt` and the width in `LyricFontMetrics`; the spacing and
   `LyricLayoutBuilder` read the slot and never ask again whether a lyric is missing.
-- `ElementColumnBuilder` creates an `ElementColumn` and then sets two of its values: the
-  notehead width (`buildInkColumn`), and its gap to the next syllable (`buildColumn`). Make a column
-  take both at construction, and remove the two setters. The warning in the Javadoc of
-  `buildOffLineColumn` that no column with a lyric can follow it then goes too.
+- The constructor of `ElementColumn` derives the extents and the gap to the next syllable, so nothing but its X is set
+  after construction. Do not pass either one in.
 
 ## Findings raised
 
 ## Domain promises decided
+
+- A tie between two notes on ledger lines, above or below the staff, is drawn as a tie on the top or bottom
+  staff line is drawn, when the two stems have the same direction. A tie between two notes in a space
+  beyond a ledger line attaches at the sides of the noteheads.
+- A tie between two notes with stems in opposite directions is above the noteheads when the notes are
+  above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
+  and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
+  exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.

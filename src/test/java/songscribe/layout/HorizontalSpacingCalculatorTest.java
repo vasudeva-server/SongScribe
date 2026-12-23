@@ -219,6 +219,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var narrowestSyllableSs = pairWidths.closestSs() - SYLLABLE_WIDTH_MARGIN_SS;
         var widestSyllableSs = pairWidths.farthestSs() + SYLLABLE_WIDTH_MARGIN_SS;
         var widthsBetween = 0;
+        var extenderCount = 0;
 
         for (var targetSs = narrowestSyllableSs; targetSs <= widestSyllableSs; targetSs += SYLLABLE_WIDTH_STEP_SS) {
             var metrics = metricsForSyllableWidth(SYLLABLE_WIDER_THAN_A_PAIR, targetSs);
@@ -235,8 +236,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                     .as("the fixture reaches the case only if the host's stem points down")
                     .isEqualTo(Direction.DOWN);
 
-                assertThat(fitted.lyrics().connectors())
-                    .filteredOn(connector -> connector.kind() == LyricConnectorLayout.Kind.EXTENDER)
+                var extenders = fitted.lyrics().connectors().stream()
+                    .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.EXTENDER)
+                    .toList();
+                extenderCount += extenders.size();
+
+                assertThat(extenders)
                     .allSatisfy(extender -> assertThat(extender.endXSs() - extender.startXSs())
                         .as("the melisma after a syllable %s wide at a staff width of %s",
                             syllableWidthSs, fitted.widthSs())
@@ -246,6 +251,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
         assertThat(widthsBetween)
             .as("syllable widths wider than the pair at its closest and narrower than it at its widest")
+            .isPositive();
+        assertThat(extenderCount)
+            .as("melisma lines drawn over the whole sweep")
             .isPositive();
     }
 

@@ -55,7 +55,7 @@ public final class LayoutResult {
     /** The room a painted line needs below its midline for the pointer to reach every staff position. */
     private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
 
-    private final LineColumns lineColumns;
+    private final HorizontalNudges nudges;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> allStemLayouts;
     private final List<TieLayout> tieLayouts;
@@ -79,7 +79,7 @@ public final class LayoutResult {
     private final LayoutHitTester hitTester;
 
     private LayoutResult(Builder builder) {
-        lineColumns = builder.lineColumns;
+        nudges = builder.nudges;
         beamLayouts = Map.copyOf(builder.beamLayouts);
 
         var mergedStems = new HashMap<>(builder.stemLayouts);
@@ -119,7 +119,7 @@ public final class LayoutResult {
     }
 
     private LayoutResult(LayoutResult source, HitRegistry hitRegistry) {
-        lineColumns = source.lineColumns;
+        nudges = source.nudges;
         beamLayouts = source.beamLayouts;
         allStemLayouts = source.allStemLayouts;
         tieLayouts = source.tieLayouts;
@@ -153,21 +153,29 @@ public final class LayoutResult {
      * @return null if the element was not laid out
      */
     public @Nullable ElementColumn getElementColumn(StaffElement element) {
-        return lineColumns.find(element);
+        return nudges.lineColumns().find(element);
     }
 
     /**
      * @param element an element of the line this result lays out
      */
     public ElementColumn requireElementColumn(StaffElement element) {
-        return lineColumns.require(element);
+        return nudges.lineColumns().require(element);
     }
 
     /**
      * @param element an element of the line this result lays out
      */
     public double getElementXSs(StaffElement element) {
-        return lineColumns.require(element).getXSs();
+        return requireElementColumn(element).getXSs();
+    }
+
+    /**
+     * @param element an element of the line this result lays out
+     * @return the X that spacing solved for the element, before its stored offset moved it
+     */
+    double spacedXSs(StaffElement element) {
+        return getElementXSs(element) - nudges.limitedNudgeSs(element);
     }
 
     /**
@@ -320,7 +328,7 @@ public final class LayoutResult {
      * @return the rightmost solved column edge, or 0 when the chain holds no columns
      */
     public double contentRightEdgeSs() {
-        return lineColumns.columns().stream()
+        return nudges.lineColumns().columns().stream()
             .mapToDouble(ElementColumn::getRightEdgeXSs)
             .max()
             .orElse(0);
@@ -388,26 +396,28 @@ public final class LayoutResult {
         return hitTester.findInsertionIndex(mouseXSs, line);
     }
 
-    /** The contract is that of {@link LayoutHitTester#previewXSs}. */
+    /** The contract is that of {@link LayoutHitTester#previewXSs} and of its class. */
     public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
         return hitTester.previewXSs(insertionIndex, mouseXSs, previewElement, line);
     }
 
-    /** The contract is that of {@link LayoutHitTester#insertionMarkerXSs}. */
+    /** The contract is that of {@link LayoutHitTester#insertionMarkerXSs} and of its class. */
     public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
         return hitTester.insertionMarkerXSs(insertionIndex, element, line);
     }
 
-    public static Builder builder(
-        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, LineColumns lineColumns) {
-        return new Builder(staffHeader, lyricMeasurement, lineColumns);
+    /**
+     * @param nudges already applied to their columns
+     */
+    static Builder builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalNudges nudges) {
+        return new Builder(staffHeader, lyricMeasurement, nudges);
     }
 
     @Override
     public String toString() {
         return String.format(
             "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
-            lineColumns.size(),
+            nudges.lineColumns().size(),
             decorationLayouts.size(),
             contentAboveStaffSs,
             contentBelowStaffSs
@@ -641,7 +651,7 @@ public final class LayoutResult {
      */
     public static final class Builder {
 
-        private final LineColumns lineColumns;
+        private final HorizontalNudges nudges;
         private final Map<Beam, BeamLayout> beamLayouts;
         private final Map<StaffElement, StemLayout> stemLayouts;
         private final List<TieLayout> tieLayouts;
@@ -658,10 +668,10 @@ public final class LayoutResult {
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
         private boolean overflowsStaffWidth = false;
 
-        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, LineColumns lineColumns) {
+        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalNudges nudges) {
             this.staffHeader = staffHeader;
             this.lyricMeasurement = lyricMeasurement;
-            this.lineColumns = lineColumns;
+            this.nudges = nudges;
             beamLayouts = new HashMap<>();
             stemLayouts = new HashMap<>();
             tieLayouts = new ArrayList<>();
@@ -673,7 +683,7 @@ public final class LayoutResult {
         }
 
         public LineColumns lineColumns() {
-            return lineColumns;
+            return nudges.lineColumns();
         }
 
         /**

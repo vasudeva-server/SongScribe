@@ -35,4 +35,12 @@ public record VerticalBand(double topSs, double bottomSs) {
     public VerticalBand shiftedBy(double offsetSs) {
         return new VerticalBand(topSs + offsetSs, bottomSs + offsetSs);
     }
+
+    /**
+     * @return how far the two bands overlap; 0 when they only touch, and negative, the size of the
+     *     gap, when they are apart
+     */
+    public double overlapSs(VerticalBand other) {
+        return Math.min(bottomSs, other.bottomSs) - Math.max(topSs, other.topSs);
+    }
 }

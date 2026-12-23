@@ -23,7 +23,6 @@ package songscribe.layout.stacking;
 import java.util.List;
 
 import songscribe.dom.Direction;
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.Staff;
 import songscribe.layout.AccidentalGeometry;
@@ -42,21 +41,18 @@ import songscribe.layout.StaffExtents;
 public class VerticalStackingCalculator {
 
     /**
-     * @param line    must be in its song
+     * @param builder the line that its columns lay out must be in its song
      */
-    public void calculate(
-        Line line,
-        LayoutResult.Builder builder) {
+    public void calculate(LayoutResult.Builder builder) {
+        var context = new StackingContext(builder);
+        var columns = context.getColumns();
 
         // The song's line width, not the line's content width, which varies with column count: every
         // line's extents then clamp alike.
-        var lineWidthSs = line.getSong().getLineWidthSs().value();
+        var lineWidthSs = context.getLine().getSong().getLineWidthSs().value();
         var noteAttachedExtents = new StaffExtents(lineWidthSs);
         var structuralExtents = new StaffExtents(lineWidthSs);
         var systemExtents = new StaffExtents(lineWidthSs);
-
-        var context = new StackingContext(line, builder);
-        var columns = context.getColumns();
 
         // Tier 0: note and tie bounds
         var noteAttachedStacker = new NoteAttachedStacker(context, noteAttachedExtents);

@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
+import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Lyric;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
@@ -53,9 +54,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     /** One element standing between two syllables, with the name its row reports. */
     private record InterveningElement(String description, Supplier<StaffElement> element) {}
 
-    /** Uniform column geometry: every fixture column is one staff space of ink, two apart. */
-    private static final double COLUMN_WIDTH_SS = 1.0;
-
+    /** Every fixture column stands two staff spaces from the one before it. */
     private static final double COLUMN_PITCH_SS = 2.0;
 
     private static final double NOTEHEAD_WIDTH_SS = ElementType.CROTCHET.getElementWidthSs();
@@ -669,7 +668,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             new InterveningElement("a barline", StaffElementFactory::singleBarline),
             new InterveningElement("a breath mark", StaffElementFactory::breathMark),
             new InterveningElement("a key change",
-                () -> StaffElementFactory.keyChange(Key.NO_ACCIDENTALS))
+                () -> KeyChangeElement.forMeasurement(Key.FOUR_SHARPS, Key.NO_ACCIDENTALS))
         );
     }
 
@@ -729,10 +728,8 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
-        var extents = new ElementColumn.Extents(
-            0.0, new ElementColumn.RightExtents(COLUMN_WIDTH_SS, COLUMN_WIDTH_SS), new VerticalBand(0.0, 0.0));
         var column = new ElementColumn(
-            element, extents, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
+            element, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
 
         column.setXSs(index * COLUMN_PITCH_SS);
 

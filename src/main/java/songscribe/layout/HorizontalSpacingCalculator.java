@@ -573,13 +573,15 @@ public final class HorizontalSpacingCalculator {
             return type.name();
         }
 
+        var band = column.absoluteBand();
+
         return String.format(
             "%s(%s@%.1f %.1f..%.1f)",
             type.name(),
             direction,
             column.getPositionSs(),
-            column.getAbsoluteTopYSs(),
-            column.getAbsoluteBottomYSs());
+            band.topSs(),
+            band.bottomSs());
     }
 
     /**

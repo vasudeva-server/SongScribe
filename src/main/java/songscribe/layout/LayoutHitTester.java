@@ -33,6 +33,12 @@ import songscribe.dom.StaffElement;
  * Answers "what is under the mouse?" and where an inserted preview element is drawn, against a
  * finished {@link LayoutResult}. Call the delegating methods on the result rather than
  * constructing this directly.
+ * <p>
+ * Two promises hold for the X of a preview or an insertion marker while the mouse is over no
+ * element. After the last element of a line that has room to spare, the X is where the committed
+ * layout puts the element, for as long as the elements in front of it stay where they are. When the
+ * element does not fit after the last element, it is centered in the room between the last element
+ * and the final barline, or the end of the staff when the line has none.
  */
 public final class LayoutHitTester {
 
@@ -179,15 +185,9 @@ public final class LayoutHitTester {
      * {@code line} must be the line that this result lays out, as it is now.
      * <p>
      * While the mouse is over an element, the final barline included, the preview is placed on that
-     * element, whatever {@code insertionIndex} is. The invariants hold while it is over none.
+     * element, whatever {@code insertionIndex} is.
      *
      * @return the X of the preview element's origin
-     * @invariant after the last element of a line that has room to spare, the X is where the
-     *            committed layout puts the element, for as long as the elements in front of it
-     *            stay where they are
-     * @invariant when the element does not fit after the last element, it is centered in the room
-     *            between the last element and the final barline, or the end of the staff when the
-     *            line has none
      */
     public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
         if (line.effectiveElementCount() > 0) {
@@ -206,12 +206,6 @@ public final class LayoutHitTester {
      *
      * @param element the element whose place the marker shows
      * @return the X of the element's origin, not of its center
-     * @invariant after the last element of a line that has room to spare, the X is where the
-     *            committed layout puts the element, for as long as the elements in front of it
-     *            stay where they are
-     * @invariant when the element does not fit after the last element, it is centered in the room
-     *            between the last element and the final barline, or the end of the staff when the
-     *            line has none
      */
     public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
         return besideElementsXSs(insertionIndex, element, line);
@@ -232,7 +226,7 @@ public final class LayoutHitTester {
                 // doesn't overflow the staff boundary.
                 if (line.isTerminalAt(i)) {
                     return rightEdgeXSs
-                        - offLineColumn(previewElement).getRightExtentSs();
+                        - ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED).right().fullSs();
                 }
 
                 // Center the preview's glyph on the hovered element's glyph rather than
@@ -310,11 +304,7 @@ public final class LayoutHitTester {
 
     private InsertionSpacingCalculator.InsertionResult insertion(int index, StaffElement element, Line line) {
         return InsertionSpacingCalculator.calculateInsertion(
-            ProjectedEdit.inserting(line, index, List.of(element)), layoutResult, layoutResult.lyricMeasurement());
-    }
-
-    private ElementColumn offLineColumn(StaffElement element) {
-        return new ElementColumnBuilder(layoutResult.lyricMeasurement()).buildOffLineColumn(element);
+            ProjectedEdit.inserting(line, index, List.of(element)), layoutResult);
     }
 
     /**

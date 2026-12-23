@@ -157,14 +157,12 @@ public class LayoutEngine {
     }
 
     /**
-     * A line's columns at the X that spacing solved, with the nudges that will move them.
+     * A line whose spacing is solved and whose nudges are still to be applied.
      *
+     * @param nudges         their columns stand at the X that spacing solved
      * @param fitsStaffWidth false when the line overflowed and was placed on its collision floors
      */
-    private record SpacedLine(
-        LineColumns lineColumns, boolean fitsStaffWidth,
-        HorizontalNudges nudges) {
-    }
+    private record SpacedLine(HorizontalNudges nudges, boolean fitsStaffWidth) {}
 
     private SpacedLine spaceLine(Line line) {
         var lineColumns = columnBuilder.buildColumns(line);
@@ -174,52 +172,48 @@ public class LayoutEngine {
         // natural zeros on empty columns. It deliberately gets no special-cased result: the
         // extents below feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
-        var fitsStaffWidth = placeColumnsHorizontally(lineColumns.columns(), line, line.isLast());
+        var fitsStaffWidth = placeColumnsHorizontally(lineColumns);
 
-        return new SpacedLine(lineColumns, fitsStaffWidth, HorizontalNudges.of(lineColumns, line));
+        return new SpacedLine(HorizontalNudges.of(lineColumns), fitsStaffWidth);
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         var spaced = spaceLine(line);
-        var lineColumns = spaced.lineColumns();
-        var columns = lineColumns.columns();
-        var fitsStaffWidth = spaced.fitsStaffWidth();
+        var nudges = spaced.nudges();
 
         // The notator's horizontal nudges land on the solved columns, before anything below reads a
         // column's X.
-        spaced.nudges().apply();
+        nudges.apply();
 
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
-        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, lineColumns);
-        builder.setOverflowsStaffWidth(!fitsStaffWidth);
+        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, nudges);
+        builder.setOverflowsStaffWidth(!spaced.fitsStaffWidth());
 
-        calculateBeams(line, builder);
-        calculateUnbeamedStems(columns, builder);
-        calculateTies(line, builder);
-        calculateSlides(line, builder);
+        calculateBeams(builder);
+        calculateUnbeamedStems(builder);
+        calculateTies(builder);
+        calculateSlides(builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
-        verticalCalculator.calculate(line, builder);
+        verticalCalculator.calculate(builder);
 
-        buildLyricLayout(columns, line, builder, enteringLyricMark);
+        buildLyricLayout(builder, enteringLyricMark);
 
-        return buildLayoutResult(line, builder);
+        return buildLayoutResult(builder);
     }
 
     private void buildLyricLayout(
-        List<ElementColumn> columns,
-        Line line,
-        LayoutResult.Builder builder,
-        LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        LayoutResult.Builder builder, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
+        var lineColumns = builder.lineColumns();
         var edges = new LyricLayoutBuilder.LineEdges(
             enteringLyricMark,
-            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, builder.lineColumns()));
+            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(lineColumns.line()),
+            lineExitLimitXSs(lineColumns));
         var lyricResult = LyricLayoutBuilder.build(
-            columns,
+            lineColumns.columns(),
             lyricMeasurement.metrics().widths(),
             edges);
 
@@ -247,13 +241,14 @@ public class LayoutEngine {
      *
      * @return false when the line overflowed and was placed on its collision floors
      */
-    private boolean placeColumnsHorizontally(
-        List<ElementColumn> columns, Line line, boolean isLastLine) {
+    private boolean placeColumnsHorizontally(LineColumns lineColumns) {
+        var columns = lineColumns.columns();
 
         if (columns.isEmpty()) {
             return true;
         }
 
+        var line = lineColumns.line();
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
         var fitsStaffWidth = !solution.isInfeasible();
 
@@ -280,7 +275,7 @@ public class LayoutEngine {
         // content it follows. Skipping is not merely the same answer by another route — the snap
         // recomputes the floor without the pair's outer neighbours, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
-        if (isLastLine && fitsStaffWidth) {
+        if (line.isLast() && fitsStaffWidth) {
             positionTerminalFlushRight(columns, line.getSong());
         }
 
@@ -329,18 +324,16 @@ public class LayoutEngine {
      * It is attached to the same built result, since {@code build()} deep-copies every layout map
      * and calling it twice per line would double that work.
      */
-    private LayoutResult buildLayoutResult(Line line, LayoutResult.Builder builder) {
+    private LayoutResult buildLayoutResult(LayoutResult.Builder builder) {
         var geometry = builder.build();
 
         return geometry.withHitRegistry(
-            HitRegionBuilder.build(line, geometry));
+            HitRegionBuilder.build(builder.lineColumns().line(), geometry));
     }
 
-    private void calculateBeams(
-        Line line,
-        LayoutResult.Builder builder) {
-        var beams = line.spanRegistry().findSpans(Beam.class);
+    private void calculateBeams(LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
+        var beams = lineColumns.line().spanRegistry().findSpans(Beam.class);
 
         for (var beam : beams) {
             var members = beam.members();
@@ -451,8 +444,8 @@ public class LayoutEngine {
     }
 
     /** A grace note inside a beam's span belongs here too: its column is never beamed. */
-    private void calculateUnbeamedStems(List<ElementColumn> columns, LayoutResult.Builder builder) {
-        for (var col : columns) {
+    private void calculateUnbeamedStems(LayoutResult.Builder builder) {
+        for (var col : builder.lineColumns().columns()) {
             if (!(col.getElement() instanceof NoteElement element)
                 || col.beaming() == Beaming.BEAMED
                 || !element.getType().isNoteWithStem()) {
@@ -473,23 +466,20 @@ public class LayoutEngine {
      * A tie whose two notes sit in different lines is laid out once per line, and each line draws
      * only the half it owns.
      */
-    private void calculateTies(
-        Line line,
-        LayoutResult.Builder builder) {
-
+    private void calculateTies(LayoutResult.Builder builder) {
+        var lineColumns = builder.lineColumns();
+        var line = lineColumns.line();
         var ties = line.ownedTies();
 
         if (ties.isEmpty()) {
             return;
         }
 
-        var lineColumns = builder.lineColumns();
-
         // Resolved once for the line: both limits depend on the line's own edges, not on any
         // tie, so every half running off an edge stops in the same place.
         var openLimits = new OpenTieLimits(
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, lineColumns));
+            lineExitLimitXSs(lineColumns));
 
         for (var placement : ties) {
             builder.addTieLayout(tieLayout(placement, lineColumns, openLimits));
@@ -509,7 +499,8 @@ public class LayoutEngine {
      * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
      * included.
      */
-    private static double lineExitLimitXSs(Line line, LineColumns lineColumns) {
+    private static double lineExitLimitXSs(LineColumns lineColumns) {
+        var line = lineColumns.line();
         var elementCount = line.elementCount();
         var lineWidthSs = line.getSong().getLineWidthSs().value();
 
@@ -565,17 +556,8 @@ public class LayoutEngine {
         // A tie joins two same-pitch notes, so both endpoints share one Y. The tie is positioned
         // purely note-relative and independent of any articulation, matching LilyPond, where the
         // tie and the note's scripts (staccato, accent) are placed independently.
-        //
-        // When the seat row lands on the left note's up-displaced augmentation dot, the whole tie
-        // lifts a further quarter-space to clear it (the dot never moves) — LilyPond's dot-row case.
-        // The dot belongs to the left note and sits under the arc's path, so the check applies only
-        // where that note is in this line: a half entering from the left edge passes over no dot.
-        var anchorNote = tie.anchor();
-        var notePosition = anchorNote.getStaffPosition();
-        var dotRowCoincides = placement.holdsAnchor()
-            && tieSeatRowHasDot(anchorNote, notePosition, arcSign);
-        var stems = tie.hasOpposedStems() ? TieStems.OPPOSED : TieStems.NOT_OPPOSED;
-        var seatSs = tieSeatSs(notePosition, arcSign, dotRowCoincides, stems);
+        var notePosition = tie.anchor().getStaffPosition();
+        var seatSs = tieSeatSs(placement);
         var endpointYSs = notePosition.toSs() + arcSign * seatSs;
 
         // Facing edge while the seat stays within the half-space-tall head box; notehead center
@@ -610,12 +592,12 @@ public class LayoutEngine {
         // (`conf->attachment_x_.widen (-details_.x_gap_)`, tie-formatting-problem.cc:580), with no
         // test for whether an end is a notehead or a break column, so the arc stands off the
         // header and the barline by exactly what it stands off a notehead.
-        var centerAttach = seatSs > Staff.HALF_SPACE_SS;
+        var attachment = seatSs > Staff.HALF_SPACE_SS ? TieAttachment.CENTER : TieAttachment.FACING_EDGE;
         var startXSs = placement.holdsAnchor()
-            ? tieStartXSs(columns.require(tie.anchor()), centerAttach)
+            ? tieStartXSs(columns.require(tie.anchor()), attachment)
             : openLimits.startXSs() + NOTE_HEAD_GAP_SS;
         var endXSs = placement.holdsEnd()
-            ? tieEndXSs(columns.require(tie.end()), centerAttach)
+            ? tieEndXSs(columns.require(tie.end()), attachment)
             : openLimits.endXSs() - NOTE_HEAD_GAP_SS;
 
         var tieWidthSs = endXSs - startXSs;
@@ -665,19 +647,23 @@ public class LayoutEngine {
         );
     }
 
-    private static double tieStartXSs(ElementColumn column, boolean centerAttach) {
-        return tieEndpointXSs(column.getXSs(), 1, centerAttach, column.getElement().getType());
+    /** The part of a notehead that an endpoint of a tie attaches to. */
+    private enum TieAttachment {
+        FACING_EDGE,
+        CENTER
     }
 
-    private static double tieEndXSs(ElementColumn column, boolean centerAttach) {
-        return tieEndpointXSs(column.getXSs(), -1, centerAttach, column.getElement().getType());
+    private static double tieStartXSs(ElementColumn column, TieAttachment attachment) {
+        return tieEndpointXSs(column.getXSs(), 1, attachment, column.getElement().getType());
     }
 
-    private void calculateSlides(
-        Line line,
-        LayoutResult.Builder builder) {
+    private static double tieEndXSs(ElementColumn column, TieAttachment attachment) {
+        return tieEndpointXSs(column.getXSs(), -1, attachment, column.getElement().getType());
+    }
 
+    private void calculateSlides(LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
+        var line = lineColumns.line();
 
         // The auto-maintained terminal barline can own no slide, so the effective count is enough.
         var elementCount = line.effectiveElementCount();
@@ -703,50 +689,44 @@ public class LayoutEngine {
      *
      * @param dir +1 for the left endpoint (tie extends rightward), -1 for the right endpoint
      */
-    static double tieEndpointXSs(
-        double noteLeftXSs, int dir, boolean centerAttach, ElementType noteType) {
+    private static double tieEndpointXSs(
+        double noteLeftXSs, int dir, TieAttachment attachment, ElementType noteType) {
         var noteheadWidthSs = noteType.getElementWidthSs();
         var centerXSs = noteLeftXSs + noteheadWidthSs / 2;
         var facingEdgeXSs = centerXSs + dir * noteheadWidthSs / 2;
-        var skylineXSs = centerAttach ? centerXSs : facingEdgeXSs;
+        var skylineXSs = attachment == TieAttachment.CENTER ? centerXSs : facingEdgeXSs;
 
         return skylineXSs + dir * NOTE_HEAD_GAP_SS;
     }
 
     /**
-     * Distance from the tied notes' shared center to the tie endpoints, in the arc direction.
-     * Placement is purely note-relative and independent of any articulation, matching LilyPond.
+     * LilyPond leaves the endpoints on the outer staff line for a note in the space just inside
+     * it. That is a defect there; do not reproduce it. Ties in chords, and collisions with other
+     * ties, accidentals or stems, are not modeled.
      *
-     * <p>Computed directly, not by LilyPond's penalty-minimizing search: for a single tie with no
-     * neighboring ties that search converges on this placement. Chords with several ties, and
-     * collisions with other ties, accidentals or stems, are not modeled.
-     *
-     * <p>A note in the space just inside the outermost staff line is pushed past that line so the
-     * endpoints clear it. LilyPond leaves them on the line, which is a defect there; do not
-     * reproduce it. A dotted note on a line lifts the tie clear of its dot, and the dot never
-     * moves.
-     *
-     * <p>A note on a ledger line seats as one on an outer staff line does, unless the stems of
-     * the tie are opposed. With opposed stems, every note above or below the staff seats at the
-     * edge of its head box, on a ledger line as in a space.
-     *
-     * @param arcSign +1 when the arc bulges downward, -1 upward
+     * @return the distance from the tied notes' shared center to the tie endpoints, in the arc
+     *     direction
      */
-    static double tieSeatSs(StaffPosition notePosition, int arcSign, boolean dotRowCoincides, TieStems stems) {
-        if (dotRowCoincides) {
+    private static double tieSeatSs(Line.TiePlacement placement) {
+        var tie = placement.tie();
+        var anchorNote = tie.anchor();
+        var arcSign = tie.arcSign();
+
+        // The dot belongs to the anchor, so a half that enters from the left edge passes over none.
+        if (placement.holdsAnchor() && tieSeatRowHasDot(anchorNote, arcSign)) {
             return Staff.HALF_SPACE_SS + TIE_DOT_ROW_NUDGE_SS;
         }
 
-        var isBeyondStaff = notePosition.isAboveStaff() || notePosition.isBelowStaff();
+        var notePosition = anchorNote.getStaffPosition();
 
-        if (stems == TieStems.OPPOSED && isBeyondStaff) {
+        if (tie.hasOpposedStems() && notePosition.isBeyondStaff()) {
             return Staff.HALF_SPACE_SS;
         }
 
         if (notePosition.isOnLine()) {
             // Outer staff lines and ledger lines seat outside the staff (centered outside the
             // notehead); inner lines tuck into the adjacent space.
-            var seatsOutside = isOuterRealStaffLine(notePosition) || notePosition.needsLedgerLines();
+            var seatsOutside = notePosition.isOuterStaffLine() || notePosition.isBeyondStaff();
 
             return seatsOutside
                 ? TIE_OUTER_STAFF_LINE_SEAT_SS
@@ -758,27 +738,11 @@ public class LayoutEngine {
         // adjacent row stays on the grid.
         var edgeRow = new StaffPosition(notePosition.value() + arcSign);
 
-        if (isRealStaffLinePosition(edgeRow)) {
+        if (edgeRow.isStaffLine()) {
             return Staff.HALF_SPACE_SS + STAFF_LINE_TIE_CLEARANCE_GAP_SS;
         }
 
         return Staff.HALF_SPACE_SS;
-    }
-
-    private static boolean isRealStaffLinePosition(StaffPosition staffPosition) {
-        return staffPosition.isOnLine()
-            && Math.abs(staffPosition.value()) <= StaffPosition.OUTERMOST_STAFF_LINE_SP;
-    }
-
-    private static boolean isOuterRealStaffLine(StaffPosition staffPosition) {
-        return staffPosition.isOnLine()
-            && Math.abs(staffPosition.value()) == StaffPosition.OUTERMOST_STAFF_LINE_SP;
-    }
-
-    /** Whether the stems of the two notes of a tie are opposed, as {@link Tie#hasOpposedStems} defines it. */
-    enum TieStems {
-        NOT_OPPOSED,
-        OPPOSED
     }
 
     /**
@@ -788,10 +752,12 @@ public class LayoutEngine {
      * @param note    the left (anchor) note of the tie
      * @param arcSign +1 when the arc bulges downward, -1 upward
      */
-    static boolean tieSeatRowHasDot(NoteElement note, StaffPosition notePosition, int arcSign) {
+    private static boolean tieSeatRowHasDot(NoteElement note, int arcSign) {
         if (note.dots() == Dots.NONE) {
             return false;
         }
+
+        var notePosition = note.getStaffPosition();
 
         // Seat row = note row + one half-space in the arc direction (LilyPond position_ += dir).
         // It meets the dot row only for an upward arc into the space the dot of a note on a line
@@ -810,7 +776,7 @@ public class LayoutEngine {
      *
      * @param arcSign +1 when the arc bulges downward, -1 upward
      */
-    static double tieLineAvoidedHeightSs(double baseYSs, int arcSign, double naturalHeightSs) {
+    private static double tieLineAvoidedHeightSs(double baseYSs, int arcSign, double naturalHeightSs) {
         var halfStrokeSs = TIE_OUTLINE_THICKNESS_SS / 2;
 
         // The staff line nearest the natural apex centerline; only a real (in-staff) line constrains.

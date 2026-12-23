@@ -30,12 +30,12 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.layout.Chord;
-import songscribe.layout.LineColumns;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.ElementAtColumn;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.LineColumns;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.ShapeProfile;
 import songscribe.layout.StaffExtents;
@@ -568,7 +568,7 @@ public class NoteAttachedStacker {
             if (index == anchorIndex) {
                 // The first note seats the tr glyph as a script: it clears the tie/notehead by the
                 // glyph's real inner edge, centered on the notehead exactly as TrillRenderer draws it.
-                footprintXSs = TrillGeometry.glyphLeftXSs(column.getXSs(), note);
+                footprintXSs = TrillGeometry.glyphLeftXSs(column);
                 profile = TRILL_PROFILE_ABOVE;
                 paddingSs = TRILL_SCRIPT_PADDING_SS;
             } else {

@@ -690,8 +690,8 @@ the reason for it is still in hand.
   to draw.
 - **→ Pass 18i.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
   returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
-  `inkLeftXSs`; every region of an ending describes ink. `HairpinEndpoints.Endpoints` holds a
-  `Footprint` (`HairpinEndpoints.java:55`), and `TrillGeometry.inkExtentSs` returns a `Footprint`. A
+  `inkLeftXSs`; every region of an ending describes ink. `HairpinEndpoints.compute` returns a
+  `Footprint`, and `TrillGeometry.inkExtentSs` returns a `Footprint`. A
   producer of a mark's regions keeps two facts, which `MarkRegions` rejects when broken: its highest
   region starts at vertical offset 0 and its leftmost at horizontal offset 0.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
@@ -780,6 +780,17 @@ the reason for it is still in hand.
   `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
   type, with no change of behavior. `LayoutHitTester.besideElementsXSs` calls
   `InsertionSpacingCalculator.calculateInsertion` for the first and the appended element. `LayoutHitTester` keeps the hit tests and `findInsertionIndex`.
+  - Give the measured place of the preview one owner, which serves both of these. `LayoutHitTester.insertion`
+    projects the song and measures the whole line again each time the insertion index, the staff position or the
+    hover state changes while the mouse is past the last element. `GraceModeManager.HostPlace` holds the same
+    measurement for the host of a grace note until the layout or the preview changes. Do not add a cache to
+    `LayoutHitTester`, and do not take the place from the columns of the old layout, because the new element can
+    change the room that the line needs.
+  - `LayoutHitTester.besideElementsXSs` reaches through the `InsertionResult` into the columns of its
+    `MeasuredLine` for the inserted column. Make the result offer that column.
+  - No caller reads all three values of `InsertionResult`.
+  - `LayoutHitTester.centeredInRoomSs` takes the start and the end of the room as two adjacent `double`s that can
+    be swapped.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
   not use `dom/ProvisionalStamps`, because it holds the states from one user action to the next, and a
   `ProvisionalStamps` lives only inside one try-with-resources statement. Do not merge them.
@@ -837,6 +848,29 @@ the reason for it is still in hand.
 - **→ Pass 34.** `VoltaAlignmentFixtureTest` was changed by pass 12c and is untriaged: it compares only the
   `<part>` element of the document with the fixture `fixtures/volta-alignments.musicxml`.
 
+- **→ Pass 18j.** These take adjacent values of one type that a call can swap without a compile error. The
+  methods that take a left and a right `ElementColumn` take a `ColumnGap` (`layout/ColumnGap.java`), which
+  is that pair; add no second type for it. They are in `HorizontalSpacingCalculator`
+  (`calculateMinimumColumnSpacingSs` `:135`, `GapKind.from` `:172`, `rightExtentFacingSs` `:232`,
+  `calculateMinimumPairDistanceSs` `:245`, `graceCompressionFloorSs` `:283`, `idealGraceHostDistanceSs`
+  `:292`, `naturalGraceHostDistanceSs` `:301`, `whitespaceSs` `:544`, `appendCorrectionBreakdown` `:548`,
+  `leftInkSs` `:593`, `restFactorFor` `:604`, `isBeamInternalGap` `:608`, `isTightBeamGap` `:612`,
+  `glissandoReservationFloorSs` `:649`, `hairpinReservationFloorSs` `:673`, `bothShorterThanEighth`
+  `:715`), in `OpticalSpacing` (`correctionSs` `:87`, `verticalOverlapSs` `:93`,
+  `oppositeStemCorrectionSs` `:102`, `sameDirectionCorrectionSs` `:129`,
+  `downstemAfterBarlineCorrectionSs` `:159`), and `HorizontalNudges.limitFacingPair`
+  (`HorizontalNudges.java:175`). Also `HorizontalSpacingCalculator.logLineSolve` (`:489`, six parameters,
+  two of them lists of springs), `HorizontalSpacingCalculator.solveChain` (`:388`, three adjacent
+  `double`s) and `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
+- **→ Pass 18i.** `LayoutResult.TieLayout` (`LayoutResult.java:481`) has twelve adjacent `double`s and needs
+  a point type. Also `LayoutEngine.tieLineAvoidedHeightSs` (`LayoutEngine.java:786`; its two `double`s can
+  be swapped past the `int` between them), `tieOuterEdgeDistSs` (`:825`) and
+  `tieHeightForOuterEdgeDistSs` (`:829`).
+- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:537`) and `Sloped` (`:578`) need
+  a type for the box.
+- **→ Pass 18n.** `StructuralStacker.BracketLine` (`layout/stacking/StructuralStacker.java:218`) has five
+  adjacent `double`s.
+
 ## Settled promises
 
 How the app acts, as the user decided or accepted it. **No pass asks the user about one of these
@@ -851,7 +885,8 @@ when the user changes the decision.
   beyond a ledger line attaches at the sides of the noteheads.
 - A tie between two notes with stems in opposite directions is above the noteheads when the notes are
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
-  and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space.
+  and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
+  exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
 
 **Lines and the end of a song**
 

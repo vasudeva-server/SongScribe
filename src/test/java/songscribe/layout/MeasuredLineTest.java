@@ -69,7 +69,9 @@ class MeasuredLineTest extends UnitTest {
     private static final int STAFF_POSITION = 3;
 
     private static double offLineWidthSs(StaffElement element) {
-        return widthSs(new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildOffLineColumn(element));
+        var extents = ElementColumn.Extents.of(element, Beaming.UNBEAMED);
+
+        return extents.right().fullSs() - extents.leftSs();
     }
 
     private static double widthSs(ElementColumn column) {

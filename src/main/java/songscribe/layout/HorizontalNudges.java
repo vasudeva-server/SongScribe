@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 
 import songscribe.dom.Beam;
-import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
 /**
@@ -61,10 +60,9 @@ final class HorizontalNudges {
     }
 
     /**
-     * @param lineColumns the columns of {@code line}, each at the X that spacing solved, with no
-     *                    nudge applied
+     * @param lineColumns each at the X that spacing solved, with no nudge applied
      */
-    static HorizontalNudges of(LineColumns lineColumns, Line line) {
+    static HorizontalNudges of(LineColumns lineColumns) {
         var limitedNudgesSs = new IdentityHashMap<ElementColumn, Double>();
 
         for (var column : lineColumns.columns()) {
@@ -73,12 +71,16 @@ final class HorizontalNudges {
 
         var nudges = new HorizontalNudges(lineColumns, limitedNudgesSs);
 
-        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
+        for (var beam : lineColumns.line().spanRegistry().findSpans(Beam.class)) {
             nudges.keepMembersApart(
                 beam.members().stream().map(member -> lineColumns.require(member.note())).toList());
         }
 
         return nudges;
+    }
+
+    LineColumns lineColumns() {
+        return lineColumns;
     }
 
     /**

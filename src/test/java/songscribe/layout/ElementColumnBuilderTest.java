@@ -21,10 +21,13 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.StemMetrics;
@@ -47,9 +50,20 @@ class ElementColumnBuilderTest extends UnitTest {
 
     private static final int OFF_MIDDLE_POSITION = 4;
 
-    @Test
-    void testAnUnbeamedColumnsStemSideEdgeIsTheStoredStemTip() {
-        var note = quaver(FAR_FROM_MIDDLE_POSITION, Stem.AUTO);
+    /** The staff positions of the notes of one row, and the direction their stems take. */
+    private record StemCase(String description, int farPosition, int offPosition, Direction direction) {}
+
+    private static Stream<StemCase> stemCases() {
+        return Stream.of(
+            new StemCase("up stems", FAR_FROM_MIDDLE_POSITION, OFF_MIDDLE_POSITION, Direction.UP),
+            new StemCase("down stems", -FAR_FROM_MIDDLE_POSITION, -OFF_MIDDLE_POSITION, Direction.DOWN));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stemCases")
+    void testAnUnbeamedColumnsStemSideEdgeIsTheStoredStemTip(StemCase stemCase) {
+        var note = quaver(stemCase.farPosition(), Stem.AUTO);
+        assertThat(note.direction()).isEqualTo(stemCase.direction());
         var line = songOfLines(List.of(List.of(note))).getLine(0);
 
         var stemLayout = LineLayouts.layOut(line).getStemLayout(note);
@@ -60,15 +74,17 @@ class ElementColumnBuilderTest extends UnitTest {
             .isCloseTo(stemLayout.tipYSs(note.direction()), within(TOLERANCE_SS));
     }
 
-    @Test
-    void testABeamedColumnsStemSideEdgeIsAStemOfStandardLength() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stemCases")
+    void testABeamedColumnsStemSideEdgeIsAStemOfStandardLength(StemCase stemCase) {
         var notes =
-            List.of(quaver(FAR_FROM_MIDDLE_POSITION, Stem.AUTO), quaver(OFF_MIDDLE_POSITION, Stem.AUTO));
+            List.of(quaver(stemCase.farPosition(), Stem.AUTO), quaver(stemCase.offPosition(), Stem.AUTO));
         var line = beamedSong(notes).getLine(0);
         var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).columns();
 
         for (var i = 0; i < notes.size(); i++) {
             var note = notes.get(i);
+            assertThat(note.direction()).as("note %d", i).isEqualTo(stemCase.direction());
             var standardLenSs = StemMetrics.STEM_LENGTH_SS;
             var headYSs = note.getStaffPosition().toSs();
             var expectedTipYSs = note.direction().isUp() ? headYSs - standardLenSs : headYSs + standardLenSs;
@@ -79,6 +95,7 @@ class ElementColumnBuilderTest extends UnitTest {
     }
 
     private static double stemSideEdgeYSs(ElementColumn column, NoteElement note) {
-        return note.direction().isUp() ? column.getAbsoluteTopYSs() : column.getAbsoluteBottomYSs();
+        var band = column.absoluteBand();
+        return note.direction().isUp() ? band.topSs() : band.bottomSs();
     }
 }

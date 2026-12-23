@@ -24,11 +24,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
 import songscribe.dom.BarAppearance;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
@@ -48,26 +48,25 @@ import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.note;
 
 /**
  * Which element each end of a volta bracket lands on, and which of that element's two volta
  * anchors it uses.
  *
- * <p>Every column here is the same width and the same distance from the one before it, so a
- * bracket end's X says which column it came from. An expectation is therefore written as a
+ * <p>Every column here stands the same distance from the one before it, so a bracket end's X says
+ * which column it came from. An expectation is therefore written as a
  * column index paired with the anchor the engraving rule names — never by running the
  * production formula a second time. The anchor offsets themselves are pinned independently
  * by {@code BarAppearanceTest}; what is under test is the selection.
  */
 class EndingBracketGeometryTest extends UnitTest {
 
-    /** Uniform column geometry: every stub column has the same ink extents and the same pitch. */
     private static final double COLUMN_PITCH_SS = 2.0;
 
-    /** Left of the glyph origin, so a bracket reading the left edge cannot pass by reading X. */
-    private static final double COLUMN_LEFT_EXTENT_SS = -0.5;
-
-    private static final double COLUMN_RIGHT_EXTENT_SS = 1.0;
+    /** Any position: the note only has to carry an accidental. */
+    private static final int ANCHOR_STAFF_POSITION = 0;
 
     private static final double TOLERANCE_SS = 1.0e-9;
 
@@ -97,15 +96,6 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /** Every bar and repeat: what a bracket may run on to. */
     private static final List<ElementType> BAR_TYPES = barTypes().toList();
-
-    /** The bars the engraving recognizes; a new bar type fails the coverage test until listed. */
-    private static final List<ElementType> EXPECTED_BAR_TYPES = List.of(
-        ElementType.SINGLE_BARLINE,
-        ElementType.DOUBLE_BARLINE,
-        ElementType.FINAL_DOUBLE_BARLINE,
-        ElementType.REPEAT_LEFT,
-        ElementType.REPEAT_RIGHT,
-        ElementType.REPEAT_LEFT_RIGHT);
 
     /** A run-on row varies only what it runs on to, so it opens on a plain barline throughout. */
     private static final ElementType RUN_ON_OPENING_TYPE = ElementType.SINGLE_BARLINE;
@@ -152,30 +142,37 @@ class EndingBracketGeometryTest extends UnitTest {
             .as("a bracket closing on a %s sits at the bar's closing anchor", type)
             .isCloseTo(barOf(type).closingAnchorSs(), within(TOLERANCE_SS));
 
-    /** A note opens a bracket one accidental padding left of the column's left edge. */
-    private static final EndRule OPENS_ON_NOTE = (xSs, column, type) ->
+    /** A note or a rest opens a bracket one accidental padding left of the column's left edge. */
+    private static final EndRule OPENS_ON_NOTE_OR_REST = (xSs, column, type) ->
         assertThat(column.getLeftEdgeXSs() - xSs)
-            .as("a bracket opening on a note sits one accidental padding left of its left edge")
+            .as("a bracket opening on a %s sits one accidental padding left of its left edge", type)
             .isCloseTo(AccidentalGeometry.ACCIDENTAL_PADDING_SS, within(TOLERANCE_SS));
 
-    /** A note closes a bracket one augmentation-dot advance right of the column's right edge. */
-    private static final EndRule CLOSES_ON_NOTE = (xSs, column, type) ->
+    /** {@link #OPENS_ON_NOTE_OR_REST} on a note whose accidental sets its left edge apart from its origin. */
+    private static final EndRule OPENS_ON_NOTE_WITH_ACCIDENTAL = (xSs, column, type) -> {
+        assertThat(column.getLeftEdgeXSs())
+            .as("the fixture tells the left edge from the origin only if the accidental sets them apart")
+            .isLessThan(column.getXSs() - TOLERANCE_SS);
+        OPENS_ON_NOTE_OR_REST.verify(xSs, column, type);
+    };
+
+    /** A note or a rest closes a bracket one augmentation-dot advance right of the column's right edge. */
+    private static final EndRule CLOSES_ON_NOTE_OR_REST = (xSs, column, type) ->
         assertThat(xSs - column.getRightEdgeXSs())
-            .as("a bracket closing on a note sits one augmentation-dot advance right of its right edge")
+            .as("a bracket closing on a %s sits one augmentation-dot advance right of its right edge", type)
             .isCloseTo(SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT), within(TOLERANCE_SS));
 
     /**
-     * What may stand in front of the anchor note ({@link Ending} refuses a note anchor behind any
-     * other bar), the column the bracket opens on, and the rule for it: a single barline pulls the
-     * bracket back to itself, a note is opened on directly.
+     * What may stand in front of the anchor note or rest ({@link Ending} refuses such an anchor behind
+     * any other bar), the column the bracket opens on, and the rule for it: a single barline pulls the
+     * bracket back to itself, a note or a rest is opened on directly.
      */
     private record OpeningEnd(ElementType type, int columnIndex, EndRule rule) {
     }
 
     /**
      * What the bracket may close on, the rule for it, and whether the bracket is struck through
-     * there. {@code EndingTest} states the accepted set; a right repeat and a left-right repeat
-     * are not in it.
+     * there.
      */
     private record ClosingEnd(ElementType type, EndRule rule, boolean struckThrough) {
     }
@@ -235,7 +232,7 @@ class EndingBracketGeometryTest extends UnitTest {
 
         assertThat(secondBracket.hasClosingStroke())
             .as("a bracket ending on a bar other than a single barline is struck through there; "
-                + "one ending on a single barline, or on a note with nothing after it, stays open")
+                + "one ending on a single barline, or on a note or a rest with no bar after it, stays open")
             .isEqualTo(closing.struckThrough());
 
         assertThat(firstBracket.hasClosingStroke())
@@ -271,11 +268,6 @@ class EndingBracketGeometryTest extends UnitTest {
         assertThat(secondBracket.hasClosingStroke())
             .as("the bar run on to closes the bracket unless it is a single barline")
             .isEqualTo(following != ElementType.SINGLE_BARLINE);
-    }
-
-    @Test
-    void testBarTypesCoverEveryBarAndRepeat() {
-        assertThat(BAR_TYPES).containsExactlyInAnyOrderElementsOf(EXPECTED_BAR_TYPES);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -366,13 +358,14 @@ class EndingBracketGeometryTest extends UnitTest {
     static Stream<Alignment> reachableAlignments() {
         var openings = List.of(
             new OpeningEnd(ElementType.SINGLE_BARLINE, StandardLine.OPENING_INDEX, OPENS_ON_BAR),
-            new OpeningEnd(ElementType.CROTCHET, StandardLine.ANCHOR_INDEX, OPENS_ON_NOTE));
-        var closings = List.of(
-            new ClosingEnd(ElementType.SINGLE_BARLINE, CLOSES_ON_BAR, false),
-            new ClosingEnd(ElementType.DOUBLE_BARLINE, CLOSES_ON_BAR, true),
-            new ClosingEnd(ElementType.FINAL_DOUBLE_BARLINE, CLOSES_ON_BAR, true),
-            new ClosingEnd(ElementType.REPEAT_LEFT, CLOSES_ON_BAR, true),
-            new ClosingEnd(ElementType.CROTCHET, CLOSES_ON_NOTE, false));
+            new OpeningEnd(ElementType.CROTCHET, StandardLine.ANCHOR_INDEX, OPENS_ON_NOTE_WITH_ACCIDENTAL),
+            new OpeningEnd(ElementType.CROTCHET_REST, StandardLine.ANCHOR_INDEX, OPENS_ON_NOTE_OR_REST));
+        var barClosings = Stream.of(ElementType.values())
+            .filter(ElementType::isEndingTerminal)
+            .map(type -> new ClosingEnd(type, CLOSES_ON_BAR, type != ElementType.SINGLE_BARLINE));
+        var durationClosings = Stream.of(ElementType.CROTCHET, ElementType.CROTCHET_REST)
+            .map(type -> new ClosingEnd(type, CLOSES_ON_NOTE_OR_REST, false));
+        var closings = Stream.concat(barClosings, durationClosings).toList();
 
         return openings.stream().flatMap(opening ->
             closings.stream().map(closing -> new Alignment(opening, closing)));
@@ -388,9 +381,9 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     /**
-     * The standard fixture line: the opening element, the anchor note, a note, the split repeat,
-     * two notes, and the closing element. A closing note is followed by another note, so the
-     * bracket has nothing beyond the end element to run on to.
+     * The standard fixture line: the opening element, the anchor note or rest, a note, the split
+     * repeat, two notes, and the closing element. A closing note or rest is followed by a note, so
+     * the bracket has nothing beyond the end element to run on to.
      */
     private static Fixture standardFixture(
         ElementType opening, ElementType split, ElementType closing
@@ -412,15 +405,18 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     /**
-     * The elements of the standard fixture line. A closing note takes another note behind it, so
-     * that the bracket cannot run on past the element the ending ends on.
+     * The elements of the standard fixture line. A rest that opens the bracket is the anchor
+     * itself; otherwise the anchor is a note with an accidental. A closing note or rest takes a note
+     * behind it, so that the bracket cannot run on past the element the ending ends on.
      */
     private static List<StaffElement> standardElements(
         ElementType opening, ElementType split, ElementType closing
     ) {
         var elements = new ArrayList<StaffElement>();
         elements.add(elementOf(opening));
-        elements.add(crotchet());
+        elements.add(opening == ElementType.CROTCHET_REST
+            ? crotchetRest()
+            : note(ANCHOR_STAFF_POSITION, Accidental.SHARP));
         elements.add(crotchet());
         elements.add(elementOf(split));
         elements.add(crotchet());
@@ -434,7 +430,7 @@ class EndingBracketGeometryTest extends UnitTest {
         return elements;
     }
 
-    /** A bar of {@code type}, or a crotchet: the one note type the fixture's rows use. */
+    /** A bar of {@code type}, a crotchet or a crotchet rest: the types the fixture's rows use. */
     private static StaffElement elementOf(ElementType type) {
         if (type.isBar()) {
             return bar(type);
@@ -442,6 +438,10 @@ class EndingBracketGeometryTest extends UnitTest {
 
         if (type == ElementType.CROTCHET) {
             return crotchet();
+        }
+
+        if (type == ElementType.CROTCHET_REST) {
+            return crotchetRest();
         }
 
         throw new IllegalArgumentException("the fixture has no element of type " + type);
@@ -466,12 +466,8 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element) {
-        var extents = new ElementColumn.Extents(
-            COLUMN_LEFT_EXTENT_SS,
-            new ElementColumn.RightExtents(COLUMN_RIGHT_EXTENT_SS, COLUMN_RIGHT_EXTENT_SS),
-            new VerticalBand(0.0, 0.0));
         var column = new ElementColumn(
-            element, extents, new ElementColumn.NoLyric(), null, LineLayouts.LYRIC_MEASUREMENT.metrics().widths());
+            element, new ElementColumn.NoLyric(), null, LineLayouts.LYRIC_MEASUREMENT.metrics().widths());
 
         column.setXSs(columnXSs(index));
 

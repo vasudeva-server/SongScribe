@@ -13,7 +13,7 @@ Paths are under `src/main/java/songscribe/layout/` unless they start with anothe
 **Decision:** neither A nor B. The appended and first-element branches of `LayoutHitTester.besideElementsXSs` call
 `InsertionSpacingCalculator.calculateInsertion(ProjectedEdit.inserting(line, elementCount, List.of(element)),
 layoutResult, lyricMeasurement)` and take `insertedElementXSs`. The fit test reads the inserted column from
-`measuredLine`. `firstElementXSs` is deleted, and `buildOffLineColumn` serves only C2.
+`measuredLine`. `firstElementXSs` is deleted. No column is built for an element on no line (C2).
 
 **The defect.** The preview column is always `NoLyric` (`ElementColumnBuilder.java:124-126`). A committed element with
 no lyric that can bear a syllable is `MissingLyric` (`:92-94`, `StaffElementRun.isSyllableMissingAt`). The spacing
@@ -42,8 +42,6 @@ only: the anchor of a first column ignores a "?" (`HorizontalSpacingCalculator.c
   - Con: the rule for a missing syllable is stated a second time, without the lyric and tie conditions of
     `isSyllableMissingAt`. A condition added there does not reach the preview.
 
-`buildOffLineColumn` stays under both, for `firstElementXSs` and C2.
-
 ### D2. What holds "one column for each element of the line, in line order" (`LineColumns.from`)
 
 **Decision:** `LineColumns.of(Line, ElementColumnBuilder)` loops over the line and calls the package-private
@@ -65,12 +63,13 @@ Not offered: a check in `from` against the line. No production caller can reach 
 
 ### D3. What keeps the five `double`s of `ElementColumn.Extents` from being transposed
 
-**Decision:** B, reshaped. `Extents` holds `leftSs`, a `RightExtents(fullSs, excludingAugmentationSs)` that rejects
-`excludingAugmentationSs > fullSs`, and a vertical band record (`topSs`, `bottomSs`) that rejects `topSs > bottomSs`.
-`ElementColumn.getRightExtentFacingSs` takes that band, and `OpticalSpacing` and `HorizontalSpacingCalculator` pass it.
+**Decision:** B, reshaped. `Extents` holds `leftSs`, a `RightExtents(fullSs, excludingAugmentationSs)` and a
+`VerticalBand(topSs, bottomSs)` that rejects `topSs > bottomSs`. `ElementColumn.getRightExtentFacingSs` takes that band,
+and `OpticalSpacing` and `HorizontalSpacingCalculator` pass it.
 
-`ElementColumn.java:76-81`. The one production construction is `ElementColumnBuilder.java:109-114`. Three tests
-construct it (References on `Extents`).
+`RightExtents` checks nothing. The one construction of an `Extents` is its factory `Extents.of(element, beaming)`, which
+derives every measure from the element. The constructor of `ElementColumn` calls that factory and takes no `Extents`, so
+a column cannot hold a reach that contradicts its element.
 
 - **A. The record stays flat.** It is the parameter object, and each argument of the production site is a call that is
   named for its component.
@@ -97,12 +96,12 @@ package-private: References on each answers only `songscribe.layout` (the builde
 
 Ruled out: the gap on `LyricSlot`. Three of its four records would each store the same word gap.
 
-### C2. The extent calculators are private to the builder
+### C2. The extent calculators are private to `ElementColumn.Extents`
 
-`calculateRightExtentSs`, `calculateRightExtentExcludingAugmentationSs`, `calculateStemTopSs` and
-`calculateStemBottomSs` (`ElementColumnBuilder.java:134-222`) become private. The one outside caller is
-`LayoutHitTester.java:233`, which reads `offLineColumn(previewElement).getRightExtentSs()` instead: the same value,
-since that column is built with no beam. References on each of the other three answers only the builder and Javadoc.
+One method each gives the left extent, the `RightExtents`, and the `VerticalBand` of head and stem. Callers read them
+through `Extents.of(element, beaming)`. They read `NoteGeometry`, `DotGeometry`, `StemGeometry` and `SlideLayout.Fall`.
+`LayoutHitTester.onHoveredElementXSs` reads `Extents.of(previewElement, Beaming.UNBEAMED).right().fullSs()`, so it builds
+no column.
 
 ### C3. A redundant condition of `getRightExtentFacingSs` is deleted
 
@@ -120,8 +119,7 @@ the flag branch returns is the right extent.
 
 Each is an honest absence.
 
-- `beam`: the field and the constructor parameter (`ElementColumn.java:44`, `:57`) and the parameter of
-  `ElementColumnBuilder.buildColumn` (`:99`). An element can be in no beam, and `sharesBeamGroupWith` needs the
+- `beam`: the field and the constructor parameter of `ElementColumn`. An element can be in no beam, and `sharesBeamGroupWith` needs the
   identity of the beam.
 - `stemDirection()` (`ElementColumn.java:134`): a rest or a barline has no stem.
 - `getLyric()` (`:318`): two of the four slots hold no lyric.
@@ -133,8 +131,8 @@ Each is an honest absence.
   `guides/conventions/null-handling.md` requires for a value that must be there.
 - `flagBoundsSs == null` and `element instanceof NoteElement` in `getRightExtentFacingSs` (`ElementColumn.java:174`,
   `:180`): `flagBBoxLocalSs` takes a note and answers `null` for one with no flag. The same applies to
-  `flagBBox == null` at `ElementColumnBuilder.java:177`. The flag box is one function called from two places, and no
+  `flagBoundsSs == null` in `ElementColumn.Extents`. The flag box is one function called from two places, and no
   column stores it.
-- The type dispatches of `ElementColumnBuilder` (`:76`, `:129`, `:157`, `:161`, `:203`, `:217`), `case null` in
-  `lyricSlotAt` (`:92`), `stemDirection` (`ElementColumn.java:135`) and `hasGlissando` (`:341`): each selects a value,
+- The type dispatches of `ElementColumn.Extents` and of `ElementColumnBuilder.buildColumns(ProjectedLine)`, `case null` in
+  `ElementColumnBuilder.lyricSlotAt`, `stemDirection` (`ElementColumn.java:135`) and `hasGlissando` (`:341`): each selects a value,
   and rejects nothing.

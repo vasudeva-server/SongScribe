@@ -36,6 +36,8 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
+import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
 
@@ -44,9 +46,11 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
@@ -59,8 +63,9 @@ import static songscribe.layout.LineLayouts.songWithTiedNotes;
 
 /**
  * {@link InsertionSpacingCalculator} places an inserted note as the committed layout will: a note
- * inserted first, or as the host of a grace note, lands where the committed layout puts it, the host
- * as far from its grace note. An insertion is accepted exactly where the line that it leaves fits.
+ * inserted first, after a beamed note whose offset the layout limits, or as the host of a grace note,
+ * lands where the committed layout puts it, the host as far from its grace note. An insertion is
+ * accepted exactly where the line that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
 
@@ -69,25 +74,47 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     private static final int STAFF_POSITION = 3;
 
+    /** Leftward, and longer than the line. */
+    private static final double OFFSET_PAST_THE_FIRST_NOTE_SS = -LineLayouts.STAFF_RIGHT_MARGIN_SS;
+
     private static final double TOLERANCE_SS = 0.0001;
 
     @Test
     void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
-        var song = buildSong(line -> line.append(crotchet()));
-        var line = song.getLine(0);
+        var line = buildSong(draft -> draft.append(crotchet())).getLine(0);
         var inserted = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
 
-        var insertion = InsertionSpacingCalculator.calculateInsertion(
-            ProjectedEdit.inserting(line, 0, List.of(inserted)), layOut(line), LYRIC_MEASUREMENT);
+        assertInsertedLandsWhereCommitted(line, 0, inserted);
 
-        song.withModification(() -> line.insertRun(0, List.of(inserted)));
-
-        var committedXSs = layOut(line).getElementXSs(inserted);
-
-        assertThat(committedXSs)
+        assertThat(layOut(line).getElementXSs(inserted))
             .as("the fixture reaches the case only if the accidental moves the note past the gap end")
             .isGreaterThan(HorizontalSpacingCalculator.calculateFirstInkXSs(line));
-        assertThat(insertion.insertedElementXSs()).isCloseTo(committedXSs, within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testANoteInsertedAfterABeamedNoteWithALimitedOffsetLandsWhereTheCommittedLayoutPutsIt() {
+        var first = quaver(STAFF_POSITION, Stem.AUTO);
+        var last = quaver(STAFF_POSITION, Stem.AUTO);
+        ElementWrite.writeDetached(last, new ElementWrite.SetUserXOffset(new Ss(OFFSET_PAST_THE_FIRST_NOTE_SS)));
+        var line = beamedSong(List.of(first, last)).getLine(0);
+        var layoutBefore = layOut(line);
+
+        assertThat(layoutBefore.getElementXSs(last))
+            .as("the layout limits the offset, which would carry the last note past the first one")
+            .isGreaterThan(layoutBefore.getElementXSs(first));
+
+        assertInsertedLandsWhereCommitted(line, line.effectiveElementCount(), crotchet());
+    }
+
+    /** Leaves {@code inserted} in {@code line}. */
+    private static void assertInsertedLandsWhereCommitted(Line line, int index, NoteElement inserted) {
+        var insertion = InsertionSpacingCalculator.calculateInsertion(
+            ProjectedEdit.inserting(line, index, List.of(inserted)), layOut(line));
+
+        line.getSong().withModification(() -> line.insertRun(index, List.of(inserted)));
+
+        assertThat(insertion.insertedElementXSs())
+            .isCloseTo(layOut(line).getElementXSs(inserted), within(TOLERANCE_SS));
     }
 
     /** Every position but that of the grace note, because a host cannot sound its grace note's pitch. */
@@ -119,7 +146,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var layoutBefore = layOut(line);
 
         var insertion = InsertionSpacingCalculator.calculateInsertion(
-            provisional.projectedPairing(host), layoutBefore, LYRIC_MEASUREMENT);
+            provisional.projectedPairing(host), layoutBefore);
 
         assertThat(host.accidentalState()).as("the measurement leaves the host as it was").isEqualTo(hostStateBefore);
 
@@ -149,7 +176,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
             var measuredLine = InsertionSpacingCalculator.calculateInsertion(
                 ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
-                layOut(lineBefore), LYRIC_MEASUREMENT).measuredLine();
+                layOut(lineBefore)).measuredLine();
 
             return new EditOutcome(measuredLine.fits(), committedLineFits(lineLeft));
         });

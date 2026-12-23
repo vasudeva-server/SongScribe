@@ -21,7 +21,9 @@
 package songscribe.layout;
 
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
@@ -36,7 +38,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.HairpinMetrics;
-import songscribe.layout.HairpinEndpoints.Endpoints;
+import songscribe.smufl.SMuFLMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -54,7 +56,10 @@ import static songscribe.dom.SpanFactory.hairpinOver;
  *
  * <p>Every column here has the same width and the same distance from the one before it, so a
  * tip's X says which rule placed it. An expectation compares the tip to the tip another
- * arrangement gives, or to the column, and never restates a padding formula.
+ * arrangement gives, or to the column, and never restates the formula of a tip. The two paddings
+ * of the contract are checked as distances: {@link HairpinMetrics#BACK_TO_BACK_PADDING_SS} from a
+ * notehead center, and {@link HairpinMetrics#BOUND_PADDING_SS} from each side of a dynamic's
+ * advance width.
  */
 class HairpinEndpointsTest extends UnitTest {
 
@@ -94,15 +99,35 @@ class HairpinEndpointsTest extends UnitTest {
         DYNAMIC_AFTER_END
     }
 
-    /** The wedge, its line, and the line's columns, placed at a fixed pitch. */
-    private record Fixture(Hairpin wedge, Line line, LineColumns columns) {
+    private static final DynamicAttachment.DynamicType DYNAMIC_TYPE = DynamicAttachment.DynamicType.FORTE;
 
-        Endpoints endpoints() {
-            var endpoints = HairpinEndpoints.compute(wedge, line, columns);
+    /** The element that carries the dynamic of each neighbor that is one. */
+    private static final Map<Neighbor, Integer> DYNAMIC_INDICES = Map.of(
+        Neighbor.DYNAMIC_ON_ANCHOR, FixtureLine.ANCHOR_INDEX,
+        Neighbor.DYNAMIC_BEFORE_ANCHOR, FixtureLine.BEFORE_ANCHOR_INDEX,
+        Neighbor.DYNAMIC_ON_END, FixtureLine.END_INDEX,
+        Neighbor.DYNAMIC_AFTER_END, FixtureLine.AFTER_END_INDEX
+    );
 
-            assertThat(endpoints).isNotNull();
+    /** The wedge and the columns of its line, placed at a fixed pitch. */
+    private record Fixture(Hairpin wedge, LineColumns columns) {
 
-            return endpoints;
+        Footprint footprint() {
+            return HairpinEndpoints.compute(wedge, columns);
+        }
+
+        LineColumns.SpanColumns spanColumns() {
+            return columns.spanColumns(wedge);
+        }
+
+        double dynamicColumnXSs(Neighbor dynamic) {
+            var index = DYNAMIC_INDICES.get(dynamic);
+
+            if (index == null) {
+                throw new IllegalArgumentException(dynamic + " is not a dynamic");
+            }
+
+            return columns.require(columns.line().getElement(index)).getXSs();
         }
     }
 
@@ -110,12 +135,11 @@ class HairpinEndpointsTest extends UnitTest {
         var song = songOfQuavers(FixtureLine.LENGTH);
         var line = song.getLine(FIRST_LINE);
 
-        song.withModification(() -> {
-            attachDynamic(present, Neighbor.DYNAMIC_ON_ANCHOR, line, FixtureLine.ANCHOR_INDEX);
-            attachDynamic(present, Neighbor.DYNAMIC_BEFORE_ANCHOR, line, FixtureLine.BEFORE_ANCHOR_INDEX);
-            attachDynamic(present, Neighbor.DYNAMIC_ON_END, line, FixtureLine.END_INDEX);
-            attachDynamic(present, Neighbor.DYNAMIC_AFTER_END, line, FixtureLine.AFTER_END_INDEX);
-        });
+        song.withModification(() -> DYNAMIC_INDICES.forEach((neighbor, index) -> {
+            if (present.contains(neighbor)) {
+                attachDynamic(line, index);
+            }
+        }));
 
         if (present.contains(Neighbor.HAIRPIN_ENDING_ON_ANCHOR)) {
             var endingOnAnchor = new ElementRange(FixtureLine.MEETING_BEFORE_INDEX, FixtureLine.ANCHOR_INDEX);
@@ -136,19 +160,15 @@ class HairpinEndpointsTest extends UnitTest {
             columns.require(line.getElement(index)).setXSs(index * pitchSs);
         }
 
-        return new Fixture(wedge, line, columns);
+        return new Fixture(wedge, columns);
     }
 
-    private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, Line line, int index) {
-        if (present.contains(neighbor)) {
-            line.write(
-                line.getElement(index),
-                new ElementWrite.PutAttachment(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE)));
-        }
+    private static void attachDynamic(Line line, int index) {
+        line.write(line.getElement(index), new ElementWrite.PutAttachment(new DynamicAttachment(DYNAMIC_TYPE)));
     }
 
-    private static Endpoints endpointsWith(Set<Neighbor> present) {
-        return fixtureOf(present, WIDE_PITCH_SS).endpoints();
+    private static Footprint footprintWith(Set<Neighbor> present) {
+        return fixtureOf(present, WIDE_PITCH_SS).footprint();
     }
 
     /**
@@ -158,27 +178,29 @@ class HairpinEndpointsTest extends UnitTest {
      * @param onBound       the dynamic on the bound itself
      * @param meeting       the hairpin that meets the wedge on the bound
      * @param outsideBound  the dynamic on the element outside the bound
-     * @param tip           reads this tip from the endpoints
+     * @param tip           reads this tip from the wedge's footprint
      * @param towardWedge   {@code 1} when moving the tip toward the wedge is moving it right,
      *                      {@code -1} when it is moving it left
+     * @param boundColumn   reads the column of the bound this tip belongs to
      */
     private record TipRules(
         String description,
         Neighbor onBound,
         Neighbor meeting,
         Neighbor outsideBound,
-        ToDoubleFunction<Endpoints> tip,
-        int towardWedge
+        ToDoubleFunction<Footprint> tip,
+        int towardWedge,
+        Function<LineColumns.SpanColumns, ElementColumn> boundColumn
     ) {}
 
     static Stream<TipRules> tipRules() {
         return Stream.of(
             new TipRules("the left tip",
                 Neighbor.DYNAMIC_ON_ANCHOR, Neighbor.HAIRPIN_ENDING_ON_ANCHOR, Neighbor.DYNAMIC_BEFORE_ANCHOR,
-                endpoints -> endpoints.footprint().xSs(), 1),
+                Footprint::xSs, 1, LineColumns.SpanColumns::anchorColumn),
             new TipRules("the right tip",
                 Neighbor.DYNAMIC_ON_END, Neighbor.HAIRPIN_ANCHORED_ON_END, Neighbor.DYNAMIC_AFTER_END,
-                endpoints -> endpoints.footprint().rightXSs(), -1)
+                Footprint::rightXSs, -1, LineColumns.SpanColumns::endColumn)
         );
     }
 
@@ -190,7 +212,7 @@ class HairpinEndpointsTest extends UnitTest {
                 EnumSet.of(rules.onBound()),
                 EnumSet.of(rules.meeting()),
                 EnumSet.of(rules.outsideBound()))
-            .map(present -> rules.tip().applyAsDouble(endpointsWith(present)))
+            .map(present -> rules.tip().applyAsDouble(footprintWith(present)))
             .toList();
 
         assertThat(tips).doesNotHaveDuplicates();
@@ -200,11 +222,11 @@ class HairpinEndpointsTest extends UnitTest {
     @MethodSource("tipRules")
     void testARuleHidesEveryRuleBelowIt(TipRules rules) {
         var withAll = rules.tip().applyAsDouble(
-            endpointsWith(EnumSet.of(rules.onBound(), rules.meeting(), rules.outsideBound())));
-        var onBoundOnly = rules.tip().applyAsDouble(endpointsWith(EnumSet.of(rules.onBound())));
+            footprintWith(EnumSet.of(rules.onBound(), rules.meeting(), rules.outsideBound())));
+        var onBoundOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.onBound())));
         var meetingAndOutside = rules.tip().applyAsDouble(
-            endpointsWith(EnumSet.of(rules.meeting(), rules.outsideBound())));
-        var meetingOnly = rules.tip().applyAsDouble(endpointsWith(EnumSet.of(rules.meeting())));
+            footprintWith(EnumSet.of(rules.meeting(), rules.outsideBound())));
+        var meetingOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.meeting())));
 
         assertThat(withAll).isCloseTo(onBoundOnly, within(TOLERANCE_SS));
         assertThat(meetingAndOutside).isCloseTo(meetingOnly, within(TOLERANCE_SS));
@@ -213,30 +235,70 @@ class HairpinEndpointsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("tipRules")
     void testADynamicOnTheBoundOrAMeetingHairpinPullsTheTipIntoTheWedge(TipRules rules) {
-        var bare = rules.tip().applyAsDouble(endpointsWith(EnumSet.noneOf(Neighbor.class)));
-        var onBound = rules.tip().applyAsDouble(endpointsWith(EnumSet.of(rules.onBound())));
-        var meeting = rules.tip().applyAsDouble(endpointsWith(EnumSet.of(rules.meeting())));
+        var bare = rules.tip().applyAsDouble(footprintWith(EnumSet.noneOf(Neighbor.class)));
+        var onBound = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.onBound())));
+        var meeting = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.meeting())));
 
         assertThat(rules.towardWedge() * (onBound - bare)).isPositive();
         assertThat(rules.towardWedge() * (meeting - bare)).isPositive();
     }
 
-    @Test
-    void testABareWedgeRunsFromTheAnchorColumnToPastTheEndNotehead() {
-        var endpoints = endpointsWith(EnumSet.noneOf(Neighbor.class));
-        var columns = endpoints.spanColumns();
-        var footprint = endpoints.footprint();
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tipRules")
+    void testAMeetingHairpinStopsTheTipTheBackToBackPaddingFromTheNoteheadCenter(TipRules rules) {
+        var fixture = fixtureOf(EnumSet.of(rules.meeting()), WIDE_PITCH_SS);
+        var center = rules.boundColumn().apply(fixture.spanColumns()).getNoteheadCenterXSs();
+        var tip = rules.tip().applyAsDouble(fixture.footprint());
 
-        assertThat(footprint.xSs()).isCloseTo(columns.anchorColumn().getXSs(), within(TOLERANCE_SS));
+        assertThat(rules.towardWedge() * (tip - center))
+            .isCloseTo(HairpinMetrics.BACK_TO_BACK_PADDING_SS, within(TOLERANCE_SS));
+    }
+
+    /** The same dynamic placing each tip in turn, at the same position relative to the wedge. */
+    private record DynamicPair(String description, Neighbor atLeftTip, Neighbor atRightTip) {}
+
+    static Stream<DynamicPair> dynamicPairs() {
+        return Stream.of(
+            new DynamicPair("on the bound", Neighbor.DYNAMIC_ON_ANCHOR, Neighbor.DYNAMIC_ON_END),
+            new DynamicPair("outside the bound", Neighbor.DYNAMIC_BEFORE_ANCHOR, Neighbor.DYNAMIC_AFTER_END)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dynamicPairs")
+    void testTheTipsClearADynamicByTheBoundPaddingOnBothSidesOfItsAdvanceWidth(DynamicPair pair) {
+        var leftFixture = fixtureOf(EnumSet.of(pair.atLeftTip()), WIDE_PITCH_SS);
+        var rightFixture = fixtureOf(EnumSet.of(pair.atRightTip()), WIDE_PITCH_SS);
+
+        var leftDistance = leftFixture.footprint().xSs()
+            - leftFixture.dynamicColumnXSs(pair.atLeftTip());
+        var rightDistance = rightFixture.footprint().rightXSs()
+            - rightFixture.dynamicColumnXSs(pair.atRightTip());
+
+        assertThat(leftDistance - rightDistance).isCloseTo(
+            SMuFLMetadata.advanceWidthSs(DYNAMIC_TYPE.getGlyph()) + 2 * HairpinMetrics.BOUND_PADDING_SS,
+            within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testABareWedgeRunsFromTheAnchorsOriginToTheEndNoteheadsRightEdge() {
+        var fixture = fixtureOf(EnumSet.noneOf(Neighbor.class), WIDE_PITCH_SS);
+        var spanColumns = fixture.spanColumns();
+        var footprint = fixture.footprint();
+
+        assertThat(footprint.xSs()).isCloseTo(spanColumns.anchorColumn().getXSs(), within(TOLERANCE_SS));
         assertThat(footprint.rightXSs()).isCloseTo(
-            columns.endColumn().getXSs() + columns.endColumn().getNoteheadWidthSs(), within(TOLERANCE_SS));
+            spanColumns.endColumn().getXSs() + spanColumns.endColumn().getNoteheadWidthSs(), within(TOLERANCE_SS));
     }
 
     @Test
     void testAWedgeShorterThanTheMinimumLengthIsExtendedToIt() {
-        var endpoints = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS).endpoints();
+        var fixture = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS);
+        var footprint = fixture.footprint();
 
-        assertThat(endpoints.footprint().widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
+        assertThat(footprint.xSs())
+            .isCloseTo(fixture.spanColumns().anchorColumn().getXSs(), within(TOLERANCE_SS));
+        assertThat(footprint.widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
     }
 
     /** The dynamics that can place the right tip: on the end element, and just after it. */
@@ -247,9 +309,12 @@ class HairpinEndpointsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rightTipDynamics")
     void testARightTipPlacedByADynamicIsNotExtendedAndCollapsesOntoTheLeftTip(Neighbor dynamic) {
-        var endpoints = fixtureOf(EnumSet.of(dynamic), CROWDED_PITCH_SS).endpoints();
+        var fixture = fixtureOf(EnumSet.of(dynamic), CROWDED_PITCH_SS);
+        var footprint = fixture.footprint();
 
-        assertThat(endpoints.footprint().widthSs())
+        assertThat(footprint.xSs())
+            .isCloseTo(fixture.spanColumns().anchorColumn().getXSs(), within(TOLERANCE_SS));
+        assertThat(footprint.widthSs())
             .as("the dynamic's clearance puts the right tip left of the left tip, and the wedge "
                 + "collapses to nothing rather than being lengthened to the minimum")
             .isCloseTo(0.0, within(TOLERANCE_SS));

@@ -23,17 +23,11 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Beam;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedLine;
-import songscribe.dom.RestElement;
 import songscribe.dom.Script;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 
 /**
@@ -55,8 +49,11 @@ public class ElementColumnBuilder {
     }
 
     ElementColumn columnAt(Line line, int index) {
-        return buildColumn(
-            line.getElement(index), lyricSlotAt(line, index), line.spanRegistry().findBeamJoining(index));
+        return new ElementColumn(
+            line.getElement(index),
+            lyricSlotAt(line, index),
+            line.spanRegistry().findBeamJoining(index),
+            lyricFontMetrics.widths());
     }
 
     /**
@@ -72,7 +69,8 @@ public class ElementColumnBuilder {
             var measured = element instanceof KeyChangeElement keyChange
                 ? KeyChangeElement.forMeasurement(keyChange.getKey(), projectedLine.keyBefore(i))
                 : element;
-            columns.add(buildColumn(measured, lyricSlotAt(projectedLine, i), projectedLine.beamJoining(i)));
+            columns.add(new ElementColumn(
+                measured, lyricSlotAt(projectedLine, i), projectedLine.beamJoining(i), lyricFontMetrics.widths()));
         }
 
         return columns;
@@ -89,113 +87,5 @@ public class ElementColumnBuilder {
                 ? new ElementColumn.MissingLyric(lyricFontMetrics.placeholderWidthSs())
                 : new ElementColumn.NoLyric();
         };
-    }
-
-    private ElementColumn buildColumn(
-        StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
-
-        var beaming = Beaming.of(beam);
-        var extents = new ElementColumn.Extents(
-            calculateLeftExtentSs(element),
-            new ElementColumn.RightExtents(
-                calculateRightExtentSs(element, beaming),
-                calculateRightExtentExcludingAugmentationSs(element, beaming)),
-            new VerticalBand(calculateStemTopSs(element, beaming), calculateStemBottomSs(element, beaming)));
-
-        return new ElementColumn(element, extents, lyricSlot, beam, lyricFontMetrics.widths());
-    }
-
-    /**
-     * For an element that is on no line, as a preview is.
-     *
-     * @return the column of the element with no beam and no lyric
-     */
-    ElementColumn buildOffLineColumn(StaffElement element) {
-        return buildColumn(element, new ElementColumn.NoLyric(), null);
-    }
-
-    private static double calculateLeftExtentSs(StaffElement element) {
-        return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
-    }
-
-    private static double calculateRightExtentSs(StaffElement element, Beaming beaming) {
-        return calculateRightExtentInternal(element, beaming, Augmentation.INCLUDED);
-    }
-
-    private static double calculateRightExtentExcludingAugmentationSs(
-        StaffElement element, Beaming beaming) {
-
-        return calculateRightExtentInternal(element, beaming, Augmentation.EXCLUDED);
-    }
-
-    private enum Augmentation {
-        INCLUDED,
-        EXCLUDED
-    }
-
-    private static double calculateRightExtentInternal(
-        StaffElement element,
-        Beaming beaming,
-        Augmentation augmentation) {
-
-        var includeAugmentation = augmentation == Augmentation.INCLUDED;
-
-        if (element instanceof RestElement rest && includeAugmentation) {
-            return DotGeometry.dotsRightExtentSs(rest);
-        }
-
-        if (!(element instanceof NoteElement note)) {
-            return element.getGlyphWidthSs();
-        }
-
-        var noteheadRightExtentSs = note.getType().getElementWidthSs();
-        var baseRightExtentSs = includeAugmentation
-            ? DotGeometry.dotsRightExtentSs(note, beaming)
-            : noteheadRightExtentSs;
-
-        var flagBBox = StemGeometry.flagBBoxLocalSs(note, beaming);
-        var flagRightExtentSs = (flagBBox == null) ? 0.0 : flagBBox.rightSs();
-
-        var rightExtentSs = Math.max(baseRightExtentSs, flagRightExtentSs);
-
-        // A fall leads to no second note, so no gap between two notes can hold its room, and the
-        // column of its own note does. Like the dots, the room counts only toward the minimum extent,
-        // so the next element moves only when the minimum gap needs it.
-        if (includeAugmentation && note.hasFall()) {
-            // The fall starts after the notehead and the dots, not after the flag, so its room is not
-            // added to the width of the flag.
-            var fallRightExtentSs = baseRightExtentSs + SlideLayout.Fall.reservedWidthSs();
-            rightExtentSs = Math.max(rightExtentSs, fallRightExtentSs);
-        }
-
-        return rightExtentSs;
-    }
-
-    private static double calculateStemTopSs(StaffElement element, Beaming beaming) {
-        var elementType = element.getType();
-
-        if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isUp()) {
-            return calculateStemTipYSs(note, beaming);
-        }
-
-        return elementType.getNoteheadTopOffsetSs();
-    }
-
-    private static double calculateStemBottomSs(StaffElement element, Beaming beaming) {
-        var elementType = element.getType();
-
-        if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isDown()) {
-            return calculateStemTipYSs(note, beaming);
-        }
-
-        return elementType.getNoteheadBottomOffsetSs();
-    }
-
-    private static double calculateStemTipYSs(NoteElement note, Beaming beaming) {
-        // Spacing reads this edge before the beam is laid out, so a beamed note has no drawn tip
-        // yet. Do not replace the standard-length tip with the notehead edge.
-        return beaming == Beaming.BEAMED
-            ? StemGeometry.standardStemTipYSs(note)
-            : StemGeometry.unbeamedStemTipYSs(note);
     }
 }

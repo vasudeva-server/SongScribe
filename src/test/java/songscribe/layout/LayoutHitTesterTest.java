@@ -28,16 +28,22 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
+import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
@@ -55,10 +61,13 @@ import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
  * A preview shown after the last element of a line that has room to spare is where the committed
- * layout puts the element.
+ * layout puts the element. On a line too full for the element, the preview is centered in the room
+ * between the last element and the final barline, or the end of the staff on a line with no barline.
  */
 class LayoutHitTesterTest extends UnitTest {
 
@@ -68,6 +77,10 @@ class LayoutHitTesterTest extends UnitTest {
     private static final double MOUSE_PAST_THE_LINE_SS = 2 * STAFF_RIGHT_MARGIN_SS;
 
     private static final int APPENDED_POSITION = 3;
+
+    private static final double STORED_OFFSET_SS = 1.5;
+
+    private static final int FULL_LINE_NOTE_COUNT = 4;
 
     /** Makes a "?" far wider than a notehead. */
     private static final float LARGE_LYRIC_FONT_SCALE = 4;
@@ -125,6 +138,15 @@ class LayoutHitTesterTest extends UnitTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(doubles = {-STORED_OFFSET_SS, STORED_OFFSET_SS})
+    void testAnElementAppendedAfterANoteWithAStoredOffsetLandsWhereItsPreviewIs(double offsetSs) {
+        var noteBefore = crotchet();
+        ElementWrite.writeDetached(noteBefore, new ElementWrite.SetUserXOffset(new Ss(offsetSs)));
+
+        assertAppendedLandsWherePreviewed(lineNotLastInItsSong(draft -> draft.append(noteBefore)), crotchet());
+    }
+
     @Test
     void testAGraceNoteAppendedToALineThatItsLyricsWidenLandsWhereItsPreviewIs() {
         var widenedLine = lineNotLastInItsSong(draft -> {
@@ -152,6 +174,66 @@ class LayoutHitTesterTest extends UnitTest {
         assertThat(previewGapSs(line, appended, LARGE_LYRICS))
             .isGreaterThan(previewGapSs(line, appended, LineLayouts.LYRIC_MEASUREMENT));
         assertAppendedLandsWherePreviewed(line, appended, LARGE_LYRICS);
+    }
+
+    /** What closes the room after the last element of a line. */
+    private enum LineEnd {
+        FINAL_BARLINE {
+            @Override
+            Song song() {
+                return buildSong(draft -> {
+                    appendFullLineNotes(draft);
+                    draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE));
+                });
+            }
+
+            @Override
+            double boundarySs(Line line, LayoutResult layout) {
+                return layout.getElementXSs(line.getElement(line.effectiveElementCount()));
+            }
+        },
+        STAFF_END {
+            @Override
+            Song song() {
+                return buildSong(LayoutHitTesterTest::appendFullLineNotes, draft -> {});
+            }
+
+            @Override
+            double boundarySs(Line line, LayoutResult layout) {
+                return line.getSong().getLineWidthSs().value();
+            }
+        };
+
+        /** A song whose first line ends this way. */
+        abstract Song song();
+
+        abstract double boundarySs(Line line, LayoutResult layout);
+    }
+
+    private static void appendFullLineNotes(LineDraft draft) {
+        for (var i = 0; i < FULL_LINE_NOTE_COUNT; i++) {
+            draft.append(crotchet());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(LineEnd.class)
+    void testAPreviewThatDoesNotFitIsCenteredInTheRoomAfterTheLastElement(LineEnd lineEnd) {
+        var line = narrowestSongToFit(lineEnd::song, 0).getLine(0);
+        var index = line.effectiveElementCount();
+        var layout = layOut(line, LineLayouts.LYRIC_MEASUREMENT);
+        var lastElement = line.getElement(index - 1);
+        var preview = crotchet();
+
+        var previewXSs = previewXSs(line, preview, LineLayouts.LYRIC_MEASUREMENT);
+        var roomBeforeSs = previewXSs - (layout.getElementXSs(lastElement) + lastElement.getGlyphWidthSs());
+        var roomAfterSs = lineEnd.boundarySs(line, layout) - (previewXSs + preview.getGlyphWidthSs());
+
+        assertThat(roomBeforeSs).isCloseTo(roomAfterSs, within(TOLERANCE_SS));
+
+        line.getSong().withModification(() -> line.insertRun(index, List.of(preview)));
+
+        assertThat(committedLineFits(line)).isFalse();
     }
 
     /** A line with no final barline, which only the last line of a song ends with. */

@@ -34,16 +34,12 @@ import songscribe.layout.LineColumns;
 public class StackingContext {
 
     private final LineColumns lineColumns;
-    private final Line line;
     private final LayoutResult.Builder builder;
     // Starts at the staff bottom (STAFF_HALF_SS, middle-relative) so an empty line contributes no
     // below-staff content.
     private double botContentExtentSs = Staff.STAFF_HALF_SS;
 
-    public StackingContext(
-            Line line,
-            LayoutResult.Builder builder) {
-        this.line = line;
+    public StackingContext(LayoutResult.Builder builder) {
         this.builder = builder;
         lineColumns = builder.lineColumns();
     }
@@ -57,7 +53,7 @@ public class StackingContext {
     }
 
     public Line getLine() {
-        return line;
+        return lineColumns.line();
     }
 
     public LayoutResult.Builder getBuilder() {
