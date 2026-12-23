@@ -19,7 +19,7 @@ for the queries; the glissando case of `src/test/java/songscribe/layout/LayoutEn
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The affected e2e tests and the user's visual checklist pass, except the fall: its gap is now 0.25 staff space, and the user has not yet seen it. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
