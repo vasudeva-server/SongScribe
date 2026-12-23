@@ -29,7 +29,7 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | `LyricEditorLineFitTest` passed. The user has the pixel checklist: hyphens, extenders and "?"; lyric editor frame; annotation below lyrics; line gaps. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -47,6 +47,5 @@ Tests: no test class has one of these types as its subject. `layout/LineLayouts`
 
 ## Findings raised
 
-- **→ Step 7.** `e2e/LyricEditorLineFitTest` changed in steps 2 and 3.
 
 ## Domain promises decided
