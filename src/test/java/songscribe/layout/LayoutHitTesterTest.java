@@ -51,6 +51,7 @@ import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
+import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.layOut;
 
@@ -64,9 +65,6 @@ class LayoutHitTesterTest extends UnitTest {
 
     /** Over no element of a line that ends inside the margin. */
     private static final double MOUSE_PAST_THE_LINE_SS = 2 * STAFF_RIGHT_MARGIN_SS;
-
-    /** Wide enough that it widens every gap of its line. */
-    private static final String LONG_SYLLABLE = "supercalifragilistic";
 
     private static final int APPENDED_POSITION = 3;
 

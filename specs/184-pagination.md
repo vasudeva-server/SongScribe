@@ -38,33 +38,33 @@ That ordering shrinks the work here rather than adding to it:
 ### Layout and rendering
 - `ScoreView` (inside `JScrollPane` → `ScorePanel`) is a single white `JComponent` sized to one page width whose height grows without bound: `getPreferredSize()` derives `max(pageHeightPx, contentHeight + margins)` on every ask, from `MainPanel`'s preferred height. Margins are an `EmptyBorder` set in `layoutPage`.
   
-- `MainPanel` (`BoxLayout.Y_AXIS`, `MainPanel.java:92`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `TextPanel` → `FootnotesComponent`. `MainPanel.getPreferredSize()` (lines 276-303) manually sums child heights. No page-break concept exists anywhere.
+- `MainPanel` (`BoxLayout.Y_AXIS`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `TextPanel` → `FootnotesComponent`. `MainPanel.getPreferredSize()` manually sums child heights. No page-break concept exists anywhere.
   
-- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LinePanel> linePanels` (`StaffPanel.java:52`). `rebuildLayout()` (lines 116-139) does `removeAll()` + `linePanels.clear()` and constructs a fresh `LinePanel` per line — there is no incremental add/remove.
+- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LinePanel> linePanels`. `rebuildLayout()` does `removeAll()` + `linePanels.clear()` and constructs a fresh `LinePanel` per line — there is no incremental add/remove.
   
-- `StaffPanel.ensureAllLineLayouts()` (lines 186-198) measures lines **sequentially, threading** the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) **across them** for a melisma or a word that continues across a line break. Line heights are therefore order-dependent, not independent.
+- `StaffPanel.layOutLines()` measures lines **sequentially, threading** the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) **across them** for a melisma or a word that continues across a line break. Line heights are therefore order-dependent, not independent.
   
-- Hit-testing is `MainPanel.getLinePanelAt(Point)` (lines 250-263) → `StaffPanel.getLinePanelAt` (lines 169-178, linear bounds scan). `ScoreView` performs no mouse→model mapping of its own.
+- Hit-testing is `MainPanel.getLinePanelAt(Point)` → `StaffPanel.getLinePanelAt` (linear bounds scan). `ScoreView` performs no mouse→model mapping of its own.
   
 - `PageModel` (all-static, `layout/PageModel.java`) is the page-geometry authority: `Size` enum from `PrefsKey.PAGE_SIZE`, `VERTICAL_MARGIN_INCHES = 0.5`, and `getHorizontalMarginPx(lineWidthPx)` which centers the line width. `getPageWidthPx()`/`getPageHeightPx()` are documented as fixed document scale, independent of view zoom.
   
 - Zoom is per-view via `ViewScale` (`Ss` / `DocPx` / `ViewPx`); `ViewScale.IDENTITY` serves off-screen consumers.
   
 ### Print
-- `MainFrame implements Printable`; `print(...)` (`MainFrame.java:952-990`) is a stub hardcoded to one page (`pageIndex >= 1 → NO_SUCH_PAGE`) drawing `Strings.ERROR_PRINT_NOT_IMPLEMENTED` at fixed coordinates. `PRINT_EXTRA_MARGIN = 0.25 * 72` (line 141) is a fudge inset.
+- `MainFrame implements Printable`; `print(...)` is a stub hardcoded to one page (`pageIndex >= 1 → NO_SUCH_PAGE`) drawing `Strings.ERROR_PRINT_NOT_IMPLEMENTED` at fixed coordinates. `PRINT_EXTRA_MARGIN = 0.25 * 72` is a fudge inset.
   
-- `handlePrint()` (lines 934-949) drives `PrinterJob` + the OS dialog and is unchanged by this issue.
+- `handlePrint()` drives `PrinterJob` + the OS dialog and is unchanged by this issue.
   
 - There is no export subsystem and none planned, so printing is the only path from the score to paper or a file.
   
 ### Package boundaries (enforced by tests)
 `PackageDependencyTest` (`src/test/java/songscribe/PackageDependencyTest.java`) asserts:
 
-- `songscribe.dom` must not import `songscribe.layout` (line 63)
+- `songscribe.dom` must not import `songscribe.layout` (`domMustNotImportLayout`)
   
-- `songscribe.dom` must not import `songscribe.ui` (line 70)
+- `songscribe.dom` must not import `songscribe.ui` (`domMustNotImportUi`)
   
-- `songscribe.layout` must not import `songscribe.ui` (line 79)
+- `songscribe.layout` must not import `songscribe.ui` (`layoutMustNotImportUi`)
   
 
 The third constrains `Paginator`'s input type (§2).
@@ -157,7 +157,7 @@ Give `Paginator` a class-level ASCII comment carrying the two-pass diagram above
 ### 3. Height measurement ownership
 **Measurement stays centralized.** `PageComponent`**s never measure.**
 
-Line heights are order-dependent: `StaffPanel.ensureAllLineLayouts()` threads the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) across lines in sequence. If each page measured its own lines, continuation state would reset at every page boundary and produce heights different from the ones pagination was computed from — a silent wrong-height bug with no visible cause.
+Line heights are order-dependent: `StaffPanel.layOutLines()` threads the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) across lines in sequence. If each page measured its own lines, continuation state would reset at every page boundary and produce heights different from the ones pagination was computed from — a silent wrong-height bug with no visible cause.
 
 ```
   MEASURE (unchanged)              PAGINATE                POSITION
@@ -193,9 +193,9 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   
 - `PageComponent` is white, view-scaled to the page size, with `EmptyBorder` margins. It draws its own page number (§5).
   
-- **Sizing is O(1).** `PageComponent.getPreferredSize()` is computed from `PageModel` + `ViewScale` alone — a page's size is fixed by paper size × zoom and is completely independent of its children. Do **not** copy `MainPanel.getPreferredSize()`'s child-summing pattern (`MainPanel.java:276-303`); that is correct for an unbounded sheet and wrong for a fixed page. `ScorePanel`'s preferred size is `pageCount × (pageHeight + gap)` — also O(1).
+- **Sizing is O(1).** `PageComponent.getPreferredSize()` is computed from `PageModel` + `ViewScale` alone — a page's size is fixed by paper size × zoom and is completely independent of its children. Do **not** copy `MainPanel.getPreferredSize()`'s child-summing pattern; that is correct for an unbounded sheet and wrong for a fixed page. `ScorePanel`'s preferred size is `pageCount × (pageHeight + gap)` — also O(1).
   
-- `PageComponent` must return `false` from `isOptimizedDrawingEnabled()`. It has overlapping children (overlays), and the honest declaration is what lets Swing compute their dirty regions. `ScoreView` returns `false` today for the same reason (`ScoreView.java:660-663`).
+- `PageComponent` must return `false` from `isOptimizedDrawingEnabled()`. It has overlapping children (overlays), and the honest declaration is what lets Swing compute their dirty regions. `ScoreView` returns `false` today for the same reason.
   
 - **Rebuild and repaginate are distinct operations.**
   
@@ -224,7 +224,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   
 - **Zoom** continues to work through `ViewScale` exactly as today; page surfaces scale like the current sheet does.
   
-- The class-level hierarchy comment at `ScoreView.java:99-111` documents the old tree and is invalidated by this change. Update it in the same commit.
+- The class-level hierarchy comment of `ScoreView` documents the old tree and is invalidated by this change. Update it in the same commit.
   
 ### 5. Page numbers and copyright
 **Page number**
@@ -267,7 +267,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
     
   - scale/translate document px → the imageable area, then delegate to `paintPage`
     
-- `handlePrint()` (`MainFrame.java:934-949`) is unchanged; the macOS print dialog's built-in Save-as-PDF is how PDF output is produced.
+- `handlePrint()` is unchanged; the macOS print dialog's built-in Save-as-PDF is how PDF output is produced.
   
 ### 7. Status bar page indicator
 - New `PageStatusBarPanel` (pattern: `ZoomStatusBarPanel`), added as a **center cell** in `StatusBar`'s `GridBagLayout`. The note preview stays at `LINE_START` (`gridx=0`) and the zoom cluster at `LINE_END`; the new panel is horizontally centered between them.
@@ -334,7 +334,7 @@ Explicitly out of scope for this issue, to keep the diff bounded:
 | `layout/PageModel.java` | **Modified** — add `getContentHeightPx()` |
 | `ui/component/score/PageComponent.java` | **New** — one page surface; O(1) size; draws page number; hosts overlays; `isOptimizedDrawingEnabled()` returns `false` |
 | `ui/component/score/CopyrightComponent.java` | **New** — pinned copyright line |
-| `ui/component/ScoreView.java` | **Modified** — page stack, `paintPage`, repagination, batched reparenting; update the hierarchy comment at lines 99-111 |
+| `ui/component/ScoreView.java` | **Modified** — page stack, `paintPage`, repagination, batched reparenting; update the class-level hierarchy comment |
 | `ui/component/score/MainPanel.java` / `StaffPanel.java` | **Modified** — single-stack role absorbed by per-page containers; measurement pass unchanged |
 | `ui/component/score/LineOverlayComponent.java` and subclasses | **Modified** — re-home from `ScoreView` to the owning `PageComponent`; re-home on repagination |
 | `ui/component/MainFrame.java` | **Modified** — real multi-page `print(...)`; `PRINT_EXTRA_MARGIN` removed |

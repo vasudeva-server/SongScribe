@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
@@ -324,7 +325,7 @@ public final class LayoutHitTester {
      */
     private static double firstElementXSs(StaffElement previewElement, Line line) {
         return HorizontalSpacingCalculator.calculateAnchorXSs(
-            ElementColumnBuilder.buildOffLineColumn(previewElement), line);
+            List.of(ElementColumnBuilder.buildOffLineColumn(previewElement)), line);
     }
 
     /**

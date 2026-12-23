@@ -154,6 +154,12 @@ public final class LyricNotes {
         };
     }
 
+    /** The ends with which a syllable opens a connector to what follows it. */
+    public static Stream<SyllableEnd> connectorOpeningEnds() {
+        return Stream.of(SyllableEnd.values())
+                     .filter(end -> end.continuesWord() || end.startsMelisma());
+    }
+
     public static SyllableText text(String raw) {
         return Objects.requireNonNull(SyllableText.from(raw));
     }

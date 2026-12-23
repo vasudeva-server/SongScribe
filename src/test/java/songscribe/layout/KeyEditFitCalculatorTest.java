@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.awt.Font;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -35,8 +34,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.KeyEdit;
-import songscribe.dom.Line;
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SyllableEnd;
@@ -50,6 +47,7 @@ import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 
 /**
  * A key edit is judged on the lines that it changes, and only on those.
@@ -79,11 +77,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     /** Too narrow for {@link #FULL_LINE}, and wide enough for a line of a few notes and key changes. */
     private static final double FULL_LINE_WIDTH_SS = 40.0;
-
-    private static final int LYRICS_FONT_SIZE = 12;
-
-    private static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
-        LyricFontMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE)), Script.LATIN);
 
     private static final int FIRST_LINE = 0;
 
@@ -139,15 +132,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     /**
-     * A key edit measured at one line width, against the song it leaves.
-     *
-     * @param lineWidthSs  the line width measured at
-     * @param editFits     whether the query accepts the edit
-     * @param leftSongFits whether every line of the song the edit leaves fits
-     */
-    private record VerdictAt(double lineWidthSs, boolean editFits, boolean leftSongFits) {}
-
-    /**
      * @param fullLineIndex the line that holds {@link #FULL_LINE}, which the edit does not change
      */
     private record FullLineCase(KeyEditCase keyEditCase, int fullLineIndex) {
@@ -163,18 +147,11 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     private static KeyEditFitCalculator.Verdict judge(KeyEdit edit) {
-        return KeyEditFitCalculator.judge(edit, LYRIC_MEASUREMENT);
-    }
-
-    /** Whether {@code line} fits, as the committed layout solves it. */
-    private static boolean lineFits(Line line) {
-        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
-
-        return !HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible();
+        return KeyEditFitCalculator.judge(edit, LineLayouts.LYRIC_MEASUREMENT);
     }
 
     private static boolean everyLineFits(Song song) {
-        return song.getLines().stream().allMatch(KeyEditFitCalculatorTest::lineFits);
+        return song.getLines().stream().allMatch(LineLayouts::committedLineFits);
     }
 
     private static KeyChangeSite lineKeyOf(Song song, int lineIndex) {
@@ -244,7 +221,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
             line -> {
                 line.append(singleBarline());
                 line.append(crotchet());
-                line.append(syllable("supercalifragilistic", SyllableEnd.WORD_END));
+                line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             });
     }
 
@@ -273,10 +250,34 @@ class KeyEditFitCalculatorTest extends UnitTest {
         var keyEditCase = testCase.keyEditCase();
         var song = atLineWidth(FULL_LINE_WIDTH_SS, keyEditCase.newSong());
 
-        assertThat(lineFits(song.getLine(testCase.fullLineIndex())))
+        assertThat(LineLayouts.committedLineFits(song.getLine(testCase.fullLineIndex())))
             .as("the line that the edit does not change fits")
             .isFalse();
         assertThat(judge(keyEditCase.editOf(song))).isEqualTo(KeyEditFitCalculator.Verdict.FITS);
+    }
+
+    @Test
+    void testAFullLineThatGainsACautionaryBeforeTheFullEditedLineDecidesTheRefusal() {
+        var song = atLineWidth(FULL_LINE_WIDTH_SS, () -> compactSong(DOCUMENT_KEY, FULL_LINE, FULL_LINE));
+
+        assertThat(song.getLines()).as("both lines are full").noneMatch(LineLayouts::committedLineFits);
+        assertThat(judge(KeyEdit.of(lineKeyOf(song, SECOND_LINE), EDITED_KEY)))
+            .isEqualTo(KeyEditFitCalculator.Verdict.OTHER_LINE_FULL);
+    }
+
+    @Test
+    void testTheFullEditedLineDecidesTheRefusalOverALaterFullLineThatOnlyGainsAnAccidental() {
+        var song = atLineWidth(
+            FULL_LINE_WIDTH_SS, () -> songWithKeyedSecondLine(EDITED_KEY, FULL_LINE, FULL_LINE));
+        var songWithRoomOnTheEditedLine = atLineWidth(
+            FULL_LINE_WIDTH_SS, () -> songWithKeyedSecondLine(EDITED_KEY, ONE_NOTE_LINE, FULL_LINE));
+
+        assertThat(song.getLines()).as("both lines are full").noneMatch(LineLayouts::committedLineFits);
+        assertThat(judge(KeyEdit.of(lineKeyOf(songWithRoomOnTheEditedLine, FIRST_LINE), EDITED_KEY)))
+            .as("the later line refuses the edit by itself")
+            .isEqualTo(KeyEditFitCalculator.Verdict.LINE_IN_SAME_KEY_FULL);
+        assertThat(judge(KeyEdit.of(lineKeyOf(song, FIRST_LINE), EDITED_KEY)))
+            .isEqualTo(KeyEditFitCalculator.Verdict.EDITED_LINE_FULL);
     }
 
     @Test
@@ -288,26 +289,14 @@ class KeyEditFitCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyEditCases")
     void testAKeyEditIsAcceptedExactlyWhereEveryLineItChangesFits(KeyEditCase testCase) {
-        var verdicts = lineWidths()
-            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
-                var songBefore = testCase.newSong().get();
-                var songLeft = testCase.newSong().get();
-                songLeft.withModification(testCase.editOf(songLeft)::apply);
+        LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits(lineWidths(), () -> {
+            var songBefore = testCase.newSong().get();
+            var songLeft = testCase.newSong().get();
+            songLeft.withModification(testCase.editOf(songLeft)::apply);
 
-                return new VerdictAt(
-                    lineWidthSs,
-                    judge(testCase.editOf(songBefore)) == KeyEditFitCalculator.Verdict.FITS,
-                    everyLineFits(songLeft));
-            }))
-            .toList();
-
-        assertThat(verdicts).allSatisfy(verdict ->
-            assertThat(verdict.editFits())
-                .as("at a line width of %s ss", verdict.lineWidthSs())
-                .isEqualTo(verdict.leftSongFits()));
-        assertThat(verdicts)
-            .as("the widths measured include one where the edit overflows and one where it fits")
-            .anySatisfy(verdict -> assertThat(verdict.leftSongFits()).isFalse())
-            .anySatisfy(verdict -> assertThat(verdict.leftSongFits()).isTrue());
+            return new LineLayouts.EditOutcome(
+                judge(testCase.editOf(songBefore)) == KeyEditFitCalculator.Verdict.FITS,
+                everyLineFits(songLeft));
+        });
     }
 }

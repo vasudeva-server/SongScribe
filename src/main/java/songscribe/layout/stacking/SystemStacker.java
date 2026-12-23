@@ -47,9 +47,9 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public class SystemStacker {
 
-    public static final double TEMPO_MARGIN_SS = 1.0;
-    public static final double BEAT_CHANGE_MARGIN_SS = 1.0;
-    public static final double ANNOTATION_MARGIN_SS = 0.5;
+    private static final double TEMPO_MARGIN_SS = 1.0;
+    private static final double BEAT_CHANGE_MARGIN_SS = 1.0;
+    private static final double ANNOTATION_MARGIN_SS = 0.5;
 
     /**
      * The clearance a below-staff annotation keeps on its side nearest the staff: from the bottom

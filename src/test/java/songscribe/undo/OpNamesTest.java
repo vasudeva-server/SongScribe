@@ -43,7 +43,6 @@ import songscribe.dom.OpName;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.SyllableEnd;
-import songscribe.dom.SyllableText;
 import songscribe.font.DocumentFonts;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
@@ -70,6 +69,7 @@ import songscribe.message.mutation.TieRemoval;
 import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.beamOver;
 
@@ -203,8 +203,8 @@ class OpNamesTest extends UnitTest {
     }
 
     static Stream<LyricCase> lyricCases() {
-        var syllable = new Lyric.Syllable(Objects.requireNonNull(SyllableText.from("la")), SyllableEnd.WORD_END);
-        var text = Objects.requireNonNull(SyllableText.from("lo"));
+        var syllable = new Lyric.Syllable(text("la"), SyllableEnd.WORD_END);
+        var text = text("lo");
 
         var befores = List.of(
             new LyricBefore("a bare note", null, Holding.NOTHING),

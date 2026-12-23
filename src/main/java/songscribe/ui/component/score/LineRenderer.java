@@ -377,7 +377,7 @@ class LineRenderer {
         TrillRenderer.getInstance().renderTrillsFromLine(g2, invariants, lineFrame);
 
         // Tier 5: Lyric span connectors (hyphens, extenders) — line-level
-        LyricConnectorRenderer.getInstance().render(g2, invariants, lineFrame);
+        LyricConnectorRenderer.getInstance().render(g2, invariants);
     }
 
     void renderSelectionBand(Graphics2D g2) {

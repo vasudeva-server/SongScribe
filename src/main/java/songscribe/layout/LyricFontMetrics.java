@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.awt.font.GlyphVector;
 import java.text.BreakIterator;
 import javax.swing.JTextField;
 
@@ -33,15 +34,18 @@ import songscribe.font.SourceSans3Font;
 import songscribe.font.TextMeasurement;
 
 /**
- * A lyrics font and everything measured from it. All its values come from the one font, so the
- * renderer draws in the font that layout measured.
+ * A lyrics font, the font of the "?" of a missing lyric sized to match it, and what is measured from the two.
  */
 public final class LyricFontMetrics {
 
     public static final String PLACEHOLDER_TEXT = "?";
 
+    // SemiBold so the mark stands out from the lyrics; the face ships with the
+    // application, so every document draws the mark at the same weight.
+    private static final Font PLACEHOLDER_FACE = LocalFonts.load(SourceSans3Font.STYLE_SEMIBOLD, 0);
+
     private final Font lyricsFont;
-    private final Font scaledLyricsFont;
+    private final GlyphVector hyphenGlyphVector;
     private final Font placeholderFont;
     private final double placeholderWidthSs;
     private final LyricWidths widths;
@@ -49,10 +53,9 @@ public final class LyricFontMetrics {
 
     private LyricFontMetrics(Font lyricsFont) {
         this.lyricsFont = lyricsFont;
-        scaledLyricsFont = DocumentScale.fontSizedInSs(lyricsFont);
-        // SemiBold so the mark stands out from the lyrics; the face ships with the
-        // application, so every document draws the mark at the same weight.
-        placeholderFont = LocalFonts.load(SourceSans3Font.STYLE_SEMIBOLD, lyricsFont.getSize2D());
+        var scaledLyricsFont = DocumentScale.fontSizedInSs(lyricsFont);
+        hyphenGlyphVector = TextMeasurement.glyphVector("-", scaledLyricsFont);
+        placeholderFont = PLACEHOLDER_FACE.deriveFont(lyricsFont.getSize2D());
         placeholderWidthSs = TextMeasurement.textWidthSs(placeholderFont, PLACEHOLDER_TEXT).value();
         widths = LyricWidths.forFont(lyricsFont);
         rowGeometry = LyricRowGeometry.forFont(lyricsFont);
@@ -72,9 +75,9 @@ public final class LyricFontMetrics {
         return lyricsFont;
     }
 
-    /** The lyrics font sized in staff spaces. */
-    public Font scaledLyricsFont() {
-        return scaledLyricsFont;
+    /** The hyphen, shaped in the lyrics font sized in staff spaces. */
+    public GlyphVector hyphenGlyphVector() {
+        return hyphenGlyphVector;
     }
 
     /**
@@ -97,7 +100,7 @@ public final class LyricFontMetrics {
         return rowGeometry;
     }
 
-    public double lyricBoxWidthSs(SyllableText text) {
+    public double syllableWidthSs(SyllableText text) {
         return textWidthSs(text.value());
     }
 
@@ -113,8 +116,7 @@ public final class LyricFontMetrics {
     }
 
     /**
-     * The box includes the glyph overhang, which the advance-only {@link #lyricBoxWidthSs} leaves
-     * out.
+     * The box includes the glyph overhang.
      *
      * @param text may be empty, which yields {@link LyricBoxMetrics#EMPTY}
      */

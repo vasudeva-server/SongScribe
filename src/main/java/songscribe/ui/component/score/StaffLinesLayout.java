@@ -24,6 +24,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.LayoutManager2;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,33 +53,29 @@ public class StaffLinesLayout implements LayoutManager2 {
         this.staffPanel = staffPanel;
     }
 
-    private record Geometry(
-        double[] paintAboveMidlineSs,
-        double[] paintBelowMidlineSs,
-        double spacingSs
-    ) {
+    private record Geometry(List<LayoutResult> lineLayouts, double spacingSs) {
 
         int count() {
-            return paintAboveMidlineSs.length;
+            return lineLayouts.size();
         }
 
         double midlineYSs(int index) {
             // Anchored on the painted extent so the first line's headroom cannot fall above
             // y = 0, where the panel edge would clip it.
-            return paintAboveMidlineSs[0] + index * spacingSs;
+            return lineLayouts.getFirst().paintAboveMidlineSs() + index * spacingSs;
         }
 
         Ss topYSs(int index) {
-            return new Ss(midlineYSs(index) - paintAboveMidlineSs[index]);
+            return new Ss(midlineYSs(index) - lineLayouts.get(index).paintAboveMidlineSs());
         }
 
         Ss heightSs(int index) {
-            return new Ss(paintAboveMidlineSs[index] + paintBelowMidlineSs[index]);
+            return lineLayouts.get(index).paintLineHeightSs();
         }
 
         Ss totalHeightSs() {
             var last = count() - 1;
-            return new Ss(midlineYSs(last) + paintBelowMidlineSs[last]);
+            return new Ss(midlineYSs(last) + lineLayouts.get(last).paintBelowMidlineSs());
         }
     }
 
@@ -86,20 +83,11 @@ public class StaffLinesLayout implements LayoutManager2 {
      * @return null when there is no line to lay out
      */
     private @Nullable Geometry computeGeometry() {
-        var results = staffPanel.ensureAllLineLayouts();
+        var results = staffPanel.layOutLines();
         var count = results.size();
 
         if (count == 0) {
             return null;
-        }
-
-        var paintAboveMidlineSs = new double[count];
-        var paintBelowMidlineSs = new double[count];
-
-        for (var i = 0; i < count; i++) {
-            var result = results.get(i);
-            paintAboveMidlineSs[i] = result.paintAboveMidlineSs();
-            paintBelowMidlineSs[i] = result.paintBelowMidlineSs();
         }
 
         // With a single child there are no pairs, so the spacing stays 0 and it sits at y = 0.
@@ -108,11 +96,12 @@ public class StaffLinesLayout implements LayoutManager2 {
         for (var i = 0; i < count - 1; i++) {
             var contentPairSs =
                 results.get(i).belowMidlineSs() + INTER_LINE_GAP_SS + results.get(i + 1).aboveMidlineSs();
-            var boundsPairSs = paintBelowMidlineSs[i] + paintAboveMidlineSs[i + 1];
+            var boundsPairSs =
+                results.get(i).paintBelowMidlineSs() + results.get(i + 1).paintAboveMidlineSs();
             spacingSs = Math.max(spacingSs, Math.max(contentPairSs, boundsPairSs));
         }
 
-        return new Geometry(paintAboveMidlineSs, paintBelowMidlineSs, spacingSs);
+        return new Geometry(results, spacingSs);
     }
 
     @Override
@@ -127,6 +116,7 @@ public class StaffLinesLayout implements LayoutManager2 {
             var viewScale = staffPanel.viewScale();
             var insets = parent.getInsets();
             var width = parent.getWidth() - insets.left - insets.right;
+            var linePanels = staffPanel.getLinePanels();
 
             for (var i = 0; i < geometry.count(); i++) {
                 // Positions round to nearest so lines stay centered on their midline;
@@ -140,7 +130,7 @@ public class StaffLinesLayout implements LayoutManager2 {
                     height = Math.min(height, nextY - y);
                 }
 
-                parent.getComponent(i).setBounds(insets.left, insets.top + y, width, height);
+                linePanels.get(i).setBounds(insets.left, insets.top + y, width, height);
             }
         }
     }
@@ -156,8 +146,8 @@ public class StaffLinesLayout implements LayoutManager2 {
 
             var width = 0;
 
-            for (var i = 0; i < geometry.count(); i++) {
-                width = Math.max(width, parent.getComponent(i).getPreferredSize().width);
+            for (var linePanel : staffPanel.getLinePanels()) {
+                width = Math.max(width, linePanel.getPreferredSize().width);
             }
 
             var insets = parent.getInsets();

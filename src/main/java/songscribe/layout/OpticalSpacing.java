@@ -75,16 +75,19 @@ public final class OpticalSpacing {
 
         for (var i = 0; i < springs.size(); i++) {
             var spring = springs.get(i);
-            var prev = columns.get(i);
-            var curr = columns.get(i + 1);
-            var correctionSs = oppositeStemCorrectionSs(prev, curr)
-                + sameDirectionCorrectionSs(prev, curr)
-                + downstemAfterBarlineCorrectionSs(prev, curr);
+            var correctionSs = correctionSs(columns.get(i), columns.get(i + 1));
 
             corrected.add(correctionSs == 0.0 ? spring : spring.withCorrectionSs(correctionSs));
         }
 
         return corrected;
+    }
+
+    /** What is added to the rest of the gap between two adjacent columns. Negative when the gap narrows. */
+    static double correctionSs(ElementColumn prev, ElementColumn curr) {
+        return oppositeStemCorrectionSs(prev, curr)
+            + sameDirectionCorrectionSs(prev, curr)
+            + downstemAfterBarlineCorrectionSs(prev, curr);
     }
 
     private static double verticalOverlapSs(

@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | 🔄 | |
+| 18e | Line spacing and lyric measurement | `layout`: `LyricFontMetrics`, `LyricMeasurement`, `LyricRowGeometry`, `LyricWidths` | 🔄 | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
@@ -181,7 +181,7 @@ reviewed.
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `BeamScoring`, `Beaming`, `CollisionRegion`, `ColumnGap`, `DotGeometry`,
-  `DotRow`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`, `MarkRegions`, `NoteGeometry`,
+  `DotRow`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`, `LyricPlace`, `MarkRegions`, `NoteGeometry`,
   `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StemGeometry`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
@@ -836,9 +836,9 @@ the reason for it is still in hand.
   Do not add a nullable field for one of them beside it. `ElementColumnBuilder` decides the slot, from
   `StaffElementRun.isSyllableMissingAt` and the width in `LyricFontMetrics`; the spacing and
   `LyricLayoutBuilder` read the slot and never ask again whether a lyric is missing.
-- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets three of its values: the
-  notehead width (`buildInkColumn`), and its two gaps to the next syllable (`buildColumn`). Make a column
-  take all three at construction, and remove the three setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
+- **→ Pass 18f.** `ElementColumnBuilder` creates an `ElementColumn` and then sets two of its values: the
+  notehead width (`buildInkColumn`), and its gap to the next syllable (`buildColumn`). Make a column
+  take both at construction, and remove the two setters. The warning in the Javadoc of `buildOffLineColumn` that no column with a lyric can follow it
   then goes too.
 - **→ Pass 25.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
   `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:

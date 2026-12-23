@@ -105,7 +105,7 @@ public class StaffPanel extends JPanel {
     /**
      * @return the layout of each line, in the order of the line panels
      */
-    List<LayoutResult> ensureAllLineLayouts() {
+    List<LayoutResult> layOutLines() {
         var results = new ArrayList<LayoutResult>(linePanels.size());
         var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 

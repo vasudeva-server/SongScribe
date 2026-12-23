@@ -34,8 +34,8 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
 import songscribe.layout.LyricEditFitCalculator;
-import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricFontMetrics;
+import songscribe.layout.LyricMeasurement;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
 

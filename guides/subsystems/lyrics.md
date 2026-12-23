@@ -33,6 +33,7 @@ Read `LyricChain` first.
 - `LyricConnectorLayout`
 - `LyricEditFitCalculator`
 - `LyricLift`
+- `LyricPlace`
 - `LyricMeasurement`
 - `LyricFontMetrics`
 - `LyricRowGeometry`

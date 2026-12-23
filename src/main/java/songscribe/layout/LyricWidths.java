@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.awt.Font;
 
+import songscribe.dom.SyllableEnd;
 import songscribe.font.TextMeasurement;
 
 /**
@@ -37,9 +38,13 @@ public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
      * over few or close notes still reads as a line. It is the minimum length of LilyPond's
      * {@code LyricExtender} ({@code scm/define-grobs.scm}).
      */
-    static final double MIN_MELISMA_LENGTH_SS = 1.5;
+    public static final double MIN_MELISMA_LENGTH_SS = 1.5;
 
     private static final double HYPHEN_WIDENING_FACTOR = 1.75;
+
+    // Non-hyphenated syllables reserve more than the bare space glyph, so consecutive words
+    // read as clearly separated rather than crowded.
+    private static final double NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER = 1.5;
 
     /**
      * @param lyricsFont sized in document pixels
@@ -51,10 +56,26 @@ public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
     }
 
     /**
-     * The width of the cell that each hyphen is centered in where several fill one gap. A single
-     * hyphen between two syllables needs only {@link #hyphenWidthSs}.
+     * The room one hyphen takes when hyphens are spread over a gap, or when one stands in front of
+     * the first syllable of a line.
      */
     public double hyphenCellWidthSs() {
         return HYPHEN_WIDENING_FACTOR * hyphenWidthSs;
+    }
+
+    /**
+     * The least gap between two words. It is wider than a word space, so that consecutive words read
+     * as clearly separated.
+     */
+    double wordGapSs() {
+        return NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER * spaceWidthSs;
+    }
+
+    /**
+     * The least gap from a syllable to the next one: one hyphen's width when the word continues, and
+     * {@link #wordGapSs} otherwise.
+     */
+    double gapAfterSyllableSs(SyllableEnd end) {
+        return end.continuesWord() ? hyphenWidthSs : wordGapSs();
     }
 }

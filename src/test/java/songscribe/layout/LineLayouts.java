@@ -100,13 +100,15 @@ public final class LineLayouts {
 
     /**
      * @param accepted     whether the check accepts the edit
-     * @param leftLineFits whether the line that the check decides on fits once the edit is made
+     * @param leftLineFits whether what the edit leaves fits: the one line that the check decides on, or
+     *                     every line that the edit leaves, as the check promises
      */
     record EditOutcome(boolean accepted, boolean leftLineFits) {}
 
     /**
-     * Fails unless the edit is accepted at exactly the line widths where the line that it leaves fits,
-     * and {@code lineWidthsSs} holds a width of each kind.
+     * Fails unless the edit is accepted at exactly the line widths where what it leaves fits, and
+     * {@code lineWidthsSs} holds a width of each kind. The fit is that of
+     * {@link EditOutcome#leftLineFits}: of one line, or of every line that the edit leaves.
      *
      * @param outcomeAtWidth builds its songs and judges the edit, at the line width in force
      */

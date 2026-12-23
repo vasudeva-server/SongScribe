@@ -22,20 +22,18 @@ package songscribe.layout;
 
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 /**
- * The gap between two adjacent columns, with the column on each far side, because the syllable of
- * a grace note and its host reaches across both of their columns.
+ * The gap between two adjacent columns, with the lyric on each side of it. A gap inside a pair
+ * ({@link #isInsidePair}) has no lyric on either side: the one lyric of the pair lies across it.
  *
- * @param beforePrev {@code null} when {@code prev} is the first column of the line
- * @param afterCurr  {@code null} when {@code curr} is the last column of the line
+ * @param lyricBefore ends at {@code prev}; not to be read for a gap inside a pair
+ * @param lyricAfter  starts at {@code curr}; not to be read for a gap inside a pair
  */
 record ColumnGap(
     ElementColumn prev,
     ElementColumn curr,
-    @Nullable ElementColumn beforePrev,
-    @Nullable ElementColumn afterCurr) {
+    LyricPlace lyricBefore,
+    LyricPlace lyricAfter) {
 
     /**
      * @param gapIndex the index in {@code columns} of the column on the left of the gap, which is never
@@ -47,7 +45,12 @@ record ColumnGap(
         return new ColumnGap(
             columns.get(gapIndex),
             columns.get(currIndex),
-            gapIndex > 0 ? columns.get(gapIndex - 1) : null,
-            currIndex + 1 < columns.size() ? columns.get(currIndex + 1) : null);
+            LyricPlace.endingAt(columns, gapIndex),
+            LyricPlace.startingAt(columns, currIndex));
+    }
+
+    /** Whether the gap lies between a paired grace note and its host. */
+    boolean isInsidePair() {
+        return LyricPlace.startingAt(List.of(prev, curr), 0).isPair();
     }
 }

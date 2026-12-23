@@ -23,9 +23,11 @@ package songscribe.layout;
 import java.util.function.DoubleFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -33,17 +35,33 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
+import songscribe.dom.Beam;
+import songscribe.dom.BeatChange;
+import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
 import songscribe.dom.Direction;
+import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Ending;
+import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Span;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StoredLayout;
+import songscribe.dom.Tempo;
+import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.TempoMarking;
+import songscribe.dom.Trill;
+import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,10 +76,10 @@ import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 
 /**
- * The height of a line reaches exactly its highest and its lowest mark where they are drawn, for
- * each kind of mark that can stand away from its natural place, by the hand of the user or by the
- * file. Only an annotation adds the room of the lint squiggle
- * to the painted bounds.
+ * The height of a line reaches exactly a mark that is moved past its other content, for each kind of
+ * {@link OffsetMark} that layout moves and for the credits block. It also reaches exactly a mark
+ * that is the highest content of its line before it moves, and is less high by the distance that
+ * such a mark moves toward the staff, for each of those kinds. Only an annotation adds the room of the lint squiggle to the painted bounds.
  */
 class MovedMarkHeightTest extends UnitTest {
 
@@ -79,6 +97,12 @@ class MovedMarkHeightTest extends UnitTest {
     /** The outer note above the staff gives the bracket its slope, because a tip inside the staff counts as the staff top. */
     private static final String ASCENDING_NOTES = "0 -4 -8";
     private static final String DESCENDING_NOTES = "-8 -4 0";
+
+    /** Their stems point up, so an articulation stands below them. */
+    private static final String LOW_NOTES = "4 4 4 4";
+
+    /** Their stems point down, so an articulation stands above them, outside the staff. */
+    private static final String HIGH_NOTES = "-6 -6 -6 -6";
 
     private static final String EMPTY_LINE = "";
 
@@ -106,9 +130,13 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     /**
-     * @param build a mark that is the highest content of its line until it moves
+     * @param kind {@code null} for the credits block, which is no {@link OffsetMark}
      */
-    private record MarkCase(String description, Supplier<MovableMark> build) {
+    private record MarkCase(
+        String description,
+        @Nullable Class<? extends OffsetMark> kind,
+        Supplier<MovableMark> build
+    ) {
 
         @Override
         public String toString() {
@@ -116,27 +144,81 @@ class MovedMarkHeightTest extends UnitTest {
         }
     }
 
-    private static Stream<MarkCase> spanAndCreditsCases() {
+    private static Stream<MarkCase> markCases() {
+        return Stream.concat(markCasesWithoutArticulations(), articulationCases(LOW_NOTES));
+    }
+
+    /** Each mark is the highest content of its line until it moves. */
+    private static Stream<MarkCase> highestMarkCases() {
+        return Stream.concat(markCasesWithoutArticulations(), articulationCases(HIGH_NOTES));
+    }
+
+    private static Stream<MarkCase> markCasesWithoutArticulations() {
+        return Stream.of(spanCases(), attachmentCases(), creditsCases()).flatMap(Function.identity());
+    }
+
+    private static Stream<MarkCase> markCasesWithoutAnnotation() {
+        return markCases().filter(testCase -> testCase.kind() != AnnotationAttachment.class);
+    }
+
+    private static Stream<MarkCase> spanCases() {
         return Stream.of(
-            new MarkCase("a hairpin", () -> spanOver(
+            new MarkCase("a hairpin", Hairpin.class, () -> spanOver(
                 FOUR_NOTES, (line, range) -> hairpinOver(line, Hairpin.Kind.CRESCENDO, range))),
-            new MarkCase("an ending", () -> spanOver(
+            new MarkCase("an ending", Ending.class, () -> spanOver(
                 NOTES_AROUND_A_REPEAT, (line, range) -> endingOver(line, range))),
-            new MarkCase("a trill", () -> spanOver(
+            new MarkCase("a trill", Trill.class, () -> spanOver(
                 FOUR_NOTES, (line, range) -> trillOver(line, range))),
-            new MarkCase("a tuplet whose bracket ascends", () -> tripletOf(ASCENDING_NOTES)),
-            new MarkCase("a tuplet whose bracket descends", () -> tripletOf(DESCENDING_NOTES)),
-            new MarkCase("the credits block", MovedMarkHeightTest::credits)
+            new MarkCase("a tuplet whose bracket ascends", Tuplet.class, () -> tripletOf(ASCENDING_NOTES)),
+            new MarkCase("a tuplet whose bracket descends", Tuplet.class, () -> tripletOf(DESCENDING_NOTES))
         );
     }
 
-    private static Stream<MarkCase> markCases() {
-        return Stream.concat(
-            spanAndCreditsCases(), Stream.of(new MarkCase("an annotation", MovedMarkHeightTest::annotation)));
+    private static Stream<MarkCase> attachmentCases() {
+        return Stream.of(
+            new MarkCase("a dynamic", DynamicAttachment.class, () -> attached(
+                new DynamicAttachment(DynamicAttachment.DynamicType.FORTE))),
+            new MarkCase("a fermata", FermataAttachment.class, () -> attached(new FermataAttachment())),
+            new MarkCase("a tempo change", TempoChangeAttachment.class, () -> attached(
+                new TempoChangeAttachment(new Tempo(
+                    BeatUnit.MINIM, Tempo.DEFAULT.beatsPerMinute(), new TempoMarking.Metronome("Slow"))))),
+            new MarkCase("a beat change", BeatChangeAttachment.class, () -> attached(
+                new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)))),
+            new MarkCase("an annotation", AnnotationAttachment.class, MovedMarkHeightTest::annotation)
+        );
+    }
+
+    private static Stream<MarkCase> articulationCases(String notation) {
+        return Stream.of(ArticulationType.values()).map(type -> new MarkCase(
+            "the articulation " + type, Articulation.class, () -> articulated(notation, type)));
+    }
+
+    private static Stream<MarkCase> creditsCases() {
+        return Stream.of(new MarkCase("the credits block", null, MovedMarkHeightTest::credits));
+    }
+
+    @Test
+    void testTheCasesCoverEveryKindOfMarkThatLayoutMoves() {
+        var kinds = markCases()
+            .<Class<?>>flatMap(testCase -> Stream.ofNullable(testCase.kind()))
+            .collect(Collectors.toSet());
+
+        assertThat(kinds).containsExactlyInAnyOrderElementsOf(
+            leavesOf(OffsetMark.class).filter(leaf -> leaf != Beam.class).toList());
+    }
+
+    private static Stream<Class<?>> leavesOf(Class<?> type) {
+        var permitted = type.getPermittedSubclasses();
+
+        if (permitted == null) {
+            return Stream.of(type);
+        }
+
+        return Stream.of(permitted).flatMap(MovedMarkHeightTest::leavesOf);
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("markCases")
+    @MethodSource("highestMarkCases")
     void testALineReachesExactlyItsHighestMarkThatHasNoOffset(MarkCase testCase) {
         var mark = testCase.build().get();
 
@@ -166,7 +248,7 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("markCases")
+    @MethodSource("highestMarkCases")
     void testALineIsLessHighByTheDistanceItsHighestMarkMovesTowardTheStaff(MarkCase testCase) {
         var mark = testCase.build().get();
         var heightBeforeSs = mark.layOut().get().aboveMidlineSs();
@@ -188,28 +270,13 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("spanAndCreditsCases")
+    @MethodSource("markCasesWithoutAnnotation")
     void testAMarkThatIsNoAnnotationAddsNoSquiggleRoom(MarkCase testCase) {
         var mark = testCase.build().get();
 
         var result = mark.layOutMovedBy().apply(PAST_THE_LINE_SS);
 
         assertThat(result.paintBelowMidlineSs()).isCloseTo(result.belowMidlineSs(), TOLERANCE);
-    }
-
-    @ParameterizedTest
-    @MethodSource("slopingNotes")
-    void testTheTupletFixturesHaveASlopingBracket(String notation) {
-        var tuplet = tripletOf(notation);
-
-        var placed = tuplet.placeIn().apply(tuplet.layOut().get());
-
-        assertThat(placed).isInstanceOfSatisfying(
-            LayoutResult.DecorationLayout.Sloped.class, sloped -> assertThat(sloped.dySs()).isNotZero());
-    }
-
-    private static Stream<String> slopingNotes() {
-        return Stream.of(ASCENDING_NOTES, DESCENDING_NOTES);
     }
 
     @FunctionalInterface
@@ -226,16 +293,45 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     private static MovableMark tripletOf(String notation) {
-        return spanOver(notation, (line, range) -> tripletOver(line, range, NoteValue.QUARTER));
+        var mark = spanOver(notation, (line, range) -> tripletOver(line, range, NoteValue.QUARTER));
+
+        return new MovableMark(mark.layOut(), mark.layOutMovedBy(), result -> {
+            var placed = mark.placeIn().apply(result);
+            var reason = "the fixture reaches the case only if the bracket slopes";
+            assertThat(placed).as(reason).isInstanceOfSatisfying(
+                LayoutResult.DecorationLayout.Sloped.class,
+                sloped -> assertThat(sloped.dySs()).as(reason).isNotZero());
+
+            return placed;
+        });
     }
 
     private static MovableMark annotation() {
-        var line = lineAfterTheFirst(FOUR_NOTES);
-        var attachment = new AnnotationAttachment(
-            Annotation.of("dolce", Annotation.Alignment.LEFT, Direction.UP));
-        line.getSong().withModification(() -> line.write(line.getElement(0), new ElementWrite.PutAttachment(attachment)));
+        return attached(new AnnotationAttachment(
+            Annotation.of("dolce", Annotation.Alignment.LEFT, Direction.UP)));
+    }
 
-        return MovableMark.of(line, attachment);
+    private static MovableMark attached(Attachment attachment) {
+        return onFirstNoteOf(FOUR_NOTES, attachment, new ElementWrite.PutAttachment(attachment));
+    }
+
+    private static MovableMark articulated(String notation, ArticulationType type) {
+        var articulation = new Articulation(type);
+
+        return onFirstNoteOf(notation,articulation, new ElementWrite.PutArticulation(articulation));
+    }
+
+    /**
+     * @param addMark gives {@code mark} to a note
+     */
+    private static MovableMark onFirstNoteOf(
+        String notation, OffsetMark mark, ElementWrite<? super NoteElement> addMark) {
+
+        var line = lineAfterTheFirst(notation);
+        var note = (NoteElement) line.getElement(0);
+        line.getSong().withModification(() -> line.write(note, addMark));
+
+        return MovableMark.of(line, mark);
     }
 
     private static MovableMark credits() {

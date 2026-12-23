@@ -45,7 +45,8 @@ void testCasesCoverEveryArticulationType() {
 ```
 
 - For a sealed hierarchy, assert against the leaves reached by walking `getPermittedSubclasses()`
-  until it returns empty.
+  The walk ends at a type for which it returns `null`, which is what it returns for a type that is not
+  sealed.
 - When the domain is private, reword the Javadoc to claim what the table covers, or make the
   taxonomy part of the contract; never widen it.
 

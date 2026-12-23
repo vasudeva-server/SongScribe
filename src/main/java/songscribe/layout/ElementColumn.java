@@ -34,7 +34,7 @@ import songscribe.dom.StaffElement;
  * The fundamental horizontal spacing unit in the engraving system.
  * <p>
  * Construction is two-phase: {@link ElementColumnBuilder} creates the column and sets the syllable
- * gaps and {@link #noteheadWidthSs}, then {@link HorizontalSpacingCalculator} sets {@link #xSs}
+ * gap and {@link #noteheadWidthSs}, then {@link HorizontalSpacingCalculator} sets {@link #xSs}
  * once positions are computed. Every other field is immutable.
  */
 public final class ElementColumn {
@@ -94,15 +94,13 @@ public final class ElementColumn {
     public sealed interface LyricSlot {}
 
     /**
-     * @param widthSs              the width of the syllable
-     * @param firstGraphemeWidthSs the width of its first grapheme cluster, which a grace note
-     *                             centers on its notehead
+     * @param firstGraphemeWidthSs the width of the syllable's first grapheme cluster
      */
-    public record MeasuredSyllable(Lyric.Syllable lyric, double widthSs, double firstGraphemeWidthSs)
+    public record MeasuredSyllable(Lyric.Syllable syllable, double widthSs, double firstGraphemeWidthSs)
         implements LyricSlot {}
 
     /** A lyric with no text, so it takes no width. */
-    public record CarriedLyric(Lyric.Carrier lyric) implements LyricSlot {}
+    public record CarriedLyric(Lyric.Carrier carrier) implements LyricSlot {}
 
     /**
      * A syllable is missing ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}), and a "?"
@@ -290,16 +288,8 @@ public final class ElementColumn {
         return getPositionSs() + getStemBottomSs();
     }
 
-    /**
-     * @return null if no syllable
-     */
-    public @Nullable String getSyllable() {
-        return getLyric() instanceof Lyric.Syllable syllable ? syllable.text().value() : null;
-    }
-
     public boolean hasSyllable() {
-        var syllable = getSyllable();
-        return syllable != null && !syllable.isEmpty();
+        return lyricSlot instanceof MeasuredSyllable;
     }
 
     /** Whether a "?" stands under this column in place of a syllable. */
@@ -325,8 +315,6 @@ public final class ElementColumn {
     }
 
     /**
-     * What a grace note centers on its notehead.
-     *
      * @return the width of the syllable's first grapheme cluster, or of the whole "?" of a missing
      *     one; 0 when neither stands under this column
      */
@@ -345,8 +333,8 @@ public final class ElementColumn {
      */
     public @Nullable Lyric getLyric() {
         return switch (lyricSlot) {
-            case MeasuredSyllable measured -> measured.lyric();
-            case CarriedLyric carried -> carried.lyric();
+            case MeasuredSyllable measured -> measured.syllable();
+            case CarriedLyric carried -> carried.carrier();
             case MissingLyric _, NoLyric _ -> null;
         };
     }
@@ -389,9 +377,9 @@ public final class ElementColumn {
 
         sb.append(", extent=[").append(getLeftExtentSs()).append(", ").append(getRightExtentSs()).append(']');
 
-        if (hasSyllable()) {
-            sb.append(", syllable='").append(getSyllable()).append('\'');
-            sb.append(", syllableWidth=").append(getLyricTextWidthSs());
+        if (lyricSlot instanceof MeasuredSyllable measured) {
+            sb.append(", syllable='").append(measured.syllable().text().value()).append('\'');
+            sb.append(", syllableWidth=").append(measured.widthSs());
         }
 
         if (isLyricMissing()) {

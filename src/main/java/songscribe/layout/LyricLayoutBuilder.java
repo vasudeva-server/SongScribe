@@ -27,48 +27,36 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.GracePairLyrics;
-import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
-import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
 
 /**
- * Computes lyric box and connector geometry from per-element {@link Lyric} records.
- * <p>
- * Span rules (authoritative):
+ * Places the syllables of a line, and the hyphens and extenders that connect them.
  * <ul>
- *   <li>note-with-Lyric(relation = SYLLABLE/COMPOUND_WORD) → HYPHEN span to next syllable, or
- *       to the line's right edge when the next syllable is on the next line</li>
- *   <li>a word entering the line ({@link EnteringMark#HYPHEN}) → HYPHEN span from the first note
- *       that can bear a syllable to the next syllable when that note holds the word's carrier, or one hyphen cell in
- *       front of that note's syllable when it holds one</li>
- *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
- *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
- *       {@code max(syllable end + }{@value LyricWidths#MIN_MELISMA_LENGTH_SS}
- *       {@code , note's notehead right edge)}, matching LilyPond's {@code LyricExtender} minimum-length rule; emits no lyric box (the
- *       lyric is a melisma terminator)</li>
- *   <li>note-with-Lyric(extend = CONTINUE) → continues current EXTENDER silently (cross-line
- *       carrier); emits no lyric box</li>
- *   <li>note-with-no-Lyric + active EXTENDER → continues current EXTENDER</li>
- *   <li>note-with-a-missing-Lyric ({@link ElementColumn#isLyricMissing}) → a "?"
- *       ({@link Result#placeholders()}), placed where a syllable of its width would stand, that
- *       neither opens nor closes a span</li>
- *   <li>rest + active EXTENDER → continues EXTENDER through the rest, which bears a chain but
- *       never a syllable ({@link songscribe.dom.ElementType#bearsSyllableText()}), exactly as a
- *       barline, a breath mark or a key change does</li>
- *   <li>rest-with-Lyric(extend = STOP) + active EXTENDER → ends EXTENDER the same way as the
- *       note case above, anchored to the rest's notehead-equivalent right edge</li>
- *   <li>note-with-Lyric(extend = NONE, text) + active EXTENDER → EXTENDER ends at start of this
- *       syllable; a new span (if any) begins after this syllable</li>
- *   <li>host of a paired grace note → emits no lyric box (the syllable belongs to the grace); a
- *       STOP on it ends the active EXTENDER exactly as the note case above, closing the automatic
- *       grace-host melisma, while any other lyric state passes through so a hyphen or extender
- *       from the grace reaches the next lyric-bearing element. The one exception is a grace
- *       syllable that already spans the grace-host union
- *       ({@link HorizontalSpacingCalculator#graceSyllableSpansUnion}): the syllable itself already
- *       reaches the host, so the melisma — real in the model — is not drawn at all</li>
+ *   <li>A syllable that continues its word ({@link songscribe.dom.SyllableEnd#continuesWord}) opens a
+ *       hyphen to the next syllable.</li>
+ *   <li>A word that enters the line ({@link EnteringMark#HYPHEN}) draws a hyphen from the notehead of
+ *       the first note that can bear a syllable to the next syllable, when that note holds the word's
+ *       carrier. When it holds a syllable, one hyphen cell ({@link LyricWidths#hyphenCellWidthSs})
+ *       stands in front of that syllable.</li>
+ *   <li>A syllable that ends in {@link songscribe.dom.SyllableEnd#MELISMA} opens an extender at the
+ *       syllable's end.</li>
+ *   <li>A {@link Lyric.Carrier.Kind#MELISMA_END} carrier, on a note or a rest, ends the extender at the
+ *       later of two places: {@value LyricWidths#MIN_MELISMA_LENGTH_SS} after its start, or the right
+ *       edge of the notehead or rest. This is the minimum-length rule of LilyPond's
+ *       {@code LyricExtender}.</li>
+ *   <li>A syllable that follows an open extender ends it, and an extender keeps one word space
+ *       ({@link LyricWidths#spaceWidthSs}) clear of the syllable after it.</li>
+ *   <li>An extender runs through every other element: a {@link Lyric.Carrier.Kind#MELISMA} carrier, a
+ *       note with no lyric, a rest, a barline, a breath mark and a key change.</li>
+ *   <li>Only a syllable has a lyric box. A carrier has none.</li>
+ *   <li>A missing lyric ({@link ElementColumn#isLyricMissing}) has a "?" where a syllable of its width
+ *       would stand. It opens no connector, and a connector runs past it to the next syllable. Only a
+ *       hyphen with no syllable after it on the line ends at the note, as {@link #build} states.</li>
+ *   <li>The host of a paired grace note has no lyric box, because the syllable is the grace note's. A
+ *       {@link Lyric.Carrier.Kind#MELISMA_END} on it ends the extender as on any note, but the extender
+ *       that its own grace note opened is not drawn when the syllable already spans the pair, although
+ *       the melisma stays in the song. Any other connector passes through the host.</li>
  * </ul>
  * <p>
  * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
@@ -83,7 +71,7 @@ public final class LyricLayoutBuilder {
      * How far a melisma continued from the previous line stands off the staff header, the same
      * distance a continued tie stands off it.
      */
-    static final double MELISMA_CONTINUATION_GAP_SS = 0.2;
+    public static final double MELISMA_CONTINUATION_GAP_SS = 0.2;
 
     private LyricLayoutBuilder() {}
 
@@ -91,7 +79,7 @@ public final class LyricLayoutBuilder {
      * @param boxes                   the syllable boxes, by the element that carries each
      * @param placeholders            for every column whose lyric is missing, a box of
      *                                {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of
-     *                                its width would stand; it neither opens nor closes a connector
+     *                                its width would stand
      * @param connectors              the hyphens and extenders
      * @param markIntoNextLine        the next line's {@link LineEdges#enteringMark}:
      *                                {@link EnteringMark#EXTENDER} when a melisma runs off the
@@ -170,11 +158,7 @@ public final class LyricLayoutBuilder {
             var lyric = column.getLyric();
             var stopsMelisma = lyric instanceof Lyric.Carrier carrier && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
 
-            // The host of a paired grace note never carries a syllable of its own, so it emits no
-            // lyric box. A STOP carrier on it closes the automatic melisma that the grace started,
-            // ending past the host's notehead like any other STOP; anything else passes through so
-            // hyphens and extenders originating from the grace reach the next lyric-bearing element.
-            if (isHostOfPairedGraceColumn(columns, columnIndex)) {
+            if (LyricPlace.endingAt(columns, columnIndex).isPair()) {
                 if (stopsMelisma) {
                     state.closeGraceHostExtender(
                         connectors, column.getNoteheadRightEdgeXSs(), columnIndex);
@@ -184,11 +168,6 @@ public final class LyricLayoutBuilder {
             }
 
             if (column.isRest()) {
-                // A rest carries a melisma or a hyphen onward but never a syllable of its own
-                // (ElementType.bearsSyllableText), so it emits no box and cannot end a chain by
-                // standing in it. The one thing it can do to an active extender is close it with
-                // a STOP carrier, which ends past the rest's notehead-equivalent right edge on
-                // the LilyPond LyricExtender minimum-length rule (see LyricWidths#MIN_MELISMA_LENGTH_SS).
                 if (stopsMelisma) {
                     state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
@@ -206,19 +185,16 @@ public final class LyricLayoutBuilder {
                 }
             }
 
+            var place = LyricPlace.startingAt(columns, columnIndex);
+
             if (lyric == null) {
-                if (column.isLyricMissing()) {
-                    var placeholderXSs = computeLyricBoxLeftXSs(new BoxPlacement(
-                        column,
-                        new GraceSyllable(
-                            column.getLyricTextWidthSs(),
-                            column.getLyricTextFirstGraphemeWidthSs(),
-                            graceUnionWidthSs(columns, columnIndex),
-                            // A note with no lyric starts no melisma, so its pair carries none.
-                            PairMelisma.NONE)));
+                if (place.isLyricMissing()) {
                     placeholders.put(
                         element,
-                        new LyricBoxLayout(placeholderXSs, column.getLyricTextWidthSs(), LyricFontMetrics.PLACEHOLDER_TEXT));
+                        new LyricBoxLayout(
+                            computeLyricBoxLeftXSs(place),
+                            column.getLyricTextWidthSs(),
+                            LyricFontMetrics.PLACEHOLDER_TEXT));
                 }
 
                 continue;
@@ -236,16 +212,7 @@ public final class LyricLayoutBuilder {
             // ElementColumnBuilder measured this syllable's width when it resolved the lyric above;
             // reuse the cached value to avoid a redundant TextLayout allocation per layout pass.
             var widthSs = column.getLyricTextWidthSs();
-            var hostColumn = graceHostColumn(columns, columnIndex);
-            var hostLyric = hostColumn != null ? hostColumn.getLyric() : null;
-            var graceUnionWidthSs = graceUnionWidthSs(columns, columnIndex);
-            var boxXSs = computeLyricBoxLeftXSs(new BoxPlacement(
-                column,
-                new GraceSyllable(
-                    widthSs,
-                    column.getLyricTextFirstGraphemeWidthSs(),
-                    graceUnionWidthSs,
-                    new GracePairLyrics(lyric, hostLyric).pairMelisma())));
+            var boxXSs = computeLyricBoxLeftXSs(place);
             var box = new LyricBoxLayout(boxXSs, widthSs, text);
             boxesByElement.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
 
@@ -277,8 +244,7 @@ public final class LyricLayoutBuilder {
                 state.activeExtender = new ActiveExtender(
                     syllableEndXSs,
                     columnIndex,
-                    column.isGraceNote()
-                        && HorizontalSpacingCalculator.graceSyllableSpansUnion(widthSs, graceUnionWidthSs));
+                    syllableSpansPair(place));
             }
         }
 
@@ -324,25 +290,9 @@ public final class LyricLayoutBuilder {
         return new Result(boxesByElement, placeholders, connectors, markIntoNextLine);
     }
 
-    /** Null for anything but a grace, and for a grace ending the line. */
-    private static @Nullable ElementColumn graceHostColumn(List<ElementColumn> columns, int columnIndex) {
-        return columns.get(columnIndex).isGraceNote() && columnIndex + 1 < columns.size()
-            ? columns.get(columnIndex + 1)
-            : null;
-    }
-
-    /** 0 when the column at {@code columnIndex} is not a grace note. */
-    private static double graceUnionWidthSs(List<ElementColumn> columns, int columnIndex) {
-        var column = columns.get(columnIndex);
-
-        return column.isGraceNote()
-            ? spacedGraceHostUnionWidthSs(columns, columnIndex, column, graceHostColumn(columns, columnIndex))
-            : 0;
-    }
-
     /**
      * Runs once the whole script is laid out, since the next syllable's box is not known when a
-     * STOP carrier closes its extender. DANGLING_EXTENDER connectors are left untouched.
+     * MELISMA_END carrier closes its extender. DANGLING_EXTENDER connectors are left untouched.
      */
     private static void clampExtendersToFollowingSyllable(
         List<LyricConnectorLayout> connectors,
@@ -395,55 +345,42 @@ public final class LyricLayoutBuilder {
     }
 
     /**
-     * A syllable is centered on the notehead center, excluding the flag and augmentation dots.
+     * A lyric that has one column is centered on the notehead center, excluding the flag and
+     * augmentation dots.
      * <p>
-     * A grace and its host are one unioned column for lyric layout; the offset comes from
-     * {@link HorizontalSpacingCalculator#graceLyricLeftOffsetSs}, which the spacing calculator
-     * also reads, so the box is drawn where space was reserved.
+     * A paired grace note and its host are one unioned column for lyric layout; the offset comes from
+     * {@link HorizontalSpacingCalculator#graceLyricLeftOffsetSs}, which {@link LyricPlace} also reads
+     * for the room it asks for, so the box is drawn where space was reserved.
      */
-    private static double computeLyricBoxLeftXSs(BoxPlacement placement) {
-        var column = placement.column();
-        var syllable = placement.syllable();
+    private static double computeLyricBoxLeftXSs(LyricPlace place) {
+        var column = place.textColumn();
+        var host = place.host();
 
-        if (column.isGraceNote()) {
-            return column.getXSs() + HorizontalSpacingCalculator.graceLyricLeftOffsetSs(syllable, column);
+        if (host == null) {
+            return column.getNoteheadCenterXSs() - column.getLyricTextWidthSs() / 2.0;
         }
 
-        // Center the syllable on the notehead, which excludes the flag and augmentation dots
-        // (getNoteheadCenterXSs) so neither shifts the lyric.
-        return column.getNoteheadCenterXSs() - syllable.syllableWidthSs() / 2.0;
+        var syllable = place.graceSyllable(spacedUnionWidthSs(column, host));
+
+        return column.getXSs() + HorizontalSpacingCalculator.graceLyricLeftOffsetSs(syllable, column);
+    }
+
+    /** Never true for a place that is one column. */
+    private static boolean syllableSpansPair(LyricPlace place) {
+        var grace = place.textColumn();
+        var host = place.host();
+
+        return host != null
+            && HorizontalSpacingCalculator.graceSyllableSpansUnion(
+                grace.getLyricTextWidthSs(), spacedUnionWidthSs(grace, host));
     }
 
     /**
-     * @param syllable its union is the grace–host union as this line was spaced
-     *                 ({@link #graceUnionWidthSs}); 0 when {@code column} is not a grace note
+     * Measured from the two columns' final X positions rather than rebuilt from the ideal gap, which
+     * the solver's optical correction, struts and compression all change.
      */
-    private record BoxPlacement(ElementColumn column, GraceSyllable syllable) {}
-
-    /**
-     * The width of the grace–host lyric union, measured from the two columns' final X positions
-     * rather than rebuilt from the ideal gap, which the solver's optical correction, struts and
-     * compression all change. An unpaired grace keeps the ideal width, which is also what
-     * {@link HorizontalSpacingCalculator} reserved against.
-     */
-    private static double spacedGraceHostUnionWidthSs(
-        List<ElementColumn> columns,
-        int graceIndex,
-        ElementColumn grace,
-        @Nullable ElementColumn hostColumn) {
-
-        if (hostColumn != null && isHostOfPairedGraceColumn(columns, graceIndex + 1)) {
-            return hostColumn.getNoteheadRightEdgeXSs() - grace.getXSs();
-        }
-
-        return HorizontalSpacingCalculator.idealGraceHostUnionWidthSs(grace, hostColumn);
-    }
-
-    /** Asked of the columns, not a line, so columns built from no line answer as a live line does. */
-    private static boolean isHostOfPairedGraceColumn(List<ElementColumn> columns, int index) {
-        return index >= 1 && index <= columns.size()
-            && columns.get(index - 1).getElement() instanceof NoteElement note
-            && note.isPairedGraceNote();
+    private static double spacedUnionWidthSs(ElementColumn grace, ElementColumn host) {
+        return host.getNoteheadRightEdgeXSs() - grace.getXSs();
     }
 
     private static boolean columnCanBearSyllable(List<ElementColumn> columns, int index) {

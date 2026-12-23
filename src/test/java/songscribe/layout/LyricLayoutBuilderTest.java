@@ -30,23 +30,22 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
-import songscribe.dom.NoteElement;
-import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
 
 /**
  * How far a melisma and a hyphen reach past the column they start on — the promise that a column
- * bearing no syllable is passed over rather than treated as the end of the chain — and which
- * columns get a missing-lyric placeholder and where it sits.
+ * bearing no syllable is passed over rather than treated as the end of the chain — which columns
+ * get a missing-lyric placeholder and where it sits, and where the syllable that a paired grace note
+ * shares with its host goes.
  */
 class LyricLayoutBuilderTest extends UnitTest {
 
@@ -57,6 +56,9 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static final double COLUMN_WIDTH_SS = 1.0;
 
     private static final double COLUMN_PITCH_SS = 2.0;
+
+    /** From the left edge of a paired grace note's notehead to the right edge of its host's. */
+    private static final double PAIR_WIDTH_SS = COLUMN_PITCH_SS + COLUMN_WIDTH_SS;
 
     /** The gap a melisma keeps from the syllable that follows it. */
     private static final double SPACE_WIDTH_SS = 0.25;
@@ -85,6 +87,28 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     /** Wider than the three staff spaces a grace and its host span. */
     private static final double WIDE_PLACEHOLDER_WIDTH_SS = 5.0;
+
+    /** Wider than the three staff spaces a grace note and the note after it span. */
+    private static final double WIDE_SYLLABLE_WIDTH_SS = 5.0;
+
+    /** Wider than a notehead, and short enough that a pair also holds the melisma's minimum length. */
+    private static final double SYLLABLE_THAT_FITS_WITH_MELISMA_WIDTH_SS = 1.2;
+
+    /** Narrower than a pair, but too wide for the pair to hold the melisma's minimum length too. */
+    private static final double SYLLABLE_THAT_FITS_ALONE_WIDTH_SS = 2.0;
+
+    /** Narrower than every syllable, so that centering it differs from centering the syllable. */
+    private static final double FIRST_GRAPHEME_WIDTH_SS = 0.4;
+
+    /**
+     * Wide enough that a melisma starting at its end has a minimum length reaching past the column
+     * at {@link #NEAR_END_COLUMN_INDEX}.
+     */
+    private static final double LONG_REACHING_SYLLABLE_WIDTH_SS = 3.0;
+
+    private static final int NEAR_END_COLUMN_INDEX = 1;
+
+    private static final int FAR_END_COLUMN_INDEX = 2;
 
     private static final String FIRST_SYLLABLE = "hal";
 
@@ -137,7 +161,7 @@ class LyricLayoutBuilderTest extends UnitTest {
      */
     @Test
     void testAHyphenOpenedOnAGraceNoteReachesPastTheHostThatCanBearNoSyllable() {
-        var opening = column(0, pairedGraceNote(),
+        var opening = column(0, pairedGrace(null),
             new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.CONTINUES));
         var host = bareColumn(1, StaffElementFactory.crotchet());
         var slot = bareColumn(2, StaffElementFactory.crotchet());
@@ -198,6 +222,81 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(extender.endXSs())
             .as("the melisma ends at the right edge of the notehead that ends it")
             .isCloseTo(stop.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
+    }
+
+    /** Which of the two places where a melisma can end is the later one. */
+    private enum MelismaEndDecider {
+        NOTEHEAD_EDGE,
+        MINIMUM_LENGTH
+    }
+
+    /**
+     * A syllable that opens a melisma, and the element that ends it on the same line.
+     *
+     * @param description     the case, which doubles as the parameterized display name
+     * @param element         the element that holds the {@code MELISMA_END} carrier
+     * @param endColumnIndex  the column position of that element, which sets how far it stands
+     *                        from the syllable
+     * @param syllableWidthSs the width of the syllable, which sets where the extender starts
+     * @param decider         which place decides the end of the extender
+     */
+    private record MelismaEndCase(
+        String description,
+        Supplier<StaffElement> element,
+        int endColumnIndex,
+        double syllableWidthSs,
+        MelismaEndDecider decider
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<MelismaEndCase> melismaEndCases() {
+        return Stream.of(
+            new MelismaEndCase("the notehead's right edge decides", StaffElementFactory::crotchet,
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE),
+            new MelismaEndCase("the minimum length decides before a note", StaffElementFactory::crotchet,
+                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH),
+            new MelismaEndCase("the rest's right edge decides", StaffElementFactory::crotchetRest,
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE),
+            new MelismaEndCase("the minimum length decides before a rest", StaffElementFactory::crotchetRest,
+                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("melismaEndCases")
+    void testAMelismaEndsAtTheLaterOfItsMinimumLengthAndTheRightEdgeThatEndsIt(MelismaEndCase testCase) {
+        var syllable = new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.MELISMA);
+        var start = column(0, StaffElementFactory.crotchet(), new ElementColumn.MeasuredSyllable(
+            syllable, testCase.syllableWidthSs(), testCase.syllableWidthSs()));
+        var stop = column(testCase.endColumnIndex(), testCase.element().get(),
+            new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+
+        var extender = onlyConnector(build(List.of(start, stop)), LyricConnectorLayout.Kind.EXTENDER);
+
+        var syllableEndXSs = start.getNoteheadCenterXSs() + testCase.syllableWidthSs() / 2.0;
+        var minimumEndXSs = syllableEndXSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        var rightEdgeXSs = stop.getNoteheadRightEdgeXSs();
+        var expectedEndXSs = switch (testCase.decider()) {
+            case NOTEHEAD_EDGE -> {
+                assertThat(rightEdgeXSs)
+                    .as("the fixture reaches the case only if the right edge stands past the minimum length")
+                    .isGreaterThan(minimumEndXSs);
+                yield rightEdgeXSs;
+            }
+            case MINIMUM_LENGTH -> {
+                assertThat(minimumEndXSs)
+                    .as("the fixture reaches the case only if the minimum length reaches past the right edge")
+                    .isGreaterThan(rightEdgeXSs);
+                yield minimumEndXSs;
+            }
+        };
+
+        assertThat(extender.endXSs()).isCloseTo(expectedEndXSs, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -267,10 +366,111 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(placeholder.xSs()).isCloseTo(testCase.expectedLeftXSs(), within(TOLERANCE_SS));
     }
 
+    @Test
+    void testAWideSyllableOnAGraceNoteWithNoGlissandoIsCenteredOnItsOwnNotehead() {
+        var lyric = new ElementColumn.MeasuredSyllable(
+            new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.WORD_END), WIDE_SYLLABLE_WIDTH_SS, SYLLABLE_WIDTH_SS);
+        var grace = column(0, StaffElementFactory.graceQuaver(), lyric);
+        var next = bareColumn(1, StaffElementFactory.crotchet());
+
+        assertThat(build(List.of(grace, next)).boxes().get(grace.getElement()))
+            .singleElement()
+            .satisfies(box -> assertThat(box.xSs())
+                .isCloseTo(grace.getNoteheadCenterXSs() - WIDE_SYLLABLE_WIDTH_SS / 2.0, within(TOLERANCE_SS)));
+    }
+
+    /**
+     * The syllable of a paired grace note, whose melisma, if it has one, ends on the host.
+     *
+     * @param description     the case, which doubles as the parameterized display name
+     * @param syllableWidthSs the width of the syllable
+     * @param end             whether the syllable opens a melisma
+     * @param expectedLeftXSs the left edge of the syllable's box
+     * @param drawsExtender   whether the melisma has an extender
+     */
+    private record PairedSyllableCase(
+        String description,
+        double syllableWidthSs,
+        SyllableEnd end,
+        double expectedLeftXSs,
+        boolean drawsExtender
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<PairedSyllableCase> pairedSyllableCases() {
+        var syllableCenteredOnNoteheadXSs = (COLUMN_WIDTH_SS - SYLLABLE_WIDTH_SS) / 2.0;
+        var firstGraphemeCenteredOnNoteheadXSs = (COLUMN_WIDTH_SS - FIRST_GRAPHEME_WIDTH_SS) / 2.0;
+        var syllableAndMelismaWidthSs = SYLLABLE_THAT_FITS_ALONE_WIDTH_SS + LyricWidths.MIN_MELISMA_LENGTH_SS;
+
+        return Stream.of(
+            new PairedSyllableCase("narrower than the grace notehead: centered on it",
+                SYLLABLE_WIDTH_SS, SyllableEnd.WORD_END, syllableCenteredOnNoteheadXSs, false),
+            new PairedSyllableCase("narrower than the grace notehead, with a melisma: centered on it",
+                SYLLABLE_WIDTH_SS, SyllableEnd.MELISMA, syllableCenteredOnNoteheadXSs, true),
+            new PairedSyllableCase("fits in the pair: first grapheme centered on the notehead",
+                SYLLABLE_THAT_FITS_ALONE_WIDTH_SS, SyllableEnd.WORD_END, firstGraphemeCenteredOnNoteheadXSs, false),
+            new PairedSyllableCase("fits in the pair with its melisma: first grapheme centered on the notehead",
+                SYLLABLE_THAT_FITS_WITH_MELISMA_WIDTH_SS, SyllableEnd.MELISMA, firstGraphemeCenteredOnNoteheadXSs,
+                true),
+            new PairedSyllableCase("fits in the pair only without its melisma: the two centered on the pair",
+                SYLLABLE_THAT_FITS_ALONE_WIDTH_SS, SyllableEnd.MELISMA,
+                (PAIR_WIDTH_SS - syllableAndMelismaWidthSs) / 2.0, true),
+            new PairedSyllableCase("as wide as the pair: centered on it, melisma not drawn",
+                PAIR_WIDTH_SS, SyllableEnd.MELISMA, 0.0, false),
+            new PairedSyllableCase("wider than the pair: centered on it, melisma not drawn",
+                WIDE_SYLLABLE_WIDTH_SS, SyllableEnd.MELISMA, (PAIR_WIDTH_SS - WIDE_SYLLABLE_WIDTH_SS) / 2.0, false)
+        );
+    }
+
     @ParameterizedTest(name = "{0}")
-    @MethodSource("openingSyllables")
-    void testAPlaceholderNeitherOpensNorClosesAConnector(OpeningSyllable testCase) {
-        var openingLyric = new Lyric.Syllable(text(FIRST_SYLLABLE), testCase.end());
+    @MethodSource("pairedSyllableCases")
+    void testASyllableOnAPairedGraceNoteIsPlacedByWhatThePairHolds(PairedSyllableCase testCase) {
+        var end = testCase.end();
+        var grace = pairedGraceSyllableColumn(testCase.syllableWidthSs(), end);
+        var host = end == SyllableEnd.MELISMA
+            ? carrierColumn(1, Lyric.Carrier.Kind.MELISMA_END)
+            : bareColumn(1, StaffElementFactory.crotchet());
+
+        var result = build(List.of(grace, host));
+
+        assertThat(result.boxes().get(grace.getElement()))
+            .singleElement()
+            .satisfies(box -> assertThat(box.xSs())
+                .isCloseTo(testCase.expectedLeftXSs(), within(TOLERANCE_SS)));
+
+        if (testCase.drawsExtender()) {
+            onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
+        } else {
+            assertThat(result.connectors()).isEmpty();
+        }
+    }
+
+    /** Only the host of the grace note that opened the melisma leaves its extender undrawn. */
+    @Test
+    void testAMelismaFromASyllableWiderThanItsPairIsDrawnWhenItEndsOnTheHostOfALaterPair() {
+        var laterHost = carrierColumn(3, Lyric.Carrier.Kind.MELISMA_END);
+
+        var result = build(List.of(
+            pairedGraceSyllableColumn(WIDE_SYLLABLE_WIDTH_SS, SyllableEnd.MELISMA),
+            carrierColumn(1, Lyric.Carrier.Kind.MELISMA),
+            column(2, pairedGrace(null), new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
+            laterHost));
+        var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
+
+        assertThat(extender.endXSs())
+            .as("the melisma reaches the notehead of the later host")
+            .isCloseTo(laterHost.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songscribe.dom.LyricNotes#connectorOpeningEnds")
+    void testAPlaceholderNeitherOpensNorClosesAConnector(SyllableEnd openingEnd) {
+        var openingLyric = new Lyric.Syllable(text(FIRST_SYLLABLE), openingEnd);
         var closingLyric = new Lyric.Syllable(text(LAST_SYLLABLE), SyllableEnd.WORD_END);
 
         var withPlaceholder = build(List.of(
@@ -314,20 +514,6 @@ class LyricLayoutBuilderTest extends UnitTest {
         List<ElementColumn> columns,
         double expectedLeftXSs
     ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    /**
-     * The syllable that opens a chain, which a placeholder after it must leave alone.
-     *
-     * @param description the case, which doubles as the parameterized display name
-     * @param end         whether the syllable opens a hyphen or a melisma
-     */
-    private record OpeningSyllable(String description, SyllableEnd end) {
 
         @Override
         public String toString() {
@@ -419,14 +605,6 @@ class LyricLayoutBuilderTest extends UnitTest {
         return column(index, StaffElementFactory.crotchet(), new Lyric.Carrier(kind));
     }
 
-    /** A grace note paired with the note after it, which hosts it. */
-    private static NoteElement pairedGraceNote() {
-        var grace = StaffElementFactory.graceQuaver();
-        ElementWrite.writeDetached(grace, new ElementWrite.SetSlide(Slide.GLISSANDO));
-
-        return grace;
-    }
-
     private static Lyric lyricOf(String text) {
         return new Lyric.Syllable(text(text), SyllableEnd.WORD_END);
     }
@@ -463,24 +641,20 @@ class LyricLayoutBuilderTest extends UnitTest {
                 (COLUMN_WIDTH_SS - MID_PLACEHOLDER_WIDTH_SS) / 2.0),
             new PlacementCase("a grace note's placeholder wider than the pair is centered on the pair",
                 pairedGraceAndHost(WIDE_PLACEHOLDER_WIDTH_SS),
-                -(WIDE_PLACEHOLDER_WIDTH_SS - (COLUMN_PITCH_SS + COLUMN_WIDTH_SS)) / 2.0)
+                (PAIR_WIDTH_SS - WIDE_PLACEHOLDER_WIDTH_SS) / 2.0)
         );
     }
 
-    static Stream<OpeningSyllable> openingSyllables() {
-        return Stream.of(
-            new OpeningSyllable("a melisma", SyllableEnd.MELISMA),
-            new OpeningSyllable("a hyphen", SyllableEnd.CONTINUES)
-        );
+    /** The line's first column: a paired grace note with a syllable. */
+    private static ElementColumn pairedGraceSyllableColumn(double syllableWidthSs, SyllableEnd end) {
+        return column(0, pairedGrace(null), new ElementColumn.MeasuredSyllable(
+            new Lyric.Syllable(text(FIRST_SYLLABLE), end), syllableWidthSs, FIRST_GRAPHEME_WIDTH_SS));
     }
 
-    /**
-     * A paired grace note whose lyric is missing, and its host, the pair spanning
-     * {@code COLUMN_PITCH_SS + COLUMN_WIDTH_SS}.
-     */
+    /** A paired grace note whose lyric is missing, and its host, {@link #PAIR_WIDTH_SS} wide together. */
     private static List<ElementColumn> pairedGraceAndHost(double placeholderWidthSs) {
         return List.of(
-            missingLyricColumn(0, pairedGraceNote(), placeholderWidthSs),
+            missingLyricColumn(0, pairedGrace(null), placeholderWidthSs),
             bareColumn(1, StaffElementFactory.crotchet()));
     }
 

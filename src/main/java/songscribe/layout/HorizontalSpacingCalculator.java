@@ -22,20 +22,18 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.DoubleStream;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
-import songscribe.dom.Lyric;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -243,11 +241,11 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * The smallest distance allowed between the origins of two adjacent columns, their syllables
-     * included. It counts no hairpin between them, and no other column: when {@code prev} hosts a grace
-     * note, the syllable of that grace note is not counted.
+     * included. It counts no hairpin between them, and no other column: when {@code prev} hosts a
+     * paired grace note, the syllable of that grace note is not counted.
      */
     static double calculateMinimumPairDistanceSs(ElementColumn prev, ElementColumn curr) {
-        return strutBeforeHairpinSs(new ColumnGap(prev, curr, null, null));
+        return strutBeforeHairpinSs(ColumnGap.at(List.of(prev, curr), 0));
     }
 
     private static double strutBeforeHairpinSs(ColumnGap gap) {
@@ -295,6 +293,17 @@ public final class HorizontalSpacingCalculator {
     /** From origin to origin, before any optical correction. */
     private static double idealGraceHostDistanceSs(ElementColumn grace, ElementColumn host) {
         return rightExtentFacingSs(grace, host) + GRACE_HOST_REST_SS;
+    }
+
+    /**
+     * From origin to origin on a line with room to spare, which is the farthest apart that a solve
+     * leaves a paired grace note and its host. A hairpin never spans only these two, so none widens
+     * the gap.
+     */
+    static double naturalGraceHostDistanceSs(ElementColumn grace, ElementColumn host) {
+        return Math.max(
+            calculateMinimumPairDistanceSs(grace, host),
+            idealGraceHostDistanceSs(grace, host) + OpticalSpacing.correctionSs(grace, host));
     }
 
     /**
@@ -351,17 +360,25 @@ public final class HorizontalSpacingCalculator {
      * the column right only when the gap alone does not give that clearance. So removing an
      * accidental or a syllable never moves the first note right. The "?" of a missing lyric asks for
      * no clearance.
+     *
+     * @param columns the line's columns from its first one on, never empty; when the first is a paired
+     *                grace note, its host is among them
      */
-    public static double calculateAnchorXSs(ElementColumn firstColumn, Line line) {
-        return calculateAnchorXSs(firstColumn, line.getRunningKey());
+    public static double calculateAnchorXSs(List<ElementColumn> columns, Line line) {
+        return calculateAnchorXSs(columns, line.getRunningKey());
     }
 
-    /** The same anchor against a stated header key, so a re-header can be measured before commit ({@link KeyEditFitCalculator}). */
-    public static double calculateAnchorXSs(ElementColumn firstColumn, Key headerKey) {
-        var inkClearedXSs = calculateFirstInkXSs(headerKey) - firstColumn.getLeftExtentSs();
+    /**
+     * The same anchor against a stated header key, so a re-header can be measured before commit ({@link KeyEditFitCalculator}).
+     *
+     * @param columns as for {@link #calculateAnchorXSs(List, Line)}
+     */
+    public static double calculateAnchorXSs(List<ElementColumn> columns, Key headerKey) {
+        var firstLyric = LyricPlace.startingAt(columns, 0);
+        var inkClearedXSs = calculateFirstInkXSs(headerKey) - columns.getFirst().getLeftExtentSs();
         var syllableClearedXSs = calculateHeaderRightEdgeSs(headerKey)
             + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS
-            + (firstColumn.isLyricMissing() ? 0 : lyricLeftExtentSs(firstColumn, null));
+            + (firstLyric.isLyricMissing() ? 0 : firstLyric.leftReachSs());
 
         return Math.max(inkClearedXSs, syllableClearedXSs);
     }
@@ -381,32 +398,32 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The end of the staff is a neighbor with no lyric, as a barline is for the syllable gap,
-     * because the score clips everything past it: a syllable that opens a hyphen into the next
-     * line keeps one hyphen's width before it, and one that opens a melisma keeps the melisma's
-     * minimum length. The "?" of a missing lyric asks for no room there.
+     * The score clips everything past the end of the staff, so a syllable and the connector it opens
+     * into the next line end before it. The "?" of a missing lyric asks for no room there.
      *
      * @param columns never empty
      */
     private static double trailingReservationSs(List<ElementColumn> columns, Line line, LineKeys keys) {
-        var lastColumn = columns.getLast();
-        var beforeLast = columns.size() >= 2 ? columns.get(columns.size() - 2) : null;
-        var glyphReservationSs = glyphTrailingReservationSs(lastColumn, line, keys);
+        var glyphReservationSs = glyphTrailingReservationSs(columns.getLast(), line, keys);
+        var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
 
-        if (lyricTextColumn(lastColumn, beforeLast).isLyricMissing()) {
+        if (lastLyric.isLyricMissing()) {
             return glyphReservationSs;
         }
 
-        var lyricRightExtentSs = lyricRightExtentSs(lastColumn, beforeLast);
-        var gapToStaffEndSs = gapAfterSyllableSs(lastColumn, beforeLast);
+        var lyricRightReachSs = lastLyric.rightReachSs();
 
-        if (lastColumn.getLyric() instanceof Lyric.Syllable syllable && syllable.sustainsMelisma()) {
+        if (lyricRightReachSs <= 0) {
+            return glyphReservationSs;
+        }
+
+        var gapToStaffEndSs = lastLyric.gapAfterSs();
+
+        if (lastLyric.leavesMelismaOpen()) {
             gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
         }
 
-        var lyricReachSs = lyricRightExtentSs > 0 ? lyricRightExtentSs + gapToStaffEndSs : 0;
-
-        return Math.max(glyphReservationSs, lyricReachSs);
+        return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);
     }
 
     /**
@@ -459,7 +476,7 @@ public final class HorizontalSpacingCalculator {
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
         var springs = buildIdealSprings(columns, line);
-        var firstXSs = calculateAnchorXSs(columns.getFirst(), keys.headerKey());
+        var firstXSs = calculateAnchorXSs(columns, keys.headerKey());
         var reservationSs = trailingReservationSs(columns, line, keys);
         var result = solveChain(springs, firstXSs, reservationSs, lineWidthSs);
 
@@ -595,9 +612,7 @@ public final class HorizontalSpacingCalculator {
             return -(syllableWidthSs - unionWidthSs) / 2;
         }
 
-        var contentWidthSs = syllable.pairMelisma() == PairMelisma.CARRIED
-            ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
-            : syllableWidthSs;
+        var contentWidthSs = graceContentWidthSs(syllableWidthSs, syllable.pairMelisma());
 
         if (contentWidthSs <= unionWidthSs) {
             return (noteheadWidthSs - syllable.firstGraphemeWidthSs()) / 2;
@@ -606,24 +621,20 @@ public final class HorizontalSpacingCalculator {
         return -(contentWidthSs - unionWidthSs) / 2;
     }
 
-    /**
-     * Measured from the grace's origin, so the union's right edge is the host's notehead right
-     * edge; neither the host's flag nor its dots widen it.
-     *
-     * <p>This is the union <em>before the line is solved</em>, which the reservation path needs. It
-     * is not the union that ends up on the page ({@link OpticalSpacing}, struts and compression all
-     * change it): code that places lyric ink after the solve measures from the final X positions;
-     * see {@code LyricLayoutBuilder.spacedGraceHostUnionWidthSs}.
-     *
-     * <p>An unpaired grace (the line's last column) has no host span to face, so its union is its
-     * own full extent plus the gap the host will sit past.
-     */
-    public static double idealGraceHostUnionWidthSs(ElementColumn grace, @Nullable ElementColumn host) {
-        if (host == null) {
-            return grace.getRightExtentSs() + GRACE_HOST_REST_SS;
-        }
+    /** The syllable, with the least length of the melisma that the pair carries. */
+    private static double graceContentWidthSs(double syllableWidthSs, PairMelisma pairMelisma) {
+        return pairMelisma == PairMelisma.CARRIED
+            ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
+            : syllableWidthSs;
+    }
 
-        return idealGraceHostDistanceSs(grace, host) + host.getNoteheadWidthSs();
+    /**
+     * The union widths past which {@link #graceLyricLeftOffsetSs} places the lyric by another rule.
+     * Between two of them the lyric never reaches farther past either end of the pair as the union
+     * widens. Just past one of them it can.
+     */
+    static DoubleStream graceLyricRuleLimitsSs(double syllableWidthSs, PairMelisma pairMelisma) {
+        return DoubleStream.of(syllableWidthSs, graceContentWidthSs(syllableWidthSs, pairMelisma));
     }
 
     /**
@@ -639,6 +650,8 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * @param firstGraphemeWidthSs measured in the font the syllable is drawn in
+     * @param unionWidthSs         from the grace note's origin to the right edge of the host's notehead;
+     *                             neither the host's flag nor its dots widen it
      */
     record GraceSyllable(
         double syllableWidthSs,
@@ -677,111 +690,44 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * Each side contributes the part of its syllable that overhangs toward the gap, measured from
-     * the notehead, and the two are separated by the syllable gap of the column that holds the
-     * first one. A lone syllable still reserves its footprint against a neighbor with no lyric.
-     *
-     * <p>The "?" of a missing lyric is held apart from a syllable as a syllable of its width is. Two
-     * of them stay clear of each other with no gap, and one beside a column with no text requires
-     * nothing.
+     * The least distance between the two columns that keeps their lyrics apart. A lone syllable keeps
+     * its room beside a column with no lyric. Two "?" stay clear of each other with no gap, and a "?"
+     * beside a column with no text requires nothing.
      */
     static double lyricGapRequirementSs(ColumnGap gap) {
-        var prev = gap.prev();
-        var curr = gap.curr();
-        var beforePrev = gap.beforePrev();
-        var prevTextColumn = lyricTextColumn(prev, beforePrev);
-        var isMissingBefore = prevTextColumn.isLyricMissing();
-        var isMissingAfter = curr.isLyricMissing();
-
-        if ((isMissingBefore && !curr.hasLyricText()) || (isMissingAfter && !prevTextColumn.hasLyricText())) {
+        if (gap.isInsidePair()) {
             return 0;
         }
 
-        var right = lyricRightExtentSs(prev, beforePrev);
-        var left = lyricLeftExtentSs(curr, gap.afterCurr());
+        var before = gap.lyricBefore();
+        var after = gap.lyricAfter();
+        var isMissingBefore = before.isLyricMissing();
+        var isMissingAfter = after.isLyricMissing();
 
-        if (right <= 0 && left <= 0) {
+        if ((isMissingBefore && !after.hasLyricText()) || (isMissingAfter && !before.hasLyricText())) {
+            return 0;
+        }
+
+        var rightReachSs = before.rightReachSs();
+        var leftReachSs = after.leftReachSs();
+
+        if (rightReachSs <= 0 && leftReachSs <= 0) {
             return 0;
         }
 
         if (isMissingBefore && isMissingAfter) {
-            return right + left;
+            return rightReachSs + leftReachSs;
         }
 
-        return right + gapAfterSyllableSs(prev, beforePrev) + left;
+        return rightReachSs + before.gapAfterSs() + leftReachSs;
     }
 
     /**
-     * The column that holds the lyric text ending at {@code column}: the grace column when
-     * {@code column} hosts a grace, since the grace and its host behave as one unioned column for
-     * lyric layout.
+     * From the grace note's origin. It counts the melisma's <em>minimum</em> length, not the host
+     * notehead it prefers to end at, since {@link LyricLayoutBuilder} clamps an extender back off a
+     * following syllable.
      */
-    private static ElementColumn lyricTextColumn(ElementColumn column, @Nullable ElementColumn beforeColumn) {
-        return beforeColumn != null && beforeColumn.isGraceNote() ? beforeColumn : column;
-    }
-
-    private static double gapAfterSyllableSs(ElementColumn prev, @Nullable ElementColumn beforePrev) {
-        return lyricTextColumn(prev, beforePrev).getMinGapToNextSyllableSs();
-    }
-
-    /**
-     * Negative for a syllable narrower than its notehead, and never negative for the "?" of a missing
-     * lyric, so a "?" makes no gap smaller than the gap is without it.
-     */
-    static double lyricLeftExtentSs(ElementColumn column, @Nullable ElementColumn afterColumn) {
-        if (column.isGraceNote() && afterColumn != null) {
-            return Math.max(0, -graceLyricLeftOffsetSs(column, afterColumn));
-        }
-
-        if (!column.hasLyricText()) {
-            return 0;
-        }
-
-        var extentSs = column.getLyricTextWidthSs() / 2 - column.getNoteheadWidthSs() / 2;
-
-        return column.isLyricMissing() ? Math.max(0, extentSs) : extentSs;
-    }
-
-    /**
-     * A grace column reaches nothing (its lyric is deferred to the host). A host of a grace
-     * ({@code beforeColumn} is a grace) reaches however far the grace lyric's ink — syllable and
-     * melisma alike — lands past the host's own origin.
-     */
-    static double lyricRightExtentSs(ElementColumn column, @Nullable ElementColumn beforeColumn) {
-        if (column.isGraceNote()) {
-            return 0;
-        }
-
-        if (beforeColumn != null && beforeColumn.isGraceNote()) {
-            return Math.max(
-                0, graceLyricRightInkSs(beforeColumn, column) - idealGraceHostDistanceSs(beforeColumn, column));
-        }
-
-        if (column.hasLyricText()) {
-            return column.getLyricTextWidthSs() / 2 + column.getNoteheadWidthSs() / 2;
-        }
-
-        return 0;
-    }
-
-    private static double graceLyricLeftOffsetSs(ElementColumn grace, ElementColumn host) {
-        return graceLyricLeftOffsetSs(idealGraceSyllable(grace, host), grace);
-    }
-
-    private static GraceSyllable idealGraceSyllable(ElementColumn grace, ElementColumn host) {
-        return new GraceSyllable(
-            grace.getLyricTextWidthSs(),
-            grace.getLyricTextFirstGraphemeWidthSs(),
-            idealGraceHostUnionWidthSs(grace, host),
-            graceHostPairMelisma(grace, host));
-    }
-
-    /**
-     * The reservation is the melisma's <em>minimum</em> length, not the host notehead it prefers
-     * to end at, since {@link LyricLayoutBuilder} clamps an extender back off a following syllable.
-     */
-    private static double graceLyricRightInkSs(ElementColumn grace, ElementColumn host) {
-        var syllable = idealGraceSyllable(grace, host);
+    static double graceLyricRightInkSs(GraceSyllable syllable, ElementColumn grace) {
         var syllableWidthSs = syllable.syllableWidthSs();
         var syllableEndSs = graceLyricLeftOffsetSs(syllable, grace) + syllableWidthSs;
 
@@ -791,11 +737,6 @@ public final class HorizontalSpacingCalculator {
         }
 
         return syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
-    }
-
-    /** Read off the columns, so the melisma belongs to the script the syllable widths were measured for. */
-    private static PairMelisma graceHostPairMelisma(ElementColumn grace, ElementColumn host) {
-        return new GracePairLyrics(grace.getLyric(), host.getLyric()).pairMelisma();
     }
 
     private static double glissandoReservationFloorSs(ElementColumn prev, ElementColumn curr) {

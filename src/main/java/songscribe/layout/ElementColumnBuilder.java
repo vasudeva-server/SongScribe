@@ -42,10 +42,6 @@ import songscribe.dom.StaffElementRun;
  */
 public class ElementColumnBuilder {
 
-    // Non-hyphenated syllables reserve more than the bare space glyph, so consecutive words
-    // read as clearly separated rather than crowded.
-    static final double NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER = 1.5;
-
     private final LyricFontMetrics lyricFontMetrics;
     private final Script script;
 
@@ -96,7 +92,7 @@ public class ElementColumnBuilder {
         return switch (run.lyricAt(index, script)) {
             case Lyric.Syllable syllable -> new ElementColumn.MeasuredSyllable(
                 syllable,
-                lyricFontMetrics.lyricBoxWidthSs(syllable.text()),
+                lyricFontMetrics.syllableWidthSs(syllable.text()),
                 lyricFontMetrics.firstGraphemeWidthSs(syllable.text()));
             case Lyric.Carrier carrier -> new ElementColumn.CarriedLyric(carrier);
             case null -> run.isSyllableMissingAt(index, script)
@@ -109,20 +105,12 @@ public class ElementColumnBuilder {
         StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
 
         var column = buildInkColumn(element, lyricSlot, beam);
-        var lyric = column.getLyric();
+        var widths = lyricFontMetrics.widths();
 
-        var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
-            && hyphenSyllable.end().continuesWord();
-        // Every column reserves a gap to the next syllable, so a syllable that follows a
-        // lyric-less element still clears it by NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER times
-        // the lyric space width. A hyphenated syllable
-        // reserves the bare hyphen glyph advance — glyph plus its side bearings and nothing more,
-        // so a lone hyphen sits in the tightest gap that still keeps the syllables apart. The
-        // wider LyricWidths#hyphenCellWidthSs is a distribution cell, not a
-        // spacing requirement.
-        var gapToNextSyllableSs = isHyphenated
-            ? lyricFontMetrics.widths().hyphenWidthSs()
-            : lyricFontMetrics.widths().spaceWidthSs() * NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER;
+        // A column with no syllable also keeps a gap, so a syllable after it stays clear.
+        var gapToNextSyllableSs = lyricSlot instanceof ElementColumn.MeasuredSyllable measured
+            ? widths.gapAfterSyllableSs(measured.syllable().end())
+            : widths.wordGapSs();
         column.setMinGapToNextSyllableSs(gapToNextSyllableSs);
 
         return column;

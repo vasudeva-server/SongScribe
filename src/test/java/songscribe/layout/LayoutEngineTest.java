@@ -23,7 +23,6 @@ package songscribe.layout;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -72,18 +71,16 @@ class LayoutEngineTest extends UnitTest {
      * @param description the case, as the test's display name
      * @param firstLine   the elements of the line before
      * @param secondLine  the elements of the line laid out
-     * @param hyphenFrom  the note whose notehead the entering hyphen starts at, or {@code null}
-     *                    when no hyphen enters the line
-     * @param hyphenTo    the note whose syllable the entering hyphen ends at, or {@code null}
-     *                    when no hyphen enters the line
+     * @param hyphenFrom  the note whose notehead the entering hyphen starts at
+     * @param hyphenTo    the note whose syllable the entering hyphen ends at
      * @param accidental  whether {@code hyphenFrom} carries an accidental
      */
     private record EnteringHyphenCase(
         String description,
         List<StaffElement> firstLine,
         List<StaffElement> secondLine,
-        @Nullable StaffElement hyphenFrom,
-        @Nullable StaffElement hyphenTo,
+        StaffElement hyphenFrom,
+        StaffElement hyphenTo,
         boolean accidental
     ) {
 
@@ -108,11 +105,7 @@ class LayoutEngineTest extends UnitTest {
             new EnteringHyphenCase("a word continued onto a first note with an accidental that holds its carrier",
                 List.of(syllable("je", SyllableEnd.CONTINUES)),
                 List.of(accidentalCarried, accidentalLanding),
-                accidentalCarried, accidentalLanding, true),
-            new EnteringHyphenCase("a word that ended before a bare first note",
-                List.of(syllable("je", SyllableEnd.WORD_END)),
-                List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)),
-                null, null, false)
+                accidentalCarried, accidentalLanding, true)
         );
     }
 
@@ -122,18 +115,8 @@ class LayoutEngineTest extends UnitTest {
         var song = songOfLines(testCase.firstLine(), testCase.secondLine());
 
         var result = layOutSecondLine(song);
-        var hyphens = result.getLyricConnectors().stream()
-            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
-            .toList();
-        var hyphenFrom = testCase.hyphenFrom();
-        var hyphenTo = testCase.hyphenTo();
-
-        if (hyphenFrom == null || hyphenTo == null) {
-            assertThat(hyphens).as("no hyphen enters the line").isEmpty();
-            return;
-        }
-
-        var fromColumn = result.requireElementColumn(hyphenFrom);
+        var hyphens = hyphensOf(result);
+        var fromColumn = result.requireElementColumn(testCase.hyphenFrom());
 
         if (testCase.accidental()) {
             assertThat(fromColumn.getLeftEdgeXSs())
@@ -144,7 +127,7 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphens).as("one hyphen enters the line").hasSize(1);
 
         var hyphen = hyphens.getFirst();
-        var boxes = result.getLyricBoxes(hyphenTo);
+        var boxes = result.getLyricBoxes(testCase.hyphenTo());
 
         assertThat(boxes).as("the note the hyphen ends at holds a syllable").hasSize(1);
         assertThat(hyphen.startXSs())
@@ -156,14 +139,23 @@ class LayoutEngineTest extends UnitTest {
     }
 
     @Test
+    void testAWordThatEndedOnTheLineBeforeDrawsNoHyphenIntoTheLine() {
+        var song = songOfLines(
+            List.of(syllable("je", SyllableEnd.WORD_END)),
+            List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)));
+
+        var result = layOutSecondLine(song);
+
+        assertThat(hyphensOf(result)).as("no hyphen enters the line").isEmpty();
+    }
+
+    @Test
     void testAWordContinuedOntoAFirstNoteThatHoldsItsSyllableDrawsOneHyphenCellInFrontOfIt() {
         var continuation = syllable("na", SyllableEnd.WORD_END);
         var song = songOfLines(List.of(syllable("je", SyllableEnd.CONTINUES)), List.of(continuation, crotchet()));
 
         var result = layOutSecondLine(song);
-        var hyphens = result.getLyricConnectors().stream()
-            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
-            .toList();
+        var hyphens = hyphensOf(result);
         var boxes = result.getLyricBoxes(continuation);
 
         assertThat(hyphens).as("one hyphen enters the line").hasSize(1);
@@ -200,5 +192,11 @@ class LayoutEngineTest extends UnitTest {
         var first = LineLayouts.layOut(song.getLine(0));
 
         return LineLayouts.layOut(song.getLine(1), first.getLyricMarkIntoNextLine());
+    }
+
+    private static List<LyricConnectorLayout> hyphensOf(LayoutResult result) {
+        return result.getLyricConnectors().stream()
+            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
+            .toList();
     }
 }

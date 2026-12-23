@@ -59,9 +59,18 @@ public class VerticalStackingCalculator {
 
         var context = new StackingContext(columns, line, builder);
 
-        // Tiers 0-1: seed note/tie bounds and stack the inner, priority-less scripts
+        // Tier 0: note and tie bounds
         var noteAttachedStacker = new NoteAttachedStacker(context, noteAttachedExtents);
-        noteAttachedStacker.stackInner();
+        noteAttachedStacker.seedNotesAndTies();
+
+        // The content that no user offset of a mark moves, for the height of the line. The other
+        // layers also hold each mark where it stands before the user's offset moves it.
+        var fixedContentExtents = new StaffExtents(lineWidthSs);
+        fixedContentExtents.copyTopFrom(noteAttachedExtents);
+        seedAccidentals(columns, fixedContentExtents);
+
+        // Tier 1: the inner, priority-less scripts
+        noteAttachedStacker.stackArticulations();
 
         structuralExtents.copyTopFrom(noteAttachedExtents);
 
@@ -80,11 +89,6 @@ public class VerticalStackingCalculator {
         // Must run after every script has been stacked so they all ignore accidentals, and before
         // the remaining structural elements, which do clear them.
         seedAccidentals(columns, structuralExtents);
-
-        // Kept on their own too, for the height of the line: structuralExtents also holds each mark
-        // where it stands before the user's offset moves it.
-        var accidentalExtents = new StaffExtents(lineWidthSs);
-        seedAccidentals(columns, accidentalExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
@@ -112,8 +116,7 @@ public class VerticalStackingCalculator {
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();
 
-        var highestYSs = Math.min(
-            noteAttachedExtents.yGet(Direction.UP, lineFootprint), accidentalExtents.yGet(Direction.UP, lineFootprint));
+        var highestYSs = fixedContentExtents.yGet(Direction.UP, lineFootprint);
         var lowestYSs = lyricBandBottomYSs;
 
         for (var placed : decorationLayouts.placedLayouts()) {

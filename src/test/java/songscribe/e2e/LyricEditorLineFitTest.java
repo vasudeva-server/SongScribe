@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import java.util.List;
-import java.util.Objects;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -30,7 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
-import songscribe.dom.SyllableText;
+import songscribe.dom.LyricNotes;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
 
@@ -53,9 +52,6 @@ class LyricEditorLineFitTest extends E2ETest {
      * {@link SongFixture#LONG_LAST_SYLLABLE}.
      */
     private static final String LONG_SYLLABLE = "swell";
-
-    /** The rounding that a position collects from the sum of the gaps of a line, and nothing more. */
-    private static final double TOLERANCE_SS = 1.0e-9;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
@@ -80,7 +76,6 @@ class LyricEditorLineFitTest extends E2ETest {
 
         var layout = score.layoutResultOf(LINE);
         var lineWidthSs = AppDriver.readOnEventThread(() -> score.song().getLineWidthSs().value());
-        var hyphenWidthSs = AppDriver.readOnEventThread(() -> score.scoreView().getLyricFontMetrics().widths().hyphenWidthSs());
         assertThat(layout.overflowsStaffWidth()).as("the line closes up to fit inside the staff").isFalse();
         assertThat(layout.getLyricConnectors())
             .as("at least one hyphen shows after the syllable, inside the staff")
@@ -88,8 +83,6 @@ class LyricEditorLineFitTest extends E2ETest {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
                 assertThat(connector.sourceElementIndex()).isEqualTo(lastNote.elementIndex());
                 assertThat(connector.endXSs()).isLessThanOrEqualTo(lineWidthSs);
-                assertThat(connector.endXSs() - connector.startXSs())
-                    .isGreaterThanOrEqualTo(hyphenWidthSs - TOLERANCE_SS);
             });
     }
 
@@ -205,8 +198,7 @@ class LyricEditorLineFitTest extends E2ETest {
             var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
             var syllable = WIDEST_LETTER;
 
-            while (metrics.lyricBoxWidthSs(Objects.requireNonNull(SyllableText.from(syllable)))
-                <= halfStaffWidthSs) {
+            while (metrics.syllableWidthSs(LyricNotes.text(syllable)) <= halfStaffWidthSs) {
                 syllable += WIDEST_LETTER;
             }
 

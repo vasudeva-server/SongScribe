@@ -27,8 +27,8 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
-import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricFontMetrics;
+import songscribe.layout.LyricMeasurement;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 

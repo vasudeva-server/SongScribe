@@ -42,6 +42,7 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.committedLineFits;
@@ -53,9 +54,6 @@ import static songscribe.layout.LineLayouts.committedLineFits;
 class LyricEditFitCalculatorTest extends UnitTest {
 
     private static final double LINE_WIDTH_STEP_SS = 0.1;
-
-    /** Wide enough to reach back past the note in front of it. */
-    private static final String LONG_SYLLABLE = "supercalifragilistic";
 
     private static final String SHORT_SYLLABLE = "a";
 

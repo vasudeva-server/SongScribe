@@ -47,9 +47,9 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * Seeds note bounds and stacks note-attached decorations (tiers 1-2).
+ * Seeds note and tie bounds and stacks note-attached decorations (tiers 0-2).
  * <p>
- * The two tiers are separate entry points, and the tuplet-bracket pass runs between them. See
+ * Each tier is a separate entry point, and the tuplet-bracket pass runs between the last two. See
  * {@link VerticalStackingCalculator} for the full tier order and why it is this way.
  */
 public class NoteAttachedStacker {
@@ -161,30 +161,28 @@ public class NoteAttachedStacker {
             new StackingLayer(noteAttachedExtents, context.getBuilder().decorationLayouts());
     }
 
+    public void seedNotesAndTies() {
+        seedNoteBounds();
+        seedTieBounds();
+    }
+
     /**
-     * The priority-less scripts are folded into a tuplet bracket's clearance; the outer scripts
-     * are stacked after the bracket by {@link #stackOuterScripts}. See
-     * {@link VerticalStackingCalculator} for the full tier order.
+     * Must run after {@link #seedNotesAndTies}. In LilyPond a script takes the tie as a side-support
+     * element ({@code Script_engraver::acknowledge_tie -> add_support}), so the tie is innermost,
+     * nearest the note, and each script stands just outside it wherever the two overlap
+     * horizontally. This is the opposite of a slur, which is stacked outside the scripts via
+     * {@code avoid-slur}.
+     * <p>
+     * It must also run before the tuplet brackets, whose clearance includes these scripts.
      */
-    public void stackInner() {
+    public void stackArticulations() {
         var columns = context.getColumns();
 
-        seedNoteBounds();
-
-        // Seed the tie arc before the articulations. In LilyPond a script takes the tie as a
-        // side-support element (Script_engraver::acknowledge_tie -> add_support), so the tie is
-        // innermost — nearest the note — and each script is positioned just *outside* it wherever
-        // the two overlap horizontally. This is the opposite of a slur, which is stacked outside
-        // the scripts via `avoid-slur`. Seeding
-        // the tie first lets the staccato and accent passes clear it through the same skyline
-        // query they already use for the notehead.
-        seedTieBounds();
-
-        // Tier 1: Articulations, stacked as a script column outside the tie/notehead skyline: the
-        // staccato innermost (nearest the note), the accent just outside it. Each clears only what
-        // its own footprint overlaps, so an edge-attached tie — whose arc begins beyond the notehead
-        // — leaves the articulations exactly where they'd sit untied, while a center-attached one,
-        // which starts on top of the notehead, pushes them outward.
+        // A script column outside the tie/notehead skyline: the staccato innermost (nearest the
+        // note), the accent just outside it. Each clears only what its own footprint overlaps, so an
+        // edge-attached tie — whose arc begins beyond the notehead — leaves the articulations
+        // exactly where they'd sit untied, while a center-attached one, which starts on top of the
+        // notehead, pushes them outward.
         for (var column : columns) {
             stackStaccatoColumn(column);
         }
@@ -308,7 +306,6 @@ public class NoteAttachedStacker {
         }
     }
 
-    /** Runs before the articulation passes, so a staccato or accent clears the arc where it protrudes. */
     private void seedTieBounds() {
         for (var tieLayout : context.getBuilder().tieLayouts()) {
             var tie = tieLayout.placement().tie();

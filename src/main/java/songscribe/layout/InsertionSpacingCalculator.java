@@ -76,7 +76,7 @@ public final class InsertionSpacingCalculator {
             double insertedElementXSs;
 
             if (insertIndex == 0) {
-                insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns.getFirst(), line);
+                insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
             } else {
                 var previousIndex = insertIndex - 1;
                 // The live element, because the projection can hold a copy of it that is in no layout.
