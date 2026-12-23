@@ -136,7 +136,7 @@ class LineRenderer {
             .setLineIndex(lineIndex)
             .setMiddleLineYSs(lc.getMiddleLineYSs())
             .setLayoutResult(layoutResult)
-            .setLyricRenderMetrics(score.getLyricRenderMetrics())
+            .setLyricFontMetrics(score.getLyricFontMetrics())
             .setActivelyEditedElement(editedElement)
             .setActivelyEditedScript(editedScript)
             .setSelectionProvider(lc.getScoreView())

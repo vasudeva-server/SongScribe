@@ -685,7 +685,7 @@ public final class LayoutResult {
 
         /**
          * Must never be negative: 0 means nothing below the staff, which places the lyric row by
-         * {@link LineSpacing#EMPTY_BELOW_STAFF_LYRIC_INSET_SS} instead.
+         * an inset that {@link LyricRowGeometry} owns instead.
          */
         public Builder setContentBelowStaffSs(double contentBelowStaffSs) {
             this.contentBelowStaffSs = contentBelowStaffSs;

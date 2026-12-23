@@ -48,7 +48,7 @@ public final class OpeningBeamOffsetLimits implements BeamOffsetLimits {
         }
 
         var lyricsFont = line.getSong().getFonts().getLyricsFont();
-        var nudges = new LayoutEngine(new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont), Script.LATIN))
+        var nudges = new LayoutEngine(new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont), Script.LATIN))
             .horizontalNudges(line);
         var limited = new ArrayList<LimitedOffset>();
 

@@ -32,7 +32,6 @@ import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.dom.SyllableEnd;
 import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
 
 /**
@@ -47,7 +46,7 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  *       front of that note's syllable when it holds one</li>
  *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
  *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
- *       {@code max(syllable end + }{@value MIN_MELISMA_LENGTH_SS}{@code , note's notehead right edge)},
+ *       {@code max(syllable end + }{@value LyricWidths#MIN_MELISMA_LENGTH_SS}{@code , note's notehead right edge)},
  *       matching LilyPond's {@code LyricExtender} minimum-length rule; emits no lyric box (the
  *       lyric is a melisma terminator)</li>
  *   <li>note-with-Lyric(extend = CONTINUE) → continues current EXTENDER silently (cross-line
@@ -80,13 +79,6 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  */
 public final class LyricLayoutBuilder {
 
-    // LilyPond's LyricExtender minimum-length (scm/define-grobs.scm): the extender's total length,
-    // measured from the end of the syllable, so a melisma spanning few/close notes still reads as a
-    // visible line. Longer melismas are unaffected: the extender is clamped to end no earlier than
-    // the terminating note's notehead right edge (see ElementColumn#getNoteheadRightEdgeXSs), never
-    // the column's right edge, so a stem, flag, or augmentation dot never shifts where it ends.
-    static final double MIN_MELISMA_LENGTH_SS = 1.5;
-
     /**
      * How far a melisma continued from the previous line stands off the staff header, the same
      * distance a continued tie stands off it.
@@ -95,12 +87,10 @@ public final class LyricLayoutBuilder {
 
     private LyricLayoutBuilder() {}
 
-    public static final String PLACEHOLDER_TEXT = "?";
-
     /**
      * @param boxes                   the syllable boxes, by the element that carries each
      * @param placeholders            for every column whose lyric is missing, a box of
-     *                                {@link #PLACEHOLDER_TEXT} where a syllable of its width would
+     *                                {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of its width would
      *                                stand; it neither opens nor closes a connector
      * @param connectors              the hyphens and extenders
      * @param markIntoNextLine        the next line's {@link LineEdges#enteringMark}:
@@ -120,15 +110,6 @@ public final class LyricLayoutBuilder {
     ) {}
 
     /**
-     * The widths that no column holds: a syllable and the "?" of a missing one bring their own
-     * ({@link ElementColumn#getLyricTextWidthSs}).
-     *
-     * @param spaceWidthSs      the width of a word space in the lyrics font
-     * @param hyphenCellWidthSs the room one hyphen takes between two syllables
-     */
-    public record Widths(double spaceWidthSs, double hyphenCellWidthSs) {}
-
-    /**
      * The connector that enters a line through its left edge.
      */
     public enum EnteringMark {
@@ -139,7 +120,7 @@ public final class LyricLayoutBuilder {
          * A word continues from before the line onto the line's first note that can bear a
          * syllable. When that note holds the word's carrier, the hyphen runs from its notehead to the next
          * syllable; when it holds the word's next syllable, one hyphen cell
-         * ({@link Widths#hyphenCellWidthSs}) stands in front of that syllable, whatever the room
+         * ({@link LyricWidths#hyphenCellWidthSs}) stands in front of that syllable, whatever the room
          * between the syllable and the staff header.
          */
         HYPHEN
@@ -174,7 +155,7 @@ public final class LyricLayoutBuilder {
      */
     public static Result build(
         List<ElementColumn> columns,
-        Widths widths,
+        LyricWidths widths,
         LineEdges edges) {
 
         var boxesByElement = new HashMap<StaffElement, List<LyricBoxLayout>>(columns.size());
@@ -207,7 +188,7 @@ public final class LyricLayoutBuilder {
                 // (ElementType.bearsSyllableText), so it emits no box and cannot end a chain by
                 // standing in it. The one thing it can do to an active extender is close it with
                 // a STOP carrier, which ends past the rest's notehead-equivalent right edge on
-                // the LilyPond LyricExtender minimum-length rule (see MIN_MELISMA_LENGTH_SS).
+                // the LilyPond LyricExtender minimum-length rule (see LyricWidths#MIN_MELISMA_LENGTH_SS).
                 if (stopsMelisma) {
                     state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
@@ -237,7 +218,7 @@ public final class LyricLayoutBuilder {
                             PairMelisma.NONE)));
                     placeholders.put(
                         element,
-                        new LyricBoxLayout(placeholderXSs, column.getLyricTextWidthSs(), PLACEHOLDER_TEXT));
+                        new LyricBoxLayout(placeholderXSs, column.getLyricTextWidthSs(), LyricFontMetrics.PLACEHOLDER_TEXT));
                 }
 
                 continue;
@@ -292,7 +273,7 @@ public final class LyricLayoutBuilder {
                 state.pendingHyphen = new PendingHyphen(syllableEndXSs, columnIndex);
             }
 
-            if (opensExtender(syllable)) {
+            if (syllable.sustainsMelisma()) {
                 state.activeExtender = new ActiveExtender(
                     syllableEndXSs,
                     columnIndex,
@@ -470,11 +451,6 @@ public final class LyricLayoutBuilder {
         return columns.get(index).getElement().canBearSyllable(predecessor);
     }
 
-    /** Whether {@code syllable} starts an extender: it opens a melisma. */
-    static boolean opensExtender(Lyric.Syllable syllable) {
-        return syllable.end() == SyllableEnd.MELISMA;
-    }
-
     /**
      * An extender still open at the end of the line continues the melisma onto the next line.
      *
@@ -560,7 +536,7 @@ public final class LyricLayoutBuilder {
         }
 
         /**
-         * The end is {@code max(startXSs + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs)} — LilyPond's
+         * The end is {@code max(startXSs + LyricWidths.MIN_MELISMA_LENGTH_SS, headRightEdgeXSs)} — LilyPond's
          * LyricExtender minimum-length rule.
          */
         void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs) {
@@ -568,7 +544,7 @@ public final class LyricLayoutBuilder {
                 return;
             }
 
-            closeExtender(connectors, Math.max(activeExtender.startXSs() + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs));
+            closeExtender(connectors, Math.max(activeExtender.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS, headRightEdgeXSs));
         }
 
         /**

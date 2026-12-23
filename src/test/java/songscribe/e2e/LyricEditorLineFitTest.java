@@ -78,7 +78,7 @@ class LyricEditorLineFitTest extends E2ETest {
 
         var layout = score.layoutResultOf(LINE);
         var lineWidthSs = AppDriver.readOnEventThread(() -> score.song().getLineWidthSs().value());
-        var hyphenWidthSs = AppDriver.readOnEventThread(() -> score.scoreView().getLyricRenderMetrics().hyphenWidthSs());
+        var hyphenWidthSs = AppDriver.readOnEventThread(() -> score.scoreView().getLyricFontMetrics().widths().hyphenWidthSs());
         assertThat(layout.overflowsStaffWidth()).as("the line closes up to fit inside the staff").isFalse();
         assertThat(layout.getLyricConnectors())
             .as("at least one hyphen shows after the syllable, inside the staff")
@@ -199,7 +199,7 @@ class LyricEditorLineFitTest extends E2ETest {
      */
     private String syllableWiderThanHalfTheStaff() {
         return AppDriver.readOnEventThread(() -> {
-            var metrics = score.scoreView().getLyricRenderMetrics();
+            var metrics = score.scoreView().getLyricFontMetrics();
             var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
             var syllable = WIDEST_LETTER;
 

@@ -46,11 +46,11 @@ public class ElementColumnBuilder {
     // read as clearly separated rather than crowded.
     static final double NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER = 1.5;
 
-    private final LyricRenderMetrics lyricRenderMetrics;
+    private final LyricFontMetrics lyricFontMetrics;
     private final Script script;
 
     public ElementColumnBuilder(LyricMeasurement lyricMeasurement) {
-        lyricRenderMetrics = lyricMeasurement.metrics();
+        lyricFontMetrics = lyricMeasurement.metrics();
         script = lyricMeasurement.script();
     }
 
@@ -96,11 +96,11 @@ public class ElementColumnBuilder {
         var lyric = run.lyricAt(index, script);
 
         if (lyric != null) {
-            return new ElementColumn.MeasuredLyric(lyric, lyricRenderMetrics.lyricBoxWidthSs(textOf(lyric)));
+            return new ElementColumn.MeasuredLyric(lyric, lyricFontMetrics.lyricBoxWidthSs(textOf(lyric)));
         }
 
         return run.isSyllableMissingAt(index, script)
-            ? new ElementColumn.MissingLyric(lyricRenderMetrics.placeholderWidthSs())
+            ? new ElementColumn.MissingLyric(lyricFontMetrics.placeholderWidthSs())
             : new ElementColumn.NoLyric();
     }
 
@@ -116,7 +116,7 @@ public class ElementColumnBuilder {
         var lyric = column.getLyric();
 
         if (lyric != null) {
-            column.setLyricTextFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(textOf(lyric)));
+            column.setLyricTextFirstGraphemeWidthSs(lyricFontMetrics.firstGraphemeWidthSs(textOf(lyric)));
         }
 
         var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
@@ -126,12 +126,12 @@ public class ElementColumnBuilder {
         // the lyric space width. A hyphenated syllable
         // reserves the bare hyphen glyph advance — glyph plus its side bearings and nothing more,
         // so a lone hyphen sits in the tightest gap that still keeps the syllables apart. The
-        // wider LyricRenderMetrics#preferredHyphenCellWidthSs is a distribution cell, not a
+        // wider LyricWidths#hyphenCellWidthSs is a distribution cell, not a
         // spacing requirement: LyricConnectorRenderer only steps up to it once a gap has room for
         // more than one hyphen.
         var gapToNextSyllableSs = isHyphenated
-            ? lyricRenderMetrics.hyphenWidthSs()
-            : lyricRenderMetrics.spaceWidthSs() * NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER;
+            ? lyricFontMetrics.widths().hyphenWidthSs()
+            : lyricFontMetrics.widths().spaceWidthSs() * NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER;
         // Ideal gap and hard collision floor coincide: this is already the tightest the syllables
         // may sit, so a lyric gap is never widened past what it needs, nor compressed below it.
         column.setMinGapToNextSyllableSs(gapToNextSyllableSs);

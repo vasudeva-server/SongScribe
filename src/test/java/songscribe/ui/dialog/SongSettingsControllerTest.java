@@ -35,7 +35,7 @@ import songscribe.font.FontKey;
 import songscribe.font.FontSize;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricFontMetrics;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
 
@@ -206,7 +206,7 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static LyricMeasurement measurementFor(DocumentFont lyricsFont) {
-        return new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont.resolve()), Script.LATIN);
+        return new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont.resolve()), Script.LATIN);
     }
 
     private static boolean fits(Line line, DocumentFont lyricsFont) {

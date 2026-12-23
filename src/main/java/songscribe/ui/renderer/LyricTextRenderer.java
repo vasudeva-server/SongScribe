@@ -79,7 +79,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             throw RuntimeError.exit("lyric text render frame has no element index");
         }
 
-        var lyricRenderMetrics = invariants.getLyricRenderMetrics();
+        var lyricFontMetrics = invariants.getLyricFontMetrics();
         // The zoomed scale: the outer transform (which we strip below) is pxPerSs × factor,
         // so we re-derive integer pixel coordinates from the same zoomed value.
         var viewPxPerSs = invariants.getViewPixelsPerStaffSpace();
@@ -97,7 +97,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             // inside the transform.
             g2.scale(1.0 / viewPxPerSs, 1.0 / viewPxPerSs);
             var viewScale = invariants.getViewScale();
-            g2.setFont(viewScale.zoomedFont(lyricRenderMetrics.lyricsFont()));
+            g2.setFont(viewScale.zoomedFont(lyricFontMetrics.lyricsFont()));
 
             for (var box : boxes) {
                 g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
@@ -105,7 +105,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             }
 
             if (placeholder != null) {
-                g2.setFont(viewScale.zoomedFont(lyricRenderMetrics.placeholderFont()));
+                g2.setFont(viewScale.zoomedFont(lyricFontMetrics.placeholderFont()));
                 g2.setColor(ScoreView.getLintColor());
                 drawBox(g2, placeholder, viewPxPerSs, yViewPx);
             }

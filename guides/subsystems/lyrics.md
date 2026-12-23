@@ -34,8 +34,9 @@ Read `LyricChain` first.
 - `LyricEditFitCalculator`
 - `LyricLift`
 - `LyricMeasurement`
-- `LyricRenderMetrics`
+- `LyricFontMetrics`
 - `LyricRowGeometry`
+- `LyricWidths`
 - `LyricBoxMetrics`
 - `LyricTextRenderer`
 - `LyricConnectorRenderer`

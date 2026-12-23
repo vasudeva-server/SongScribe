@@ -69,15 +69,15 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     private static final int LYRICS_FONT_SIZE = 12;
 
-    private static final LyricRenderMetrics LYRIC_RENDER_METRICS =
-        LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
+    private static final LyricFontMetrics LYRIC_FONT_METRICS =
+        LyricFontMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
 
-    private static final LyricMeasurement LATIN = new LyricMeasurement(LYRIC_RENDER_METRICS, Script.LATIN);
+    private static final LyricMeasurement LATIN = new LyricMeasurement(LYRIC_FONT_METRICS, Script.LATIN);
 
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
 
-    private static final double LONG_SYLLABLE_WIDTH_SS = LYRIC_RENDER_METRICS.lyricBoxWidthSs(LONG_SYLLABLE);
+    private static final double LONG_SYLLABLE_WIDTH_SS = LYRIC_FONT_METRICS.lyricBoxWidthSs(LONG_SYLLABLE);
 
     /**
      * Narrower than a notehead, which the test checks, so it reaches less far left than the note's
@@ -118,9 +118,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     static Stream<OpenConnectorCase> openConnectorCases() {
         return Stream.of(
             new OpenConnectorCase("a hyphen", SyllableEnd.CONTINUES,
-                LyricConnectorLayout.Kind.HYPHEN, LYRIC_RENDER_METRICS.hyphenWidthSs()),
+                LyricConnectorLayout.Kind.HYPHEN, LYRIC_FONT_METRICS.widths().hyphenWidthSs()),
             new OpenConnectorCase("a melisma", SyllableEnd.MELISMA,
-                LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS)
+                LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS)
         );
     }
 
@@ -335,7 +335,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
             var result = LyricLayoutBuilder.build(
                 columns,
-                LYRIC_RENDER_METRICS.layoutWidths(),
+                LYRIC_FONT_METRICS.widths(),
                 new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, 0, widthSs));
             var firstBox = textBox(result, first);
             var secondBox = textBox(result, second);
@@ -420,7 +420,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     private static LyricBoxLayout firstSyllableBox(List<ElementColumn> columns, Line line, double headerRightEdgeXSs) {
         var edges = new LyricLayoutBuilder.LineEdges(
             LyricLayoutBuilder.EnteringMark.NONE, headerRightEdgeXSs, WIDEST_MARGIN_SS);
-        var result = LyricLayoutBuilder.build(columns, LYRIC_RENDER_METRICS.layoutWidths(), edges);
+        var result = LyricLayoutBuilder.build(columns, LYRIC_FONT_METRICS.widths(), edges);
 
         var boxes = result.boxes().get(line.getElement(0));
 
@@ -458,7 +458,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             LyricLayoutBuilder.EnteringMark.NONE,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
             marginSs);
-        var result = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().layoutWidths(), edges);
+        var result = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().widths(), edges);
         var connector = result.connectors().stream()
             .filter(candidate -> candidate.kind() == kind)
             .findFirst()

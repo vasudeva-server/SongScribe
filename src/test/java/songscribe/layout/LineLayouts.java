@@ -63,7 +63,7 @@ public final class LineLayouts {
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     public static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
-        LyricRenderMetrics.forFont(DocumentFonts.defaultFonts().getLyricsFont()), Script.LATIN);
+        LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getLyricsFont()), Script.LATIN);
 
     private LineLayouts() {}
 

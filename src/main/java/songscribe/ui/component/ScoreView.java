@@ -65,7 +65,7 @@ import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.LyricMeasurement;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.OpeningBeamOffsetLimits;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
@@ -170,7 +170,7 @@ public final class ScoreView
 
     private SongDocument document;
 
-    private LyricRenderMetrics lyricRenderMetrics;
+    private LyricFontMetrics lyricFontMetrics;
 
     private final JScrollPane scrollPane;
 
@@ -201,7 +201,7 @@ public final class ScoreView
      */
     public ScoreView(SongDocument document) {
         this.document = document;
-        lyricRenderMetrics = LyricRenderMetrics.forFont(document.getSong().getFonts().getLyricsFont());
+        lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getLyricsFont());
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
@@ -1016,19 +1016,19 @@ public final class ScoreView
         return selectionCoordinator.canDeleteLine();
     }
 
-    public LyricRenderMetrics getLyricRenderMetrics() {
+    public LyricFontMetrics getLyricFontMetrics() {
         var lyricsFont = getSong().getFonts().getLyricsFont();
 
-        if (!lyricRenderMetrics.lyricsFont().equals(lyricsFont)) {
-            lyricRenderMetrics = LyricRenderMetrics.forFont(lyricsFont);
+        if (!lyricFontMetrics.lyricsFont().equals(lyricsFont)) {
+            lyricFontMetrics = LyricFontMetrics.forFont(lyricsFont);
         }
 
-        return lyricRenderMetrics;
+        return lyricFontMetrics;
     }
 
     /** How the lyrics that the score shows are measured. */
     public LyricMeasurement getLyricMeasurement() {
-        return new LyricMeasurement(getLyricRenderMetrics(), getActiveScript());
+        return new LyricMeasurement(getLyricFontMetrics(), getActiveScript());
     }
 
     @Nullable

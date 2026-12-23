@@ -721,14 +721,14 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var lyricRenderMetrics = score.getLyricRenderMetrics();
+        var lyricFontMetrics = score.getLyricFontMetrics();
         var text = getText();
-        var boxMetrics = lyricRenderMetrics.lyricBoxMetricsSs(text);
+        var boxMetrics = lyricFontMetrics.lyricBoxMetricsSs(text);
         var advanceSs = Math.max(boxMetrics.advanceSs(), EMPTY_BOX_MIN_WIDTH_SS);
         var anchor = layoutResult.getLyricAnchor(element);
 
         var advanceLeftSs = anchor.centerXSs().value() - advanceSs / 2.0;
-        var heightSs = lyricRenderMetrics.editorBoxHeightSs();
+        var heightSs = lyricFontMetrics.editorBoxHeightSs();
 
         // The editor is a real overlay component positioned in absolute view pixels, so
         // ss→px conversions here honor the current zoom via the view scale (not the
@@ -783,7 +783,7 @@ public final class LyricEditor extends MyJTextField {
             return true;
         }
 
-        var lyricMeasurement = new LyricMeasurement(score.getLyricRenderMetrics(), activeScript);
+        var lyricMeasurement = new LyricMeasurement(score.getLyricFontMetrics(), activeScript);
         var verdict = LyricEditFitCalculator.judge(position(), edit, lyricMeasurement);
 
         trace("fit check: {} at {}: {}", edit, line.getElementIndex(element), verdict);

@@ -20,8 +20,6 @@
 
 package songscribe.font;
 
-import songscribe.layout.LyricRenderMetrics;
-
 /**
  * Visual layout metrics for a lyric box, all in staff-space units.
  */

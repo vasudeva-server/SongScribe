@@ -176,7 +176,7 @@ class LayoutEngineTest extends UnitTest {
             .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
         assertThat(hyphen.endXSs() - hyphen.startXSs())
             .as("the hyphen spans one hyphen cell")
-            .isCloseTo(LineLayouts.LYRIC_MEASUREMENT.metrics().preferredHyphenCellWidthSs(), within(TOLERANCE_SS));
+            .isCloseTo(LineLayouts.LYRIC_MEASUREMENT.metrics().widths().hyphenCellWidthSs(), within(TOLERANCE_SS));
     }
 
     @Test

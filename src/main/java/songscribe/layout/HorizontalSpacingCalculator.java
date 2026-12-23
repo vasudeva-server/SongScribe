@@ -401,8 +401,8 @@ public final class HorizontalSpacingCalculator {
         var lyricRightExtentSs = lyricRightExtentSs(lastColumn, beforeLast);
         var gapToStaffEndSs = gapAfterSyllableSs(lastColumn, beforeLast, ElementColumn::getMinCollisionGapToNextSyllableSs);
 
-        if (lastColumn.getLyric() instanceof Lyric.Syllable syllable && LyricLayoutBuilder.opensExtender(syllable)) {
-            gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS);
+        if (lastColumn.getLyric() instanceof Lyric.Syllable syllable && syllable.sustainsMelisma()) {
+            gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
         }
 
         var lyricReachSs = lyricRightExtentSs > 0 ? lyricRightExtentSs + gapToStaffEndSs : 0;
@@ -573,7 +573,7 @@ public final class HorizontalSpacingCalculator {
      * <p>
      * The grace and its host are one unioned column for lyric layout, the union width wide. A pair
      * that carries its own melisma ({@link PairMelisma#CARRIED}) draws an extender at least
-     * {@link LyricLayoutBuilder#MIN_MELISMA_LENGTH_SS} long past the syllable.
+     * {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long past the syllable.
      * <ul>
      *   <li>syllable narrower than the grace notehead → center the whole syllable on the notehead;
      *   <li>syllable alone spanning the union → the melisma is not drawn at all
@@ -597,7 +597,7 @@ public final class HorizontalSpacingCalculator {
         }
 
         var contentWidthSs = syllable.pairMelisma() == PairMelisma.CARRIED
-            ? syllableWidthSs + LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS
+            ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
             : syllableWidthSs;
 
         if (contentWidthSs <= unionWidthSs) {
@@ -806,7 +806,7 @@ public final class HorizontalSpacingCalculator {
             return syllableEndSs;
         }
 
-        return syllableEndSs + LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS;
+        return syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
     }
 
     /** Read off the columns, so the melisma belongs to the script the syllable widths were measured for. */

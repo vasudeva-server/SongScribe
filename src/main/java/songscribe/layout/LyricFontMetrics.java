@@ -22,53 +22,42 @@ package songscribe.layout;
 
 import java.awt.Font;
 import java.text.BreakIterator;
-import java.util.HashMap;
-import java.util.Map;
 import javax.swing.JTextField;
 
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.font.LocalFonts;
 import songscribe.font.LyricBoxMetrics;
-import songscribe.font.ReferenceInk;
 import songscribe.font.SourceSans3Font;
 import songscribe.font.TextMeasurement;
 
 /**
  * Lyrics-font-derived values computed once per relayout rather than per element.
  */
-public final class LyricRenderMetrics {
+public final class LyricFontMetrics {
 
-    public static final double HYPHEN_WIDENING_FACTOR = 1.75;
+    public static final String PLACEHOLDER_TEXT = "?";
 
     private final Font lyricsFont;
     private final Font scaledLyricsFont;
     private final Font placeholderFont;
     private final double placeholderWidthSs;
-    private final double hyphenWidthSs;
-    private final LyricLayoutBuilder.Widths layoutWidths;
+    private final LyricWidths widths;
     private final LyricRowGeometry rowGeometry;
 
-    private LyricRenderMetrics(Font lyricsFont) {
+    private LyricFontMetrics(Font lyricsFont) {
         this.lyricsFont = lyricsFont;
         scaledLyricsFont = DocumentScale.fontSizedInSs(lyricsFont);
         // SemiBold so the mark stands out from the lyrics; the face ships with the
         // application, so every document draws the mark at the same weight.
         placeholderFont = LocalFonts.load(SourceSans3Font.STYLE_SEMIBOLD, lyricsFont.getSize2D());
-        placeholderWidthSs =
-            TextMeasurement.textWidthSs(placeholderFont, LyricLayoutBuilder.PLACEHOLDER_TEXT).value();
-        hyphenWidthSs = TextMeasurement.textWidthSs(lyricsFont, "-").value();
-        layoutWidths = new LyricLayoutBuilder.Widths(
-            TextMeasurement.textWidthSs(lyricsFont, " ").value(),
-            HYPHEN_WIDENING_FACTOR * hyphenWidthSs);
-        var lyricInk = lyricInk(lyricsFont);
-        rowGeometry = new LyricRowGeometry(
-            lyricInk.heightSs(),
-            LineSpacing.LYRICS_ROW_MARGIN_SS + lyricInk.aboveBaselineSs());
+        placeholderWidthSs = TextMeasurement.textWidthSs(placeholderFont, PLACEHOLDER_TEXT).value();
+        widths = LyricWidths.forFont(lyricsFont);
+        rowGeometry = LyricRowGeometry.forFont(lyricsFont);
     }
 
-    public static LyricRenderMetrics forFont(Font lyricsFont) {
-        return new LyricRenderMetrics(lyricsFont);
+    public static LyricFontMetrics forFont(Font lyricsFont) {
+        return new LyricFontMetrics(lyricsFont);
     }
 
     /** In unscaled (pixel-size) units. */
@@ -94,24 +83,12 @@ public final class LyricRenderMetrics {
         return placeholderWidthSs;
     }
 
-    public double hyphenWidthSs() {
-        return hyphenWidthSs;
-    }
-
-    public double spaceWidthSs() {
-        return layoutWidths.spaceWidthSs();
-    }
-
-    public LyricLayoutBuilder.Widths layoutWidths() {
-        return layoutWidths;
+    public LyricWidths widths() {
+        return widths;
     }
 
     public LyricRowGeometry rowGeometry() {
         return rowGeometry;
-    }
-
-    public double preferredHyphenCellWidthSs() {
-        return layoutWidths.hyphenCellWidthSs();
     }
 
     public double lyricBoxWidthSs(String text) {
@@ -159,17 +136,5 @@ public final class LyricRenderMetrics {
             TextMeasurement.fontAscentSs(lyricsFont).value()
                 + TextMeasurement.fontDescentSs(lyricsFont).value()
         );
-    }
-
-    private static final String LYRIC_EXTENT_REFERENCE = "Ājyg";
-
-    private record FontInfo(String psName, float size) {}
-
-    private static final Map<FontInfo, ReferenceInk> lyricInkCache = new HashMap<>();
-
-    private static ReferenceInk lyricInk(Font font) {
-        return lyricInkCache.computeIfAbsent(
-            new FontInfo(font.getPSName(), font.getSize2D()),
-            _ -> ReferenceInk.from(LYRIC_EXTENT_REFERENCE, font));
     }
 }

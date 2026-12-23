@@ -64,7 +64,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static final double SYLLABLE_WIDTH_SS = 0.8;
 
     /** No case here draws a hyphen into a syllable on the line's first note, so any width serves. */
-    private static final double HYPHEN_CELL_WIDTH_SS = 0.5;
+    private static final double HYPHEN_WIDTH_SS = 0.5;
 
     private static final double TOLERANCE_SS = 0.0001;
 
@@ -191,7 +191,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         assertThat(stop.getNoteheadRightEdgeXSs() - expectedStartXSs)
             .as("the fixture reaches the case only if the notehead stands past the minimum melisma length")
-            .isGreaterThan(LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS);
+            .isGreaterThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
         assertThat(extender.startXSs())
             .as("the melisma stands off the staff header by the continuation gap")
             .isCloseTo(expectedStartXSs, within(TOLERANCE_SS));
@@ -253,7 +253,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         assertThat(result.placeholders().keySet()).containsExactlyInAnyOrderElementsOf(expectedBearers);
         assertThat(result.placeholders().values())
-            .allSatisfy(box -> assertThat(box.text()).isEqualTo(LyricLayoutBuilder.PLACEHOLDER_TEXT));
+            .allSatisfy(box -> assertThat(box.text()).isEqualTo(LyricFontMetrics.PLACEHOLDER_TEXT));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -504,7 +504,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         List<ElementColumn> columns, LyricLayoutBuilder.LineEdges edges) {
 
         return LyricLayoutBuilder.build(
-            columns, new LyricLayoutBuilder.Widths(SPACE_WIDTH_SS, HYPHEN_CELL_WIDTH_SS), edges);
+            columns, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS), edges);
     }
 
     /**

@@ -20,6 +20,10 @@
 
 package songscribe.layout;
 
+import java.awt.Font;
+
+import songscribe.font.ReferenceInk;
+
 /**
  * The vertical size of a line's lyric row, from the lyrics font a line was laid out with, and where
  * the row and its band sit below the staff. Every distance it returns is measured down from the
@@ -30,25 +34,41 @@ package songscribe.layout;
  * row is reserved even before the line has lyrics, so entering the first lyric does not re-space
  * the song, and nothing placed below the band moves with it.
  *
- * @param lyricBoxHeightSs   independent of the typed text, so the editor box does not change
- *                           height as descenders are typed or deleted
- * @param staffToLyricsGapSs a <em>baseline</em> offset from a line's below-staff content to the
- *                           lyric row's baseline, not the visual gap
+ * @param rowInk the ink of the lyrics font that the row is as tall as, independent of the typed
+ *               text
  */
-public record LyricRowGeometry(double lyricBoxHeightSs, double staffToLyricsGapSs) {
+public record LyricRowGeometry(ReferenceInk rowInk) {
+
+    private static final String LYRIC_EXTENT_REFERENCE = "Ājyg";
+
+    private static final double LYRICS_ROW_MARGIN_SS = 0.75;  // 6px
+
+    /**
+     * The below-staff extent credited to a line with nothing below its staff, so its lyrics clear
+     * the staff-bottom rule by {@link #LYRICS_ROW_MARGIN_SS} plus this. Deliberately a step rather
+     * than a floor: a note dipping slightly below the staff puts its lyrics nearer the staff
+     * bottom, because the row is then clearing note ink rather than the rule.
+     */
+    private static final double EMPTY_BELOW_STAFF_LYRIC_INSET_SS = 0.5;  // 4px
+
+    static LyricRowGeometry forFont(Font lyricsFont) {
+        return new LyricRowGeometry(ReferenceInk.from(LYRIC_EXTENT_REFERENCE, lyricsFont));
+    }
+
+    public double lyricBoxHeightSs() {
+        return rowInk.heightSs();
+    }
 
     public double baselineBelowStaffSs(double contentBelowStaffSs) {
-        return lyricAnchorBelowStaffSs(contentBelowStaffSs) + staffToLyricsGapSs;
+        return rowTopBelowStaffSs(contentBelowStaffSs) + rowInk.aboveBaselineSs();
     }
 
     public double rowTopBelowStaffSs(double contentBelowStaffSs) {
-        return lyricAnchorBelowStaffSs(contentBelowStaffSs) + LineSpacing.LYRICS_ROW_MARGIN_SS;
+        return lyricAnchorBelowStaffSs(contentBelowStaffSs) + LYRICS_ROW_MARGIN_SS;
     }
 
-    // Built on the row top, not on the baseline: staffToLyricsGapSs already contains the row's
-    // above-baseline ink, so adding the box height to it would count that ink twice.
     public double bandBottomBelowStaffSs(double contentBelowStaffSs) {
-        return rowTopBelowStaffSs(contentBelowStaffSs) + lyricBoxHeightSs;
+        return rowTopBelowStaffSs(contentBelowStaffSs) + lyricBoxHeightSs();
     }
 
     private static double lyricAnchorBelowStaffSs(double contentBelowStaffSs) {
@@ -56,6 +76,6 @@ public record LyricRowGeometry(double lyricBoxHeightSs, double staffToLyricsGapS
             return contentBelowStaffSs;
         }
 
-        return LineSpacing.EMPTY_BELOW_STAFF_LYRIC_INSET_SS;
+        return EMPTY_BELOW_STAFF_LYRIC_INSET_SS;
     }
 }

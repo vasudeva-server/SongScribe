@@ -133,7 +133,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
+| 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | 🔄 | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
@@ -651,15 +651,6 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
-- **→ Pass 18e.** `LyricLayoutBuilder.Widths` (the word space and the hyphen cell) and
-  `LyricLayoutBuilder.PLACEHOLDER_TEXT` (`layout/LyricLayoutBuilder.java:129,98`) belong to lyric
-  measurement: `LyricRenderMetrics` builds the one and measures the other
-  (`layout/LyricRenderMetrics.java:49,59,61`), and also holds the font and the width of the "?". Lyric
-  placement (18k) comes later. Move them. Decide whether `LyricLayoutBuilder.opensExtender` (`:474`) and
-  `MIN_MELISMA_LENGTH_SS` (`:88`), which `HorizontalSpacingCalculator` reads
-  (`layout/HorizontalSpacingCalculator.java:404,600`), are measurement or spacing (18j), and move each to
-  that row's types, never to Lyric placement.
-- **→ Pass 18e.** `InsetsSs` has one user, `ui/component/LyricEditor`. Step 3 places it.
 - **→ Pass 18f.** `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
   inside a column. Step 2 decides whether a column owns them.
 - **→ Pass 18f.** A beamed member's column holds a standard-length stem edge on purpose.

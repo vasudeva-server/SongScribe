@@ -28,7 +28,7 @@ import songscribe.dom.Song;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricFontMetrics;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -123,8 +123,8 @@ public final class SongSettingsController extends DocumentDialogController<SongS
             return true;
         }
 
-        var currentMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(currentFont), activeScript);
-        var newMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(newFont), activeScript);
+        var currentMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(currentFont), activeScript);
+        var newMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(newFont), activeScript);
 
         for (var i = 0; i < song.lineCount(); i++) {
             var line = song.getLine(i);

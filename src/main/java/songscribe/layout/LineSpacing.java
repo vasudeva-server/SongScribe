@@ -33,21 +33,11 @@ public final class LineSpacing {
 
     public static final double DEFAULT_INTER_LINE_GAP_SS = 3.0;
 
-    public static final double LYRICS_ROW_MARGIN_SS = 0.75;  // 6px
-
     /**
      * The clearance a below-staff annotation keeps on its side nearest the staff: from the bottom
      * of the lyric band, or from the below-staff annotation it stacks under.
      */
     public static final double BELOW_LYRICS_ANNOTATION_MARGIN_SS = 1.0;
-
-    /**
-     * The below-staff extent credited to a line with nothing below its staff, so its lyrics clear
-     * the staff-bottom rule by {@link #LYRICS_ROW_MARGIN_SS} plus this. Deliberately a step rather
-     * than a floor: a note dipping slightly below the staff puts its lyrics nearer the staff
-     * bottom, because the row is then clearing note ink rather than the rule.
-     */
-    public static final double EMPTY_BELOW_STAFF_LYRIC_INSET_SS = 0.5;  // 4px
 
     /**
      * The least room a line has above its midline, so that the pointer reaches every staff position
@@ -57,11 +47,6 @@ public final class LineSpacing {
 
     /** The counterpart of {@link #MIN_ABOVE_MIDLINE_SS} below the midline. */
     public static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
-
-    /**
-     * The minimum height of a line component. Carries no inter-line gap term.
-     */
-    public static final double MIN_LINE_HEIGHT_SS = MIN_ABOVE_MIDLINE_SS + MIN_BELOW_MIDLINE_SS;
 
     public static double interLineGapSs(double requestedGapSs) {
         return Math.max(requestedGapSs, MIN_INTER_LINE_GAP_SS);

@@ -37,7 +37,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricFontMetrics;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.ui.ViewScale;
@@ -71,7 +71,7 @@ public final class LineInvariants {
     private final double middleLineYSs;
     private final int lineIndex;
     private final LayoutResult layoutResult;
-    private final LyricRenderMetrics lyricRenderMetrics;
+    private final LyricFontMetrics lyricFontMetrics;
     @Nullable
     private final StaffElement activelyEditedElement;
     private final @Nullable Script activelyEditedScript;
@@ -90,14 +90,14 @@ public final class LineInvariants {
     private LineInvariants(
         Builder b,
         LayoutResult layoutResult,
-        LyricRenderMetrics lyricRenderMetrics
+        LyricFontMetrics lyricFontMetrics
     ) {
         song = b.song;
         currentLine = b.currentLine;
         middleLineYSs = b.middleLineYSs;
         lineIndex = b.lineIndex;
         this.layoutResult = layoutResult;
-        this.lyricRenderMetrics = lyricRenderMetrics;
+        this.lyricFontMetrics = lyricFontMetrics;
         activelyEditedElement = b.activelyEditedElement;
         activelyEditedScript = b.activelyEditedScript;
         selectionProvider = b.selectionProvider;
@@ -172,8 +172,8 @@ public final class LineInvariants {
         return layoutResult;
     }
 
-    public LyricRenderMetrics getLyricRenderMetrics() {
-        return lyricRenderMetrics;
+    public LyricFontMetrics getLyricFontMetrics() {
+        return lyricFontMetrics;
     }
 
     /** Null when no element is being edited in the lyric overlay. */
@@ -494,7 +494,7 @@ public final class LineInvariants {
         @Nullable
         private LayoutResult layoutResult;
         @Nullable
-        private LyricRenderMetrics lyricRenderMetrics;
+        private LyricFontMetrics lyricFontMetrics;
         @Nullable
         private StaffElement activelyEditedElement;
         private @Nullable Script activelyEditedScript;
@@ -530,8 +530,8 @@ public final class LineInvariants {
             return this;
         }
 
-        public Builder setLyricRenderMetrics(LyricRenderMetrics lyricRenderMetrics) {
-            this.lyricRenderMetrics = lyricRenderMetrics;
+        public Builder setLyricFontMetrics(LyricFontMetrics lyricFontMetrics) {
+            this.lyricFontMetrics = lyricFontMetrics;
             return this;
         }
 
@@ -562,11 +562,11 @@ public final class LineInvariants {
 
         public LineInvariants build() {
             var resolvedLayout = layoutResult;
-            var resolvedLyricMetrics = lyricRenderMetrics;
+            var resolvedLyricMetrics = lyricFontMetrics;
 
             if (resolvedLayout == null || resolvedLyricMetrics == null) {
                 throw new IllegalStateException(
-                    "LineInvariants requires layoutResult and lyricRenderMetrics to be set"
+                    "LineInvariants requires layoutResult and lyricFontMetrics to be set"
                 );
             }
 

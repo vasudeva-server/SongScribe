@@ -83,7 +83,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     private static final int LYRICS_FONT_SIZE = 12;
 
     private static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
-        LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE)), Script.LATIN);
+        LyricFontMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE)), Script.LATIN);
 
     private static final int FIRST_LINE = 0;
 

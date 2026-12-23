@@ -224,7 +224,7 @@ public class LayoutEngine {
             lineExitLimitXSs(line, builder.columnsByElement()));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
-            lyricMeasurement.metrics().layoutWidths(),
+            lyricMeasurement.metrics().widths(),
             edges);
 
         for (var entry : lyricResult.boxes().entrySet()) {
