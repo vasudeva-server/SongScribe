@@ -847,7 +847,8 @@ when the user changes the decision.
 **Ties**
 
 - A tie between two notes on ledger lines, above or below the staff, is drawn as a tie on the top or bottom
-  staff line is drawn, when the two stems have the same direction.
+  staff line is drawn, when the two stems have the same direction. A tie between two notes in a space
+  beyond a ledger line attaches at the sides of the noteheads.
 
 **Lines and the end of a song**
 
