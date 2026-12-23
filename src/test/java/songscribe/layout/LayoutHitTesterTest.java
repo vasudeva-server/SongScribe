@@ -221,7 +221,7 @@ class LayoutHitTesterTest extends UnitTest {
     void testAPreviewThatDoesNotFitIsCenteredInTheRoomAfterTheLastElement(LineEnd lineEnd) {
         var line = narrowestSongToFit(lineEnd::song, 0).getLine(0);
         var index = line.effectiveElementCount();
-        var layout = layOut(line, LineLayouts.LYRIC_MEASUREMENT);
+        var layout = LineLayouts.layOut(line);
         var lastElement = line.getElement(index - 1);
         var preview = crotchet();
 
@@ -248,12 +248,8 @@ class LayoutHitTesterTest extends UnitTest {
         return element instanceof NoteElement ? noteOfType(type, APPENDED_POSITION, Stem.AUTO, Dots.NONE) : element;
     }
 
-    private static LayoutResult layOut(Line line, LyricMeasurement lyricMeasurement) {
-        return new LayoutEngine(lyricMeasurement).layout(line, LyricLayoutBuilder.EnteringMark.NONE);
-    }
-
     private static double previewXSs(Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
-        return layOut(line, lyricMeasurement)
+        return LineLayouts.layOut(line, lyricMeasurement)
             .previewXSs(line.effectiveElementCount(), MOUSE_PAST_THE_LINE_SS, appended, line);
     }
 
@@ -266,7 +262,7 @@ class LayoutHitTesterTest extends UnitTest {
         var lastElement = line.getElement(line.effectiveElementCount() - 1);
 
         return previewXSs(line, appended, lyricMeasurement)
-            - layOut(line, lyricMeasurement).getElementXSs(lastElement);
+            - LineLayouts.layOut(line, lyricMeasurement).getElementXSs(lastElement);
     }
 
     private static void assertAppendedLandsWherePreviewed(Line line, StaffElement appended) {
@@ -283,6 +279,6 @@ class LayoutHitTesterTest extends UnitTest {
 
         assertThat(previewXSs)
             .as("%s after %s", appended.getType(), line.getElement(index - 1))
-            .isCloseTo(layOut(line, lyricMeasurement).getElementXSs(appended), within(TOLERANCE_SS));
+            .isCloseTo(LineLayouts.layOut(line, lyricMeasurement).getElementXSs(appended), within(TOLERANCE_SS));
     }
 }

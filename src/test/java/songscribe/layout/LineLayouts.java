@@ -157,7 +157,12 @@ public final class LineLayouts {
 
     /** Lays out {@code line} as a line that no word continues onto. */
     static LayoutResult layOut(Line line) {
-        return layOut(line, LyricLayoutBuilder.EnteringMark.NONE);
+        return layOut(line, LYRIC_MEASUREMENT);
+    }
+
+    /** Lays out {@code line} as a line that no word continues onto. */
+    static LayoutResult layOut(Line line, LyricMeasurement lyricMeasurement) {
+        return new LayoutEngine(lyricMeasurement).layout(line, LyricLayoutBuilder.EnteringMark.NONE);
     }
 
     static LayoutResult layOut(Line line, LyricLayoutBuilder.EnteringMark enteringMark) {

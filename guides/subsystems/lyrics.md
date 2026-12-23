@@ -62,6 +62,9 @@ Read `LyricChain` first.
 - Ask `LyricPlace` whether a lyric stands on one column or on a paired grace note and its host, in
   spacing and in drawing, and never test `isGraceNote()` to place a lyric, because a grace note with no
   glissando takes its own syllable.
+- Read what stands under a column in the lyric row from its `ElementColumn.LyricSlot`, in spacing and in
+  drawing, and never ask the run again whether a syllable is missing, because the columns of a projected
+  edit answer for the projection, and the committed line can answer differently.
 - Ask through `SplitWordPrompt` before a command inserts or deletes a line, because the edit deletes
   each word that it splits.
 - Continue a word and a melisma across a line break and never across a repeat, so the keys that
