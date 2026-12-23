@@ -90,16 +90,12 @@ public final class OpticalSpacing {
             + downstemAfterBarlineCorrectionSs(prev, curr);
     }
 
-    private static double verticalOverlapSs(
-        double topASs, double bottomASs, double topBSs, double bottomBSs) {
-
-        return Math.min(bottomASs, bottomBSs) - Math.max(topASs, topBSs);
+    private static double verticalOverlapSs(VerticalBand bandA, VerticalBand bandB) {
+        return Math.min(bandA.bottomSs(), bandB.bottomSs()) - Math.max(bandA.topSs(), bandB.topSs());
     }
 
     static double verticalOverlapSs(ElementColumn columnA, ElementColumn columnB) {
-        return verticalOverlapSs(
-            columnA.getAbsoluteTopYSs(), columnA.getAbsoluteBottomYSs(),
-            columnB.getAbsoluteTopYSs(), columnB.getAbsoluteBottomYSs());
+        return verticalOverlapSs(columnA.absoluteBand(), columnB.absoluteBand());
     }
 
     private static double saturatedMagnitudeSs(double overlapSs, double maxSs) {
@@ -170,7 +166,7 @@ public final class OpticalSpacing {
         }
 
         var overlapSs = verticalOverlapSs(
-            -Staff.STAFF_HALF_SS, Staff.STAFF_HALF_SS, curr.getAbsoluteTopYSs(), curr.getAbsoluteBottomYSs());
+            new VerticalBand(-Staff.STAFF_HALF_SS, Staff.STAFF_HALF_SS), curr.absoluteBand());
 
         if (overlapSs <= 0.0) {
             return 0.0;

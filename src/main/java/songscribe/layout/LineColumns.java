@@ -20,12 +20,14 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Line;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 
@@ -46,14 +48,15 @@ public final class LineColumns {
         this.columnsByElement = columnsByElement;
     }
 
-    /**
-     * @param columns the columns of one line, one for each element, in line order
-     */
-    static LineColumns from(List<ElementColumn> columns) {
-        var byElement = new HashMap<StaffElement, ElementColumn>(columns.size() * 2);
+    static LineColumns of(Line line, ElementColumnBuilder builder) {
+        var elementCount = line.elementCount();
+        var columns = new ArrayList<ElementColumn>(elementCount);
+        var byElement = new HashMap<StaffElement, ElementColumn>(elementCount * 2);
 
-        for (var column : columns) {
-            byElement.put(column.getElement(), column);
+        for (var i = 0; i < elementCount; i++) {
+            var column = builder.columnAt(line, i);
+            columns.add(column);
+            byElement.put(line.getElement(i), column);
         }
 
         return new LineColumns(List.copyOf(columns), Map.copyOf(byElement));

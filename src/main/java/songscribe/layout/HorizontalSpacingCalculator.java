@@ -234,7 +234,7 @@ public final class HorizontalSpacingCalculator {
             return prev.getRightExtentSs();
         }
 
-        return prev.getRightExtentFacingSs(curr.getLeftFacingTopYSs(), curr.getLeftFacingBottomYSs());
+        return prev.getRightExtentFacingSs(curr.leftFacingBand());
     }
 
     /**

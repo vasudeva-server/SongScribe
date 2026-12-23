@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
@@ -71,15 +70,11 @@ class HairpinEndpointsTest extends UnitTest {
         static final int LENGTH = MEETING_AFTER_INDEX + 1;
     }
 
-    private static final double COLUMN_LEFT_EXTENT_SS = -0.5;
-
-    /** A column pitch and width that leave the wedge longer than its minimum length. */
+    /** A column pitch that leaves the wedge longer than its minimum length. */
     private static final double WIDE_PITCH_SS = 2 * HairpinMetrics.MINIMUM_LENGTH_SS;
-    private static final double WIDE_COLUMN_SS = HairpinMetrics.MINIMUM_LENGTH_SS;
 
-    /** A column pitch and width that leave the wedge shorter than its minimum length. */
+    /** A column pitch that leaves the wedge shorter than its minimum length. */
     private static final double SHORT_PITCH_SS = HairpinMetrics.MINIMUM_LENGTH_SS / 4;
-    private static final double SHORT_COLUMN_SS = SHORT_PITCH_SS / 2;
 
     /**
      * A column pitch narrower than the clearance a dynamic keeps from a wedge's right tip, so a
@@ -99,7 +94,7 @@ class HairpinEndpointsTest extends UnitTest {
         DYNAMIC_AFTER_END
     }
 
-    /** The wedge, its line, and a stub column for every element of the line. */
+    /** The wedge, its line, and the line's columns, placed at a fixed pitch. */
     private record Fixture(Hairpin wedge, Line line, LineColumns columns) {
 
         Endpoints endpoints() {
@@ -111,7 +106,7 @@ class HairpinEndpointsTest extends UnitTest {
         }
     }
 
-    private static Fixture fixtureOf(Set<Neighbor> present, double pitchSs, double columnSs) {
+    private static Fixture fixtureOf(Set<Neighbor> present, double pitchSs) {
         var song = songOfQuavers(FixtureLine.LENGTH);
         var line = song.getLine(FIRST_LINE);
 
@@ -135,18 +130,13 @@ class HairpinEndpointsTest extends UnitTest {
         var wedgeRange = new ElementRange(FixtureLine.ANCHOR_INDEX, FixtureLine.END_INDEX);
         var wedge = addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, wedgeRange));
 
-        var columns = new ArrayList<ElementColumn>();
+        var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line);
 
         for (var index = 0; index < FixtureLine.LENGTH; index++) {
-            var element = line.getElement(index);
-            var extents = new ElementColumn.Extents(COLUMN_LEFT_EXTENT_SS, columnSs, columnSs, 0.0, 0.0);
-            var column = new ElementColumn(element, extents, new ElementColumn.NoLyric(), null, 0);
-
-            column.setXSs(index * pitchSs);
-            columns.add(column);
+            columns.require(line.getElement(index)).setXSs(index * pitchSs);
         }
 
-        return new Fixture(wedge, line, LineColumns.from(columns));
+        return new Fixture(wedge, line, columns);
     }
 
     private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, Line line, int index) {
@@ -158,7 +148,7 @@ class HairpinEndpointsTest extends UnitTest {
     }
 
     private static Endpoints endpointsWith(Set<Neighbor> present) {
-        return fixtureOf(present, WIDE_PITCH_SS, WIDE_COLUMN_SS).endpoints();
+        return fixtureOf(present, WIDE_PITCH_SS).endpoints();
     }
 
     /**
@@ -244,7 +234,7 @@ class HairpinEndpointsTest extends UnitTest {
 
     @Test
     void testAWedgeShorterThanTheMinimumLengthIsExtendedToIt() {
-        var endpoints = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS, SHORT_COLUMN_SS).endpoints();
+        var endpoints = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS).endpoints();
 
         assertThat(endpoints.footprint().widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
     }
@@ -257,7 +247,7 @@ class HairpinEndpointsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rightTipDynamics")
     void testARightTipPlacedByADynamicIsNotExtendedAndCollapsesOntoTheLeftTip(Neighbor dynamic) {
-        var endpoints = fixtureOf(EnumSet.of(dynamic), CROWDED_PITCH_SS, SHORT_COLUMN_SS).endpoints();
+        var endpoints = fixtureOf(EnumSet.of(dynamic), CROWDED_PITCH_SS).endpoints();
 
         assertThat(endpoints.footprint().widthSs())
             .as("the dynamic's clearance puts the right tip left of the left tip, and the wedge "

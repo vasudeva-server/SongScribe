@@ -11,6 +11,7 @@ Read `HorizontalSpacingCalculator` first.
 - `ElementColumnBuilder`
 - `ColumnGap`
 - `LineColumns`
+- `VerticalBand`
 - `MeasuredLine`
 - `Spring`
 - `SpringSpacer`

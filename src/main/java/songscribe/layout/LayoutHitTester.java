@@ -20,13 +20,13 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
 
 /**
@@ -230,7 +230,7 @@ public final class LayoutHitTester {
                 // doesn't overflow the staff boundary.
                 if (line.isTerminalAt(i)) {
                     return rightEdgeXSs
-                        - ElementColumnBuilder.calculateRightExtentSs(previewElement, Beaming.UNBEAMED);
+                        - offLineColumn(previewElement).getRightExtentSs();
                 }
 
                 // Center the preview's glyph on the hovered element's glyph rather than
@@ -254,7 +254,7 @@ public final class LayoutHitTester {
         var elementCount = line.effectiveElementCount();
 
         if (elementCount == 0) {
-            return firstElementXSs(offLineColumn(previewElement), line);
+            return insertion(0, previewElement, line).insertedElementXSs();
         }
 
         if (insertionIndex == 0) {
@@ -265,22 +265,10 @@ public final class LayoutHitTester {
         if (insertionIndex >= elementCount) {
             var lastElement = line.getElement(elementCount - 1);
             var lastColumn = layoutResult.requireElementColumn(lastElement);
-            var insertionColumn = offLineColumn(previewElement);
-
+            var insertion = insertion(elementCount, previewElement, line);
+            var insertionColumn = insertion.measuredLine().columns().get(elementCount);
+            var naturalXSs = insertion.insertedElementXSs();
             var song = line.getSong();
-
-            // The whole line is measured, not the last pair alone, because the lyrics of any gap
-            // widen every gap of the line.
-            var columns = new ArrayList<ElementColumn>(elementCount + 1);
-
-            for (var i = 0; i < elementCount; i++) {
-                columns.add(layoutResult.requireElementColumn(line.getElement(i)));
-            }
-
-            columns.add(insertionColumn);
-
-            var naturalXSs = lastColumn.getXSs()
-                + HorizontalSpacingCalculator.buildIdealSprings(columns, line).getLast().naturalLengthSs();
 
             // The line can already be visually full — its committed elements compressed to fit —
             // so the preview's default spacing can overrun what room is actually left. The nearest
@@ -318,13 +306,9 @@ public final class LayoutHitTester {
         return centeredInRoomSs(roomStartSs, currColumn.getXSs(), previewElement);
     }
 
-    /**
-     * Where {@link InsertionSpacingCalculator#calculateInsertion} puts the element when it is the
-     * line's first, so the preview keeps the first-note gap to its accidental as the committed note
-     * does.
-     */
-    private static double firstElementXSs(ElementColumn previewColumn, Line line) {
-        return HorizontalSpacingCalculator.calculateAnchorXSs(List.of(previewColumn), line);
+    private InsertionSpacingCalculator.InsertionResult insertion(int index, StaffElement element, Line line) {
+        return InsertionSpacingCalculator.calculateInsertion(
+            ProjectedEdit.inserting(line, index, List.of(element)), layoutResult, layoutResult.lyricMeasurement());
     }
 
     private ElementColumn offLineColumn(StaffElement element) {

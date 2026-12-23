@@ -46,39 +46,45 @@ public final class ElementColumn {
     private double xSs = 0;
 
     /**
-     * Use {@link ElementColumnBuilder} rather than calling this constructor directly.
-     *
      * @param beam null when the element is unbeamed
      */
-    public ElementColumn(
+    ElementColumn(
         StaffElement element,
         Extents extents,
         LyricSlot lyricSlot,
         @Nullable Beam beam,
-        double minGapToNextSyllableSs) {
+        LyricWidths widths) {
         this.element = element;
         this.extents = extents;
         this.lyricSlot = lyricSlot;
         this.beam = beam;
-        this.minGapToNextSyllableSs = minGapToNextSyllableSs;
+
+        // A column with no syllable also keeps a gap, so a syllable after it stays clear.
+        minGapToNextSyllableSs = lyricSlot instanceof MeasuredSyllable measured
+            ? widths.gapAfterSyllableSs(measured.syllable().end())
+            : widths.wordGapSs();
     }
 
     /**
      * The geometry extents of a column's element, all relative to the element head's left edge
      * (the glyph origin) horizontally and to the element's staff position vertically.
      *
-     * @param stemTopSs    tip of the stem when it points up, or the element head top otherwise; for a
-     *                     beamed note, not the drawn tip (see
-     *                     {@link ElementColumnBuilder#calculateStemTopSs})
-     * @param stemBottomSs tip of the stem when it points down, or the element head bottom otherwise;
-     *                     for a beamed note, not the drawn tip
+     * @param stem from the top to the bottom of the element's ink: the tip of the stem on the side
+     *             it points to, and the element head on the other; for a beamed note, not the drawn
+     *             tip
      */
-    public record Extents(
-        double leftSs,
-        double rightSs,
-        double rightExcludingAugmentationSs,
-        double stemTopSs,
-        double stemBottomSs) {}
+    record Extents(double leftSs, RightExtents right, VerticalBand stem) {}
+
+    /** The right extent with and without augmentation: dots and a fall. */
+    record RightExtents(double fullSs, double excludingAugmentationSs) {
+
+        RightExtents {
+            if (excludingAugmentationSs > fullSs) {
+                throw new IllegalArgumentException(
+                    "extent without augmentation " + excludingAugmentationSs + " exceeds the full " + fullSs);
+            }
+        }
+    }
 
     /**
      * What stands under a column in the lyric row, in the one script the column was built for.
@@ -142,11 +148,11 @@ public final class ElementColumn {
     }
 
     public double getRightExtentSs() {
-        return extents.rightSs();
+        return extents.right().fullSs();
     }
 
     public double getRightExtentExcludingAugmentationSs() {
-        return extents.rightExcludingAugmentationSs();
+        return extents.right().excludingAugmentationSs();
     }
 
     /**
@@ -159,18 +165,16 @@ public final class ElementColumn {
 
     /**
      * How far this column's ink reaches right of its origin as met by a neighbour whose
-     * left-facing band is {@code [neighbourTopYSs, neighbourBottomYSs]}: {@link #getRightExtentSs()}
+     * left-facing band is {@code neighbour}: {@link #getRightExtentSs()}
      * except that a flag hanging entirely clear of that band is not charged. Once augmentation is
      * present the flag no longer sets the right edge, so the full extent stands.
      *
-     * @param neighbourTopYSs    top (higher, numerically smaller) of the neighbour's vertical span
-     * @param neighbourBottomYSs bottom (lower, numerically larger) of the neighbour's vertical span
+     * @param neighbour the neighbour's vertical span
      */
-    public double getRightExtentFacingSs(double neighbourTopYSs, double neighbourBottomYSs) {
+    public double getRightExtentFacingSs(VerticalBand neighbour) {
         var rightExtentSs = getRightExtentSs();
 
-        if (getFlagExtentSs() <= 0
-            || rightExtentSs > getRightExtentExcludingAugmentationSs()
+        if (rightExtentSs > getRightExtentExcludingAugmentationSs()
             || !(element instanceof NoteElement note)) {
             return rightExtentSs;
         }
@@ -186,7 +190,7 @@ public final class ElementColumn {
         var flagTopYSs = positionSs + flagBoundsSs.topSs();
         var flagBottomYSs = positionSs + flagBoundsSs.bottomSs();
 
-        if (flagBottomYSs <= neighbourTopYSs || flagTopYSs >= neighbourBottomYSs) {
+        if (flagBottomYSs <= neighbour.topSs() || flagTopYSs >= neighbour.bottomSs()) {
             return getNoteheadWidthSs();
         }
 
@@ -236,44 +240,33 @@ public final class ElementColumn {
         return xSs;
     }
 
-    public double getStemTopSs() {
-        return extents.stemTopSs();
-    }
-
-    public double getStemBottomSs() {
-        return extents.stemBottomSs();
-    }
-
     /** Screen-down: a more negative value is higher on the staff. The absolute vertical anchor. */
     public double getPositionSs() {
         return element.seatSp().toSs();
     }
 
+    /** The whole vertical span of this column's ink, from the staff's vertical anchor. */
+    public VerticalBand absoluteBand() {
+        return extents.stem().shiftedBy(getPositionSs());
+    }
+
     public double getAbsoluteTopYSs() {
-        return getPositionSs() + getStemTopSs();
+        return absoluteBand().topSs();
     }
 
     /**
-     * The top of this column's <em>left-facing</em> vertical span: the ink a neighbour approaching
-     * from the left can meet, not the whole span. An up-stem hangs off the notehead's right edge,
-     * so the span starts at the notehead top in every case; a down-stem is covered by
-     * {@link #getLeftFacingBottomYSs()}.
+     * This column's <em>left-facing</em> vertical span: the ink a neighbour approaching from the
+     * left can meet, not the whole span. An up-stem hangs off the notehead's right edge, so the
+     * span starts at the notehead top in every case; a down-stem sits on the left edge, so the span
+     * runs to the stem tip.
      */
-    public double getLeftFacingTopYSs() {
-        return getPositionSs() + element.getType().getNoteheadTopOffsetSs();
-    }
-
-    /** A down-stem sits on the notehead's left edge, so the span runs to the stem tip. */
-    public double getLeftFacingBottomYSs() {
-        return getAbsoluteBottomYSs();
+    public VerticalBand leftFacingBand() {
+        return new VerticalBand(
+            getPositionSs() + element.getType().getNoteheadTopOffsetSs(), getAbsoluteBottomYSs());
     }
 
     public double getAbsoluteBottomYSs() {
-        return getPositionSs() + getStemBottomSs();
-    }
-
-    public boolean hasSyllable() {
-        return lyricSlot instanceof MeasuredSyllable;
+        return absoluteBand().bottomSs();
     }
 
     /** Whether a "?" stands under this column in place of a syllable. */
@@ -283,7 +276,7 @@ public final class ElementColumn {
 
     /** Whether a syllable, or the "?" of a missing one, stands under this column. */
     public boolean hasLyricText() {
-        return hasSyllable() || isLyricMissing();
+        return lyricSlot instanceof MeasuredSyllable || isLyricMissing();
     }
 
     /**

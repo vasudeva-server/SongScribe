@@ -778,9 +778,8 @@ the reason for it is still in hand.
   purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do not reorder.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
   `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
-  type, with no change of behavior. `LayoutHitTester.firstElementXSs` restates
-  `InsertionSpacingCalculator.java:78-79`, and the natural X in `LayoutHitTester.besideElementsXSs`
-  restates its rule at `:81-84`. `LayoutHitTester` keeps the hit tests and `findInsertionIndex`.
+  type, with no change of behavior. `LayoutHitTester.besideElementsXSs` calls
+  `InsertionSpacingCalculator.calculateInsertion` for the first and the appended element. `LayoutHitTester` keeps the hit tests and `findInsertionIndex`.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
   not use `dom/ProvisionalStamps`, because it holds the states from one user action to the next, and a
   `ProvisionalStamps` lives only inside one try-with-resources statement. Do not merge them.

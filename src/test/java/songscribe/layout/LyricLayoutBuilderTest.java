@@ -729,8 +729,10 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
-        var extents = new ElementColumn.Extents(0.0, COLUMN_WIDTH_SS, COLUMN_WIDTH_SS, 0.0, 0.0);
-        var column = new ElementColumn(element, extents, lyricSlot, null, 0);
+        var extents = new ElementColumn.Extents(
+            0.0, new ElementColumn.RightExtents(COLUMN_WIDTH_SS, COLUMN_WIDTH_SS), new VerticalBand(0.0, 0.0));
+        var column = new ElementColumn(
+            element, extents, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
 
         column.setXSs(index * COLUMN_PITCH_SS);
 

@@ -50,17 +50,14 @@ public class ElementColumnBuilder {
     }
 
     public LineColumns buildColumns(Line line) {
-        var elementCount = line.elementCount();
-        var columns = new ArrayList<ElementColumn>(elementCount);
+        return LineColumns.of(line, this);
+    }
 
-        for (var i = 0; i < elementCount; i++) {
-            // The beam is needed to calculate the right extent. A grace note sitting inside a beam
-            // span is not a member: the beam passes over it and it keeps its own short stem and flag.
-            columns.add(buildColumn(
-                line.getElement(i), lyricSlotAt(line, i), line.spanRegistry().findBeamJoining(i)));
-        }
-
-        return LineColumns.from(columns);
+    ElementColumn columnAt(Line line, int index) {
+        // The beam is needed to calculate the right extent. A grace note sitting inside a beam
+        // span is not a member: the beam passes over it and it keeps its own short stem and flag.
+        return buildColumn(
+            line.getElement(index), lyricSlotAt(line, index), line.spanRegistry().findBeamJoining(index));
     }
 
     /**
@@ -98,22 +95,15 @@ public class ElementColumnBuilder {
     private ElementColumn buildColumn(
         StaffElement element, ElementColumn.LyricSlot lyricSlot, @Nullable Beam beam) {
 
-        var widths = lyricFontMetrics.widths();
-
-        // A column with no syllable also keeps a gap, so a syllable after it stays clear.
-        var gapToNextSyllableSs = lyricSlot instanceof ElementColumn.MeasuredSyllable measured
-            ? widths.gapAfterSyllableSs(measured.syllable().end())
-            : widths.wordGapSs();
-
         var beaming = Beaming.of(beam);
         var extents = new ElementColumn.Extents(
             calculateLeftExtentSs(element),
-            calculateRightExtentSs(element, beaming),
-            calculateRightExtentExcludingAugmentationSs(element, beaming),
-            calculateStemTopSs(element, beaming),
-            calculateStemBottomSs(element, beaming));
+            new ElementColumn.RightExtents(
+                calculateRightExtentSs(element, beaming),
+                calculateRightExtentExcludingAugmentationSs(element, beaming)),
+            new VerticalBand(calculateStemTopSs(element, beaming), calculateStemBottomSs(element, beaming)));
 
-        return new ElementColumn(element, extents, lyricSlot, beam, gapToNextSyllableSs);
+        return new ElementColumn(element, extents, lyricSlot, beam, lyricFontMetrics.widths());
     }
 
     /**
@@ -131,12 +121,12 @@ public class ElementColumnBuilder {
     }
 
     /** Includes dots and fall, for minimum spacing. */
-    public static double calculateRightExtentSs(StaffElement element, Beaming beaming) {
+    private static double calculateRightExtentSs(StaffElement element, Beaming beaming) {
         return calculateRightExtentInternal(element, beaming, Augmentation.INCLUDED);
     }
 
     /** Excludes dots and fall, for comfortable (default) spacing. */
-    public static double calculateRightExtentExcludingAugmentationSs(
+    private static double calculateRightExtentExcludingAugmentationSs(
         StaffElement element, Beaming beaming) {
 
         return calculateRightExtentInternal(element, beaming, Augmentation.EXCLUDED);
@@ -197,7 +187,7 @@ public class ElementColumnBuilder {
      * {@linkplain StemGeometry#standardStemTipYSs standard-length stem} and not where the stem is
      * drawn to. For any other element, the top of its head.
      */
-    static double calculateStemTopSs(StaffElement element, Beaming beaming) {
+    private static double calculateStemTopSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isUp()) {
@@ -211,7 +201,7 @@ public class ElementColumnBuilder {
      * The mirror of {@link #calculateStemTopSs} for a stem that points down: its tip by the same
      * rule per {@code beaming}, or else the bottom of the element's head.
      */
-    static double calculateStemBottomSs(StaffElement element, Beaming beaming) {
+    private static double calculateStemBottomSs(StaffElement element, Beaming beaming) {
         var elementType = element.getType();
 
         if (element instanceof NoteElement note && elementType.isNoteWithStem() && note.direction().isDown()) {
