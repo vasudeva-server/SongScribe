@@ -22,13 +22,11 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.DoubleStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
@@ -585,82 +583,6 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * Negative when the syllable starts left of the notehead.
-     * <p>
-     * The grace and its host are one unioned column for lyric layout, the union width wide. A pair
-     * that carries its own melisma ({@link PairMelisma#CARRIED}) draws an extender at least
-     * {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long past the syllable.
-     * <ul>
-     *   <li>syllable narrower than the grace notehead → center the whole syllable on the notehead;
-     *   <li>syllable alone spanning the union → the melisma is not drawn at all
-     *       ({@link #graceSyllableSpansUnion}), so center the syllable on the union;
-     *   <li>syllable plus melisma within the union → center the syllable's <em>first grapheme</em> on
-     *       the notehead;
-     *   <li>syllable plus melisma wider than the union → center the two together on the union.
-     * </ul>
-     */
-    static double graceLyricLeftOffsetSs(GraceSyllable syllable, ElementColumn grace) {
-        var syllableWidthSs = syllable.syllableWidthSs();
-        var unionWidthSs = syllable.unionWidthSs();
-        var noteheadWidthSs = grace.getNoteheadWidthSs();
-
-        if (syllableWidthSs < noteheadWidthSs) {
-            return (noteheadWidthSs - syllableWidthSs) / 2;
-        }
-
-        if (graceSyllableSpansUnion(syllableWidthSs, unionWidthSs)) {
-            return -(syllableWidthSs - unionWidthSs) / 2;
-        }
-
-        var contentWidthSs = graceContentWidthSs(syllableWidthSs, syllable.pairMelisma());
-
-        if (contentWidthSs <= unionWidthSs) {
-            return (noteheadWidthSs - syllable.firstGraphemeWidthSs()) / 2;
-        }
-
-        return -(contentWidthSs - unionWidthSs) / 2;
-    }
-
-    /** The syllable, with the least length of the melisma that the pair carries. */
-    private static double graceContentWidthSs(double syllableWidthSs, PairMelisma pairMelisma) {
-        return pairMelisma == PairMelisma.CARRIED
-            ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
-            : syllableWidthSs;
-    }
-
-    /**
-     * The union widths past which {@link #graceLyricLeftOffsetSs} places the lyric by another rule.
-     * Between two of them the lyric never reaches farther past either end of the pair as the union
-     * widens. Just past one of them it can.
-     */
-    static DoubleStream graceLyricRuleLimitsSs(double syllableWidthSs, PairMelisma pairMelisma) {
-        return DoubleStream.of(syllableWidthSs, graceContentWidthSs(syllableWidthSs, pairMelisma));
-    }
-
-    /**
-     * A syllable at least as wide as the whole grace–host union already ends at or past the host's
-     * notehead right edge, so the pair's melisma is not drawn. The melisma stays in the model.
-     *
-     * <p>{@code unionWidthSs} is the caller's, judged against the union that gets drawn, not the
-     * ideal one (see {@link #graceLyricLeftOffsetSs}).
-     */
-    public static boolean graceSyllableSpansUnion(double syllableWidthSs, double unionWidthSs) {
-        return syllableWidthSs >= unionWidthSs;
-    }
-
-    /**
-     * @param firstGraphemeWidthSs measured in the font the syllable is drawn in
-     * @param unionWidthSs         from the grace note's origin to the right edge of the host's notehead;
-     *                             neither the host's flag nor its dots widen it
-     */
-    record GraceSyllable(
-        double syllableWidthSs,
-        double firstGraphemeWidthSs,
-        double unionWidthSs,
-        PairMelisma pairMelisma
-    ) {}
-
-    /**
      * The non-whitespace part of the gap's base rest, which {@link SpringSpacer} excludes from
      * whitespace levelling. Augmentation is excluded so dots and falls never push the next column
      * beyond the comfortable gap; the collision strut, which uses the full extents, keeps the
@@ -720,23 +642,6 @@ public final class HorizontalSpacingCalculator {
         }
 
         return rightReachSs + before.gapAfterSs() + leftReachSs;
-    }
-
-    /**
-     * From the grace note's origin. It counts the melisma's <em>minimum</em> length, not the host
-     * notehead it prefers to end at, since {@link LyricLayoutBuilder} clamps an extender back off a
-     * following syllable.
-     */
-    static double graceLyricRightInkSs(GraceSyllable syllable, ElementColumn grace) {
-        var syllableWidthSs = syllable.syllableWidthSs();
-        var syllableEndSs = graceLyricLeftOffsetSs(syllable, grace) + syllableWidthSs;
-
-        if (syllable.pairMelisma() == PairMelisma.NONE
-            || graceSyllableSpansUnion(syllableWidthSs, syllable.unionWidthSs())) {
-            return syllableEndSs;
-        }
-
-        return syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
     }
 
     private static double glissandoReservationFloorSs(ElementColumn prev, ElementColumn curr) {

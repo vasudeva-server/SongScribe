@@ -82,8 +82,7 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
      */
     double leftReachSs() {
         if (host != null) {
-            return widestPairReachSs(host, syllable ->
-                -HorizontalSpacingCalculator.graceLyricLeftOffsetSs(syllable, textColumn));
+            return widestPairReachSs(host, syllable -> -syllable.leftOffsetSs());
         }
 
         if (!hasLyricText()) {
@@ -106,7 +105,7 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
             return widestPairReachSs(host, syllable -> {
                 var hostOriginSs = syllable.unionWidthSs() - hostNoteheadWidthSs;
 
-                return HorizontalSpacingCalculator.graceLyricRightInkSs(syllable, textColumn) - hostOriginSs;
+                return syllable.rightInkSs() - hostOriginSs;
             });
         }
 
@@ -130,10 +129,11 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
     /**
      * @param unionWidthSs from the origin of the grace note to the right edge of the host's notehead
      */
-    HorizontalSpacingCalculator.GraceSyllable graceSyllable(double unionWidthSs) {
-        return new HorizontalSpacingCalculator.GraceSyllable(
+    GraceSyllable graceSyllable(double unionWidthSs) {
+        return new GraceSyllable(
             textColumn.getLyricTextWidthSs(),
             textColumn.getLyricTextFirstGraphemeWidthSs(),
+            textColumn.getNoteheadWidthSs(),
             unionWidthSs,
             pairMelisma());
     }
@@ -154,15 +154,15 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
      */
     private double widestPairReachSs(
         ElementColumn hostColumn,
-        ToDoubleFunction<? super HorizontalSpacingCalculator.GraceSyllable> reachSs) {
+        ToDoubleFunction<? super GraceSyllable> reachSs) {
 
         var hostNoteheadWidthSs = hostColumn.getNoteheadWidthSs();
         var narrowestUnionSs = hostNoteheadWidthSs
             + HorizontalSpacingCalculator.calculateMinimumPairDistanceSs(textColumn, hostColumn);
         var widestUnionSs = hostNoteheadWidthSs
             + HorizontalSpacingCalculator.naturalGraceHostDistanceSs(textColumn, hostColumn);
-        var unionsPastRuleLimitsSs = HorizontalSpacingCalculator
-            .graceLyricRuleLimitsSs(textColumn.getLyricTextWidthSs(), pairMelisma())
+        var unionsPastRuleLimitsSs = graceSyllable(widestUnionSs)
+            .ruleLimitsSs()
             .map(Math::nextUp)
             .filter(unionSs -> unionSs >= narrowestUnionSs && unionSs <= widestUnionSs);
         var widestReachSs = DoubleStream
@@ -172,5 +172,93 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
             .orElseThrow();
 
         return Math.max(0, widestReachSs);
+    }
+
+    /**
+     * The syllable of a paired grace note and its host, which are one unioned column for lyric
+     * layout. A pair that carries its own melisma ({@link PairMelisma#CARRIED}) draws an extender
+     * at least {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long past the syllable.
+     *
+     * @param firstGraphemeWidthSs measured in the font the syllable is drawn in
+     * @param noteheadWidthSs      of the grace note
+     * @param unionWidthSs         from the grace note's origin to the right edge of the host's
+     *                             notehead; neither the host's flag nor its dots widen it
+     */
+    record GraceSyllable(
+        double syllableWidthSs,
+        double firstGraphemeWidthSs,
+        double noteheadWidthSs,
+        double unionWidthSs,
+        PairMelisma pairMelisma
+    ) {
+
+        /**
+         * Negative when the syllable starts left of the grace notehead.
+         * <ul>
+         *   <li>syllable narrower than the grace notehead → center the whole syllable on the
+         *       notehead;
+         *   <li>syllable alone spanning the union → the melisma is not drawn at all
+         *       ({@link #spansUnion}), so center the syllable on the union;
+         *   <li>syllable plus melisma within the union → center the syllable's <em>first
+         *       grapheme</em> on the notehead;
+         *   <li>syllable plus melisma wider than the union → center the two together on the union.
+         * </ul>
+         */
+        double leftOffsetSs() {
+            if (syllableWidthSs < noteheadWidthSs) {
+                return (noteheadWidthSs - syllableWidthSs) / 2;
+            }
+
+            if (spansUnion()) {
+                return -(syllableWidthSs - unionWidthSs) / 2;
+            }
+
+            var contentWidthSs = contentWidthSs();
+
+            if (contentWidthSs <= unionWidthSs) {
+                return (noteheadWidthSs - firstGraphemeWidthSs) / 2;
+            }
+
+            return -(contentWidthSs - unionWidthSs) / 2;
+        }
+
+        /**
+         * From the grace note's origin. It counts the melisma's <em>minimum</em> length, not the
+         * host notehead it prefers to end at, since {@link LyricLayoutBuilder} clamps an extender
+         * back off a following syllable.
+         */
+        double rightInkSs() {
+            var syllableEndSs = leftOffsetSs() + syllableWidthSs;
+
+            if (pairMelisma == PairMelisma.NONE || spansUnion()) {
+                return syllableEndSs;
+            }
+
+            return syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        }
+
+        /**
+         * A syllable at least as wide as the whole union already ends at or past the host's notehead
+         * right edge, so the pair's melisma is not drawn. The melisma stays in the model.
+         */
+        boolean spansUnion() {
+            return syllableWidthSs >= unionWidthSs;
+        }
+
+        /**
+         * The union widths past which {@link #leftOffsetSs} places the lyric by another rule.
+         * Between two of them the lyric never reaches farther past either end of the pair as the
+         * union widens. Just past one of them it can.
+         */
+        DoubleStream ruleLimitsSs() {
+            return DoubleStream.of(syllableWidthSs, contentWidthSs());
+        }
+
+        /** The syllable, with the least length of the melisma that the pair carries. */
+        private double contentWidthSs() {
+            return pairMelisma == PairMelisma.CARRIED
+                ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
+                : syllableWidthSs;
+        }
     }
 }

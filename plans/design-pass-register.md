@@ -133,7 +133,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18e | Line spacing and lyric measurement | `layout`: `LyricFontMetrics`, `LyricMeasurement`, `LyricRowGeometry`, `LyricWidths` | 🔄 | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
@@ -181,8 +180,9 @@ reviewed.
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `BeamScoring`, `Beaming`, `CollisionRegion`, `ColumnGap`, `DotGeometry`,
-  `DotRow`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`, `LyricPlace`, `MarkRegions`, `NoteGeometry`,
-  `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StemGeometry`
+  `DotRow`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`, `LyricFontMetrics`, `LyricMeasurement`,
+  `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `NoteGeometry`, `OpeningBeamOffsetLimits`,
+  `PageModel`, `SlideLayout`, `StemGeometry`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -352,7 +352,7 @@ the reason for it is still in hand.
     `SongSettingsController.java:101`, `KeyChangeDialogController.java:140-152`, the abstract
     `AttachmentDialogController.opName(AttachmentOp)` (`:74`), and
     `DocumentDialogController.edit(OpName, …)` (`:69`).
-  - row 25: `ScoreViewController.java:556`, `:589`, `:628`; `LyricEditor.java:804`;
+  - row 25: `ScoreViewController.java:556`, `:589`, `:628`; `LyricEditor.java:805`;
     `PreviewElementInserter.java:191`.
   - rows 22 and 26: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then), `ui/SlideOperations.java:115`, `ui/edit/PasteModeManager.java:92`.
@@ -632,19 +632,19 @@ the reason for it is still in hand.
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
-  constants (for example `NoteAttachedStacker.java:232,303`, `SystemStacker.java:175`,
-  `VerticalStackingCalculator.java:101,151`, `DynamicGeometry.java:54`). A role type for each component
+  constants (for example `NoteAttachedStacker.java:230,301`, `SystemStacker.java:180`,
+  `VerticalStackingCalculator.java:105,154`, `DynamicGeometry.java:54`). A role type for each component
   was refused because each construction site would wrap a bare `double` in place (for example
-  `SystemStacker.java:175`), so a transposed argument still compiles: the role types prevent nothing.
+  `SystemStacker.java:180`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
-  (`ElementColumnBuilder.java:177-241`) read the note-local extent that the `layout` note geometry owns: the
+  (`ElementColumnBuilder.java:153-217`) read the note-local extent that the `layout` note geometry owns: the
   left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
   `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
   room for a fall (`SlideLayout.Fall.reservedWidthSs`). Settled at the map of pass 18c.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:441`, `:473`,
-  `:523`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:438`, `:470`,
+  `:520`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
   `TrillGeometry.java:40` call `centeredOffsetSs`. Settled at the map of pass 18c.
   `guides/subsystems/line-layout.md:26` lists `ElementAtColumn` under its membership; delete that line
@@ -657,19 +657,19 @@ the reason for it is still in hand.
   `ElementColumnBuilder.calculateStemTopSs` and `calculateStemBottomSs` choose by the column's
   `Beaming` between `StemGeometry.unbeamedStemTipYSs`, the drawn tip of an unbeamed note, and, for a
   beamed member, `StemGeometry.standardStemTipYSs`, because three readers of the column's stem extent
-  run before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:98-99`),
-  `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:170`) and `StructuralStacker.rawObstacleTopSs`
+  run before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:101-102`),
+  `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:173`) and `StructuralStacker.rawObstacleTopSs`
   (`layout/stacking/StructuralStacker.java:243`). The drawn ends of a beamed stem are its
   `LayoutResult.StemLayout`, not the column. Do not replace that edge with the notehead edge while
   those readers read it.
-- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:181`) is `@Nullable`, and its
+- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:187`) is `@Nullable`, and its
   readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:76-86,143-149,181-185`,
   `StaffElementRenderer.java:199-204`, `HitRegionBuilder.java:226-230`. No production path reaches the
   null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:199`), `calculateBeams`
   puts a layout for every beam in the line's registry (`:443`), and `LineComponent` lays the line out
   before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
-  `getStemLayout` (`:189`), which has the same form, at step 3.
+  `getStemLayout` (`:195`), which has the same form, at step 3.
 - **→ Pass 18g.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
 - **→ Pass 18g.** `layout/TextBlockAnnotationTest` belongs to Typeset content: its subject is
@@ -687,14 +687,14 @@ the reason for it is still in hand.
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
   (`LayoutEngine.java:59`), `LayoutEngine.createStaffHeader` (`:856`),
   `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
-  `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:82-126`). This
-  ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:93,103,116`), and the readers of
-  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:101`,
-  `LayoutHitTester.java:52`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
+  `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:77-121`). This
+  ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:88,98,111`), and the readers of
+  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:106`,
+  `LayoutHitTester.java:53`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
   right-end counterpart, has no owner either; step 2 places it.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
   computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:480`, `tieLayout` `:549`,
-  constants from `:77`) and the Bezier evaluation (`NoteAttachedStacker.java:339-371`) move into it.
+  constants from `:77`) and the Bezier evaluation (`NoteAttachedStacker.java:336-368`) move into it.
   `ui/renderer/TieRenderer.java:51` reads `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the
   new type. `shape/BezierBow.java` exists; step 2 decides whether the evaluation lands on it. Step 2
   also decides whether `LayoutResult.TieLayout` stays a stored result apart from that type, or whether
@@ -714,39 +714,55 @@ the reason for it is still in hand.
   the flush-right snap of the terminal on the last line and the notator's nudges, which
   `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:254`), `positionTerminalFlushRight`
   (`:308`) and `HorizontalNudges.apply` (`HorizontalNudges.java:102`, called at `LayoutEngine.java:195`)
-  do today through the package-private `ElementColumn.setXSs` (`ElementColumn.java:391`). The nudges
+  do today through the package-private `ElementColumn.setXSs` (`ElementColumn.java:368`). The nudges
   limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
-  (`HorizontalSpacingCalculator.java:140`) right of the member before it
+  (`HorizontalSpacingCalculator.java:135`) right of the member before it
   (`HorizontalNudges.keepMembersApart` `:139`, `limitFacingPair` `:172`), because `BeamScoring.solve`
   (`LayoutEngine.java:388`) requires stems strictly increasing in X and otherwise ends the app
   (`BeamScoring.java:693`). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
   through `LayoutEngine.horizontalNudges` (`:148`) and `OpeningBeamOffsetLimits`. `solveLine` stays the read-only solve for `MeasuredLine.java:62`;
-  `InsertionSpacingCalculator.java:72` and `LayoutHitTester.java:282` read the springs
+  `InsertionSpacingCalculator.java:72` and `LayoutHitTester.java:283` read the springs
   (`buildIdealSprings`) and solve nothing. Four test fixtures write
   `setXSs` too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`, `HairpinEndpointsTest`,
   `HorizontalSpacingCalculatorTest`).
-- **→ Pass 18j.** `HorizontalSpacingCalculator` (888 lines) holds the solve, the header X rules, the
-  grace-lyric rules and the hairpin and glissando floors together. The header rules leave in 18h.
+- **→ Pass 18j.** `HorizontalSpacingCalculator` holds the solve, the header X rules and the hairpin and
+  glissando floors together. The header rules leave in 18h. `LyricPlace` sizes the room for a pair's
+  syllable over every distance from `calculateMinimumPairDistanceSs` to `naturalGraceHostDistanceSs`,
+  which adds `OpticalSpacing.correctionSs` to the ideal distance and no hairpin. A change to how the solve
+  spaces that gap changes this method with it, or a compressed or justified line cuts a melisma short.
+- **→ Pass 18j, 18k.** `LyricPlace` (`layout/LyricPlace.java`) is the one answer to where a lyric stands:
+  one column, or a paired grace note and its host. Its nested `GraceSyllable` holds the placement rules of
+  a pair's syllable. Spacing asks it through `ColumnGap`, and `LyricLayoutBuilder` asks it. Never test
+  `isGraceNote()` to place a lyric. The rules about glyphs (`GapKind`, `rightExtentFacingSs`, `leftInkSs`,
+  `graceCompressionFloorSs`) keep asking `isGraceNote()`. `LyricWidths` owns the word gap, the gap after a
+  syllable, the hyphen cell and `MIN_MELISMA_LENGTH_SS`; do not move these four to the solver or to lyric
+  placement.
+- **→ Pass 18m.** `LayoutResult` (`layout/LayoutResult.java`) owns the floor that makes a line's painted
+  extents reach every staff position, as two private constants, and `paintLineHeightSs` is the one line
+  height, which `StaffLinesLayout` and `LineComponent` read. Pass 18e refused `engraving/Staff` as the home
+  of the floor, because only the painted extents apply it.
 - **→ Pass 18k.** `HorizontalSpacingCalculatorTest` and `LayoutEngineTest` were added by pass 9 and are
   untriaged. Both test lyric placement: the first reads `LyricLayoutBuilder` for a syllable that opens a
   melisma, and the second tests a hyphen that enters a line. Pass 18d added the cases of the "?" of a
   missing lyric to the first; the cases from pass 9 are still untriaged. Pass 18d also changed
-  `layout/LyricLayoutBuilderTest` (the "?" is placed from the slot of its column); it is untriaged.
+  `layout/LyricLayoutBuilderTest` (the "?" is placed from the slot of its column); it is untriaged. Pass 18e
+  added cases to all three, for a paired and an unpaired grace note and for the end of a melisma; they are
+  untriaged.
 - **→ Pass 18l.** `layout/stacking/InnerEdge.java:24` imports `LayoutResult`, and nothing in the file uses it.
 - **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it
   points to `clearance` for a caller that must tell the two apart.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:114,138`, seven
-  delegates at `:323-393`). Remove the delegation, so that its callers hold a tester:
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:120,144`, seven
+  delegates at `:324-394`). Remove the delegation, so that its callers hold a tester:
   `LineComponent.java:675,682,689`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:93`,
   `PreviewElementManager.java:466,467`, `InsertionPointMode.java:339`. Hit resolution (18p) comes after
-  Layout result. `LayoutResult.elementHitRectSs` (`:174-176`)
+  Layout result. `LayoutResult.elementHitRectSs` (`:180-182`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:604-621`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:605-622`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
   statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
@@ -759,16 +775,21 @@ the reason for it is still in hand.
   `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
   stackers and before `SystemStacker`.
   The note-attached stacker owns the value, so it reports it itself and
-  `StackingContext` holds only the read-only inputs: columns, line and builder.
+  `StackingContext` holds only the read-only inputs: columns, line and builder. `NoteAttachedStacker` seeds
+  and stacks in two calls, `seedNotesAndTies` and `stackArticulations`, and
+  `VerticalStackingCalculator.calculate` copies the layer between them, so that the height of a line counts
+  an articulation only where it is drawn. Do not merge the two. The content below the staff holds an
+  articulation at its natural place.
 - **→ Pass 18n.** `AnnotationPlacementTest` (an annotation on a bar) was changed by pass 12c, and
   `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
-  by pass 12e. Both are untriaged.
+  by pass 12e. Both are untriaged. Pass 18e added rows to the second for a dynamic, a fermata, a tempo
+  change, a beat change and each articulation; they are untriaged.
 - **→ Pass 18n.** `StackingLayer.reserveAbove(MarkRegions regions, double xSs, int staffPosition,
   double marginSs)` (`StackingLayer.java:185`) is the one way a composite mark reserves space above.
   It takes the mark's regions and the X of the mark's left edge, and nothing else about its footprint:
   the returned placement's X is `xSs`, its Y is the mark's top edge, and its width and height are
   `MarkRegions.widthSs()` and `heightSs()`. Callers: `StructuralStacker.java:546`,
-  `SystemStacker.java:104,116,201`. A caller passes no separate footprint or width beside the regions,
+  `SystemStacker.java:109,121,206`. A caller passes no separate footprint or width beside the regions,
   because the two could disagree. The `int staffPosition` sits between `xSs` and `marginSs` on
   purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do not reorder.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
@@ -784,7 +805,7 @@ the reason for it is still in hand.
 - **→ Pass 18f.** `layout/ElementColumnBuilderTest` was added by pass 18c2 and is untriaged.
 - **→ Pass 18f.** `Beaming` is an enum that is passed beside its `NoteElement`. Do not add a type
   that pairs the two, and do not pass `@Nullable Beam` in its place. Callers that hold a note in no line
-  state the answer themselves (`layout/LayoutHitTester.java:232`, `GraceGlissandoPreviewOverlay`, and
+  state the answer themselves (`layout/LayoutHitTester.java:233`, `GraceGlissandoPreviewOverlay`, and
   `ElementColumnBuilder.buildOffLineColumn`, which has no beam), so a pair would have to accept any
   `Beaming` for any note, and a wrong pairing would still compile.
 - **→ Pass 18f, 18q, 19.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
@@ -797,22 +818,24 @@ the reason for it is still in hand.
   holds a case that pass 12c changed, and `layout/EditFitGateTest` (named `AccidentalFitGateTest` until
   pass 18d) and `layout/KeyEditFitCalculatorTest` (whether an edit fits on a line) were changed by pass
   12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
-  `layout/LyricEditFitCalculatorTest`. All five are untriaged.
+  `layout/LyricEditFitCalculatorTest`. All five are untriaged. Pass 18e added cases to
+  `KeyEditFitCalculatorTest`, for which refusal names a key change that overfills two lines.
 - **→ Pass 18q.** `LayoutEngine` (867 lines) holds beam, stem, tie, slide, placement and header work
   together. 18h, 18i and 18j take the header, the tie and the placing work out of it.
 - **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for nine test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `ElementColumnBuilderTest`, `EndingInkRectTest`,
   `InsertionSpacingCalculatorTest`, `LayoutEngineTest`, `LayoutHitTesterTest`, `MovedMarkHeightTest`,
   `StemGeometryTest`). Its
-  `narrowestSongToFit` and `committedLineFits` drive no engine: they serve the fit tests
-  (`EditFitGateTest`, `InsertionSpacingCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
+  `narrowestSongToFit`, `committedLineFits` and `assertAcceptedExactlyWhereTheLineLeftFits` drive no
+  engine: they serve the fit tests (`EditFitGateTest`, `InsertionSpacingCalculatorTest`,
+  `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`).
-- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:113`)
-  as a placeholder until `withHitRegistry` (`:145`) attaches the registry of the line. A built line always
+- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:119`)
+  as a placeholder until `withHitRegistry` (`:151`) attaches the registry of the line. A built line always
   has the region of its staff line, so nothing else needs an empty registry. Without the placeholder,
   `HitRegistry.EMPTY` has no reader: delete it.
 - **→ Pass 18p.** Until pass 18m removes it, the delegate `LayoutResult.elementHitRectSs`
-  (`layout/LayoutResult.java:174-176`) is the one caller of `ElementHitGeometry.elementHitRectSs`
+  (`layout/LayoutResult.java:180-182`) is the one caller of `ElementHitGeometry.elementHitRectSs`
   (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
@@ -873,6 +896,8 @@ when the user changes the decision.
 - The insertion of a line into a melisma stops the melisma on the last note before the line, and
   asks nothing.
 - A syllable stays clear of the "?" of a missing lyric: the spacing reserves room for the "?".
+- A grace note that a glissando joins to the next note shares one syllable with that note. A grace note with
+  no glissando and the note after it each center their own syllable.
 - A file is refused as damaged when the note after a paired grace note holds a syllable, and the grace
   note holds a syllable or a melisma that does not stop there. SongScribe never writes such a file.
 - A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
@@ -1015,6 +1040,7 @@ when the user changes the decision.
 
 - The user will move marks by hand again. Nothing in the app moves one today.
 - A mark that stands on a note or spans several notes moves sideways, and up or down.
+- A line is less high when the user moves its highest articulation toward the staff.
 - A note, a rest, a key change inside a line and a breath mark move sideways only.
 - The tempo at the start of the song cannot be moved.
 - A mark that an old `.mssw` file holds moved up or down appears in its normal place.

@@ -349,8 +349,8 @@ public final class LyricLayoutBuilder {
      * augmentation dots.
      * <p>
      * A paired grace note and its host are one unioned column for lyric layout; the offset comes from
-     * {@link HorizontalSpacingCalculator#graceLyricLeftOffsetSs}, which {@link LyricPlace} also reads
-     * for the room it asks for, so the box is drawn where space was reserved.
+     * {@link LyricPlace.GraceSyllable#leftOffsetSs}, which {@link LyricPlace} also reads for the room
+     * it asks for, so the box is drawn where space was reserved.
      */
     private static double computeLyricBoxLeftXSs(LyricPlace place) {
         var column = place.textColumn();
@@ -362,7 +362,7 @@ public final class LyricLayoutBuilder {
 
         var syllable = place.graceSyllable(spacedUnionWidthSs(column, host));
 
-        return column.getXSs() + HorizontalSpacingCalculator.graceLyricLeftOffsetSs(syllable, column);
+        return column.getXSs() + syllable.leftOffsetSs();
     }
 
     /** Never true for a place that is one column. */
@@ -370,9 +370,7 @@ public final class LyricLayoutBuilder {
         var grace = place.textColumn();
         var host = place.host();
 
-        return host != null
-            && HorizontalSpacingCalculator.graceSyllableSpansUnion(
-                grace.getLyricTextWidthSs(), spacedUnionWidthSs(grace, host));
+        return host != null && place.graceSyllable(spacedUnionWidthSs(grace, host)).spansUnion();
     }
 
     /**
@@ -487,7 +485,7 @@ public final class LyricLayoutBuilder {
          * Ends at {@code hostColumnIndex}'s host the melisma that reaches it. The extender is
          * dropped, not drawn (the melisma stays in the model), only when this host's <em>own</em>
          * grace started it and that grace's syllable already spans the pair
-         * ({@link HorizontalSpacingCalculator#graceSyllableSpansUnion}). A melisma started at
+         * ({@link LyricPlace.GraceSyllable#spansUnion}). A melisma started at
          * another grace and running through this host must not be dropped.
          */
         void closeGraceHostExtender(
