@@ -575,7 +575,10 @@ public class LayoutEngine {
         var notePosition = anchorNote.getStaffPosition();
         var dotRowCoincides = placement.holdsAnchor()
             && tieSeatRowHasDot(anchorNote, notePosition, arcSign);
-        var seatSs = tieSeatSs(notePosition, arcSign, dotRowCoincides);
+        var stems = anchorNote.direction() == tie.end().direction()
+            ? TieStems.SAME_DIRECTION
+            : TieStems.OPPOSED;
+        var seatSs = tieSeatSs(notePosition, arcSign, dotRowCoincides, stems);
         var endpointYSs = notePosition.toSs() + arcSign * seatSs;
 
         // Facing edge while the seat stays within the half-space-tall head box; notehead center
@@ -726,9 +729,12 @@ public class LayoutEngine {
      * reproduce it. A dotted note on a line lifts the tie clear of its dot, and the dot never
      * moves.
      *
+     * <p>A note on a ledger line seats as one on an outer staff line does, when the two stems of
+     * the tie have the same direction.
+     *
      * @param arcSign +1 when the arc bulges downward, -1 upward
      */
-    static double tieSeatSs(StaffPosition notePosition, int arcSign, boolean dotRowCoincides) {
+    static double tieSeatSs(StaffPosition notePosition, int arcSign, boolean dotRowCoincides, TieStems stems) {
         if (dotRowCoincides) {
             return Staff.HALF_SPACE_SS + TIE_DOT_ROW_NUDGE_SS;
         }
@@ -736,7 +742,10 @@ public class LayoutEngine {
         if (notePosition.isOnLine()) {
             // Outer staff lines seat outside the staff (centered outside the notehead); inner lines
             // tuck into the adjacent space.
-            return isOuterRealStaffLine(notePosition)
+            var seatsOutside = isOuterRealStaffLine(notePosition)
+                || notePosition.needsLedgerLines() && stems == TieStems.SAME_DIRECTION;
+
+            return seatsOutside
                 ? TIE_OUTER_STAFF_LINE_SEAT_SS
                 : STAFF_LINE_TIE_CLEARANCE_GAP_SS;
         }
@@ -761,6 +770,12 @@ public class LayoutEngine {
     private static boolean isOuterRealStaffLine(StaffPosition staffPosition) {
         return staffPosition.isOnLine()
             && Math.abs(staffPosition.value()) == StaffPosition.OUTERMOST_STAFF_LINE_SP;
+    }
+
+    /** How the stems of the two notes of a tie point. */
+    enum TieStems {
+        SAME_DIRECTION,
+        OPPOSED
     }
 
     /**

@@ -844,6 +844,11 @@ again, under any name.** `reference/classification.md` of the `/design-pass` ski
 that each pass makes here. A pass adds each promise that the user decides, and replaces a line only
 when the user changes the decision.
 
+**Ties**
+
+- A tie between two notes on ledger lines, above or below the staff, is drawn as a tie on the top or bottom
+  staff line is drawn, when the two stems have the same direction.
+
 **Lines and the end of a song**
 
 - A new first line takes the key of the old first line, and the old first line keeps its key.

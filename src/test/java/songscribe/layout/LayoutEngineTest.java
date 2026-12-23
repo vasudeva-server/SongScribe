@@ -26,6 +26,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
@@ -36,6 +37,7 @@ import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -188,6 +190,17 @@ class LayoutEngineTest extends UnitTest {
     }
 
     /** Lays out the first line too, because its layout gives the second line its entering mark. */
+    @ParameterizedTest
+    @ValueSource(ints = {-10, -8, -6, 6, 8, 10, 12})
+    void testATieOnALedgerLineSeatsAsOneOnAnOuterStaffLineWhenItsStemsAgree(int staffPosition) {
+        var ledger = new StaffPosition(staffPosition);
+        var outerLine = new StaffPosition(Integer.signum(staffPosition) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
+        var arcSign = Integer.signum(staffPosition);
+
+        assertThat(LayoutEngine.tieSeatSs(ledger, arcSign, false, LayoutEngine.TieStems.SAME_DIRECTION))
+            .isEqualTo(LayoutEngine.tieSeatSs(outerLine, arcSign, false, LayoutEngine.TieStems.SAME_DIRECTION));
+    }
+
     private static LayoutResult layOutSecondLine(Song song) {
         var first = LineLayouts.layOut(song.getLine(0));
 
