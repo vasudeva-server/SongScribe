@@ -195,6 +195,10 @@ public final class Song {
         return !translatedLyrics.isEmpty();
     }
 
+    public Attribution.Lines attributionLines() {
+        return metadata.attribution().lines(hasTranslation());
+    }
+
     public String getFootnotes() {
         return footnotes;
     }

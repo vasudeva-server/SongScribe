@@ -58,7 +58,7 @@ final class DecorationContentRenderer {
                         yield glyphItem.glyph().asString();
                     }
                     case TextItem textItem -> {
-                        g2.setFont(textItem.scaledFont());
+                        g2.setFont(textItem.scaledFont().awtFont());
                         yield textItem.text();
                     }
                 };

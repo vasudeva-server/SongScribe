@@ -207,7 +207,7 @@ reviewed.
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
-  `AttributionLines`, `BarAppearance`,
+  `BarAppearance`,
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
@@ -1060,6 +1060,8 @@ when the user changes the decision.
 **Attachments and playback**
 
 - An annotation above the staff keeps only the first of its lines.
+- Text of only no-break spaces or zero-width characters is no text, as text of ordinary spaces is, for an
+  annotation, a text-only tempo mark, a credited name and a place. Such characters stay inside other text.
 - A fermata plays its note for half again its written length.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.

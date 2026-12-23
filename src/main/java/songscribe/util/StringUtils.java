@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public final class StringUtils {
 
@@ -97,6 +98,13 @@ public final class StringUtils {
     private static final Pattern UNSTORABLE_CHARACTER_PATTERN = Pattern.compile(
         "[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]"
     );
+
+    private static final Pattern VISIBLE_CHARACTER_PATTERN = Pattern.compile(
+        "[^\\p{IsWhite_Space}\\p{Cc}\\p{Cf}]"
+    );
+
+    /** Every line terminator of Unicode, with a carriage return and line feed as one. */
+    public static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\R");
 
     private StringUtils() {}
 
@@ -417,6 +425,24 @@ public final class StringUtils {
      */
     public static String removeUnstorableCharacters(String text) {
         return UNSTORABLE_CHARACTER_PATTERN.matcher(text).replaceAll("");
+    }
+
+    /**
+     * Text that this refuses shows nothing on the page. White space includes the no-break spaces
+     * here, which {@link String#isBlank()} takes as text.
+     */
+    public static boolean hasVisibleText(String text) {
+        return VISIBLE_CHARACTER_PATTERN.matcher(removeUnstorableCharacters(text)).find();
+    }
+
+    /**
+     * The lines of {@code text} that {@linkplain #hasVisibleText have visible text}, with no
+     * trailing white space and no character that {@link #removeUnstorableCharacters} removes.
+     */
+    public static Stream<String> visibleLines(String text) {
+        return LINE_BREAK_PATTERN.splitAsStream(text)
+            .filter(StringUtils::hasVisibleText)
+            .map(line -> removeUnstorableCharacters(line).stripTrailing());
     }
 
     /**

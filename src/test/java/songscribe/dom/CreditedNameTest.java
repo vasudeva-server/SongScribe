@@ -54,7 +54,9 @@ class CreditedNameTest extends UnitTest {
                 "quotes, dashes and dots become typographic", "\"Name\" -- it's ...", "“Name” — it’s …"),
             new NameCase("a short A stays", "Brahmă", "Brahmă"),
             new NameCase("empty text credits Sri Chinmoy", "", sriChinmoy),
-            new NameCase("text of only whitespace credits Sri Chinmoy", " \n\t ", sriChinmoy)
+            new NameCase("text of only whitespace credits Sri Chinmoy", " \n\t ", sriChinmoy),
+            new NameCase("text of only invisible characters credits Sri Chinmoy", "\u00A0\u200B", sriChinmoy),
+            new NameCase("a line of a no-break space goes", "First\n\u00A0\nSecond", "First\nSecond")
         );
     }
 
@@ -84,6 +86,7 @@ class CreditedNameTest extends UnitTest {
         return Stream.of(
             new WordsCase("empty text is the name of the music", "", NAME_FOR_MUSIC),
             new WordsCase("text of only whitespace is the name of the music", " \n\t ", NAME_FOR_MUSIC),
+            new WordsCase("text of only a no-break space is the name of the music", "\u00A0", NAME_FOR_MUSIC),
             new WordsCase("a named lyricist is kept", "Lyricist", new CreditedName("Lyricist"))
         );
     }

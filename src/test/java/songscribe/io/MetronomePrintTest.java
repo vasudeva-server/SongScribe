@@ -80,6 +80,8 @@ class MetronomePrintTest extends UnitTest {
                 new TempoMarking.TextOnly(TEXT), false),
             new MarkingCase("hidden, no description is shown and repaired", MetronomePrint.HIDDEN, "",
                 new TempoMarking.Metronome(""), true),
+            new MarkingCase("hidden, a no-break space alone is shown and repaired", MetronomePrint.HIDDEN, "\u00A0",
+                new TempoMarking.Metronome(""), true),
             new MarkingCase("hidden, whitespace alone is shown and repaired", MetronomePrint.HIDDEN, "   ",
                 new TempoMarking.Metronome(""), true)
         );

@@ -22,6 +22,8 @@ package songscribe.dom;
 
 import java.awt.Font;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.util.GraphicUtils;
 
 /**
@@ -80,12 +82,36 @@ public final class DocumentScale {
     }
 
     /**
-     * For a renderer drawing inside the staff-space coordinate transform: text set in the
-     * returned font comes out the size {@code font} has outside that transform.
-     *
      * @param font a font whose size is expressed in document pixels
      */
-    public static Font fontSizedInSs(Font font) {
-        return font.deriveFont((float) pxToSs(font.getSize()));
+    public static SsFont fontSizedInSs(Font font) {
+        return new SsFont(font.deriveFont((float) pxToSs(font.getSize())));
+    }
+
+    /**
+     * A font for text drawn inside the staff-space coordinate transform, where it comes out the size
+     * that the font it was made from has outside that transform.
+     */
+    public static final class SsFont {
+
+        private final Font awtFont;
+
+        private SsFont(Font awtFont) {
+            this.awtFont = awtFont;
+        }
+
+        public Font awtFont() {
+            return awtFont;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof SsFont that && awtFont.equals(that.awtFont);
+        }
+
+        @Override
+        public int hashCode() {
+            return awtFont.hashCode();
+        }
     }
 }

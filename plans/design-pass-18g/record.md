@@ -27,7 +27,7 @@ Tests:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system (Typeset content; the five tests of *Target*), no boundary question. `AnnotationSquiggle` stays in it: it is drawn from the width and the last baseline of an annotation block. |
 | 2 Class design | ✅ | ✅ | — | Findings agent: `af25c26f2ef381445`. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent: `acb64dad45856162f`. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -89,26 +89,19 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** Items 7 and 8 of `findings-2.md` name an owner and leave the form to step 3: the
-  agreement of the items of a `MetronomeContent` or a `TextBlock` with its box, and the type of the font
-  that `DocumentScale.fontSizedInSs` returns. The form of the `scale` component of `GlyphItem` is step 3's too.
 - **→ Pass 18n.** The annotation reserves `content.heightSs()` and `content.widthSs()` through
   `StackingLayer.reserveAtAnchor` (`SystemStacker.java:180`), and `Typeset.of` takes its box from the content.
   Only the caller makes the reserved box and the content's box the same.
-- **→ Step 3.** `TextBlock` can be built with no lines. `forAttributionLines` relies on `orElseThrow()`
-  (`TextBlock.java:108`), and `lastBaselineOffsetSs()` on `getLast()` (`TextBlock.java:132`).
-- **→ Step 3.** The frame of the annotation squiggle is composed in `ui/renderer/AnnotationRenderer.java:74-75`,
-  and `layout/LayoutResult.java:94-95` approximates it from the bottom of the box. No operation owns it.
-  `AnnotationSquiggle.centerline` also builds a `Path2D` on each paint.
-- **→ Step 3.** `TextBlock.forAttribution(Song)` (`TextBlock.java:88-92`) is a wrapper with one caller that
-  reaches into `Song`.
-- **→ Step 3.** `metronomeGlyphFor(BeatUnit)` (`MetronomeContent.java:75-82`) is a function of `BeatUnit` alone.
-- **→ Step 3.** Two preconditions are not checked: `appendText` "must not be empty"
-  (`MetronomeContent.java:250`; whether `TextOnly` at `:121` reaches it is open) and `LineStack.addGap`
-  "not negative" (`LineStack.java:49`).
 - **→ Step 4.** Javadoc that describes the mechanism: `DecorationContent.java:24-28`,
   `MetronomeContent.java:40-42`. A broken line wrap: `AnnotationSquiggle.java:78-81`.
 - **→ Pass 18m.** `DecorationLayouts.requireTypeset` (`:132-146`) keeps a class token and an unchecked cast.
+- **→ Step 4.** The `@param` of `LineStack.addGap` and of `MetronomeContent.Builder.appendText` states a
+  precondition that every caller meets already.
+- **→ Step 5.** `AnnotationSquiggleTest` and `TextBlockAttributionTest` were rewritten in step 3 for the new
+  signatures, and are untriaged.
+- **→ Step 8.** A song title (`SongTitle`, `SongSettingsTitleTab`) and a syllable (`SyllableText`) still take
+  a text of only no-break spaces or zero-width characters as text. The user was asked about it at the
+  stop after step 3.
 
 ## Domain promises decided
 

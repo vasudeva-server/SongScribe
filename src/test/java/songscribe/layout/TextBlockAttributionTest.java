@@ -21,14 +21,13 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.AttributionLines;
+import songscribe.dom.Attribution;
 import songscribe.dom.DocumentScale;
 import songscribe.font.AttributionFonts;
 import songscribe.font.TextMeasurement;
@@ -58,9 +57,9 @@ class TextBlockAttributionTest extends UnitTest {
     private static final Font SUB_ATTRIBUTION_FONT =
         new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE_DOC_PX);
 
-    private static final List<String> CREDITS = List.of("Words: Sri Chinmoy", "Music: Sri Chinmoy");
-
-    private static final List<String> DETAILS = List.of("New York, 5 May 1974");
+    /** Credits on two lines, and a place below them. */
+    private static final Attribution.Lines LINES = new Attribution(
+        "New York", Attribution.DEFAULT.music(), Attribution.DEFAULT.words(), false).lines(false);
 
     private static final double TOLERANCE_SS = 1.0e-9;
 
@@ -71,11 +70,11 @@ class TextBlockAttributionTest extends UnitTest {
     @Test
     void testEachLineCentersItsInkWithinTheBlockWidth() {
         var sourceLines = Stream.concat(
-            CREDITS.stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
-            DETAILS.stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
+            LINES.credits().stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
+            LINES.details().stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
         ).toList();
         var fonts = new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
-        var block = TextBlock.forAttributionLines(new AttributionLines(CREDITS, DETAILS), fonts);
+        var block = TextBlock.forAttributionLines(LINES, fonts);
         var typesetLines = block.items();
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);

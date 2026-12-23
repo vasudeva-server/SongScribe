@@ -20,15 +20,12 @@
 
 package songscribe.layout;
 
-import java.awt.Font;
+import songscribe.dom.DocumentScale.SsFont;
 
 /**
  * A run of text in a decoration's typeset content, drawn as one string at one position.
- *
- * @param scaledFont the font already sized in staff spaces, so a renderer drawing inside the
- *                   staff-space transform sets it verbatim rather than deriving it on every paint
  */
-public record TextItem(String text, Font scaledFont, double xSs, double baselineOffsetSs)
+public record TextItem(String text, SsFont scaledFont, double xSs, double baselineOffsetSs)
     implements TypesetItem {
 
     @Override

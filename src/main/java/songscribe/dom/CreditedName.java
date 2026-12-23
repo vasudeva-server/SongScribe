@@ -19,7 +19,7 @@
  */
 package songscribe.dom;
 
-import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
@@ -34,8 +34,6 @@ public record CreditedName(String text) {
 
     private static final String SRI_CHINMOY_NAME = "Sri Chinmoy";
 
-    private static final Pattern BLANK_LINE_RUN = Pattern.compile("(\\s*\\n){2,}");
-
     /** Sri Chinmoy alone, whom a blank name credits. */
     public static final CreditedName SRI_CHINMOY = new CreditedName(SRI_CHINMOY_NAME);
 
@@ -43,14 +41,13 @@ public record CreditedName(String text) {
      * @param text raw text
      * @invariant {@link #text} has no whitespace around it, no blank line, each run of spaces after
      *     other text as one space, and its quotes, dashes and dots typographic; a short A stays
-     * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text carries no other
-     *     content
+     * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}
      */
     public CreditedName {
-        var cleaned = StringUtils.processText(text, ShortA.KEEP);
-        var collapsed = BLANK_LINE_RUN.matcher(cleaned).replaceAll("\n");
-        text = collapsed.isEmpty() ? SRI_CHINMOY_NAME : collapsed;
+        var lines = StringUtils.visibleLines(text).collect(Collectors.joining("\n"));
+        text = lines.isEmpty() ? SRI_CHINMOY_NAME : StringUtils.processText(lines, ShortA.KEEP);
     }
 
     /**
@@ -58,10 +55,11 @@ public record CreditedName(String text) {
      * another.
      *
      * @param text raw text
-     * @return {@code nameForMusic} when {@code text} is empty or only whitespace
+     * @return {@code nameForMusic} when {@code text} has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      */
     public static CreditedName forWords(String text, CreditedName nameForMusic) {
-        return text.isBlank() ? nameForMusic : new CreditedName(text);
+        return StringUtils.hasVisibleText(text) ? new CreditedName(text) : nameForMusic;
     }
 
     /**

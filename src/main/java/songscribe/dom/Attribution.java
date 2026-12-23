@@ -66,6 +66,29 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         new Credit<>(CreditedName.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
         false);
 
+    /**
+     * The text of an attribution block, top to bottom. {@link #credits()} is never empty, and no line
+     * of either list is blank or holds a line break. Two values with the same lines are equal.
+     */
+    public sealed interface Lines {
+
+        List<String> credits();
+
+        /**
+         * @return empty when the song states neither a date nor a place
+         */
+        List<String> details();
+    }
+
+    /** Private, so that only {@link #lines} makes a {@link Lines} and nobody can break what it promises. */
+    private record WordedLines(List<String> credits, List<String> details) implements Lines {
+
+        private WordedLines {
+            credits = List.copyOf(credits);
+            details = List.copyOf(details);
+        }
+    }
+
     private record CreditKey(CreditedName name, CreditForm form) {
 
         private static final CreditKey BY_SRI_CHINMOY = new CreditKey(CreditedName.SRI_CHINMOY, CreditForm.BY);
@@ -93,12 +116,13 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      *
      * @param text the raw place, as typed or read from storage
      * @return {@code text} with no whitespace around it, each run of spaces after other text as one
-     *     space, and its quotes, dashes and dots typographic; a short A stays
+     *     space, and its quotes, dashes and dots typographic; a short A stays. {@code ""} when
+     *     {@code text} has no {@linkplain StringUtils#hasVisibleText visible text}.
      * @invariant idempotent: {@code normalizePlace(normalizePlace(text))} equals
      *     {@code normalizePlace(text)}, so the dialog shows what the record stores
      */
     public static String normalizePlace(String text) {
-        return StringUtils.processText(text, ShortA.KEEP);
+        return StringUtils.hasVisibleText(text) ? StringUtils.processText(text, ShortA.KEEP) : "";
     }
 
     /**
@@ -120,8 +144,8 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      * @invariant {@code credits} is never empty, because the words are always credited
      * @invariant no line of either list is blank or holds a line break
      */
-    public AttributionLines lines(boolean hasTranslation) {
-        return new AttributionLines(creditLines(hasTranslation), detailLines());
+    public Lines lines(boolean hasTranslation) {
+        return new WordedLines(creditLines(hasTranslation), detailLines());
     }
 
     private List<String> creditLines(boolean hasTranslation) {
@@ -192,6 +216,6 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
     }
 
     private static void addLinesOf(String text, List<String> lines) {
-        text.lines().filter(line -> !line.isBlank()).forEach(lines::add);
+        StringUtils.visibleLines(text).forEach(lines::add);
     }
 }

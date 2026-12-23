@@ -24,9 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.dom.Annotation;
-import songscribe.dom.AttributionLines;
+import songscribe.dom.Attribution;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.Song;
+import songscribe.dom.DocumentScale.SsFont;
 import songscribe.font.AttributionFonts;
 import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
@@ -34,14 +34,8 @@ import songscribe.font.TextMeasurement;
 /**
  * The measured lines of a block of text, typeset top to bottom: an annotation, or the song's
  * attribution block.
- *
- * @param items    one item for each line, top to bottom, positioned relative to the block's
- *                 top-left corner
- * @param widthSs  the block's width, in staff spaces
- * @param heightSs the block's height, in staff spaces
  */
-public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
-    implements DecorationContent {
+public final class TextBlock implements DecorationContent {
 
     private static final String ANNOTATION_BOX_REFERENCE = "ABCDEFGHIJKLMNOPQRSTUVWXYZgjpqy()";
 
@@ -53,8 +47,15 @@ public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
 
     private static final String ATTRIBUTION_BOX_REFERENCE = "Ty";
 
-    public TextBlock {
-        items = List.copyOf(items);
+    private final List<TextItem> items;
+    private final double widthSs;
+    private final double heightSs;
+
+    /** Private, because nothing here can check that the box holds the lines. */
+    private TextBlock(List<TextItem> items, double widthSs, double heightSs) {
+        this.items = List.copyOf(items);
+        this.widthSs = widthSs;
+        this.heightSs = heightSs;
     }
 
     /**
@@ -85,17 +86,11 @@ public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
-    public static TextBlock forAttribution(Song song) {
-        return forAttributionLines(
-            song.getMetadata().attribution().lines(song.hasTranslation()),
-            song.getFonts().attributionFonts());
-    }
-
     /**
      * Each line's ink is centered in the block, and the width is the widest line's ink width,
      * never zero.
      */
-    public static TextBlock forAttributionLines(AttributionLines lines, AttributionFonts fonts) {
+    public static TextBlock forAttributionLines(Attribution.Lines lines, AttributionFonts fonts) {
         var stack = new LineStack();
         var measured = new ArrayList<>(stackLines(lines.credits(), fonts.credits(), stack));
         var details = lines.details();
@@ -121,6 +116,22 @@ public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
+    /**
+     * @return one item for each line, top to bottom
+     */
+    @Override
+    public List<TextItem> items() {
+        return items;
+    }
+
+    public double widthSs() {
+        return widthSs;
+    }
+
+    public double heightSs() {
+        return heightSs;
+    }
+
     @Override
     public MarkRegions regions() {
         return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
@@ -135,7 +146,7 @@ public record TextBlock(List<TextItem> items, double widthSs, double heightSs)
 
     private record StackedLine(
         String text,
-        Font scaledFont,
+        SsFont scaledFont,
         double inkWidthSs,
         double inkXSs,
         double baselineOffsetSs) {}

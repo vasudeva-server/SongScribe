@@ -44,7 +44,6 @@ import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
 import songscribe.dom.Attribution;
-import songscribe.dom.AttributionLines;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
 import songscribe.dom.DocumentScale;
@@ -581,7 +580,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
          * effect fires only on a change to what is drawn.
          */
-        record PreviewState(AttributionFonts fonts,AttributionLines lines) {}
+        record PreviewState(AttributionFonts fonts, Attribution.Lines lines) {}
 
         AttributionPreviewWidget(PreviewState initialState) {
             content = contentOf(initialState);

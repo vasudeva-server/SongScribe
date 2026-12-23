@@ -20,15 +20,17 @@
 
 package songscribe.layout;
 
+import java.awt.Font;
 import java.awt.geom.Rectangle2D;
-import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Annotation;
+import songscribe.dom.Direction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -45,42 +47,47 @@ class AnnotationSquiggleTest extends UnitTest {
 
     private static final double STROKE_WIDTH_SS = AnnotationSquiggle.STROKE.getLineWidth();
 
-    private static final double NARROW_WIDTH_SS = STROKE_WIDTH_SS / 2;
+    private static final int FONT_SIZE_DOC_PX = 14;
 
-    private static final double SHORT_WORD_WIDTH_SS = 1.0;
+    private static final int TINY_FONT_SIZE_DOC_PX = 1;
 
-    private static final double MID_PERIOD_WIDTH_SS = 2.7;
-
-    private static final double LONG_PHRASE_WIDTH_SS = 10.0;
-
-    private static Stream<Double> widthsHoldingATroughSs() {
-        return Stream.of(SHORT_WORD_WIDTH_SS, MID_PERIOD_WIDTH_SS, LONG_PHRASE_WIDTH_SS);
+    private static TextBlock block(String text, int fontSizeDocPx) {
+        return TextBlock.forAnnotation(
+            Annotation.of(text, Annotation.DEFAULT_ALIGNMENT, Direction.DOWN),
+            new Font(Font.SERIF, Font.PLAIN, fontSizeDocPx));
     }
 
-    private static Rectangle2D inkOf(double widthSs) {
+    private static Rectangle2D inkOf(TextBlock block) {
         return AnnotationSquiggle.STROKE
-            .createStrokedShape(AnnotationSquiggle.centerline(widthSs))
+            .createStrokedShape(AnnotationSquiggle.centerline(block))
             .getBounds2D();
     }
 
-    @ParameterizedTest(name = "{0} ss")
-    @MethodSource("widthsHoldingATroughSs")
-    void testTheInkSpansTheTextWidthBelowTheBaselineToTheFullDepth(double widthSs) {
-        var ink = inkOf(widthSs);
+    @ParameterizedTest
+    @ValueSource(strings = {"Fine", "poco a poco crescendo", "Chorus\nmuch slower"})
+    void testTheInkSpansTheBlockBelowItsLastBaselineToTheFullDepth(String text) {
+        var block = block(text, FONT_SIZE_DOC_PX);
+        var ink = inkOf(block);
+        var baselineYSs = block.lastBaselineOffsetSs();
 
         assertThat(ink.getMinX()).isCloseTo(0.0, TOLERANCE);
-        assertThat(ink.getMaxX()).isCloseTo(widthSs, TOLERANCE);
-        assertThat(ink.getMinY()).isPositive();
-        assertThat(ink.getMaxY()).isCloseTo(AnnotationSquiggle.depthBelowBaselineSs(), TOLERANCE);
+        assertThat(ink.getMaxX()).isCloseTo(block.widthSs(), TOLERANCE);
+        assertThat(ink.getMinY()).isGreaterThan(baselineYSs);
+        assertThat(ink.getMaxY())
+            .isCloseTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs(), TOLERANCE);
     }
 
     @Test
-    void testTextNarrowerThanTheStrokeGetsInkOneStrokeWide() {
-        var ink = inkOf(NARROW_WIDTH_SS);
+    void testABlockNarrowerThanTheStrokeGetsInkOneStrokeWide() {
+        var block = block("i", TINY_FONT_SIZE_DOC_PX);
+        var ink = inkOf(block);
+        var baselineYSs = block.lastBaselineOffsetSs();
 
+        assertThat(block.widthSs()).isLessThan(STROKE_WIDTH_SS);
         assertThat(ink.getMinX()).isCloseTo(0.0, TOLERANCE);
         assertThat(ink.getMaxX()).isCloseTo(STROKE_WIDTH_SS, TOLERANCE);
-        assertThat(ink.getMinY()).isPositive();
-        assertThat(ink.getMaxY()).isLessThanOrEqualTo(AnnotationSquiggle.depthBelowBaselineSs());
+        assertThat(ink.getMinY()).isGreaterThan(baselineYSs);
+        assertThat(ink.getMaxY())
+            .isLessThanOrEqualTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs());
     }
 }

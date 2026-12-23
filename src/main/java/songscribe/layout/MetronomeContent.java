@@ -27,6 +27,7 @@ import java.util.List;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.DocumentScale.SsFont;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
@@ -40,21 +41,8 @@ import songscribe.smufl.SMuFLMetadata;
  * The positioned, measured content of a metronome marking, the single source of truth for every
  * depiction of one. Renderers draw its items without recomputing an advance or position, so the
  * measured box and the drawn ink cannot diverge. The width of its {@link #regions} is never 0.
- *
- * @param items   the drawable items, left to right, positioned relative to the content's
- *                top-left corner
- * @param regions one collision region for each note and each piece of text, for vertical
- *                stacking. The regions run left to right and do not overlap. Every item starts
- *                inside a region. A note and its dot share one region, which is exactly as tall
- *                as the note's ink. A text region is the
- *                font's line box on the baseline of the mark's number and description, even when
- *                the equals sign stands elsewhere, so that the position of the sign does not
- *                change how closely the mark stacks. In a beat change, which has neither, the
- *                equals sign itself stands on that baseline.
  */
-public record MetronomeContent(
-    List<TypesetItem> items, MarkRegions regions)
-    implements DecorationContent {
+public final class MetronomeContent implements DecorationContent {
 
     private static final String EQUALS_STR = " = ";
 
@@ -68,17 +56,34 @@ public record MetronomeContent(
      */
     private static final double NOTE_SCALE = 0.8;
 
-    public MetronomeContent {
-        items = List.copyOf(items);
+    private final List<TypesetItem> items;
+    private final MarkRegions regions;
+
+    /** Private, because nothing here can check that the items stand in the regions. */
+    private MetronomeContent(List<TypesetItem> items, MarkRegions regions) {
+        this.items = List.copyOf(items);
+        this.regions = regions;
     }
 
-    private static SMuFLGlyph metronomeGlyphFor(BeatUnit unit) {
-        return switch (unit) {
-            case SEMI_BREVE -> SMuFLGlyph.MET_NOTE_WHOLE;
-            case MINIM, MINIM_DOTTED -> SMuFLGlyph.MET_NOTE_HALF_UP;
-            case CROTCHET, CROTCHET_DOTTED -> SMuFLGlyph.MET_NOTE_QUARTER_UP;
-            case QUAVER, QUAVER_DOTTED -> SMuFLGlyph.MET_NOTE_8TH_UP;
-        };
+    /**
+     * @return the items, left to right
+     */
+    @Override
+    public List<TypesetItem> items() {
+        return items;
+    }
+
+    /**
+     * @return one region for each note and each piece of text. The regions run left to right and do
+     *     not overlap. Every item starts inside a region. A note and its dot share one region, which
+     *     is exactly as tall as the note's ink. A text region is the font's line box on the baseline
+     *     of the mark's number and description, even when the equals sign stands elsewhere, so that
+     *     the position of the sign does not change how closely the mark stacks. In a beat change,
+     *     which has neither, the equals sign itself stands on that baseline.
+     */
+    @Override
+    public MarkRegions regions() {
+        return regions;
     }
 
     private static double dotAdvanceWidthSs() {
@@ -176,7 +181,7 @@ public record MetronomeContent(
     private static final class Builder {
 
         private final Font font;
-        private final Font scaledFont;
+        private final SsFont scaledFont;
         private final double textAscentSs;
         private final double textDescentSs;
         private final List<TypesetItem> items = new ArrayList<>();
@@ -200,8 +205,8 @@ public record MetronomeContent(
         private void appendNote(BeatUnit unit, EqualsSign equalsSign) {
             payPendingGap();
 
-            var glyph = metronomeGlyphFor(unit);
-            var bbox = SMuFLMetadata.bboxSs(glyph);
+            var glyph = unit.metronomeGlyph();
+            var bbox = SMuFLMetadata.bboxSs(glyph).scale(NOTE_SCALE);
             var offsetFromBaselineSs = noteOriginYSs(unit.noteValue(), bbox, equalsSign);
             var noteStartSs = cursorSs;
             var noteAdvanceSs =
@@ -223,19 +228,19 @@ public record MetronomeContent(
 
             regions.add(new CollisionRegion(
                 noteStartSs,
-                offsetFromBaselineSs + bbox.topSs() * NOTE_SCALE,
+                offsetFromBaselineSs + bbox.topSs(),
                 cursorSs - noteStartSs,
-                bbox.heightSs() * NOTE_SCALE));
+                bbox.heightSs()));
         }
 
         private double noteOriginYSs(NoteValue value, BBox bbox, EqualsSign equalsSign) {
             if (value.note().isNoteWithStem()) {
-                return -bbox.bottomSs() * NOTE_SCALE;
+                return -bbox.bottomSs();
             }
 
             var bboxCenterYSs = (bbox.topSs() + bbox.bottomSs()) / 2;
 
-            return equalsSign.centerYSs() - bboxCenterYSs * NOTE_SCALE;
+            return equalsSign.centerYSs() - bboxCenterYSs;
         }
 
         private void appendEquals(EqualsSign equalsSign) {

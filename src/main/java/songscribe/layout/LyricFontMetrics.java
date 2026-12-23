@@ -53,8 +53,7 @@ public final class LyricFontMetrics {
 
     private LyricFontMetrics(Font lyricsFont) {
         this.lyricsFont = lyricsFont;
-        var scaledLyricsFont = DocumentScale.fontSizedInSs(lyricsFont);
-        hyphenGlyphVector = TextMeasurement.glyphVector("-", scaledLyricsFont);
+        hyphenGlyphVector = TextMeasurement.glyphVector("-", DocumentScale.fontSizedInSs(lyricsFont).awtFont());
         placeholderFont = PLACEHOLDER_FACE.deriveFont(lyricsFont.getSize2D());
         placeholderWidthSs = TextMeasurement.textWidthSs(placeholderFont, PLACEHOLDER_TEXT).value();
         widths = LyricWidths.forFont(lyricsFont);

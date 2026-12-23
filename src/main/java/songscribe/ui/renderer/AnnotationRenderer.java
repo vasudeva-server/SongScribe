@@ -71,8 +71,8 @@ public final class AnnotationRenderer {
             try (var _ = GraphicsState.save(g2, COLOR, STROKE, TRANSFORM)) {
                 g2.setColor(ScoreView.getLintColor());
                 g2.setStroke(AnnotationSquiggle.STROKE);
-                g2.translate(xSs, topYSs + content.lastBaselineOffsetSs());
-                g2.draw(AnnotationSquiggle.centerline(typeset.widthSs()));
+                g2.translate(xSs, topYSs);
+                g2.draw(AnnotationSquiggle.centerline(content));
             }
         }
     }

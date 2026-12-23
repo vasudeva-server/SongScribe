@@ -84,7 +84,8 @@ class AttributionTest extends UnitTest {
             ),
             new RawTextCase("a short A", "Brahmă", "Brahmă"),
             new RawTextCase("empty text", "", ""),
-            new RawTextCase("text of only whitespace", " \n\t ", "")
+            new RawTextCase("text of only whitespace", " \n\t ", ""),
+            new RawTextCase("text of only invisible characters", "\u00A0\u200B", "")
         );
     }
 

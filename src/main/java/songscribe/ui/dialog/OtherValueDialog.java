@@ -53,15 +53,8 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
 
         field.setName(VALUE_FIELD);
         addLabeledField(contentPanel, prompt.label(), field, LabelPosition.TOP);
-        requireValid(bindings().computed(() -> !enteredValue().isEmpty()));
-    }
-
-    /**
-     * Pasted text can hold a character that no song can store. It goes here, so that OK is
-     * unavailable for a value that a tempo marking would hold as no text at all.
-     */
-    private String enteredValue() {
-        return StringUtils.removeUnstorableCharacters(text.get()).strip();
+        // OK is unavailable for a value that a tempo marking would hold as no text at all.
+        requireValid(bindings().computed(() -> StringUtils.hasVisibleText(text.get())));
     }
 
     /**
@@ -75,6 +68,6 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
 
     @Override
     protected String gather() {
-        return enteredValue();
+        return StringUtils.removeUnstorableCharacters(text.get()).strip();
     }
 }

@@ -20,8 +20,6 @@
 package songscribe.dom;
 
 import java.util.List;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -31,7 +29,8 @@ import songscribe.util.StringUtils;
 /**
  * A piece of text placed above or below a note — {@code dolce}, {@code cresc.}, {@code Fine}.
  *
- * <p>{@link #lines()} is never empty. No line is blank, and no line has trailing white space or a
+ * <p>{@link #lines()} is never empty. Every line {@linkplain StringUtils#hasVisibleText has
+ * visible text}, so the annotation can be seen and clicked, and no line has trailing white space or a
  * character that {@link StringUtils#removeUnstorableCharacters} removes.
  * An annotation placed {@link Direction#UP} has exactly one line; one placed
  * {@link Direction#DOWN} may have several.
@@ -52,8 +51,6 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
 
     public static final Direction DEFAULT_PLACEMENT = Direction.UP;
 
-    private static final Pattern LINE_BREAK = Pattern.compile("\\R");
-
     private static final String LINE_SEPARATOR = "\n";
 
     /**
@@ -65,7 +62,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      *              otherwise this throws {@link IllegalArgumentException}
      */
     public Annotation {
-        var normalized = lines.stream().flatMap(Annotation::nonBlankLines).toList();
+        var normalized = lines.stream().flatMap(StringUtils::visibleLines).toList();
 
         if (normalized.isEmpty()) {
             throw new IllegalArgumentException("Annotation text must hold a non-blank line");
@@ -85,7 +82,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * lines.
      */
     public static boolean holdsLineBreak(String text) {
-        return LINE_BREAK.matcher(text).find();
+        return StringUtils.LINE_BREAK_PATTERN.matcher(text).find();
     }
 
     /**
@@ -117,7 +114,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * {@link #of(String)} accepts.
      */
     public static boolean hasText(String text) {
-        return nonBlankLines(text).findAny().isPresent();
+        return StringUtils.hasVisibleText(text);
     }
 
     /**
@@ -125,7 +122,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * string when {@code text} has none.
      */
     public static String firstLine(String text) {
-        return nonBlankLines(text).findFirst().orElse("");
+        return StringUtils.visibleLines(text).findFirst().orElse("");
     }
 
     /**
@@ -133,12 +130,6 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      */
     public String text() {
         return String.join(LINE_SEPARATOR, lines);
-    }
-
-    private static Stream<String> nonBlankLines(String text) {
-        return LINE_BREAK.splitAsStream(text)
-            .map(line -> StringUtils.removeUnstorableCharacters(line).stripTrailing())
-            .filter(line -> !line.isEmpty());
     }
 
     @Override

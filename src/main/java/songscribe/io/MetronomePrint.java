@@ -20,6 +20,7 @@
 package songscribe.io;
 
 import songscribe.dom.TempoMarking;
+import songscribe.util.StringUtils;
 
 /**
  * Whether a file prints the metronome of a tempo: its glyph and its speed.
@@ -33,21 +34,18 @@ public enum MetronomePrint {
      * {@link TempoMarking.Metronome} rather than discarded: the beat unit and the speed beside it
      * are good, and a discarded song tempo would silently revert to the defaults.
      *
-     * <p>The description is stripped, so text of whitespace alone counts as no text at all.
-     *
      * @param description the description the file states, {@code ""} when it states none
      * @return a {@link TempoMarking.TextOnly} when this is {@link #HIDDEN} and the description has
-     *         text; otherwise a {@link TempoMarking.Metronome}. It is marked repaired when this is
-     *         {@link #HIDDEN} and the description has no text.
+     *         {@linkplain StringUtils#hasVisibleText visible text}; otherwise a
+     *         {@link TempoMarking.Metronome}. It is marked repaired when this is {@link #HIDDEN} and
+     *         the description has no visible text.
      */
     public PrintedMarking marking(String description) {
-        var text = description.strip();
-
-        if (this == HIDDEN && !text.isEmpty()) {
-            return new PrintedMarking(new TempoMarking.TextOnly(text), false);
+        if (this == HIDDEN && StringUtils.hasVisibleText(description)) {
+            return new PrintedMarking(new TempoMarking.TextOnly(description), false);
         }
 
-        return new PrintedMarking(new TempoMarking.Metronome(text), this == HIDDEN);
+        return new PrintedMarking(new TempoMarking.Metronome(description), this == HIDDEN);
     }
 
     /**

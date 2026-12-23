@@ -36,7 +36,9 @@ public sealed interface TempoMarking {
     String description();
 
     private static String normalizeDescription(String text) {
-        return StringUtils.removeUnstorableCharacters(text).strip();
+        return StringUtils.hasVisibleText(text)
+            ? StringUtils.removeUnstorableCharacters(text).strip()
+            : "";
     }
 
     /**
@@ -53,8 +55,9 @@ public sealed interface TempoMarking {
      * A description that draws in place of the metronome. The {@link Tempo} still states a beat and
      * a speed, which apply as they do for a metronome.
      *
-     * @param description has text once normalized, because a marking that draws no glyph and no text
-     *                    would be invisible on the page and unreachable by a click
+     * @param description has {@linkplain StringUtils#hasVisibleText visible text}, because a marking
+     *                    that draws no glyph and no text would be invisible on the page and
+     *                    unreachable by a click
      */
     record TextOnly(String description) implements TempoMarking {
 

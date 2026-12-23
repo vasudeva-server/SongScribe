@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import songscribe.smufl.SMuFLGlyph;
+
 /**
  * A beat unit is a note value with at most one dot, which is the whole domain a tempo or a beat
  * change can name.
@@ -54,6 +56,18 @@ public enum BeatUnit {
 
     public boolean dotted() {
         return dotted;
+    }
+
+    /**
+     * @return the note alone; the dot of a dotted unit is a glyph of its own
+     */
+    public SMuFLGlyph metronomeGlyph() {
+        return switch (this) {
+            case SEMI_BREVE -> SMuFLGlyph.MET_NOTE_WHOLE;
+            case MINIM, MINIM_DOTTED -> SMuFLGlyph.MET_NOTE_HALF_UP;
+            case CROTCHET, CROTCHET_DOTTED -> SMuFLGlyph.MET_NOTE_QUARTER_UP;
+            case QUAVER, QUAVER_DOTTED -> SMuFLGlyph.MET_NOTE_8TH_UP;
+        };
     }
 
     /**

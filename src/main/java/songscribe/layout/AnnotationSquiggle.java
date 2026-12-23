@@ -53,7 +53,7 @@ public final class AnnotationSquiggle {
 
     private static final double AMPLITUDE_SS = WAVE_HEIGHT_SS / 2;
 
-    private static final double MIDLINE_Y_SS = GAP_SS + CAP_SS + AMPLITUDE_SS;
+    private static final double MIDLINE_BELOW_BASELINE_SS = GAP_SS + CAP_SS + AMPLITUDE_SS;
 
     private static final double SEGMENT_SS = PERIOD_SS / SEGMENTS_PER_PERIOD;
 
@@ -73,34 +73,32 @@ public final class AnnotationSquiggle {
     }
 
     /**
-     * The centerline of the squiggle under text {@code widthSs} wide, in staff spaces, with the
-     * origin at the text's left edge on its last line's baseline. Stroked with {@link #STROKE}, its
-     * ink spans exactly 0 to {@code widthSs}, or one stroke width when the text is narrower than
-     * that. Its ink is
-     * below the baseline and never deeper than {@link #depthBelowBaselineSs()}, and it reaches that
-     * depth when the wave holds a trough.
-     *
-     * @param widthSs the advance of the annotation's widest line
+     * The centerline of the squiggle of {@code annotation}, in staff spaces, with the origin at the
+     * top-left corner of the block. Stroked with {@link #STROKE}, its ink spans exactly the width of
+     * the block, or one stroke width when the block is narrower than that. Its ink is below the
+     * baseline of the last line and never deeper than {@link #depthBelowBaselineSs()}, and it reaches
+     * that depth when the wave holds a trough.
      */
-    public static Path2D centerline(double widthSs) {
-        var lengthSs = Math.max(0, widthSs - STROKE_WIDTH_SS);
+    public static Path2D centerline(TextBlock annotation) {
+        var midlineYSs = annotation.lastBaselineOffsetSs() + MIDLINE_BELOW_BASELINE_SS;
+        var lengthSs = Math.max(0, annotation.widthSs() - STROKE_WIDTH_SS);
         var segmentCount = (int) Math.ceil(lengthSs / SEGMENT_SS);
         var path = new Path2D.Double();
-        path.moveTo(CAP_SS, MIDLINE_Y_SS);
+        path.moveTo(CAP_SS, midlineYSs);
 
         // The samples fall on a fixed grid of the period, so every crest and trough is a vertex
         // and the ink reaches its full height.
         for (var i = 1; i < segmentCount; i++) {
             var offsetSs = i * SEGMENT_SS;
-            path.lineTo(CAP_SS + offsetSs, waveYSs(offsetSs));
+            path.lineTo(CAP_SS + offsetSs, midlineYSs - waveRiseSs(offsetSs));
         }
 
-        path.lineTo(CAP_SS + lengthSs, waveYSs(lengthSs));
+        path.lineTo(CAP_SS + lengthSs, midlineYSs - waveRiseSs(lengthSs));
 
         return path;
     }
 
-    private static double waveYSs(double offsetSs) {
-        return MIDLINE_Y_SS - AMPLITUDE_SS * Math.sin(2 * Math.PI * offsetSs / PERIOD_SS);
+    private static double waveRiseSs(double offsetSs) {
+        return AMPLITUDE_SS * Math.sin(2 * Math.PI * offsetSs / PERIOD_SS);
     }
 }

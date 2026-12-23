@@ -44,6 +44,7 @@ import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
+import songscribe.util.StringUtils;
 
 /**
  * A reusable panel containing the standard tempo controls:
@@ -143,7 +144,7 @@ class TempoSection extends JPanel {
         bindings.bind(
             Widgets.enabled(showOnlyDescriptionCheckBox),
             tempoDescription,
-            description -> !description.isBlank()
+            StringUtils::hasVisibleText
         );
         bindings.bind(
             tempoDescriptionCombo::setEmptyChoiceSelectable,

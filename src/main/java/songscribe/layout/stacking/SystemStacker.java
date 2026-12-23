@@ -115,7 +115,8 @@ public class SystemStacker {
 
     /** Stacked after the column loop so that it clears every other system-tier decoration. */
     private void stackAttribution(LayoutResult.Builder builder) {
-        var content = TextBlock.forAttribution(song);
+        var content = TextBlock.forAttributionLines(
+            song.attributionLines(), song.getFonts().attributionFonts());
         var xSs = song.getLineWidthSs().value() - content.widthSs() - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var placed = systemLayer.reserveAbove(
