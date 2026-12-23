@@ -133,7 +133,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18c3 | Slide geometry | `layout`: `SlideLayout` | 🔄 | |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
 | 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
 | 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
@@ -178,11 +177,12 @@ reviewed.
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
+- `ui/renderer`: `SlideRenderer`
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `BeamScoring`, `Beaming`, `CollisionRegion`, `ColumnGap`, `DotGeometry`,
   `DotRow`, `ElementAtColumn`, `Footprint`, `HorizontalNudges`, `MarkRegions`, `NoteGeometry`,
-  `OpeningBeamOffsetLimits`, `PageModel`, `StemGeometry`
+  `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StemGeometry`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -417,6 +417,10 @@ the reason for it is still in hand.
   ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
   one ending, whose second bracket ends on a note, and it always plays from the start of the song.
   `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
+- **→ Pass 27.** A grace note with no glissando is valid. `LineTrackBuilder.addNoteMessages`
+  (`midi/LineTrackBuilder.java:206`) slides from every grace note into the next note. How such a grace
+  note sounds is not decided: the user left it for the support of unpaired grace notes, which GitHub
+  issue #877 holds. Do not ask about it, and do not change it, without that support.
 - **→ Pass 25.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
@@ -634,7 +638,7 @@ the reason for it is still in hand.
   `SystemStacker.java:175`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18f.** `ElementColumnBuilder.calculateLeftExtentSs` and `calculateRightExtentInternal`
-  (`ElementColumnBuilder.java:179-249`) read the note-local extent that the `layout` note geometry owns: the
+  (`ElementColumnBuilder.java:177-241`) read the note-local extent that the `layout` note geometry owns: the
   left edge from `NoteGeometry.inkLeftSs`, the right edge from `ElementType.getElementWidthSs`,
   `DotGeometry.dotsRightExtentSs` and `StemGeometry.flagBBoxLocalSs`. They add only the flag and the
   room for a fall (`SlideLayout.Fall.reservedWidthSs`). Settled at the map of pass 18c.
@@ -669,9 +673,9 @@ the reason for it is still in hand.
   those readers read it.
 - **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:181`) is `@Nullable`, and its
   readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:76-86,143-149,181-185`,
-  `StaffElementRenderer.java:205-210`, `HitRegionBuilder.java:231-235`. No production path reaches the
-  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:200`), `calculateBeams`
-  puts a layout for every beam in the line's registry (`:444`), and `LineComponent` lays the line out
+  `StaffElementRenderer.java:199-204`, `HitRegionBuilder.java:226-230`. No production path reaches the
+  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:199`), `calculateBeams`
+  puts a layout for every beam in the line's registry (`:443`), and `LineComponent` lays the line out
   before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
   `getStemLayout` (`:189`), which has the same form, at step 3.
@@ -690,19 +694,25 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i).
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
-  (`LayoutEngine.java:60`), `LayoutEngine.createStaffHeader` (`:915`),
+  (`LayoutEngine.java:59`), `LayoutEngine.createStaffHeader` (`:856`),
   `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
   `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:82-126`). This
   ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:93,103,116`), and the readers of
-  the right edge (`HitRegionBuilder.java:266`, `SweepRange.java:97`, `SystemStacker.java:101`,
+  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:101`,
   `LayoutHitTester.java:52`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
   right-end counterpart, has no owner either; step 2 places it.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
-  computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:481`, `tieLayout` `:550`,
-  constants from `:78`) and the Bezier evaluation (`NoteAttachedStacker.java:339-371`) move into it;
-  `LayoutResult.TieLayout` stays the stored result. `ui/renderer/TieRenderer.java:51` reads
-  `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the new type. `shape/BezierBow.java` exists;
-  step 2 decides whether the evaluation lands on it.
+  computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:480`, `tieLayout` `:549`,
+  constants from `:77`) and the Bezier evaluation (`NoteAttachedStacker.java:339-371`) move into it.
+  `ui/renderer/TieRenderer.java:51` reads `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the
+  new type. `shape/BezierBow.java` exists; step 2 decides whether the evaluation lands on it. Step 2
+  also decides whether `LayoutResult.TieLayout` stays a stored result apart from that type, or whether
+  one type is both, as `SlideLayout` is (see the entry for 18i and 18m on `SlideLayout`).
+- **→ Pass 18i, 18m.** `SlideLayout` is a top-level type, and it is both the computed geometry of a slide
+  and the result that `LayoutResult` stores. Do not nest it in `LayoutResult`: the two would then depend
+  on each other. Do not move its computation to a class of its own: the constructor of
+  `SlideLayout.Glissando` is private, and only the factory beside it stops a glissando that is too short
+  to draw.
 - **→ Pass 18i.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
   returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
   `inkLeftXSs`; every region of an ending describes ink. `HairpinEndpoints.Endpoints` holds a
@@ -711,16 +721,16 @@ the reason for it is still in hand.
   region starts at vertical offset 0 and its leftmost at horizontal offset 0.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   the flush-right snap of the terminal on the last line and the notator's nudges, which
-  `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:255`), `positionTerminalFlushRight`
-  (`:309`) and `HorizontalNudges.apply` (`HorizontalNudges.java:102`, called at `LayoutEngine.java:196`)
+  `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:254`), `positionTerminalFlushRight`
+  (`:308`) and `HorizontalNudges.apply` (`HorizontalNudges.java:102`, called at `LayoutEngine.java:195`)
   do today through the package-private `ElementColumn.setXSs` (`ElementColumn.java:391`). The nudges
   limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
   (`HorizontalSpacingCalculator.java:140`) right of the member before it
   (`HorizontalNudges.keepMembersApart` `:139`, `limitFacingPair` `:172`), because `BeamScoring.solve`
-  (`LayoutEngine.java:389`) requires stems strictly increasing in X and otherwise ends the app
+  (`LayoutEngine.java:388`) requires stems strictly increasing in X and otherwise ends the app
   (`BeamScoring.java:693`). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
-  through `LayoutEngine.horizontalNudges` (`:149`) and `OpeningBeamOffsetLimits`. `solveLine` stays the read-only solve for `MeasuredLine.java:62`;
+  through `LayoutEngine.horizontalNudges` (`:148`) and `OpeningBeamOffsetLimits`. `solveLine` stays the read-only solve for `MeasuredLine.java:62`;
   `InsertionSpacingCalculator.java:72` and `LayoutHitTester.java:282` read the springs
   (`buildIdealSprings`) and solve nothing. Four test fixtures write
   `setXSs` too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`, `HairpinEndpointsTest`,
@@ -745,7 +755,7 @@ the reason for it is still in hand.
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:624-641`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:604-621`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
   statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
@@ -797,7 +807,7 @@ the reason for it is still in hand.
   pass 18d) and `layout/KeyEditFitCalculatorTest` (whether an edit fits on a line) were changed by pass
   12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
   `layout/LyricEditFitCalculatorTest`. All five are untriaged.
-- **→ Pass 18q.** `LayoutEngine` (926 lines) holds beam, stem, tie, slide, placement and header work
+- **→ Pass 18q.** `LayoutEngine` (867 lines) holds beam, stem, tie, slide, placement and header work
   together. 18h, 18i and 18j take the header, the tie and the placing work out of it.
 - **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for nine test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `ElementColumnBuilderTest`, `EndingInkRectTest`,
@@ -900,6 +910,8 @@ when the user changes the decision.
   after placement.
 - While a grace note waits for its host between the two notes of a glissando, that glissando is hidden. It
   comes back when the user cancels.
+- When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
+  Messages panel reports it with the reason "Its two notes sound the same pitch."
 - A fall starts 0.4 staff space right of its note's head, or of its last dot. LilyPond's 0.5 is too wide.
 
 **Spacing**
@@ -986,6 +998,12 @@ when the user changes the decision.
 - The stem of a grace note is 2.8 staff spaces long, as in LilyPond.
 - The flag of a grace note is the ordinary flag drawn at 67%, the proportion in LilyPond.
 - The gap between a grace note and its accidental is the same as for an ordinary note.
+- A file is refused as damaged when a glissando joins a grace note to a host of the same pitch, whatever
+  its lyrics.
+- A grace note with no glissando may sound the pitch of the note after it, and the app keeps it, on a load
+  and after an edit. The app will later support grace notes that are not paired with a host.
+- When an edit deletes a paired grace note at the pitch of its host, the Messages panel gives the reason "A
+  glissando cannot join a grace note to a note of the same pitch."
 
 **Dots**
 
@@ -1000,6 +1018,8 @@ when the user changes the decision.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.
 - Playback ends where the written length of the last note or rest ends.
+- How a grace note with no glissando sounds in playback is not decided. It waits for the support of
+  unpaired grace notes (GitHub issue #877).
 
 **Marks moved by hand**
 

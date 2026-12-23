@@ -190,7 +190,7 @@ public sealed interface SlideLayout {
 
         /** The room that a fall needs to the right of the ink of its note. */
         public static double reservedWidthSs() {
-            return GAP_SS + SMuFLMetadata.advanceWidthSs(GLYPH);
+            return GAP_SS + SMuFLMetadata.bboxSs(GLYPH).rightSs();
         }
 
         public Rectangle2D.Double inkBoundsSs() {

@@ -204,8 +204,6 @@ public class LineTrackBuilder {
         var trackTicks = ticks;
 
         if (element instanceof NoteElement graceNote && type.isGraceNote()) {
-            // Grace notes always have a connected glissando: zero duration,
-            // just store the pitch for the next note's slide-in
             slideHelper.setPendingGracePitch(graceNote.getPitch());
         } else if (type.isDuration()) {
             var duration = getElementDurationWithTuplet(elementIndex);
