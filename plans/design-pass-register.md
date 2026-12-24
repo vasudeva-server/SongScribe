@@ -514,6 +514,17 @@ the reason for it is still in hand.
   for each type of `ui/playback` that the pass moved, deleted or created, `MidiMetaMessageTypes`
   (26f10) and `PlayThread` (26f12) among them. It also corrects each *Up the table* note that names
   such a type: rows 22, 23h, 24a, 24c, 25k, 25q, 25r, 25s, 25v, 25y and 25z.
+- **→ Pass 28b.** The *Notes* cells of rows 25b and 25c say that `NonBlankGuard` and `InputUtils` read
+  `StringUtils`, and each row waits for row 28b for that reason. The close out of pass 28b corrects
+  the two cells for what the two types read after the pass. It also adds each type that the pass
+  created in `ui/component/score` to *Reviewed*, because rows 25f to 25v name the types of that
+  package one by one.
+- **→ Pass 29.** The *Notes* cell of row 29 says that `Controls` reads `TickSlider` (25d) and that
+  `Widgets` reads `TitlePreview` (25f), and row 25d is *Independent*. The close out of pass 29
+  corrects the cells of rows 29, 25a, 25c and 25d for which type reads which after the pass: a
+  widget of row 25c or 25d that reads a `binding` type waits for row 29. It also adds each type that
+  the pass created in `ui/playback` to *Reviewed*, because rows 26f10 to 26f12 name the types of that
+  package one by one.
 - **→ Pass 27.** Two branches of `MidiSequenceBuilder` have no test. In `buildSequenceWithRepeats`,
   a closing repeat that also ends a second ending must not start a third pass
   (`isEndingClosingMarker`). In `addLineSkippingFirstEndings`, playback can start inside a first
