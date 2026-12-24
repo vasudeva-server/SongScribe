@@ -17,7 +17,7 @@ Run by `/design-pass 18h` — register row `18h`, *Staff ends*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -37,17 +37,8 @@ Run by `/design-pass 18h` — register row `18h`, *Staff ends*.
 
 ## Findings raised
 
-- **→ Step 5.** Not verified by a run. `HorizontalSpacingCalculator.trailingReservationSs` and
-  `connectorExitFloorSs` reserve room only for the syllable of the column that ends the line (before the
-  closing barline, for the floor). `solveLine` promises that a solve that fits keeps every syllable, and
-  the hyphen it opens into the next line, inside the staff. Check a long syllable that opens a hyphen and
-  is followed by a rest or by a note with no syllable at the end of the line: nothing in these two methods
-  reserves room for it, but the springs between the columns can already hold the room. Settle it with a
-  test. When the test fails, correct the solve.
 - **→ Pass 18i.** `LineCrossingLimits.forTies` reads `LayoutEngine.NOTE_HEAD_GAP_SS`. The constant moves
   with the tie geometry, and `forTies` then reads it there.
-- **→ Step 5.** `LineCrossingLimits.HEADER_GAP_SS` is visible in the package only for
-  `LineCrossingLimitsTest`.
 - **→ Pass 18p, 18m.** `LayoutHitTester.hitTestHeaderKeyEdit` returns its own `line` argument or null.
 - **→ Pass 19.** `StaffHeaderRenderer` implements `ElementRenderer<StaffHeader>` and ignores `frame`,
   though the header is no element (`StaffHeaderRenderer.java:36,49-64`).

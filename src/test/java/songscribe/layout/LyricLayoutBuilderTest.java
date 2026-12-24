@@ -151,7 +151,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
         var result = build(
             List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
+            lineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(hyphen.endXSs())
@@ -212,7 +212,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         var result = build(
             List.of(stop),
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, new LineCrossingLimits(HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
+            lineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, HEADER_ENTRY_XSS));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
         assertThat(stop.getNoteheadRightEdgeXSs() - HEADER_ENTRY_XSS)
@@ -321,7 +321,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAWordThatRunsOffTheLineThroughCarriersReachesTheExitLimit(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            new LyricLayoutBuilder.LineEdges(testCase.entering(), new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
+            lineEdges(testCase.entering(), ENTRY_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(result.connectors())
@@ -337,7 +337,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testTheMarkIntoTheNextLineIsTheChainThatRunsOffTheLine(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            new LyricLayoutBuilder.LineEdges(testCase.entering(), new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
+            lineEdges(testCase.entering(), ENTRY_XSS));
 
         assertThat(result.markIntoNextLine()).isEqualTo(testCase.expected());
     }
@@ -670,10 +670,15 @@ class LyricLayoutBuilderTest extends UnitTest {
         );
     }
 
+    /** The ends of a line whose exit limit stands far past every fixture's columns. */
+    private static LyricLayoutBuilder.LineEdges lineEdges(
+        LyricLayoutBuilder.EnteringMark entering, double entryXSs) {
+
+        return new LyricLayoutBuilder.LineEdges(entering, new LineCrossingLimits(entryXSs, FAR_EXIT_LIMIT_XSS));
+    }
+
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns) {
-        return build(
-            columns,
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
+        return build(columns, lineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS));
     }
 
     private static LyricLayoutBuilder.Result build(

@@ -144,19 +144,6 @@ class CautionaryKeySignatureTest extends UnitTest {
                 () -> buildSong(line -> line.append(crotchet()), line -> line.append(crotchet()))));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("lineEndingCases")
-    void testReservationSpansTheLeadInTheAccidentalsAndTheTrailingPadding(LineEndingCase testCase) {
-        var line = testCase.line();
-        var cautionary = cautionaryOf(line);
-
-        assertThat(cautionary.reservationSs()).isCloseTo(
-            testCase.leadInSs(line)
-                + cautionary.extent().widthSs()
-                + EngravingConstants.KEY_SIGNATURE_PADDING_SS,
-            within(TOLERANCE_SS));
-    }
-
     /**
      * The reservation and the placement are two halves of one promise, so this reads the line's
      * last element back out of the reservation — the solver lands its ink at

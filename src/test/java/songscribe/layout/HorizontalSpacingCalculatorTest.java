@@ -24,6 +24,7 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -42,6 +43,8 @@ import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,12 +62,14 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 
 /**
- * A line that ends with a syllable that opens a hyphen or a melisma into the next line is solved at
- * every staff width in a range: wherever the solve fits, the connector laid out after the syllable
- * is at least its minimum length, so it shows inside the staff that clips everything past its end. A
+ * A line whose last syllable opens a hyphen or a melisma into the next line is solved at every staff
+ * width in a range, also when a rest or, for a melisma, a note with no syllable follows the
+ * syllable: wherever the solve fits, the connector laid out after the syllable is at least its
+ * minimum length, so it shows inside the staff that clips everything past its end. A
  * grace note with no glissando and the note after it each keep room for their own syllable. A melisma
  * that a paired grace note's host ends is at least its minimum length before the next syllable. A
  * line's first note keeps the first-note gap before its ink, its accidental included, and its syllable
@@ -115,13 +120,16 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      * A connector that the line's last syllable opens into the next line.
      *
      * @param description     the case, which doubles as the parameterized display name
-     * @param notes           makes the notes that the line holds
+     * @param elements        makes the elements that the line holds
+     * @param nextLineKey     the key of the next line; one other than the line's own puts a cautionary
+     *                        at the end of the line
      * @param kind            the connector the syllable opens
      * @param minimumLengthSs the shortest the connector may be
      */
     private record OpenConnectorCase(
         String description,
-        Supplier<List<NoteElement>> notes,
+        Supplier<List<StaffElement>> elements,
+        Key nextLineKey,
         LyricConnectorLayout.Kind kind,
         double minimumLengthSs
     ) {
@@ -132,27 +140,83 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         }
     }
 
+    /** What stands between the last syllable and the end of the line, which holds no syllable. */
+    private enum Follower {
+        REST(StaffElementFactory::crotchetRest),
+        NOTE_WITHOUT_SYLLABLE(StaffElementFactory::crotchet);
+
+        private final Supplier<StaffElement> element;
+
+        Follower(Supplier<StaffElement> element) {
+            this.element = element;
+        }
+    }
+
+    private enum LineEnding {
+        STAFF_END(Key.NO_ACCIDENTALS),
+        BAR_LINE_AND_CAUTIONARY(Key.TWO_SHARPS);
+
+        private final Key nextLineKey;
+
+        LineEnding(Key nextLineKey) {
+            this.nextLineKey = nextLineKey;
+        }
+    }
+
     static Stream<OpenConnectorCase> openConnectorCases() {
-        return Stream.concat(
+        return Stream.of(
             connectorOpeningEnds().map(HorizontalSpacingCalculatorTest::lastSyllableCase),
+            connectorOpeningEnds().flatMap(HorizontalSpacingCalculatorTest::followedSyllableCases),
             Stream.of(new OpenConnectorCase("a melisma that a paired grace note opens and its host carries on",
                 () -> List.of(
                     pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA)),
-                LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS)));
+                Key.NO_ACCIDENTALS,
+                LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS))
+        ).flatMap(Function.identity());
     }
 
     /** The case of a line whose one syllable ends in {@code end}, which must open a connector. */
     private static OpenConnectorCase lastSyllableCase(SyllableEnd end) {
-        var description = "a syllable that ends in " + end;
-        Supplier<List<NoteElement>> notes = () -> List.of(syllable(LONG_SYLLABLE, end));
+        return connectorCase(
+            "a syllable that ends in " + end,
+            () -> List.of(syllable(LONG_SYLLABLE, end)),
+            LineEnding.STAFF_END,
+            end);
+    }
+
+    private static Stream<OpenConnectorCase> followedSyllableCases(SyllableEnd end) {
+        // A hyphen that a note with no syllable follows ends at that note, and never leaves the line.
+        var followers = Stream.of(Follower.values())
+            .filter(follower -> follower == Follower.REST || !end.continuesWord());
+
+        return followers.flatMap(follower ->
+            Stream.of(LineEnding.values()).map(ending -> connectorCase(
+                "a syllable that ends in " + end + ", followed by " + follower + " and " + ending,
+                () -> {
+                    var elements = new ArrayList<StaffElement>();
+                    elements.add(syllable(LONG_SYLLABLE, end));
+                    elements.add(follower.element.get());
+
+                    if (ending == LineEnding.BAR_LINE_AND_CAUTIONARY) {
+                        elements.add(singleBarline());
+                    }
+
+                    return elements;
+                },
+                ending,
+                end)));
+    }
+
+    private static OpenConnectorCase connectorCase(
+        String description, Supplier<List<StaffElement>> elements, LineEnding ending, SyllableEnd end) {
 
         if (end.continuesWord()) {
-            return new OpenConnectorCase(description, notes,
+            return new OpenConnectorCase(description, elements, ending.nextLineKey,
                 LyricConnectorLayout.Kind.HYPHEN, LYRIC_FONT_METRICS.widths().hyphenWidthSs());
         }
 
-        return new OpenConnectorCase(description, notes,
+        return new OpenConnectorCase(description, elements, ending.nextLineKey,
             LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS);
     }
 
@@ -160,16 +224,13 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("openConnectorCases")
     void testAFittingLineLeavesRoomForTheConnectorAfterItsLastSyllable(OpenConnectorCase testCase) {
         var fittedLines = fittedLines(() -> buildSong(
-            line -> testCase.notes().get().forEach(line::append),
-            line -> line.append(crotchet())));
+            line -> testCase.elements().get().forEach(line::append),
+            line -> {
+                line.line().setKey(testCase.nextLineKey());
+                line.append(crotchet());
+            }));
 
         for (var fitted : fittedLines) {
-            var columns = fitted.columns();
-
-            assertThat(columns.getLast().getLyric())
-                .as("the fixture reaches the case only if the lyric that opens the connector ends the line")
-                .isNotNull();
-
             var connector = fitted.lyrics().connectors().stream()
                 .filter(candidate -> candidate.kind() == testCase.kind())
                 .findFirst()

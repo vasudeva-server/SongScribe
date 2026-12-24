@@ -21,6 +21,8 @@
 package songscribe.layout;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +34,7 @@ import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +45,9 @@ import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
@@ -50,10 +55,12 @@ import static songscribe.layout.LineLayouts.layOut;
 
 /**
  * On a line that ends in a cautionary key signature, a tie, a hyphen and a melisma line that continue
- * on the next line all stop the same distance from the barline before the accidentals, whichever draws
- * it, the cautionary or the music. At every staff width at which the line fits, the hyphen or the melisma line keeps its
- * minimum length in front of that barline. A tie and a melisma line that enter a line start the same
- * distance past its header, with or without a key signature.
+ * on the next line all stop the same distance from the barline before the accidentals, whether the
+ * cautionary or the music draws it. At every staff width at which the line fits, the hyphen or the
+ * melisma line keeps its minimum length in front of that barline. On a line with no cautionary, a mark
+ * stops at a barline or repeat that stands flush with the end of the staff and at the margin otherwise,
+ * and only a tie keeps a gap there. A tie and a melisma line that enter a line start the same distance
+ * past its header, with or without a key signature.
  */
 class LineCrossingLimitsTest extends UnitTest {
 
@@ -67,6 +74,9 @@ class LineCrossingLimitsTest extends UnitTest {
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     private static final double TOLERANCE_SS = 0.0001;
+
+    /** Far more than any rounding, so that the last element is plainly short of the staff end. */
+    private static final double SHORTFALL_SS = 1.0;
 
     private enum LineEnd {
         NOTE,
@@ -147,6 +157,74 @@ class LineCrossingLimitsTest extends UnitTest {
         assertThat(layout.tieLayouts().getFirst().startXSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
         assertThat(layout.getLyricConnectors()).hasSize(1);
         assertThat(layout.getLyricConnectors().getFirst().startXSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
+    }
+
+    /** Where the right edge of a line's last element stands. */
+    private enum LastElementAt {
+        STAFF_END,
+        SHORT_OF_STAFF_END
+    }
+
+    private enum ExpectedStop {
+        STAFF_MARGIN,
+        LAST_BAR
+    }
+
+    private record LineEndCase(
+        String description,
+        Supplier<List<StaffElement>> elements,
+        LastElementAt lastElementAt,
+        ExpectedStop stop
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LineEndCase> lineEndCases() {
+        return Stream.of(
+            new LineEndCase("an empty line stops a mark at the margin",
+                List::of, LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN),
+            new LineEndCase("a note at the staff end stops no mark",
+                () -> List.of(note(STAFF_POSITION)), LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN),
+            new LineEndCase("a barline flush with the staff end stops a mark",
+                () -> List.of(singleBarline()), LastElementAt.STAFF_END, ExpectedStop.LAST_BAR),
+            new LineEndCase("a repeat flush with the staff end stops a mark",
+                () -> List.of(repeatRight()), LastElementAt.STAFF_END, ExpectedStop.LAST_BAR),
+            new LineEndCase("a barline short of the staff end stops no mark",
+                () -> List.of(singleBarline()), LastElementAt.SHORT_OF_STAFF_END, ExpectedStop.STAFF_MARGIN),
+            new LineEndCase("a breath mark at the staff end stops no mark",
+                () -> List.of(breathMark()), LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineEndCases")
+    void testOnALineWithNoCautionaryOnlyATieKeepsAGapFromWhereItStops(LineEndCase testCase) {
+        var line = buildSong(builder -> testCase.elements().get().forEach(builder::append)).getLine(0);
+        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+        var lineWidthSs = line.getSong().getLineWidthSs().value();
+        var stopXSs = lineWidthSs;
+
+        if (!columns.columns().isEmpty()) {
+            var lastColumn = columns.columns().getLast();
+            var shortfallSs = testCase.lastElementAt() == LastElementAt.STAFF_END ? 0.0 : SHORTFALL_SS;
+            lastColumn.setXSs(lineWidthSs - lastColumn.getRightExtentSs() - shortfallSs);
+
+            if (testCase.stop() == ExpectedStop.LAST_BAR) {
+                stopXSs = lastColumn.getXSs();
+            }
+        }
+
+        var header = new StaffHeader(line.getRunningKey());
+
+        assertThat(LineCrossingLimits.forLyrics(header, columns, null).exitXSs())
+            .as("a hyphen or a melisma line")
+            .isCloseTo(stopXSs, within(TOLERANCE_SS));
+        assertThat(LineCrossingLimits.forTies(header, columns, null).exitXSs())
+            .as("a tie")
+            .isCloseTo(stopXSs - LayoutEngine.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
     }
 
     private static double minimumLengthSs(SyllableEnd syllableEnd) {
