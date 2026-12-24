@@ -7,7 +7,7 @@ Read `LayoutEngine` first.
 - `LayoutEngine`
 - `LayoutResult`
 - `StaffHeader`
-- `StaffHeaderMetrics`
+- `LineCrossingLimits`
 - `BeamScoring`
 - `HorizontalNudges`
 - `Beaming`

@@ -68,7 +68,8 @@ public final class InsertionSpacingCalculator {
 
             // Layout pins the terminal barline flush right, so the insertion does not shift it.
             var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
-            var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line);
+            var springs = HorizontalSpacingCalculator.buildIdealSprings(
+                columns, line, LineKeys.from(projectedLine));
 
             // Measured from where spacing put the left neighbor, not from where it is drawn: the
             // committed layout adds a stored offset to its own element only.

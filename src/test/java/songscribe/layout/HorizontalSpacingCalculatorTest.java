@@ -43,7 +43,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
-import songscribe.engraving.StaffHeaderMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -327,7 +326,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var columns = new ElementColumnBuilder(LATIN).buildColumns(line).columns();
         var column = columns.getFirst();
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
-        var gapEndXSs = HorizontalSpacingCalculator.calculateFirstInkXSs(line);
+        var header = StaffHeader.of(line.getRunningKey());
+        var gapEndXSs = header.firstInkXSs();
         var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
 
         column.setXSs(anchorXSs);
@@ -337,9 +337,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             .isGreaterThanOrEqualTo(gapEndXSs - TOLERANCE_SS);
 
         if (testCase.syllable() != null) {
-            var headerRightEdgeXSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line);
-            var syllableBox = firstSyllableBox(columns, line, headerRightEdgeXSs);
-            var syllableLimitXSs = headerRightEdgeXSs + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS;
+            var syllableBox = firstSyllableBox(columns, line, header.rightEdgeXSs());
+            var syllableLimitXSs = header.firstSyllableLimitXSs();
 
             assertThat(syllableBox.xSs())
                 .as("the syllable keeps its clearance from the header")
@@ -382,8 +381,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             var grace = fitted.columns().getFirst();
             var host = fitted.columns().getLast();
             var box = textBox(fitted.lyrics(), grace);
-            var syllableLimitXSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(fitted.line())
-                + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS;
+            var header = StaffHeader.of(fitted.line().getRunningKey());
+            var syllableLimitXSs = header.firstSyllableLimitXSs();
 
             assertThat(box.widthSs())
                 .as("the fixture reaches the case only if the syllable is wider than the pair")
@@ -396,7 +395,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 .isGreaterThanOrEqualTo(syllableLimitXSs - TOLERANCE_SS);
             assertThat(grace.getLeftEdgeXSs())
                 .as("the note has exactly the first-note gap before its ink")
-                .isCloseTo(HorizontalSpacingCalculator.calculateFirstInkXSs(fitted.line()), within(TOLERANCE_SS));
+                .isCloseTo(header.firstInkXSs(), within(TOLERANCE_SS));
         }
     }
 
@@ -587,7 +586,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     /** The syllable box of the line's first note, laid out after the first column is placed. */
     private static LyricBoxLayout firstSyllableBox(List<ElementColumn> columns, Line line, double headerRightEdgeXSs) {
         var edges = new LyricLayoutBuilder.LineEdges(
-            LyricLayoutBuilder.EnteringMark.NONE, headerRightEdgeXSs, WIDEST_MARGIN_SS);
+            LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(headerRightEdgeXSs, WIDEST_MARGIN_SS));
         var result = LyricLayoutBuilder.build(columns, LYRIC_FONT_METRICS.widths(), edges);
 
         var boxes = result.boxes().get(line.getElement(0));
@@ -633,8 +632,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             if (columns != null) {
                 var edges = new LyricLayoutBuilder.LineEdges(
                     LyricLayoutBuilder.EnteringMark.NONE,
-                    HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-                    widthSs);
+                    new LineCrossingLimits(StaffHeader.of(line.getRunningKey()).rightEdgeXSs(), widthSs));
                 var lyrics = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().widths(), edges);
                 fittedLines.add(new FittedLine(widthSs, line, columns, lyrics));
             }

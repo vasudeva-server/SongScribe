@@ -35,7 +35,6 @@ import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
-import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -319,19 +318,12 @@ class LineRenderer {
         TupletRenderer.getInstance().renderTupletsFromLine(g2, invariants, frame);
     }
 
-    /**
-     * The cautionary comes from {@link CautionaryKeySignature#from(Line)}, the same answer
-     * {@code HorizontalSpacingCalculator.trailingReservationSs} reserves room against, so what
-     * is drawn and what layout kept clear come from one source.
-     */
     private void renderKeyChanges(Graphics2D g2, LineInvariants invariants) {
-        var cautionary = CautionaryKeySignature.from(invariants.requireCurrentLine());
+        var cautionary = invariants.getLayoutResult().cautionary();
 
-        if (cautionary == null) {
-            return;
+        if (cautionary != null) {
+            KeySignatureRenderer.getInstance().renderCautionary(g2, cautionary, invariants);
         }
-
-        KeySignatureRenderer.getInstance().renderCautionary(g2, cautionary, invariants);
     }
 
     private void renderDynamics(Graphics2D g2, LineInvariants invariants) {

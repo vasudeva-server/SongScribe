@@ -59,6 +59,10 @@ public record Spring(
         return of(newRestSs, strutSs, weight, liftExempt, levelOffsetSs);
     }
 
+    public Spring withStrutAtLeastSs(double floorSs) {
+        return of(restSs, Math.max(strutSs, floorSs), weight, liftExempt, levelOffsetSs);
+    }
+
     /**
      * The correction survives compression as an offset; the strut is untouched.
      */

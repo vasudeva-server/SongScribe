@@ -20,8 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Key;
@@ -41,7 +39,7 @@ import songscribe.engraving.EngravingConstants;
  * line does not already end in a barline or a repeat. Padding either side of the accidentals is
  * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
  *
- * <p>It is stored nowhere and written to no file.
+ * <p>It is no part of the song and is written to no file.
  *
  * @param previousKey   the key the line leaves off in — the left-hand side of the change
  * @param nextKey       the key the following line begins in, never equal to {@code previousKey}
@@ -56,6 +54,9 @@ public record CautionaryKeySignature(
     LineRest lineRest
 ) {
 
+    private static final double BAR_LINE_TO_ACCIDENTALS_SS =
+        BarStroke.THIN.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+
     /**
      * Where a cautionary's parts are drawn, in the staff-space coordinates of the line.
      * {@link AccidentalsOnly} carries no barline coordinate, so a second barline cannot be painted
@@ -63,18 +64,19 @@ public record CautionaryKeySignature(
      */
     public sealed interface Placement {
 
+        /** The pen position the first accidental is drawn from. */
         double accidentalsXSs();
 
-        /**
-         * @param barLineXSs     the left edge of that barline
-         * @param accidentalsXSs the pen position the first accidental is drawn from
-         */
-        record WithBarLine(double barLineXSs, double accidentalsXSs) implements Placement {}
+        /** The accidentals drawn, never empty. */
+        KeySignatureExtent extent();
 
         /**
-         * @param accidentalsXSs the pen position the first accidental is drawn from
+         * @param barLineXSs the left edge of that barline
          */
-        record AccidentalsOnly(double accidentalsXSs) implements Placement {}
+        record WithBarLine(double barLineXSs, double accidentalsXSs, KeySignatureExtent extent)
+            implements Placement {}
+
+        record AccidentalsOnly(double accidentalsXSs, KeySignatureExtent extent) implements Placement {}
     }
 
     /**
@@ -126,13 +128,6 @@ public record CautionaryKeySignature(
     }
 
     /**
-     * Never empty.
-     */
-    public List<Key.DrawnAccidental> accidentals() {
-        return extent().accidentals();
-    }
-
-    /**
      * Returns how wide the drawn run of accidentals is, excluding the padding either side of it.
      *
      * @return the width in staff spaces, always greater than zero
@@ -162,8 +157,17 @@ public record CautionaryKeySignature(
     }
 
     /**
-     * Returns where this cautionary's parts are drawn on a line whose content solved to
-     * {@code layoutResult}.
+     * From the left edge of the barline this cautionary draws to the staff's right edge, on a line
+     * that fits. Not to be read when {@link #drawsBarLine()} is false.
+     */
+    double barLineToStaffEndSs() {
+        return BAR_LINE_TO_ACCIDENTALS_SS
+            + accidentalsWidthSs()
+            + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+    }
+
+    /**
+     * Returns where this cautionary's parts are drawn on a line whose columns stand at their final X.
      *
      * <p>Placement depends on whether the line's content fits the staff:
      * <ul>
@@ -179,8 +183,9 @@ public record CautionaryKeySignature(
      *
      * @param overflowsStaffWidth whether the line's content
      *                            {@link LayoutResult#overflowsStaffWidth() overflows the staff}
-     * @param contentRightEdgeSs  the line's {@link LayoutResult#contentRightEdgeSs() rightmost
-     *                            solved column edge}
+     * @param contentRightEdgeSs  the line's rightmost column edge, 0 when it holds no column. Not the
+     *                            last column's edge: a wide extent anywhere in the line still has to be
+     *                            cleared
      * @param lineWidthSs         the width of the staff line
      * @return the coordinates to draw from, and the ones a hit test on the glyphs reads;
      *     a {@link Placement.WithBarLine} exactly when {@link #drawsBarLine()} is true
@@ -196,12 +201,11 @@ public record CautionaryKeySignature(
         }
 
         if (!drawsBarLine) {
-            return new Placement.AccidentalsOnly(accidentalsXSs);
+            return new Placement.AccidentalsOnly(accidentalsXSs, extent());
         }
 
         return new Placement.WithBarLine(
-            accidentalsXSs - EngravingConstants.KEY_SIGNATURE_PADDING_SS - BarStroke.THIN.widthSs(),
-            accidentalsXSs);
+            accidentalsXSs - BAR_LINE_TO_ACCIDENTALS_SS, accidentalsXSs, extent());
     }
 
     private double leadInSs() {
@@ -209,8 +213,6 @@ public record CautionaryKeySignature(
             return EngravingConstants.KEY_SIGNATURE_PADDING_SS;
         }
 
-        return lineRest.valueSs()
-            + BarStroke.THIN.widthSs()
-            + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+        return lineRest.valueSs() + BAR_LINE_TO_ACCIDENTALS_SS;
     }
 }

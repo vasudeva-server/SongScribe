@@ -43,7 +43,7 @@ public final class EngravingConstants {
     /**
      * Padding between a barline and the first accidental of a key signature behind it, and for a
      * cautionary also between its last accidental and the staff's right edge. Not a LilyPond port.
-     * The staff header's own signature uses {@link StaffHeaderMetrics#CLEF_GAP_SS} instead.
+     * It does not apply to the signature of the staff header.
      */
     public static final double KEY_SIGNATURE_PADDING_SS = 0.75;
 

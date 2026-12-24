@@ -62,6 +62,7 @@ public final class LayoutResult {
     private final DecorationLayouts decorationLayouts;
     private final Map<StaffElement, SlideLayout> slideLayouts;
     private final StaffHeader staffHeader;
+    private final CautionaryKeySignature.@Nullable Placement cautionary;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
     private final double markDepthBelowLyricsSs;
@@ -97,6 +98,7 @@ public final class LayoutResult {
             .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
         staffHeader = builder.staffHeader;
+        cautionary = builder.cautionary;
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
@@ -127,6 +129,7 @@ public final class LayoutResult {
         lowestSquiggleYSs = source.lowestSquiggleYSs;
         slideLayouts = source.slideLayouts;
         staffHeader = source.staffHeader;
+        cautionary = source.cautionary;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
@@ -228,6 +231,11 @@ public final class LayoutResult {
         return staffHeader;
     }
 
+    /** @return {@code null} when the line draws no cautionary key signature */
+    public CautionaryKeySignature.@Nullable Placement cautionary() {
+        return cautionary;
+    }
+
     public double aboveMidlineSs() {
         return Staff.STAFF_HALF_SS + contentAboveStaffSs;
     }
@@ -320,20 +328,6 @@ public final class LayoutResult {
         return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
     }
 
-    /**
-     * The maximum rather than the last column's edge: a wide trailing extent anywhere in the chain
-     * still has to be cleared. The renderer and the hit test place the cautionary key signature
-     * past it and must agree to the pixel.
-     *
-     * @return the rightmost solved column edge, or 0 when the chain holds no columns
-     */
-    public double contentRightEdgeSs() {
-        return nudges.lineColumns().columns().stream()
-            .mapToDouble(ElementColumn::getRightEdgeXSs)
-            .max()
-            .orElse(0);
-    }
-
     public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs, Line line) {
         return hitTester.hitTestHeaderKeyEdit(mouseXSs, line);
     }
@@ -407,10 +401,16 @@ public final class LayoutResult {
     }
 
     /**
-     * @param nudges already applied to their columns
+     * @param cautionary {@code null} when the line draws none
+     * @param nudges     already applied to their columns
      */
-    static Builder builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalNudges nudges) {
-        return new Builder(staffHeader, lyricMeasurement, nudges);
+    static Builder builder(
+        StaffHeader staffHeader,
+        CautionaryKeySignature.@Nullable Placement cautionary,
+        LyricMeasurement lyricMeasurement,
+        HorizontalNudges nudges) {
+
+        return new Builder(staffHeader, cautionary, lyricMeasurement, nudges);
     }
 
     @Override
@@ -663,6 +663,7 @@ public final class LayoutResult {
         private final DecorationLayouts.Builder decorationLayouts;
         private final Map<StaffElement, SlideLayout> slideLayouts;
         private final StaffHeader staffHeader;
+        private final CautionaryKeySignature.@Nullable Placement cautionary;
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
@@ -673,8 +674,14 @@ public final class LayoutResult {
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
         private boolean overflowsStaffWidth = false;
 
-        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalNudges nudges) {
+        Builder(
+            StaffHeader staffHeader,
+            CautionaryKeySignature.@Nullable Placement cautionary,
+            LyricMeasurement lyricMeasurement,
+            HorizontalNudges nudges) {
+
             this.staffHeader = staffHeader;
+            this.cautionary = cautionary;
             this.lyricMeasurement = lyricMeasurement;
             this.nudges = nudges;
             beamLayouts = new HashMap<>();
@@ -689,6 +696,10 @@ public final class LayoutResult {
 
         public LineColumns lineColumns() {
             return nudges.lineColumns();
+        }
+
+        public StaffHeader staffHeader() {
+            return staffHeader;
         }
 
         /**

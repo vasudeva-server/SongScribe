@@ -37,7 +37,6 @@ import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
-import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
@@ -479,7 +478,7 @@ class LineSelectionHandler {
     }
 
     private boolean isWithinHeaderXSs(double xSs) {
-        return HorizontalSpacingCalculator.isWithinHeaderXSs(xSs, lc.getLine());
+        return lc.requireLayoutResult().staffHeader().containsXSs(xSs);
     }
 
     /**

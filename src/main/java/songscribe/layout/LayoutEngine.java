@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,8 +55,6 @@ import songscribe.util.LogUtils;
 public class LayoutEngine {
 
     private static final Logger LOG = LoggerFactory.getLogger(LayoutEngine.class);
-
-    static final double CLEF_X_POSITION_SS = 0.625;  // 5px
 
     // Not the drawn beam thickness (that is BeamMetrics.BEAM_THICKNESS_SS) — only
     // the base the raster-thickening factor scales.
@@ -87,9 +86,6 @@ public class LayoutEngine {
      * displaced augmentation-dot row, so the tie clears the dot (LilyPond {@code generate_configuration}).
      */
     static final double TIE_DOT_ROW_NUDGE_SS = 0.25;
-
-    /** Slack for deciding whether a line's closing barline stands flush with the end of the staff; absorbs the spring solve's rounding, nothing more. */
-    private static final double FLUSH_RIGHT_CLOSER_TOLERANCE_SS = 0.01;
 
     /** Distance a tie endpoint clears a staff line by, in the arc direction (LilyPond tip-staff-line-clearance). */
     public static final double STAFF_LINE_TIE_CLEARANCE_GAP_SS = 0.225;
@@ -186,34 +182,54 @@ public class LayoutEngine {
         // column's X.
         nudges.apply();
 
-        // The header (clef and key signature) depends on the line's key alone, so the builder
-        // opens with it.
-        var builder = LayoutResult.builder(createStaffHeader(line), lyricMeasurement, nudges);
-        builder.setOverflowsStaffWidth(!spaced.fitsStaffWidth());
+        var lineColumns = nudges.lineColumns();
+        var overflowsStaffWidth = !spaced.fitsStaffWidth();
+        var staffHeader = StaffHeader.of(line.getRunningKey());
+        var cautionary = placeCautionary(lineColumns, overflowsStaffWidth);
+        var crossingLimits = LineCrossingLimits.of(staffHeader, lineColumns, cautionary);
+
+        var builder = LayoutResult.builder(staffHeader, cautionary, lyricMeasurement, nudges);
+        builder.setOverflowsStaffWidth(overflowsStaffWidth);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
-        calculateTies(builder);
+        calculateTies(builder, crossingLimits);
         calculateSlides(builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
         verticalCalculator.calculate(builder);
 
-        buildLyricLayout(builder, enteringLyricMark);
+        buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, crossingLimits));
 
         return buildLayoutResult(builder);
     }
 
-    private void buildLyricLayout(
-        LayoutResult.Builder builder, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+    /**
+     * @param lineColumns at their final X
+     * @return {@code null} when the line draws no cautionary
+     */
+    private static CautionaryKeySignature.@Nullable Placement placeCautionary(
+        LineColumns lineColumns, boolean overflowsStaffWidth) {
 
-        var lineColumns = builder.lineColumns();
-        var edges = new LyricLayoutBuilder.LineEdges(
-            enteringLyricMark,
-            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(lineColumns.line()),
-            lineExitLimitXSs(lineColumns));
+        var line = lineColumns.line();
+        var cautionary = CautionaryKeySignature.from(line);
+
+        if (cautionary == null) {
+            return null;
+        }
+
+        var contentRightEdgeSs = lineColumns.columns().stream()
+            .mapToDouble(ElementColumn::getRightEdgeXSs)
+            .max()
+            .orElse(0);
+
+        return cautionary.placeIn(
+            overflowsStaffWidth, contentRightEdgeSs, line.getSong().getLineWidthSs().value());
+    }
+
+    private void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
         var lyricResult = LyricLayoutBuilder.build(
-            lineColumns.columns(),
+            builder.lineColumns().columns(),
             lyricMeasurement.metrics().widths(),
             edges);
 
@@ -466,75 +482,25 @@ public class LayoutEngine {
      * A tie whose two notes sit in different lines is laid out once per line, and each line draws
      * only the half it owns.
      */
-    private void calculateTies(LayoutResult.Builder builder) {
+    private void calculateTies(LayoutResult.Builder builder, LineCrossingLimits crossingLimits) {
         var lineColumns = builder.lineColumns();
-        var line = lineColumns.line();
-        var ties = line.ownedTies();
 
-        if (ties.isEmpty()) {
-            return;
-        }
-
-        // Resolved once for the line: both limits depend on the line's own edges, not on any
-        // tie, so every half running off an edge stops in the same place.
-        var openLimits = new OpenTieLimits(
-            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(lineColumns));
-
-        for (var placement : ties) {
-            builder.addTieLayout(tieLayout(placement, lineColumns, openLimits));
+        for (var placement : lineColumns.line().ownedTies()) {
+            builder.addTieLayout(tieLayout(placement, lineColumns, crossingLimits));
         }
     }
 
     /**
-     * @param startXSs where a half entering from the left begins — the staff header's right edge
-     * @param endXSs   where a half exiting to the right stops — see {@link #lineExitLimitXSs}
-     */
-    private record OpenTieLimits(double startXSs, double endXSs) {}
-
-    /**
-     * X at which a mark exiting through this line's right edge stops, so that a tie's half and the
-     * hyphens of a word that continues on the next line stop in the same place: the left edge of
-     * the line's closing barline or repeat when that closer stands flush with the end of the staff
-     * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
-     * included.
-     */
-    private static double lineExitLimitXSs(LineColumns lineColumns) {
-        var line = lineColumns.line();
-        var elementCount = line.elementCount();
-        var lineWidthSs = line.getSong().getLineWidthSs().value();
-
-        if (elementCount == 0) {
-            return lineWidthSs;
-        }
-
-        var lastElement = line.getElement(elementCount - 1);
-        var lastType = lastElement.getType();
-
-        if (!lastType.isBar()) {
-            return lineWidthSs;
-        }
-
-        var lastColumn = lineColumns.require(lastElement);
-
-        if (lastColumn.getRightEdgeXSs() < lineWidthSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
-            return lineWidthSs;
-        }
-
-        return lastColumn.getXSs();
-    }
-
-    /**
-     * @param placement  the tie being laid out and its place in the line; the arc is seated
-     *                   against the tie's anchor note
-     * @param columns    the columns of this line
-     * @param openLimits where this line's edges stop an open end; the side that attaches to a
-     *                   notehead ignores its half of this
+     * @param placement      the tie being laid out and its place in the line; the arc is seated
+     *                       against the tie's anchor note
+     * @param columns        the columns of this line
+     * @param crossingLimits where this line's edges stop an open end; the side that attaches to a
+     *                       notehead ignores its half of this
      */
     private LayoutResult.TieLayout tieLayout(
         Line.TiePlacement placement,
         LineColumns columns,
-        OpenTieLimits openLimits) {
+        LineCrossingLimits crossingLimits) {
 
         var tie = placement.tie();
 
@@ -565,7 +531,7 @@ public class LayoutEngine {
         // left endpoint (tie extends rightward), -1 for the right.
         //
         // An open end has no notehead to attach to and terminates at a line edge instead: the half
-        // leaving the earlier line runs on to the right staff edge, and the half entering the later
+        // leaving the earlier line runs on toward the right staff edge, and the half entering the later
         // line starts where the music does, past the clef and key signature.
         //
         // That is LilyPond's rule in tie-formatting-problem.cc set_column_chord_outline: when the
@@ -584,21 +550,22 @@ public class LayoutEngine {
         // So the continuation half begins where the music does, past the header, and LilyPond's
         // rule and SongScribe's layout agree without either having to be bent. Taken instead to
         // X 0, the arc would be drawn straight across the clef, reading as a marking on the header
-        // rather than as the continuation of a tie. The other end is bounded the same way — see
-        // lineExitLimitXSs.
+        // rather than as the continuation of a tie. LineCrossingLimits bounds the other end the
+        // same way.
         //
-        // An open end takes the same NOTE_HEAD_GAP_SS as an attached one. LilyPond applies it in
-        // one unconditional step after both attachments are resolved
+        // An open end at the right edge takes the same NOTE_HEAD_GAP_SS as an attached one. LilyPond
+        // applies it in one unconditional step after both attachments are resolved
         // (`conf->attachment_x_.widen (-details_.x_gap_)`, tie-formatting-problem.cc:580), with no
         // test for whether an end is a notehead or a break column, so the arc stands off the
-        // header and the barline by exactly what it stands off a notehead.
+        // barline by exactly what it stands off a notehead. The end at the header takes the wider
+        // LineCrossingLimits.HEADER_GAP_SS instead, which entryXSs holds already.
         var attachment = seatSs > Staff.HALF_SPACE_SS ? TieAttachment.CENTER : TieAttachment.FACING_EDGE;
         var startXSs = placement.holdsAnchor()
             ? tieStartXSs(columns.require(tie.anchor()), attachment)
-            : openLimits.startXSs() + NOTE_HEAD_GAP_SS;
+            : crossingLimits.entryXSs();
         var endXSs = placement.holdsEnd()
             ? tieEndXSs(columns.require(tie.end()), attachment)
-            : openLimits.endXSs() - NOTE_HEAD_GAP_SS;
+            : crossingLimits.exitXSs() - NOTE_HEAD_GAP_SS;
 
         var tieWidthSs = endXSs - startXSs;
 
@@ -821,13 +788,6 @@ public class LayoutEngine {
 
     private static double tieHeightForOuterEdgeDistSs(double outerEdgeDistSs, double halfStrokeSs) {
         return (outerEdgeDistSs - halfStrokeSs) / TIE_APEX_CONTROL_REACH - TIE_MID_THICKNESS_SS;
-    }
-
-    private static StaffHeader createStaffHeader(Line line) {
-        return new StaffHeader(
-            CLEF_X_POSITION_SS,
-            HorizontalSpacingCalculator.calculateKeySignatureXSs(),
-            line.getRunningKey());
     }
 
     private record BeamElementGeometry(

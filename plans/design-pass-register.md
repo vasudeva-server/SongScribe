@@ -154,7 +154,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | *Independent.* |
+| 18h | Staff ends | `layout`: `StaffHeader`, `LineCrossingLimits`, `LineKeys`, `CautionaryKeySignature` | 🔄 | *Independent.* |
 | 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange`; `shape`: `BezierBow` | ⏳ | After 18h: the tie curve needs the header's right edge. |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | |
@@ -794,14 +794,6 @@ the reason for it is still in hand.
   `getStemLayout` (`:200`), which has the same form, at step 3.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i).
-- **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
-  (`LayoutEngine.java:58`), `LayoutEngine.createStaffHeader` (`:826`),
-  `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
-  `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:77-121`). This
-  ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:88,98,111`), and the readers of
-  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:105`,
-  `LayoutHitTester.java:59`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
-  right-end counterpart, has no owner either; step 2 places it.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
   computation and the `TIE_*` constants (`LayoutEngine.calculateTies` `:469`, `tieLayout` `:534`,
   constants from `:77`) and the Bezier evaluation (`NoteAttachedStacker.java:336-368`) move into it.
@@ -1061,6 +1053,10 @@ when the user changes the decision.
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
+- A tie, a hyphen and a melisma line that continue on the next line all stop at the barline before the
+  accidentals, when the line ends in a cautionary key signature.
+- A tie and a melisma line that continue from the line before start 0.75 staff space right of the staff
+  header.
 
 **Lines and the end of a song**
 

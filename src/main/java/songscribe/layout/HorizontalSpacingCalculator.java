@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,9 +38,6 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.HairpinMetrics;
-import songscribe.engraving.StaffHeaderMetrics;
-import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.LogUtils;
 
 /**
@@ -72,54 +70,6 @@ public final class HorizontalSpacingCalculator {
     public static final double BEAM_GROUP_INTERNAL_REST_FACTOR = 0.8;
 
     private HorizontalSpacingCalculator() {
-    }
-
-    public static double calculateFirstInkXSs(Line line) {
-        return calculateFirstInkXSs(line.getRunningKey());
-    }
-
-    /**
-     * The first-note gap starts at a different edge depending on what the note follows, as in
-     * LilyPond: a key signature's right edge, or, for a bare clef, the clef's <em>left</em> edge,
-     * with a floor on the whole span.
-     */
-    public static double calculateFirstInkXSs(Key key) {
-        if (key.signatureWidthSs() == 0) {
-            return LayoutEngine.CLEF_X_POSITION_SS
-                + Math.max(SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF), StaffHeaderMetrics.CLEF_FIRST_NOTE_SPAN_SS);
-        }
-
-        return calculateHeaderRightEdgeSs(key)
-            + StaffHeaderMetrics.KEY_SIGNATURE_FIRST_NOTE_GAP_SS;
-    }
-
-    /** The only place {@link StaffHeaderMetrics#CLEF_GAP_SS} is applied; {@link StaffHeader} does not carry it. */
-    public static double calculateKeySignatureXSs() {
-        return LayoutEngine.CLEF_X_POSITION_SS
-            + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF)
-            + StaffHeaderMetrics.CLEF_GAP_SS;
-    }
-
-    public static double calculateHeaderRightEdgeSs(Line line) {
-        return calculateHeaderRightEdgeSs(line.getRunningKey());
-    }
-
-    public static double calculateHeaderRightEdgeSs(Key key) {
-        var keySignatureWidthSs = key.signatureWidthSs();
-
-        if (keySignatureWidthSs == 0) {
-            return LayoutEngine.CLEF_X_POSITION_SS + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF);
-        }
-
-        return calculateKeySignatureXSs() + keySignatureWidthSs;
-    }
-
-    /**
-     * A point exactly on the header's right edge counts as inside, so this agrees with the
-     * staff-line hit region.
-     */
-    public static boolean isWithinHeaderXSs(double xSs, Line line) {
-        return xSs <= calculateHeaderRightEdgeSs(line);
     }
 
     /**
@@ -310,18 +260,45 @@ public final class HorizontalSpacingCalculator {
      *                floor must key off the pair's elements rather than off their position in
      *                this list.
      */
-    private static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
+    private static List<Spring> buildSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
         var springs = new ArrayList<Spring>();
 
         for (var i = 0; i < columns.size() - 1; i++) {
             springs.add(buildSpring(ColumnGap.at(columns, i), line));
         }
 
+        if (!springs.isEmpty() && cautionaryAfter(columns.getLast(), line, keys) != null) {
+            var lastGapIndex = springs.size() - 1;
+            var floorSs = melismaExitFloorSs(ColumnGap.at(columns, lastGapIndex));
+
+            springs.set(lastGapIndex, springs.getLast().withStrutAtLeastSs(floorSs));
+        }
+
         return springs;
     }
 
-    private static List<Spring> buildLiftedSprings(List<ElementColumn> columns, Line line) {
-        return LyricLift.applyLyricLift(buildSprings(columns, line), columns);
+    /**
+     * A melisma that runs on into the next line stops at the closing barline when a cautionary
+     * stands behind it, so its minimum length must fit in front of that barline.
+     *
+     * @param lastGap the last gap of a line that ends in a cautionary
+     */
+    private static double melismaExitFloorSs(ColumnGap lastGap) {
+        if (!lastGap.curr().getElement().getType().isBar() || !lastGap.lyricBefore().leavesMelismaOpen()) {
+            return 0;
+        }
+
+        return lastGap.lyricBefore().rightReachSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
+    }
+
+    private static @Nullable CautionaryKeySignature cautionaryAfter(
+        ElementColumn lastColumn, Line line, LineKeys keys) {
+
+        return CautionaryKeySignature.from(keys, lastColumn.getElement(), line.getSong().getLineRest());
+    }
+
+    private static List<Spring> buildLiftedSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
+        return LyricLift.applyLyricLift(buildSprings(columns, line, keys), columns);
     }
 
     /**
@@ -330,10 +307,11 @@ public final class HorizontalSpacingCalculator {
      * land.
      *
      * @param columns as for a solve; a column of an element that is not on {@code line} is allowed
+     * @param keys    the keys the solve runs against
      * @return one spring per gap, whose natural length is the gap on a line with room to spare
      */
-    static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line) {
-        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line), columns);
+    static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
+        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, keys), columns);
     }
 
     /**
@@ -353,8 +331,8 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * The first-note gap ends at the first column's leftmost ink, its accidentals included, so a
-     * note with an accidental has the same visible gap as a bare note. A first syllable stays at
-     * least {@link StaffHeaderMetrics#FIRST_SYLLABLE_CLEARANCE_SS} clear of the header, and moves
+     * note with an accidental has the same visible gap as a bare note. A first syllable starts no
+     * farther left than {@link StaffHeader#firstSyllableLimitXSs}, and moves
      * the column right only when the gap alone does not give that clearance. So removing an
      * accidental or a syllable never moves the first note right. The "?" of a missing lyric asks for
      * no clearance.
@@ -372,10 +350,10 @@ public final class HorizontalSpacingCalculator {
      * @param columns as for {@link #calculateAnchorXSs(List, Line)}
      */
     public static double calculateAnchorXSs(List<ElementColumn> columns, Key headerKey) {
+        var header = StaffHeader.of(headerKey);
         var firstLyric = LyricPlace.startingAt(columns, 0);
-        var inkClearedXSs = calculateFirstInkXSs(headerKey) - columns.getFirst().getLeftExtentSs();
-        var syllableClearedXSs = calculateHeaderRightEdgeSs(headerKey)
-            + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS
+        var inkClearedXSs = header.firstInkXSs() - columns.getFirst().getLeftExtentSs();
+        var syllableClearedXSs = header.firstSyllableLimitXSs()
             + (firstLyric.isLyricMissing() ? 0 : firstLyric.leftReachSs());
 
         return Math.max(inkClearedXSs, syllableClearedXSs);
@@ -396,13 +374,15 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The score clips everything past the end of the staff, so a syllable and the connector it opens
-     * into the next line end before it. The "?" of a missing lyric asks for no room there.
+     * The score clips everything past the end of the staff, so a syllable ends before it. The
+     * connector that the syllable opens into the next line ends before the barline of a cautionary, or
+     * before the end of the staff when there is none. The "?" of a missing lyric asks for no room there.
      *
      * @param columns never empty
      */
     private static double trailingReservationSs(List<ElementColumn> columns, Line line, LineKeys keys) {
-        var glyphReservationSs = glyphTrailingReservationSs(columns.getLast(), line, keys);
+        var cautionary = cautionaryAfter(columns.getLast(), line, keys);
+        var glyphReservationSs = glyphTrailingReservationSs(columns.getLast(), line, cautionary);
         var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
 
         if (lastLyric.isLyricMissing()) {
@@ -421,6 +401,11 @@ public final class HorizontalSpacingCalculator {
             gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
         }
 
+        // The last column holds a syllable, so no barline ends the music and the cautionary draws its own.
+        if (cautionary != null && lastLyric.opensConnector()) {
+            gapToStaffEndSs += cautionary.barLineToStaffEndSs();
+        }
+
         return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);
     }
 
@@ -431,10 +416,8 @@ public final class HorizontalSpacingCalculator {
      * line rest; taking the larger of the two would leave it further from its barline than
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
      */
-    private static double glyphTrailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
-        var lineRest = line.getSong().getLineRest();
-        var lastElement = lastColumn.getElement();
-        var cautionary = CautionaryKeySignature.from(keys, lastElement, lineRest);
+    private static double glyphTrailingReservationSs(
+        ElementColumn lastColumn, Line line, @Nullable CautionaryKeySignature cautionary) {
 
         if (cautionary != null) {
             return lastColumn.getRightExtentSs() + cautionary.reservationSs();
@@ -443,7 +426,9 @@ public final class HorizontalSpacingCalculator {
         // The song's own terminal-identity test, not a bare type check: a barline that merely looks
         // like a terminal — one ending a non-last line, or a projected clone that is not the line's
         // element — is not pinned flush-right, so it still owes the trailing rest.
-        var trailingGapSs = lastElement.isSongTerminal() ? 0.0 : lineRest.valueSs();
+        var trailingGapSs = lastColumn.getElement().isSongTerminal()
+            ? 0.0
+            : line.getSong().getLineRest().valueSs();
 
         return lastColumn.getRightExtentSs() + trailingGapSs;
     }
@@ -455,7 +440,9 @@ public final class HorizontalSpacingCalculator {
      * A solve that fits keeps every syllable inside the line width of the line's song, and a syllable
      * that opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
      * a melisma into the next line at least the melisma's minimum length inside it, because the
-     * score clips everything past the end of the staff.
+     * score clips everything past the end of the staff. On a line that ends in a
+     * {@link CautionaryKeySignature}, that hyphen or melisma has its room in front of the barline before
+     * the accidentals.
      *
      * @param columns never empty
      */
@@ -473,13 +460,13 @@ public final class HorizontalSpacingCalculator {
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var springs = buildIdealSprings(columns, line);
+        var springs = buildIdealSprings(columns, line, keys);
         var firstXSs = calculateAnchorXSs(columns, keys.headerKey());
         var reservationSs = trailingReservationSs(columns, line, keys);
         var result = solveChain(springs, firstXSs, reservationSs, lineWidthSs);
 
         if (LogUtils.isTracingSpacing(LOG)) {
-            var lifted = buildLiftedSprings(columns, line);
+            var lifted = buildLiftedSprings(columns, line, keys);
             logLineSolve(columns, line, lifted, springs, result, lineWidthSs - firstXSs - reservationSs);
         }
 

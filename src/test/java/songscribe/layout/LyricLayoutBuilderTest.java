@@ -151,7 +151,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
         var result = build(
             List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(hyphen.endXSs())
@@ -212,17 +212,15 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         var result = build(
             List.of(stop),
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, new LineCrossingLimits(HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
-        var expectedStartXSs = HEADER_ENTRY_XSS + LyricLayoutBuilder.MELISMA_CONTINUATION_GAP_SS;
-
-        assertThat(stop.getNoteheadRightEdgeXSs() - expectedStartXSs)
+        assertThat(stop.getNoteheadRightEdgeXSs() - HEADER_ENTRY_XSS)
             .as("the fixture reaches the case only if the notehead stands past the minimum melisma length")
             .isGreaterThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
         assertThat(extender.startXSs())
-            .as("the melisma stands off the staff header by the continuation gap")
-            .isCloseTo(expectedStartXSs, within(TOLERANCE_SS));
+            .as("the melisma starts where a mark enters the line")
+            .isCloseTo(HEADER_ENTRY_XSS, within(TOLERANCE_SS));
         assertThat(extender.endXSs())
             .as("the melisma ends at the right edge of the notehead that ends it")
             .isCloseTo(stop.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
@@ -323,7 +321,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAWordThatRunsOffTheLineThroughCarriersReachesTheExitLimit(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(testCase.entering(), new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(result.connectors())
@@ -339,7 +337,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testTheMarkIntoTheNextLineIsTheChainThatRunsOffTheLine(MarkIntoNextLineCase testCase) {
         var result = build(
             testCase.columns(),
-            new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(testCase.entering(), new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
 
         assertThat(result.markIntoNextLine()).isEqualTo(testCase.expected());
     }
@@ -675,7 +673,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns) {
         return build(
             columns,
-            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(ENTRY_XSS, FAR_EXIT_LIMIT_XSS)));
     }
 
     private static LyricLayoutBuilder.Result build(

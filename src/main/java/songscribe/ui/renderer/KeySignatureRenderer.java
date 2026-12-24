@@ -63,21 +63,11 @@ public final class KeySignatureRenderer {
         drawRun(g2, element.drawnAccidentals(), frame.resolveElementXSs(element, invariants), invariants);
     }
 
-    /**
-     * What is drawn, and where, are {@link CautionaryKeySignature}'s answers, so that the space
-     * layout reserved and the hit target cannot disagree with the glyphs.
-     */
     public void renderCautionary(
         Graphics2D g2,
-        CautionaryKeySignature cautionary,
+        CautionaryKeySignature.Placement placement,
         LineInvariants invariants
     ) {
-        var layoutResult = invariants.getLayoutResult();
-        var placement = cautionary.placeIn(
-            layoutResult.overflowsStaffWidth(),
-            layoutResult.contentRightEdgeSs(),
-            invariants.getSong().getLineWidthSs().value());
-
         try (var _ = GraphicsState.save(g2, COLOR)) {
             g2.setColor(RenderingUtils.ELEMENT_COLOR);
 
@@ -86,7 +76,7 @@ public final class KeySignatureRenderer {
                     g2, withBarLine.barLineXSs(), invariants.getMiddleLineYSs());
             }
 
-            drawRun(g2, cautionary.accidentals(), placement.accidentalsXSs(), invariants);
+            drawRun(g2, placement.extent().accidentals(), placement.accidentalsXSs(), invariants);
         }
     }
 

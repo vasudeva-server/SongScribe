@@ -80,7 +80,7 @@ public final class HitRegionBuilder {
         addBeams(line, layoutResult, builder);
         addAttribution(layoutResult, builder);
         addSongTempoMark(layoutResult, builder);
-        addStaffLine(line, builder);
+        addStaffLine(layoutResult, builder);
 
         return builder.build();
     }
@@ -257,12 +257,11 @@ public final class HitRegionBuilder {
      * Deliberately reachable only from the header at the left, never by clicking a staff line
      * under the music: a click among the notes belongs to the notes.
      */
-    private static void addStaffLine(Line line, HitRegistry.Builder builder) {
-        var headerRightEdgeSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line);
+    private static void addStaffLine(LayoutResult layoutResult, HitRegistry.Builder builder) {
         var rectSs = new Rectangle2D.Double(
             0,
             -STAFF_HIT_RADIUS_SS,
-            headerRightEdgeSs,
+            layoutResult.staffHeader().rightEdgeXSs(),
             2 * STAFF_HIT_RADIUS_SS);
         addRegion(builder, rectSs, new HitTarget.StaffLine());
     }

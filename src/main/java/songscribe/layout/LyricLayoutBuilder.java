@@ -60,18 +60,12 @@ import songscribe.dom.StaffElement;
  * </ul>
  * <p>
  * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
- * that ends at {@link LineEdges#exitLimitXSs}. The caller threads {@link Result#markIntoNextLine()}
+ * that ends at {@link LineCrossingLimits#exitXSs}. The caller threads {@link Result#markIntoNextLine()}
  * into the next line's {@link LineEdges#enteringMark}, so that line emits a matching leading
- * extender from {@link #MELISMA_CONTINUATION_GAP_SS} past {@link LineEdges#entryXSs}, or the
+ * extender from {@link LineCrossingLimits#entryXSs}, or the
  * hyphen of a word that continues onto it.
  */
 public final class LyricLayoutBuilder {
-
-    /**
-     * How far a melisma continued from the previous line stands off the staff header, the same
-     * distance a continued tie stands off it.
-     */
-    public static final double MELISMA_CONTINUATION_GAP_SS = 0.2;
 
     private LyricLayoutBuilder() {}
 
@@ -118,11 +112,8 @@ public final class LyricLayoutBuilder {
      * Where the line's lyrics meet the lines on either side.
      *
      * @param enteringMark the connector that enters the line through its left edge
-     * @param entryXSs     where a mark that enters through the line's left edge begins:
-     *                     the staff header's right edge
-     * @param exitLimitXSs where a mark that exits through the line's right edge stops
      */
-    public record LineEdges(EnteringMark enteringMark, double entryXSs, double exitLimitXSs) {}
+    public record LineEdges(EnteringMark enteringMark, LineCrossingLimits limits) {}
 
     /**
      * Builds lyric boxes and connectors for a single line.
@@ -135,7 +126,7 @@ public final class LyricLayoutBuilder {
      * after it on the line waits for the word's next syllable, it is a
      * {@link LyricConnectorLayout.Kind#DANGLING_HYPHEN} that ends at the left edge of that note.
      * Otherwise the word continues onto the next line, and the hyphen is a
-     * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineEdges#exitLimitXSs}, word
+     * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineCrossingLimits#exitXSs}, word
      * carriers on the line included.
      *
      * @param columns per-element columns in line order (X positions already finalized)
@@ -249,9 +240,10 @@ public final class LyricLayoutBuilder {
         }
 
         var activeExtender = state.activeExtender;
+        var exitXSs = edges.limits().exitXSs();
 
         if (activeExtender != null) {
-            connectors.add(danglingExtender(activeExtender, edges.exitLimitXSs()));
+            connectors.add(danglingExtender(activeExtender, exitXSs));
         }
 
         // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
@@ -267,8 +259,7 @@ public final class LyricLayoutBuilder {
                     emptySlot.getLeftEdgeXSs(),
                     LyricConnectorLayout.Kind.DANGLING_HYPHEN));
             } else {
-                connectors.add(hyphenConnector(
-                    pendingHyphen, edges.exitLimitXSs(), LyricConnectorLayout.Kind.HYPHEN));
+                connectors.add(hyphenConnector(pendingHyphen, exitXSs, LyricConnectorLayout.Kind.HYPHEN));
                 wordRunsOffLine = true;
             }
         }
@@ -440,7 +431,7 @@ public final class LyricLayoutBuilder {
         boolean syllableSpansGraceHostUnion
     ) {
         static ActiveExtender leadingContinuation(double entryXSs) {
-            return new ActiveExtender(entryXSs + MELISMA_CONTINUATION_GAP_SS, null, false);
+            return new ActiveExtender(entryXSs, null, false);
         }
     }
 
@@ -454,7 +445,7 @@ public final class LyricLayoutBuilder {
 
         ExtenderState(LineEdges edges) {
             activeExtender = edges.enteringMark() == EnteringMark.EXTENDER
-                ? ActiveExtender.leadingContinuation(edges.entryXSs())
+                ? ActiveExtender.leadingContinuation(edges.limits().entryXSs())
                 : null;
             hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
         }

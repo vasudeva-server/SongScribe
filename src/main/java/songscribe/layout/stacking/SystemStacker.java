@@ -29,7 +29,6 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.AttributionMetrics;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
@@ -99,10 +98,9 @@ public class SystemStacker {
      * column stacks above it. The mark reserves no horizontal space.
      */
     private void stackTempoMark(LayoutResult.Builder builder) {
-        var line = context.getLine();
         var content = MetronomeContent.forTempo(song.getTempo(), annotationFont());
 
-        var xSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line)
+        var xSs = builder.staffHeader().rightEdgeXSs()
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
 
         var placed = systemLayer.reserveAbove(

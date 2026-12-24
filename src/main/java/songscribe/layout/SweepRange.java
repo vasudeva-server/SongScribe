@@ -94,8 +94,7 @@ public final class SweepRange {
             return null;
         }
 
-        var headerRightEdgeSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line);
-        var leftLimitSs = headerRightEdgeSs + DocumentScale.toSs(HEADER_GAP).value();
+        var leftLimitSs = layoutResult.staffHeader().rightEdgeXSs() + DocumentScale.toSs(HEADER_GAP).value();
 
         return new SweepRange(columns, leftLimitSs, rightLimitSs);
     }

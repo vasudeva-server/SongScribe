@@ -88,7 +88,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
         assertThat(layOut(line).getElementXSs(inserted))
             .as("the fixture reaches the case only if the accidental moves the note past the gap end")
-            .isGreaterThan(HorizontalSpacingCalculator.calculateFirstInkXSs(line));
+            .isGreaterThan(StaffHeader.of(line.getRunningKey()).firstInkXSs());
     }
 
     @Test

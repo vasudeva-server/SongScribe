@@ -32,7 +32,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.ViewPx;
-import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.ui.component.InsertionPointOverlay;
@@ -327,7 +326,7 @@ public final class InsertionPointMode {
 
         // Nothing can be inserted into the staff header or past the staff's right edge,
         // whatever is being placed, so outside that span there is no insertion point to show.
-        if (HorizontalSpacingCalculator.isWithinHeaderXSs(mouseXSs, line)
+        if (layoutResult.staffHeader().containsXSs(mouseXSs)
             || mouseXSs > line.getSong().getLineWidthSs().value()) {
             clearTarget();
             return;

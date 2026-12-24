@@ -56,7 +56,7 @@ public final class LayoutHitTester {
      * @return {@code null} when {@code mouseXSs} falls outside the header
      */
     public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs, Line line) {
-        return HorizontalSpacingCalculator.isWithinHeaderXSs(mouseXSs, line) ? line : null;
+        return layoutResult.staffHeader().containsXSs(mouseXSs) ? line : null;
     }
 
     /**
@@ -70,22 +70,19 @@ public final class LayoutHitTester {
      *         drawn run of accidentals
      */
     public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
-        var cautionary = CautionaryKeySignature.from(line);
+        var cautionary = layoutResult.cautionary();
 
         if (cautionary == null) {
             return null;
         }
 
-        var song = line.getSong();
-        var startXSs = cautionary.placeIn(
-            layoutResult.overflowsStaffWidth(), layoutResult.contentRightEdgeSs(), song.getLineWidthSs().value()
-        ).accidentalsXSs();
+        var startXSs = cautionary.accidentalsXSs();
 
-        if (mouseXSs < startXSs || mouseXSs > startXSs + cautionary.accidentalsWidthSs()) {
+        if (mouseXSs < startXSs || mouseXSs > startXSs + cautionary.extent().widthSs()) {
             return null;
         }
 
-        return song.getLine(line.index() + 1);
+        return line.getSong().getLine(line.index() + 1);
     }
 
     /**

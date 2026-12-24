@@ -126,6 +126,13 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
             && pairMelisma() == PairMelisma.NONE;
     }
 
+    /** Whether a hyphen or a melisma line runs on from the syllable past this place. */
+    boolean opensConnector() {
+        return leavesMelismaOpen()
+            || textColumn.getLyric() instanceof Lyric.Syllable syllable && syllable.end()
+            .continuesWord();
+    }
+
     /**
      * @param unionWidthSs from the origin of the grace note to the right edge of the host's notehead
      */
