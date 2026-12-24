@@ -1233,6 +1233,9 @@ when the user changes the decision.
 - The file name that Save suggests for a song that was never saved holds a space in place of each
   character of the title that a file name cannot hold (`/ \ : * ? " < > |`), as it does for a line
   break: "AC/DC" suggests "AC DC".
+- A song with no title is not saved. The UI does not let the user empty the title, so only a file that
+  was changed outside SongScribe has none. Save and Save As then show a warning alert with the title
+  "Save" and the message "A song without a title cannot be saved."
 
 **Attachments and playback**
 

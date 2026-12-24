@@ -85,6 +85,12 @@ Paths are under `src/main/java/songscribe/` unless stated.
   (`ui/component/StatusBar.getDurationText`); the title field filter
   (`ui/component/InputUtils.MaxLinesDocumentFilter`), which now takes each Unicode line terminator as a
   line break.
+- **→ Step 4.** `ui/Output.java`: `refusalKey` and the changed Javadoc of `confirm` and of the enum, for
+  the refusal to save a song with no title, are not checked against `.claude/rules/contracts.md`.
+- **→ Step 5.** `Output.SAVE` refuses a song with an empty title (`ui/Output.java`, `refusalKey`), on the
+  user's decision after step 3, and no test covers it. `e2e/SaveBlockedByLintTest` is the nearest e2e
+  test. With that refusal, `SongMetadata.suggestedFileName` meets an empty title part only for a title
+  made of characters that a file name cannot hold, such as "?".
 - **→ Step 9.** Behavior that changed, for the report: a line terminator other than `\n`, `\r\n` and
   `\r` in a song text (U+0085, U+2028, U+2029, a form feed, a vertical tab) is now a line break in every
   text; a form feed and a vertical tab were removed before. The suggested file name of a numbered song

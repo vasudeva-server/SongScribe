@@ -637,7 +637,8 @@ public final class ScoreView
      *     shows nothing more
      */
     public boolean confirmOutput(Output output) {
-        return finishPendingEntry() && output.confirm(this, getLintReport());
+        return finishPendingEntry()
+            && output.confirm(this, getSong().getMetadata().title(), getLintReport());
     }
 
     /**
