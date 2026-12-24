@@ -915,6 +915,8 @@ public final class Line implements LyricRun<Line>, EditableRun {
      *     is heard
      * @invariant the elements of a tuplet together take the performed time of their total played
      *     duration, rounded half up, so rounding does not add up over the tuplet
+     * @invariant each element of a tuplet takes its own played duration at the ratio of the tuplet,
+     *     to within one tick
      */
     public int performedTicksAt(int elementIndex) {
         var writtenTicks = getElement(elementIndex).playedDuration();

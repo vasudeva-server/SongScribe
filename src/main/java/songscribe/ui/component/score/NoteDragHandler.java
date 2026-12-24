@@ -38,7 +38,7 @@ import songscribe.prefs.PrefsKey;
 import songscribe.ui.Mode;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.MidiController;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.NotePreview;
 
 /**
  * Handles press/drag/release for pitch-dragging a note head in SELECT mode, driving
@@ -254,8 +254,7 @@ class NoteDragHandler {
             // Nothing sounds during the live drag itself; the anchor is played only now, once
             // the song's chain walk run by commit has decided what it sounds.
             if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
-                PlayThread.sendNoteOn(dragLine.noteAt(elementIndex).getPitch());
-                PitchShifter.scheduleAnchorNoteOff(dragLine, elementIndex);
+                new NotePreview(dragLine.noteAt(elementIndex).getPitch(), MidiController.chosenProgram()).start();
             }
         }
 

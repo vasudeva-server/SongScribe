@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * Test-only capture of exceptions thrown on background threads.
  *
- * <p>A raw {@code Thread} (e.g. {@code PlayThread}, {@code MainFrame}'s startup-gate
+ * <p>A raw {@code Thread} (e.g. {@code NotePreview}'s thread, {@code MainFrame}'s startup-gate
  * thread, {@code SystemThemeDetector}'s poll thread) that throws goes to the JVM's
  * default uncaught-exception handler, which just prints a stack trace and moves on —
  * invisible to the test that triggered it. This installs a handler that records the

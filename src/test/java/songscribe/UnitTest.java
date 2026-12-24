@@ -37,7 +37,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.EditAnswer;
-import songscribe.dom.OpName;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
@@ -45,6 +44,7 @@ import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.LineRest;
+import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.dom.SongMockStubs;
 import songscribe.dom.Ss;
@@ -124,7 +124,7 @@ public abstract class UnitTest {
 
     @AfterEach
     void teardown() {
-        // Fail loudly if a background thread (e.g. PlayThread, a poll thread)
+        // Fail loudly if a background thread (e.g. NotePreview's thread, a poll thread)
         // threw and nothing joined it — the JVM's default handler would otherwise just
         // print the stack trace and let the test pass.
         UncaughtExceptionTestHelper.assertNoUncaughtExceptions();

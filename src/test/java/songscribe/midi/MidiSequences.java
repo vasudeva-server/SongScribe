@@ -39,23 +39,32 @@ import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
 
 /** Builds and reads a MIDI {@link Sequence} for a test. */
-final class MidiSequences {
+public final class MidiSequences {
 
-    private static final MidiProgram PIANO = new MidiProgram(0);
+    static final MidiProgram PIANO = new MidiProgram(0);
 
     /** Every written note sounds for its full length, at the written tempo, without repeats. */
-    static final PlaybackSettings PLAIN_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.NOT_TAKEN);
+    static final PlaybackSettings PLAIN_PLAYBACK = playing(PlayOrder.Repeats.NOT_TAKEN);
 
     /** Every written note sounds for its full length, at the written tempo, with repeats taken. */
-    static final PlaybackSettings REPEATED_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.TAKEN);
+    static final PlaybackSettings REPEATED_PLAYBACK = playing(PlayOrder.Repeats.TAKEN);
 
     private MidiSequences() {}
 
+    /** Every written note sounds for its full length, at the written tempo. */
+    static PlaybackSettings playing(PlayOrder.Repeats repeats) {
+        return playing(PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, repeats);
+    }
+
     /** Notes of the given share, at the written tempo, without repeats. */
     static PlaybackSettings playing(PlaybackNoteDuration noteDuration) {
-        return new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, noteDuration, PlayOrder.Repeats.NOT_TAKEN);
+        return playing(PlaybackTempo.PERCENT_100, noteDuration, PlayOrder.Repeats.NOT_TAKEN);
+    }
+
+    /** Playback on the piano. */
+    static PlaybackSettings playing(
+        PlaybackTempo tempo, PlaybackNoteDuration noteDuration, PlayOrder.Repeats repeats) {
+        return new PlaybackSettings(PIANO, tempo, noteDuration, repeats);
     }
 
     /**
@@ -70,6 +79,13 @@ final class MidiSequences {
         return MidiSequenceBuilder.build(song, settings, ElementLocation.SONG_START);
     }
 
+    private static final long WHOLE_PERCENT = 100;
+
+    /** The {@code percent} share of {@code ticks}, rounded down to a whole tick. */
+    static long shareOf(long ticks, int percent) {
+        return ticks * percent / WHOLE_PERCENT;
+    }
+
     /**
      * A sounding note and the MIDI tempo in force when it strikes.
      *
@@ -78,8 +94,6 @@ final class MidiSequences {
      */
     record NoteSpeed(int pitch, int microsecondsPerQuarter) {}
 
-    private static final int DATA_ENTRY_CONTROLLER = 6;
-    private static final int EXPRESSION_CONTROLLER = 11;
     private static final int PITCH_BEND_CENTER = 8192;
     private static final int DATA_BITS = 7;
 
@@ -115,7 +129,7 @@ final class MidiSequences {
         for (var event : events(sequence)) {
             var message = event.getMessage();
 
-            if (message instanceof MetaMessage meta && meta.getType() == MidiMetaMessageTypes.SET_TEMPO) {
+            if (message instanceof MetaMessage meta && isTempo(meta)) {
                 microseconds = microsecondsOf(meta);
             } else if (message instanceof ShortMessage shortMessage && isSoundingNoteOn(shortMessage)) {
                 if (microseconds == null) {
@@ -136,8 +150,9 @@ final class MidiSequences {
      * @param pitch     its pitch
      * @param velocity  how hard it strikes
      * @param bendSemitones the pitch bend in force when it strikes, in semitones
+     * @param expression the value of the expression controller in force when it strikes
      */
-    record Strike(long tick, int pitch, int velocity, double bendSemitones) {}
+    record Strike(long tick, int pitch, int velocity, double bendSemitones, int expression) {}
 
     /** A pitch bend, as the offset in semitones that the bend range in force gives it. */
     record Bend(long tick, double semitones) {}
@@ -146,7 +161,7 @@ final class MidiSequences {
     record Expression(long tick, int value) {}
 
     /** A marker of the element that playback reaches. */
-    record Mark(long tick, PlayingNoteMarker marker) {}
+    public record Mark(long tick, ElementLocation location) {}
 
     /** The note-ons that sound and the pitch bends, which share the bend range in force. */
     private record PitchEvents(List<Strike> strikes, List<Bend> bends) {}
@@ -156,19 +171,27 @@ final class MidiSequences {
         var bends = new ArrayList<Bend>();
         var bendRange = 0;
         var bendSemitones = 0.0;
+        @Nullable Integer expression = null;
 
         for (var event : events(sequence)) {
             if (!(event.getMessage() instanceof ShortMessage message)) {
                 continue;
             }
 
-            if (isController(message, DATA_ENTRY_CONTROLLER)) {
+            if (isController(message, ControlChange.DATA_ENTRY_MSB)) {
                 bendRange = message.getData2();
+            } else if (isController(message, ControlChange.EXPRESSION)) {
+                expression = message.getData2();
             } else if (message.getCommand() == ShortMessage.PITCH_BEND) {
                 bendSemitones = semitonesOf(message, bendRange);
                 bends.add(new Bend(event.getTick(), bendSemitones));
             } else if (isSoundingNoteOn(message)) {
-                strikes.add(new Strike(event.getTick(), message.getData1(), message.getData2(), bendSemitones));
+                if (expression == null) {
+                    throw new AssertionError("Note " + message.getData1() + " strikes before any expression event");
+                }
+
+                strikes.add(new Strike(
+                    event.getTick(), message.getData1(), message.getData2(), bendSemitones, expression));
             }
         }
 
@@ -203,7 +226,7 @@ final class MidiSequences {
         var expressions = new ArrayList<Expression>();
 
         for (var event : events(sequence)) {
-            if (event.getMessage() instanceof ShortMessage message && isController(message, EXPRESSION_CONTROLLER)) {
+            if (event.getMessage() instanceof ShortMessage message && isController(message, ControlChange.EXPRESSION)) {
                 expressions.add(new Expression(event.getTick(), message.getData2()));
             }
         }
@@ -211,15 +234,15 @@ final class MidiSequences {
         return expressions;
     }
 
-    static List<Mark> marks(Sequence sequence) {
+    public static List<Mark> marks(Sequence sequence) {
         var marks = new ArrayList<Mark>();
 
         for (var event : events(sequence)) {
             if (event.getMessage() instanceof MetaMessage meta) {
-                var marker = PlayingNoteMarker.from(meta);
+                var location = ReachedElementMarker.from(meta);
 
-                if (marker != null) {
-                    marks.add(new Mark(event.getTick(), marker));
+                if (location != null) {
+                    marks.add(new Mark(event.getTick(), location));
                 }
             }
         }
@@ -244,8 +267,8 @@ final class MidiSequences {
         return message.getCommand() == ShortMessage.NOTE_ON && message.getData2() > 0;
     }
 
-    private static boolean isController(ShortMessage message, int controller) {
-        return message.getCommand() == ShortMessage.CONTROL_CHANGE && message.getData1() == controller;
+    private static boolean isController(ShortMessage message, ControlChange controller) {
+        return message.getCommand() == ShortMessage.CONTROL_CHANGE && message.getData1() == controller.number();
     }
 
     private static double semitonesOf(ShortMessage bend, int bendRange) {
@@ -254,7 +277,40 @@ final class MidiSequences {
         return (double) (value - PITCH_BEND_CENTER) / PITCH_BEND_CENTER * bendRange;
     }
 
-    static int microsecondsOf(MetaMessage tempoMessage) {
+    /** The MIDI tempo of every tempo event, in the order the track holds them. */
+    static List<Integer> tempos(Sequence sequence) {
+        var tempos = new ArrayList<Integer>();
+
+        for (var event : events(sequence)) {
+            if (event.getMessage() instanceof MetaMessage meta && isTempo(meta)) {
+                tempos.add(microsecondsOf(meta));
+            }
+        }
+
+        return tempos;
+    }
+
+    /** The MIDI tempo of the first tempo event. */
+    public static int firstTempo(Sequence sequence) {
+        return tempos(sequence).getFirst();
+    }
+
+    public static int programNumber(Sequence sequence) {
+        return events(sequence).stream()
+            .map(MidiEvent::getMessage)
+            .filter(ShortMessage.class::isInstance)
+            .map(ShortMessage.class::cast)
+            .filter(message -> message.getCommand() == ShortMessage.PROGRAM_CHANGE)
+            .findFirst()
+            .orElseThrow()
+            .getData1();
+    }
+
+    private static boolean isTempo(MetaMessage message) {
+        return message.getType() == MidiMetaMessageTypes.SET_TEMPO;
+    }
+
+    private static int microsecondsOf(MetaMessage tempoMessage) {
         var microseconds = 0;
 
         for (var data : tempoMessage.getData()) {
@@ -262,10 +318,5 @@ final class MidiSequences {
         }
 
         return microseconds;
-    }
-
-    /** The pitch of every note that sounds, in the order the track holds them. */
-    static List<Integer> noteOnPitches(Sequence sequence) {
-        return strikes(sequence).stream().map(Strike::pitch).toList();
     }
 }

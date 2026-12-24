@@ -5,16 +5,21 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 **Status:** 🔄 in progress
 
 **Target.** Production: `src/main/java/songscribe/dom/PlayOrder.java`, and in
-`src/main/java/songscribe/midi/`: `MidiMetaMessageTypes.java`, `MidiProgram.java`,
-`MidiSequenceBuilder.java`, `PlaybackNoteDuration.java`, `PlaybackSettings.java`,
-`PlaybackTempo.java`, `PlaybackTrack.java`, `PlayingNoteMarker.java`, `SlideShape.java`,
-`Tick.java`, `Velocity.java`, `VelocityMap.java`, `package-info.java`. The pass also added
+`src/main/java/songscribe/midi/`: `ControlChange.java`, `MidiMetaMessageTypes.java`,
+`MidiProgram.java`, `MidiSequenceBuilder.java`, `PlaybackChannel.java`, `PlaybackNoteDuration.java`,
+`PlaybackSettings.java`, `PlaybackTempo.java`, `PlaybackTrack.java`, `ReachedElementMarker.java`,
+`SlideShape.java`, `Tick.java`, `Velocity.java`, `VelocityMap.java`, `package-info.java`; and, in
+`src/main/java/songscribe/ui/playback/`: `NotePreview.java`, `SequencePlayer.java`. The pass also added
 `Line.performedTicksAt`, `Ending.firstPassRange`, `ElementLocation.SONG_START`,
 `ElementSelection.startLocation` and `Prefs.getDefaultInt(PrefsKey)`. Tests, in `src/test/java/songscribe/midi/`:
-`MidiPlaybackSpeedTest.java`, `MidiRepeatTest.java`, `MidiSlideTest.java`, `MidiTieTest.java`,
-`MidiVelocityTest.java`, `PlaybackTrackTest.java`, `PlayingNoteMarkerTest.java`, and the helpers
-`MidiLetters.java`, `MidiSequences.java`, `package-info.java`; and, for `Line.performedTicksAt`,
-`src/test/java/songscribe/dom/LineTest.java`.
+`MidiMarkerTest.java`, `MidiPlaybackSpeedTest.java`, `MidiSlideTest.java`, `MidiTieTest.java`,
+`MidiVelocityTest.java`, `PlaybackTrackTest.java`, `ReachedElementMarkerTest.java`, and the helpers
+`MidiLetters.java`, `MidiSequences.java`, `package-info.java`; in `src/test/java/songscribe/dom/`:
+`LineTest.java`, for `Line.performedTicksAt`, `PlayOrderTest.java`, the helper `NotatedSong.java`,
+which `PlayOrderTest.java` and `RepeatSectionsTest.java` use, and the helper `NoteDurationCase.java`,
+which `DotsTest.java` and `src/test/java/songscribe/io/musicxml/TicksTest.java` use; and, in
+`src/test/java/songscribe/ui/playback/`: `InstrumentStateTest.java`, the helper `SequencerReader.java`,
+and `package-info.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -54,8 +59,9 @@ Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
 - Built in step 2: `NoteValue.TICKS_PER_QUARTER` replaces `MidiSequenceBuilder.PPQ`.
-- A grace note with no glissando is valid. `MidiSequenceBuilder.play` keeps every grace note waiting
-  for the next strike, and slides from it. How such a grace note sounds is not decided: the user left
+- A grace note with no glissando is valid. `MidiSequenceBuilder.play` keeps a grace note waiting for the
+  next strike, and slides from it, only inside its line and only while playback goes to the next element
+  of the score. How a grace note with no glissando sounds inside its line is not decided: the user left
   it for the support of unpaired grace notes, which GitHub issue #877 holds. Do not ask about it, and
   do not change it, without that support.
 
@@ -88,6 +94,20 @@ review.
   Not settled: *Settled promises* has only the entry on a grace note with no glissando. No guide
   and no test states it, and no commit about slides in playback names a grace note whose host slides.
 
+  Proposing: no slide from a grace note crosses the end of a line, or a place where playback does not
+  go to the next element of the score (a repeat goes back, or a first ending is skipped).
+
+  Today: before this pass, with repeats taken, the first note of a line slid in from a grace note at
+  the end of the line before it, and the first note of a repeated section slid in from a grace note at
+  the end of the section. With repeats not taken, no slide crossed a line. So the proposal is a change,
+  not a description.
+
+  Also defensible: nothing for the end of a line, because the app lets no slide cross a line. At a
+  repeat, the note that playback goes back to slides in from the grace note that sounded before it.
+
+  Not settled: *Settled promises* has only the entry on a grace note with no glissando, which names
+  neither a line nor a repeat. No guide states it.
+
   Proposing: when playback does not go from a tied note to the note its tie leads to (a repeat goes
   back, or a first ending is skipped), the tied note stops sounding at the end of its own time. A
   note that playback reaches without the note tied to it, also the first note of a playback from a
@@ -102,3 +122,29 @@ review.
   Not settled: *Settled promises* has no entry on the playback of ties. The start commit's Javadoc
   and tests say only that a tied note starts no new note, for notes that follow one another, and no
   commit about ties in playback names a repeat, an ending or a selection.
+
+`PlayOrder`
+
+  Proposing: playback reaches a bar line, or any other element that is not a note or a rest, each time
+  that it goes past it. A right repeat that goes back is not reached at that time; it is reached when
+  playback goes past it.
+
+  Today: the same. The proposal is a description, not a change.
+
+  Also defensible: a right repeat is also reached when it goes back. Nothing sounds different.
+
+  Not settled: the contract of `PlayOrder.from` named only notes, rests, grace notes and the terminal.
+
+`Line`
+
+  Proposing: each element of a tuplet takes its own played duration at the ratio of the tuplet, to
+  within one tick.
+
+  Today: the same. The proposal is a description, not a change.
+
+  Also defensible: nothing. Any other share would play a triplet of a quarter and an eighth as
+  something other than what is printed.
+
+  Not settled: the contract of `Line.performedTicksAt` promised only that the times of a tuplet add
+  up to the performed time of the whole, which a tuplet that gives all the time to its first note
+  also keeps.

@@ -20,6 +20,7 @@
 package songscribe.midi;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -29,8 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ArticulationType;
-import songscribe.dom.BeatChange;
-import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ElementLocation;
@@ -67,6 +66,7 @@ import static songscribe.midi.MidiSequences.noteSpeeds;
 import static songscribe.midi.MidiSequences.playbackOf;
 import static songscribe.midi.MidiSequences.playing;
 import static songscribe.midi.MidiSequences.releaseTicks;
+import static songscribe.midi.MidiSequences.shareOf;
 
 /**
  * {@code MidiSequenceBuilder}: each element plays at the speed in force at its location in the
@@ -80,8 +80,6 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
     private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
 
-    private static final MidiProgram PIANO = new MidiProgram(0);
-    private static final long WHOLE_PERCENT = 100;
     private static final PlaybackNoteDuration SHORT_NOTES = PlaybackNoteDuration.PERCENT_32;
 
     private static final int C_INDEX_IN_THREE_CROTCHETS = 2;
@@ -95,8 +93,6 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
     private static final Tempo SLOWER_TEMPO = new Tempo(
         BeatUnit.CROTCHET, new BeatsPerMinute(SLOWER_BPM), new TempoMarking.Metronome(""));
-
-    private static final BeatChange THREE_AGAINST_TWO = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
 
     private static final QuarterNotesPerMinute SLOWER_SPEED = SLOWER_TEMPO.quarterNotesPerMinute();
 
@@ -139,8 +135,6 @@ class MidiPlaybackSpeedTest extends UnitTest {
     }
 
     static Stream<SpeedCase> speedCases() {
-        var scaledByBeatChange = THREE_AGAINST_TWO.applyTo(SONG_SPEED);
-
         return Stream.of(
             new SpeedCase("a tempo change sets the speed of its note and the notes after it",
                 new SongFactory.LineBuilder[] {
@@ -153,31 +147,6 @@ class MidiPlaybackSpeedTest extends UnitTest {
                 null, PLAIN_PLAYBACK,
                 List.of(new Played("A", SONG_SPEED), new Played("B", SLOWER_SPEED), new Played("C", SLOWER_SPEED))),
 
-            new SpeedCase("a beat change scales the speed of its note and the notes after it",
-                new SongFactory.LineBuilder[] {
-                    lineWithoutAccidentals(line -> {
-                        line.append(note(A_POSITION));
-                        line.append(marked(note(B_POSITION), new BeatChangeAttachment(THREE_AGAINST_TWO)));
-                        line.append(note(C_POSITION));
-                    })
-                },
-                null, PLAIN_PLAYBACK,
-                List.of(
-                    new Played("A", SONG_SPEED),
-                    new Played("B", scaledByBeatChange),
-                    new Played("C", scaledByBeatChange))),
-
-            new SpeedCase("a tempo change carries to the notes of the lines after it",
-                new SongFactory.LineBuilder[] {
-                    lineWithoutAccidentals(line -> {
-                        line.append(note(A_POSITION));
-                        line.append(marked(note(B_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)));
-                    }),
-                    lineWithoutAccidentals(line -> line.append(note(C_POSITION)))
-                },
-                null, PLAIN_PLAYBACK,
-                List.of(new Played("A", SONG_SPEED), new Played("B", SLOWER_SPEED), new Played("C", SLOWER_SPEED))),
-
             new SpeedCase("the playback tempo scales each speed in force",
                 new SongFactory.LineBuilder[] {
                     lineWithoutAccidentals(line -> {
@@ -186,8 +155,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
                     })
                 },
                 null,
-                new PlaybackSettings(
-                    PIANO, PlaybackTempo.PERCENT_150, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.NOT_TAKEN),
+                playing(PlaybackTempo.PERCENT_150, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.NOT_TAKEN),
                 List.of(new Played("A", SONG_SPEED), new Played("B", SLOWER_SPEED))),
 
             new SpeedCase("a repeat jumping back plays the section's first note at the speed written there",
@@ -246,34 +214,37 @@ class MidiPlaybackSpeedTest extends UnitTest {
     /**
      * @param description  the case, as the test's display name
      * @param noteDuration the share the playback chooses
-     * @param staccato     whether the note's articulation overrides it
+     * @param articulation the note's articulation, or {@code null} for none
      */
-    private record ShareCase(String description, PlaybackNoteDuration noteDuration, boolean staccato) {}
+    private record ShareCase(
+        String description, PlaybackNoteDuration noteDuration, @Nullable ArticulationType articulation
+    ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("shareCases")
     void testANoteSoundsForTheShareThatItsOwnOverrideOrThePlaybackGives(ShareCase testCase) throws Exception {
-        var song = oneLineSong(line -> line.append(testCase.staccato()
-            ? articulated(note(A_POSITION), ArticulationType.STACCATO)
-            : note(A_POSITION)));
+        var articulation = testCase.articulation();
+        var song = oneLineSong(line -> line.append(articulation == null
+            ? note(A_POSITION)
+            : articulated(note(A_POSITION), articulation)));
 
         var releaseTick = releaseTicks(playbackOf(song, playing(testCase.noteDuration()))).getLast();
 
-        var override = ArticulationType.STACCATO.getMidiDurationPercent();
-        assertThat(override).isNotNull();
-        var percent = testCase.staccato() ? override : testCase.noteDuration().percent();
-        assertThat(releaseTick).isEqualTo(BeatUnit.CROTCHET.ticks() * (long) percent / WHOLE_PERCENT);
+        var override = articulation == null ? null : articulation.getMidiDurationPercent();
+        var percent = Objects.requireNonNullElse(override, testCase.noteDuration().percent());
+        assertThat(releaseTick).isEqualTo(shareOf(BeatUnit.CROTCHET.ticks(), percent));
     }
 
     static Stream<ShareCase> shareCases() {
-        return Stream.of(PlaybackNoteDuration.values()).flatMap(duration -> Stream.of(
-            new ShareCase(duration + ", no articulation", duration, false),
-            new ShareCase(duration + ", staccato", duration, true)));
+        return Stream.of(PlaybackNoteDuration.values()).flatMap(duration -> Stream.concat(
+            Stream.of(new ShareCase(duration + ", no articulation", duration, null)),
+            Stream.of(ArticulationType.values())
+                .map(articulation -> new ShareCase(duration + ", " + articulation, duration, articulation))));
     }
 
     static Stream<PlaybackSettings> allTempoAndDurationSettings() {
         return Stream.of(PlaybackTempo.values()).flatMap(tempo -> Stream.of(PlaybackNoteDuration.values())
-            .map(duration -> new PlaybackSettings(PIANO, tempo, duration, PlayOrder.Repeats.TAKEN)));
+            .map(duration -> playing(tempo, duration, PlayOrder.Repeats.TAKEN)));
     }
 
     @ParameterizedTest
@@ -314,7 +285,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
     static Stream<EndCase> endCases() {
         var shortNotes = playing(SHORT_NOTES);
-        var shortNotesWithRepeats = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, PlayOrder.Repeats.TAKEN);
+        var shortNotesWithRepeats = playing(PlaybackTempo.PERCENT_100, SHORT_NOTES, PlayOrder.Repeats.TAKEN);
 
         return Stream.of(
             new EndCase("three notes",

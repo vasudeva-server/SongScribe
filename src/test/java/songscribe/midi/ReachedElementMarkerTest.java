@@ -27,11 +27,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementLocation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** {@link PlayingNoteMarker}: a read gives back what was written, on both sides of each sign bit. */
-class PlayingNoteMarkerTest extends UnitTest {
+/** {@link ReachedElementMarker}: a read gives back what was written, on both sides of each sign bit. */
+class ReachedElementMarkerTest extends UnitTest {
 
     private static final List<Integer> INDEXES = List.of(
         0,
@@ -39,16 +40,18 @@ class PlayingNoteMarkerTest extends UnitTest {
         Byte.MAX_VALUE + 1,
         Byte.toUnsignedInt((byte) -1),
         Byte.toUnsignedInt((byte) -1) + 1,
-        PlayingNoteMarker.MAX_INDEX);
+        (int) Short.MAX_VALUE,
+        Short.MAX_VALUE + 1,
+        ReachedElementMarker.MAX_INDEX);
 
     @ParameterizedTest
-    @MethodSource("markers")
-    void testAReadGivesBackTheMarkerThatWasWritten(PlayingNoteMarker marker) throws Exception {
-        assertThat(PlayingNoteMarker.from(marker.toMessage())).isEqualTo(marker);
+    @MethodSource("locations")
+    void testAReadGivesBackTheLocationThatWasWritten(ElementLocation location) throws Exception {
+        assertThat(ReachedElementMarker.from(ReachedElementMarker.toMessage(location))).isEqualTo(location);
     }
 
-    static Stream<PlayingNoteMarker> markers() {
+    static Stream<ElementLocation> locations() {
         return INDEXES.stream()
-            .flatMap(line -> INDEXES.stream().map(element -> new PlayingNoteMarker(line, element)));
+            .flatMap(line -> INDEXES.stream().map(element -> new ElementLocation(line, element)));
     }
 }

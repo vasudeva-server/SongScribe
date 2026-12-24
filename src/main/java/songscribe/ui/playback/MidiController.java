@@ -49,7 +49,11 @@ import songscribe.Strings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.lifecycle.Shutdown;
+import songscribe.midi.ControlChange;
 import songscribe.midi.MidiProgram;
+import songscribe.midi.PlaybackChannel;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -58,8 +62,9 @@ public final class MidiController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MidiController.class);
 
-    public static volatile @Nullable Sequencer sequencer = null;
-    public static volatile @Nullable Receiver midiReceiver = null;
+    /** Only {@link SequencePlayer} may drive it, because it keeps account of what holds it. */
+    static volatile @Nullable Sequencer sequencer = null;
+    static volatile @Nullable Receiver midiReceiver = null;
     private static volatile @Nullable Synthesizer synthesizer = null;
     private static boolean closed = false;
 
@@ -97,6 +102,20 @@ public final class MidiController {
 
                 instruments = List.copyOf(instruments);
             }
+
+            /**
+             * @param defaultProgram must be loaded
+             * @return the program of a loaded instrument: {@code defaultProgram} when no loaded
+             *     instrument has {@code storedNumber}, as when a preference was stored with another
+             *     sound file or is damaged
+             */
+            public MidiProgram programFor(int storedNumber, MidiProgram defaultProgram) {
+                return instruments.stream()
+                    .map(Instrument::program)
+                    .filter(program -> program.number() == storedNumber)
+                    .findFirst()
+                    .orElse(defaultProgram);
+            }
         }
     }
 
@@ -108,10 +127,8 @@ public final class MidiController {
 
     private static final int MIDI_CHANNEL_COUNT = 16;
     private static final int MIDI_DATA_MAX = 127;
-    private static final int GENERAL_MIDI_BANK = 0;
     private static final int DEFAULT_VOLUME = 100;
     private static final int CENTER_PAN = 64;
-    private static final int DEFAULT_EXPRESSION = 110;
     private static final int DEFAULT_REVERB_SEND = 35;
     private static final int DEFAULT_CHORUS_SEND = 10;
     private static final float FULL_PERCENT = 100f;
@@ -119,25 +136,6 @@ public final class MidiController {
     // General MIDI System On, a universal non-real-time SysEx message from the MIDI 1.0 specification.
     private static final byte[] GENERAL_MIDI_SYSTEM_ON =
             {(byte) 0xF0, 0x7E, 0x7F, 0x09, 0x01, (byte) 0xF7};
-
-    /**
-     * The controller numbers of the MIDI 1.0 Control Change message, as General MIDI uses them.
-     */
-    private enum ControlChange {
-        BANK_SELECT_MSB(0),
-        BANK_SELECT_LSB(32),
-        VOLUME(7),
-        PAN(10),
-        EXPRESSION(11),
-        REVERB_SEND(91),
-        CHORUS_SEND(93);
-
-        private final int number;
-
-        ControlChange(int number) {
-            this.number = number;
-        }
-    }
 
     public static void openMidi() {
         var soundbank = loadBundledSoundbank();
@@ -148,22 +146,25 @@ public final class MidiController {
             return;
         }
 
-        Synthesizer opened;
+        Synthesizer openedSynthesizer = null;
+        Receiver openedReceiver = null;
+        Sequencer openedSequencer = null;
+        InstrumentState.Loaded loaded;
 
         try {
-            opened = openSynthesizerWithSoundbank(soundbank);
-            synthesizer = opened;
-            midiReceiver = opened.getReceiver();
-            initChannels(midiReceiver);
+            openedSynthesizer = openSynthesizerWithSoundbank(soundbank);
+            openedReceiver = openedSynthesizer.getReceiver();
+            initChannels(openedReceiver);
 
             // Use an unconnected sequencer and wire it to our synthesizer,
             // so both note preview and playback use the same soundfont.
-            sequencer = MidiSystem.getSequencer(false);
-            sequencer.getTransmitter().setReceiver(midiReceiver);
-            sequencer.open();
-            LOG.info("MIDI initialized");
+            openedSequencer = MidiSystem.getSequencer(false);
+            openedSequencer.getTransmitter().setReceiver(openedReceiver);
+            openedSequencer.open();
+            loaded = new InstrumentState.Loaded(loadedInstruments(openedSynthesizer));
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
+            closeDevices(openedReceiver, openedSequencer, openedSynthesizer);
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 new LocalizedMessage(Strings.ALERT_SOUND_INIT_FAILED)
@@ -172,7 +173,15 @@ public final class MidiController {
             return;
         }
 
-        publishInstruments(new InstrumentState.Loaded(loadedInstruments(opened)));
+        synthesizer = openedSynthesizer;
+        midiReceiver = openedReceiver;
+        // Stored last: isAvailable() reads it on another thread, and true must mean that all are stored.
+        sequencer = openedSequencer;
+        LOG.info("MIDI initialized");
+
+        // A preview can sound before the first playback, and only a playback applies the volume itself.
+        SwingUtilities.invokeLater(MidiController::applyVolumeFromPrefs);
+        publishInstruments(loaded);
     }
 
     /**
@@ -183,12 +192,36 @@ public final class MidiController {
     }
 
     /**
+     * The instrument in the preferences. Call it on the EDT.
+     */
+    public static MidiProgram chosenProgram() {
+        return programFor(Prefs.getInt(PrefsKey.INSTRUMENT));
+    }
+
+    /**
+     * Call it on the EDT.
+     *
+     * @param storedNumber a value of {@link PrefsKey#INSTRUMENT}, which can be out of range or name an
+     *     instrument that is not loaded
+     * @return the default of the preference when {@code storedNumber} cannot be used
+     */
+    public static MidiProgram programFor(int storedNumber) {
+        var defaultProgram = new MidiProgram(Prefs.getDefaultInt(PrefsKey.INSTRUMENT));
+
+        if (instruments.get() instanceof InstrumentState.Loaded loaded) {
+            return loaded.programFor(storedNumber, defaultProgram);
+        }
+
+        return MidiProgram.isValid(storedNumber) ? new MidiProgram(storedNumber) : defaultProgram;
+    }
+
+    /**
      * Only the General MIDI bank: a soundbank's other banks reuse its program numbers, and a
      * program number is what selects an instrument.
      */
     private static List<Instrument> loadedInstruments(Synthesizer opened) {
         return Arrays.stream(opened.getLoadedInstruments())
-            .filter(instrument -> instrument.getPatch().getBank() == GENERAL_MIDI_BANK)
+            .filter(instrument -> instrument.getPatch().getBank() == MidiProgram.GENERAL_MIDI_BANK)
             .map(instrument -> new Instrument(
                 instrument.getName(), new MidiProgram(instrument.getPatch().getProgram())))
             .sorted(Comparator.comparing(Instrument::name))
@@ -337,11 +370,11 @@ public final class MidiController {
 
     private static void initChannel(Receiver receiver, int channel)
             throws InvalidMidiDataException {
-        cc(receiver, channel, ControlChange.BANK_SELECT_MSB, GENERAL_MIDI_BANK);
-        cc(receiver, channel, ControlChange.BANK_SELECT_LSB, GENERAL_MIDI_BANK);
+        cc(receiver, channel, ControlChange.BANK_SELECT_MSB, MidiProgram.GENERAL_MIDI_BANK);
+        cc(receiver, channel, ControlChange.BANK_SELECT_LSB, MidiProgram.GENERAL_MIDI_BANK);
         cc(receiver, channel, ControlChange.VOLUME, DEFAULT_VOLUME);
         cc(receiver, channel, ControlChange.PAN, CENTER_PAN);
-        cc(receiver, channel, ControlChange.EXPRESSION, DEFAULT_EXPRESSION);
+        cc(receiver, channel, ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
         cc(receiver, channel, ControlChange.REVERB_SEND, DEFAULT_REVERB_SEND);
         cc(receiver, channel, ControlChange.CHORUS_SEND, DEFAULT_CHORUS_SEND);
     }
@@ -350,7 +383,7 @@ public final class MidiController {
             Receiver receiver, int channel, ControlChange controller, int value
     ) throws InvalidMidiDataException {
         var msg = new ShortMessage();
-        msg.setMessage(ShortMessage.CONTROL_CHANGE, channel, controller.number, value);
+        msg.setMessage(ShortMessage.CONTROL_CHANGE, channel, controller.number(), value);
         receiver.send(msg, NO_TIMESTAMP);
     }
 
@@ -358,17 +391,19 @@ public final class MidiController {
      * Call before each playback to counteract the sequencer's
      * automatic CC 121 (Reset All Controllers) sent when it stops.
      */
-    public static void reinitChannels() {
+    static void reinitChannels() {
         if (midiReceiver != null) {
             initChannels(midiReceiver);
         }
     }
 
-    public static void setPlaybackVolume(PlaybackVolume volume) {
+    /** Call it on the EDT. */
+    static void applyVolumeFromPrefs() {
         if (midiReceiver == null) {
             return;
         }
 
+        var volume = Prefs.getChoice(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class);
         var midiValue = Math.round(volume.percent() / FULL_PERCENT * MIDI_DATA_MAX);
 
         try {
@@ -384,17 +419,21 @@ public final class MidiController {
      * Sent so the correct instrument sounds even when the sequencer resumes past the Program
      * Change event at tick 0.
      */
-    public static void setPlaybackInstrument(MidiProgram program) {
+    static void setPlaybackInstrument(MidiProgram program) {
         if (midiReceiver == null) {
             return;
         }
 
         try {
-            var msg = new ShortMessage();
-            msg.setMessage(ShortMessage.PROGRAM_CHANGE, 0, program.number(), 0);
-            midiReceiver.send(msg, NO_TIMESTAMP);
+            selectInstrument(midiReceiver, program);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to set playback instrument", e);
+        }
+    }
+
+    static void selectInstrument(Receiver receiver, MidiProgram program) throws InvalidMidiDataException {
+        for (var message : program.selectionMessages()) {
+            receiver.send(message, NO_TIMESTAMP);
         }
     }
 
@@ -404,20 +443,26 @@ public final class MidiController {
         }
 
         closed = true;
-
-        if (midiReceiver != null) {
-            midiReceiver.close();
-        }
-
-        if (sequencer != null) {
-            sequencer.close();
-        }
-
-        if (synthesizer != null) {
-            synthesizer.close();
-        }
-
+        closeDevices(midiReceiver, sequencer, synthesizer);
         LOG.info("MIDI resources released");
+    }
+
+    private static void closeDevices(
+            @Nullable Receiver receiver,
+            @Nullable Sequencer openedSequencer,
+            @Nullable Synthesizer openedSynthesizer
+    ) {
+        if (receiver != null) {
+            receiver.close();
+        }
+
+        if (openedSequencer != null) {
+            openedSequencer.close();
+        }
+
+        if (openedSynthesizer != null) {
+            openedSynthesizer.close();
+        }
     }
 
     public static boolean isPlaying() {

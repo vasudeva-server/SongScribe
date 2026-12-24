@@ -20,9 +20,7 @@
 
 package songscribe.dom;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -37,43 +35,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@link RepeatSections}: where the section each right repeat closes begins, which of a song's
  * repeat bars are left over, and where the section open before an element began.
  *
- * <p>A case writes the song as a notation and names the elements it asserts about, so no case
- * counts element indexes. The notation is whitespace-separated tokens: {@code |:}, {@code :|},
- * {@code :|:}, {@code ||} and {@code F} are the bars, {@code N} is a note, and {@code /} ends
- * the line. A token may end in {@code #name}, which names the element for the case's expected
- * values.
+ * <p>A case writes the song in the notation of {@link NotatedSong}, and names the elements it
+ * asserts about.
  */
 class RepeatSectionsTest extends UnitTest {
-
-    private static final String LINE_BREAK = "/";
-    private static final String TAG_SEPARATOR = "#";
-
-    /** A song written in notation, and the element locations its tokens named. */
-    private record Notated(Song song, Map<String, ElementLocation> tags) {
-
-        ElementLocation at(String tag) {
-            var location = tags.get(tag);
-
-            assertThat(location).as("the notation names an element %s", tag).isNotNull();
-
-            return location;
-        }
-    }
-
-    private static Notated notated(String notation) {
-        var tags = new HashMap<String, ElementLocation>();
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, (lineIndex, line, token) -> {
-            var parts = token.split(TAG_SEPARATOR, 2);
-
-            if (parts.length > 1) {
-                tags.put(parts[1], new ElementLocation(lineIndex, line.getElements().size()));
-            }
-
-            return SongFactory.compactElement(parts[0]);
-        }, notation.split(LINE_BREAK, -1));
-
-        return new Notated(song, tags);
-    }
 
     /**
      * One right repeat that closes a section, and the first element of that section.
@@ -109,7 +74,7 @@ class RepeatSectionsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sectionsCases")
     void testTheModelPairsEveryRepeatBarOrLeavesItUnmatched(SectionsCase testCase) {
-        var notated = notated(testCase.notation());
+        var notated = NotatedSong.of(testCase.notation());
         var model = RepeatSections.from(notated.song());
 
         for (var closedSection : testCase.closedSections()) {
@@ -129,7 +94,7 @@ class RepeatSectionsTest extends UnitTest {
         assertThat(model.nestedOpeners()).containsExactlyElementsOf(locationsOf(notated, testCase.nestedOpeners()));
     }
 
-    private static List<ElementLocation> locationsOf(Notated notated, List<String> tags) {
+    private static List<ElementLocation> locationsOf(NotatedSong notated, List<String> tags) {
         return tags.stream().map(notated::at).toList();
     }
 
@@ -203,7 +168,7 @@ class RepeatSectionsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sectionStartCases")
     void testSectionStartIsTheFirstElementOfTheSectionOpenBeforeTheQuery(SectionStartCase testCase) {
-        var notated = notated(testCase.notation());
+        var notated = NotatedSong.of(testCase.notation());
         var expected = testCase.expected();
 
         assertThat(RepeatSections.from(notated.song()).sectionStart(notated.at(testCase.query())))

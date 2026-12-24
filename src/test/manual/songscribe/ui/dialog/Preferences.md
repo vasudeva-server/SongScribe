@@ -1,6 +1,6 @@
 # Preferences
 
-Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PageModel`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`
+Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PageModel`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`, `PlaybackController`
 
 ## Units
 
@@ -17,6 +17,8 @@ Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `P
 ## Play tab
 
 11. The volume slider's stops play at the volumes they are labelled with — a note at Softer is audibly quieter than the same note at Full.
+16. With "play inserted notes" off, an inserted note is silent after a restart of the application.
+17. Moving the volume slider while the song plays changes the loudness of the sounding note and makes no gap in it.
 
 ## Instruments tab
 

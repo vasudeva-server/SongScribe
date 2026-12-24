@@ -26,7 +26,7 @@ import songscribe.dom.NoteValue;
  * How the pitch and the loudness of a note change during a slide. The two follow one curve.
  *
  * @param semitones     the pitch, as an offset from the pitch that the note strikes
- * @param expression    the share of the loudness that the note strikes with, 0 to 1
+ * @param expression    the loudness, as a share of {@link PlaybackChannel#NORMAL_EXPRESSION}, 0 to 1
  * @param curveExponent 1 slides evenly; a larger value starts slowly and ends fast
  */
 record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
@@ -51,7 +51,7 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
         }
     }
 
-    static final double FULL_EXPRESSION = 1.0;
+    static final double NORMAL_EXPRESSION_SHARE = 1.0;
 
     private static final double EVEN = 1.0;
 
@@ -70,7 +70,7 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
 
     /** The slide that ends a fall. */
     static final SlideShape FALL =
-        new SlideShape(new Ramp(0, -FALL_SEMITONES), new Ramp(FULL_EXPRESSION, 0), FALL_CURVE_EXPONENT);
+        new SlideShape(new Ramp(0, -FALL_SEMITONES), new Ramp(NORMAL_EXPRESSION_SHARE, 0), FALL_CURVE_EXPONENT);
 
     /**
      * The slide that ends a note with a glissando.
@@ -79,7 +79,7 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
      *     when that note is lower
      */
     static SlideShape glissando(int interval) {
-        return new SlideShape(new Ramp(0, interval), Ramp.constant(FULL_EXPRESSION), EVEN);
+        return new SlideShape(new Ramp(0, interval), Ramp.constant(NORMAL_EXPRESSION_SHARE), EVEN);
     }
 
     /**
@@ -90,7 +90,7 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
      */
     static SlideShape fromGraceNote(int interval) {
         return new SlideShape(
-            new Ramp(interval, 0), new Ramp(GRACE_START_EXPRESSION, FULL_EXPRESSION), EVEN);
+            new Ramp(interval, 0), new Ramp(GRACE_START_EXPRESSION, NORMAL_EXPRESSION_SHARE), EVEN);
     }
 
     static int closingSlideTicks(int soundingTicks) {

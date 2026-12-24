@@ -39,9 +39,6 @@ public final class MidiSequenceBuilder {
 
     private static final int PERCENT = 100;
 
-    /** A grace note that waits for the next note that strikes. */
-    private record WaitingGraceNote(int lineIndex, int pitch) {}
-
     /**
      * How the sound of a struck note ends, in ticks from the start of the element that releases it.
      *
@@ -62,10 +59,12 @@ public final class MidiSequenceBuilder {
     private final PlaybackSettings settings;
     private final TempoMap tempoMap;
     private final VelocityMap velocityMap;
-    private final PlaybackTrack track = new PlaybackTrack();
+    private final PlaybackTrack track;
 
     private Tick now = Tick.START;
-    private @Nullable WaitingGraceNote waitingGraceNote = null;
+
+    /** The pitch of a grace note that the next note to strike slides in from. */
+    private @Nullable Integer waitingGracePitch = null;
 
     /** The pitch that sounds on because its note is tied to the next one. */
     private @Nullable Integer tiedPitch = null;
@@ -75,12 +74,13 @@ public final class MidiSequenceBuilder {
         this.settings = settings;
         tempoMap = TempoMap.from(song);
         velocityMap = VelocityMap.from(song);
+        track = new PlaybackTrack(settings.instrument());
     }
 
     /**
-     * The sequence that plays {@code song} from {@code start} to its end. The elements play in the
-     * order that {@link PlayOrder#from} gives for {@link PlaybackSettings#repeats()}, on the
-     * General MIDI instrument {@link PlaybackSettings#instrument()}.
+     * The elements play in the order that {@link PlayOrder#from} gives for
+     * {@link PlaybackSettings#repeats()}, on the General MIDI instrument
+     * {@link PlaybackSettings#instrument()}.
      *
      * <p>Each note and rest takes the time that {@link Line#performedTicksAt} gives it, and no
      * other element takes time.
@@ -101,14 +101,15 @@ public final class MidiSequenceBuilder {
      *
      * <p>A grace note with a glissando strikes nothing. The note that it leads to starts at the
      * pitch of the grace note, slides to its own, and strikes softer. That slide ends no later
-     * than the start of the slide that ends the note.
+     * than the start of the slide that ends the note. No slide from a grace note crosses the end
+     * of a line, or a place where playback does not go to the next element of the score.
      *
      * <p>Each element plays at the speed in force at its location in the score, scaled by
      * {@link PlaybackSettings#playbackTempo()}, also where a repeat or a skipped ending leads to
      * it.
      *
      * @param start an element of {@code song}, or {@link ElementLocation#SONG_START}
-     * @invariant for each step of the order, the sequence holds the {@link PlayingNoteMarker} of
+     * @invariant for each step of the order, the sequence holds the {@link ReachedElementMarker} of
      *     its element at the tick where playback reaches it, in the order of the steps
      * @invariant the tick at which an element starts depends on {@code song}, {@code start} and
      *     the repeats only, so a tick position keeps its place when another setting changes
@@ -121,9 +122,6 @@ public final class MidiSequenceBuilder {
     }
 
     private Sequence buildFrom(ElementLocation start) throws InvalidMidiDataException {
-        track.selectMelodicBank();
-        track.selectInstrument(settings.instrument());
-
         for (var step : PlayOrder.from(song, start, settings.repeats()).steps()) {
             play(step);
         }
@@ -143,14 +141,18 @@ public final class MidiSequenceBuilder {
             tiedPitch = null;
         }
 
+        if (step.startsPassage() || elementIndex == 0) {
+            waitingGracePitch = null;
+        }
+
         if (step.startsPassage() || tempoMap.speedChangesAt(location)) {
             track.setTempo(now, tempoMap.quarterNotesPerMinuteAt(location), settings.playbackTempo());
         }
 
-        track.mark(now, new PlayingNoteMarker(location.lineIndex(), elementIndex));
+        track.mark(now, location);
 
         if (element instanceof NoteElement graceNote && element.getType().isGraceNote()) {
-            waitingGraceNote = new WaitingGraceNote(location.lineIndex(), graceNote.getPitch());
+            waitingGracePitch = graceNote.getPitch();
         } else if (element.getType().isDuration()) {
             var elementTicks = line.performedTicksAt(elementIndex);
 
@@ -187,33 +189,17 @@ public final class MidiSequenceBuilder {
         throws InvalidMidiDataException {
         var pitch = note.getPitch();
         var velocity = velocityMap.velocityAt(location);
-        var graceNote = takeWaitingGraceNote(location.lineIndex());
 
-        if (graceNote != null) {
+        if (waitingGracePitch != null) {
             track.slide(
                 now,
                 SlideShape.graceSlideTicks(graceSlideRoom),
-                SlideShape.fromGraceNote(graceNote.pitch() - pitch));
+                SlideShape.fromGraceNote(waitingGracePitch - pitch));
             velocity = velocity.afterGraceNote();
+            waitingGracePitch = null;
         }
 
         track.strike(now, pitch, velocity);
-    }
-
-    private @Nullable WaitingGraceNote takeWaitingGraceNote(int lineIndex) {
-        var graceNote = waitingGraceNote;
-        waitingGraceNote = null;
-
-        if (graceNote == null) {
-            return null;
-        }
-
-        // How a grace note sounds that waits past the end of its line is not decided: see GitHub
-        // issue #877.
-        return switch (settings.repeats()) {
-            case TAKEN -> graceNote;
-            case NOT_TAKEN -> graceNote.lineIndex() == lineIndex ? graceNote : null;
-        };
     }
 
     private Release releaseOf(ElementLocation location, NoteElement note, int noteTicks) {

@@ -75,8 +75,6 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
@@ -356,13 +354,6 @@ public final class ScoreView
     private static boolean refuse(LocalizedMessage message) {
         OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_FILE_ERROR, message);
         return false;
-    }
-
-    @Override
-    public void syncPlaybackPrefs() {
-        EditModeManager.setPlayInsertedNote(Prefs.getBoolean(PrefsKey.PLAY_INSERTED_NOTE));
-        PlaybackController.applyVolumeFromPrefs();
-        PlaybackController.applyPrefsDuringPlayback();
     }
 
     @Override
@@ -709,7 +700,6 @@ public final class ScoreView
 
         ZoomController.resetZoom(this);
         relayoutPage();
-        syncPlaybackPrefs();
 
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
 

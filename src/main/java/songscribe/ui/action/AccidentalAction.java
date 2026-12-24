@@ -26,16 +26,17 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.Accidental;
 import songscribe.dom.ChainedAccidental;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.NotePreview;
 
 /**
  * The toolbar control for one accidental. The song's chain walk, not this action, decides what is
@@ -228,7 +229,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         // so its pitch is the one it now sounds.
         if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
             if (getScoreView().getSingleSelectedElement() instanceof NoteElement note) {
-                new PlayThread(note.getPitch()).start();
+                new NotePreview(note.getPitch(), MidiController.chosenProgram()).start();
             }
         }
     }

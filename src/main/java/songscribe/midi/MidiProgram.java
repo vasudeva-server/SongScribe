@@ -20,8 +20,9 @@
 
 package songscribe.midi;
 
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
+import java.util.List;
+import javax.sound.midi.InvalidMidiDataException;
+import javax.sound.midi.ShortMessage;
 
 /**
  * An instrument, as the number that selects it in the General MIDI bank.
@@ -32,6 +33,8 @@ public record MidiProgram(int number) {
 
     public static final int MAX_NUMBER = 127;
 
+    public static final int GENERAL_MIDI_BANK = 0;
+
     public MidiProgram {
         if (!isValid(number)) {
             throw new IllegalArgumentException("No MIDI program has the number " + number);
@@ -39,16 +42,18 @@ public record MidiProgram(int number) {
     }
 
     /**
-     * The instrument in the preferences. A stored number that is no program reads as the default of
-     * the preference.
+     * The messages that select this instrument on the {@link PlaybackChannel}. Send all of them, in
+     * this order: a program change selects from the bank that was last selected, which can be a bank
+     * of variations.
      */
-    public static MidiProgram chosen() {
-        var stored = Prefs.getInt(PrefsKey.INSTRUMENT);
-
-        return new MidiProgram(isValid(stored) ? stored : Prefs.getDefaultInt(PrefsKey.INSTRUMENT));
+    public List<ShortMessage> selectionMessages() throws InvalidMidiDataException {
+        return List.of(
+            PlaybackChannel.controlChange(ControlChange.BANK_SELECT_MSB, GENERAL_MIDI_BANK),
+            PlaybackChannel.controlChange(ControlChange.BANK_SELECT_LSB, GENERAL_MIDI_BANK),
+            new ShortMessage(ShortMessage.PROGRAM_CHANGE, PlaybackChannel.NUMBER, number, 0));
     }
 
-    private static boolean isValid(int number) {
+    public static boolean isValid(int number) {
         return number >= 0 && number <= MAX_NUMBER;
     }
 }

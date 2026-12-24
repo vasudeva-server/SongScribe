@@ -339,8 +339,8 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * @return {@code null} when no articulation overrides the sounding duration and the note
-     *     sounds for its whole duration
+     * @return a percentage of the time of the note; {@code null} when no articulation sets how long
+     *     the note sounds, so the note duration of the playback applies
      */
     public @Nullable Integer findMidiDurationOverride() {
         for (var articulation : articulations.view()) {

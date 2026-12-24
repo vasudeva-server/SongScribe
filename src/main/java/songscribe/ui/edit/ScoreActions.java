@@ -20,30 +20,14 @@
 
 package songscribe.ui.edit;
 
-import java.util.Set;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElement;
-import songscribe.prefs.PrefsKey;
 
 /**
  * Callback interface for ScoreView actions needed by EditModeManager.
  */
 public interface ScoreActions {
-
-    /**
-     * The single authority for which preferences {@link #syncPlaybackPrefs()} applies, itself or
-     * through the playback that it rebuilds.
-     */
-    Set<PrefsKey> PLAYBACK_SYNC_PREFS_KEYS = Set.of(
-        PrefsKey.PLAY_INSERTED_NOTE,
-        PrefsKey.PLAY_WITH_REPEATS,
-        PrefsKey.INSTRUMENT,
-        PrefsKey.PLAYBACK_TEMPO,
-        PrefsKey.PLAYBACK_NOTE_DURATION,
-        PrefsKey.PLAYBACK_VOLUME
-    );
 
     void repaint();
 
@@ -52,9 +36,6 @@ public interface ScoreActions {
      * the preview must be placed once the layout of the changed line is discarded.
      */
     void replacePreviewElement(@Nullable StaffElement element);
-
-    /** Applies exactly the keys in {@link #PLAYBACK_SYNC_PREFS_KEYS}, so the two change together. */
-    void syncPlaybackPrefs();
 
     void relayoutPage();
 

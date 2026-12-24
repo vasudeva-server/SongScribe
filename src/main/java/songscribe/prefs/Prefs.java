@@ -58,8 +58,8 @@ import songscribe.message.notification.PrefsDidChangeNotification;
  * kept for the life of the store; the observations a caller takes on it are the caller's to
  * cancel.
  *
- * <p>Writing is EDT-only: every {@code put}, {@code reset} and {@code resetAll} notifies the
- * views, and {@code songscribe.binding} is unsynchronized. Reads are unrestricted.
+ * <p>Reading and writing are EDT-only: every {@code put}, {@code reset} and {@code resetAll}
+ * notifies the views, {@code songscribe.binding} is unsynchronized, and so is the store.
  *
  * <p>A scalar getter throws when there is neither a stored value nor a default; a collection
  * getter answers an empty collection. No getter answers {@code null}.

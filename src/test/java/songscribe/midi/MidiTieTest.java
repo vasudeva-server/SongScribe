@@ -50,7 +50,9 @@ import static songscribe.midi.MidiLetters.song;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
 import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.playbackOf;
+import static songscribe.midi.MidiSequences.playing;
 import static songscribe.midi.MidiSequences.releaseTicks;
+import static songscribe.midi.MidiSequences.shareOf;
 import static songscribe.midi.MidiSequences.strikes;
 
 /**
@@ -68,6 +70,9 @@ class MidiTieTest extends UnitTest {
     private static final long QUARTER = BeatUnit.CROTCHET.ticks();
     private static final long END_OF_THIRD_NOTE = 3 * QUARTER;
 
+    /** Shorter than the written length, so the release shows which notes of a chain are shortened. */
+    private static final PlaybackNoteDuration CHAIN_NOTE_DURATION = PlaybackNoteDuration.PERCENT_66;
+
     /**
      * A tie chain, and how many written notes it joins.
      *
@@ -79,13 +84,14 @@ class MidiTieTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainCases")
-    void testAChainStrikesOnceAndReleasesAtTheEndOfItsLastNote(ChainCase testCase) throws Exception {
-        var chain = playbackOf(compactSong(Key.NO_ACCIDENTALS, testCase.lines()), PLAIN_PLAYBACK);
+    void testAChainStrikesOnceAndReleasesWhereItsLastNoteReleases(ChainCase testCase) throws Exception {
+        var chain = playbackOf(compactSong(Key.NO_ACCIDENTALS, testCase.lines()), playing(CHAIN_NOTE_DURATION));
 
+        var startOfLastNote = (testCase.writtenNotes() - 1) * QUARTER;
         assertThat(strikes(chain)).extracting(Strike::tick).containsExactly(0L);
         assertThat(releaseTicks(chain))
-            .as("one release, where the last note of the chain releases, and not where the first one ends")
-            .containsExactly(testCase.writtenNotes() * QUARTER);
+            .as("one release, after the last note of the chain sounds for its share, the earlier ones in full")
+            .containsExactly(startOfLastNote + shareOf(QUARTER, CHAIN_NOTE_DURATION.percent()));
     }
 
     static Stream<ChainCase> chainCases() {

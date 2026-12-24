@@ -48,7 +48,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.NotePreview;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
@@ -473,7 +473,7 @@ class LineSelectionHandler {
         }
 
         if (lc.getLine().getElement(elementIndex) instanceof NoteElement note) {
-            new PlayThread(note.getPitch()).start();
+            new NotePreview(note.getPitch(), MidiController.chosenProgram()).start();
         }
     }
 

@@ -20,7 +20,6 @@
 package songscribe.midi;
 
 import java.util.stream.Stream;
-import javax.sound.midi.MetaMessage;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -30,8 +29,9 @@ import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Tempo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.midi.MidiSequences.PIANO;
 import static songscribe.midi.MidiSequences.expectedMicrosecondsPerQuarter;
-import static songscribe.midi.MidiSequences.microsecondsOf;
+import static songscribe.midi.MidiSequences.tempos;
 
 /**
  * {@link PlaybackTrack#setTempo}: the event states the MIDI tempo of the speed scaled by
@@ -55,13 +55,12 @@ class PlaybackTrackTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("tempoCases")
     void testTheEventStatesTheTempoOfTheScaledSpeed(TempoCase testCase) throws Exception {
-        var track = new PlaybackTrack();
+        var track = new PlaybackTrack(PIANO);
 
         track.setTempo(Tick.START, testCase.speed(), testCase.playbackTempo());
 
-        var message = (MetaMessage) track.end(Tick.START).getTracks()[0].get(0).getMessage();
-        assertThat(microsecondsOf(message))
-            .isEqualTo(expectedMicrosecondsPerQuarter(testCase.speed(), testCase.playbackTempo()));
+        assertThat(tempos(track.end(Tick.START)))
+            .containsExactly(expectedMicrosecondsPerQuarter(testCase.speed(), testCase.playbackTempo()));
     }
 
     /** Both ends of the range a song may hold, and the song's default speed, under every playback tempo. */

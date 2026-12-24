@@ -314,16 +314,9 @@ public final class ScoreViewController {
 
     @Handler
     public void prefsDidChange(PrefsDidChangeNotification message) {
-        // PrefsKey.ALL fires on resetAll() and is the only signal that any
-        // specific key may have changed — handle it for every affected effect.
         var key = message.getKey();
-        var all = key == PrefsKey.ALL;
 
-        if (all || ScoreActions.PLAYBACK_SYNC_PREFS_KEYS.contains(key)) {
-            scoreActions.syncPlaybackPrefs();
-        }
-
-        if (all || key == PrefsKey.PAGE_SIZE) {
+        if (key == PrefsKey.ALL || key == PrefsKey.PAGE_SIZE) {
             scoreActions.relayoutPage();
         }
     }

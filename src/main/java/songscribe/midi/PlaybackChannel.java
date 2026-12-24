@@ -1,0 +1,46 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.midi;
+
+import javax.sound.midi.InvalidMidiDataException;
+import javax.sound.midi.ShortMessage;
+
+/** The one MIDI channel on which every note of the application sounds. */
+public final class PlaybackChannel {
+
+    public static final int NUMBER = 0;
+
+    /**
+     * The {@link ControlChange#EXPRESSION} of every note, except during a slide that changes the
+     * loudness. A second value makes notes under one dynamic differ in loudness.
+     */
+    public static final int NORMAL_EXPRESSION = 110;
+
+    private PlaybackChannel() {}
+
+    /**
+     * @param value 0 to 127
+     */
+    public static ShortMessage controlChange(ControlChange controller, int value)
+        throws InvalidMidiDataException {
+        return new ShortMessage(ShortMessage.CONTROL_CHANGE, NUMBER, controller.number(), value);
+    }
+}

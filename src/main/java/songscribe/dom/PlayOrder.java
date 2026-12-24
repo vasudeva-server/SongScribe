@@ -89,9 +89,9 @@ public final class PlayOrder {
     }
 
     /**
-     * The order in which the elements of {@code song} sound, from {@code start} to its end. A note,
-     * rest or grace note is a step once for each time that it sounds. The terminal that the song
-     * maintains at its end is never a step.
+     * A note, rest or grace note is a step once for each time that it sounds. Any other element is
+     * a step once for each time that playback goes past it, so a right repeat is not a step when it
+     * goes back. The terminal that the song maintains at its end is never a step.
      *
      * @param start an element of {@code song}, or {@link ElementLocation#SONG_START}
      */

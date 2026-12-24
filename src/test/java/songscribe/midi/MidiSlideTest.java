@@ -21,18 +21,22 @@
 package songscribe.midi;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteElement;
+import songscribe.dom.PlayOrder;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
 import songscribe.dom.Stem;
 import songscribe.midi.MidiSequences.Bend;
 import songscribe.midi.MidiSequences.Expression;
@@ -42,20 +46,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.midi.MidiLetters.A_POSITION;
 import static songscribe.midi.MidiLetters.B_POSITION;
 import static songscribe.midi.MidiLetters.C_POSITION;
 import static songscribe.midi.MidiLetters.FIRST_LINE;
 import static songscribe.midi.MidiLetters.articulated;
+import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
 import static songscribe.midi.MidiLetters.oneLineSong;
 import static songscribe.midi.MidiLetters.sliding;
+import static songscribe.midi.MidiLetters.song;
+import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.bends;
 import static songscribe.midi.MidiSequences.expressions;
 import static songscribe.midi.MidiSequences.playbackOf;
 import static songscribe.midi.MidiSequences.playing;
 import static songscribe.midi.MidiSequences.releaseTicks;
+import static songscribe.midi.MidiSequences.shareOf;
 import static songscribe.midi.MidiSequences.strikes;
+import static songscribe.midi.PlaybackChannel.NORMAL_EXPRESSION;
 
 /**
  * {@link MidiSequenceBuilder#build}: the pitch of a glissando, a fall and a grace note with a
@@ -68,13 +79,8 @@ class MidiSlideTest extends UnitTest {
     /** How close a pitch bend comes to a whole number of semitones. */
     private static final double BEND_TOLERANCE = 0.01;
 
-    /** The largest value of a MIDI controller: full expression. */
-    private static final int FULL_EXPRESSION = 127;
-
     private static final PlaybackSettings SHORT_NOTES = playing(PlaybackNoteDuration.PERCENT_32);
     private static final PlaybackSettings NORMAL_NOTES = playing(PlaybackNoteDuration.PERCENT_66);
-
-    private static final long WHOLE_PERCENT = 100;
 
     private static final int GRACE_INDEX = 0;
     private static final int HOST_INDEX = 1;
@@ -91,8 +97,8 @@ class MidiSlideTest extends UnitTest {
 
     static Stream<Pair> pairs() {
         return Stream.of(
-            new Pair("one direction", A_POSITION, C_POSITION),
-            new Pair("the other direction", C_POSITION, A_POSITION));
+            new Pair("falling", A_POSITION, C_POSITION),
+            new Pair("rising", C_POSITION, A_POSITION));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -115,18 +121,24 @@ class MidiSlideTest extends UnitTest {
         assertThat(strikes(sequence).getLast().bendSemitones()).isZero();
     }
 
-    @Test
-    void testAFallKeepsItsArticulationAndSlidesDownToItsRelease() throws Exception {
+    @ParameterizedTest(name = "staccato: {0}")
+    @ValueSource(booleans = {false, true})
+    void testAFallKeepsItsArticulationAndSlidesDownToItsRelease(boolean staccato) throws Exception {
         var song = oneLineSong(line -> {
-            line.append(sliding(note(A_POSITION), Slide.FALL));
+            var falling = staccato
+                ? articulated(note(A_POSITION), ArticulationType.STACCATO)
+                : note(A_POSITION);
+            line.append(sliding(falling, Slide.FALL));
             line.append(note(A_POSITION));
         });
 
         var sequence = playbackOf(song, NORMAL_NOTES);
 
         var release = releaseTicks(sequence).getFirst();
-        var percent = PlaybackNoteDuration.PERCENT_66.percent();
-        assertThat(release).isEqualTo(QUARTER * percent / WHOLE_PERCENT);
+        var percent = staccato
+            ? Objects.requireNonNull(ArticulationType.STACCATO.getMidiDurationPercent())
+            : PlaybackNoteDuration.PERCENT_66.percent();
+        assertThat(release).isEqualTo(shareOf(QUARTER, percent));
 
         var fallBends = bends(sequence).stream().filter(bend -> bend.tick() <= release).toList();
         assertThat(fallBends).extracting(Bend::semitones).isSortedAccordingTo((first, second) ->
@@ -136,7 +148,18 @@ class MidiSlideTest extends UnitTest {
     }
 
     @Test
-    void testASequenceThatEndsInASlideLeavesTheChannelUnbentAndAtFullExpression() throws Exception {
+    void testTheNoteAfterAFallStrikesAtTheNormalExpression() throws Exception {
+        var song = oneLineSong(line -> {
+            line.append(sliding(note(A_POSITION), Slide.FALL));
+            line.append(note(A_POSITION));
+        });
+
+        assertThat(strikes(playbackOf(song, NORMAL_NOTES))).extracting(Strike::expression)
+            .containsExactly(NORMAL_EXPRESSION, NORMAL_EXPRESSION);
+    }
+
+    @Test
+    void testASequenceThatEndsInASlideLeavesTheChannelUnbentAndAtTheExpressionItStartedWith() throws Exception {
         var song = oneLineSong(line -> {
             line.append(sliding(note(A_POSITION), Slide.FALL));
         });
@@ -144,9 +167,23 @@ class MidiSlideTest extends UnitTest {
         var sequence = playbackOf(song, NORMAL_NOTES);
 
         assertThat(expressions(sequence)).extracting(Expression::value)
-            .anyMatch(value -> value < FULL_EXPRESSION);
-        assertThat(expressions(sequence).getLast().value()).isEqualTo(FULL_EXPRESSION);
+            .anyMatch(value -> value < NORMAL_EXPRESSION)
+            .startsWith(NORMAL_EXPRESSION)
+            .endsWith(NORMAL_EXPRESSION);
         assertThat(bends(sequence).getLast().semitones()).isZero();
+    }
+
+    @Test
+    void testTheSlideFromAGraceNoteEndsAtTheNormalExpression() throws Exception {
+        var song = oneLineSong(line -> {
+            line.append(sliding(graceQuaver(A_POSITION), Slide.GLISSANDO));
+            line.append(note(C_POSITION));
+        });
+
+        var sequence = playbackOf(song, NORMAL_NOTES);
+
+        assertThat(strikes(sequence).getFirst().expression()).isLessThan(NORMAL_EXPRESSION);
+        assertThat(expressions(sequence).getLast().value()).isEqualTo(NORMAL_EXPRESSION);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -194,6 +231,38 @@ class MidiSlideTest extends UnitTest {
         assertThat(hostBends).isSorted();
         assertThat(hostBends.getFirst()).isNegative();
         assertThat(hostBends.getLast()).isPositive();
+    }
+
+    static Stream<PlaybackSettings> repeatSettings() {
+        return Stream.of(PlayOrder.Repeats.values()).map(MidiSequences::playing);
+    }
+
+    @ParameterizedTest
+    @MethodSource("repeatSettings")
+    void testNoSlideFromAGraceNoteCrossesTheEndOfItsLine(PlaybackSettings settings) throws Exception {
+        var song = song(new SongFactory.LineBuilder[] {
+            lineWithoutAccidentals(line -> {
+                line.append(note(C_POSITION));
+                line.append(graceQuaver(A_POSITION));
+            }),
+            line -> line.append(note(C_POSITION))
+        }, null);
+
+        assertThat(bends(playbackOf(song, settings))).isEmpty();
+    }
+
+    /** The section starts inside its line, so the line rule does not cover the way back. */
+    @Test
+    void testNoSlideFromAGraceNoteGoesBackWithARepeat() throws Exception {
+        var song = oneLineSong(line -> {
+            line.append(note(B_POSITION));
+            line.append(repeatLeft());
+            line.append(note(C_POSITION));
+            line.append(graceQuaver(A_POSITION));
+            line.append(repeatRight());
+        });
+
+        assertThat(bends(playbackOf(song, REPEATED_PLAYBACK))).isEmpty();
     }
 
     private static int pitchAt(Song song, int elementIndex) {

@@ -35,7 +35,6 @@ import java.awt.event.MouseEvent;
 import java.util.EnumMap;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
-import javax.sound.midi.MetaEventListener;
 import javax.sound.midi.Sequence;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -54,7 +53,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
@@ -71,7 +69,6 @@ import songscribe.dom.NoteValue;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
-import songscribe.midi.MidiMetaMessageTypes;
 import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
@@ -94,9 +91,10 @@ import songscribe.ui.component.TickSlider;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.NotePreview;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackVolume;
+import songscribe.ui.playback.SequencePlayer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.LengthUnit;
 import songscribe.util.UIUtils;
@@ -383,15 +381,11 @@ public class PreferencesDialog extends BaseDialog {
             // draws evenly spaced ticks and the volume steps are not evenly spaced. The
             // transform is that mapping, and it round-trips because the steps and the
             // positions are the same closed set counted two ways.
-            var volume = Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class);
             bindings().bindBidirectional(
-                volume,
+                Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class),
                 Controls.tick(volumeSlider),
                 new Transform<>(PlaybackVolume::ordinal, position -> SliderStep.atPosition(PlaybackVolume.class, position))
             );
-
-            // Applying the volume is a consequence of the change, not a second copy of it.
-            bindings().onNotify(volume, () -> MidiController.setPlaybackVolume(volume.get()));
         }
 
         private JPanel createFeedbackSection() {
@@ -535,16 +529,16 @@ public class PreferencesDialog extends BaseDialog {
             instrumentList.setVisibleRowCount(loaded.size());
             scaleAction.setEnabled(true);
 
-            // The list holds row numbers and the preference holds MIDI programs, so the transform
-            // is that mapping. It round-trips: every stored program has a row, and the list always
-            // has a selection.
+            // A stored number that no loaded instrument has shows the default instrument, and stays
+            // stored until the user selects another row.
+            var programs = loaded.stream().map(Instrument::program).toList();
             var instrument = Prefs.intProperty(PrefsKey.INSTRUMENT);
             bindings().bindBidirectional(
                 instrument,
                 Controls.selectedIndex(instrumentList),
                 new Transform<>(
-                    _ -> programToIndex(loaded, MidiProgram.chosen()),
-                    index -> indexToProgram(loaded, index).number())
+                    storedNumber -> programs.indexOf(MidiController.programFor(storedNumber)),
+                    index -> indexToProgram(programs, index).number())
             );
 
             // Previewing the instrument is a consequence of the change. Bound to the preference
@@ -559,29 +553,15 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         /**
-         * Every program the store can hold is a loaded one, so a program with no row is a broken
-         * store, and answering row 0 would hide the disagreement.
-         */
-        private static int programToIndex(List<Instrument> loaded, MidiProgram program) {
-            for (var i = 0; i < loaded.size(); i++) {
-                if (loaded.get(i).program().equals(program)) {
-                    return i;
-                }
-            }
-
-            throw new IllegalStateException("No loaded instrument uses " + program);
-        }
-
-        /**
          * @param index nullable only because the selection binding's type is, and never
          *     {@code null} while the list keeps its selection
          */
-        private static MidiProgram indexToProgram(List<Instrument> loaded, @Nullable Integer index) {
+        private static MidiProgram indexToProgram(List<MidiProgram> programs, @Nullable Integer index) {
             if (index == null || index < 0) {
                 throw new IllegalStateException("The instrument list has no selection");
             }
 
-            return loaded.get(index).program();
+            return programs.get(index);
         }
 
         private void playSingleNoteIfNotScalePlaying() {
@@ -589,7 +569,7 @@ public class PreferencesDialog extends BaseDialog {
                 return;
             }
 
-            new PlayThread(ScaleAction.SINGLE_NOTE_PITCH).start();
+            new NotePreview(ScaleAction.SINGLE_NOTE_PITCH, MidiController.chosenProgram()).start();
         }
 
         @Override
@@ -641,7 +621,6 @@ public class PreferencesDialog extends BaseDialog {
         private void previewInstrument() {
             if (scaleAction.isPlaying()) {
                 // Restart the scale so it is heard on the newly chosen instrument.
-                scaleAction.stop();
                 scaleAction.play();
             } else {
                 playSingleNoteIfNotScalePlaying();
@@ -669,9 +648,7 @@ public class PreferencesDialog extends BaseDialog {
             });
         }
 
-        private class ScaleAction extends AbstractAction {
-
-            private @Nullable MetaEventListener endListener = null;
+        private class ScaleAction extends AbstractAction implements SequencePlayer.Use {
 
             private static final Velocity SCALE_VELOCITY = new Velocity(70);
             private static final int SCALE_BEATS_PER_MINUTE = 120;
@@ -687,8 +664,6 @@ public class PreferencesDialog extends BaseDialog {
 
             private @Nullable Color defaultButtonBackground;
 
-            private boolean playing = false;
-
             ScaleAction() {
                 putValue(NAME, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE));
                 putValue(SHORT_DESCRIPTION, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT));
@@ -696,77 +671,36 @@ public class PreferencesDialog extends BaseDialog {
             }
 
             boolean isPlaying() {
-                return playing;
+                return SequencePlayer.isPlaying(this);
             }
 
             void stop() {
-                if (!playing) {
-                    return;
-                }
-
-                var seq = MidiController.sequencer;
-
-                if (seq != null && seq.isRunning()) {
-                    seq.stop();
-                }
-
-                if (seq != null && endListener != null) {
-                    seq.removeMetaEventListener(endListener);
-                    endListener = null;
-                }
-
-                setScalePlaying(false);
+                SequencePlayer.stop(this);
             }
 
             @Override
+            public void useDidEnd() {
+                showScalePlaying(false);
+            }
+
+            /** Runs only while the action is enabled, which is only when an instrument is loaded. */
+            @Override
             public void actionPerformed(ActionEvent e) {
-                var seq = MidiController.sequencer;
-
-                if (seq == null) {
-                    return;
-                }
-
-                if (seq.isRunning()) {
+                if (isPlaying()) {
                     stop();
-                    return;
+                } else {
+                    play();
                 }
-
-                play();
             }
 
             void play() {
-                var seq = MidiController.sequencer;
-
-                if (seq == null) {
-                    return;
-                }
-
-                PlaybackController.applyVolumeFromPrefs();
-
-                // Stop score playback if it's running. Waiting matters here: stopping a
-                // sequencer is asynchronous, and this method loads and starts a sequence of
-                // its own on that same sequencer a few lines below.
-                if (PlaybackController.isPlaying()) {
-                    PlaybackController.stopAndAwaitSequencer();
-                }
-
                 try {
-                    seq.setSequence(buildScaleSequence(MidiProgram.chosen()));
-                    seq.setTickPosition(0);
-
-                    setScalePlaying(true);
-
-                    endListener = message -> {
-                        if (message.getType() == MidiMetaMessageTypes.END_OF_TRACK) {
-                            SwingUtilities.invokeLater(() -> {
-                                seq.setTickPosition(0);
-                                seq.start();
-                            });
-                        }
-                    };
-
-                    seq.addMetaEventListener(endListener);
-                    seq.start();
+                    SequencePlayer.start(
+                        this,
+                        buildScaleSequence(MidiController.chosenProgram()),
+                        SequencePlayer.Passes.ENDLESS
+                    );
+                    showScalePlaying(true);
                 } catch (InvalidMidiDataException ex) {
                     OptionDialogs.showErrorMessage(
                         getMainFrame(),
@@ -777,8 +711,7 @@ public class PreferencesDialog extends BaseDialog {
             }
 
             private static Sequence buildScaleSequence(MidiProgram program) throws InvalidMidiDataException {
-                var track = new PlaybackTrack();
-                track.selectInstrument(program);
+                var track = new PlaybackTrack(program);
                 track.setTempo(Tick.START, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
 
                 var tick = Tick.START;
@@ -792,9 +725,7 @@ public class PreferencesDialog extends BaseDialog {
                 return track.end(tick);
             }
 
-            private void setScalePlaying(boolean scalePlaying) {
-                playing = scalePlaying;
-
+            private void showScalePlaying(boolean scalePlaying) {
                 if (defaultButtonBackground == null) {
                     defaultButtonBackground = scaleButton.getBackground();
                 }

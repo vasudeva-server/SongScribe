@@ -42,9 +42,12 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.PreviewElementDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.NotePreview;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
@@ -84,8 +87,6 @@ public final class EditModeManager {
 
     @Nullable
     private StaffElement previewElement = null;
-
-    private boolean playInsertedNote = true;
 
     // The insertion armed by the placement code, still inside the modification bracket.
     // It is promoted to lastInsertion when the bracket closes and the song change arrives.
@@ -194,10 +195,6 @@ public final class EditModeManager {
     void resetInsertions() {
         pendingInsertion = null;
         lastInsertion = null;
-    }
-
-    public static void setPlayInsertedNote(boolean playInsertedNote) {
-        instance().playInsertedNote = playInsertedNote;
     }
 
     /**
@@ -309,7 +306,9 @@ public final class EditModeManager {
             return;
         }
 
-        var playedNote = inst.playInsertedNote && placedElement instanceof NoteElement note ? note : null;
+        var playedNote = placedElement instanceof NoteElement note && Prefs.getBoolean(PrefsKey.PLAY_INSERTED_NOTE)
+            ? note
+            : null;
 
         var renewed = inst.previewElement.getType().newInstance();
         decorate(renewed);
@@ -322,7 +321,7 @@ public final class EditModeManager {
         inst.scoreActions.repaint();
 
         if (playedNote != null) {
-            new PlayThread(playedNote.getPitch()).start();
+            new NotePreview(playedNote.getPitch(), MidiController.chosenProgram()).start();
         }
     }
 

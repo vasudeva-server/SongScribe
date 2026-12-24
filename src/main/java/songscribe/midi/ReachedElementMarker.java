@@ -26,13 +26,10 @@ import javax.sound.midi.MetaMessage;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * The element that playback reaches, as a MIDI sequence carries it.
- *
- * @param lineIndex    from 0 to {@value #MAX_INDEX}
- * @param elementIndex from 0 to {@value #MAX_INDEX}
- */
-public record PlayingNoteMarker(int lineIndex, int elementIndex) {
+import songscribe.dom.ElementLocation;
+
+/** The element that playback reaches, as a MIDI sequence carries it. */
+public final class ReachedElementMarker {
 
     /** The largest index that the two bytes of an index can hold. */
     public static final int MAX_INDEX = 0xFFFF;
@@ -42,14 +39,17 @@ public record PlayingNoteMarker(int lineIndex, int elementIndex) {
 
     private static final int BYTE_COUNT = 2 * Short.BYTES;
 
+    private ReachedElementMarker() {}
+
     /**
-     * @invariant {@code from(marker.toMessage())} equals {@code marker}, for each index from 0 to
+     * @param location both of its indexes from 0 to {@value #MAX_INDEX}
+     * @invariant {@code from(toMessage(location))} equals {@code location}, for each index from 0 to
      *            {@value #MAX_INDEX}
      */
-    MetaMessage toMessage() throws InvalidMidiDataException {
+    static MetaMessage toMessage(ElementLocation location) throws InvalidMidiDataException {
         var data = ByteBuffer.allocate(BYTE_COUNT)
-            .putShort((short) lineIndex)
-            .putShort((short) elementIndex)
+            .putShort((short) location.lineIndex())
+            .putShort((short) location.elementIndex())
             .array();
 
         return new MetaMessage(MESSAGE_TYPE, data, data.length);
@@ -59,14 +59,14 @@ public record PlayingNoteMarker(int lineIndex, int elementIndex) {
      * @param message a message of a sequence that was written through {@link PlaybackTrack}
      * @return {@code null} when {@code message} carries no marker
      */
-    public static @Nullable PlayingNoteMarker from(MetaMessage message) {
+    public static @Nullable ElementLocation from(MetaMessage message) {
         if (message.getType() != MESSAGE_TYPE) {
             return null;
         }
 
         var buffer = ByteBuffer.wrap(message.getData());
 
-        return new PlayingNoteMarker(
+        return new ElementLocation(
             Short.toUnsignedInt(buffer.getShort()), Short.toUnsignedInt(buffer.getShort()));
     }
 }

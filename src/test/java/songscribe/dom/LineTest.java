@@ -21,16 +21,17 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -40,6 +41,7 @@ import songscribe.message.mutation.ElementModification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.testLayout;
@@ -55,7 +57,6 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
-import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -79,8 +80,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * <p>{@link Line#write} records a write whose snapshots share no mark with the song, and records
  * nothing in a load, where no edit need be open.
  *
- * <p>{@link Line#performedTicksAt} rounds so that a tuplet's elements add up to the time of the
- * tuplet.
+ * <p>{@link Line#performedTicksAt} gives a tuplet's elements times that add up to the time of the
+ * tuplet, and gives each element its own played duration at the tuplet's ratio.
  */
 class LineTest extends UnitTest {
 
@@ -557,35 +558,95 @@ class LineTest extends UnitTest {
     }
 
     /**
-     * The ratios divide the group's semiquavers into shares that are not whole numbers of ticks
-     * for some grades, so rounding each element by itself would not add up to the group's time.
+     * A tuplet over a whole line.
+     *
+     * @param description the group, as the test's display name
+     * @param grade       the number the tuplet prints
+     * @param ratio       the time the group takes
+     * @param elements    the elements under the tuplet, in order
      */
-    @ParameterizedTest
-    @EnumSource(TupletGrade.class)
-    void testATupletsElementsTogetherTakeThePerformedTimeOfTheirTotalDuration(TupletGrade grade) {
-        var normalNotes = switch (grade) {
-            case DUPLET, QUADRUPLET -> DUPLET_NORMAL_NOTES;
-            case TRIPLET -> TRIPLET_NORMAL_NOTES;
-            case QUINTUPLET, SEXTUPLET, SEPTUPLET -> LARGE_GROUP_NORMAL_NOTES;
-        };
-        var song = SongFactory.buildSong(line -> {
-            for (var i = 0; i < grade.number(); i++) {
-                line.append(semiquaver());
-            }
+    private record TupletCase(
+        String description,
+        TupletGrade grade,
+        TupletNormalTime ratio,
+        List<Supplier<NoteElement>> elements
+    ) {
+
+        private Line line() {
+            var song = SongFactory.buildSong(line -> elements.forEach(element -> line.append(element.get())));
+            var line = song.getLine(0);
+            var range = new ElementRange(0, elements.size() - 1);
+            addWithoutTracking(song, () -> tupletOver(line, range, grade, ratio));
+
+            return line;
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /**
+     * For each grade a group of equal semiquavers, whose shares are not whole numbers of ticks for
+     * some grades, so rounding each element by itself would not add up to the group's time. Then
+     * groups that mix note values, where an equal share for each element is wrong.
+     */
+    private static Stream<TupletCase> tupletCases() {
+        var equalNotes = Stream.of(TupletGrade.values()).map(grade -> {
+            var normalNotes = switch (grade) {
+                case DUPLET, QUADRUPLET -> DUPLET_NORMAL_NOTES;
+                case TRIPLET -> TRIPLET_NORMAL_NOTES;
+                case QUINTUPLET, SEXTUPLET, SEPTUPLET -> LARGE_GROUP_NORMAL_NOTES;
+            };
+            Supplier<NoteElement> note = StaffElementFactory::semiquaver;
+
+            return new TupletCase(
+                grade + " of semiquavers",
+                grade,
+                ratioOf(normalNotes, NoteValue.SIXTEENTH),
+                Collections.nCopies(grade.number(), note));
         });
-        var line = song.getLine(0);
-        var range = new ElementRange(0, grade.number() - 1);
-        addWithoutTracking(song,
-            () -> tupletOver(line, range, grade, ratioOf(normalNotes, NoteValue.SIXTEENTH)));
-        var written = semiquaver().playedDuration();
+        var tripletRatio = ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.EIGHTH);
+        var mixedValues = Stream.of(
+            new TupletCase("triplet of a crotchet and a quaver", TupletGrade.TRIPLET, tripletRatio,
+                List.of(StaffElementFactory::crotchet, StaffElementFactory::quaver)),
+            new TupletCase("triplet of a quaver and a crotchet", TupletGrade.TRIPLET, tripletRatio,
+                List.of(StaffElementFactory::quaver, StaffElementFactory::crotchet)),
+            new TupletCase("triplet with a dotted quaver", TupletGrade.TRIPLET, tripletRatio,
+                List.of(
+                    StaffElementFactory::dottedQuaver,
+                    StaffElementFactory::semiquaver,
+                    StaffElementFactory::quaver)));
 
-        var performed = IntStream.range(0, grade.number()).map(line::performedTicksAt).boxed().toList();
+        return Stream.concat(equalNotes, mixedValues);
+    }
 
-        assertThat(performed.stream().mapToInt(Integer::intValue).sum()).isEqualTo(normalNotes * written);
-        // Each element's own share, rounded one way or the other.
-        var groupTicks = normalNotes * written;
-        assertThat(performed).allSatisfy(ticks -> assertThat(ticks)
-            .isBetween(Math.floorDiv(groupTicks, grade.number()), Math.ceilDiv(groupTicks, grade.number())));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tupletCases")
+    void testATupletsElementsTogetherTakeThePerformedTimeOfTheirTotalDuration(TupletCase testCase) {
+        var line = testCase.line();
+        var indices = IntStream.range(0, line.elementCount());
+        var totalWritten = IntStream.range(0, line.elementCount())
+            .map(index -> line.getElement(index).playedDuration())
+            .sum();
+        var exact = (double) totalWritten * testCase.ratio().normalNotes() / testCase.grade().number();
+
+        assertThat((long) indices.map(line::performedTicksAt).sum()).isEqualTo(Math.round(exact));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tupletCases")
+    void testEachElementOfATupletTakesItsOwnPlayedDurationAtTheRatioToWithinOneTick(TupletCase testCase) {
+        var line = testCase.line();
+
+        assertThat(IntStream.range(0, line.elementCount())).allSatisfy(index -> {
+            var exact = (double) line.getElement(index).playedDuration()
+                * testCase.ratio().normalNotes()
+                / testCase.grade().number();
+
+            assertThat((double) line.performedTicksAt(index)).isCloseTo(exact, within(1.0));
+        });
     }
 
     private static Line lastLine(Song song) {

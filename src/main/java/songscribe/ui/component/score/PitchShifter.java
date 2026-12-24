@@ -29,7 +29,8 @@ import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.playback.PlayThread;
+import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.NotePreview;
 
 /**
  * Shifts the pitch of a range of notes as a single recorded mutation, for the arrow-key press.
@@ -73,23 +74,9 @@ public final class PitchShifter {
         shift.commit();
 
         // Played only now, after the song's chain walk run by commit has decided what the moved
-        // anchor sounds. A drag fires this on mouse release; an arrow press has no release, so
-        // fire it here to let the played note ring for its standard duration.
+        // anchor sounds.
         if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
-            var anchorLine = anchor.requireParentLine();
-
-            PlayThread.sendNoteOn(anchor.getPitch());
-            scheduleAnchorNoteOff(anchorLine, anchorLine.getElementIndex(anchor));
-        }
-    }
-
-    /**
-     * Call once a move is finalized and its chain walk has run, because the note-on that sounded
-     * the anchor's post-walk pitch is left sustaining.
-     */
-    static void scheduleAnchorNoteOff(Line line, int anchorIndex) {
-        if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
-            new PlayThread(line.noteAt(anchorIndex).getPitch(), false).start();
+            new NotePreview(anchor.getPitch(), MidiController.chosenProgram()).start();
         }
     }
 

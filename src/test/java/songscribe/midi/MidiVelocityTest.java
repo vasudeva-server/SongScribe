@@ -38,6 +38,7 @@ import songscribe.dom.SongFactory;
 import songscribe.midi.MidiSequences.Strike;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
@@ -130,6 +131,16 @@ class MidiVelocityTest extends UnitTest {
                 },
                 PLAIN_PLAYBACK, new ElementLocation(FIRST_LINE, 1), List.of(piano))
         );
+    }
+
+    @ParameterizedTest
+    @EnumSource(DynamicType.class)
+    void testANoteStrikesWithTheShareOfTheMaximumThatItsDynamicStates(DynamicType dynamic) {
+        var velocity = velocityOfOneNote(under(note(A_POSITION), dynamic));
+
+        var oneVelocityStep = 1.0 / Velocity.MAX;
+        assertThat((double) velocity / Velocity.MAX)
+            .isCloseTo(dynamic.getVelocityFraction(), within(oneVelocityStep));
     }
 
     @ParameterizedTest

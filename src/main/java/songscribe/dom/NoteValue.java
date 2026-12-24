@@ -41,7 +41,7 @@ public enum NoteValue {
     SIXTEENTH(NoteValue.TICKS_PER_QUARTER / 4, Strings.LABEL_NOTE_VALUE_SIXTEENTH),
     THIRTY_SECOND(NoteValue.TICKS_PER_QUARTER / 8, Strings.LABEL_NOTE_VALUE_THIRTY_SECOND);
 
-    /** The unit of every length in the song model and in playback. */
+    /** The unit of every note duration in the song model and in a playback sequence. */
     public static final int TICKS_PER_QUARTER = 96;
 
     private final int ticks;
