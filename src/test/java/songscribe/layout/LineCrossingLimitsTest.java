@@ -50,8 +50,8 @@ import static songscribe.layout.LineLayouts.layOut;
 
 /**
  * On a line that ends in a cautionary key signature, a tie, a hyphen and a melisma line that continue
- * on the next line all stop at the barline before the accidentals, whichever draws it, the cautionary
- * or the music. At every staff width at which the line fits, the hyphen or the melisma line keeps its
+ * on the next line all stop the same distance from the barline before the accidentals, whichever draws
+ * it, the cautionary or the music. At every staff width at which the line fits, the hyphen or the melisma line keeps its
  * minimum length in front of that barline. A tie and a melisma line that enter a line start the same
  * distance past its header, with or without a key signature.
  */
@@ -96,20 +96,20 @@ class LineCrossingLimitsTest extends UnitTest {
 
             fittingWidthsSs.add(lineWidthSs);
 
-            var barLineXSs = barLineXSs(testCase.lineEnd(), song, layout);
+            var exitXSs = barLineXSs(testCase.lineEnd(), song, layout) - LineCrossingLimits.CAUTIONARY_GAP_SS;
             var connectors = layout.getLyricConnectors();
 
             assertThat(layout.tieLayouts()).hasSize(1);
             assertThat(layout.tieLayouts().getFirst().endXSs())
                 .as("the end of the tie at a staff width of %s", lineWidthSs)
-                .isCloseTo(barLineXSs - LayoutEngine.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
+                .isCloseTo(exitXSs, within(TOLERANCE_SS));
             assertThat(connectors).hasSize(1);
 
             var connector = connectors.getFirst();
 
             assertThat(connector.endXSs())
                 .as("the end of the %s at a staff width of %s", connector.kind(), lineWidthSs)
-                .isCloseTo(barLineXSs, within(TOLERANCE_SS));
+                .isCloseTo(exitXSs, within(TOLERANCE_SS));
             assertThat(connector.endXSs() - connector.startXSs())
                 .as("the length of the %s at a staff width of %s", connector.kind(), lineWidthSs)
                 .isGreaterThanOrEqualTo(minimumLengthSs(testCase.syllableEnd()) - TOLERANCE_SS);

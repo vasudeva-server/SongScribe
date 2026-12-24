@@ -1053,9 +1053,9 @@ when the user changes the decision.
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
-- A tie, a hyphen and a melisma line that continue on the next line all stop at the barline before the
-  accidentals, when the line ends in a cautionary key signature.
-- A tie and a melisma line that continue from the line before start 0.75 staff space right of the staff
+- A tie, a hyphen and a melisma line that continue on the next line all stop 0.25 staff space before the
+  barline in front of the accidentals, when the line ends in a cautionary key signature.
+- A tie and a melisma line that continue from the line before start 1.0 staff space right of the staff
   header.
 
 **Lines and the end of a song**

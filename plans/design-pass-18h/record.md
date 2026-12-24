@@ -42,6 +42,8 @@ Run by `/design-pass 18h` — register row `18h`, *Staff ends*.
   of another class.
 - **→ Step 4.** The Javadoc of `LayoutEngine.placeColumnsHorizontally` describes collaborators and the
   mechanism.
+- **→ Pass 18i.** `LineCrossingLimits.forTies` reads `LayoutEngine.NOTE_HEAD_GAP_SS`. The constant moves
+  with the tie geometry, and `forTies` then reads it there.
 - **→ Step 5.** `LineCrossingLimits.HEADER_GAP_SS` is visible in the package only for
   `LineCrossingLimitsTest`.
 - **→ Pass 18p, 18m.** `LayoutHitTester.hitTestHeaderKeyEdit` returns its own `line` argument or null.

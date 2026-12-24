@@ -23,15 +23,17 @@ package songscribe.layout;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where a tie, a hyphen or a melisma line that crosses a line break stops on one line, so that all of
- * them stop in the same place.
+ * Where a tie, a hyphen or a melisma line that crosses a line break begins and stops on one line.
+ *
+ * <p>A mark that exits a line stops at the barline in front of a cautionary key signature, at a closing
+ * barline or repeat that stands flush with the end of the staff, and at the staff's right margin
+ * otherwise. A breath mark never stops one. In front of a cautionary, every mark stops in the same
+ * place, {@link #CAUTIONARY_GAP_SS} from the barline.
  *
  * @param entryXSs where a tie or a melisma line that enters through the line's left edge begins,
  *                 clear of the staff header
- * @param exitXSs  where a mark that exits through the line's right edge stops: the left edge of the
- *                 barline in front of a cautionary key signature, or of a closing barline or repeat
- *                 that stands flush with the end of the staff, and the staff's right margin otherwise.
- *                 A breath mark never stops one
+ * @param exitXSs  where a mark that exits through the line's right edge stops, its gap to the barline
+ *                 or the margin included
  */
 public record LineCrossingLimits(double entryXSs, double exitXSs) {
 
@@ -39,7 +41,15 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
      * From the staff header's right edge to a mark that enters the line. Not a LilyPond port, which
      * puts a tie as close to the header as to a notehead.
      */
-    static final double HEADER_GAP_SS = 0.75;
+    static final double HEADER_GAP_SS = 1.0;
+
+    /**
+     * From a mark that exits the line to the barline in front of a cautionary. The spacing keeps room
+     * for it.
+     */
+    static final double CAUTIONARY_GAP_SS = 0.25;
+
+    private static final double NO_GAP_SS = 0.0;
 
     /** Absorbs the spring solve's rounding, nothing more. */
     private static final double FLUSH_RIGHT_TOLERANCE_SS = 0.01;
@@ -48,26 +58,46 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
      * @param columns    at their final X
      * @param cautionary {@code null} when the line draws none
      */
-    static LineCrossingLimits of(
+    static LineCrossingLimits forTies(
         StaffHeader header,
         LineColumns columns,
         CautionaryKeySignature.@Nullable Placement cautionary) {
 
-        return new LineCrossingLimits(
-            header.rightEdgeXSs() + HEADER_GAP_SS, exitXSs(columns, cautionary));
+        return of(header, columns, cautionary, LayoutEngine.NOTE_HEAD_GAP_SS);
     }
 
-    private static double exitXSs(
-        LineColumns lineColumns, CautionaryKeySignature.@Nullable Placement cautionary) {
+    /**
+     * @param columns    at their final X
+     * @param cautionary {@code null} when the line draws none
+     */
+    static LineCrossingLimits forLyrics(
+        StaffHeader header,
+        LineColumns columns,
+        CautionaryKeySignature.@Nullable Placement cautionary) {
 
-        return switch (cautionary) {
-            case CautionaryKeySignature.Placement.WithBarLine withBarLine -> withBarLine.barLineXSs();
-            case CautionaryKeySignature.Placement.AccidentalsOnly _ -> lineColumns.columns().getLast().getXSs();
-            case null -> exitXSsWithoutCautionary(lineColumns);
+        return of(header, columns, cautionary, NO_GAP_SS);
+    }
+
+    /** @param lineEndGapSs how far the mark stays from the end of a line that draws no cautionary */
+    private static LineCrossingLimits of(
+        StaffHeader header,
+        LineColumns lineColumns,
+        CautionaryKeySignature.@Nullable Placement cautionary,
+        double lineEndGapSs) {
+
+        var exitXSs = switch (cautionary) {
+            case CautionaryKeySignature.Placement.WithBarLine withBarLine ->
+                withBarLine.barLineXSs() - CAUTIONARY_GAP_SS;
+            case CautionaryKeySignature.Placement.AccidentalsOnly _ ->
+                lineColumns.columns().getLast().getXSs() - CAUTIONARY_GAP_SS;
+            case null -> lineEndXSs(lineColumns) - lineEndGapSs;
         };
+
+        return new LineCrossingLimits(header.rightEdgeXSs() + HEADER_GAP_SS, exitXSs);
     }
 
-    private static double exitXSsWithoutCautionary(LineColumns lineColumns) {
+    /** The left edge of a flush closing barline or repeat, or the staff's right margin. */
+    private static double lineEndXSs(LineColumns lineColumns) {
         var columns = lineColumns.columns();
         var lineWidthSs = lineColumns.line().getSong().getLineWidthSs().value();
 

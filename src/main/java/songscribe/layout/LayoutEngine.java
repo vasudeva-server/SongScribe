@@ -185,20 +185,21 @@ public class LayoutEngine {
         var staffFit = spaced.staffFit();
         var staffHeader = new StaffHeader(line.getRunningKey());
         var cautionary = placeCautionary(lineColumns, staffFit);
-        var crossingLimits = LineCrossingLimits.of(staffHeader, lineColumns, cautionary);
+        var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionary);
+        var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionary);
 
         var builder = LayoutResult.builder(staffHeader, cautionary, lyricMeasurement, nudges);
         builder.setStaffFit(staffFit);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
-        calculateTies(builder, crossingLimits);
+        calculateTies(builder, tieLimits);
         calculateSlides(builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
         verticalCalculator.calculate(builder);
 
-        buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, crossingLimits));
+        buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
 
         return buildLayoutResult(builder);
     }
@@ -540,19 +541,19 @@ public class LayoutEngine {
         // rather than as the continuation of a tie. LineCrossingLimits bounds the other end the
         // same way.
         //
-        // An open end at the right edge takes the same NOTE_HEAD_GAP_SS as an attached one. LilyPond
-        // applies it in one unconditional step after both attachments are resolved
+        // LineCrossingLimits holds the gap of an open end already. At the end of a line with no
+        // cautionary it is the NOTE_HEAD_GAP_SS of an attached end. LilyPond applies one gap in one
+        // unconditional step after both attachments are resolved
         // (`conf->attachment_x_.widen (-details_.x_gap_)`, tie-formatting-problem.cc:580), with no
-        // test for whether an end is a notehead or a break column, so the arc stands off the
-        // barline by exactly what it stands off a notehead. The end at the header takes the wider
-        // LineCrossingLimits.HEADER_GAP_SS instead, which entryXSs holds already.
+        // test for whether an end is a notehead or a break column. The gaps at the header and in
+        // front of a cautionary are wider than LilyPond's.
         var attachment = seatSs > Staff.HALF_SPACE_SS ? TieAttachment.CENTER : TieAttachment.FACING_EDGE;
         var startXSs = placement.holdsAnchor()
             ? tieStartXSs(columns.require(tie.anchor()), attachment)
             : crossingLimits.entryXSs();
         var endXSs = placement.holdsEnd()
             ? tieEndXSs(columns.require(tie.end()), attachment)
-            : crossingLimits.exitXSs() - NOTE_HEAD_GAP_SS;
+            : crossingLimits.exitXSs();
 
         var tieWidthSs = endXSs - startXSs;
 

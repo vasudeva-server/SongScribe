@@ -119,7 +119,7 @@ a concept of this system and not of its two readers, so this is a decision.
 **Decision:** B, with the name `LineCrossingLimits(double entryXSs, double exitXSs)`. The Javadoc at
 `LayoutEngine.java:495-500` promises that a tie and a lyric mark stop in the same place, so the pair is a
 concept. Each answer to Q1 keeps this structure; the answer decides what the factory `of` takes. The user
-then set the distance from the header to a tie or a melisma line that enters a line: 0.75 staff space.
+then set the distance from the header to a tie or a melisma line that enters a line: 1.0 staff space.
 `entryXSs` includes it, and it replaces the 0.2 that the tie and the melisma each added.
 
 ## Confirmations
@@ -263,5 +263,6 @@ gets a `staffHeader()` accessor; it has none today (`jet_brains_find_symbol` on
 - Answer 3: the tie stops at that barline, and the lyric marks go on to the margin. The tie and the
   lyric layout each get their own limits.
 
-**Decision:** Answer 2. All stop at the left edge of the barline before the accidentals: the one that the
-cautionary draws, or the barline or repeat that ends the music.
+**Decision:** Answer 2. All stop 0.25 staff space left of the barline before the accidentals: the one that
+the cautionary draws, or the barline or repeat that ends the music. A tie and a lyric mark keep different
+gaps at the end of any other line, so `forTies` and `forLyrics` each build the limits.

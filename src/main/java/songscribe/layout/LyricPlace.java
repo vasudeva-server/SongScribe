@@ -134,6 +134,17 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
     }
 
     /**
+     * The least gap from the lyric to where its marks stop at the end of a line. It holds the
+     * minimum
+     * length of a melisma that runs on into the next line.
+     */
+    double gapToLineExitSs() {
+        return leavesMelismaOpen()
+            ? Math.max(gapAfterSs(), LyricWidths.MIN_MELISMA_LENGTH_SS)
+            : gapAfterSs();
+    }
+
+    /**
      * @param unionWidthSs from the origin of the grace note to the right edge of the host's notehead
      */
     GraceSyllable graceSyllable(double unionWidthSs) {

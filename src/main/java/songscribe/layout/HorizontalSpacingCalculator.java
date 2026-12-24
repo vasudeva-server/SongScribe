@@ -271,7 +271,7 @@ public final class HorizontalSpacingCalculator {
             && cautionaryAfter(columns.getLast(), line, keys) instanceof CautionaryKeySignature.BehindBarLine) {
 
             var lastGapIndex = springs.size() - 1;
-            var floorSs = melismaExitFloorSs(ColumnGap.at(columns, lastGapIndex));
+            var floorSs = connectorExitFloorSs(ColumnGap.at(columns, lastGapIndex));
 
             springs.set(lastGapIndex, springs.getLast().withStrutAtLeastSs(floorSs));
         }
@@ -280,15 +280,17 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * A melisma that runs on into the next line stops at the closing barline when a cautionary
-     * stands behind it, so its minimum length must fit in front of that barline.
+     * A hyphen or a melisma that runs on into the next line stops in front of the closing barline when
+     * a cautionary stands behind it, so its minimum length must fit there.
      *
      * @param lastGap the gap in front of that closing barline
      */
-    private static double melismaExitFloorSs(ColumnGap lastGap) {
+    private static double connectorExitFloorSs(ColumnGap lastGap) {
         var lyric = lastGap.lyricBefore();
 
-        return lyric.leavesMelismaOpen() ? lyric.rightReachSs() + LyricWidths.MIN_MELISMA_LENGTH_SS : 0;
+        return lyric.opensConnector()
+            ? lyric.rightReachSs() + lyric.gapToLineExitSs() + LineCrossingLimits.CAUTIONARY_GAP_SS
+            : 0;
     }
 
     private static @Nullable CautionaryKeySignature cautionaryAfter(
@@ -395,16 +397,12 @@ public final class HorizontalSpacingCalculator {
             return glyphReservationSs;
         }
 
-        var gapToStaffEndSs = lastLyric.gapAfterSs();
-
-        if (lastLyric.leavesMelismaOpen()) {
-            gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
-        }
+        var gapToStaffEndSs = lastLyric.gapToLineExitSs();
 
         if (cautionary instanceof CautionaryKeySignature.WithOwnBarLine withOwnBarLine
             && lastLyric.opensConnector()) {
 
-            gapToStaffEndSs += withOwnBarLine.barLineToStaffEndSs();
+            gapToStaffEndSs += LineCrossingLimits.CAUTIONARY_GAP_SS + withOwnBarLine.barLineToStaffEndSs();
         }
 
         return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);
