@@ -86,16 +86,17 @@ final class SpanPairing {
     /**
      * An ending start bound to an element that is already in the line.
      *
-     * @param lastSeen the last element met since the start, the anchor itself until another is met
+     * @param lastNote the element of the last {@code <note>} met since the start, the anchor
+     *     itself until one is met
      */
-    private record Anchored(ElementInLine anchor, UserOffset offset, ElementInLine lastSeen) implements OpenEnding {
+    private record Anchored(ElementInLine anchor, UserOffset offset, ElementInLine lastNote) implements OpenEnding {
 
         Anchored(ElementInLine anchor, UserOffset offset) {
             this(anchor, offset, anchor);
         }
 
-        Anchored withLastSeen(ElementInLine newLastSeen) {
-            return new Anchored(anchor, offset, newLastSeen);
+        Anchored withLastNote(ElementInLine newLastNote) {
+            return new Anchored(anchor, offset, newLastNote);
         }
 
         @Override
@@ -155,8 +156,14 @@ final class SpanPairing {
         OpenEnding open = null;
 
         for (var child : children) {
-            if (child instanceof WalkedChild.NoteChild noteChild && open instanceof AwaitingNote awaiting) {
-                open = new Anchored(noteChild.note().placed(), awaiting.offset());
+            if (child instanceof WalkedChild.NoteChild noteChild) {
+                var noteElement = noteChild.note().placed();
+
+                if (open instanceof AwaitingNote awaiting) {
+                    open = new Anchored(noteElement, awaiting.offset());
+                } else if (open instanceof Anchored anchored) {
+                    open = anchored.withLastNote(noteElement);
+                }
             }
 
             if (child instanceof WalkedChild.BarlineChild barlineChild) {
@@ -183,7 +190,7 @@ final class SpanPairing {
                                 ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, ChangeLines.on(barlineChild.line()));
                             case AwaitingNote awaiting -> dropped.dropDamaged(
                                 ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(awaiting.line()));
-                            case Anchored anchored -> closeEnding(anchored, host != null ? host : anchored.lastSeen());
+                            case Anchored anchored -> closeEnding(anchored, host != null ? host : anchored.lastNote());
                         }
 
                         open = null;
@@ -193,12 +200,6 @@ final class SpanPairing {
                     // (the volta-2 open) carry no state: the split is recomputed live
                     // from the element types between anchor and end.
                 }
-            }
-
-            var childLastElement = child.lastElement();
-
-            if (childLastElement != null && open instanceof Anchored anchored) {
-                open = anchored.withLastSeen(childLastElement);
             }
         }
 

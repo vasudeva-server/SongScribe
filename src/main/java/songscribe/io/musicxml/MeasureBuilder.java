@@ -210,6 +210,23 @@ final class MeasureBuilder {
     /**
      * Every line-starting measure carries {@code <print new-system="yes">}, so
      * {@code new-system="yes"} always starts a new line on read.
+     * <p>
+     * Each {@link Ending} of a line is written as four {@code <ending>} markers, each with the
+     * ending's user offset, and no other {@code <barline>} carries an {@code <ending>}. An empty
+     * barline, below, is one of bar style {@code none}.
+     *
+     * @invariant {@code number="1" type="start"}: for an anchor note or rest, on an empty left
+     *     barline before the {@code <note>} and the directions of that element, even when a
+     *     single barline stands before the anchor; for an anchor single barline, on its right
+     *     barline
+     * @invariant {@code number="1" type="stop"}: on the right barline of the split
+     * @invariant {@code number="2" type="start"}: on an empty left barline at the head of the
+     *     measure after the split
+     * @invariant {@code number="2"} at the end: for an end note or rest, on an empty right
+     *     barline directly after the {@code <note>}, never on a bar that follows it; for an end
+     *     {@code REPEAT_LEFT}, on its forward-repeat left barline; for any other end bar, on its
+     *     right barline. Its type is {@code stop} when {@link Ending#isSecondBracketClosed} and
+     *     {@code discontinue} when not.
      */
     static ScoreOutput buildLines(BuildContext context) {
         var song = context.song();
@@ -477,11 +494,6 @@ final class MeasureBuilder {
         return barline;
     }
 
-    /**
-     * One SongScribe {@link songscribe.dom.Ending} expands to two MusicXML voltas: the anchor
-     * carries {@code [1 start]}, the split carries {@code [1 stop]} and {@code [2 start]}, and
-     * the end carries {@code [2 stop]}. Every ending has a split.
-     */
     private void attachEndings() {
         for (var ending : line.spanRegistry().findEndings()) {
             var anchorIndex = ending.requireAnchorElementIndex();

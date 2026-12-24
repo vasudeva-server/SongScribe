@@ -16,7 +16,7 @@ section of `guides/conventions/testing-unit.md`.
 | 1 Map | ✅ | ✅ | — | One system: how `MusicXmlWriter` writes an ending. Subject: `MeasureBuilder` and `EndingNumber`, with `dom.Ending` as input. No order to state, and no unclear owner. |
 | 2 Class design | ✅ | ✅ | — | No code changed: step 5 builds what the step decided. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Step 5 builds confirmation 5 of `findings-3.md`, the row of the table. |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | Step 5 derives the table from the contract of `MeasureBuilder.buildLines`. |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -33,8 +33,11 @@ section of `guides/conventions/testing-unit.md`.
 
 Lines are of `VoltaAlignmentFixtureTest.java` unless a file is named. The findings agents reported them.
 
-- **→ Step 4.** The comments at `:189-190` and `:199-201` and the Javadocs at `:235-236` and `:261-262` state
-  the opening and closing rule of `dom.Ending`, which `MeasureBuilder` does not apply.
+- **→ Step 5.** No test writes and reads back an ending whose end note carries a breath mark. The reader
+  must give the ending the note as its end (`SpanPairing.pairEndings`), not the breath mark.
+- **→ Step 8.** An end note, then a breath mark, then a double bar: `Ending.getEndBar` answers `null`,
+  because it reads only the next element, so the second bracket is drawn open and written
+  `discontinue`. Whether the breath mark should open the bracket is a question for the user.
 - **→ Step 5.** `SongFileLoaderTest:422` opens every file in the fixture directory, so it reads
   `volta-alignments.musicxml`. Decide with this fact whether the file stays.
 - **→ Step 5.** No other test in `io/musicxml` compares the written barline and `<ending>` shape with an

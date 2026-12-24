@@ -291,8 +291,8 @@ final class MeasureMapper {
         var elementType = barlineElementType(barline);
 
         if (elementType == null) {
-            // An invisible LEFT barline can still host a note-anchored volta marker, which carries
-            // no stored value.
+            // An invisible barline can still host the volta marker of a note, which binds to the
+            // note and not to the barline.
             return new WalkedChild.BarlineRole.Invisible();
         }
 
@@ -344,16 +344,14 @@ final class MeasureMapper {
             changes.lyricDropped(placed.line());
         }
 
-        var note = new NoteSite(placed, mapped.spans());
         var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
 
-        if (breathMarkXOffsetSs == null) {
-            return new WalkedChild.NoteChild(note, placed);
+        if (breathMarkXOffsetSs != null) {
+            var breathMark = ElementType.BREATH_MARK.newInstance();
+            ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
+            draft.append(breathMark);
         }
 
-        var breathMark = ElementType.BREATH_MARK.newInstance();
-        ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
-
-        return new WalkedChild.NoteChild(note, draft.append(breathMark));
+        return new WalkedChild.NoteChild(new NoteSite(placed, mapped.spans()));
     }
 }

@@ -31,13 +31,6 @@ import songscribe.dom.Line;
 sealed interface WalkedChild {
 
     /**
-     * @return {@code null} when the child appended no element
-     */
-    default @Nullable ElementInLine lastElement() {
-        return null;
-    }
-
-    /**
      * @return the element that an annotation stated before this child binds to; {@code null}
      *     when the child binds none
      */
@@ -46,9 +39,9 @@ sealed interface WalkedChild {
     }
 
     /**
-     * @param lastElement the note's element, or the breath mark appended after it
+     * A {@code <note>}.
      */
-    record NoteChild(NoteSite note, ElementInLine lastElement) implements WalkedChild {
+    record NoteChild(NoteSite note) implements WalkedChild {
 
         @Override
         public ElementInLine annotationHost() {
@@ -60,11 +53,6 @@ sealed interface WalkedChild {
      * A {@code <barline>}, with the line it landed in and what it became there.
      */
     record BarlineChild(Barline barline, Line line, BarlineRole role) implements WalkedChild {
-
-        @Override
-        public @Nullable ElementInLine lastElement() {
-            return role.placed();
-        }
 
         @Override
         public @Nullable ElementInLine annotationHost() {
@@ -96,14 +84,8 @@ sealed interface WalkedChild {
     sealed interface BarlineRole {
 
         /**
-         * @return {@code null} when the barline appended no element
-         */
-        @Nullable
-        ElementInLine placed();
-
-        /**
-         * @return the element its {@code <ending>} marker binds to; {@code null} when the marker
-         *     binds to the next note
+         * @return the element its {@code <ending>} marker binds to; {@code null} when it binds to a
+         *     note: a start to the next one, a stop to the one before
          */
         @Nullable
         ElementInLine endingHost();
@@ -119,11 +101,6 @@ sealed interface WalkedChild {
          * A barline with no element. Its {@code <ending>} marker binds to the next note.
          */
         record Invisible() implements BarlineRole {
-
-            @Override
-            public @Nullable ElementInLine placed() {
-                return null;
-            }
 
             @Override
             public @Nullable ElementInLine endingHost() {
@@ -142,11 +119,6 @@ sealed interface WalkedChild {
         record Own(ElementInLine element) implements BarlineRole {
 
             @Override
-            public ElementInLine placed() {
-                return element;
-            }
-
-            @Override
             public ElementInLine endingHost() {
                 return element;
             }
@@ -159,15 +131,10 @@ sealed interface WalkedChild {
 
         /**
          * The forward half of a merged repeat. The backward and forward halves share the
-         * backward half's {@link Own} element, so this half places nothing new and hosts no
+         * backward half's {@link Own} element, so this half appends nothing and hosts no
          * annotation: an annotation stated before the pair belongs to the backward half.
          */
         record ForwardHalf(ElementInLine merged) implements BarlineRole {
-
-            @Override
-            public ElementInLine placed() {
-                return merged;
-            }
 
             @Override
             public ElementInLine endingHost() {
