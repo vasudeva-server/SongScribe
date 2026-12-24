@@ -538,7 +538,7 @@ public class PreferencesDialog extends BaseDialog {
 
             // Previewing the instrument is a consequence of the change. Bound to the preference
             // rather than to the selection so it runs after the store has it.
-            bindings().onNotify(instrument, this::previewInstrument);
+            bindings().onNotify(instrument, this::previewChangedInstrument);
             previewOnClickOfStoredInstrument(loaded);
         }
 
@@ -598,20 +598,24 @@ public class PreferencesDialog extends BaseDialog {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (pressedStoredInstrument) {
-                        previewInstrument();
+                    // A scale that plays is already heard on the stored instrument.
+                    if (pressedStoredInstrument && !ScalePlayer.playing().get()) {
+                        previewNote();
                     }
                 }
             });
         }
 
-        private void previewInstrument() {
+        private void previewChangedInstrument() {
             if (ScalePlayer.playing().get()) {
-                // Restart the scale so it is heard on the newly chosen instrument.
                 startScale();
             } else {
-                new NotePreview(ScalePlayer.FIRST_PITCH, MidiController.chosenProgram()).start();
+                previewNote();
             }
+        }
+
+        private static void previewNote() {
+            new NotePreview(ScalePlayer.FIRST_PITCH, MidiController.chosenProgram()).start();
         }
 
         private void startScale() {

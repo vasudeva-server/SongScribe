@@ -1235,6 +1235,8 @@ when the user changes the decision.
 - A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
+- In Preferences, a click on the instrument that is already selected plays one note on it. While the
+  instrument scale plays, that click does nothing, and the scale goes on without a restart.
 
 **Endings**
 
