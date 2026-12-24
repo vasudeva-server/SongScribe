@@ -181,7 +181,7 @@ table, never up the numbers.
 | 26e | Fit refusals | `ui`: `FitRefusals` | ⏳ | After 18o: it reads `EditFitGate`. Above row 20 because the selection and the dialogs read it. |
 | 20 | Selection | `ui/selection` | ⏳ | After 26c, 26d and 26e. *Up the table:* `UIAction` (24a), `Actions` (24j) and `LineComponent` (25s). |
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | *Independent.* It imports only `dom` and `message`. |
-| 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | After 20 and 26c: it reads `SelectionCoordinator`, `LocalizedMessage` and `OptionDialogs`. *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `PlayThread` (26f12), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |
+| 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | After 20 and 26c: it reads `SelectionCoordinator`, `LocalizedMessage` and `OptionDialogs`. *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `MidiController` (26f10), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |
 | 26f1 | Edit operations | `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | After 20: the operations read `ElementSelection`, `RangeQueries` and `SelectionCoordinator`. Above row 24a because the actions and the score view read these types. |
 | 29 | Bindings | `binding`, `ui/binding` | ⏳ | *Independent.* Before 28a: `Prefs` is built on `ViewProperty`. *Up the table:* `Controls` reads `TickSlider` (25d), and `Widgets` reads `TitlePreview` (25f). |
 | 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | After 29. `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
@@ -208,14 +208,14 @@ table, never up the numbers.
 | 23e | Key change dialog | `ui/dialog`: `KeyChangeDialog`, `KeyChangeDialogController` | ⏳ | After 23b, 18o and 26f6: the controller validates with `KeyEditFitCalculator`, and `KeyChangeDialog` reads `KeyCellRenderer`. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | ⏳ | After 23b, 25a and 25c. `FontChooser` reads `BaseDialog.LabelPosition`, and `SizePane` reads the control names of `FontDialog`. The panes read `MyJTextField` and `MyJTextArea` (25a), and `NumericRange` and `NumericSpinner` (25c). |
 | 23g | Song settings | `ui/dialog`: `SongSettingsDialog`, `SongSettingsController`, `SongSettingsInput`, `SongSettingsOutput`, `LyricsContext`, `SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`, `SongSettingsDateInputRow`, `SongSettingsLayout`, `FontSettingRow` | ⏳ | After 23f, 28d, 18o, 19j, 25a, 25b, 25c and 25f: `FontSettingRow` opens `FontDialog`, the tabs hold `DocumentFonts`, the controller validates with `LyricEditFitCalculator`, and the attribution tab draws with `AttributionRenderer`. The tabs read `MyJTextField` and `MyJTextArea` (25a), `NonBlankTextArea` (25b), `NumericTextField`, `NumericRange` and `InputUtils` (25c), and `TitleKind` and `TitlePreview` (25f). |
-| 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | After 23a, 28a, 25d and 26f3: it extends `BaseDialog` directly, with no `DialogOps`, it writes `Prefs`, and it reads `TickSlider`, `Appearance` and `AppearanceManager`. *Up the table:* `midi` (27), and `ui/playback` (26f10 to 26f12). |
+| 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | After 23a, 28a, 25d and 26f3: it extends `BaseDialog` directly, with no `DialogOps`, it writes `Prefs`, and it reads `TickSlider`, `Appearance` and `AppearanceManager`. *Up the table:* `MidiController` and `PlaybackVolume` (26f10), and `PlaybackController` (26f11). |
 | 23i | About window | `ui/dialog`: `AboutDialog` | ⏳ | After 25g and 25h: it reads `ActivationGate` and `SplashWindow`. It is a `JDialog` and takes no type from rows 23a to 23h. |
 | 23j | File chooser | `ui/dialog`: `PlatformFileDialog`, `PropertiesStateStore` | ⏳ | After 28c: `PlatformFileDialog` converts an `ExtensionFileFilter`. `MainFrame` is the only caller of both types. |
 | 26f7 | Output | `ui`: `Output` | ⏳ | *Independent.* It takes no type from another row. Above row 24a because `PrintAction`, the score view and the main window read it. |
 | 26f8 | Zoom | `ui`: `ZoomController`; `ui/platform/mac`: `PinchZoomGesture`; `message/notification`: `ZoomDidChangeNotification` | ⏳ | *Independent.* The two types read `ScoreView` and no other type of another row. `ZoomController` is the only poster of the notification. `PinchZoomGesture` is here because it changes the zoom of a `ScoreView`. Above row 24a because the zoom actions and the score components read these types. |
 | 24a | Action base | `ui/action`: `UIAction`, `SelectableUIAction`, `StickyUIAction`, `ActionGroup` | ⏳ | After 20, 22, 23a, 28a and 26f1: `UIAction` reads `ElementSelection`, `InsertionPointMode`, `BaseDialog`, `Prefs` and `MusicEditOperations`. *Up the table:* `ScoreViewController` (25v), `MidiController` (26f10) and `PlaybackController` (26f11). |
 | 24b | Entry mode and element type | `ui/action`: `ModeAction`, `CycleModeAction`, `RestModeAction`, `ElementTypeAction`, `FinalDoubleBarlineAction`, `DurationActionGroup`, `NonDurationActionGroup`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | After 24a. These actions post the five notifications. |
-| 24c | Note modifiers | `ui/action`: `PreviewElementAction`, `NoteOnlyAction`, `DotAction`, `AccidentalAction`, `ArticulationAction`, `DynamicMarkingAction`, `FermataAction` | ⏳ | After 24a: each of them answers a write through `UIAction.ElementModifiable`. *Up the table:* `AccidentalAction` reads `PlayThread` (26f12). |
+| 24c | Note modifiers | `ui/action`: `PreviewElementAction`, `NoteOnlyAction`, `DotAction`, `AccidentalAction`, `ArticulationAction`, `DynamicMarkingAction`, `FermataAction` | ⏳ | After 24a: each of them answers a write through `UIAction.ElementModifiable`. *Up the table:* `AccidentalAction` reads `MidiController` (26f10). |
 | 24d | Span and notation commands | `ui/action`: `TrillAction`, `TupletAction`, `HairpinAction`, `FirstSecondEndingAction`, `StemDirectionAction`, `ToggleNotationAction` | ⏳ | After 24a, 20 and 26f1: `TrillAction` and `HairpinAction` read `RangeQueries`, and `StemDirectionAction` and `ToggleNotationAction` read `MusicEditOperations`. |
 | 24e | Edit commands | `ui/action`: `UndoRedoAction`, `UndoAction`, `RedoAction`, `CutAction`, `CopyAction`, `PasteAction`, `DeleteAction`, `SelectAllElementsAction`, `DeselectAction`, `InsertLineAction`, `EditLyricAction` | ⏳ | After 24a. No action imports `ui/clipboard`, so the row does not wait for 21. *Up the table:* `LyricEditor` (25p) and `ScoreViewController` (25v). |
 | 24f | Dialog openers | `ui/action`: `DialogOpenAction`, `SongSettingsOpenAction`, `PreferencesOpenAction`, `AboutOpenAction`, `AnnotationAction`, `BeatChangeAction`, `TempoChangeAction`, `KeyChangeAction` | ⏳ | After 24a, 23d, 23e, 23g, 23h and 23i: each action opens a dialog of one of those rows. *Up the table:* `InsertionPointOverlay` (25l). |
@@ -232,20 +232,18 @@ table, never up the numbers.
 | 25n | Lint marks | `ui/component/score`: `LintCallout`, `LintCalloutController`, `LintToolTipPlacement`; `message/notification`: `LintCalloutWasDismissedNotification`, `LintMarkWasHoveredNotification` | ⏳ | After 26f8: `LintCalloutController` handles `ZoomDidChangeNotification`. `LintCalloutController` posts the first notification, and `LineComponent` (25s) posts the second. |
 | 25o | Messages panel | `ui/component`: `ReportPanel`; `message/notification`: `LintMarkSelectionDidChangeNotification` | ⏳ | After 29, 26a and 25n: `ReportPanel` reads `ObservableValue`, `ValueProperty` and `FlatLafKey`, and it handles `LintCalloutWasDismissedNotification`. |
 | 25p | Lyric editor | `ui/component`: `LyricEditor` | ⏳ | After 25a, 26a, 26c and 26e: it extends `MyJTextField` and reads `FlatLafProps`, `OptionDialogs` and `FitRefusals`. *Up the table:* `LineComponent` (25s). |
-| 25q | Pitch moves | `ui/component/score`: `NoteDragHandler`, `PitchShifter` | ⏳ | After 22, 26d and 28a: `NoteDragHandler` reads `EditModeManager` and `Mode`, and both types read `Prefs`. *Up the table:* `PreviewElementManager` (25r), `LineComponent` (25s), `MidiController` (26f10) and `PlayThread` (26f12). |
+| 25q | Pitch moves | `ui/component/score`: `NoteDragHandler`, `PitchShifter` | ⏳ | After 22, 26d and 28a: `NoteDragHandler` reads `EditModeManager` and `Mode`, and both types read `Prefs`. *Up the table:* `PreviewElementManager` (25r), `LineComponent` (25s) and `MidiController` (26f10). |
 | 25r | Preview element | `ui/component/score`: `PreviewElementManager`, `PreviewElementInserter`, `AcceptedInsertion`, `PreviewOverlayRegistry`, `PreviewCursorHider`, `RecordedInkOverlay`, `PreviewElementOverlay`, `GraceGlissandoPreviewOverlay` | ⏳ | After 19b, 19e, 22, 23a, 24b, 25g, 25l, 25m, 26e, 26f2 and 26f8: the overlays extend `LineOverlayComponent` and record `StaffElementRenderer` into a `DisplayList`, `PreviewElementInserter` reads `EditModeManager`, `StartingMarkPrompt` and `FitRefusals`, and `PreviewElementManager` handles the notifications of rows 22, 23a, 24b, 25g and 26f8. `PreviewCursorHider` reads `MacCursor` (26f2). *Up the table:* `LineComponent` (25s), and `PlaybackController` and `PlaybackStateDidChangeNotification` (26f11). |
-| 25s | Line component | `ui/component/score`: `LineComponent`, `LineRenderer`, `LineSelectionHandler` | ⏳ | After 19c, 19e to 19j, 22, 23d, 23e, 23g, 24j, 25k, 25n, 25p, 25q, 25r and 28a: `LineComponent` extends `ScoreComponent`, `LineRenderer` calls the renderers of rows 19e to 19j, and a double-click opens the dialogs of rows 23d, 23e and 23g. *Up the table:* `ComponentNames` (25z), `MidiController` (26f10), `PlaybackController` (26f11) and `PlayThread` (26f12). |
+| 25s | Line component | `ui/component/score`: `LineComponent`, `LineRenderer`, `LineSelectionHandler` | ⏳ | After 19c, 19e to 19j, 22, 23d, 23e, 23g, 24j, 25k, 25n, 25p, 25q, 25r and 28a: `LineComponent` extends `ScoreComponent`, `LineRenderer` calls the renderers of rows 19e to 19j, and a double-click opens the dialogs of rows 23d, 23e and 23g. *Up the table:* `ComponentNames` (25z), `MidiController` (26f10) and `PlaybackController` (26f11). |
 | 25t | Text blocks | `ui/component/score`: `LyricsComponent`, `UnderLyricsComponent`, `BanglaLyricsComponent`, `TranslationComponent`, `FootnotesComponent`, `TitleComponent` | ⏳ | After 25k, 25f and 24j: each component extends `ScoreComponent`, and `TitleComponent` draws a `TitleText` and reads `Actions`. |
 | 25u | Score panels | `ui/component/score`: `ScorePanel`, `MainPanel`, `StaffPanel`, `LinePanel`, `TextPanel`, `StaffLinesLayout` | ⏳ | After 25s, 25t, 25f, 26a and 26b: the panels hold the components of rows 25s and 25t, and `MainPanel` reads `TitleKind`. |
-| 25v | Score view | `ui/component`: `ScoreView`, `ScoreViewState`, `ScoreViewController`, `ScoreInputHandler`, `InputHandlerCallback`; `message/notification`: `MusicSelectionDidChangeNotification` | ⏳ | After 25u, and after each row above that it reads: 20, 21, 22, 26f1, 26f7, 26f8, 24d, 24j, 28a, 29, 25i, 25l, 25m, 25n, 25p, 25q, 25r and 25s. `ScoreView` is the only poster of the notification. *Up the table:* `ComponentNames` (25z); `PlaybackNoteDuration` and `PlaybackTempo` (27); `PlaybackController` and `PlaybackState` (26f11). |
+| 25v | Score view | `ui/component`: `ScoreView`, `ScoreViewState`, `ScoreViewController`, `ScoreInputHandler`, `InputHandlerCallback`; `message/notification`: `MusicSelectionDidChangeNotification` | ⏳ | After 25u, and after each row above that it reads: 20, 21, 22, 26f1, 26f7, 26f8, 24d, 24j, 28a, 29, 25i, 25l, 25m, 25n, 25p, 25q, 25r and 25s. `ScoreView` is the only poster of the notification. *Up the table:* `ComponentNames` (25z); `PlaybackController` and `PlaybackState` (26f11). |
 | 25w | Status bar | `ui/component`: `StatusBar`, `ZoomStatusBarPanel` | ⏳ | After 25v, 25d, 24j, 22, 29, 26a and 26f8: `StatusBar` reads `ThemeAwareMatteBorder` and handles `PreviewElementDidChangeNotification`, and `ZoomStatusBarPanel` reads `Bindings`, `Actions` and `ZoomController`. |
 | 25x | Popup buttons | `ui/component`: `BasePopupButton`, `PopupMenuButton`, `PopupToolbarButton`, `BarlinePopupButton`, `StaffAnnotationPopupButton`, `TupletPopupButton`; `message/notification`: `MenuWillOpenNotification` | ⏳ | After 25j, 25v, 24j and 26f9: `BasePopupButton` extends `ToolbarToggleButton`, `TupletPopupButton` reads `ScoreViewController` and `TupletMenuItems`, and three buttons read `Actions`. *Up the table:* `MainToolbarPanel` (25y). |
 | 25y | Toolbars | `ui/component/toolbar`, without `Toolbar`; `ui/component`: `ModeCycleButton` | ⏳ | After 25x, 25d, 24b, 24j and 22: the toolbars hold the buttons of rows 25j and 25x, `MainToolbarPanel` reads `ThemeAwareMatteBorder`, and `ModeCycleButton` reads `ModeAction` and `GraceModeManager`. `ModeCycleButton` is here because `MainToolbarPanel` is its only reader. *Up the table:* `ComponentNames` (25z) and `PlaybackController` (26f11). |
 | 25z | Main window | `ui/component`: `MainFrame`, `ComponentNames` | ⏳ | `MainFrame` builds the components of rows 25g, 25h, 25i, 25o, 25v, 25w and 25y, so it is reviewed after all of them. Also after 23j, 24g, 24j, 28a, 28c, 26f1, 26f2, 26f7 and 26f9: it reads `PlatformFileDialog`, `SaveAction`, `Actions`, `Prefs`, `FileUtils`, `MusicEditOperations`, `MacWindowControls`, `Output` and `MenuController`. `ComponentNames` is here because it names the components of the main window. *Up the table:* `MidiController` (26f10), `PlaybackController` (26f11) and `SongScribe` (30). |
-| 27 | MIDI | `midi` | 🔄 | *Independent.* |
-| 26f10 | MIDI output | `ui/playback`: `MidiController`, `PlaybackVolume`, `MidiMetaMessageTypes` | ⏳ | After 29, 28a and 26c: `MidiController` reads `ObservableValue`, `ValueProperty` and `LocalizedMessage`, and `PlaybackVolume` is a `SliderStep`. It is below row 27 because the playback rows go together, and row 26f11 waits for row 27. |
-| 26f11 | Playback | `ui/playback`: `PlaybackController`, `PlaybackState`, `SequencerAction`, `PlayStopAction`, `RewindAction`, `LoopPlaybackAction`, `PlayWithRepeatsAction`; `message/notification`: `PlaybackStateDidChangeNotification` | ⏳ | After 26f10, 27, 24a, 20, 19c, 26c and 28a: `PlaybackController` reads `MidiController`, `MidiSequenceBuilder`, `ElementSelection`, `LineInvariants`, `OptionDialogs` and `Prefs`, and `SequencerAction` extends `UIAction`. `PlaybackController` is the only poster of the notification, and it holds the four actions. |
-| 26f12 | Note audition | `ui/playback`: `PlayThread` | ⏳ | After 26f10 and 26f11: it sends to the receiver of `MidiController` with the instrument of `PlaybackController`. |
+| 26f10 | MIDI output | `ui/playback`: `MidiController`, `PlaybackVolume` | ⏳ | After 29, 28a and 26c: `MidiController` reads `ObservableValue`, `ValueProperty`, `Prefs` and `LocalizedMessage`, and `PlaybackVolume` is a `SliderStep`. It is here because the playback rows go together. |
+| 26f11 | Playback | `ui/playback`: `PlaybackController`, `PlaybackState`, `SequencerAction`, `PlayStopAction`, `RewindAction`, `LoopPlaybackAction`, `PlayWithRepeatsAction`; `message/notification`: `PlaybackStateDidChangeNotification` | ⏳ | After 26f10, 24a, 20, 19c, 26c and 28a: `PlaybackController` reads `MidiController`, `ElementSelection`, `LineInvariants`, `OptionDialogs` and `Prefs`, and `SequencerAction` extends `UIAction`. `PlaybackController` is the only poster of the notification, and it holds the four actions. |
 | 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `DesktopUtils`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | After 23a, 24j, 25z, 26f11 and 28a, which own the static senders on the message bus: this pass makes the bus an object. The utilities are swept as encountered. |
 | 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. `RuntimeError` is here because this row decides the fatal-error path. |
 
@@ -260,12 +258,13 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `report`, `smufl`
+- Whole packages: `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `report`, `smufl`
 - `font`: `AttributionFonts`, `DocumentFont`, `FontDescription`, `FontSize`, `InstalledFonts`,
   `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
+- `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/renderer`: `SlideRenderer`
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
@@ -319,7 +318,7 @@ reviewed.
   `NestingCounter`, `NotatableValue`,
   `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `OpName`, `PartialDate`, `PendingBeam`, `PendingEnding`,
   `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
-  `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`, `ProvisionalStamps`,
+  `PlayOrder`, `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`, `ProvisionalStamps`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
   `ReportedChange`, `RestElement`, `SamePitchGracePairException`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
@@ -336,6 +335,16 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
+- **→ The work of GitHub issue #877.** A grace note with no glissando is valid, and how it sounds is
+  not decided: do not ask about it, and do not change it, without the support of unpaired grace notes.
+  `MidiSequenceBuilder.play` (`midi/MidiSequenceBuilder.java:151`) holds the pitch of every grace note,
+  with or without a glissando, and `strike` (`:203`) slides the next struck note from it and strikes
+  that note softer. `play` forgets the pitch at the first element of a line and where playback jumps
+  (`:163-165`), but not at a rest or a bar line. The contract of `MidiSequenceBuilder.build` speaks only
+  of a grace note with a glissando. No test states how one without a glissando sounds. The issue's text
+  names `LineTrackBuilder.addNoteMessages`, which is now this code.
+- **→ Pass 26f11.** `e2e/PlaybackTest` was added by pass 27, and its driver `e2e/PlaybackDriver` changed
+  by it. Both are untriaged: their subject is playback on the score, through `PlaybackController`.
 - **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:440`) answers
   `Stub.NONE` when no run of the member is single (`hasStub`, `:456`). A member that is alone in a run
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
@@ -404,7 +413,7 @@ the reason for it is still in hand.
   (`lifecycle/Shutdown.java:116-121`, contract at `:79-91`). The hook exists only once `Shutdown`
   is class-initialized (`lifecycle/Shutdown.java:38`). It runs no confirm task and no EDT task, so
   a dirty document is not offered for saving, and the only JVM task today,
-  `MidiController::closeMidi` (`ui/playback/MidiController.java:212`), runs on the hook thread.
+  `MidiController::closeMidi` (`ui/playback/MidiController.java:245`), runs on the hook thread.
   Row 30 states whether that is the intended behavior of a fatal error.
 - **→ Pass 24j.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
@@ -440,7 +449,7 @@ the reason for it is still in hand.
     `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:425`) and
     its 13 callers (`TrillAction.java:59`, `ElementTypeAction.java:239`, `PasteAction.java:48`,
     `FirstSecondEndingAction.java:42`, `InsertLineAction.java:62`, `ToggleNotationAction.java:160`,
-    `AccidentalAction.java:160`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
+    `AccidentalAction.java:161`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
     `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
@@ -449,11 +458,11 @@ the reason for it is still in hand.
     and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:74`) (23d);
     `KeyChangeDialogController.java:140-152` (23e); `SongSettingsController.java:101` (23g); and
     `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
-  - rows 25p, 25r and 25v: `ScoreViewController.java:556`, `:589`, `:628` (25v);
+  - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:806` (25p); `PreviewElementInserter.java:191` (25r).
   - rows 22 and 26f1: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then) and `ui/SlideOperations.java:115` (26f1); `ui/edit/PasteModeManager.java:92` (22).
-- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:642`) has no caller, so
+- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:603`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25r.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -498,7 +507,8 @@ the reason for it is still in hand.
   checks and are untriaged: `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
   `AnnotationDialogKeepsOffsetTest` and `CancelKeepsTupletsTest` (23d); `KeyChangeDriver`
   (the driver), `KeyChangeDialogTest` and `KeyMoveStrandsKeyChangeTest` (23e);
-  `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h).
+  `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
+  `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged. Pass 13 added the grace pitch cases, and pass 18c2 the case of a grace note pressed
   between two notes; they are untriaged too.
@@ -506,11 +516,6 @@ the reason for it is still in hand.
   the checkbox is enabled and when the (none) row can be chosen, and changed
   `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
   untriaged.
-- **→ Pass 27.** Rows 26f10 to 26f12 name the types of `ui/playback` as they are without the
-  changes of pass 27. The close out of pass 27 corrects the *Where* and *Notes* cells of those rows
-  for each type of `ui/playback` that the pass moved, deleted or created, `MidiMetaMessageTypes`
-  (26f10) and `PlayThread` (26f12) among them. It also corrects each *Up the table* note that names
-  such a type: rows 22, 23h, 24a, 24c, 25k, 25q, 25r, 25s, 25v, 25y and 25z.
 - **→ Pass 28b.** The *Notes* cells of rows 25b and 25c say that `NonBlankGuard` and `InputUtils` read
   `StringUtils`, and each row waits for row 28b for that reason. The close out of pass 28b corrects
   the two cells for what the two types read after the pass. It also adds each type that the pass
@@ -520,7 +525,7 @@ the reason for it is still in hand.
   `Widgets` reads `TitlePreview` (25f), and row 25d is *Independent*. The close out of pass 29
   corrects the cells of rows 29, 25a, 25c and 25d for which type reads which after the pass: a
   widget of row 25c or 25d that reads a `binding` type waits for row 29. It also adds each type that
-  the pass created in `ui/playback` to *Reviewed*, because rows 26f10 to 26f12 name the types of that
+  the pass created in `ui/playback` to *Reviewed*, because rows 26f10 and 26f11 name the types of that
   package one by one.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
@@ -545,12 +550,12 @@ the reason for it is still in hand.
     itself. It has no `abort()`, because nothing cancels a drag. It has two callers:
     `NoteDragHandler` holds one from the press to the release
     (`ui/component/score/NoteDragHandler.java:145`, `:252`), and `PitchShifter.shiftPitch`
-    (`ui/component/score/PitchShifter.java:61`) makes, moves and commits one for an arrow key. A
+    (`ui/component/score/PitchShifter.java:62`) makes, moves and commits one for an arrow key. A
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:733`, `ui/edit/EditModeManager.java:248`), and
-    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:432`) is
+    `ui/component/score/PreviewElementManager.java:733`, `ui/edit/EditModeManager.java:245`), and
+    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
     footnotes or the row height adjustment, which no plan names yet. `LyricsChange`, `FootnotesChange`
@@ -560,7 +565,7 @@ the reason for it is still in hand.
 - **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and `e2e/PreviewHoverTest` were added by pass 13 and are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
   preview (25r).
-- **→ Pass 22.** `ui/edit/EditModeManager.java:248-249` writes the renewed preview element through
+- **→ Pass 22.** `ui/edit/EditModeManager.java:245-246` writes the renewed preview element through
   `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
   `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:88`), which commits or aborts it, and
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
@@ -619,7 +624,7 @@ the reason for it is still in hand.
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
-  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:253`), so
+  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:228`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
   `Disposable` (`lifecycle/Disposable.java:26-27` bars that). The owner decides whether each has an
   owner, and whether it stays reachable.
@@ -637,7 +642,7 @@ the reason for it is still in hand.
 - **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. This row's caller: `ui/edit/EditModeManager.java:109`.
+  whether it stays reachable. This row's caller: `ui/edit/EditModeManager.java:110`.
 - **→ Pass 24b, Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -649,17 +654,18 @@ the reason for it is still in hand.
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/component/score/LintCalloutController.java:75` (25n),
   `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:93` (25r),
-  `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:253` (25v),
+  `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:228` (25v),
   `ui/component/StatusBar.java:92` (25w), `ui/component/TupletPopupButton.java:48` (25x),
-  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:236` (25z).
-- **→ Pass 26f9.** The bus holds a process listener strongly, and a subscription made with
+  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:237` (25z).
+- **→ Pass 26f9, Pass 26f11.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. This row's callers: `ui/menu/MenuController.java:82`,
-  `ui/platform/mac/MacNativeMenuController.java:56`.
+  whether it stays reachable. The callers: `ui/menu/MenuController.java:82` and
+  `ui/platform/mac/MacNativeMenuController.java:56` (26f9), and
+  `ui/playback/PlaybackController.java:133`, the nested `PrefsListener` (26f11).
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
-  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:385`), and
-  `invalidateLyricTextViews` filters the batch in its own loop (`:460`). Pass 14b refused a
+  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:378`), and
+  `invalidateLyricTextViews` filters the batch in its own loop (`:453`). Pass 14b refused a
   method on `MutationBatch` that folds a caller's function over the mutations: its whole
   contract would come from the function, so the batch would own no invariant in it. The
   per-mutation reaches have their owners, `dom/TieReach.reach` and `KeyInheritance.keyMoveReach`.
@@ -692,7 +698,7 @@ the reason for it is still in hand.
   so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
   `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
   untriaged.
-- **→ Pass 26f1.** `Line.addTie` (`dom/Line.java:665`) returns without a change for an anchor that is already
+- **→ Pass 26f1.** `Line.addTie` (`dom/Line.java:666`) returns without a change for an anchor that is already
   tied, and its Javadoc states that. No reader reaches the return: `SpanPairing` gives one `PendingTie` for
   each note that starts a tie, and `LineIO` holds its tie anchors in a set (`io/LineIO.java:125`). The one
   caller that can is `MusicEditOperations.toggleTieBetween` (`ui/MusicEditOperations.java:182-190`), when
@@ -700,7 +706,7 @@ the reason for it is still in hand.
   contract of `canToggleTie` from row 20, decides whether every route to `toggleTieBetween` is gated; if so,
   an untied anchor becomes the precondition of `addTie`, the return becomes a throw, and the Javadoc
   sentence goes.
-- **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:312-377`) is the one
+- **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:286-352`) is the one
   place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
   writing its own log line and yielding `refuse(...)` (`:379`), which shows the error alert under
   `Strings.ALERT_TITLE_FILE_ERROR` and returns `false`. Pass 16e kept it so, and rejected two alternatives: a
@@ -1210,8 +1216,8 @@ when the user changes the decision.
 - Playback ends where the written length of the last note or rest ends.
 - When a note has a grace note that slides into it and also its own glissando or fall, the slide from the
   grace note keeps its full length. The note's own slide gives up the time.
-- When a note is tied into a first ending that playback skips, the first note of the second ending is
-  struck, also at the same pitch.
+- When a note is tied into a first ending that playback skips, the note stops at the end of its own
+  time, and the first note of the second ending is struck, also at the same pitch.
 - A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
