@@ -126,16 +126,14 @@ public final class LayoutHitTester {
     }
 
     /**
-     * Indexes 0 to elementCount-1 are over an existing element (replacement); elementCount is
-     * after the last element (append).
+     * The index is never past a bar that the layout pins at the end of the line: the terminal, or a bar
+     * in front of a cautionary. Everything right of the music in front of that bar answers the bar's
+     * own index.
      * <p>
      * {@code line} must be the line that this result lays out, as it is now.
      */
     public int findInsertionIndex(double mouseXSs, Line line) {
-        // Exclude the auto-maintained terminal: insertions always occur before it,
-        // and the gap between the last real element and the barline should behave as
-        // "after the last element" rather than a between-elements midpoint.
-        var elementCount = line.effectiveElementCount();
+        var elementCount = lastInsertionIndex(line);
 
         if (elementCount == 0) {
             return 0;
@@ -241,11 +239,17 @@ public final class LayoutHitTester {
             && layoutResult.cautionary() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
     }
 
+    /** Nothing is inserted behind a bar that the layout pins at the end of the line. */
+    private int lastInsertionIndex(Line line) {
+        var lastIndex = line.elementCount() - 1;
+
+        return isBarBeforeCautionaryAt(lastIndex, line) ? lastIndex : line.effectiveElementCount();
+    }
+
     private double besideElementsXSs(int insertionIndex, StaffElement previewElement, Line line) {
-        // Exclude the auto-maintained terminal from positioning decisions —
-        // it sits at the line's right edge and must not be treated as a real
-        // neighbor for spacing the preview.
-        var elementCount = line.effectiveElementCount();
+        // A bar pinned at the end of the line is no neighbor for spacing the preview, however far it
+        // stands from the music.
+        var elementCount = lastInsertionIndex(line);
 
         if (elementCount == 0) {
             return insertion(0, previewElement, line).insertedElementXSs();
@@ -262,17 +266,12 @@ public final class LayoutHitTester {
             var insertion = insertion(elementCount, previewElement, line);
             var insertionColumn = insertion.measuredLine().columns().get(elementCount);
             var naturalXSs = insertion.insertedElementXSs();
-            var song = line.getSong();
 
             // The line can already be visually full — its committed elements compressed to fit —
-            // so the preview's default spacing can overrun what room is actually left. The nearest
-            // hard boundary is the auto-maintained terminal (excluded from elementCount above) when
-            // the line has one, otherwise the staff margin itself. Splitting the remaining room
-            // between the last real element and that boundary reads as the preview floating past
-            // the end of the line, rather than pinned flush against the boundary.
-            var boundarySs = line.elementCount() > elementCount
-                ? layoutResult.requireElementColumn(line.getElement(elementCount)).getXSs()
-                : song.getLineWidthSs().value();
+            // so the preview's default spacing can overrun what room is actually left. Splitting the
+            // remaining room between the last real element and the boundary reads as the preview
+            // floating past the end of the line, rather than pinned flush against the boundary.
+            var boundarySs = endOfInsertionRoomXSs(elementCount, previewElement, line);
 
             if (naturalXSs + insertionColumn.getRightExtentSs() > boundarySs) {
                 // The room starts at the last element's drawn right edge, measured the same way as
@@ -298,6 +297,22 @@ public final class LayoutHitTester {
         var roomStartSs = prevColumn.getXSs() + prevElement.getGlyphWidthSs();
 
         return centeredInRoomSs(roomStartSs, currColumn.getXSs(), previewElement);
+    }
+
+    /**
+     * @param elementCount what {@link #lastInsertionIndex} answers for {@code line}
+     * @return the X of the barline that closes the line, or of the staff's right margin
+     */
+    private double endOfInsertionRoomXSs(int elementCount, StaffElement previewElement, Line line) {
+        if (line.elementCount() > elementCount) {
+            return layoutResult.requireElementColumn(line.getElement(elementCount)).getXSs();
+        }
+
+        // A bar takes the place of the barline that the cautionary draws, so it is not kept off it.
+        return layoutResult.cautionary() instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine
+            && !previewElement.getType().isBar()
+            ? withBarLine.barLineXSs()
+            : line.getSong().getLineWidthSs().value();
     }
 
     private InsertionSpacingCalculator.InsertionResult insertion(int index, StaffElement element, Line line) {

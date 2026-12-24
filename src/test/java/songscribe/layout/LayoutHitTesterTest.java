@@ -37,6 +37,7 @@ import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
@@ -66,8 +67,10 @@ import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
  * A preview shown after the last element of a line that has room to spare is where the committed
- * layout puts the element. On a line too full for the element, the preview is centered in the room
- * between the last element and the final barline, or the end of the staff on a line with no barline.
+ * layout puts the element. A bar in front of a cautionary key signature stays the last element: what
+ * the pointer places past the music goes in front of it. On a line too full for the element, the
+ * preview is centered in the room between the last element and the barline that closes the line, or
+ * the end of the staff on a line with no barline.
  */
 class LayoutHitTesterTest extends UnitTest {
 
@@ -147,6 +150,23 @@ class LayoutHitTesterTest extends UnitTest {
         assertAppendedLandsWherePreviewed(lineNotLastInItsSong(draft -> draft.append(noteBefore)), crotchet());
     }
 
+    @ParameterizedTest
+    @MethodSource("appendedCases")
+    void testAnElementAppendedToALineThatEndsInABarBeforeACautionaryLandsInFrontOfTheBarWhereItsPreviewIs(
+        AppendedCase appendedCase) {
+
+        var bar = elementOf(ElementType.DOUBLE_BARLINE);
+        var line = buildSong(
+            draft -> {
+                draft.append(crotchet());
+                draft.append(bar);
+            },
+            LayoutHitTesterTest::changeKey).getLine(0);
+
+        assertAppendedLandsWherePreviewed(line, appendedCase.newElement().get());
+        assertThat(line.getElement(line.elementCount() - 1)).as("the bar still ends the line").isSameAs(bar);
+    }
+
     @Test
     void testAGraceNoteAppendedToALineThatItsLyricsWidenLandsWhereItsPreviewIs() {
         var widenedLine = lineNotLastInItsSong(draft -> {
@@ -202,12 +222,45 @@ class LayoutHitTesterTest extends UnitTest {
             double boundarySs(Line line, LayoutResult layout) {
                 return line.getSong().getLineWidthSs().value();
             }
+        },
+        BARLINE_OF_A_CAUTIONARY {
+            @Override
+            Song song() {
+                return buildSong(LayoutHitTesterTest::appendFullLineNotes, LayoutHitTesterTest::changeKey);
+            }
+
+            @Override
+            double boundarySs(Line line, LayoutResult layout) {
+                assertThat(layout.cautionary()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+
+                return ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionary()).barLineXSs();
+            }
+        },
+        BARLINE_BEFORE_A_CAUTIONARY {
+            @Override
+            Song song() {
+                return buildSong(
+                    draft -> {
+                        appendFullLineNotes(draft);
+                        draft.append(elementOf(ElementType.DOUBLE_BARLINE));
+                    },
+                    LayoutHitTesterTest::changeKey);
+            }
+
+            @Override
+            double boundarySs(Line line, LayoutResult layout) {
+                return layout.getElementXSs(line.getElement(line.elementCount() - 1));
+            }
         };
 
         /** A song whose first line ends this way. */
         abstract Song song();
 
         abstract double boundarySs(Line line, LayoutResult layout);
+    }
+
+    private static void changeKey(LineDraft draft) {
+        draft.line().setKey(Key.TWO_SHARPS);
     }
 
     private static void appendFullLineNotes(LineDraft draft) {
@@ -220,7 +273,7 @@ class LayoutHitTesterTest extends UnitTest {
     @EnumSource(LineEnd.class)
     void testAPreviewThatDoesNotFitIsCenteredInTheRoomAfterTheLastElement(LineEnd lineEnd) {
         var line = narrowestSongToFit(lineEnd::song, 0).getLine(0);
-        var index = line.effectiveElementCount();
+        var index = insertionIndexPastTheLine(line);
         var layout = LineLayouts.layOut(line);
         var lastElement = line.getElement(index - 1);
         var preview = crotchet();
@@ -250,7 +303,11 @@ class LayoutHitTesterTest extends UnitTest {
 
     private static double previewXSs(Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
         return LineLayouts.layOut(line, lyricMeasurement)
-            .previewXSs(line.effectiveElementCount(), MOUSE_PAST_THE_LINE_SS, appended, line);
+            .previewXSs(insertionIndexPastTheLine(line), MOUSE_PAST_THE_LINE_SS, appended, line);
+    }
+
+    private static int insertionIndexPastTheLine(Line line) {
+        return LineLayouts.layOut(line).findInsertionIndex(MOUSE_PAST_THE_LINE_SS, line);
     }
 
     /** From the origin of the last element of {@code line} to that of the preview after it. */
@@ -272,7 +329,7 @@ class LayoutHitTesterTest extends UnitTest {
     private static void assertAppendedLandsWherePreviewed(
         Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
 
-        var index = line.effectiveElementCount();
+        var index = insertionIndexPastTheLine(line);
         var previewXSs = previewXSs(line, appended, lyricMeasurement);
 
         line.getSong().withModification(() -> line.insertRun(index, List.of(appended)));
