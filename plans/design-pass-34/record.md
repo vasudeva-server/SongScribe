@@ -20,7 +20,7 @@ contract of `src/main/java/songscribe/dom/Ending.java`, `scripts/test.sh`, `buil
 | 6 Coverage and mutation | ✅ | n/a | — | One row added to the table, for an end bar that music follows. No mutation run. |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | No checklist and no e2e run: no geometry or rendering changed. The one changed behavior is how a file is read, and `testing-e2e.md` keeps load fidelity in the unit tests; `MusicXmlEndingTest` holds it. |
-| 8 Review | 🔄 | n/a | — | Complete only when the user says it passed. The user answered the one open promise: `Ending.getEndBar` passes over a breath mark. |
+| 8 Review | ✅ | n/a | — | The user answered the one open promise: `Ending.getEndBar` passes over a breath mark. |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 ## Findings claimed
