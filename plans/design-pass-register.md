@@ -148,7 +148,6 @@ table, never up the numbers.
 | 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
-| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | 🔄 | *Independent.* The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
 | 19 | Rendering | `ui/renderer`; `shape`: `AccentShape`, `EndingBracketShape`, `HairpinShape`, `TupletBracketShape`; `util`: `GraphicsState` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | |
@@ -537,6 +536,12 @@ the reason for it is still in hand.
   `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the
   fold, including the end-of-range backstop the method's Javadoc keeps. It belongs on `Range`,
   which pass 20 owns, and not on `MutationBatch`, which would then depend on `ui/selection`.
+- **→ Pass 20.** `RangeQueries.trillOver` (`ui/selection/RangeQueries.java:497`) narrows the selection to
+  its first and last pitched note with two loops of its own, then calls `Trill.spanning`. Which selected
+  elements a span covers is a rule of the span: `RangeQueries.firstSecondEnding` (`:485`) only delegates
+  to `Ending.spanningContentOf` (`dom/Ending.java:150`), which narrows with
+  `StaffElementRun.firstIndexFrom`. The correct structure is a factory of `Trill` that takes the
+  selected range, to which `trillOver` delegates.
 - **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -1113,6 +1118,8 @@ when the user changes the decision.
 - A breath mark on the last note of a second ending does not change its bracket: the bracket runs to the bar
   after the breath mark, and closes there with a stroke down. At a single barline it stays open, as it does
   with no breath mark.
+- A first and second ending made over a selection ignores the breath marks, grace notes and key changes at
+  the two ends of the selection.
 
 **Marks moved by hand**
 
