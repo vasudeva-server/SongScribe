@@ -33,7 +33,7 @@ public record SongSubtitle(String text) {
 
     /**
      * @param text raw text, as typed or read from storage
-     * @invariant {@link #text} is a single line: it holds no line break and no carriage return
+     * @invariant {@link #text} holds no line break
      * @invariant {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a short A becomes a
      *     plain {@code a}
      * @invariant {@link #text} is empty when the raw text has no
@@ -41,6 +41,6 @@ public record SongSubtitle(String text) {
      * @invariant idempotent: {@code new SongSubtitle(subtitle.text())} equals {@code subtitle}
      */
     public SongSubtitle {
-        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join(TextRule.LINE_FEED,LINE_BUDGET.fold(text)));
+        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join(TextRule.LINE_FEED, LINE_BUDGET.fold(text)));
     }
 }

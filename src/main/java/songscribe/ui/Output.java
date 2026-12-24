@@ -29,7 +29,8 @@ import songscribe.lint.LintReport;
 
 /**
  * A way the song leaves the editor. While the song has a lint finding, a save needs the user's
- * consent, and every other output is refused. A song with no title is never saved.
+ * consent, and every other output is refused. A song with no title is never saved: the user
+ * cannot empty a title, but a file that was changed outside SongScribe can hold none.
  */
 public enum Output {
 
@@ -77,8 +78,8 @@ public enum Output {
     }
 
     /**
-     * @return the reason that a song with this title cannot leave the editor this way, whatever the
-     *     user answers, or {@code null} if the title does not refuse it
+     * @return the key of the message that says why a song with this title cannot leave the editor
+     *     this way, whatever the user answers, or {@code null} if the title does not refuse it
      */
     @Nullable String refusalKey(SongTitle title) {
         return null;
@@ -89,9 +90,10 @@ public enum Output {
      * {@link songscribe.ui.component.ScoreView#confirmOutput} meets this for the song in the score.
      * <p>
      * When this returns {@code false}, the user was already told why, so the caller shows
-     * nothing more. A song with an empty title is never saved: a file that was changed outside
-     * SongScribe can hold one. Where dialogs are suppressed, a save of a song with a title is
-     * allowed and every other output is refused.
+     * nothing more. A refusal for the title comes before anything about the lint findings, so the
+     * user is never asked to consent to a save that cannot be made. Where dialogs are suppressed,
+     * a lint finding still allows a save and refuses every other output, and a refusal for the
+     * title stands.
      *
      * @param title the title of the song that {@code lintReport} judges
      */

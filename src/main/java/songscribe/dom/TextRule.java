@@ -24,9 +24,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * How a song cleans a raw text before it holds it. Every text of a song is cleaned by one of these
- * rules, and each rule gives {@code ""} for a text with no {@linkplain #hasVisibleText visible
- * text}.
+ * A rule by which a song cleans the raw text of one of its fields.
  *
  * <p>A line break is any line terminator of Unicode, with a carriage return and line feed as one.
  * A cleaned text holds each as a line feed.
@@ -41,56 +39,25 @@ public enum TextRule {
     PLAIN,
 
     /**
-     * {@link #PLAIN}, then each run of spaces after a character that is not white space becomes one
-     * space, straight quotes become curly, two or more hyphens become an em dash, and three or more
-     * dots become an ellipsis.
+     * {@link #PLAIN}, and also: a run of spaces after a character that is not white space is one
+     * space, straight quotes are curly, two or more hyphens are an em dash, and three or more dots
+     * are an ellipsis.
      */
     TYPOGRAPHIC,
 
     /**
-     * {@link #TYPOGRAPHIC}, then each {@code ă} becomes {@code a} and each {@code Ă} becomes
-     * {@code A}.
+     * {@link #TYPOGRAPHIC}, and also: each short A is the plain letter, {@code a} or {@code A}. A
+     * short A is {@code ă} or {@code Ă}, as one character or as {@code a} or {@code A} followed by
+     * a combining breve. One that a further combining mark follows is a different letter and stays.
      */
     TYPOGRAPHIC_PLAIN_A;
 
     private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\R");
 
-    /** What a cleaned text holds for a line break. */
     static final String LINE_FEED = "\n";
 
-    private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\S) +");
-
-    // Smart double quotes. Opening after whitespace / line start / a quote;
-    // closing before whitespace / line end / closing punctuation; fallback = closing.
-    //   "hi" → "hi"
-    private static final Pattern OPENING_DOUBLE_QUOTE_PATTERN =
-        Pattern.compile("(?<=\\s|^|\")\"", Pattern.MULTILINE);
-    private static final Pattern CLOSING_DOUBLE_QUOTE_PATTERN =
-        Pattern.compile("\"(?=\\s|$|[.,!?;:\"])", Pattern.MULTILINE);
-
-    // Smart single quotes / apostrophes. Opening after whitespace / line start / a
-    // quote; closing/apostrophe before whitespace / line end / closing punctuation
-    // or an s/t/ll/ve/re contraction; fallback = apostrophe.
-    //   'hello' → 'hello'    don't → don't    God's → God's
-    // The lookbehind also accepts the curly left double quote (U+201C): the
-    // double-quote pass runs first, so a single quote nested inside double quotes
-    // ("'word'") sees a curly “ before it and must still open as ‘.
-    private static final Pattern OPENING_SINGLE_QUOTE_PATTERN =
-        Pattern.compile("(?<=\\s|^|\"|“)'", Pattern.MULTILINE);
-    private static final Pattern CLOSING_SINGLE_QUOTE_PATTERN =
-        Pattern.compile("'(?=\\s|$|[.,!?;:\"]|s\\b|t\\b|ll\\b|ve\\b|re\\b)", Pattern.MULTILINE);
-
-    // Greedy collapse: two-or-more hyphens → one em dash; three-or-more dots → one ellipsis.
-    //   -- / --- / ---- → —      ... / .... → …      (single "-" and spaced ". . ." untouched)
-    private static final Pattern EM_DASH_PATTERN = Pattern.compile("-{2,}");
-    private static final Pattern ELLIPSIS_PATTERN = Pattern.compile("\\.{3,}");
-
-    private static final String OPENING_DOUBLE_QUOTE = "“";  // U+201C
-    private static final String CLOSING_DOUBLE_QUOTE = "”";  // U+201D
-    private static final String OPENING_SINGLE_QUOTE = "‘";  // U+2018
-    private static final String CLOSING_SINGLE_QUOTE = "’";  // U+2019
-    private static final String EM_DASH = "—";               // U+2014
-    private static final String ELLIPSIS = "…";              // U+2026
+    private static final Pattern SHORT_SMALL_A_PATTERN = shortAPattern("\u0103", "a");
+    private static final Pattern SHORT_CAPITAL_A_PATTERN = shortAPattern("\u0102", "A");
 
     // The complement of the Char production of XML 1.0. A surrogate that is not in a pair is in it.
     private static final Pattern UNSTORABLE_CHARACTER_PATTERN = Pattern.compile(
@@ -113,7 +80,6 @@ public enum TextRule {
      * @param text raw text, as typed or read from storage
      * @return {@code ""} when {@code text} has no {@linkplain #hasVisibleText visible text}
      * @invariant idempotent: {@code clean(clean(text))} equals {@code clean(text)}
-     * @invariant under {@link #TYPOGRAPHIC_PLAIN_A} the result holds no {@code ă} and no {@code Ă}
      */
     public String clean(String text) {
         if (!hasVisibleText(text)) {
@@ -124,18 +90,17 @@ public enum TextRule {
 
         return switch (this) {
             case PLAIN -> plain;
-            case TYPOGRAPHIC -> typographic(plain);
-            case TYPOGRAPHIC_PLAIN_A -> typographic(plain).replace("ă", "a").replace("Ă", "A");
+            case TYPOGRAPHIC -> Typography.apply(plain);
+            case TYPOGRAPHIC_PLAIN_A -> withPlainA(Typography.apply(plain));
         };
     }
 
     /**
      * @return whether {@code text} holds a character that shows on the page and that an XML 1.0
-     *     document can hold. These do not show: white space, a control
-     *     character, a format character such as a zero-width joiner, and any other character that
-     *     draws nothing on its own, such as a Hangul filler, a variation selector or the blank
-     *     braille pattern. A no-break space is white space here, though {@link String#isBlank()}
-     *     takes it as text.
+     *     document can hold. These do not show: white space, a control character, a format character
+     *     such as a zero-width joiner, and any other character that draws nothing on its own, such as
+     *     a Hangul filler, a variation selector or the blank braille pattern. A no-break space is
+     *     white space here, though {@link String#isBlank()} takes it as text.
      */
     public static boolean hasVisibleText(String text) {
         return VISIBLE_CHARACTER_PATTERN.matcher(removeUnstorableCharacters(text)).find();
@@ -156,11 +121,17 @@ public enum TextRule {
         return LINE_BREAK_PATTERN.matcher(text).find();
     }
 
-    /**
-     * @return {@code text} with each line break as one line feed
-     */
     public static String withLineFeeds(String text) {
         return LINE_BREAK_PATTERN.matcher(text).replaceAll(LINE_FEED);
+    }
+
+    private static Pattern shortAPattern(String precomposed, String plain) {
+        return Pattern.compile("(?:" + precomposed + '|' + plain + "\u0306)(?!\\p{M})");
+    }
+
+    private static String withPlainA(String text) {
+        var result = SHORT_SMALL_A_PATTERN.matcher(text).replaceAll("a");
+        return SHORT_CAPITAL_A_PATTERN.matcher(result).replaceAll("A");
     }
 
     // A song file with a character that an XML 1.0 document cannot hold does not open again.
@@ -168,20 +139,47 @@ public enum TextRule {
         return UNSTORABLE_CHARACTER_PATTERN.matcher(text).replaceAll("");
     }
 
-    private static String typographic(String text) {
-        // Leading-apostrophe elisions ('tis, '90s) are not disambiguated: the contextual rules
-        // below are exact for well-formed input, and malformed input gets whatever they produce.
-        var result = OPENING_DOUBLE_QUOTE_PATTERN.matcher(text).replaceAll(OPENING_DOUBLE_QUOTE);
-        result = CLOSING_DOUBLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_DOUBLE_QUOTE);
-        result = result.replace("\"", CLOSING_DOUBLE_QUOTE);
+    private static final class Typography {
 
-        result = OPENING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(OPENING_SINGLE_QUOTE);
-        result = CLOSING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_SINGLE_QUOTE);
-        result = result.replace("'", CLOSING_SINGLE_QUOTE);
+        private static final Pattern OPENING_DOUBLE_QUOTE_PATTERN =
+            Pattern.compile("(?<=\\s|^|\")\"", Pattern.MULTILINE);
+        private static final Pattern CLOSING_DOUBLE_QUOTE_PATTERN =
+            Pattern.compile("\"(?=\\s|$|[.,!?;:\"])", Pattern.MULTILINE);
 
-        result = EM_DASH_PATTERN.matcher(result).replaceAll(EM_DASH);
-        result = ELLIPSIS_PATTERN.matcher(result).replaceAll(ELLIPSIS);
+        // The lookbehind also accepts the curly left double quote (U+201C): the double-quote pass
+        // runs first, so a single quote nested inside double quotes ("'word'") sees a curly “
+        // before it and must still open as ‘.
+        private static final Pattern OPENING_SINGLE_QUOTE_PATTERN =
+            Pattern.compile("(?<=\\s|^|\"|“)'", Pattern.MULTILINE);
+        private static final Pattern CLOSING_SINGLE_QUOTE_PATTERN =
+            Pattern.compile("'(?=\\s|$|[.,!?;:\"]|s\\b|t\\b|ll\\b|ve\\b|re\\b)", Pattern.MULTILINE);
 
-        return MULTIPLE_SPACES_PATTERN.matcher(result).replaceAll(" ");
+        private static final Pattern EM_DASH_PATTERN = Pattern.compile("-{2,}");
+        private static final Pattern ELLIPSIS_PATTERN = Pattern.compile("\\.{3,}");
+        private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\S) +");
+
+        private static final String OPENING_DOUBLE_QUOTE = "\u201C";
+        private static final String CLOSING_DOUBLE_QUOTE = "\u201D";
+        private static final String OPENING_SINGLE_QUOTE = "\u2018";
+        private static final String CLOSING_SINGLE_QUOTE = "\u2019";
+        private static final String EM_DASH = "\u2014";
+        private static final String ELLIPSIS = "\u2026";
+
+        private static String apply(String text) {
+            // Leading-apostrophe elisions ('tis, '90s) are not disambiguated: the contextual rules
+            // below are exact for well-formed input, and malformed input gets whatever they produce.
+            var result = OPENING_DOUBLE_QUOTE_PATTERN.matcher(text).replaceAll(OPENING_DOUBLE_QUOTE);
+            result = CLOSING_DOUBLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_DOUBLE_QUOTE);
+            result = result.replace("\"", CLOSING_DOUBLE_QUOTE);
+
+            result = OPENING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(OPENING_SINGLE_QUOTE);
+            result = CLOSING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_SINGLE_QUOTE);
+            result = result.replace("'", CLOSING_SINGLE_QUOTE);
+
+            result = EM_DASH_PATTERN.matcher(result).replaceAll(EM_DASH);
+            result = ELLIPSIS_PATTERN.matcher(result).replaceAll(ELLIPSIS);
+
+            return MULTIPLE_SPACES_PATTERN.matcher(result).replaceAll(" ");
+        }
     }
 }

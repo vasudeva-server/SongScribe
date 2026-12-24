@@ -49,10 +49,10 @@ public record SongTitle(String text) {
     /**
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} holds at most {@value #MAX_LINES} lines
-     * @invariant no line of {@link #text} is blank
+     * @invariant every line of {@link #text} has
+     *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant each line of {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a
      *     short A becomes a plain {@code a}
-     * @invariant no carriage return survives
      * @invariant {@link #text} is empty when the raw text has no
      *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant idempotent: {@code new SongTitle(title.text())} equals {@code title}

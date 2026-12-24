@@ -17,7 +17,7 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 | 1 Map | ✅ | ✅ | — | One system: the class `StringUtils`. `findings-1.md` holds the member sets. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -63,12 +63,6 @@ register at step 9, before this file is deleted.
 
 Paths are under `src/main/java/songscribe/` unless stated.
 
-- **→ Step 4.** `TextRule.holdsLineBreak` and `TextRule.withLineFeeds` need a check of their Javadoc.
-  The Javadocs of `TextRule`, `LineBudget` and `SongMetadata.suggestedFileName` were written or moved
-  in steps 2 and 3 and are not checked against `.claude/rules/contracts.md`. The Javadoc of
-  `ui/component/score/BalancedWrap` came with the code from `StringUtils.wrapText` and needs the same
-  check after its move and its `ViewPx` parameter. `dom/TextRule.java` holds label comments on its
-  typographic constants.
 - **→ Step 5.** `SongMetadata.suggestedFileName` has no test. `StatusBar.getDurationText` and the three
   literal action commands have none.
 - **→ Step 5.** `src/test/java/songscribe/dom/AnnotationTest.java:150-157` tests
@@ -85,8 +79,16 @@ Paths are under `src/main/java/songscribe/` unless stated.
   (`ui/component/StatusBar.getDurationText`); the title field filter
   (`ui/component/InputUtils.MaxLinesDocumentFilter`), which now takes each Unicode line terminator as a
   line break.
-- **→ Step 4.** `ui/Output.java`: `refusalKey` and the changed Javadoc of `confirm` and of the enum, for
-  the refusal to save a song with no title, are not checked against `.claude/rules/contracts.md`.
+- **→ Step 5.** These full contracts hold clauses that the tests are not checked against:
+  `TextRule.clean`, `TextRule.hasVisibleText`, `TextRule.visibleLines`, `LineBudget.foldWhileEditing`,
+  `BalancedWrap.wrap` (the least sum of squared unused width is now an invariant) and
+  `SongMetadata.suggestedFileName`. `TextRuleTest` still names its cases `ProcessTextCase` and
+  `processTextCases`, after a method that does not exist.
+- **→ Step 5.** `TextRule.TYPOGRAPHIC_PLAIN_A` needs a case for each spelling of a short A, precomposed
+  (U+0103, U+0102) and decomposed (`a`, `A` with U+0306), in both cases, and for each of the four with a
+  second combining mark after it, which stays.
+- **→ Step 9.** The line on the suggested file name in *Settled promises* of the register says "a space
+  in place of each character"; the decision in `findings-3.md` and the code give one space for each run.
 - **→ Step 5.** `Output.SAVE` refuses a song with an empty title (`ui/Output.java`, `refusalKey`), on the
   user's decision after step 3, and no test covers it. `e2e/SaveBlockedByLintTest` is the nearest e2e
   test. With that refusal, `SongMetadata.suggestedFileName` meets an empty title part only for a title
@@ -103,3 +105,5 @@ Paths are under `src/main/java/songscribe/` unless stated.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
+
+None.

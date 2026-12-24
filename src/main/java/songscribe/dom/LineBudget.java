@@ -24,14 +24,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The number of lines that a text of a song may hold.
+ * The number of lines that a text may hold.
  *
  * <p>The budget is spent on lines that {@linkplain TextRule#hasVisibleText have visible text}. A
- * line without any is an artifact of where the text came from, so it is dropped and takes no line:
- * a title pasted with a leading empty line still arrives as two lines. The lines that stay keep
- * their order, and those past the budget are joined onto the last one with single spaces.
- *
- * @param lines at least 1
+ * line without any is an artifact of where the text came from, so it is dropped and takes no line.
+ * The lines that stay keep their order, and those past the budget are joined onto the last one
+ * with single spaces.
  */
 public record LineBudget(int lines) {
 
@@ -63,10 +61,11 @@ public record LineBudget(int lines) {
      *
      * @return the folded text, with each line break as a line feed
      * @invariant the result holds at most {@link #lines} lines
-     * @invariant no line of the result is blank, except a trailing one carried over from
-     *     {@code text} ending in a line break
-     * @invariant word order and content are unchanged; apart from each line break becoming a line
-     *     feed, the only difference is a surplus break becoming a space
+     * @invariant every line of the result has {@linkplain TextRule#hasVisibleText visible text},
+     *     except a trailing empty one carried over from {@code text} ending in a line break
+     * @invariant apart from each line break becoming a line feed, the only differences from
+     *     {@code text} are that a line with no visible text is gone and that a surplus break is a
+     *     space
      * @invariant idempotent: folding an already-folded text returns it unchanged
      */
     public String foldWhileEditing(String text) {
@@ -79,10 +78,6 @@ public record LineBudget(int lines) {
         return String.join(TextRule.LINE_FEED, folded);
     }
 
-    /**
-     * @return the lines of {@code text} that {@linkplain TextRule#hasVisibleText have visible
-     *     text}, at most {@link #lines} of them, with the surplus joined onto the last
-     */
     List<String> fold(String text) {
         var visible = TextRule.withLineFeeds(text).lines().filter(TextRule::hasVisibleText).toList();
 

@@ -31,8 +31,9 @@ public record SongMetadata(SongNumber number, SongTitle title, SongSubtitle subt
 
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
 
-    // White space, a line break of the title included, and the characters that Windows or macOS
-    // refuses in a file name. A slash would also make the save window read a folder.
+    // Windows or macOS refuses these characters in a file name, and the save window reads a slash
+    // as a folder boundary. White space, a line break of the title included, goes with them so that
+    // no run of spaces is left.
     private static final Pattern FILE_NAME_GAP_PATTERN = Pattern.compile("[\\s/\\\\:*?\"<>|]+");
 
     private static final String FILE_NAME_NUMBER_FORMAT = "%03d";
@@ -42,10 +43,12 @@ public record SongMetadata(SongNumber number, SongTitle title, SongSubtitle subt
     }
 
     /**
-     * @return the name for the file of a song that has none: the title on one line and without
-     *     diacritics, after the number in three digits when the song has one. A space stands for
-     *     each run of characters that a file name cannot hold. Empty when the song has no number
-     *     and its title leaves nothing.
+     * @return the name, without an extension, for the file of a song that has none: the title
+     *     without diacritics, after the number padded with zeros to three digits when the song has
+     *     one, with a space between them. Empty when the song has no number and its title leaves
+     *     nothing.
+     * @invariant one space stands for each run of white space and of the characters
+     *     {@code / \ : * ? " < > |} in the title, and the result neither starts nor ends with one
      */
     public String suggestedFileName() {
         var decomposed = Normalizer.normalize(title.text(), Normalizer.Form.NFD);

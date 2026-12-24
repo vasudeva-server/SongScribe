@@ -294,10 +294,7 @@ public final class InputUtils {
         }
 
         private static boolean isOnlyLineBreaks(String text) {
-            return (
-                !text.isEmpty() &&
-                text.chars().allMatch(character -> character == '\n' || character == '\r')
-            );
+            return !text.isEmpty() && text.chars().allMatch(character -> character == '\n');
         }
     }
 }

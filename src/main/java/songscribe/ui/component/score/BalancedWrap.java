@@ -29,61 +29,40 @@ import java.util.regex.Pattern;
 import songscribe.dom.ViewPx;
 
 /**
- * The wrap of a text into balanced lines.
- *
- * <p>Balanced means the fewest lines the width allows — the same count a greedy wrap
- * would use — divided so the lines come out as close to equal in length as those
- * breaks permit. This is the wrap a centered title wants: greedy alone fills each line
- * to the margin and leaves whatever is left over on the last one, which is how a title
- * ends up with a single trailing word under a full-width line.
- *
- * <p>Evenness is measured as the total squared slack — the sum, over every line
- * including the last, of the square of the width it leaves unused. Squaring is what
- * makes it a balance rather than a total: one line left far short costs more than
- * several left slightly short, so the minimum is the even split.
+ * The wrap of a text into balanced lines, which is the wrap that a centered title wants: a greedy
+ * wrap can leave a single word under a full-width line.
  */
 final class BalancedWrap {
 
-    // Separates words when wrapping. Any whitespace run breaks a line, and the wrapped
-    // result rejoins with single spaces, so how the words were spaced does not survive.
     private static final Pattern WHITESPACE_RUN_PATTERN = Pattern.compile("\\s+");
 
-    // Stands for "no way to set these words in this many lines" while balancing. Never
-    // added to, only compared against, so it needs no headroom.
+    // Never added to, only compared against, so it needs no headroom.
     private static final long UNREACHABLE = Long.MAX_VALUE;
 
     private BalancedWrap() {}
 
     /**
-     * Wraps {@code text} into balanced lines that fit within {@code maxWidth}, breaking
-     * only at whitespace.
+     * Words are separated by runs of ASCII white space, so a no-break space holds two words
+     * together. A segment is the part of {@code text} between two line feeds.
      *
-     * <p>A line feed in {@code text} is honored rather than reflowed: it divides the text
-     * into segments, each of which is balance-wrapped on its own and set below the one
-     * before it. A segment holding no words contributes no line, so an author who breaks
-     * twice in a row does not get a blank line out of it.
-     *
-     * @param text     the text to wrap; runs of whitespace separate words, and the result
-     *                 carries single spaces between them however they were spaced here,
-     *                 while a line feed ends the line it falls on
-     * @param metrics  the metrics of the font the text will be drawn in, which decide
-     *                 where the breaks fall
-     * @param maxWidth the width a line may occupy
-     * @return the wrapped lines, in order, top to bottom
+     * @param metrics  of the font as it is drawn, at the same zoom as {@code maxWidth}
      * @invariant the result is never empty; text with no words yields one empty line
      * @invariant no line in the result is empty, except the single empty line yielded by
-     * text with no words
-     * @invariant a line feed in {@code text} ends a line of the result, unless the stretch
-     * it closes holds no words, in which case it contributes no line
+     *     text with no words
+     * @invariant a line feed in {@code text} ends a line of the result, unless the segment
+     *     it closes holds no words, in which case that segment gives no line
      * @invariant a line exceeds {@code maxWidth} only when it holds a single word too wide
-     * to fit, which is set on its own line rather than split
+     *     to fit, which is set on its own line rather than split
      * @invariant each segment uses the fewest lines {@code maxWidth} allows, so balancing
-     * never costs vertical space
+     *     never costs vertical space
+     * @invariant of the splits of a segment into that many lines, the result has the least sum,
+     *     over every line including the last, of the square of the width that the line leaves
+     *     unused, where a line wider than {@code maxWidth} leaves none
      * @invariant among equally balanced splits of a segment the one with the longest first
-     * line wins, so a centered title is top-heavy rather than bottom-heavy
+     *     line wins, so a centered title is top-heavy rather than bottom-heavy
      * @invariant joining the result with single spaces yields {@code text} with each line
-     * feed replaced by a space, stripped, with its whitespace runs collapsed — no word is
-     * dropped, duplicated or reordered
+     *     feed replaced by a space, stripped, with its white space runs collapsed: no word is
+     *     dropped, duplicated or reordered
      */
     static List<String> wrap(String text, FontMetrics metrics, ViewPx maxWidth) {
         var maxWidthViewPx = maxWidth.sizePx();
