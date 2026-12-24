@@ -39,7 +39,6 @@ import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
@@ -53,6 +52,7 @@ import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.LyricConnectorRenderer;
 import songscribe.ui.renderer.LyricTextRenderer;
 import songscribe.ui.renderer.RenderingUtils;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.SlideRenderer;
 import songscribe.ui.renderer.SongTempoMarkRenderer;
 import songscribe.ui.renderer.StaffElementRenderer;
@@ -140,6 +140,7 @@ class LineRenderer {
             .setActivelyEditedElement(editedElement)
             .setActivelyEditedScript(editedScript)
             .setSelectionProvider(lc.getScoreView())
+            .setReplacementTarget(PreviewElementManager.getHoveredElementLocation())
             .setPlaying(lc.getPlaying())
             .build();
     }
@@ -155,7 +156,7 @@ class LineRenderer {
             // clipped. Selection still wins: it is the transient state the user is
             // acting on, and the red returns the moment the line is deselected.
             if (staffSelected) {
-                g2.setColor(ScoreView.getSelectionColor());
+                g2.setColor(ScoreColors.getSelectionColor());
             } else if (layoutResult.overflowsStaffWidth()) {
                 g2.setColor(FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR));
             } else {
@@ -264,7 +265,7 @@ class LineRenderer {
             }
 
             try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
-                g2.setColor(ScoreView.getPreviewElementColor());
+                g2.setColor(ScoreColors.getPreviewElementColor());
                 SlideRenderer.getInstance().renderPreviewGlissando(g2, i, invariants);
             }
 
@@ -420,7 +421,7 @@ class LineRenderer {
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.STROKE, GraphicsState.Property.COLOR)) {
             g2.setStroke(new BasicStroke((float) strokeWidthViewPx));
-            g2.setColor(ScoreView.getSelectionColor());
+            g2.setColor(ScoreColors.getSelectionColor());
             g2.draw(roundRect);
         }
     }

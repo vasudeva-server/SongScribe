@@ -25,9 +25,9 @@ import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.RecordingGraphics2D;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
@@ -107,7 +107,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
             // The renderers deliberately never set a color, so the recorded ink is monochrome and
             // the preview color is applied once, here.
-            g2.setColor(ScoreView.getPreviewElementColor());
+            g2.setColor(ScoreColors.getPreviewElementColor());
             replayInk(g2);
         }
     }

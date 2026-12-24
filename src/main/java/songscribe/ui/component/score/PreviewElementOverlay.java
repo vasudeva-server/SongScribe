@@ -29,16 +29,16 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
  * The hover preview element — the ghost note, rest, barline or breath mark that shows what a
- * click would place, drawn in {@link ScoreView#getPreviewElementColor()}.
+ * click would place, drawn in {@link ScoreColors#getPreviewElementColor()}.
  *
  * <h2>Record once, replay many</h2>
  * The list is recorded with the element's X override set to <b>zero</b>; the actual X is applied
@@ -116,7 +116,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR, GraphicsState.Property.TRANSFORM)) {
             // The renderers deliberately never set a color, so the recorded ink is monochrome
             // and the preview color is applied once, here.
-            g2.setColor(ScoreView.getPreviewElementColor());
+            g2.setColor(ScoreColors.getPreviewElementColor());
             g2.translate(elementXSs, 0);
             replayInk(g2);
         }

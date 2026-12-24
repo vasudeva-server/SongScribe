@@ -25,7 +25,6 @@ import java.awt.Graphics2D;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.layout.LyricBoxLayout;
-import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
@@ -106,7 +105,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
 
             if (placeholder != null) {
                 g2.setFont(viewScale.zoomedFont(lyricFontMetrics.placeholderFont()));
-                g2.setColor(ScoreView.getLintColor());
+                g2.setColor(ScoreColors.getLintColor());
                 drawBox(g2, placeholder, viewPxPerSs, yViewPx);
             }
         }

@@ -21,7 +21,6 @@
 package songscribe.ui.component;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -101,6 +100,7 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.platform.mac.PinchZoomGesture;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.renderer.SelectionProvider;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
@@ -118,7 +118,7 @@ public final class ScoreView
     extends JComponent
     implements
     InputHandlerCallback,
-    LineComponent.SelectionProvider,
+    SelectionProvider,
     OverlayHost,
     ScoreActions {
 
@@ -130,27 +130,6 @@ public final class ScoreView
     public static final int LYRIC_EDITOR_Z_ORDER = 0;
 
     private static final String DISABLED_KEY_BINDING = "none";
-
-    // Callers should not cache the colors; they are read from UIManager at render time.
-    public static Color getPlayingNoteColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_PLAYING_NOTE_COLOR);
-    }
-
-    public static Color getPreviewElementColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_PREVIEW_ELEMENT_COLOR);
-    }
-
-    public static Color getSelectionColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_SELECTION_COLOR);
-    }
-
-    /**
-     * Deliberately the overflow color: a lint error and an overflowing line both mean the score
-     * shows something wrong with the document.
-     */
-    public static Color getLintColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR);
-    }
 
     // Per-view zoom state — the sole source of truth for this view's zoom.
     // On-score components read it on demand via getViewScale(). ViewScale is a value,

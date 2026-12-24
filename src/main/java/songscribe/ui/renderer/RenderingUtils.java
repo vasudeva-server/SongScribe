@@ -37,7 +37,6 @@ import songscribe.layout.NoteGeometry;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
-import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
@@ -103,7 +102,7 @@ public final class RenderingUtils {
         var line = invariants.requireCurrentLine();
 
         if (!line.contains(element)) {
-            return ScoreView.getPreviewElementColor();
+            return ScoreColors.getPreviewElementColor();
         }
 
         return invariants.getElementColor(line.getElementIndex(element));
@@ -111,7 +110,7 @@ public final class RenderingUtils {
 
     /**
      * <b>Selection takes precedence over everything else:</b> a selected decoration draws in
-     * {@link ScoreView#getSelectionColor()} even while its note is playing, hovered, or the
+     * {@link ScoreColors#getSelectionColor()} even while its note is playing, hovered, or the
      * insertion preview. Otherwise it takes its owner note's color, so that each of those colors
      * the whole note, decorations included. A decoration that belongs to no single note passes a
      * {@code null} owner and is plain black unless it is the selection.

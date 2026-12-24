@@ -126,7 +126,7 @@ public final class BeamGroupRenderer {
         }
 
         if (anySelected) {
-            return invariants.getSelectionColor();
+            return ScoreColors.getSelectionColor();
         }
 
         if (anyHovered) {

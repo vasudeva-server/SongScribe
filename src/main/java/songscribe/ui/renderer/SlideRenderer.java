@@ -114,7 +114,7 @@ public final class SlideRenderer {
         }
 
         if (note.hasGlissando() && invariants.isElementSelected(noteIndex + 1)) {
-            return invariants.getSelectionColor();
+            return ScoreColors.getSelectionColor();
         }
 
         return Color.BLACK;

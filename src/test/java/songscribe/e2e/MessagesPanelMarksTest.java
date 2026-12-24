@@ -34,9 +34,9 @@ import songscribe.Fixtures;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
@@ -111,7 +111,7 @@ class MessagesPanelMarksTest extends E2ETest {
     void testALintedRepeatBarIsDrawnInTheLintColor() {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
-        assertThat(barHasColor(ScoreView.getLintColor())).as("the repeat with a finding is drawn in the lint color")
+        assertThat(barHasColor(ScoreColors.getLintColor())).as("the repeat with a finding is drawn in the lint color")
             .isTrue();
     }
 
@@ -121,9 +121,9 @@ class MessagesPanelMarksTest extends E2ETest {
 
         score.selectNote(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT));
 
-        assertThat(barHasColor(ScoreView.getSelectionColor())).as("the selected repeat is drawn in the selection color")
+        assertThat(barHasColor(ScoreColors.getSelectionColor())).as("the selected repeat is drawn in the selection color")
             .isTrue();
-        assertThat(barHasColor(ScoreView.getLintColor())).as("the selected repeat is not drawn in the lint color")
+        assertThat(barHasColor(ScoreColors.getLintColor())).as("the selected repeat is not drawn in the lint color")
             .isFalse();
     }
 
@@ -140,7 +140,7 @@ class MessagesPanelMarksTest extends E2ETest {
         var hovered = GuiActionRunner.execute(PreviewElementManager::getHoveredElementLocation);
         assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(repeat);
         assertThat(barIsDrawn()).as("the hovered repeat is drawn").isTrue();
-        assertThat(barHasColor(ScoreView.getLintColor())).as("the hovered repeat is not drawn in the lint color")
+        assertThat(barHasColor(ScoreColors.getLintColor())).as("the hovered repeat is not drawn in the lint color")
             .isFalse();
     }
 
@@ -161,7 +161,7 @@ class MessagesPanelMarksTest extends E2ETest {
             // The squiggle of a flagged annotation lies under the text's ink.
             bounds.height *= 2;
 
-            assertThat(containsColor(capture(score.scoreView()), bounds, ScoreView.getLintColor()))
+            assertThat(containsColor(capture(score.scoreView()), bounds, ScoreColors.getLintColor()))
                 .as(mark + " is drawn in the lint color").isTrue();
         }
 

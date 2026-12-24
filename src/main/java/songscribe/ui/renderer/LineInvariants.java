@@ -41,9 +41,6 @@ import songscribe.layout.LyricFontMetrics;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.ui.ViewScale;
-import songscribe.ui.component.ScoreView;
-import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PreviewElementManager;
 
 /**
  * Immutable per-line rendering state, built once per {@code LineRenderer.render()} call.
@@ -75,8 +72,8 @@ public final class LineInvariants {
     @Nullable
     private final StaffElement activelyEditedElement;
     private final @Nullable Script activelyEditedScript;
-    private final LineComponent.@Nullable SelectionProvider selectionProvider;
-    private final Color selectionColor;
+    private final @Nullable SelectionProvider selectionProvider;
+    private final @Nullable ElementLocation replacementTarget;
     private final @Nullable Playing playing;
     private final ViewScale viewScale;
     private final LintReport lintReport;
@@ -101,7 +98,7 @@ public final class LineInvariants {
         activelyEditedElement = b.activelyEditedElement;
         activelyEditedScript = b.activelyEditedScript;
         selectionProvider = b.selectionProvider;
-        selectionColor = b.selectionColor;
+        replacementTarget = b.replacementTarget;
         playing = b.playing;
         viewScale = b.viewScale;
         lintReport = b.lintReport;
@@ -192,12 +189,8 @@ public final class LineInvariants {
     /**
      * @return null if not available
      */
-    public LineComponent.@Nullable SelectionProvider getSelectionProvider() {
+    public @Nullable SelectionProvider getSelectionProvider() {
         return selectionProvider;
-    }
-
-    public Color getSelectionColor() {
-        return selectionColor;
     }
 
     /**
@@ -391,10 +384,10 @@ public final class LineInvariants {
 
     private Color colorOf(EnumSet<ColorPriority> facts) {
         return switch (ColorPriority.decide(facts)) {
-            case PLAYING -> ScoreView.getPlayingNoteColor();
-            case SELECTED -> selectionColor;
+            case PLAYING -> ScoreColors.getPlayingNoteColor();
+            case SELECTED -> ScoreColors.getSelectionColor();
             case HOVERED -> REPLACED_ELEMENT_COLOR;
-            case LINT -> ScoreView.getLintColor();
+            case LINT -> ScoreColors.getLintColor();
             case DEFAULT -> Color.BLACK;
         };
     }
@@ -424,8 +417,7 @@ public final class LineInvariants {
     }
 
     public boolean isElementHovered(int elementIndex) {
-        var matched = PreviewElementManager.getHoveredElementLocation();
-        return new ElementLocation(lineIndex, elementIndex).equals(matched);
+        return new ElementLocation(lineIndex, elementIndex).equals(replacementTarget);
     }
 
     /** Null if no note is playing. */
@@ -498,8 +490,8 @@ public final class LineInvariants {
         @Nullable
         private StaffElement activelyEditedElement;
         private @Nullable Script activelyEditedScript;
-        private LineComponent.@Nullable SelectionProvider selectionProvider;
-        private Color selectionColor = ScoreView.getSelectionColor();
+        private @Nullable SelectionProvider selectionProvider;
+        private @Nullable ElementLocation replacementTarget;
         private @Nullable Playing playing;
         private final ViewScale viewScale;
         private final LintReport lintReport;
@@ -545,13 +537,17 @@ public final class LineInvariants {
             return this;
         }
 
-        public Builder setSelectionProvider(LineComponent.@Nullable SelectionProvider selectionProvider) {
+        public Builder setSelectionProvider(@Nullable SelectionProvider selectionProvider) {
             this.selectionProvider = selectionProvider;
             return this;
         }
 
-        public Builder setSelectionColor(Color selectionColor) {
-            this.selectionColor = selectionColor;
+        /**
+         * @param replacementTarget the element that the next insertion replaces, on any line, or
+         *                          {@code null} when it replaces none
+         */
+        public Builder setReplacementTarget(@Nullable ElementLocation replacementTarget) {
+            this.replacementTarget = replacementTarget;
             return this;
         }
 

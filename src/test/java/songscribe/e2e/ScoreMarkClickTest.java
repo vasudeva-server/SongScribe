@@ -28,7 +28,7 @@ import songscribe.Strings;
 import songscribe.dom.Script;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
-import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
@@ -122,12 +122,12 @@ class ScoreMarkClickTest extends E2ETest {
         var image = capture(lineComponent);
 
         return containsColor(
-            image, new Rectangle(image.getWidth(), image.getHeight()), ScoreView.getSelectionColor());
+            image, new Rectangle(image.getWidth(), image.getHeight()), ScoreColors.getSelectionColor());
     }
 
     private boolean hasSelectionColor(int lineIndex, Rectangle boundsInLine) {
         var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
 
-        return containsColor(capture(lineComponent), boundsInLine, ScoreView.getSelectionColor());
+        return containsColor(capture(lineComponent), boundsInLine, ScoreColors.getSelectionColor());
     }
 }

@@ -85,20 +85,6 @@ public class LineComponent extends ScoreComponent
 
     private static final int LINT_MARK_MARGIN = 10;
 
-    /**
-     * The selection, as the renderers of a line ask about it.
-     */
-    public interface SelectionProvider {
-
-        boolean isSelected(HitTarget target, Line line);
-
-        /**
-         * An index range has no {@link HitTarget}; routing the question through
-         * {@link #isSelected} would scan the line once per drawn element on every repaint.
-         */
-        boolean isElementSelected(int elementIndex, Line line);
-    }
-
     private final Line line;
 
     private final int lineIndex;

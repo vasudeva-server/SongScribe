@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementType;
 import songscribe.engraving.StaffPosition;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
@@ -119,7 +120,7 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
         var bottomYSs = boundsSs.getMaxY();
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
-            g2.setColor(ScoreView.getPreviewElementColor());
+            g2.setColor(ScoreColors.getPreviewElementColor());
             GraphicUtils.drawRoundedLine(g2, xSs, topYSs, xSs, bottomYSs, INSERTION_POINT_THICKNESS_SS);
         }
     }
