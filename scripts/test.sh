@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run tests via Gradle
-# Usage: ./scripts/test.sh [--debug] [--seed=<number>] [--keep-going] [--generate-fixtures] [--<gradle-flag>...] [unit|e2e|ClassName|ClassName.method|...]
+# Usage: ./scripts/test.sh [--debug] [--seed=<number>] [--keep-going] [--<gradle-flag>...] [unit|e2e|ClassName|ClassName.method|...]
 # Examples:
 #   ./scripts/test.sh                                          # Unit tests only (same as `unit`)
 #   ./scripts/test.sh e2e                                      # e2e tests only
@@ -15,11 +15,6 @@
 #   ./scripts/test.sh 'OuterTest$NestedClass'      # Nested class, placeholder names (single quotes prevent $ expansion)
 #   ./scripts/test.sh 'OuterTest$NestedClass.method'
 #   ./scripts/test.sh SMuFLMetadataTest SongTitleTest          # Multiple classes
-#   ./scripts/test.sh --generate-fixtures VoltaAlignmentFixtureTest  # Rewrite the class's golden fixture
-#
-# --generate-fixtures sets the songscribe.updateFixtures system property in the test JVM. A
-# golden-file test that reads it writes its fixture from the current output instead of
-# comparing against it. Open the rewritten fixture and check it before you commit it.
 #
 # e2e methods run in random order, so that a test that depends on state another test
 # leaves behind fails. The run prints `e2e method order seed: <seed>`. --seed=<number>
@@ -327,7 +322,6 @@ while [[ "${1:-}" == --* ]]; do
     --debug)     GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
     --seed=*)     require_seed "${1#--seed=}"; GRADLE_PROPS+=("-Pe2eSeed=${1#--seed=}"); SEED_REQUESTED=true ;;
     --keep-going) GRADLE_FLAGS+=("--continue"); GRADLE_PROPS+=("-PnoFailFast") ;;
-    --generate-fixtures) GRADLE_PROPS+=("-PupdateFixtures") ;;
     *)            GRADLE_FLAGS+=("$1") ;;
   esac
   shift

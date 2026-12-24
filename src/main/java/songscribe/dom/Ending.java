@@ -385,6 +385,10 @@ public final class Ending extends Span<StaffElement> {
         return next < elements.size() && elements.get(next).getType().isBar() ? next : null;
     }
 
+    /**
+     * @return {@code true} when the second bracket ends at an end bar other than a single barline;
+     *     {@code false} when it is drawn open
+     */
     public boolean isSecondBracketClosed() {
         var endBar = getEndBar();
         return endBar != null && endBar.getType() != ElementType.SINGLE_BARLINE;

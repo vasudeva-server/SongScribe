@@ -50,17 +50,6 @@ void testCasesCoverEveryArticulationType() {
 - When the domain is private, reword the Javadoc to claim what the table covers, or make the
   taxonomy part of the contract; never widen it.
 
-## Golden-file fixtures
-
-- Name in the test's Javadoc what its fixture pins and nothing more.
-- Exclude from the comparison any output that varies without a behavior change, such as the
-  writer's `<software>` version string.
-- Regenerate an intended change with `./scripts/test.sh --generate-fixtures VoltaAlignmentFixtureTest`.
-- Read the property `songscribe.updateFixtures` in a new golden-file test and write the fixture from
-  the current output instead of comparing, so that one option regenerates every fixture.
-- Open the rewritten fixture in the application and check it before committing it, because the
-  test cannot judge the new output.
-
 ## Creating staff elements
 
 - Create staff elements with `songscribe.dom.StaffElementFactory`, never with

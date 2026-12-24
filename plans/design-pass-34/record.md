@@ -6,10 +6,9 @@ Run by `/design-pass 34` — register row `34`, *MusicXML ending fixture test*.
 
 **Target.** Production: the row names a test only, but step 3 changed
 `src/main/java/songscribe/io/musicxml/MeasureBuilder.java` and `NoteSpanBuilder.java` beside it.
-Tests: `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java`, with its fixture
-`src/test/resources/fixtures/volta-alignments.musicxml`. The mechanism that rewrites the fixture:
-`scripts/test.sh` (`--generate-fixtures`), `build.gradle.kts` (`updateFixtures`), and the golden-file
-section of `guides/conventions/testing-unit.md`.
+Tests: `src/test/java/songscribe/io/musicxml/MusicXmlEndingTest.java`. Step 5 also changed the
+contract of `src/main/java/songscribe/dom/Ending.java`, `scripts/test.sh`, `build.gradle.kts` and
+`guides/conventions/testing-unit.md`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -17,7 +16,7 @@ section of `guides/conventions/testing-unit.md`.
 | 2 Class design | ✅ | ✅ | — | No code changed: step 5 builds what the step decided. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Step 5 builds confirmation 5 of `findings-3.md`, the row of the table. |
 | 4 Contracts | ✅ | n/a | — | Step 5 derives the table from the contract of `MeasureBuilder.buildLines`. |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | No test-only surface. |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -31,18 +30,21 @@ section of `guides/conventions/testing-unit.md`.
 
 ## Findings raised
 
-Lines are of `VoltaAlignmentFixtureTest.java` unless a file is named. The findings agents reported them.
+The findings agents reported them.
 
-- **→ Step 5.** No test writes and reads back an ending whose end note carries a breath mark. The reader
-  must give the ending the note as its end (`SpanPairing.pairEndings`), not the breath mark.
-- **→ Step 8.** An end note, then a breath mark, then a double bar: `Ending.getEndBar` answers `null`,
-  because it reads only the next element, so the second bracket is drawn open and written
-  `discontinue`. Whether the breath mark should open the bracket is a question for the user.
-- **→ Step 5.** `SongFileLoaderTest:422` opens every file in the fixture directory, so it reads
-  `volta-alignments.musicxml`. Decide with this fact whether the file stays.
-- **→ Step 5.** No other test in `io/musicxml` compares the written barline and `<ending>` shape with an
-  expected value, and none was found that writes and reads back a whole ending. Other tests of the ending
-  markup: `MusicXmlPositionStandardTest:83`, `MusicXmlSchemaTest:173`, `MusicXmlOffsetRoundTripTest:75`,
-  `MusicXmlBarlineReadTest:55`, `MusicXmlDroppedMarkReadTest:137,152,215`, `MusicXmlUnwrittenMarkReadTest:249`.
 
 ## Domain promises decided
+
+`Ending.getEndBar`, for an end note that carries a breath mark before a double bar
+
+  Proposing: no answer yet. The user decides whether the second bracket reaches the double bar and closes
+  with a stroke down, as it does with no breath mark.
+
+  Today: the breath mark stands between the note and the bar, so the bracket stops after the note and stays
+  open. The file says `discontinue`.
+
+  Also defensible: today's drawing. The closed bracket is favored, because a breath mark takes no time and the
+  music after the note is still the double bar.
+
+  Not settled: no line in *Settled promises*. The Javadoc of `getEndBar` before `331c68884` names the element
+  right after the end, and says nothing of a breath mark.
