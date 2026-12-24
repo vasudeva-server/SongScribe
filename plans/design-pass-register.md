@@ -54,6 +54,11 @@ resolved, or this pass's own — leaves with the file.
 **A *Notes* cell holds only what the row's pass acts on**: the reason for the
 row's place in the order, its scope, or where its pass resumes.
 
+**A cell that starts with *Independent* marks a row that can start now**, at the
+same time as every other row with that mark, each on its own branch and in its own
+worktree. A row without the mark waits for a row above it. When a pass completes,
+its close out marks each row that waited only for it.
+
 ## The order, and why
 
 **Each system is reviewed after whatever it takes its types from, and before
@@ -133,8 +138,8 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
-| 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange` | ⏳ | After 18h: the tie curve needs the header's right edge. |
+| 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | *Independent.* |
+| 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange`; `shape`: `BezierBow` | ⏳ | After 18h: the tie curve needs the header's right edge. |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | |
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | |
@@ -143,19 +148,23 @@ table, never up the numbers.
 | 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
-| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
-| 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
+| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | *Independent.* The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
+| 19 | Rendering | `ui/renderer`; `shape`: `AccentShape`, `EndingBracketShape`, `HairpinShape`, `TupletBracketShape`; `util`: `GraphicsState` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | |
 | 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | |
-| 29 | Bindings | `binding`, `ui/binding` | ⏳ | Consumers today: `ui/dialog` (13 files), `ui/component` (2: `ScoreView`, which already owns a `Bindings`, and `ZoomStatusBarPanel`), `prefs` (1). `plans/bindings-outside-dialogs.md` adds `Actions` as an owner; `dom` is no consumer. |
+| 29 | Bindings | `binding`, `ui/binding` | ⏳ | *Independent.* Before 28a: `Prefs` is built on `ViewProperty`. |
+| 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | After 29. `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
+| 28b | Text | `util`: `StringUtils` | ⏳ | *Independent.* It takes no type from another row. |
+| 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b: `FileUtils` reads `StringUtils.INDEX_NOT_FOUND`. |
+| 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
 | 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser`; `message/notification`: `DialogVisibilityDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
 | 24 | Actions | `ui/action`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | *(undecomposed)* — 60 files. |
 | 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar`; `message/notification`: `ApplicationDidBecomeActiveNotification`, `ApplicationDidEnterBackgroundNotification`, `LintCalloutWasDismissedNotification`, `LintMarkSelectionDidChangeNotification`, `LintMarkWasHoveredNotification`, `MenuWillOpenNotification`, `MusicSelectionDidChangeNotification`, `TextEditingDidChangeNotification` | ⏳ | *(undecomposed)* |
-| 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback`; `message/notification`: `PlaybackStateDidChangeNotification`, `ZoomDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
-| 27 | MIDI | `midi` | ⏳ | |
-| 28  | Leaf utilities | `songscribe`: `FileExtensions`, and the generated `Strings` and `Version`; `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font`; plus `util`, `error`, `shape`, `prefs`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | Swept as encountered; a pass of their own only if one earns it. `strings.properties` is this row's too. |
-| 30 | Application entry point | `songscribe`: `SongScribe` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. |
+| 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback`; `util`: `SystemThemeDetector`, `UIUtils`; `message/notification`: `PlaybackStateDidChangeNotification`, `ZoomDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
+| 27 | MIDI | `midi` | ⏳ | *Independent.* |
+| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `DesktopUtils`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | After 23, 24, 25, 26 and 28a, which own the static senders on the message bus: this pass makes the bus an object. The utilities are swept as encountered. |
+| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked
 
@@ -253,13 +262,13 @@ the reason for it is still in hand.
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
-- **→ Pass 28.** `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
+- **→ Pass 28b.** `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
   `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`.
 - **→ Pass 23.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
-- **→ Pass 28.** `Prefs.resetAll()` has no production caller and is the only
+- **→ Pass 28a.** `Prefs.resetAll()` has no production caller and is the only
   producer of `PrefsKey.ALL`; delete both, and the `key == PrefsKey.ALL`
   branches in `BaseDialog.GeometryResetSubscriber.prefsDidChange` and
   `ScoreViewController.prefsDidChange` that exist only to catch it.
@@ -268,7 +277,7 @@ the reason for it is still in hand.
   `putRawStored` are visibility relaxations over a load pipeline welded to
   `Prefs`'s constructor — extract a `PrefsStore`, constructed from a path, that
   the pipeline runs against, so a test can build one directly.
-- **→ Pass 28.** `RecentDocumentsManager.resetForTest`/`reloadForTest` are
+- **→ Pass 28a.** `RecentDocumentsManager.resetForTest`/`reloadForTest` are
   deleted — both had zero callers once the test vault was retired. What remains
   is the shaping: `loadFromPrefs`'s logic (stored strings in, existing paths
   out) wants to be a static `readRecents` function, not a constructor step. The
@@ -466,7 +475,7 @@ the reason for it is still in hand.
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
   (`:607-623`). The edit-mode pass keeps the three routes: an element setter is package-private in
   `dom`, so no other one compiles.
-- **→ Pass 28.** The message bus becomes an object, in the pass that closes the last row with a
+- **→ Pass 28e.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
   (`message/MessageCenter.java:35-36`, held by the private record `Installed`), and the
   package-private `MessageCenter.setBus` (`:45`) swaps it for the whole process for
@@ -480,16 +489,16 @@ the reason for it is still in hand.
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
-  `prefs/Prefs` and `prefs/RecentDocumentsManager` (row 28), `ui/playback/PlaybackController`
+  `prefs/Prefs` and `prefs/RecentDocumentsManager` (row 28a), `ui/playback/PlaybackController`
   (row 26), `ui/dialog/BaseDialog`'s visible-dialog counter (row 23), `ui/action/Actions`
   (row 24) and `MainFrame`'s `InstanceHolder` (row 25). `dom/Song` builds its own `EditSession`
   (`dom/Song.java:108`, `:138`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 23, Pass 24, Pass 25, Pass 26, Pass 28.** Each of these rows owns a static sender on
-  the message bus (see the **→ Pass 28** entry on the bus as an object): `BaseDialog`'s
+- **→ Pass 23, Pass 24, Pass 25, Pass 26, Pass 28a.** Each of these rows owns a static sender on
+  the message bus (see the **→ Pass 28e** entry on the bus as an object): `BaseDialog`'s
   visible-dialog counter (23), `Actions` (24), `MainFrame`'s `InstanceHolder` (25),
-  `PlaybackController` (26), `Prefs` and `RecentDocumentsManager` (28). Decide whether the class is
+  `PlaybackController` (26), `Prefs` and `RecentDocumentsManager` (28a). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
 - **→ Pass 25.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:415`) is `static`,
@@ -565,7 +574,7 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 28.** `DocumentFonts` (`font/DocumentFonts.java`) was changed by the `/check` of pass 16d1. For
+- **→ Pass 28d.** `DocumentFonts` (`font/DocumentFonts.java`) was changed by the `/check` of pass 16d1. For
   each `FontKey` it holds the `DocumentFont` that the document states (a name and a `FontSize`) and the
   installed `Font` that draws it, resolved once when it is built: `get` answers the stated font, which a
   save writes, and `getFont` the drawing font, a substitute where the name is not installed. Equality is

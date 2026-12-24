@@ -35,7 +35,8 @@ for a reader who will never be able to ask what it meant.
 
 Then move the names in the row's *Where* column, and each type the pass added,
 to the register's *Reviewed* list, leaving out a type that no longer exists, and
-delete the row. **Delete `plans/design-pass-<pass>/` entire** — the record and every findings document go together, they are working
+delete the row. In the *Notes* cell of each row that waited only for this pass, write
+*Independent*, as the register states under *What a Notes cell holds*. **Delete `plans/design-pass-<pass>/` entire** — the record and every findings document go together, they are working
 memory on the same terms, and everything in them that outlives the pass has just
 been harvested. Any execution plan a step took goes with them, from wherever
 `/make-plan` put it. The register, the findings and the deletion are one
