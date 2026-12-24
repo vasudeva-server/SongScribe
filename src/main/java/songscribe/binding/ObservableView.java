@@ -28,9 +28,9 @@ import org.jspecify.annotations.Nullable;
  * An {@link ObservableValue} that views storage owned by something else, never a second copy of
  * it. {@link ViewProperty} is the view that can also write the storage.
  *
- * <p>Registering whatever calls {@link #notifyObservers}, and undoing it, is the adapter's
- * job. A view over process-global storage must outlive the dialogs that bind it rather than
- * being created per dialog.
+ * <p>Whoever constructs a view calls {@link #notifyObservers} at each change of the storage, and
+ * releases whatever registration does that. Storage that outlives the bindings made on it has one
+ * view that lives as long as the storage, not one for each {@link Bindings}.
  */
 public sealed class ObservableView<T extends @Nullable Object> extends TrackedValue<T> permits ViewProperty {
 

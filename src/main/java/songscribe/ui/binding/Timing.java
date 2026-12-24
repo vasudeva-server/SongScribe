@@ -19,12 +19,11 @@
  */
 package songscribe.ui.binding;
 
-/**
- * When a text-bearing control's property notifies. It governs notification only: a normalizer
- * runs on focus loss whichever value is chosen, and the value notified is the normalized one.
- */
+/** When a text control's property notifies. */
 public enum Timing {
+    /** At each change of the text. */
     WHILE_TYPING,
 
+    /** When the control loses focus, and at each {@code setText}, but not as the user types. */
     ON_COMMIT
 }

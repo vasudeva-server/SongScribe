@@ -25,6 +25,6 @@ package songscribe.binding;
  */
 interface Subscription {
 
-    /** Called at most once by its one holder: a second call can cancel another registration of the same action. */
+    /** Call at most once: a second call can cancel another registration of the same action. */
     void cancel();
 }

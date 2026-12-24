@@ -22,31 +22,18 @@
  * A property graph: values that can be read and observed, values that can be
  * written, and declarative bindings between them.
  *
- * <p>A value here is a <i>view</i> onto storage that already exists — a Swing
- * control, a preference, or a plain holder — never a second copy of it. A binding
- * declares <i>target &larr; source</i>, and the framework owns observation,
- * propagation and re-entrancy.
- *
- * <p>Nothing here knows about Swing. The views over Swing's own controls live in
+ * <p>Nothing here knows about Swing. The views over Swing's own controls are in
  * {@code songscribe.ui.binding}. The owner of any other storage constructs an
- * {@link ObservableView} or a {@link ViewProperty} over the storage's own read, write and
- * notification routes.
+ * {@link ObservableView} or a {@link ViewProperty} over it.
  *
  * <h2>Package invariants</h2>
  *
- * <p><b>Every call in this package happens on the EDT.</b> Nothing here is
- * synchronized and nothing here is thread-safe: the observer lists, the dirty
- * flags, the re-entrancy flags and the dependency sets are all plain mutable state
- * guarded by nothing but that invariant. A call from a background thread can
- * corrupt a dependency set or lose a notification, and no diagnostic reports it.
+ * <p><b>Every call in this package happens on the EDT.</b> Nothing here is synchronized, so a
+ * call from another thread can corrupt a dependency set or lose a notification, and nothing
+ * reports it.
  *
- * <p><b>Values are replaced, never mutated.</b> An {@link ObservableValue} observes
- * <i>replacement</i> of its value and has no way to see a mutation made inside one.
- * A mutable {@code T} whose contents are edited in place therefore notifies nobody,
- * and every binding and {@code computed} that depends on it silently keeps the
- * value it last saw. Use immutable value types, and replace through
- * {@link WritableValue#set} rather than editing what {@link ObservableValue#get}
- * handed back.
+ * <p><b>Values are replaced, never mutated.</b> A change made inside a value notifies nobody,
+ * and every binding and {@code computed} that depends on it keeps what it last saw.
  */
 @NullMarked
 package songscribe.binding;

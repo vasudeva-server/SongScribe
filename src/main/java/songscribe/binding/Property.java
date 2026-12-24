@@ -21,15 +21,6 @@ package songscribe.binding;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * A value that can be read, observed and written — storage the user edits and the framework
- * also writes. The promises of {@link ObservableValue} and {@link WritableValue} apply unchanged.
- *
- * <p>Do not type a target as {@code Property} for convenience: a target the framework only
- * writes is a {@link WritableValue}, so the compiler refuses it as a source. Widening it
- * compiles a binding that can never fire.
- *
- * <p>EDT-only.
- */
+/** A value that can be read, observed and written. */
 public sealed interface Property<T extends @Nullable Object> extends ObservableValue<T>, WritableValue<T>
     permits StoredProperty, ValueProperty, ViewProperty {}

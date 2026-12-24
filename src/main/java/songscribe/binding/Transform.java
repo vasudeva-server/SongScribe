@@ -23,10 +23,12 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The pair of conversions a two-way binding needs between values of different types.
+ * The two conversions between a value of type {@code A} and the same value as type {@code B}.
  *
- * <p>The functions must round-trip: {@code backward(forward(a))} equals {@code a}, and
- * likewise from the other side. Otherwise the control appears to edit itself.
+ * <p>{@code forward(backward(b))} must equal {@code b} for every {@code b} written through the
+ * pair, or the {@code B} side holds another value than the one that the {@code A} side was given.
+ * {@code backward(forward(a))} need not equal {@code a}: a value that {@code B} cannot hold reads
+ * as one that it can.
  */
 public record Transform<A extends @Nullable Object, B extends @Nullable Object>(
     Function<A, B> forward,

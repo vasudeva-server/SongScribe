@@ -35,12 +35,9 @@ import songscribe.binding.ViewProperty.WriteNotification;
  * {@code JTextField}'s own constructor calls {@code setText}, which reaches the override before
  * any subclass field initializer has run, and an absent client property is exactly the "not
  * bound yet" answer the override needs.
- *
- * <p><b>Threading:</b> EDT-only, like everything in this package.
  */
 public final class BoundText {
 
-    /** Its value is a {@link BoundText}; nothing outside this class may write it. */
     private static final String BOUND_TEXT_KEY = "songscribe.ui.binding.BoundText";
 
     private final JTextComponent field;
@@ -65,7 +62,7 @@ public final class BoundText {
         return property;
     }
 
-    /** Writes the control and not the property, so the property does not notify for the write itself. */
+    /** Writes the control without writing the property, so only the document of the control reports it. */
     void write(String text) {
         applying = true;
 
@@ -77,8 +74,9 @@ public final class BoundText {
     }
 
     /**
-     * The whole body of the {@code setText} override of a {@link RoutesTextWrites} control. The
-     * text reaches the document exactly once, through the property when the control has one.
+     * The {@code setText} override of a {@link RoutesTextWrites} control calls this and nothing
+     * else. The text reaches the document exactly once, and through the property when the control
+     * has one, so that the property notifies.
      *
      * @param text {@code null} to empty the control
      * @param documentWrite the {@code super.setText} of the control

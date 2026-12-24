@@ -28,8 +28,6 @@ package songscribe.binding;
  * {@link Bindings}: a wider flag swallows legitimate propagation through other bindings.
  * A two-way pair shares one guard, or a change from outside the pair is pushed straight
  * back out by the far half.
- *
- * <p>EDT-only; not thread-safe.
  */
 final class WriteGuard {
 

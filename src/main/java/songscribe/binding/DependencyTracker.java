@@ -27,9 +27,6 @@ import org.jspecify.annotations.Nullable;
 /**
  * Collects the {@link ObservableValue}s read while a derivation body runs, so a
  * {@code computed} can discover its dependencies rather than declare them.
- *
- * <p>Only {@link Bindings#computed} arms the recording; a function passed to {@code bind}
- * acquires no dependencies.
  */
 final class DependencyTracker {
 
@@ -37,10 +34,6 @@ final class DependencyTracker {
 
     private DependencyTracker() {}
 
-    /**
-     * Records only reads made on this thread during this call; a deferred read is not a
-     * dependency. {@code into} is not cleared first.
-     */
     static <T> T recording(Set<TrackedValue<?>> into, Supplier<T> body) {
         var previous = recordingInto.get();
         recordingInto.set(into);

@@ -42,31 +42,17 @@ import songscribe.binding.ObservableView;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
-import songscribe.binding.WritableValue;
 
 /**
- * Property views over the Swing controls a user edits — the framework's <i>sources</i>.
- * Presentation state a dialog merely computes lives in {@link Widgets} as a
- * {@link WritableValue} instead.
+ * Views over the Swing controls that a user edits. A view is not a copy: the control is the
+ * storage, so a read is correct even after a change that did not notify.
  *
- * <p>A view is not a copy: the control remains the storage and nothing is cached, so a control
- * changed by code that knows nothing of this package is still read correctly — it just does not
- * <i>notify</i> unless the route carries the write.
+ * <p>Make at most one {@code text} property for a control, because a {@code setText} is routed
+ * into one only. Code that needs the text at other times than that property notifies reads
+ * {@link #typedText}.
  *
- * <p>A text control has at most one property, because a {@code setText} is routed into one only.
- * Code that needs the text at another time than its property reports it reads {@link #typedText}.
- *
- * <p>Every adapter names, in its own contract, the Swing route it observes and whether that
- * route fires on a programmatic write, because the wrong route loses writes and nothing
- * reports the loss.
- *
- * <h2>Lifecycle</h2>
- *
- * <p>Each factory registers a listener on the control and never removes it: the view lives
- * as long as the control, and both die with the dialog that built them. Do not build a view
- * over a control that outlives the dialog holding the bindings.
- *
- * <p><b>Threading:</b> EDT-only, like everything in this package.
+ * <p>A view is never removed from its control, so build one only over a control that is discarded
+ * with the {@code Bindings} that observes it.
  */
 public final class Controls {
 
@@ -77,12 +63,10 @@ public final class Controls {
     }
 
     /**
-     * The normalizer always runs on focus loss, whichever {@code timing} was asked for. One
-     * focus listener normalizes, writes back, then notifies: two separate adapters would make
-     * the notified value depend on registration order. One focus loss notifies at most once.
-     *
-     * @param normalizer must be idempotent, because it is applied to text it has already
+     * @param normalizer must be idempotent, because it is applied to text that it has already
      *     produced
+     * @effects when the field loses focus, whichever {@code timing} is given, the field holds
+     *     {@code normalizer} of its text before the property notifies of that focus loss
      */
     public static <F extends JTextComponent & RoutesTextWrites> Property<String> text(
         F field,
@@ -102,6 +86,8 @@ public final class Controls {
             notifyOnDocumentChange(field, property);
         }
 
+        // One listener normalizes and then notifies, because with two the notified value would
+        // depend on the order of their registration.
         field.addFocusListener(new FocusAdapter() {
 
             @Override
@@ -130,9 +116,8 @@ public final class Controls {
     }
 
     /**
-     * Observes the document, so it notifies at each edit the user makes, and also on a write from
-     * the program. One replacement of the text can notify twice, the first time with the field
-     * empty.
+     * Notifies at each change of the text, by the user or the program. One replacement of the text
+     * can notify twice, the first time with the field empty.
      */
     public static ObservableValue<String> typedText(JTextComponent field) {
         var view = new ObservableView<String>(field::getText);
@@ -169,11 +154,11 @@ public final class Controls {
     }
 
     /**
-     * The value is an index into the list's current data, so the caller has the data in place
-     * first and writes a selection before the first read.
+     * The value is an index into the current data of the list, so put the data in place first,
+     * and write a selection before the first read.
      *
-     * <p>The list then always has a selection: a click or a key that removes it, such as a
-     * Cmd-click on the selected row, selects the same row again.
+     * @invariant once the list has a selection it always has one: a change that removes it, such
+     *     as a Cmd-click on the selected row, selects the same row again
      */
     public static Property<Integer> selectedIndex(JList<?> list) {
         var property = new ViewProperty<Integer>(
@@ -183,7 +168,8 @@ public final class Controls {
         );
         list.addListSelectionListener(new ListSelectionListener() {
 
-            private int lastSelected = 0;
+            // An empty selection answers -1, and then the first row is the one to restore.
+            private int lastSelected = Math.max(list.getSelectedIndex(), 0);
 
             @Override
             public void valueChanged(ListSelectionEvent event) {
@@ -207,13 +193,7 @@ public final class Controls {
     }
 
     /**
-     * <b>The value is read from the group, never by polling the buttons.</b> Swing turns the
-     * outgoing button off and announces that before turning the incoming one on, so in between
-     * no button reports itself selected while the group already names the incoming one. Do not
-     * change this to a scan of {@code isSelected()}.
-     *
-     * <p>A group with no selection has no value, and a caller binding one must select a button
-     * before the first read.
+     * A group with no selection has no value, so select a button before the first read.
      *
      * @param buttonFor answers the same button each time for one constant, and a different button
      *     for each constant
@@ -272,6 +252,9 @@ public final class Controls {
     }
 
     private static <E extends Enum<E>> E chosenConstant(ButtonGroup group, Map<ButtonModel, E> constants) {
+        // Do not replace this with a scan of isSelected(). Swing turns the outgoing button off and
+        // announces that before it turns the incoming one on, so in between no button reports
+        // itself selected while the group already names the incoming one.
         var selection = group.getSelection();
         var constant = selection == null ? null : constants.get(selection);
 

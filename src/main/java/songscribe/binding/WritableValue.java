@@ -25,16 +25,10 @@ import org.jspecify.annotations.Nullable;
  * A sink: something the framework can write, and nothing else. With no readable value and no
  * notification it can only be a bind <i>target</i>, so the compiler refuses a binding that
  * would take it as a source and silently never run.
- *
- * <p>EDT-only.
  */
 @FunctionalInterface
 public interface WritableValue<T extends @Nullable Object> {
 
-    /**
-     * An implementation must tolerate being given the value it already holds.
-     *
-     * @param value the value to write, never {@code null}
-     */
+    /** An implementation must tolerate being given the value it already holds. */
     void set(T value);
 }

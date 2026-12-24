@@ -22,10 +22,7 @@ package songscribe.binding;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The observer bookkeeping shared by every {@link ObservableValue} implementation in this
- * package. EDT-only; not synchronized.
- */
+/** The observers of one value, or of several values that notify as one. */
 final class Observers {
 
     private final List<Runnable> observers = new ArrayList<>();

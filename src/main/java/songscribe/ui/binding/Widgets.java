@@ -23,23 +23,12 @@ import java.awt.Font;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 
-import songscribe.binding.Bindings;
 import songscribe.binding.WritableValue;
 
 /**
- * Writable views over the presentation state a dialog computes — the framework's
- * <i>sinks</i>.
- *
- * <p>Everything here returns a {@link WritableValue}. <b>Swing offers no notification for any
- * of this state</b>, so a binding that took one of these as its source would never run, with
- * nothing at runtime reporting it; the type makes the compiler refuse the binding instead.
- *
- * <h2>Lifecycle</h2>
- *
- * <p>A view registers no listener; disposing the {@link Bindings} that writes it is the whole
- * of the cleanup.
- *
- * <p><b>Threading:</b> EDT-only, like everything in this package.
+ * Writable views over the presentation state of a component. Each is a {@link WritableValue} and
+ * not a property because Swing offers no notification for this state, so a binding that took one
+ * as its source would never run.
  */
 public final class Widgets {
 
@@ -49,7 +38,6 @@ public final class Widgets {
         return component::setEnabled;
     }
 
-    /** Hiding changes what the container lays out; a caller wanting the space kept binds {@link #enabled}. */
     public static WritableValue<Boolean> visible(JComponent component) {
         return component::setVisible;
     }

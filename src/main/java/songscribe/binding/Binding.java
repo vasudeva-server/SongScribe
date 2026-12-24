@@ -24,16 +24,13 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * One binding: a target, a source to observe, and the value to write when that source notifies.
- * The two halves of a two-way binding share one {@link WriteGuard}.
- */
+/** One binding of a target to a source, in one direction. */
 final class Binding<T extends @Nullable Object> implements Subscription {
 
     enum InitialWrite {
         WRITE,
 
-        /** For the reverse half of a two-way binding, whose target the forward half has just settled. */
+        /** For a target whose value registration must not change. */
         SKIP
     }
 
@@ -67,9 +64,8 @@ final class Binding<T extends @Nullable Object> implements Subscription {
     }
 
     /**
-     * Compares against the last <i>written</i> value, never the target's, because a
-     * {@link WritableValue} has no readable value. A declined write is still recorded as
-     * written, or the unchanged-value stop would later decline a write that was needed.
+     * A declined write is still recorded as written, or the unchanged-value stop would later
+     * decline a write that was needed.
      */
     private void apply() {
         if (guard.isRaised()) {

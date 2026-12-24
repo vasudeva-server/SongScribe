@@ -22,12 +22,7 @@ package songscribe.binding;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/**
- * A {@link Property} that holds its value itself, for state with no control behind it.
- * Also the change-only adapter over a derivation; see {@link Bindings#onNotify}.
- *
- * <p>EDT-only.
- */
+/** A {@link Property} that holds its value itself, for state with no control behind it. */
 public final class ValueProperty<T extends @Nullable Object> extends TrackedValue<T> implements Property<T> {
 
     private T value;
@@ -42,22 +37,8 @@ public final class ValueProperty<T extends @Nullable Object> extends TrackedValu
     }
 
     /**
-     * Replaces the held value, and notifies observers only when the new value
-     * differs from the current one by {@link Objects#equals}.
-     *
-     * <p>Writing the value already held is therefore silent, and that is the whole
-     * point of this class as an effect source: it is what makes
-     * {@link Bindings#onNotify} fire on a real transition rather than on every
-     * write, no matter how often whatever feeds the property re-writes it.
-     *
-     * @param newValue the value to hold, never {@code null}
-     * @effects replaces the held value, and on a transition notifies every
-     *     observer. An observer that writes this property during the notification
-     *     is notified in turn, in the same pass — the guard against a cycle is the
-     *     equality stop, so an observer must eventually write a value that stops
-     *     changing.
-     * @invariant after this call {@link #get} returns {@code newValue}, whether or
-     *     not observers were notified.
+     * Notifies only when {@code newValue} differs from the held value by {@link Objects#equals},
+     * so writing the held value again is silent.
      */
     @Override
     public void set(T newValue) {

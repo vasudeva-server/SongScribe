@@ -25,14 +25,11 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * An {@link ObservableView} that also writes the storage it views. The promises of
- * {@link ObservableView} apply unchanged.
- */
+/** An {@link ObservableView} that also writes the storage it views. */
 public final class ViewProperty<T extends @Nullable Object> extends ObservableView<T> implements Property<T> {
 
     public enum WriteNotification {
-        /** The storage reports a write on its own, so notifying here too would notify twice. */
+        /** The storage reports a write on its own, so the property notifying too would notify twice. */
         FROM_SOURCE,
 
         /** The storage reports nothing, so the write is the notification. */
@@ -58,10 +55,11 @@ public final class ViewProperty<T extends @Nullable Object> extends ObservableVi
     }
 
     /**
-     * Shares the observers of this view, so any number can be made and none needs a release.
+     * Call this only on a view of storage that outlives the bindings made on it, as
+     * {@link StoredProperty} states.
      *
-     * <p>For storage that outlives the bindings made on it, and keeps a value in another type than
-     * its callers want.
+     * <p>A notification of this view is a notification of the result, and the reverse. Any number
+     * of results can be made, and none needs a release.
      */
     public <S extends @Nullable Object> StoredProperty<S> converted(Transform<T, S> transform) {
         return new ConvertedProperty<>(this, transform);

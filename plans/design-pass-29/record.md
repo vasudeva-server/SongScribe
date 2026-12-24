@@ -26,7 +26,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | One system, *Bindings*: all types of `binding` and `ui/binding`, with `BindingsTest`. Order: one system, so none. No state or operation without an owner. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -66,9 +66,10 @@ register at step 9, before this file is deleted.
 
 Each item is a claim of a findings agent, and its line numbers can be from before steps 2 and 3. The step that takes it confirms it in the tree.
 
-- **→ Step 4.** `Transform` says that its two functions must round-trip, but the transform of
-  `Prefs.choiceProperty` does not: a stored value that names no constant reads as the default, and a stored
-  value in another letter case comes back in the case of the constant.
+- **→ Step 5.** No production caller needs what three `BindingsTest` cases assert, and no contract states it:
+  `testComputedSharedByTwoConsumersEvaluatesOncePerDependencyChange` (the number of runs of a body),
+  `testComputedCachesNullAnswer` (no second run with nothing changed), and the part of
+  `testBindingDropsItsOwnEchoWhileOtherEdgesStillPropagate` where a `bind` feeds its own source.
 - **→ Step 5.** `Controls.selectedIndex` restores the last row when a click or a key removes the selection.
   Before step 3, a key such as Ctrl+Space in the instrument list of the Preferences dialog made the binding
   throw, by a reading of the source. No test covers this, and the fault was never seen in a run.
@@ -80,12 +81,6 @@ Each item is a claim of a findings agent, and its line numbers can be from befor
   previews), and the tests of the annotation dialog (radio groups).
 - **→ Pass 25.** `ZoomStatusBarPanel.java:87-89` writes a `bind` by hand, and `:76` wires a `JSlider`
   listener by hand.
-- **→ Step 4.** `ValueProperty.set` and `WritableValue.set` say "never `null`" in their Javadoc, which
-  contradicts `T extends @Nullable Object`.
-- **→ Step 4.** The Javadoc of `Bindings` and `ui/binding/package-info.java:38-42` assume a dialog as the
-  owner, but `ScoreView.java:167` and `ZoomStatusBarPanel.java:66` own a `Bindings` too.
-- **→ Step 4.** Javadocs in both packages describe mechanism at length, for example `Bindings.computed` and
-  `Bindings.dispose`.
 - **→ Step 5.** `Controls` (text normalization on focus loss, `radioGroup`) and the routing of `BoundText`
   have no tests.
 

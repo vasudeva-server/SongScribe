@@ -28,17 +28,13 @@ import java.util.function.Supplier;
 import com.uber.nullaway.annotations.Initializer;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The derivation returned by {@link Bindings#computed}; the {@link Bindings} that created it
- * cancels its observations via {@link #cancel}.
- */
+/** A value derived from other values, whose dependencies are found by evaluating it. */
 final class Computed<T extends @Nullable Object> extends TrackedValue<T> implements Subscription {
 
     private final Supplier<T> body;
 
     private final Map<TrackedValue<?>, Subscription> dependencies = new LinkedHashMap<>();
 
-    /** Assigned by {@link #evaluate} before any read sees it; a null is the body's answer. */
     private T value;
     private boolean stale = true;
     private boolean evaluating = false;
@@ -56,12 +52,6 @@ final class Computed<T extends @Nullable Object> extends TrackedValue<T> impleme
         return value;
     }
 
-    /**
-     * Until this runs, a derivation over anything outliving its dialog keeps the dialog and
-     * everything the body captured reachable.
-     *
-     * <p>Marks the value stale, so a later read re-runs the body and re-links.
-     */
     @Override
     public void cancel() {
         for (var observation : dependencies.values()) {

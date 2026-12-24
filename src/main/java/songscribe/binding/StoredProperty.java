@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A {@link Property} over storage that outlives the bindings made on it, such as a preference.
- * A two-way binding starts from its value, so a control can never overwrite what is stored
- * merely because the two were bound.
+ * A two-way binding starts from its value, so that binding a control to it cannot overwrite what
+ * is stored.
  */
 public sealed interface StoredProperty<T extends @Nullable Object> extends Property<T> permits ConvertedProperty {}

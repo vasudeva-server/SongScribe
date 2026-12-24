@@ -30,61 +30,31 @@ import songscribe.binding.Binding.InitialWrite;
 import songscribe.lifecycle.Disposable;
 
 /**
- * The set of bindings and effects one owner declares, and the handle that tears
- * them all down together.
+ * The bindings, derivations and effects that one owner declares, released together.
  *
- * <p>Every binding settles its target at registration; an {@link #onNotify} effect does not run
- * at registration, and a {@link #computed} does not evaluate until read.
+ * <p>A binding writes its target at registration. An {@link #onNotify} action does not run at
+ * registration, and a {@link #computed} value is not evaluated until it is read.
  *
- * <p>A {@code Bindings} belongs to exactly one owner, which must call {@link #dispose} when
- * the owner is disposed; otherwise the observations keep the owner and its controls alive.
+ * <p>Bindings and effects registered on one value run in the order of their registration.
  *
- * <p>EDT-only.
+ * <p>The owner disposes this when the owner is disposed, because the observations keep its
+ * controls and actions reachable.
  */
 public final class Bindings implements Disposable {
 
     private final List<Subscription> registered = new ArrayList<>();
 
     /**
-     * Returns a value derived by running {@code body}, whose dependencies are
-     * discovered by running it.
-     *
-     * <p>Every {@link ObservableValue} read during a run of {@code body} becomes a
-     * dependency of the result for that run, and the set is re-collected on every
-     * evaluation. A body that reads a value only on some branches is therefore
-     * subscribed to that value only while those branches are the ones taken.
-     *
-     * <p>Evaluation is lazy: a dependency's notification marks the result stale and
-     * is passed on to the result's own observers at once, but {@code body} does not
-     * run again until the value is next read. An eager consumer — a {@link #bind}
-     * binding — reads on every notification and so behaves eagerly; an unbound
-     * derivation shared by two readers evaluates once per change rather than once
-     * per reader.
-     *
-     * <p>The result is an {@code ObservableValue} and not a {@link Property}, so it
-     * cannot be a bind target.
-     *
-     * <p><b>A derivation belongs to the {@code Bindings} that created it</b>, which
-     * is why this is a method here rather than a static factory. A derivation
-     * observes its dependencies, and those observations are what {@link #dispose}
-     * cancels. A derivation with no owner would keep its dependencies — and
-     * everything {@code body} captured — reachable for as long as those dependencies
-     * live, which for a value outliving the dialog is the rest of the session.
-     *
-     * @param <T> the derived value's type, declared {@code @Nullable} when absence is
-     *     a value the graph carries
-     * @param body the derivation; it must read its inputs through {@code ObservableValue}s,
-     *     because a direct control read such as {@code field.getText()} is invisible to the
-     *     dependency tracker and leaves the derivation stale; it must not write any value,
-     *     must be free of side effects, and must not read the value it defines
-     * @return the derived value
-     * @effects registers the derivation here, and the derivation holds an observation
-     *     on each of its current dependencies. An observation is released when its
-     *     dependency drops out of the set on a later run, and every remaining one is
-     *     released by {@link #dispose}.
-     * @invariant a read of the returned value is either the cached result of the last
-     *     run of {@code body} or the result of a run made during that read;
-     *     {@code body} never runs more than once per dependency change.
+     * @param body the derivation. It must read its inputs through {@link ObservableValue#get},
+     *     because a change to anything read another way, such as by {@code field.getText()},
+     *     does not reach the result. It must write no value and have no side effect.
+     * @return a value that notifies when a dependency of the last run of {@code body} notifies,
+     *     whether or not its own value changes. Before its first read it has no dependencies and
+     *     notifies nothing.
+     * @throws IllegalStateException from a read of the result, when {@code body} reads that result
+     * @invariant a read returns what {@code body} answers for the values that its dependencies
+     *     last notified. The dependencies are the values that the last run read, so a value that
+     *     only one branch reads is a dependency only while that branch is taken.
      */
     public <T extends @Nullable Object> ObservableValue<T> computed(Supplier<T> body) {
         var derived = new Computed<T>(body);
@@ -94,56 +64,24 @@ public final class Bindings implements Disposable {
     }
 
     /**
-     * Writes {@code source}'s value into {@code target}, now and on every later
-     * notification from {@code source}.
-     *
-     * <p>The target is a {@link WritableValue}, so this binding is one-way by
-     * construction: an edit made to the target by anything else does not travel
-     * back, and the next notification from the source overwrites it.
-     *
-     * @param <T> the target's value type
-     * @param target what to write; typed {@code WritableValue} so a value that
-     *     cannot notify can never be passed as the source instead
-     * @param source what to read and observe
-     * @effects evaluates {@code source} and writes {@code target} before returning,
-     *     then holds an observation on {@code source} until {@link #dispose}.
-     * @invariant the binding writes nothing when the value it computes equals the
-     *     value this same binding last wrote, by {@code Objects.equals}. The
-     *     comparison is against the last written value rather than the target's
-     *     current value, since a {@code WritableValue} has none to read. A binding
-     *     that has not yet written always writes, which is what makes the
-     *     registration-time write happen.
+     * @effects writes the value of {@code source} to {@code target} before returning, and again
+     *     at each later notification of {@code source}, until {@link #dispose}
+     * @invariant a notification writes nothing when the value equals, by
+     *     {@link java.util.Objects#equals}, the value that this binding last wrote. A change that
+     *     anything else makes to {@code target} therefore stays until the value of {@code source}
+     *     changes.
      */
     public <T extends @Nullable Object> void bind(WritableValue<T> target, ObservableValue<? extends T> source) {
         register(new Binding<>(target, source, source::get, InitialWrite.WRITE, new WriteGuard()));
     }
 
     /**
-     * Writes {@code transform} applied to {@code source}'s value into
-     * {@code target}, now and on every later notification from {@code source}.
-     *
-     * <p>This is where single-source conversion belongs — formatting a number as a
-     * label, deriving an enabled state from a selection — rather than on
-     * {@link ObservableValue}, which has no {@code map}. The transform runs on
-     * every notification, and it does <b>not</b> run under the dependency tracker:
-     * only {@link #computed} discovers dependencies, so a transform
-     * that reads some other observable value acquires no dependency on it and the
-     * binding will not fire when that value changes. A value derived from more than
-     * one source is a {@code computed}.
-     *
-     * @param <S> the source's value type
-     * @param <T> the target's value type
-     * @param target what to write
-     * @param source what to read and observe
-     * @param transform converts the source value to the target value; it must be
-     *     pure, and must not write any value in this package
-     * @effects evaluates the source, applies the transform and writes
-     *     {@code target} before returning, then holds an observation on
-     *     {@code source} until {@link #dispose}.
-     * @invariant the binding writes nothing when the transformed value equals the
-     *     value this same binding last wrote, by {@code Objects.equals}, so a source
-     *     that notifies without changing what the transform produces causes no
-     *     write at all.
+     * @param transform it must write no value and have no side effect. A change to a value that
+     *     it reads besides its argument does not make the binding write.
+     * @effects as {@link #bind(WritableValue, ObservableValue)}, with {@code transform} of the
+     *     value of {@code source} in place of that value
+     * @invariant a notification writes nothing when the transformed value equals the value that
+     *     this binding last wrote
      */
     public <S extends @Nullable Object, T extends @Nullable Object> void bind(
         WritableValue<T> target,
@@ -154,51 +92,22 @@ public final class Bindings implements Disposable {
     }
 
     /**
-     * Keeps {@code stored} and {@code shown} holding the same value, in both directions.
-     *
-     * <p>{@code stored} wins at registration: {@code shown} is written from it, and
-     * {@code stored} is left as it was.
-     *
-     * @param <T> the shared value type
-     * @param stored the storage, which supplies the initial value
-     * @param shown the side that shows and edits it
-     * @effects writes {@code stored}'s value into {@code shown} before returning, then holds
-     *     an observation on each side until {@link #dispose}.
-     * @invariant propagation terminates. The two halves share one re-entrancy scope,
-     *     so while either is writing the other declines, and each also declines to
-     *     write a value equal to the one it last wrote.
-     * @invariant a change arriving from outside the pair — the storage behind a view
-     *     being written by something else — settles both sides without being written
-     *     back to where it came from. The far half declines while the near half is
-     *     applying, so a caller may bind two-way over storage whose writes are
-     *     expensive without the value it just reported being handed straight back to
-     *     it.
+     * @effects writes the value of {@code stored} to {@code shown} before returning, and leaves
+     *     {@code stored} as it was. Afterwards, at each notification of one side, writes its value
+     *     to the other, until {@link #dispose}.
+     * @invariant a write that this binding makes to one side is never written back to the side
+     *     that the value came from
      */
     public <T extends @Nullable Object> void bindBidirectional(StoredProperty<T> stored, Property<T> shown) {
         bindBidirectional(stored, shown, new Transform<>(Function.identity(), Function.identity()));
     }
 
     /**
-     * Keeps {@code stored} and {@code shown} holding values that correspond under
-     * {@code transform}, in both directions.
-     *
-     * <p>{@code transform.forward()} converts a stored value into a shown one, and
-     * {@code transform.backward()} converts back.
-     *
-     * <p>{@code stored} wins at registration: {@code shown} is written with
-     * {@code forward(stored.get())}, and {@code stored} is left as it was.
-     *
-     * @param <A> the stored value type
-     * @param <B> the shown value type
-     * @param stored the storage, which supplies the initial value
-     * @param shown the side that shows and edits it
-     * @param transform the conversions between the two sides; they must round-trip,
-     *     or each side will keep rewriting the other's value into something else
-     * @effects writes {@code forward(stored.get())} into {@code shown} before returning, then
-     *     holds an observation on each side until {@link #dispose}.
-     * @invariant propagation terminates, and a change arriving from outside the pair is
-     *     not written back to where it came from, by the same shared re-entrancy scope
-     *     and unchanged-value stop as {@link #bindBidirectional(StoredProperty, Property)}.
+     * @effects as {@link #bindBidirectional(StoredProperty, Property)}, where {@code shown}
+     *     receives {@code transform.forward()} of the value of {@code stored}, and {@code stored}
+     *     receives {@code transform.backward()} of the value of {@code shown}
+     * @invariant a write that this binding makes to one side is never written back to the side
+     *     that the value came from
      */
     public <A extends @Nullable Object, B extends @Nullable Object> void bindBidirectional(
         StoredProperty<A> stored,
@@ -210,53 +119,13 @@ public final class Bindings implements Disposable {
         register(new Binding<>(stored, shown, () -> transform.backward().apply(shown.get()), InitialWrite.SKIP, guard));
     }
 
-    /**
-     * Runs {@code action} whenever {@code source} notifies.
-     *
-     * <p>The framework's effect construct, and the only member here that produces
-     * no value: for the consequences of a change that are not a value anybody could
-     * bind — repacking a window, moving focus, starting playback. Unlike a binding,
-     * {@code action} is <b>not</b> run at registration; it runs on notifications
-     * only.
-     *
-     * <p><b>This is named for notification rather than for change because a
-     * notification is not a change.</b> Whether it fires on a real change is a
-     * property of the source: a {@link ValueProperty} notifies only when
-     * {@link WritableValue#set} is given a different value, so an effect on one runs
-     * on transitions, while a {@link #computed} notifies whenever any dependency
-     * notifies, whatever its body would now produce, so an effect on one runs far
-     * more often than the derived value changes. A caller that needs change-only
-     * semantics over a derivation binds a {@code ValueProperty} from the derivation
-     * and calls this on the {@code ValueProperty}. Repacking a dialog when a subtitle
-     * appears or disappears is the worked example: the derivation is the subtitle's
-     * visibility, and repacking on every keystroke that leaves it visible would fight
-     * the user.
-     *
-     * @param source what to observe
-     * @param action what to run on each notification; it may read any value and
-     *     write any {@code WritableValue}, and a write that feeds back into
-     *     {@code source} will run it again
-     * @effects holds an observation on {@code source} until {@link #dispose}.
-     */
     public void onNotify(ObservableValue<?> source, Runnable action) {
         register(TrackedValue.of(source).observe(action));
     }
 
     /**
-     * Cancels every observation held by every binding, derivation and effect
-     * registered here.
-     *
-     * <p>Idempotent: a second call cancels nothing because nothing is left
-     * registered. The instance is not reusable afterwards — registering a new binding
-     * on a disposed {@code Bindings} would work, and would then never be torn down,
-     * because the dialog that owned the disposal is gone.
-     *
-     * @effects releases every observation, dropping the framework's references to
-     *     the dialog's controls, transforms and effect actions — including the
-     *     observations each {@link #computed} holds on its own dependencies, which is
-     *     what stops a derivation reading a value that outlives the dialog from
-     *     keeping the dialog reachable. Nothing is written: targets keep whatever
-     *     value they last received.
+     * @effects releases every observation of every binding, derivation and effect registered
+     *     here, and writes no value
      */
     @Override
     public void dispose() {

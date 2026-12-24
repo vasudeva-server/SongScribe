@@ -22,11 +22,9 @@ package songscribe.binding;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A value that can be read and observed, but not written — only ever a bind <i>source</i>,
- * which is what stops a caller binding into a {@link Bindings#computed}. Only a {@link Bindings}
- * can observe one, and a notification is not a change; see {@link Bindings#onNotify}.
+ * A value that can be read and observed. Only a {@link Bindings} can observe one.
  *
- * <p>EDT-only. Values are replaced, never mutated; see the package documentation.
+ * <p>A notification is not a change: a value can notify and hold what it held before.
  */
 public sealed interface ObservableValue<T extends @Nullable Object> permits Property, TrackedValue {
 

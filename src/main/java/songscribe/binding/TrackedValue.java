@@ -59,7 +59,6 @@ abstract sealed class TrackedValue<T extends @Nullable Object> implements Observ
      */
     abstract T read();
 
-    /** An observation that is not cancelled keeps {@code onNotify} reachable for as long as this value is. */
     final Subscription observe(Runnable onNotify) {
         return observers.add(onNotify);
     }
