@@ -184,8 +184,7 @@ table, never up the numbers.
 | 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | After 20 and 26c: it reads `SelectionCoordinator`, `LocalizedMessage` and `OptionDialogs`. *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `MidiController` (26f10), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |
 | 26f1 | Edit operations | `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | After 20: the operations read `ElementSelection`, `RangeQueries` and `SelectionCoordinator`. Above row 24a because the actions and the score view read these types. |
 | 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | *Independent.* `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
-| 28b | Text | `util`: `StringUtils` | 🔄 | *Independent.* It takes no type from another row. |
-| 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils` | ⏳ | After 28b, which changes `FileUtils`. |
+| 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils` | ⏳ | *Independent.* |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
 | 26f2 | macOS bridge | `ui/platform/mac`: `ObjC`, `MacCursor`, `MacWindowControls` | ⏳ | *Independent.* `MacCursor` and `MacWindowControls` read `ObjC` and no other type of the application. Above row 23a because the appearance, the menus, the preview element and the main window read these types. |
 | 26f3 | Appearance | `ui`: `Appearance`, `AppearanceManager`; `util`: `SystemThemeDetector` | ⏳ | After 26f2 and 28a: `SystemThemeDetector` reads `ObjC`, `Appearance` is a `PrefsValue`, and `AppearanceManager` reads `Prefs`. Above row 23a because `PreferencesDialog` reads the two `ui` types. |
@@ -265,6 +264,7 @@ reviewed.
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
+- `ui/component/score`: `BalancedWrap`
 - `ui/renderer`: `SlideRenderer`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
@@ -310,7 +310,7 @@ reviewed.
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
+  `Line`, `LineBudget`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricLoadPass`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
   `MarkEnds`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
@@ -324,7 +324,7 @@ reviewed.
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `SpeedOutOfRangeException`, `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StrandedKeyChangeException`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
-  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalLoadPass`, `TerminalMaintainer`, `TerminalType`, `Tie`, `TieLoadPass`, `TieReach`,
+  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalLoadPass`, `TerminalMaintainer`, `TerminalType`, `TextRule`, `Tie`, `TieLoadPass`, `TieReach`,
   `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
   `TupletValidator`, `UserOffset`, `ViewPx`
 
@@ -456,7 +456,7 @@ the reason for it is still in hand.
   replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
   `:76`).
 - **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
-  `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
+  `MainFrame.java:872` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
 - **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v, 26f1.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
@@ -481,7 +481,7 @@ the reason for it is still in hand.
     `LyricEditor.java:806` (25p); `PreviewElementInserter.java:191` (25r).
   - rows 22 and 26f1: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then) and `ui/SlideOperations.java:115` (26f1); `ui/edit/PasteModeManager.java:92` (22).
-- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:603`) has no caller, so
+- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:600`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25r.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -607,7 +607,7 @@ the reason for it is still in hand.
   `prefs/Prefs` and `prefs/RecentDocumentsManager` (row 28a), `ui/playback/PlaybackController`
   (row 26f11), `ui/dialog/BaseDialog`'s visible-dialog counter (row 23a), `ui/action/Actions`
   (row 24j) and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
-  (`dom/Song.java:108`, `:138`), so the instance reaches `EditSession` through `Song`. "A handler
+  (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
 - **→ Pass 23a, Pass 24j, Pass 25z, Pass 26f11, Pass 28a.** Each of these rows owns a static sender on
@@ -616,11 +616,11 @@ the reason for it is still in hand.
   `PlaybackController` (26f11), `Prefs` and `RecentDocumentsManager` (28a). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
-- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:420`) is `static`,
-  and its one caller is the static `MainFrame.main` (`:293`). It reaches the frame through
-  `getInstance()` at `:429` and `:435`, to call `showOpenDialog()` and
+- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:419`) is `static`,
+  and its one caller is the static `MainFrame.main` (`:292`). It reaches the frame through
+  `getInstance()` at `:428` and `:434`, to call `showOpenDialog()` and
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
-  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
+  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:439`) in the entry
   above.
 - **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
   added by pass 14c and are untriaged: their subject is an action bound to a preference.
@@ -643,7 +643,7 @@ the reason for it is still in hand.
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
-  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:228`), so
+  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:225`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
   `Disposable` (`lifecycle/Disposable.java:26-27` bars that). The owner decides whether each has an
   owner, and whether it stays reachable.
@@ -673,9 +673,9 @@ the reason for it is still in hand.
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/component/score/LintCalloutController.java:75` (25n),
   `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:93` (25r),
-  `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:228` (25v),
-  `ui/component/StatusBar.java:92` (25w), `ui/component/TupletPopupButton.java:48` (25x),
-  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
+  `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:225` (25v),
+  `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:48` (25x),
+  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:240` (25z).
 - **→ Pass 26f9, Pass 26f11.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -719,19 +719,19 @@ the reason for it is still in hand.
   untriaged.
 - **→ Pass 26f1.** `Line.addTie` (`dom/Line.java:666`) returns without a change for an anchor that is already
   tied, and its Javadoc states that. No reader reaches the return: `SpanPairing` gives one `PendingTie` for
-  each note that starts a tie, and `LineIO` holds its tie anchors in a set (`io/LineIO.java:125`). The one
+  each note that starts a tie, and `LineIO` holds its tie anchors in a set (`io/LineIO.java:124`). The one
   caller that can is `MusicEditOperations.toggleTieBetween` (`ui/MusicEditOperations.java:182-190`), when
   `toggleTie` (`:154`) runs for a range that `RangeQueries.canToggleTie` would refuse. Row 26f1, with the
   contract of `canToggleTie` from row 20, decides whether every route to `toggleTieBetween` is gated; if so,
   an untied anchor becomes the precondition of `addTie`, the return becomes a throw, and the Javadoc
   sentence goes.
-- **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:286-352`) is the one
+- **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:283-349`) is the one
   place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
-  writing its own log line and yielding `refuse(...)` (`:379`), which shows the error alert under
+  writing its own log line and yielding `refuse(...)` (`:351`), which shows the error alert under
   `Strings.ALERT_TITLE_FILE_ERROR` and returns `false`. Pass 16e kept it so, and rejected two alternatives: a
   wrapper type around the load result (only this method would read it, and it would dispatch the same cases
   again), and a result variant for a line wider than every page (`PageModel.fitsEveryPageSize`, tested in the
-  `Success` case at `:318`), which would give `io` its first dependency on `layout`. `Success` means "the file
+  `Success` case at `:290`), which would give `io` its first dependency on `layout`. `Success` means "the file
   reads", not "the file opens". Do not add a second switch, a wrapper, or an alert with its own title: the
   title is a settled promise (see *Files that cannot open* in *Settled promises*). `OpenRefusedFileTest` holds
   three methods on purpose: one that proves the wiring (an invalid MusicXML file), the line too wide for every

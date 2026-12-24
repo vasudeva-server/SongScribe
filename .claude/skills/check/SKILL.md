@@ -157,7 +157,7 @@ The token can be:
   lives at `src/main/java/songscribe/<dots-to-slashes>`; tests at
   `src/test/java/songscribe/<dots-to-slashes>`.
 - A **file path or class name** (contains `/`, or ends in `.java`, or
-  names a class such as `StringUtilsTest`) — used as-is.
+  names a class such as `SongTitleTest`) — used as-is.
 
 Convert the token to a path. If the path is a directory, collect all `.java`
 files in it recursively. If it is a file, use just that file.
@@ -187,7 +187,7 @@ Split the resolved files into three subsets:
 - **Production scope** — all `.java` source files that do not end in
   `Test.java`.
 - **Test scope** — all `*Test.java` files, each with its **production
-  counterpart** (e.g. `StringUtilsTest` → `songscribe.util.StringUtils`). Find
+  counterpart** (e.g. `SongTitleTest` → `songscribe.dom.SongTitle`). Find
   the counterpart by its file name. Where the name finds none, write that, and
   the agents find it from the test.
 - **Doc scope** — every changed `guides/**/*.md` and `plans/*.md` except

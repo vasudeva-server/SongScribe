@@ -22,6 +22,9 @@ Read `MusicXmlWriter` first.
   that an older SongScribe did not write, such as the source of the music or a font field, takes its
   default when it is absent. The title of the song is the exception: when it is absent, give the song
   a title and report it, because the song is worth opening without one.
+- Clean each text that a song stores with `TextRule`, in the type that holds it, whether the user
+  typed it or a reader read it, because a song file with a character that XML cannot hold does not
+  open again.
 - Route each constant of `CreatorType`, `MiscellaneousField` and `CreditType` through a `switch` with
   no `default`. The build makes `MissingCasesInEnumSwitch` an error (`build.gradle.kts`), so a constant
   that the writer gains does not compile until the reader routes it. A case that drops the value says
