@@ -429,6 +429,23 @@ final class ScoreDriver {
     }
 
     /**
+     * The point lies in the middle of the accidentals of the cautionary key signature at the end of
+     * the line, which must draw one.
+     */
+    Point cautionaryPoint(int lineIndex) {
+        var result = GuiActionRunner.execute(() -> {
+            var lineComponent = lineComponentOf(lineIndex);
+            var cautionary = Objects.requireNonNull(lineComponent.requireLayoutResult().cautionary());
+            var x = toViewPx(cautionary.accidentalsXSs() + cautionary.extent().widthSs() / 2);
+
+            return screenPointOnLine(lineComponent, x, MIDDLE_STAFF_LINE);
+        });
+        assertThat(result).isNotNull();
+
+        return result;
+    }
+
+    /**
      * The point lies a few pixels left of the element's layout position.
      */
     Point insertionPointBefore(ElementLocation location, StaffPosition staffPosition) {

@@ -60,6 +60,10 @@ final class KeyChangeDriver {
         return doubleClickToOpen(score.staffHeaderPoint(lineIndex));
     }
 
+    DialogFixture openOnCautionary(int lineIndex) {
+        return doubleClickToOpen(score.cautionaryPoint(lineIndex));
+    }
+
     DialogFixture openOnKeyChange(ElementLocation location) {
         return doubleClickToOpen(score.elementScreenPoint(location));
     }

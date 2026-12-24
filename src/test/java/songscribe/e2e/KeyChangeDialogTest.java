@@ -80,6 +80,17 @@ class KeyChangeDialogTest extends E2ETest {
     }
 
     @Test
+    void testTheDialogOpensOnTheNextLinesKeyFromTheCautionaryAtALinesEnd() {
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
+
+        var cautionary = keys.openOnCautionary(ScoreDriver.FIRST_LINE);
+        assertThat(KeyChangeDriver.shownKey(cautionary))
+            .as("the cautionary at the end of a line shows the next line's own key")
+            .isEqualTo(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE));
+        cancel(cautionary);
+    }
+
+    @Test
     void testTheDialogOpensOnTheKeyOfAMidLineKeyChange() {
         score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
