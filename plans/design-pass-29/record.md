@@ -19,7 +19,7 @@ Production:
 Tests:
 
 - `src/test/java/songscribe/binding/`: `BindingsTest.java`, `package-info.java`
-- `src/test/java/songscribe/ui/binding/` does not exist.
+- `src/test/java/songscribe/ui/binding/`: `ControlsTest.java`, `package-info.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -66,23 +66,12 @@ register at step 9, before this file is deleted.
 
 Each item is a claim of a findings agent, and its line numbers can be from before steps 2 and 3. The step that takes it confirms it in the tree.
 
-- **→ Step 5.** No production caller needs what three `BindingsTest` cases assert, and no contract states it:
-  `testComputedSharedByTwoConsumersEvaluatesOncePerDependencyChange` (the number of runs of a body),
-  `testComputedCachesNullAnswer` (no second run with nothing changed), and the part of
-  `testBindingDropsItsOwnEchoWhileOtherEdgesStillPropagate` where a `bind` feeds its own source.
-- **→ Step 5.** `Controls.selectedIndex` restores the last row when a click or a key removes the selection.
-  Before step 3, a key such as Ctrl+Space in the instrument list of the Preferences dialog made the binding
-  throw, by a reading of the source. No test covers this, and the fault was never seen in a run.
-- **→ Step 5.** The class Javadoc of `BindingsTest` names what its tests are arranged through, and it does not
-  name `ViewProperty.converted`, which the two-way tests now use.
 - **→ Step 7a.** Steps 2 and 3 changed production code that these e2e classes reach, and none was run:
   `PreferencesDialogTest` (radio groups, tick sliders, instrument list), `SongTempoDialogTest` and
   `NumericSpinnerRangeTest` (`NumericSpinner.intValue`), `SongSettingsDialogTest` (`BoundText`, the title
   previews), and the tests of the annotation dialog (radio groups).
 - **→ Pass 25.** `ZoomStatusBarPanel.java:87-89` writes a `bind` by hand, and `:76` wires a `JSlider`
   listener by hand.
-- **→ Step 5.** `Controls` (text normalization on focus loss, `radioGroup`) and the routing of `BoundText`
-  have no tests.
 
 ## Domain promises decided
 

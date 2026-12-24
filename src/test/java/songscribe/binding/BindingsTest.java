@@ -1,59 +1,48 @@
 /*
-    SongScribe song notation program
-    Copyright (C) Sri Chinmoy Centres International
-
-    This file is part of SongScribe.
-
-    SongScribe is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 3 of the License, or
-    (at your option) any later version.
-
-    SongScribe is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
-
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package songscribe.binding;
 
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The invariants {@link Bindings} promises across several calls, in two groups.
+ * The invariants {@link Bindings} promises across several calls: what notifies a
+ * {@link Bindings#computed} derivation and what it then reads, which values a binding writes,
+ * the order in which bindings and effects run, and what {@link Bindings#dispose} releases.
  *
- * <p>What a {@link Bindings#computed} derivation is notified by: the dependencies it
- * collects by running its body, the ones it drops when a later run stops reading them,
- * and how often the body runs for consumers sharing it.
- *
- * <p>What propagates along a binding: a binding absorbing the notification its own
- * write caused without silencing the other bindings, a two-way
- * binding that round-trips, a two-way binding declining to push back a change that
- * arrived from outside it, and the release {@link Bindings#dispose} performs.
- *
- * <p>Everything is arranged through {@link ValueProperty} and {@code computed}, which
- * are real implementations, so nothing here mocks anything. The whole graph is
- * single-threaded, which is the package's EDT-only invariant read as a test.
+ * <p>Everything is arranged through {@link ValueProperty}, {@link ViewProperty},
+ * {@link ViewProperty#converted} and {@code computed}, which are real implementations, so
+ * nothing here mocks anything.
  */
 class BindingsTest extends UnitTest {
-
-    /** The value the self-feeding binding of the re-entrancy case starts from. */
-    private static final int FIRST_COUNT = 1;
-
-    /** A later value written from outside, distinct from anything the binding produces. */
-    private static final int LATER_COUNT = 5;
 
     private static final String SERIF = "Serif";
     private static final String SANS = "Sans";
@@ -61,214 +50,187 @@ class BindingsTest extends UnitTest {
     /** What the transforming binding of the disposal case appends, so a write is visible. */
     private static final String BOLD_SUFFIX = " Bold";
 
-    private static final int SPELLED_NUMBER = 7;
-    private static final int TYPED_NUMBER = 11;
+    /** Makes a spelling that the number side cannot hold, so writing it back would show. */
+    private static final String ZERO_PADDING = "00";
+
+    private static final int REGISTERED_NUMBER = 7;
+    private static final int OUTSIDE_NUMBER = 11;
+    private static final int TYPED_NUMBER = 5;
+    private static final int STORED_NUMBER = 3;
 
     @Test
-    void testComputedIsNotNotifiedByAValueItsBodyDidNotRead() {
-        var read = new ValueProperty<>("read");
-        var unread = new ValueProperty<>("unread");
-        var notifications = new AtomicInteger();
-        var bindings = new Bindings();
-        var derived = bindings.computed(read::get);
-
-        bindings.onNotify(derived, notifications::incrementAndGet);
-
-        // Dependencies are discovered by running the body, so the derivation has to be
-        // read before it has any.
-        assertThat(derived.get()).isEqualTo("read");
-
-        unread.set("changed");
-        assertThat(notifications).hasValue(0);
-
-        read.set("changed");
-        assertThat(notifications).hasValue(1);
-        assertThat(derived.get()).isEqualTo("changed");
-    }
-
-    @Test
-    void testComputedStopsBeingNotifiedByAValueItsBodyNoLongerReads() {
+    void testComputedIsNotifiedOnlyByWhatItsLastRunReadAndReadsTheNewValue() {
         var readFirst = new ValueProperty<>(true);
         var first = new ValueProperty<>("first");
         var second = new ValueProperty<>("second");
-        var notifications = new AtomicInteger();
+        var seen = new ArrayList<String>();
         var bindings = new Bindings();
         var derived = bindings.computed(() -> readFirst.get() ? first.get() : second.get());
 
-        bindings.onNotify(derived, notifications::incrementAndGet);
+        bindings.onNotify(derived, () -> seen.add(derived.get()));
 
-        // This run reads the selector and the first branch, and nothing else.
+        // Dependencies are discovered by running the body, so the derivation has to be
+        // read before it has any.
         assertThat(derived.get()).isEqualTo("first");
 
         second.set("unread");
-        assertThat(notifications).hasValue(0);
+        assertThat(seen).isEmpty();
 
-        // The selector is a dependency, so this notifies; the read that follows is what
-        // re-collects the set, and it now holds the other branch.
         readFirst.set(false);
-        assertThat(derived.get()).isEqualTo("unread");
-
-        var afterSwitch = notifications.get();
-
         first.set("no longer read");
-        assertThat(notifications.get()).isEqualTo(afterSwitch);
-
         second.set("now read");
-        assertThat(notifications.get()).isEqualTo(afterSwitch + 1);
-        assertThat(derived.get()).isEqualTo("now read");
+
+        assertThat(seen).containsExactly("unread", "now read");
     }
 
     @Test
-    void testComputedSharedByTwoConsumersEvaluatesOncePerDependencyChange() {
-        var evaluations = new AtomicInteger();
-        var source = new ValueProperty<>("source");
+    void testComputedReadingAComputedKeepsItsOwnDependencies() {
+        var innerSource = new ValueProperty<>("inner");
+        var outerSource = new ValueProperty<>("outer");
+        var seen = new ArrayList<String>();
         var bindings = new Bindings();
-        var derived = bindings.computed(() -> {
-            evaluations.incrementAndGet();
+        var inner = bindings.computed(innerSource::get);
 
-            return source.get();
-        });
+        // The inner derivation is first run from inside the outer body, and the outer body
+        // reads another value after it.
+        var outer = bindings.computed(() -> inner.get() + " " + outerSource.get());
 
-        var firstConsumer = new ValueProperty<>("");
-        var secondConsumer = new ValueProperty<>("");
+        bindings.onNotify(outer, () -> seen.add(outer.get()));
+        assertThat(outer.get()).isEqualTo("inner outer");
 
-        // Two eager consumers: each reads the derivation on every notification.
-        bindings.bind(firstConsumer, derived);
-        bindings.bind(secondConsumer, derived);
+        outerSource.set("second");
+        innerSource.set("first");
 
-        var afterRegistration = evaluations.get();
-
-        source.set("changed");
-
-        assertThat(evaluations.get() - afterRegistration).isEqualTo(1);
-        assertThat(firstConsumer.get()).isEqualTo("changed");
-        assertThat(secondConsumer.get()).isEqualTo("changed");
+        assertThat(seen).containsExactly("inner second", "first second");
     }
 
-    @Test
-    void testComputedCachesNullAnswer() {
-        var evaluations = new AtomicInteger();
-        var source = new ValueProperty<@Nullable String>(null);
+    private record UnchangedValueCase(
+        String description,
+        Function<String, String> expectedWrite,
+        Registration registration,
+        String unchangedForTheBinding
+    ) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private interface Registration {
+        void register(Bindings bindings, WritableValue<String> target, ObservableValue<String> source);
+    }
+
+    static Stream<UnchangedValueCase> unchangedValueCases() {
+        return Stream.of(
+            new UnchangedValueCase(
+                "the source notifies with the value it had",
+                Function.identity(),
+                Bindings::bind,
+                SERIF
+            ),
+            new UnchangedValueCase(
+                "the source changes and the transformed value does not",
+                String::toUpperCase,
+                (bindings, target, source) -> bindings.bind(target, source, String::toUpperCase),
+                "serif"
+            )
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("unchangedValueCases")
+    void testBindingWritesOnlyAValueThatDiffersFromItsLastWrite(UnchangedValueCase testCase) {
+        var storage = new AtomicReference<>(SERIF);
+        var source = new ViewProperty<String>(storage::get, storage::set, ViewProperty.WriteNotification.FROM_WRITE);
+        var target = new ValueProperty<>("");
         var bindings = new Bindings();
-        var derived = bindings.computed(() -> {
-            evaluations.incrementAndGet();
 
-            return source.get();
-        });
+        testCase.registration().register(bindings, target, source);
+        assertThat(target.get()).isEqualTo(testCase.expectedWrite().apply(SERIF));
 
-        // Null is the body's answer, not a sign the body has yet to run: a second read
-        // with nothing changed is served from the cache.
-        assertThat(derived.get()).isNull();
-        assertThat(derived.get()).isNull();
-        assertThat(evaluations).hasValue(1);
+        target.set("edited");
+        source.set(testCase.unchangedForTheBinding());
+        assertThat(target.get()).isEqualTo("edited");
 
-        source.set("present");
-
-        assertThat(derived.get()).isEqualTo("present");
-        assertThat(evaluations).hasValue(2);
+        source.set(SANS);
+        assertThat(target.get()).isEqualTo(testCase.expectedWrite().apply(SANS));
     }
 
     @Test
-    void testBindingDropsItsOwnEchoWhileOtherEdgesStillPropagate() {
-        var counter = new ValueProperty<>(FIRST_COUNT);
-        var mirror = new ValueProperty<>(0);
-        var bindings = new Bindings();
-
-        // A second binding off the same value, registered first so its target is settled
-        // before the self-feeding binding below writes anything.
-        bindings.bind(mirror, counter);
-
-        // This binding's own write notifies the value it observes, so every application
-        // arrives straight back at it. An increment makes a re-entry visible as a
-        // value rather than as a hang.
-        bindings.bind(counter, counter, value -> value + 1);
-
-        assertThat(counter.get()).isEqualTo(FIRST_COUNT + 1);
-        assertThat(mirror.get()).isEqualTo(FIRST_COUNT + 1);
-
-        counter.set(LATER_COUNT);
-
-        assertThat(counter.get()).isEqualTo(LATER_COUNT + 1);
-        assertThat(mirror.get()).isEqualTo(LATER_COUNT + 1);
-    }
-
-    @Test
-    void testBidirectionalTransformRoundTripsAndSettles() {
-        var storage = new AtomicReference<>(String.valueOf(SPELLED_NUMBER));
+    void testBidirectionalNeverWritesBackToTheSideAChangeCameFrom() {
+        var spelling = new AtomicReference<>(ZERO_PADDING + REGISTERED_NUMBER);
+        var spellingWrites = new AtomicInteger();
         var spelled = new ViewProperty<String>(
-            storage::get,
-            storage::set,
+            spelling::get,
+            value -> {
+                spellingWrites.incrementAndGet();
+                spelling.set(value);
+            },
             ViewProperty.WriteNotification.FROM_WRITE
-        ).converted(new Transform<>(Function.<String>identity(), Function.identity()));
-        var number = new ValueProperty<>(0);
+        );
+        var shownNumber = new AtomicInteger();
+        var numberWrites = new AtomicInteger();
+        var number = new ViewProperty<Integer>(
+            shownNumber::get,
+            value -> {
+                numberWrites.incrementAndGet();
+                shownNumber.set(value);
+            },
+            ViewProperty.WriteNotification.FROM_WRITE
+        );
+        var stored = spelled.converted(new Transform<>(Function.<String>identity(), Function.identity()));
         var bindings = new Bindings();
 
-        bindings.bindBidirectional(spelled, number, new Transform<>(Integer::parseInt, String::valueOf));
+        bindings.bindBidirectional(stored, number, new Transform<>(Integer::parseInt, String::valueOf));
 
-        // The first side wins at registration: the second is written, the first is left
-        // as it was.
-        assertThat(number.get()).isEqualTo(SPELLED_NUMBER);
-        assertThat(spelled.get()).isEqualTo(String.valueOf(SPELLED_NUMBER));
+        assertThat(number.get()).isEqualTo(REGISTERED_NUMBER);
+        assertThat(spelling).hasValue(ZERO_PADDING + REGISTERED_NUMBER);
+        assertThat(spellingWrites).hasValue(0);
 
-        var spelledChanges = new AtomicInteger();
-        var numberChanges = new AtomicInteger();
-        bindings.onNotify(spelled, spelledChanges::incrementAndGet);
-        bindings.onNotify(number, numberChanges::incrementAndGet);
+        // A change that neither side of the pair made.
+        spelling.set(ZERO_PADDING + OUTSIDE_NUMBER);
+        spelled.notifyObservers();
 
+        assertThat(number.get()).isEqualTo(OUTSIDE_NUMBER);
+        assertThat(spellingWrites).hasValue(0);
+
+        numberWrites.set(0);
         number.set(TYPED_NUMBER);
 
-        assertThat(spelled.get()).isEqualTo(String.valueOf(TYPED_NUMBER));
-        assertThat(number.get()).isEqualTo(TYPED_NUMBER);
+        assertThat(spelling).hasValue(String.valueOf(TYPED_NUMBER));
+        assertThat(spellingWrites).hasValue(1);
+        assertThat(numberWrites).hasValue(1);
 
-        // One change on each side: the write travelling back through the far side stops
-        // instead of driving the pair round again.
-        assertThat(spelledChanges).hasValue(1);
-        assertThat(numberChanges).hasValue(1);
+        // The first side goes back to what this binding last gave the second, which holds
+        // another value by now.
+        spelling.set(ZERO_PADDING + OUTSIDE_NUMBER);
+        spelled.notifyObservers();
 
-        spelled.set(String.valueOf(SPELLED_NUMBER));
+        assertThat(number.get()).isEqualTo(OUTSIDE_NUMBER);
 
-        assertThat(number.get()).isEqualTo(SPELLED_NUMBER);
-        assertThat(spelledChanges).hasValue(2);
-        assertThat(numberChanges).hasValue(2);
+        stored.set(ZERO_PADDING + STORED_NUMBER);
+
+        assertThat(number.get()).isEqualTo(STORED_NUMBER);
+        assertThat(spelling).hasValue(ZERO_PADDING + STORED_NUMBER);
     }
 
     @Test
-    void testBidirectionalDoesNotPushBackAChangeThatArrivedFromOutside() {
-        // Storage that reports what it costs: every write through the view is counted,
-        // and a change made behind the view's back is announced by the storage itself,
-        // which is how a preference behaves.
-        var storage = new AtomicInteger(SPELLED_NUMBER);
-        var writes = new AtomicInteger();
-        var stored = new ViewProperty<Integer>(
-            storage::get,
-            value -> {
-                writes.incrementAndGet();
-                storage.set(value);
-            },
-            ViewProperty.WriteNotification.FROM_SOURCE
-        );
-        var shown = new ValueProperty<>(0);
+    void testBindingsAndEffectsOnOneValueRunInRegistrationOrder() {
+        var source = new ValueProperty<>(SERIF);
+        var runs = new ArrayList<String>();
         var bindings = new Bindings();
 
-        bindings.bindBidirectional(
-            stored.converted(new Transform<>(Function.<Integer>identity(), Function.identity())),
-            shown
-        );
+        bindings.bind(value -> runs.add("first binding " + value), source);
+        bindings.onNotify(source, () -> runs.add("effect"));
+        bindings.<String, String>bind(value -> runs.add("second binding " + value), source, Function.identity());
 
-        // The first side wins at registration, so the view is read and never written.
-        assertThat(shown.get()).isEqualTo(SPELLED_NUMBER);
-        assertThat(writes).hasValue(0);
+        // A binding writes at registration and an effect does not run then.
+        assertThat(runs).containsExactly("first binding Serif", "second binding Serif");
+        runs.clear();
 
-        // Neither side of the pair made this change.
-        storage.set(TYPED_NUMBER);
-        stored.notifyObservers();
+        source.set(SANS);
 
-        assertThat(shown.get()).isEqualTo(TYPED_NUMBER);
-
-        // Still none. The far side settles and stops: it does not write back into the
-        // side the value came from, so the storage is not asked to store what it just
-        // reported.
-        assertThat(writes).hasValue(0);
+        assertThat(runs).containsExactly("first binding Sans", "effect", "second binding Sans");
     }
 
     @Test
@@ -277,11 +239,16 @@ class BindingsTest extends UnitTest {
         var plain = new ValueProperty<>("");
         var transformed = new ValueProperty<>("");
         var effectRuns = new AtomicInteger();
+        var derivedNotifications = new AtomicInteger();
         var bindings = new Bindings();
+        var observerOfDerived = new Bindings();
+        var derived = bindings.computed(source::get);
 
         bindings.bind(plain, source);
         bindings.bind(transformed, source, family -> family + BOLD_SUFFIX);
         bindings.onNotify(source, effectRuns::incrementAndGet);
+        observerOfDerived.onNotify(derived, derivedNotifications::incrementAndGet);
+        assertThat(derived.get()).isEqualTo(SERIF);
 
         bindings.dispose();
         source.set(SANS);
@@ -291,5 +258,6 @@ class BindingsTest extends UnitTest {
         assertThat(plain.get()).isEqualTo(SERIF);
         assertThat(transformed.get()).isEqualTo(SERIF + BOLD_SUFFIX);
         assertThat(effectRuns).hasValue(0);
+        assertThat(derivedNotifications).hasValue(0);
     }
 }
