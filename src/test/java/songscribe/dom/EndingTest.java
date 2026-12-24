@@ -47,6 +47,7 @@ import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
+import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -172,6 +173,45 @@ class EndingTest extends UnitTest {
         var span = arranged(line, testCase.arrange());
 
         assertThat(Ending.spanning(line, span)).isEqualTo(testCase.refusal());
+    }
+
+    /**
+     * @param after what follows the ending's end note
+     * @param endBar the end bar, one of {@code after}; {@code null} when the ending has none
+     */
+    private record EndBarCase(String description, List<StaffElement> after, @Nullable StaffElement endBar) {
+
+        static EndBarCase reaching(String description, StaffElement endBar, StaffElement... between) {
+            return new EndBarCase(
+                description, Stream.concat(Arrays.stream(between), Stream.of(endBar)).toList(), endBar);
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<EndBarCase> endBarCases() {
+        return Stream.of(
+            EndBarCase.reaching("a bar after the end note", doubleBarline()),
+            EndBarCase.reaching("a bar after the end note's breath mark", doubleBarline(), breathMark()),
+            new EndBarCase("nothing after the end note", List.of(), null),
+            new EndBarCase("a breath mark that ends the line", List.of(breathMark()), null),
+            new EndBarCase("a note between the end note and the bar", List.of(crotchet(), doubleBarline()), null),
+            new EndBarCase("a note between the breath mark and the bar",
+                List.of(breathMark(), crotchet(), doubleBarline()), null)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endBarCases")
+    void testTheEndBarOfAnEndNoteIsTheBarThatOnlyABreathMarkMaySeparateFromIt(EndBarCase testCase) {
+        var line = editableLine();
+        var after = testCase.after().toArray(StaffElement[]::new);
+        var range = arranged(line, endingFollowedBy(crotchet(), after));
+
+        assertThat(endingOver(line, range).getEndBar()).isSameAs(testCase.endBar());
     }
 
     /** Runs {@code arrange} as a fixture builder does, outside any modification bracket. */
@@ -398,6 +438,10 @@ class EndingTest extends UnitTest {
 
             new RefusedCase("a bar after the bar that follows an end note is refused",
                 endingFollowedBy(crotchet(), singleBarline(), singleBarline()),
+                BAR_AFTER_END),
+
+            new RefusedCase("a bar after the bar that follows an end note with a breath mark is refused",
+                endingFollowedBy(crotchet(), breathMark(), singleBarline(), singleBarline()),
                 BAR_AFTER_END),
 
             new RefusedCase("a split that a double barline stands behind has no open section",

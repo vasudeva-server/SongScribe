@@ -20,7 +20,7 @@ contract of `src/main/java/songscribe/dom/Ending.java`, `scripts/test.sh`, `buil
 | 6 Coverage and mutation | ✅ | n/a | — | One row added to the table, for an end bar that music follows. No mutation run. |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | No checklist and no e2e run: no geometry or rendering changed. The one changed behavior is how a file is read, and `testing-e2e.md` keeps load fidelity in the unit tests; `MusicXmlEndingTest` holds it. |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | 🔄 | n/a | — | Complete only when the user says it passed. The user answered the one open promise: `Ending.getEndBar` passes over a breath mark. |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 ## Findings claimed
@@ -34,17 +34,3 @@ The findings agents reported them.
 
 
 ## Domain promises decided
-
-`Ending.getEndBar`, for an end note that carries a breath mark before a double bar
-
-  Proposing: no answer yet. The user decides whether the second bracket reaches the double bar and closes
-  with a stroke down, as it does with no breath mark.
-
-  Today: the breath mark stands between the note and the bar, so the bracket stops after the note and stays
-  open. The file says `discontinue`.
-
-  Also defensible: today's drawing. The closed bracket is favored, because a breath mark takes no time and the
-  music after the note is still the double bar.
-
-  Not settled: no line in *Settled promises*. The Javadoc of `getEndBar` before `331c68884` names the element
-  right after the end, and says nothing of a breath mark.

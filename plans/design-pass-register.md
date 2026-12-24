@@ -1108,6 +1108,12 @@ when the user changes the decision.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 
+**Endings**
+
+- A breath mark on the last note of a second ending does not change its bracket: the bracket runs to the bar
+  after the breath mark, and closes there with a stroke down. At a single barline it stays open, as it does
+  with no breath mark.
+
 **Marks moved by hand**
 
 - The user will move marks by hand again. Nothing in the app moves one today.

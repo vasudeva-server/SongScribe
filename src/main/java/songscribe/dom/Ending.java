@@ -365,7 +365,8 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * @return {@code null} when the second bracket stops after a note
+     * @return the end when it is a bar, or the bar that follows an end note or rest, with or without
+     *     a breath mark between them; {@code null} when the second bracket stops after a note
      */
     public @Nullable BarElement getEndBar() {
         var line = line();
@@ -380,9 +381,9 @@ public final class Ending extends Span<StaffElement> {
             return endIndex;
         }
 
-        var next = endIndex + 1;
+        var next = StaffElementRun.firstIndexFrom(elements, endIndex + 1, type -> !type.isBreathMark());
 
-        return next < elements.size() && elements.get(next).getType().isBar() ? next : null;
+        return next != null && elements.get(next).getType().isBar() ? next : null;
     }
 
     /**
