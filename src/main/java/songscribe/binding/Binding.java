@@ -42,8 +42,7 @@ final class Binding<T extends @Nullable Object> implements Subscription {
     private final Subscription observation;
     private final WriteGuard guard;
 
-    private boolean written = false;
-    private @Nullable T lastWritten = null;
+    private T lastWritten;
 
     /**
      * {@code value} is run on every notification, including part-way through the other half's
@@ -59,13 +58,11 @@ final class Binding<T extends @Nullable Object> implements Subscription {
         this.target = target;
         this.value = value;
         this.guard = guard;
-        observation = source.observe(this::apply);
+        lastWritten = value.get();
+        observation = TrackedValue.of(source).observe(this::apply);
 
         if (initial == InitialWrite.WRITE) {
-            apply();
-        } else {
-            lastWritten = value.get();
-            written = true;
+            write(lastWritten);
         }
     }
 
@@ -77,17 +74,18 @@ final class Binding<T extends @Nullable Object> implements Subscription {
     private void apply() {
         if (guard.isRaised()) {
             lastWritten = value.get();
-            written = true;
 
             return;
         }
 
         var next = value.get();
 
-        if (written && Objects.equals(lastWritten, next)) {
-            return;
+        if (!Objects.equals(lastWritten, next)) {
+            write(next);
         }
+    }
 
+    private void write(T next) {
         guard.raise();
 
         try {
@@ -97,7 +95,6 @@ final class Binding<T extends @Nullable Object> implements Subscription {
         }
 
         lastWritten = next;
-        written = true;
     }
 
     @Override

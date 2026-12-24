@@ -19,18 +19,19 @@
  */
 package songscribe.ui.binding;
 
+import java.util.function.Consumer;
 import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.binding.Property;
+import songscribe.binding.ViewProperty;
+import songscribe.binding.ViewProperty.WriteNotification;
 
 /**
- * The association between a text control and the {@link Property} that views it,
- * and the two operations that association exists for: writing the control from the
- * property, and routing a stray {@code setText} back into the property.
+ * The one property over a text control, and the route that a stray {@code setText} on that
+ * control takes into it.
  *
- * <p>The association is a client property of the control, not a field:
+ * <p>It is kept as a client property of the control, not in a field:
  * {@code JTextField}'s own constructor calls {@code setText}, which reaches the override before
  * any subclass field initializer has run, and an absent client property is exactly the "not
  * bound yet" answer the override needs.
@@ -39,68 +40,57 @@ import songscribe.binding.Property;
  */
 public final class BoundText {
 
-    /** Its value is an {@link Association}; nothing outside this class may write it. */
-    private static final String ASSOCIATION_KEY = "songscribe.ui.binding.BoundText.association";
+    /** Its value is a {@link BoundText}; nothing outside this class may write it. */
+    private static final String BOUND_TEXT_KEY = "songscribe.ui.binding.BoundText";
 
-    private static final class Association {
+    private final JTextComponent field;
+    private final ViewProperty<String> property;
 
-        private final Property<String> property;
+    private boolean applying = false;
 
-        private boolean applying = false;
-
-        private Association(Property<String> property) {
-            this.property = property;
-        }
+    private BoundText(JTextComponent field, WriteNotification writeNotification) {
+        this.field = field;
+        property = new ViewProperty<>(field::getText, this::write, writeNotification);
     }
 
-    private BoundText() {}
+    /** Called once for a field: a field has at most one property, because a stray write is routed into one only. */
+    static BoundText associate(JTextComponent field, WriteNotification writeNotification) {
+        var boundText = new BoundText(field, writeNotification);
+        field.putClientProperty(BOUND_TEXT_KEY, boundText);
 
-    /**
-     * Called by the factory that creates the property, once, immediately after creating it. A
-     * field has at most one property, because a stray write is routed into one only.
-     */
-    public static void associate(JTextComponent field, Property<String> property) {
-        field.putClientProperty(ASSOCIATION_KEY, new Association(property));
+        return boundText;
     }
 
-    public static void write(JTextComponent field, String text) {
-        var association = associationOf(field);
+    ViewProperty<String> property() {
+        return property;
+    }
 
-        if (association == null) {
-            field.setText(text);
-            return;
-        }
-
-        association.applying = true;
+    /** Writes the control and not the property, so the property does not notify for the write itself. */
+    void write(String text) {
+        applying = true;
 
         try {
             field.setText(text);
         } finally {
-            association.applying = false;
+            applying = false;
         }
     }
 
     /**
-     * Called from the {@code setText} override of a control this repository owns. The answer is
-     * {@code false} when the control has no property view, when the write is the one
-     * {@link #write} is making, and when {@code text} is {@code null}.
+     * The whole body of the {@code setText} override of a {@link RoutesTextWrites} control. The
+     * text reaches the document exactly once, through the property when the control has one.
      *
-     * @return {@code true} when the write was routed into the property, which has written the
-     *     document itself and notified its observers; {@code false} when the caller must write
-     *     the document
+     * @param text {@code null} to empty the control
+     * @param documentWrite the {@code super.setText} of the control
      */
-    public static boolean routed(JTextComponent field, @Nullable String text) {
-        var association = associationOf(field);
+    public static void setText(JTextComponent field, @Nullable String text, Consumer<String> documentWrite) {
+        var written = text == null ? "" : text;
+        var boundText = (@Nullable BoundText) field.getClientProperty(BOUND_TEXT_KEY);
 
-        if (text == null || association == null || association.applying) {
-            return false;
+        if (boundText == null || boundText.applying) {
+            documentWrite.accept(written);
+        } else {
+            boundText.property.set(written);
         }
-
-        association.property.set(text);
-        return true;
-    }
-
-    private static @Nullable Association associationOf(JTextComponent field) {
-        return (Association) field.getClientProperty(ASSOCIATION_KEY);
     }
 }

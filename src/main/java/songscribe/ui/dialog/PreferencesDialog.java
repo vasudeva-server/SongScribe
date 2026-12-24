@@ -32,12 +32,10 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.EnumMap;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.Sequence;
 import javax.swing.AbstractAction;
-import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -54,8 +52,6 @@ import javax.swing.JSeparator;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.UIManager;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jspecify.annotations.Nullable;
@@ -199,29 +195,29 @@ public class PreferencesDialog extends BaseDialog {
             addSectionSeparator(this);
             add(createStartupActionSection());
 
-            var pageSizeButtons = new EnumMap<PageModel.Size, AbstractButton>(PageModel.Size.class);
-            pageSizeButtons.put(PageModel.Size.LETTER, letterRadio);
-            pageSizeButtons.put(PageModel.Size.A4, a4Radio);
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class),
-                Controls.radioGroup(pageSizeButtons)
+                Controls.radioGroup(PageModel.Size.class, size -> switch (size) {
+                    case LETTER -> letterRadio;
+                    case A4 -> a4Radio;
+                })
             );
 
-            var unitsButtons = new EnumMap<LengthUnit, AbstractButton>(LengthUnit.class);
-            unitsButtons.put(LengthUnit.INCHES, inchesRadio);
-            unitsButtons.put(LengthUnit.CENTIMETERS, centimetersRadio);
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.UNITS, LengthUnit.class),
-                Controls.radioGroup(unitsButtons)
+                Controls.radioGroup(LengthUnit.class, unit -> switch (unit) {
+                    case INCHES -> inchesRadio;
+                    case CENTIMETERS -> centimetersRadio;
+                })
             );
 
-            var startupButtons = new EnumMap<StartupAction, AbstractButton>(StartupAction.class);
-            startupButtons.put(StartupAction.DO_NOTHING, doNothingRadio);
-            startupButtons.put(StartupAction.SHOW_FILE_CHOOSER, showFileChooserRadio);
-            startupButtons.put(StartupAction.OPEN_MOST_RECENT, openMostRecentRadio);
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.STARTUP_ACTION, StartupAction.class),
-                Controls.radioGroup(startupButtons)
+                Controls.radioGroup(StartupAction.class, action -> switch (action) {
+                    case DO_NOTHING -> doNothingRadio;
+                    case SHOW_FILE_CHOOSER -> showFileChooserRadio;
+                    case OPEN_MOST_RECENT -> openMostRecentRadio;
+                })
             );
 
             // Appearance is a command rather than an assignment: switchTheme applies the
@@ -229,11 +225,11 @@ public class PreferencesDialog extends BaseDialog {
             // applying fails. So the group drives the command and follows the preference,
             // never writing it — which also makes a failed switch move the radio back on
             // its own, because the preference it reverts to is what the group is bound to.
-            var appearanceButtons = new EnumMap<Appearance, AbstractButton>(Appearance.class);
-            appearanceButtons.put(Appearance.SYSTEM, systemRadio);
-            appearanceButtons.put(Appearance.LIGHT, lightRadio);
-            appearanceButtons.put(Appearance.DARK, darkRadio);
-            var appearance = Controls.radioGroup(appearanceButtons);
+            var appearance = Controls.radioGroup(Appearance.class, choice -> switch (choice) {
+                case SYSTEM -> systemRadio;
+                case LIGHT -> lightRadio;
+                case DARK -> darkRadio;
+            });
             bindings().bind(appearance, Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class));
             bindings().onNotify(appearance, () -> AppearanceManager.switchTheme(appearance.get()));
         }
@@ -465,7 +461,6 @@ public class PreferencesDialog extends BaseDialog {
 
             instrumentList.setName(INSTRUMENT_LIST);
             instrumentList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-            keepSelectionNonEmpty();
             showInstruments();
             bindings().onNotify(MidiController.instruments(), this::instrumentsDidLoad);
 
@@ -538,7 +533,7 @@ public class PreferencesDialog extends BaseDialog {
                 Controls.selectedIndex(instrumentList),
                 new Transform<>(
                     storedNumber -> programs.indexOf(MidiController.programFor(storedNumber)),
-                    index -> indexToProgram(programs, index).number())
+                    index -> programs.get(index).number())
             );
 
             // Previewing the instrument is a consequence of the change. Bound to the preference
@@ -550,18 +545,6 @@ public class PreferencesDialog extends BaseDialog {
             showInstruments();
             repackToContent();
             instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
-        }
-
-        /**
-         * @param index nullable only because the selection binding's type is, and never
-         *     {@code null} while the list keeps its selection
-         */
-        private static MidiProgram indexToProgram(List<MidiProgram> programs, @Nullable Integer index) {
-            if (index == null || index < 0) {
-                throw new IllegalStateException("The instrument list has no selection");
-            }
-
-            return programs.get(index);
         }
 
         private void playSingleNoteIfNotScalePlaying() {
@@ -625,27 +608,6 @@ public class PreferencesDialog extends BaseDialog {
             } else {
                 playSingleNoteIfNotScalePlaying();
             }
-        }
-
-        /**
-         * A modifier-click can deselect the chosen row, but an instrument is always chosen and no
-         * program number can stand for "none".
-         */
-        private void keepSelectionNonEmpty() {
-            instrumentList.addListSelectionListener(new ListSelectionListener() {
-                private int lastSelected = 0;
-
-                @Override
-                public void valueChanged(ListSelectionEvent event) {
-                    var selected = instrumentList.getSelectedIndex();
-
-                    if (selected >= 0) {
-                        lastSelected = selected;
-                    } else if (instrumentList.isEnabled() && instrumentList.getModel().getSize() > 0) {
-                        instrumentList.setSelectedIndex(lastSelected);
-                    }
-                }
-            });
         }
 
         private class ScaleAction extends AbstractAction implements SequencePlayer.Use {

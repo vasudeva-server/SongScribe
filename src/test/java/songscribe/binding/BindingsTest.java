@@ -21,6 +21,8 @@
 package songscribe.binding;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -70,7 +72,7 @@ class BindingsTest extends UnitTest {
         var bindings = new Bindings();
         var derived = bindings.computed(read::get);
 
-        derived.observe(notifications::incrementAndGet);
+        bindings.onNotify(derived, notifications::incrementAndGet);
 
         // Dependencies are discovered by running the body, so the derivation has to be
         // read before it has any.
@@ -93,7 +95,7 @@ class BindingsTest extends UnitTest {
         var bindings = new Bindings();
         var derived = bindings.computed(() -> readFirst.get() ? first.get() : second.get());
 
-        derived.observe(notifications::incrementAndGet);
+        bindings.onNotify(derived, notifications::incrementAndGet);
 
         // This run reads the selector and the first branch, and nothing else.
         assertThat(derived.get()).isEqualTo("first");
@@ -192,7 +194,12 @@ class BindingsTest extends UnitTest {
 
     @Test
     void testBidirectionalTransformRoundTripsAndSettles() {
-        var spelled = new ValueProperty<>(String.valueOf(SPELLED_NUMBER));
+        var storage = new AtomicReference<>(String.valueOf(SPELLED_NUMBER));
+        var spelled = new ViewProperty<String>(
+            storage::get,
+            storage::set,
+            ViewProperty.WriteNotification.FROM_WRITE
+        ).converted(new Transform<>(Function.<String>identity(), Function.identity()));
         var number = new ValueProperty<>(0);
         var bindings = new Bindings();
 
@@ -205,8 +212,8 @@ class BindingsTest extends UnitTest {
 
         var spelledChanges = new AtomicInteger();
         var numberChanges = new AtomicInteger();
-        spelled.observe(spelledChanges::incrementAndGet);
-        number.observe(numberChanges::incrementAndGet);
+        bindings.onNotify(spelled, spelledChanges::incrementAndGet);
+        bindings.onNotify(number, numberChanges::incrementAndGet);
 
         number.set(TYPED_NUMBER);
 
@@ -243,7 +250,10 @@ class BindingsTest extends UnitTest {
         var shown = new ValueProperty<>(0);
         var bindings = new Bindings();
 
-        bindings.bindBidirectional(stored, shown);
+        bindings.bindBidirectional(
+            stored.converted(new Transform<>(Function.<Integer>identity(), Function.identity())),
+            shown
+        );
 
         // The first side wins at registration, so the view is read and never written.
         assertThat(shown.get()).isEqualTo(SPELLED_NUMBER);

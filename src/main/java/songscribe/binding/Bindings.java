@@ -154,15 +154,15 @@ public final class Bindings implements Disposable {
     }
 
     /**
-     * Keeps {@code a} and {@code b} holding the same value, in both directions.
+     * Keeps {@code stored} and {@code shown} holding the same value, in both directions.
      *
-     * <p>{@code a} is the side that wins at registration: {@code b} is written from
-     * {@code a}, and {@code a} is left as it was.
+     * <p>{@code stored} wins at registration: {@code shown} is written from it, and
+     * {@code stored} is left as it was.
      *
      * @param <T> the shared value type
-     * @param a one side, and the one that supplies the initial value
-     * @param b the other side
-     * @effects writes {@code a}'s value into {@code b} before returning, then holds
+     * @param stored the storage, which supplies the initial value
+     * @param shown the side that shows and edits it
+     * @effects writes {@code stored}'s value into {@code shown} before returning, then holds
      *     an observation on each side until {@link #dispose}.
      * @invariant propagation terminates. The two halves share one re-entrancy scope,
      *     so while either is writing the other declines, and each also declines to
@@ -174,44 +174,40 @@ public final class Bindings implements Disposable {
      *     expensive without the value it just reported being handed straight back to
      *     it.
      */
-    public <T extends @Nullable Object> void bindBidirectional(Property<T> a, Property<T> b) {
-        bindBidirectional(a, b, new Transform<>(Function.identity(), Function.identity()));
+    public <T extends @Nullable Object> void bindBidirectional(StoredProperty<T> stored, Property<T> shown) {
+        bindBidirectional(stored, shown, new Transform<>(Function.identity(), Function.identity()));
     }
 
     /**
-     * Keeps {@code a} and {@code b} holding values that correspond under
+     * Keeps {@code stored} and {@code shown} holding values that correspond under
      * {@code transform}, in both directions.
      *
-     * <p>The two-way case for sides of different types — a text field and the number
-     * it spells, a combo box selection and the domain value it names.
-     * {@code transform.forward()} converts an {@code a} value for {@code b}, and
+     * <p>{@code transform.forward()} converts a stored value into a shown one, and
      * {@code transform.backward()} converts back.
      *
-     * <p>{@code a} is the side that wins at registration: {@code b} is written with
-     * {@code forward(a.get())}, and {@code a} is left as it was. The reverse half is
-     * created already knowing that value, so it does not immediately write
-     * {@code a} back.
+     * <p>{@code stored} wins at registration: {@code shown} is written with
+     * {@code forward(stored.get())}, and {@code stored} is left as it was.
      *
-     * @param <A> one side's value type
-     * @param <B> the other side's value type
-     * @param a one side, and the one that supplies the initial value
-     * @param b the other side
+     * @param <A> the stored value type
+     * @param <B> the shown value type
+     * @param stored the storage, which supplies the initial value
+     * @param shown the side that shows and edits it
      * @param transform the conversions between the two sides; they must round-trip,
      *     or each side will keep rewriting the other's value into something else
-     * @effects writes {@code forward(a.get())} into {@code b} before returning, then
+     * @effects writes {@code forward(stored.get())} into {@code shown} before returning, then
      *     holds an observation on each side until {@link #dispose}.
      * @invariant propagation terminates, and a change arriving from outside the pair is
      *     not written back to where it came from, by the same shared re-entrancy scope
-     *     and unchanged-value stop as {@link #bindBidirectional(Property, Property)}.
+     *     and unchanged-value stop as {@link #bindBidirectional(StoredProperty, Property)}.
      */
     public <A extends @Nullable Object, B extends @Nullable Object> void bindBidirectional(
-        Property<A> a,
-        Property<B> b,
+        StoredProperty<A> stored,
+        Property<B> shown,
         Transform<A, B> transform
     ) {
         var guard = new WriteGuard();
-        register(new Binding<>(b, a, () -> transform.forward().apply(a.get()), InitialWrite.WRITE, guard));
-        register(new Binding<>(a, b, () -> transform.backward().apply(b.get()), InitialWrite.SKIP, guard));
+        register(new Binding<>(shown, stored, () -> transform.forward().apply(stored.get()), InitialWrite.WRITE, guard));
+        register(new Binding<>(stored, shown, () -> transform.backward().apply(shown.get()), InitialWrite.SKIP, guard));
     }
 
     /**
@@ -243,7 +239,7 @@ public final class Bindings implements Disposable {
      * @effects holds an observation on {@code source} until {@link #dispose}.
      */
     public void onNotify(ObservableValue<?> source, Runnable action) {
-        register(source.observe(action));
+        register(TrackedValue.of(source).observe(action));
     }
 
     /**

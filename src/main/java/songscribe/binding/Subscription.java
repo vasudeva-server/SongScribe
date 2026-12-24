@@ -20,11 +20,11 @@
 package songscribe.binding;
 
 /**
- * A registered observation, handed back by {@link ObservableValue#observe}. One that nobody
- * cancels lives as long as the value it observes.
+ * What a {@link Bindings} releases when its owner is disposed: one observation, or everything a
+ * binding or a derivation observes.
  */
-public interface Subscription {
+interface Subscription {
 
-    /** Idempotent: a later call is a no-op, so an owner may cancel unconditionally on teardown. */
+    /** Called at most once by its one holder: a second call can cancel another registration of the same action. */
     void cancel();
 }

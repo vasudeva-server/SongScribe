@@ -42,7 +42,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.binding.Property;
+import songscribe.binding.StoredProperty;
 import songscribe.binding.Transform;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
@@ -152,7 +152,7 @@ public final class Prefs {
      * @param key the preference to view
      * @return the view
      */
-    public static Property<Integer> intProperty(PrefsKey key) {
+    public static StoredProperty<Integer> intProperty(PrefsKey key) {
         return storedView(key).converted(new Transform<>(stored -> ((Number) stored).intValue(), Integer::longValue));
     }
 
@@ -162,7 +162,7 @@ public final class Prefs {
      * @param key the preference to view
      * @return the view
      */
-    public static Property<Boolean> booleanProperty(PrefsKey key) {
+    public static StoredProperty<Boolean> booleanProperty(PrefsKey key) {
         return storedView(key).converted(new Transform<>(stored -> (Boolean) stored, value -> value));
     }
 
@@ -182,7 +182,7 @@ public final class Prefs {
      * @throws IllegalStateException from {@code get}, if the default for {@code key}
      *     names no constant either
      */
-    public static <E extends Enum<E> & PrefsValue> Property<E> choiceProperty(PrefsKey key, Class<E> type) {
+    public static <E extends Enum<E> & PrefsValue> StoredProperty<E> choiceProperty(PrefsKey key, Class<E> type) {
         return storedView(key).converted(new Transform<>(
             stored -> constantFor(key, type, stored.toString()),
             PrefsValue::storedValue

@@ -25,8 +25,9 @@ import javax.swing.JTextField;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.binding.BoundText;
+import songscribe.ui.binding.RoutesTextWrites;
 
-public class MyJTextField extends JTextField {
+public class MyJTextField extends JTextField implements RoutesTextWrites {
 
     protected final TextFocusDelegate focusDelegate;
 
@@ -52,19 +53,10 @@ public class MyJTextField extends JTextField {
         return new TextFocusDelegate(this);
     }
 
-    /**
-     * A property over this field with commit timing observes focus loss, which a programmatic
-     * write does not cause, so writing the document directly would leave derived values stale.
-     * Routing the write into the property makes a stray write correct. See
-     * {@link BoundText#routed(javax.swing.text.JTextComponent, String)}.
-     *
-     * @param text {@code null} to empty the field
-     */
+    /** @param text {@code null} to empty the field */
     @Override
     public void setText(@Nullable String text) {
-        if (!BoundText.routed(this, text)) {
-            super.setText(text);
-        }
+        BoundText.setText(this, text, super::setText);
     }
 
     @Override

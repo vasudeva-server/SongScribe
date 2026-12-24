@@ -23,9 +23,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.util.EnumMap;
 import javax.swing.AbstractAction;
-import javax.swing.AbstractButton;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -99,24 +97,24 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         presetsButton.setName(PRESETS_BUTTON);
         presetsButton.setToolTipText(Strings.get(Strings.TOOLTIP_ANNOTATION_PRESETS));
 
-        var alignmentButtons = new EnumMap<Annotation.Alignment, AbstractButton>(Annotation.Alignment.class);
         var leftRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_LEFT));
         leftRadio.setName(ALIGN_LEFT_RADIO);
-        alignmentButtons.put(Annotation.Alignment.LEFT, leftRadio);
         var centerRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_CENTER));
-        alignmentButtons.put(Annotation.Alignment.CENTER, centerRadio);
         var rightRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_RIGHT));
         rightRadio.setName(ALIGN_RIGHT_RADIO);
-        alignmentButtons.put(Annotation.Alignment.RIGHT, rightRadio);
-        alignment = Controls.radioGroup(alignmentButtons);
+        alignment = Controls.radioGroup(Annotation.Alignment.class, choice -> switch (choice) {
+            case LEFT -> leftRadio;
+            case CENTER -> centerRadio;
+            case RIGHT -> rightRadio;
+        });
 
-        var placementButtons = new EnumMap<Direction, AbstractButton>(Direction.class);
         var aboveRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_ABOVE_STAFF));
-        placementButtons.put(Direction.UP, aboveRadio);
         var belowRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_BELOW_STAFF));
         belowRadio.setName(BELOW_STAFF_RADIO);
-        placementButtons.put(Direction.DOWN, belowRadio);
-        placement = Controls.radioGroup(placementButtons);
+        placement = Controls.radioGroup(Direction.class, direction -> switch (direction) {
+            case UP -> aboveRadio;
+            case DOWN -> belowRadio;
+        });
 
         requireValid(bindings().computed(() -> Annotation.hasText(text.get())));
         bindings().onNotify(placement, this::placementChanged);

@@ -22,22 +22,20 @@ package songscribe.ui.binding;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.ItemEvent;
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.ButtonModel;
 import javax.swing.JComboBox;
 import javax.swing.JList;
-import javax.swing.SpinnerModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.text.JTextComponent;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
@@ -45,7 +43,6 @@ import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.binding.WritableValue;
-import songscribe.error.RuntimeError;
 
 /**
  * Property views over the Swing controls a user edits — the framework's <i>sources</i>.
@@ -55,10 +52,6 @@ import songscribe.error.RuntimeError;
  * <p>A view is not a copy: the control remains the storage and nothing is cached, so a control
  * changed by code that knows nothing of this package is still read correctly — it just does not
  * <i>notify</i> unless the route carries the write.
- *
- * <p>A control this repository does not own does not route {@code setText} into its property,
- * so an {@code ON_COMMIT} text property over one goes stale on a programmatic write; bind it
- * {@code WHILE_TYPING} or write through the property.
  *
  * <p>A text control has at most one property, because a {@code setText} is routed into one only.
  * Code that needs the text at another time than its property reports it reads {@link #typedText}.
@@ -77,26 +70,10 @@ import songscribe.error.RuntimeError;
  */
 public final class Controls {
 
-    /** Converted to and from {@code null} here and nowhere else. */
-    private static final int NO_SELECTED_INDEX = -1;
-
     private Controls() {}
 
-    @Nullable
-    private static Integer selectionOf(int swingIndex) {
-        return (swingIndex == NO_SELECTED_INDEX) ? null : swingIndex;
-    }
-
-    /**
-     * <b>{@code ON_COMMIT} is the one route here that a programmatic {@code setText} does not
-     * reach.</b> A write made through this property notifies on its own, and a write to a
-     * control this repository owns ({@code MyJTextField}, {@code MyJTextArea}) is routed into
-     * it. A plain {@code JTextComponent} has no such delegation, so a {@code setText} made
-     * straight to one is lost and nothing reports it: bind such a field {@code WHILE_TYPING},
-     * or write it through the property.
-     */
-    public static Property<String> text(JTextComponent field, Timing timing) {
-        return textProperty(field, timing, null);
+    public static <F extends JTextComponent & RoutesTextWrites> Property<String> text(F field, Timing timing) {
+        return text(field, timing, UnaryOperator.identity());
     }
 
     /**
@@ -105,10 +82,51 @@ public final class Controls {
      * the notified value depend on registration order. One focus loss notifies at most once.
      *
      * @param normalizer must be idempotent, because it is applied to text it has already
-     *     produced, and must not return {@code null}
+     *     produced
      */
-    public static Property<String> text(JTextComponent field, Timing timing, UnaryOperator<String> normalizer) {
-        return textProperty(field, timing, normalizer);
+    public static <F extends JTextComponent & RoutesTextWrites> Property<String> text(
+        F field,
+        Timing timing,
+        UnaryOperator<String> normalizer
+    ) {
+        // ON_COMMIT observes focusLost, which no write reaches, so for that timing the
+        // write itself is the only notification there is.
+        var writeNotification = timing == Timing.ON_COMMIT
+            ? WriteNotification.FROM_WRITE
+            : WriteNotification.FROM_SOURCE;
+
+        var boundText = BoundText.associate(field, writeNotification);
+        var property = boundText.property();
+
+        if (timing == Timing.WHILE_TYPING) {
+            notifyOnDocumentChange(field, property);
+        }
+
+        field.addFocusListener(new FocusAdapter() {
+
+            @Override
+            public void focusLost(FocusEvent event) {
+                var typed = field.getText();
+                var normalized = normalizer.apply(typed);
+
+                // Writing text the field already holds would churn the document and notify
+                // for nothing.
+                if (!normalized.equals(typed)) {
+                    // Not through the property, which would notify a second time for one
+                    // focus loss.
+                    boundText.write(normalized);
+                }
+
+                // The write above is its own notification for WHILE_TYPING, whose document
+                // route carries it. For ON_COMMIT this is the only notification there is, and
+                // it is still owed when the normalizer changed nothing.
+                if (timing == Timing.ON_COMMIT) {
+                    property.notifyObservers();
+                }
+            }
+        });
+
+        return property;
     }
 
     /**
@@ -150,38 +168,38 @@ public final class Controls {
         return property;
     }
 
-    /** @param model its values must be {@link Number}s, and its value never {@code null} */
-    public static Property<Number> number(SpinnerModel model) {
-        var property = new ViewProperty<Number>(
-            () -> (Number) model.getValue(),
-            model::setValue,
-            WriteNotification.FROM_SOURCE
-        );
-        model.addChangeListener(event -> property.notifyObservers());
-
-        return property;
-    }
-
     /**
      * The value is an index into the list's current data, so the caller has the data in place
-     * first; a selection written into an empty list is silently nothing. "Nothing selected" is
-     * {@code null}.
+     * first and writes a selection before the first read.
+     *
+     * <p>The list then always has a selection: a click or a key that removes it, such as a
+     * Cmd-click on the selected row, selects the same row again.
      */
-    public static Property<@Nullable Integer> selectedIndex(JList<?> list) {
-        var property = new ViewProperty<@Nullable Integer>(
-            () -> selectionOf(list.getSelectedIndex()),
-            index -> {
-                if (index == null) {
-                    list.clearSelection();
-                } else {
-                    list.setSelectedIndex(index);
-                }
-            },
+    public static Property<Integer> selectedIndex(JList<?> list) {
+        var property = new ViewProperty<Integer>(
+            () -> selectedRow(list),
+            list::setSelectedIndex,
             WriteNotification.FROM_SOURCE
         );
-        list.addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) {
-                property.notifyObservers();
+        list.addListSelectionListener(new ListSelectionListener() {
+
+            private int lastSelected = 0;
+
+            @Override
+            public void valueChanged(ListSelectionEvent event) {
+                if (list.isSelectionEmpty()) {
+                    // During an adjusting event too, or the row shows no selection until the
+                    // mouse button is released.
+                    list.setSelectedIndex(lastSelected);
+
+                    return;
+                }
+
+                lastSelected = list.getSelectedIndex();
+
+                if (!event.getValueIsAdjusting()) {
+                    property.notifyObservers();
+                }
             }
         });
 
@@ -196,103 +214,26 @@ public final class Controls {
      *
      * <p>A group with no selection has no value, and a caller binding one must select a button
      * before the first read.
+     *
+     * @param buttonFor answers the same button each time for one constant, and a different button
+     *     for each constant
      */
-    public static <E extends Enum<E>> Property<E> radioGroup(EnumMap<E, AbstractButton> buttons) {
-        if (buttons.isEmpty()) {
-            throw new IllegalArgumentException("A radio-group property needs a button for every enum constant, but the map is empty");
-        }
-
-        var declaringClass = buttons.keySet().iterator().next().getDeclaringClass();
-        var missing = new ArrayList<String>();
-
-        for (var constant : declaringClass.getEnumConstants()) {
-            if (!buttons.containsKey(constant)) {
-                missing.add(constant.name());
-            }
-        }
-
-        if (!missing.isEmpty()) {
-            throw new IllegalArgumentException(
-                "A radio-group property needs a button for every " + declaringClass.getSimpleName()
-                    + " constant, but these have none: " + String.join(", ", missing));
-        }
-
-        var byConstant = new EnumMap<>(buttons);
+    public static <E extends Enum<E>> Property<E> radioGroup(Class<E> type, Function<E, AbstractButton> buttonFor) {
         var group = new ButtonGroup();
         var byModel = new HashMap<ButtonModel, E>();
-
-        for (var entry : byConstant.entrySet()) {
-            group.add(entry.getValue());
-            byModel.put(entry.getValue().getModel(), entry.getKey());
-        }
-
         var property = new ViewProperty<E>(
             () -> chosenConstant(group, byModel),
-            constant -> select(byConstant, constant),
+            constant -> buttonFor.apply(constant).setSelected(true),
             WriteNotification.FROM_SOURCE
         );
 
-        for (var button : byConstant.values()) {
+        for (var constant : type.getEnumConstants()) {
+            var button = buttonFor.apply(constant);
+            group.add(button);
+            byModel.put(button.getModel(), constant);
             button.addItemListener(event -> {
                 if (event.getStateChange() == ItemEvent.SELECTED) {
                     property.notifyObservers();
-                }
-            });
-        }
-
-        return property;
-    }
-
-    /** @param normalizer {@code null} to leave the text exactly as typed */
-    private static Property<String> textProperty(JTextComponent field, Timing timing, @Nullable UnaryOperator<String> normalizer) {
-        // ON_COMMIT observes focusLost, which no write reaches, so for that timing the
-        // write itself is the only notification there is.
-        var writeNotification = timing == Timing.ON_COMMIT
-            ? WriteNotification.FROM_WRITE
-            : WriteNotification.FROM_SOURCE;
-
-        // The write goes through BoundText rather than straight to the field: that is
-        // what raises the guard the delegating setText checks, so the property writing
-        // its own control does not route straight back into itself.
-        var property = new ViewProperty<String>(
-            field::getText,
-            text -> BoundText.write(field, text),
-            writeNotification
-        );
-
-        // Associating the field is what makes a stray setText on a control this repo
-        // owns arrive here as a write rather than being lost.
-        BoundText.associate(field, property);
-
-        if (timing == Timing.WHILE_TYPING) {
-            notifyOnDocumentChange(field, property);
-        }
-
-        if (normalizer != null || timing == Timing.ON_COMMIT) {
-            field.addFocusListener(new FocusAdapter() {
-
-                @Override
-                public void focusLost(FocusEvent event) {
-                    if (normalizer != null) {
-                        var normalized = normalizer.apply(field.getText());
-
-                        // Writing text the field already holds would churn the
-                        // document and notify for nothing.
-                        if (!normalized.equals(field.getText())) {
-                            // Through BoundText rather than the control, so a control
-                            // this repo owns does not route the write back into the
-                            // property and notify a second time for one focus loss.
-                            BoundText.write(field, normalized);
-                        }
-                    }
-
-                    // The write above is its own notification for WHILE_TYPING, whose
-                    // document route carries it. ON_COMMIT observes focus loss, which
-                    // no write reaches, so this is the only notification there is —
-                    // and it is still owed when the normalizer changed nothing.
-                    if (timing == Timing.ON_COMMIT) {
-                        property.notifyObservers();
-                    }
                 }
             });
         }
@@ -341,14 +282,11 @@ public final class Controls {
         return constant;
     }
 
-    private static <E extends Enum<E>> void select(EnumMap<E, AbstractButton> buttons, E constant) {
-        var button = buttons.get(constant);
-
-        if (button == null) {
-            throw RuntimeError.exit("radio group has no button for " + constant + ", which the factory should have refused");
+    private static int selectedRow(JList<?> list) {
+        if (list.isSelectionEmpty()) {
+            throw new IllegalStateException("A list viewed as a property must always have a selection, and this one has none");
         }
 
-        button.setSelected(true);
+        return list.getSelectedIndex();
     }
-
 }

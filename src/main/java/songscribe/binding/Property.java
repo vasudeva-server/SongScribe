@@ -31,4 +31,5 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>EDT-only.
  */
-public interface Property<T extends @Nullable Object> extends ObservableValue<T>, WritableValue<T> {}
+public sealed interface Property<T extends @Nullable Object> extends ObservableValue<T>, WritableValue<T>
+    permits StoredProperty, ValueProperty, ViewProperty {}

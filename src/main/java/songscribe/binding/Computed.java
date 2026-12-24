@@ -36,7 +36,7 @@ final class Computed<T extends @Nullable Object> extends TrackedValue<T> impleme
 
     private final Supplier<T> body;
 
-    private final Map<ObservableValue<?>, Subscription> dependencies = new LinkedHashMap<>();
+    private final Map<TrackedValue<?>, Subscription> dependencies = new LinkedHashMap<>();
 
     /** Assigned by {@link #evaluate} before any read sees it; a null is the body's answer. */
     private T value;
@@ -60,7 +60,7 @@ final class Computed<T extends @Nullable Object> extends TrackedValue<T> impleme
      * Until this runs, a derivation over anything outliving its dialog keeps the dialog and
      * everything the body captured reachable.
      *
-     * <p>Idempotent. Marks the value stale, so a later read re-runs the body and re-links.
+     * <p>Marks the value stale, so a later read re-runs the body and re-links.
      */
     @Override
     public void cancel() {
@@ -81,7 +81,7 @@ final class Computed<T extends @Nullable Object> extends TrackedValue<T> impleme
         }
 
         evaluating = true;
-        var touched = new LinkedHashSet<ObservableValue<?>>();
+        var touched = new LinkedHashSet<TrackedValue<?>>();
         T result;
 
         try {
@@ -97,7 +97,7 @@ final class Computed<T extends @Nullable Object> extends TrackedValue<T> impleme
         return result;
     }
 
-    private void relink(Set<ObservableValue<?>> touched) {
+    private void relink(Set<TrackedValue<?>> touched) {
         var linked = dependencies.entrySet().iterator();
 
         while (linked.hasNext()) {

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.binding.Bindings;
 import songscribe.binding.Property;
 import songscribe.layout.PageModel;
 import songscribe.ui.Appearance;
@@ -81,7 +82,8 @@ class PrefsTest extends UnitTest {
         Prefs.put(PrefsKey.PAGE_SIZE, LETTER);
 
         var notifications = new AtomicInteger();
-        var observation = pageSize.observe(notifications::incrementAndGet);
+        var bindings = new Bindings();
+        bindings.onNotify(pageSize, notifications::incrementAndGet);
 
         try {
             Prefs.put(PrefsKey.PAGE_SIZE, A4);
@@ -89,7 +91,7 @@ class PrefsTest extends UnitTest {
             assertThat(notifications).hasValue(1);
             assertThat(pageSize.get()).isEqualTo(PageModel.Size.A4);
         } finally {
-            observation.cancel();
+            bindings.dispose();
         }
     }
 
@@ -99,14 +101,15 @@ class PrefsTest extends UnitTest {
         Prefs.put(PrefsKey.INSTRUMENT, FIRST_INSTRUMENT);
 
         var notifications = new AtomicInteger();
-        var observation = pageSize.observe(notifications::incrementAndGet);
+        var bindings = new Bindings();
+        bindings.onNotify(pageSize, notifications::incrementAndGet);
 
         try {
             Prefs.put(PrefsKey.INSTRUMENT, SECOND_INSTRUMENT);
 
             assertThat(notifications).hasValue(0);
         } finally {
-            observation.cancel();
+            bindings.dispose();
         }
     }
 
@@ -117,8 +120,9 @@ class PrefsTest extends UnitTest {
 
         var pageSizeNotifications = new AtomicInteger();
         var instrumentNotifications = new AtomicInteger();
-        var pageSizeObservation = pageSize.observe(pageSizeNotifications::incrementAndGet);
-        var instrumentObservation = instrument.observe(instrumentNotifications::incrementAndGet);
+        var bindings = new Bindings();
+        bindings.onNotify(pageSize, pageSizeNotifications::incrementAndGet);
+        bindings.onNotify(instrument, instrumentNotifications::incrementAndGet);
 
         try {
             // ALL names no individual key, so a view that only matched its own would
@@ -128,8 +132,7 @@ class PrefsTest extends UnitTest {
             assertThat(pageSizeNotifications).hasValue(1);
             assertThat(instrumentNotifications).hasValue(1);
         } finally {
-            pageSizeObservation.cancel();
-            instrumentObservation.cancel();
+            bindings.dispose();
         }
     }
 
@@ -166,8 +169,9 @@ class PrefsTest extends UnitTest {
 
         var firstNotifications = new AtomicInteger();
         var secondNotifications = new AtomicInteger();
-        var firstObservation = first.observe(firstNotifications::incrementAndGet);
-        var secondObservation = second.observe(secondNotifications::incrementAndGet);
+        var bindings = new Bindings();
+        bindings.onNotify(first, firstNotifications::incrementAndGet);
+        bindings.onNotify(second, secondNotifications::incrementAndGet);
 
         try {
             Prefs.put(PrefsKey.PAGE_SIZE, A4);
@@ -177,8 +181,7 @@ class PrefsTest extends UnitTest {
             assertThat(first.get()).isEqualTo(PageModel.Size.A4);
             assertThat(second.get()).isEqualTo(PageModel.Size.A4);
         } finally {
-            firstObservation.cancel();
-            secondObservation.cancel();
+            bindings.dispose();
         }
     }
 

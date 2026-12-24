@@ -25,8 +25,9 @@ import javax.swing.JTextArea;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.binding.BoundText;
+import songscribe.ui.binding.RoutesTextWrites;
 
-public class MyJTextArea extends JTextArea {
+public class MyJTextArea extends JTextArea implements RoutesTextWrites {
 
     private TextFocusDelegate delegate;
 
@@ -53,19 +54,10 @@ public class MyJTextArea extends JTextArea {
         return new TextFocusDelegate(this);
     }
 
-    /**
-     * A property over this area with commit timing observes focus loss, which a programmatic
-     * write does not cause, so writing the document directly would leave derived values stale.
-     * Routing the write into the property makes a stray write correct. See
-     * {@link BoundText#routed(javax.swing.text.JTextComponent, String)}.
-     *
-     * @param text {@code null} to empty the area
-     */
+    /** @param text {@code null} to empty the area */
     @Override
     public void setText(@Nullable String text) {
-        if (!BoundText.routed(this, text)) {
-            super.setText(text);
-        }
+        BoundText.setText(this, text, super::setText);
     }
 
     @Override

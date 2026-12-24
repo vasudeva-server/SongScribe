@@ -30,22 +30,11 @@ final class Observers {
 
     private final List<Runnable> observers = new ArrayList<>();
 
-    /** The same {@code Runnable} may be registered more than once; each registration is independent. */
+    /** The same {@code Runnable} may be registered more than once, and each registration is cancelled on its own. */
     Subscription add(Runnable onNotify) {
         observers.add(onNotify);
 
-        return new Subscription() {
-
-            private boolean cancelled = false;
-
-            @Override
-            public void cancel() {
-                if (!cancelled) {
-                    cancelled = true;
-                    observers.remove(onNotify);
-                }
-            }
-        };
+        return () -> observers.remove(onNotify);
     }
 
     /**

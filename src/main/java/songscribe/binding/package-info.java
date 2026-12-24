@@ -30,7 +30,7 @@
  * <p>Nothing here knows about Swing. The views over Swing's own controls live in
  * {@code songscribe.ui.binding}. The owner of any other storage constructs an
  * {@link ObservableView} or a {@link ViewProperty} over the storage's own read, write and
- * notification routes, and never implements {@link ObservableValue} or {@link Property}.
+ * notification routes.
  *
  * <h2>Package invariants</h2>
  *

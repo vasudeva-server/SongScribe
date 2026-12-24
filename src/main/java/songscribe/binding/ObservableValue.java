@@ -23,25 +23,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A value that can be read and observed, but not written — only ever a bind <i>source</i>,
- * which is what stops a caller binding into a {@link Bindings#computed}.
+ * which is what stops a caller binding into a {@link Bindings#computed}. Only a {@link Bindings}
+ * can observe one, and a notification is not a change; see {@link Bindings#onNotify}.
  *
  * <p>EDT-only. Values are replaced, never mutated; see the package documentation.
  */
-public interface ObservableValue<T extends @Nullable Object> {
+public sealed interface ObservableValue<T extends @Nullable Object> permits Property, TrackedValue {
 
-    /**
-     * An implementation must call {@code DependencyTracker.track(this)} before answering;
-     * one that does not is invisible to every {@link Bindings#computed}, which then never
-     * recomputes, with nothing reporting it.
-     *
-     * @return the current value, never {@code null}
-     */
     T get();
-
-    /**
-     * A notification is not a change: what notifies is each implementation's own promise. See
-     * {@link Bindings#onNotify}. An uncancelled registration keeps {@code onNotify} and
-     * everything it captures reachable for as long as this value is.
-     */
-    Subscription observe(Runnable onNotify);
 }

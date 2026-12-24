@@ -33,6 +33,10 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.NumberFormatter;
 
+import songscribe.binding.Property;
+import songscribe.binding.ViewProperty;
+import songscribe.binding.ViewProperty.WriteNotification;
+
 /**
  * An integer spinner whose text field accepts digits and refuses to yield focus while what it
  * holds is outside a {@link NumericRange}.
@@ -45,18 +49,36 @@ public class NumericSpinner extends JSpinner {
 
     private static final int STEP = 1;
 
+    private final ViewProperty<Integer> intValue;
+
     /**
      * The spinner rejects blank text, because it always holds a value.
      *
      * @param initialValue within {@code bounds}
      */
     public NumericSpinner(NumericRange.Bounds bounds, int initialValue) {
-        super(new SpinnerNumberModel(initialValue, bounds.min(), bounds.max(), STEP));
+        this(bounds, new SpinnerNumberModel(initialValue, bounds.min(), bounds.max(), STEP));
+    }
+
+    private NumericSpinner(NumericRange.Bounds bounds, SpinnerNumberModel model) {
+        super(model);
+
+        intValue = new ViewProperty<>(
+            () -> model.getNumber().intValue(),
+            model::setValue,
+            WriteNotification.FROM_SOURCE
+        );
+        model.addChangeListener(_ -> intValue.notifyObservers());
 
         var range = new NumericRange(bounds, NumericRange.Blank.REJECTED);
         var textField = ((DefaultEditor) getEditor()).getTextField();
         textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
         acceptOnEnter(textField, NumericRangeVerifier.install(textField, () -> range));
+    }
+
+    /** Notifies when a value commits, not while the user types one. */
+    public Property<Integer> intValue() {
+        return intValue;
     }
 
     // JFormattedTextField binds Enter to a commit that is enabled while the text is edited and

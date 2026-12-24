@@ -60,32 +60,10 @@ public final class ViewProperty<T extends @Nullable Object> extends ObservableVi
     /**
      * Shares the observers of this view, so any number can be made and none needs a release.
      *
-     * <p>For storage that keeps a value in another type than its callers want. A binding between
-     * two properties converts with
-     * {@link Bindings#bindBidirectional(Property, Property, Transform)} instead.
+     * <p>For storage that outlives the bindings made on it, and keeps a value in another type than
+     * its callers want.
      */
-    public <S extends @Nullable Object> Property<S> converted(Transform<T, S> transform) {
-        return new Converted<>(this, transform);
-    }
-
-    private record Converted<T extends @Nullable Object, S extends @Nullable Object>(
-        ViewProperty<T> stored,
-        Transform<T, S> transform
-    ) implements Property<S> {
-
-        @Override
-        public S get() {
-            return transform.forward().apply(stored.get());
-        }
-
-        @Override
-        public void set(S value) {
-            stored.set(transform.backward().apply(value));
-        }
-
-        @Override
-        public Subscription observe(Runnable onNotify) {
-            return stored.observe(onNotify);
-        }
+    public <S extends @Nullable Object> StoredProperty<S> converted(Transform<T, S> transform) {
+        return new ConvertedProperty<>(this, transform);
     }
 }

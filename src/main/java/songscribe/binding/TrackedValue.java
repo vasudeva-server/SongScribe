@@ -22,13 +22,29 @@ package songscribe.binding;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An {@link ObservableValue} with observers of its own, whose every read is visible to
- * {@link Bindings#computed}.
+ * What every {@link ObservableValue} is: a value that can be observed, and whose every read is
+ * visible to {@link Bindings#computed}.
  */
 abstract sealed class TrackedValue<T extends @Nullable Object> implements ObservableValue<T>
-    permits Computed, ObservableView, ValueProperty {
+    permits Computed, ConvertedProperty, ObservableView, ValueProperty {
 
-    private final Observers observers = new Observers();
+    private final Observers observers;
+
+    TrackedValue() {
+        observers = new Observers();
+    }
+
+    /** Shares the observers of {@code source}, so whatever notifies either one notifies both. */
+    TrackedValue(TrackedValue<?> source) {
+        observers = source.observers;
+    }
+
+    /** Taking an observation is not public, so that every one belongs to a {@link Bindings}. */
+    static TrackedValue<?> of(ObservableValue<?> value) {
+        return switch (value) {
+            case TrackedValue<?> tracked -> tracked;
+        };
+    }
 
     @Override
     public final T get() {
@@ -37,11 +53,14 @@ abstract sealed class TrackedValue<T extends @Nullable Object> implements Observ
         return read();
     }
 
-    /** Only {@link #get} may call this: a read made any other way is invisible to {@link Bindings#computed}. */
+    /**
+     * Only {@link #get}, and the {@code read} of a value that shares these observers, may call
+     * this: a read made any other way is invisible to {@link Bindings#computed}.
+     */
     abstract T read();
 
-    @Override
-    public final Subscription observe(Runnable onNotify) {
+    /** An observation that is not cancelled keeps {@code onNotify} reachable for as long as this value is. */
+    final Subscription observe(Runnable onNotify) {
         return observers.add(onNotify);
     }
 

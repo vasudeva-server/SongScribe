@@ -9,11 +9,12 @@ Run by `/design-pass 29` — register row `29`, *Bindings*.
 Production:
 
 - `src/main/java/songscribe/binding/`: `Binding.java`, `Bindings.java`, `Computed.java`,
-  `DependencyTracker.java`, `ObservableValue.java`, `ObservableView.java`, `Observers.java`,
-  `Property.java`, `Subscription.java`, `TrackedValue.java`, `Transform.java`, `ValueProperty.java`, `ViewProperty.java`,
-  `WritableValue.java`, `WriteGuard.java`, `package-info.java`
-- `src/main/java/songscribe/ui/binding/`: `BoundText.java`, `Controls.java`, `Timing.java`,
-  `Widgets.java`, `package-info.java`
+  `ConvertedProperty.java`, `DependencyTracker.java`, `ObservableValue.java`, `ObservableView.java`,
+  `Observers.java`, `Property.java`, `StoredProperty.java`, `Subscription.java`, `TrackedValue.java`,
+  `Transform.java`, `ValueProperty.java`, `ViewProperty.java`, `WritableValue.java`, `WriteGuard.java`,
+  `package-info.java`
+- `src/main/java/songscribe/ui/binding/`: `BoundText.java`, `Controls.java`, `RoutesTextWrites.java`,
+  `Timing.java`, `Widgets.java`, `package-info.java`
 
 Tests:
 
@@ -24,7 +25,7 @@ Tests:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Bindings*: all types of `binding` and `ui/binding`, with `BindingsTest`. Order: one system, so none. No state or operation without an owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -63,32 +64,24 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-Each item is a claim of a findings agent, with the line numbers of the tree before step 2. The step that takes it confirms it in the tree.
+Each item is a claim of a findings agent, and its line numbers can be from before steps 2 and 3. The step that takes it confirms it in the tree.
 
-- **→ Step 3.** `ui/component/MyJTextField.java:65` and `ui/component/MyJTextArea.java:66` carry parallel
-  `setText` overrides around `BoundText.routed`.
-- **→ Step 3.** `BoundText.associate` and `BoundText.write` are public, but their only callers are in
-  `Controls`, in the same package.
-- **→ Step 3.** `binding/Binding.java:45,64-69,87`: `written` is true after every constructor path, so it only
-  marks the first `apply`.
-- **→ Step 3.** `ui/binding/BoundText.java:69-72`: the null-association branch of `write` is unreachable. Both
-  callers (`Controls.java:295,321`) run after `associate` (`:301`).
-- **→ Step 3.** `ui/binding/Controls.java:383-385`: the guard of `select` is unreachable. The factory refuses
-  an incomplete map at `:237-254`.
-- **→ Step 3.** `binding/Bindings.java:217`: `bindBidirectional(Property<T> a, Property<T> b)` has two
-  adjacent parameters of one type, and their order decides which side wins. A transposition at
-  `PreferencesDialog.java:205-208` compiles and overwrites the stored preference.
 - **→ Step 4.** `Transform` says that its two functions must round-trip, but the transform of
   `Prefs.choiceProperty` does not: a stored value that names no constant reads as the default, and a stored
   value in another letter case comes back in the case of the constant.
-- **→ Step 4.** The Javadoc of `ObservableValue.get` obliges each implementer to call `DependencyTracker.track`.
-  `TrackedValue.get` now makes that call.
-- **→ Step 5.** `PrefsTest.java:84-170` and `BindingsTest.java:80,103` call `observe` directly, and
-  `BindingsTest.java:268` builds a `ViewProperty`.
+- **→ Step 5.** `Controls.selectedIndex` restores the last row when a click or a key removes the selection.
+  Before step 3, a key such as Ctrl+Space in the instrument list of the Preferences dialog made the binding
+  throw, by a reading of the source. No test covers this, and the fault was never seen in a run.
+- **→ Step 5.** The class Javadoc of `BindingsTest` names what its tests are arranged through, and it does not
+  name `ViewProperty.converted`, which the two-way tests now use.
+- **→ Step 7a.** Steps 2 and 3 changed production code that these e2e classes reach, and none was run:
+  `PreferencesDialogTest` (radio groups, tick sliders, instrument list), `SongTempoDialogTest` and
+  `NumericSpinnerRangeTest` (`NumericSpinner.intValue`), `SongSettingsDialogTest` (`BoundText`, the title
+  previews), and the tests of the annotation dialog (radio groups).
 - **→ Pass 25.** `ZoomStatusBarPanel.java:87-89` writes a `bind` by hand, and `:76` wires a `JSlider`
   listener by hand.
-- **→ Step 4.** `binding/ValueProperty.java:56` and `WritableValue.java:37` say "never `null`", which
-  contradicts `T extends @Nullable Object`; `Controls.selectedIndex` (`Controls.java:186-205`) accepts null.
+- **→ Step 4.** `ValueProperty.set` and `WritableValue.set` say "never `null`" in their Javadoc, which
+  contradicts `T extends @Nullable Object`.
 - **→ Step 4.** The Javadoc of `Bindings` and `ui/binding/package-info.java:38-42` assume a dialog as the
   owner, but `ScoreView.java:167` and `ZoomStatusBarPanel.java:66` own a `Bindings` too.
 - **→ Step 4.** Javadocs in both packages describe mechanism at length, for example `Bindings.computed` and

@@ -82,7 +82,7 @@ class TempoSection extends JPanel {
     private final JCheckBox showOnlyDescriptionCheckBox;
 
     private final Property<BeatUnit> beat;
-    private final Property<Number> beatsPerMinute;
+    private final Property<Integer> beatsPerMinute;
     private final Property<String> tempoDescription;
     private final Property<Boolean> showOnlyDescription;
 
@@ -111,7 +111,7 @@ class TempoSection extends JPanel {
         tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
         beat = Controls.item(tempoTypeCombo);
-        beatsPerMinute = Controls.number(tempoSpinner.getModel());
+        beatsPerMinute = tempoSpinner.intValue();
         tempoDescription = Controls.item(tempoDescriptionCombo);
         showOnlyDescription = Controls.selected(showOnlyDescriptionCheckBox);
 
@@ -188,6 +188,6 @@ class TempoSection extends JPanel {
             ? new TempoMarking.TextOnly(description)
             : (TempoMarking) new TempoMarking.Metronome(description);
 
-        return new Tempo(beat.get(), new BeatsPerMinute(beatsPerMinute.get().intValue()), marking);
+        return new Tempo(beat.get(), new BeatsPerMinute(beatsPerMinute.get()), marking);
     }
 }

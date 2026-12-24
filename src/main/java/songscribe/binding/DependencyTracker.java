@@ -33,7 +33,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class DependencyTracker {
 
-    private static final ThreadLocal<@Nullable Set<ObservableValue<?>>> recordingInto = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Set<TrackedValue<?>>> recordingInto = new ThreadLocal<>();
 
     private DependencyTracker() {}
 
@@ -41,7 +41,7 @@ final class DependencyTracker {
      * Records only reads made on this thread during this call; a deferred read is not a
      * dependency. {@code into} is not cleared first.
      */
-    static <T> T recording(Set<ObservableValue<?>> into, Supplier<T> body) {
+    static <T> T recording(Set<TrackedValue<?>> into, Supplier<T> body) {
         var previous = recordingInto.get();
         recordingInto.set(into);
 
@@ -56,8 +56,7 @@ final class DependencyTracker {
         }
     }
 
-    /** Every {@link ObservableValue#get} implementation must call this; one that does not is invisible to {@code computed}. */
-    static void track(ObservableValue<?> read) {
+    static void track(TrackedValue<?> read) {
         var into = recordingInto.get();
 
         if (into != null) {
