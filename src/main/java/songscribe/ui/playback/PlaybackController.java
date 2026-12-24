@@ -39,6 +39,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.midi.MidiMetaMessageTypes;
 import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
@@ -71,7 +72,6 @@ import songscribe.ui.selection.ElementSelection;
 public final class PlaybackController {
 
     public static final int NOTE_VELOCITY = 100;
-    public static final int ACCENTED_NOTE_VELOCITY = 127;
 
     // Matches the "Soft" stop on the Prefs volume slider.
     private static final double SELECTED_NOTE_VOLUME_FRACTION = 0.75;
@@ -169,9 +169,9 @@ public final class PlaybackController {
         // change Swing state: the highlight repaints line components, and stop() posts
         // synchronously to subscribers such as the Play/Stop button, which derives its whole
         // label from that notification.
-        if (meta.getType() == MidiMetaMessageTypes.SEQUENCE_NUMBER) {
-            var marker = PlayingNoteMarker.fromBytes(meta.getData());
+        var marker = PlayingNoteMarker.from(meta);
 
+        if (marker != null) {
             // A stop queued ahead of this message has already cleared the highlight; drawing
             // it now would leave a note highlighted after playback ends.
             EventQueue.invokeLater(() -> {
@@ -325,16 +325,9 @@ public final class PlaybackController {
         );
     }
 
-    public static void applySettings(PlaybackSettings settings) {
-        instrument = settings.instrument();
-        tempo = settings.playbackTempo();
-        noteDuration = settings.noteDuration();
-        playWithRepeats = settings.playWithRepeats();
-    }
-
     public static Sequence buildSequence(Song song)
         throws InvalidMidiDataException {
-        return new MidiSequenceBuilder(song, getPlaybackSettings()).buildFullSequence();
+        return MidiSequenceBuilder.buildFullSequence(song, getPlaybackSettings());
     }
 
     public static void togglePlayStop() {
@@ -504,8 +497,8 @@ public final class PlaybackController {
 
         var lineIndex = song.getLines().indexOf(selection.line());
 
-        return new MidiSequenceBuilder(song, getPlaybackSettings())
-            .buildFromNoteToEnd(new ElementLocation(lineIndex, selection.range().begin()));
+        return MidiSequenceBuilder.buildFromNoteToEnd(
+            song, getPlaybackSettings(), new ElementLocation(lineIndex, selection.range().begin()));
     }
 
     private static void setSequenceToPlayFromSelection(

@@ -20,30 +20,23 @@
 
 package songscribe.midi;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.math.RoundingMode;
 import javax.sound.midi.InvalidMidiDataException;
-import javax.sound.midi.MetaMessage;
-import javax.sound.midi.MidiEvent;
 import javax.sound.midi.Sequence;
-import javax.sound.midi.ShortMessage;
-import javax.sound.midi.Track;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
-import songscribe.dom.Ending;
-import songscribe.dom.QuarterNotesPerMinute;
-import songscribe.dom.RepeatSections;
+import songscribe.dom.KeyChangeElement;
+import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
+import songscribe.dom.PlayOrder;
+import songscribe.dom.Slide;
 import songscribe.dom.Song;
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TempoMap;
-import songscribe.ui.playback.MidiMetaMessageTypes;
 
 /**
- * Builds the MIDI sequence that plays a song, whole or from a given note to its end. The
- * sequence holds one track at {@value #PPQ} ticks per quarter note.
+ * Builds the MIDI sequence that plays a song, whole or from a given note to its end.
  *
  * <p>A tie chain sounds as one note. Its first note strikes, the notes tied into it strike
  * nothing, and the chain releases once, where its last note releases: at the end of that note's
@@ -57,285 +50,233 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
  * <p>The sequence ends where the last played element's written duration ends, not where that
  * element's sound releases, because the end of the sequence is what stops playback.
  */
-public class MidiSequenceBuilder {
+public final class MidiSequenceBuilder {
 
-    public static final int PPQ = 96;
+    private static final double GRACE_HOST_VELOCITY_RATIO = 0.85;
 
-    private static final int BANK_SELECT_MSB_CC = 0;
+    private static final int PERCENT = 100;
 
-    private static final int BANK_SELECT_LSB_CC = 32;
+    /** A grace note that waits for the next note that strikes. */
+    private record WaitingGraceNote(int lineIndex, int pitch) {}
+
+    /**
+     * How the sound of a struck note ends, in ticks from the start of the element that releases it.
+     *
+     * @param soundingTicks when the note releases
+     * @param steadyTicks   when the note leaves its own pitch, or releases
+     * @param slide         {@code null} when the note holds its pitch to the release
+     */
+    private record Release(int soundingTicks, int steadyTicks, @Nullable SlideShape slide) {
+
+        static Release steady(int soundingTicks) {
+            return new Release(soundingTicks, soundingTicks, null);
+        }
+
+        static Release sliding(int soundingTicks, SlideShape slide) {
+            return new Release(
+                soundingTicks, soundingTicks - SlideShape.closingSlideTicks(soundingTicks), slide);
+        }
+    }
 
     private final Song song;
     private final PlaybackSettings settings;
+    private final TempoMap tempoMap;
+    private final VelocityMap velocityMap;
+    private final PlaybackTrack track = new PlaybackTrack();
 
-    public MidiSequenceBuilder(Song song, PlaybackSettings settings) {
+    private int ticks = 0;
+    private @Nullable WaitingGraceNote waitingGraceNote = null;
+
+    private MidiSequenceBuilder(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
         this.song = song;
         this.settings = settings;
+        tempoMap = TempoMap.from(song);
+        velocityMap = VelocityMap.build(song, VelocityMap.MAX_VELOCITY);
     }
 
-    public Sequence buildFullSequence() throws InvalidMidiDataException {
-        var tempoMap = TempoMap.from(song);
-        return buildSequence(
-            tempoMap, new ElementLocation(0, 0), song.getTempo().quarterNotesPerMinute());
-    }
-
-    public Sequence buildFromNoteToEnd(ElementLocation start) throws InvalidMidiDataException {
-        var tempoMap = TempoMap.from(song);
-        return buildSequence(tempoMap, start, tempoMap.quarterNotesPerMinuteAt(start));
-    }
-
-    private Sequence buildSequence(
-        TempoMap tempoMap,
-        ElementLocation start,
-        QuarterNotesPerMinute startQuarterNotesPerMinute
-    ) throws InvalidMidiDataException {
-        var sequence = new Sequence(Sequence.PPQ, PPQ, 0);
-        var track = sequence.createTrack();
-
-        // Force GM melodic bank before program change to avoid sticky variation banks.
-        addBankSelect(track, 0, 0, 0);
-        addProgramChange(track, settings.instrument());
-
-        MidiEventFactory.addTempoEvent(
-            track, 0, startQuarterNotesPerMinute, settings.playbackTempo());
-
-        var inputs = new LineTrackBuilder.PlaybackInputs(
-            settings, VelocityMap.build(song, VelocityMap.MAX_VELOCITY));
-
-        var ticks = 0;
-        var lines = song.getLines();
-        var startLine = start.lineIndex();
-        var startNote = start.elementIndex();
-
-        if (!settings.playWithRepeats()) {
-            for (var i = startLine; i < lines.size(); i++) {
-                var line = lines.get(i);
-
-                var lineStart = (i == startLine && startNote > 0) ? startNote : 0;
-                var lineEnd = line.effectiveElementCount() - 1;
-
-                if (lineEnd < lineStart) {
-                    continue;
-                }
-
-                var builder = new LineTrackBuilder(line, tempoMap);
-                var endings = line.spanRegistry().findEndings();
-
-                if (endings.isEmpty()) {
-                    ticks = builder.addToTrack(track, ticks, new ElementRange(lineStart, lineEnd), inputs);
-                } else {
-                    ticks = addLineSkippingFirstEndings(
-                        track, builder, i, new ElementRange(lineStart, lineEnd), ticks, endings, inputs);
-                }
-            }
-        } else {
-            ticks = buildSequenceWithRepeats(track, tempoMap, start, inputs);
-        }
-
-        // Place END_OF_TRACK at the end of the last note's full written duration.
-        // Without this, Java's Track auto-places it at the last event (the note-off),
-        // which is earlier than the duration end due to staccato/articulation.
-        var endOfTrack = new MetaMessage(MidiMetaMessageTypes.END_OF_TRACK, new byte[0], 0);
-        track.add(new MidiEvent(endOfTrack, ticks));
-
-        return sequence;
-    }
-
-    /**
-     * Returns null when none covers {@code elementIndex}. {@code endings} is already narrowed to
-     * one line's endings.
-     */
-    private static @Nullable Ending endingCovering(List<Ending> endings, int elementIndex) {
-        for (var ending : endings) {
-            if (ending.range().contains(elementIndex)) {
-                return ending;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * A {@code :|} or {@code :|:} plays the section it closes twice, jumping back to
-     * {@link RepeatSections#sectionStart}, which may lie on an earlier line. A {@code :|} with
-     * no open section plays as an ordinary bar. On the replay pass a first ending is skipped.
-     */
-    private int buildSequenceWithRepeats(
-        Track track,
-        TempoMap tempoMap,
-        ElementLocation start,
-        LineTrackBuilder.PlaybackInputs inputs
-    ) throws InvalidMidiDataException {
-        var ticks = 0;
-        var lines = song.getLines();
-        var repeatSections = RepeatSections.from(song);
-        var repeating = false;
-        var slideHelper = new SlideMidiHelper();
-
-        var lineIndex = start.lineIndex();
-        var noteIndex = start.elementIndex();
-        var landed = false;
-
-        // Every jump back to a section start re-enters this loop, so the line, its builder
-        // and its endings are always those of the line the jump lands on.
-        lineLoop:
-        while (lineIndex < lines.size()) {
-            var line = lines.get(lineIndex);
-            var noteCount = line.elementCount();
-            var builder = new LineTrackBuilder(line, tempoMap);
-
-            // Hoisted out of the note loop: asking the line per note would re-filter its
-            // whole span list — every beam, tie, tuplet, trill and hairpin included — once
-            // for every note in the song.
-            var endings = line.spanRegistry().findEndings();
-
-            for (; noteIndex < noteCount; noteIndex++) {
-                var closesRepeat = line.getElement(noteIndex).getType().closesRepeat();
-
-                var ending = endingCovering(endings, noteIndex);
-
-                // The closing REPEAT_RIGHT of a secondary (REPEAT_LEFT_RIGHT-split) ending
-                // must not start a spurious third pass, so exclude it from the repeat-marker
-                // handler below.
-                var isEndingClosingMarker = ending != null
-                    && noteIndex == ending.requireEndElementIndex()
-                    && closesRepeat;
-
-                if (!isEndingClosingMarker && closesRepeat) {
-                    if (repeating) {
-                        repeating = false;
-                    } else {
-                        var sectionStart = repeatSections.sectionStart(
-                            new ElementLocation(lineIndex, noteIndex));
-
-                        // An unbalanced marker, with no open section, plays as an ordinary bar.
-                        if (sectionStart != null) {
-                            repeating = true;
-                            landed = true;
-                            lineIndex = sectionStart.lineIndex();
-                            noteIndex = sectionStart.elementIndex();
-                            continue lineLoop;
-                        }
-                    }
-                }
-
-                // Handle first-second endings. On the replay pass, skip the entire first
-                // ending and resume at the second ending without repeating again. On the
-                // first pass the split marker triggers the backward jump above before the
-                // second ending is reached, so no early-skip handling is needed there.
-                if (repeating && ending != null) {
-                    // splitIndex names the split marker itself, already handled above as the
-                    // repeat trigger. Jump there so the loop's noteIndex++ lands on the first
-                    // element of the second ending. Clear repeating so we don't jump back again.
-                    noteIndex = ending.getSplitIndex();
-                    repeating = false;
-                    landed = true;
-                    continue;
-                }
-
-                if (landed) {
-                    builder.addSpeedEvent(
-                        track, ticks, new ElementLocation(lineIndex, noteIndex), settings);
-                    landed = false;
-                }
-
-                ticks = builder.addToTrack(
-                    track, ticks, ElementRange.single(noteIndex), inputs, slideHelper);
-            }
-
-            lineIndex++;
-            noteIndex = 0;
-        }
-
-        slideHelper.createPendingResets(track, ticks, 0);
-
-        return ticks;
-    }
-
-    /**
-     * With repeats off, each first-ending span is skipped so only the common section and the
-     * second ending are played. One {@link SlideMidiHelper} is shared across the segments so
-     * grace-note/slide state survives the skipped gaps.
-     */
-    private int addLineSkippingFirstEndings(
-        Track track,
-        LineTrackBuilder builder,
-        int lineIndex,
-        ElementRange played,
-        int startTicks,
-        List<? extends Ending> endings,
-        LineTrackBuilder.PlaybackInputs inputs
-    ) throws InvalidMidiDataException {
-        var lineStart = played.begin();
-        var lineEnd = played.end();
-        var skipSpans = new ArrayList<IndexSpan>();
-
-        for (var ending : endings) {
-            var splitIndex = ending.getSplitIndex();
-            var spanStart = Math.max(ending.firstBracket().begin(), lineStart);
-            var spanEnd = Math.min(splitIndex, lineEnd);
-
-            if (spanStart <= spanEnd) {
-                skipSpans.add(new IndexSpan(spanStart, spanEnd));
-            }
-        }
-
-        skipSpans.sort(Comparator.comparingInt(IndexSpan::start));
-
-        var playedSpans = new ArrayList<IndexSpan>();
-        var segmentStart = lineStart;
-
-        for (var span : skipSpans) {
-            if (span.start() > segmentStart) {
-                playedSpans.add(new IndexSpan(segmentStart, span.start() - 1));
-            }
-
-            segmentStart = Math.max(segmentStart, span.end() + 1);
-        }
-
-        if (segmentStart <= lineEnd) {
-            playedSpans.add(new IndexSpan(segmentStart, lineEnd));
-        }
-
-        var ticks = startTicks;
-        var slideHelper = new SlideMidiHelper();
-
-        for (var span : playedSpans) {
-            // Only a skip moves a played span's start past lineStart.
-            if (span.start() > lineStart) {
-                builder.addSpeedEvent(
-                    track, ticks, new ElementLocation(lineIndex, span.start()), settings);
-            }
-
-            ticks = builder.addToTrack(
-                track, ticks, new ElementRange(span.start(), span.end()), inputs, slideHelper);
-        }
-
-        slideHelper.createPendingResets(track, ticks, 0);
-
-        return ticks;
-    }
-
-    /**
-     * Element indexes of one line, inclusive of both endpoints.
-     */
-    private record IndexSpan(int start, int end) {}
-
-    private void addProgramChange(Track track, int instrument) throws InvalidMidiDataException {
-        var programChange = new ShortMessage();
-        programChange.setMessage(ShortMessage.PROGRAM_CHANGE, 0, instrument, 0);
-        track.add(new MidiEvent(programChange, 0));
-    }
-
-    private void addBankSelect(Track track, int channel, int msb, int lsb)
+    public static Sequence buildFullSequence(Song song, PlaybackSettings settings)
         throws InvalidMidiDataException {
-        var bankMsb = new ShortMessage();
-        bankMsb.setMessage(ShortMessage.CONTROL_CHANGE, channel, BANK_SELECT_MSB_CC, msb);
-        track.add(new MidiEvent(bankMsb, 0));
-
-        var bankLsb = new ShortMessage();
-        bankLsb.setMessage(ShortMessage.CONTROL_CHANGE, channel, BANK_SELECT_LSB_CC, lsb);
-        track.add(new MidiEvent(bankLsb, 0));
+        return buildFromNoteToEnd(song, settings, new ElementLocation(0, 0));
     }
 
+    public static Sequence buildFromNoteToEnd(Song song, PlaybackSettings settings, ElementLocation start)
+        throws InvalidMidiDataException {
+        return new MidiSequenceBuilder(song, settings).build(start);
+    }
+
+    private Sequence build(ElementLocation start) throws InvalidMidiDataException {
+        track.selectMelodicBank();
+        track.selectInstrument(settings.instrument());
+
+        var playOrder = settings.playWithRepeats()
+            ? PlayOrder.withRepeats(song, start)
+            : PlayOrder.withoutRepeats(song, start);
+
+        for (var step : playOrder.steps()) {
+            play(step);
+        }
+
+        return track.end(ticks);
+    }
+
+    private void play(PlayOrder.Step step) throws InvalidMidiDataException {
+        var location = step.location();
+        var elementIndex = location.elementIndex();
+        var line = song.getLine(location.lineIndex());
+        var element = line.getElement(elementIndex);
+
+        // A mid-line key change is never the first element of its line.
+        if (elementIndex == 0) {
+            var lineKey = line.getKey();
+
+            if (lineKey != null) {
+                track.setKey(ticks, lineKey);
+            }
+        } else if (element instanceof KeyChangeElement keyChange) {
+            track.setKey(ticks, keyChange.getKey());
+        }
+
+        if (step.startsPassage() || tempoMap.speedChangesAt(location)) {
+            track.setTempo(ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.playbackTempo());
+        }
+
+        track.mark(ticks, new PlayingNoteMarker(location.lineIndex(), elementIndex));
+
+        if (element instanceof NoteElement graceNote && element.getType().isGraceNote()) {
+            waitingGraceNote = new WaitingGraceNote(location.lineIndex(), graceNote.getPitch());
+        } else if (element.getType().isDuration()) {
+            var elementTicks = elementTicks(line, elementIndex);
+
+            if (element instanceof NoteElement note) {
+                playNote(location, note, elementTicks);
+            }
+
+            ticks += elementTicks;
+        }
+    }
+
+    private void playNote(ElementLocation location, NoteElement note, int noteTicks)
+        throws InvalidMidiDataException {
+        var release = note.tie() == null ? releaseOf(location, note, noteTicks) : null;
+
+        if (note.incomingTie() == null) {
+            // A slide from a grace note can outlast a short articulation, but it never runs into
+            // the slide that ends the note.
+            var graceSlideRoom = release == null || release.slide() == null ? noteTicks : release.steadyTicks();
+            strike(location, note, graceSlideRoom);
+        }
+
+        if (release != null) {
+            release(note, release);
+        }
+    }
+
+    private void strike(ElementLocation location, NoteElement note, int graceSlideRoom)
+        throws InvalidMidiDataException {
+        var pitch = note.getPitch();
+        var velocity = velocityMap.getVelocity(location.lineIndex(), location.elementIndex());
+        var graceNote = takeWaitingGraceNote(location.lineIndex());
+
+        if (graceNote != null) {
+            track.slide(
+                ticks,
+                SlideShape.graceSlideTicks(graceSlideRoom),
+                SlideShape.fromGraceNote(graceNote.pitch() - pitch));
+            velocity = (int) (velocity * GRACE_HOST_VELOCITY_RATIO);
+        }
+
+        track.strike(ticks, pitch, velocity);
+    }
+
+    private @Nullable WaitingGraceNote takeWaitingGraceNote(int lineIndex) {
+        var graceNote = waitingGraceNote;
+        waitingGraceNote = null;
+
+        // How a grace note sounds that waits past the end of its line is not decided: see GitHub
+        // issue #877.
+        return graceNote != null && (settings.playWithRepeats() || graceNote.lineIndex() == lineIndex)
+            ? graceNote
+            : null;
+    }
+
+    /**
+     * A glissando joins its note to the next one, so its note sounds for the whole of
+     * {@code noteTicks}, whatever articulation it has. The note of a fall keeps its articulation.
+     */
+    private Release releaseOf(ElementLocation location, NoteElement note, int noteTicks) {
+        var articulatedTicks = articulatedTicks(note, noteTicks);
+
+        return switch (note.getSlide()) {
+            case null -> Release.steady(articulatedTicks);
+            case FALL -> Release.sliding(articulatedTicks, SlideShape.FALL);
+            case GLISSANDO -> {
+                var target = glissandoTarget(location);
+
+                yield target == null
+                    ? Release.steady(articulatedTicks)
+                    : Release.sliding(noteTicks, SlideShape.glissando(target.getPitch() - note.getPitch()));
+            }
+        };
+    }
+
+    private @Nullable NoteElement glissandoTarget(ElementLocation location) {
+        var line = song.getLine(location.lineIndex());
+        var targetIndex = location.elementIndex() + 1;
+
+        return targetIndex < line.elementCount()
+            && line.getElement(targetIndex) instanceof NoteElement target
+            && target.getType().isPitchedNote()
+            ? target
+            : null;
+    }
+
+    private void release(NoteElement note, Release release) throws InvalidMidiDataException {
+        var soundingTicks = release.soundingTicks();
+        var releaseTick = ticks + soundingTicks;
+        var slide = release.slide();
+
+        if (slide != null) {
+            var steadyTicks = release.steadyTicks();
+            track.slide(ticks + steadyTicks, soundingTicks - steadyTicks, slide);
+
+            // The next note strikes on the tick where a glissando ends, and the strike sets the bend
+            // back to the center. The earlier release keeps this note from sounding at that pitch.
+            if (note.getSlide() == Slide.GLISSANDO) {
+                releaseTick--;
+            }
+        }
+
+        track.release(releaseTick, note.getPitch());
+    }
+
+    private int articulatedTicks(NoteElement note, int noteTicks) {
+        var override = note.findMidiDurationOverride();
+        var percent = override == null ? settings.noteDuration().percent() : override;
+
+        return (int) (noteTicks * (long) percent / PERCENT);
+    }
+
+    /**
+     * Inside a tuplet the ratio is the one the tuplet stores, never one inferred from the
+     * surrounding beat, so what is printed is what is heard.
+     */
+    private static int elementTicks(Line line, int elementIndex) {
+        var writtenTicks = line.getElement(elementIndex).playedDuration();
+        var tuplet = line.spanRegistry().findTupletAt(elementIndex);
+
+        if (tuplet == null) {
+            return writtenTicks;
+        }
+
+        var writtenTicksBefore = 0L;
+
+        for (var i = tuplet.requireAnchorElementIndex(); i < elementIndex; i++) {
+            writtenTicksBefore += line.getElement(i).playedDuration();
+        }
+
+        var startOffset = tuplet.performedTicks(writtenTicksBefore, RoundingMode.HALF_UP);
+        var endOffset = tuplet.performedTicks(writtenTicksBefore + writtenTicks, RoundingMode.HALF_UP);
+
+        return (int) (endOffset - startOffset);
+    }
 }

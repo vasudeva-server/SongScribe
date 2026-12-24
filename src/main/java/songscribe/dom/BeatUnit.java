@@ -73,8 +73,7 @@ public enum BeatUnit {
     /**
      * This unit's length in ticks: the value's length, plus half again when dotted.
      *
-     * @return the length in ticks, at {@link songscribe.midi.MidiSequenceBuilder#PPQ} ticks
-     *     per quarter
+     * @return the length in ticks, at {@link NoteValue#TICKS_PER_QUARTER}
      * @invariant the result is an exact integer for every unit — the shortest dotted unit is a
      *     dotted eighth, and an eighth is an even number of ticks
      */

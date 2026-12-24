@@ -34,7 +34,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
-import songscribe.ui.playback.MidiMetaMessageTypes;
 
 /** Builds and reads a MIDI {@link Sequence} for a test. */
 final class MidiSequences {
@@ -60,7 +59,7 @@ final class MidiSequences {
      * @throws InvalidMidiDataException if the builder produces data a sequence cannot hold
      */
     static Sequence playbackOf(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
-        return new MidiSequenceBuilder(song, settings).buildFullSequence();
+        return MidiSequenceBuilder.buildFullSequence(song, settings);
     }
 
     /**

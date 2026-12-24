@@ -49,7 +49,7 @@ import static songscribe.midi.MidiSequences.noteOnPitches;
 import static songscribe.midi.MidiSequences.playbackOf;
 
 /**
- * {@code MidiSequenceBuilder.buildSequenceWithRepeats}: a {@code :|} or {@code :|:} replays the
+ * {@link songscribe.dom.PlayOrder}, as {@link MidiSequenceBuilder} plays it: a {@code :|} or {@code :|:} replays the
  * section {@link songscribe.dom.RepeatSections#sectionStart} names once, then plays on; a
  * {@code :|} with no open section is an unbalanced repeat, which the linter reports, and playback
  * plays past it without a replay; a jump to an earlier line continues on that line. With repeats

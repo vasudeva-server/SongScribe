@@ -21,7 +21,6 @@ package songscribe.midi;
 
 import java.util.stream.Stream;
 import javax.sound.midi.MetaMessage;
-import javax.sound.midi.Sequence;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -35,11 +34,11 @@ import static songscribe.midi.MidiSequences.expectedMicrosecondsPerQuarter;
 import static songscribe.midi.MidiSequences.microsecondsOf;
 
 /**
- * {@link MidiEventFactory#addTempoEvent}: the event states the MIDI tempo of the speed scaled by
+ * {@link PlaybackTrack#setTempo}: the event states the MIDI tempo of the speed scaled by
  * the playback tempo, and MIDI can state it for every speed a song may hold under every playback
  * tempo.
  */
-class MidiEventFactoryTest extends UnitTest {
+class PlaybackTrackTest extends UnitTest {
 
     private static final int TICK = 0;
 
@@ -58,11 +57,11 @@ class MidiEventFactoryTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("tempoCases")
     void testTheEventStatesTheTempoOfTheScaledSpeed(TempoCase testCase) throws Exception {
-        var track = new Sequence(Sequence.PPQ, MidiSequenceBuilder.PPQ).createTrack();
+        var track = new PlaybackTrack();
 
-        MidiEventFactory.addTempoEvent(track, TICK, testCase.speed(), testCase.playbackTempo());
+        track.setTempo(TICK, testCase.speed(), testCase.playbackTempo());
 
-        var message = (MetaMessage) track.get(0).getMessage();
+        var message = (MetaMessage) track.end(TICK).getTracks()[0].get(0).getMessage();
         assertThat(microsecondsOf(message))
             .isEqualTo(expectedMicrosecondsPerQuarter(testCase.speed(), testCase.playbackTempo()));
     }

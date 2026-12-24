@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@link Dots#augment}'s promise that every {@link NoteValue} augments to an exact integer at
- * {@link songscribe.midi.MidiSequenceBuilder#PPQ} ticks per quarter, the tick base in the model.
+ * {@link NoteValue#TICKS_PER_QUARTER}, the tick base in the model.
  */
 class DotsTest extends UnitTest {
 

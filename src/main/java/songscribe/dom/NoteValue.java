@@ -25,8 +25,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.smufl.SMuFLGlyph;
 
-import static songscribe.midi.MidiSequenceBuilder.PPQ;
-
 /**
  * A note value — whole through thirty-second — the closed domain a note or a rest is
  * measured in.
@@ -36,12 +34,15 @@ import static songscribe.midi.MidiSequenceBuilder.PPQ;
  * are both {@code v}. The MusicXML mapping and the tuplet validator rely on that round trip.
  */
 public enum NoteValue {
-    WHOLE(PPQ * 4, Strings.LABEL_NOTE_VALUE_WHOLE),
-    HALF(PPQ * 2, Strings.LABEL_NOTE_VALUE_HALF),
-    QUARTER(PPQ, Strings.LABEL_NOTE_VALUE_QUARTER),
-    EIGHTH(PPQ / 2, Strings.LABEL_NOTE_VALUE_EIGHTH),
-    SIXTEENTH(PPQ / 4, Strings.LABEL_NOTE_VALUE_SIXTEENTH),
-    THIRTY_SECOND(PPQ / 8, Strings.LABEL_NOTE_VALUE_THIRTY_SECOND);
+    WHOLE(NoteValue.TICKS_PER_QUARTER * 4, Strings.LABEL_NOTE_VALUE_WHOLE),
+    HALF(NoteValue.TICKS_PER_QUARTER * 2, Strings.LABEL_NOTE_VALUE_HALF),
+    QUARTER(NoteValue.TICKS_PER_QUARTER, Strings.LABEL_NOTE_VALUE_QUARTER),
+    EIGHTH(NoteValue.TICKS_PER_QUARTER / 2, Strings.LABEL_NOTE_VALUE_EIGHTH),
+    SIXTEENTH(NoteValue.TICKS_PER_QUARTER / 4, Strings.LABEL_NOTE_VALUE_SIXTEENTH),
+    THIRTY_SECOND(NoteValue.TICKS_PER_QUARTER / 8, Strings.LABEL_NOTE_VALUE_THIRTY_SECOND);
+
+    /** The unit of every length in the song model and in playback. */
+    public static final int TICKS_PER_QUARTER = 96;
 
     private final int ticks;
     private final String labelKey;

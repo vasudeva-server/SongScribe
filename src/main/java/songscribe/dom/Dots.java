@@ -54,7 +54,7 @@ public enum Dots {
      * added, so the result is {@code ticks × (2^(d+1) − 1) / 2^d} where {@code d} is
      * {@link #count()}.
      *
-     * <p>At both tick bases in use — {@link songscribe.midi.MidiSequenceBuilder#PPQ} in the
+     * <p>At both tick bases in use — {@link NoteValue#TICKS_PER_QUARTER} in the
      * model and {@link songscribe.io.musicxml.Ticks#DIVISIONS} in MusicXML — every
      * {@link NoteValue} augments exactly, so the integer division truncates only for a caller
      * supplying a base of its own.

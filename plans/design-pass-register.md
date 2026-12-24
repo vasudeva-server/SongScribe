@@ -242,7 +242,7 @@ table, never up the numbers.
 | 25x | Popup buttons | `ui/component`: `BasePopupButton`, `PopupMenuButton`, `PopupToolbarButton`, `BarlinePopupButton`, `StaffAnnotationPopupButton`, `TupletPopupButton`; `message/notification`: `MenuWillOpenNotification` | ⏳ | After 25j, 25v, 24j and 26f9: `BasePopupButton` extends `ToolbarToggleButton`, `TupletPopupButton` reads `ScoreViewController` and `TupletMenuItems`, and three buttons read `Actions`. *Up the table:* `MainToolbarPanel` (25y). |
 | 25y | Toolbars | `ui/component/toolbar`, without `Toolbar`; `ui/component`: `ModeCycleButton` | ⏳ | After 25x, 25d, 24b, 24j and 22: the toolbars hold the buttons of rows 25j and 25x, `MainToolbarPanel` reads `ThemeAwareMatteBorder`, and `ModeCycleButton` reads `ModeAction` and `GraceModeManager`. `ModeCycleButton` is here because `MainToolbarPanel` is its only reader. *Up the table:* `ComponentNames` (25z) and `PlaybackController` (26f11). |
 | 25z | Main window | `ui/component`: `MainFrame`, `ComponentNames` | ⏳ | `MainFrame` builds the components of rows 25g, 25h, 25i, 25o, 25v, 25w and 25y, so it is reviewed after all of them. Also after 23j, 24g, 24j, 28a, 28c, 26f1, 26f2, 26f7 and 26f9: it reads `PlatformFileDialog`, `SaveAction`, `Actions`, `Prefs`, `FileUtils`, `MusicEditOperations`, `MacWindowControls`, `Output` and `MenuController`. `ComponentNames` is here because it names the components of the main window. *Up the table:* `MidiController` (26f10), `PlaybackController` (26f11) and `SongScribe` (30). |
-| 27 | MIDI | `midi` | ⏳ | *Independent.* |
+| 27 | MIDI | `midi` | 🔄 | *Independent.* |
 | 26f10 | MIDI output | `ui/playback`: `MidiController`, `PlaybackVolume`, `MidiMetaMessageTypes` | ⏳ | After 29, 28a and 26c: `MidiController` reads `ObservableValue`, `ValueProperty` and `LocalizedMessage`, and `PlaybackVolume` is a `SliderStep`. It is below row 27 because the playback rows go together, and row 26f11 waits for row 27. |
 | 26f11 | Playback | `ui/playback`: `PlaybackController`, `PlaybackState`, `SequencerAction`, `PlayStopAction`, `RewindAction`, `LoopPlaybackAction`, `PlayWithRepeatsAction`; `message/notification`: `PlaybackStateDidChangeNotification` | ⏳ | After 26f10, 27, 24a, 20, 19c, 26c and 28a: `PlaybackController` reads `MidiController`, `MidiSequenceBuilder`, `ElementSelection`, `LineInvariants`, `OptionDialogs` and `Prefs`, and `SequencerAction` extends `UIAction`. `PlaybackController` is the only poster of the notification, and it holds the four actions. |
 | 26f12 | Note audition | `ui/playback`: `PlayThread` | ⏳ | After 26f10 and 26f11: it sends to the receiver of `MidiController` with the instrument of `PlaybackController`. |
@@ -506,9 +506,6 @@ the reason for it is still in hand.
   the checkbox is enabled and when the (none) row can be chosen, and changed
   `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
   untriaged.
-- **→ Pass 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`dom/NoteValue.java:28`). The
-  tick resolution is a fact about note values: `NoteValue` states every length in terms of it. The
-  correct structure: `dom` declares it and `midi` reads it.
 - **→ Pass 27.** Rows 26f10 to 26f12 name the types of `ui/playback` as they are without the
   changes of pass 27. The close out of pass 27 corrects the *Where* and *Notes* cells of those rows
   for each type of `ui/playback` that the pass moved, deleted or created, `MidiMetaMessageTypes`
@@ -525,16 +522,6 @@ the reason for it is still in hand.
   widget of row 25c or 25d that reads a `binding` type waits for row 29. It also adds each type that
   the pass created in `ui/playback` to *Reviewed*, because rows 26f10 to 26f12 name the types of that
   package one by one.
-- **→ Pass 27.** Two branches of `MidiSequenceBuilder` have no test. In `buildSequenceWithRepeats`,
-  a closing repeat that also ends a second ending must not start a third pass
-  (`isEndingClosingMarker`). In `addLineSkippingFirstEndings`, playback can start inside a first
-  ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
-  one ending, whose second bracket ends on a note, and it always plays from the start of the song.
-  `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
-- **→ Pass 27.** A grace note with no glissando is valid. `LineTrackBuilder.addNoteMessages`
-  (`midi/LineTrackBuilder.java:206`) slides from every grace note into the next note. How such a grace
-  note sounds is not decided: the user left it for the support of unpaired grace notes, which GitHub
-  issue #877 holds. Do not ask about it, and do not change it, without that support.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive

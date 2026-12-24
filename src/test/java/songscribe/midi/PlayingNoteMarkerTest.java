@@ -43,8 +43,8 @@ class PlayingNoteMarkerTest extends UnitTest {
 
     @ParameterizedTest
     @MethodSource("markers")
-    void testAReadGivesBackTheMarkerThatWasWritten(PlayingNoteMarker marker) {
-        assertThat(PlayingNoteMarker.fromBytes(marker.toBytes())).isEqualTo(marker);
+    void testAReadGivesBackTheMarkerThatWasWritten(PlayingNoteMarker marker) throws Exception {
+        assertThat(PlayingNoteMarker.from(marker.toMessage())).isEqualTo(marker);
     }
 
     static Stream<PlayingNoteMarker> markers() {

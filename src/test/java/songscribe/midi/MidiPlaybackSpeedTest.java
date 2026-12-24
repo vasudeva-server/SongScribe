@@ -221,7 +221,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         }, null);
         var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
 
-        var actual = noteSpeeds(new MidiSequenceBuilder(song, PLAIN_PLAYBACK).buildFromNoteToEnd(fromC));
+        var actual = noteSpeeds(MidiSequenceBuilder.buildFromNoteToEnd(song, PLAIN_PLAYBACK, fromC));
 
         assertThat(actual).extracting(note -> letterOf(note.pitch())).containsExactly("C");
         assertThat(actual).extracting(NoteSpeed::microsecondsPerQuarter)

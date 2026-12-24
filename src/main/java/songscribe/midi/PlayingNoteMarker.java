@@ -21,6 +21,10 @@
 package songscribe.midi;
 
 import java.nio.ByteBuffer;
+import javax.sound.midi.InvalidMidiDataException;
+import javax.sound.midi.MetaMessage;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * The note that starts to sound, as a MIDI sequence carries it to whoever highlights the note.
@@ -33,29 +37,34 @@ public record PlayingNoteMarker(int lineIndex, int elementIndex) {
     /** The largest index that the two bytes of an index can hold. */
     public static final int MAX_INDEX = 0xFFFF;
 
+    /** The type that the MIDI standard gives to a sequence number, which no sequence here has. */
+    private static final int MESSAGE_TYPE = 0x00;
+
     private static final int BYTE_COUNT = 2 * Short.BYTES;
 
     /**
-     * Gives the data of the meta message that carries this marker.
-     *
-     * @return the bytes that {@link #fromBytes} reads
-     * @invariant {@code fromBytes(marker.toBytes())} equals {@code marker}, for each index from 0 to
+     * @invariant {@code from(marker.toMessage())} equals {@code marker}, for each index from 0 to
      *            {@value #MAX_INDEX}
      */
-    public byte[] toBytes() {
-        return ByteBuffer.allocate(BYTE_COUNT)
+    MetaMessage toMessage() throws InvalidMidiDataException {
+        var data = ByteBuffer.allocate(BYTE_COUNT)
             .putShort((short) lineIndex)
             .putShort((short) elementIndex)
             .array();
+
+        return new MetaMessage(MESSAGE_TYPE, data, data.length);
     }
 
     /**
-     * Gives back the marker that {@link #toBytes} wrote.
-     *
-     * @param data what {@link #toBytes} returned
+     * @param message a message of a sequence that {@link MidiSequenceBuilder} built
+     * @return {@code null} when {@code message} carries no marker
      */
-    public static PlayingNoteMarker fromBytes(byte[] data) {
-        var buffer = ByteBuffer.wrap(data);
+    public static @Nullable PlayingNoteMarker from(MetaMessage message) {
+        if (message.getType() != MESSAGE_TYPE) {
+            return null;
+        }
+
+        var buffer = ByteBuffer.wrap(message.getData());
 
         return new PlayingNoteMarker(
             Short.toUnsignedInt(buffer.getShort()), Short.toUnsignedInt(buffer.getShort()));

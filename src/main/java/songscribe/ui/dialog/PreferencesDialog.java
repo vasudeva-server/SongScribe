@@ -36,9 +36,7 @@ import java.util.EnumMap;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaEventListener;
-import javax.sound.midi.MidiEvent;
 import javax.sound.midi.Sequence;
-import javax.sound.midi.ShortMessage;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
@@ -69,13 +67,14 @@ import songscribe.binding.Transform;
 import songscribe.checks.TestName;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.NoteValue;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
-import songscribe.midi.MidiEventFactory;
-import songscribe.midi.MidiSequenceBuilder;
+import songscribe.midi.MidiMetaMessageTypes;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
+import songscribe.midi.PlaybackTrack;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.SliderStep;
@@ -92,7 +91,6 @@ import songscribe.ui.component.TickSlider;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
-import songscribe.ui.playback.MidiMetaMessageTypes;
 import songscribe.ui.playback.PlayThread;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackVolume;
@@ -789,39 +787,19 @@ public class PreferencesDialog extends BaseDialog {
             }
 
             private static Sequence buildScaleSequence(int program) throws InvalidMidiDataException {
-                var sequence = new Sequence(Sequence.PPQ, MidiSequenceBuilder.PPQ, 0);
-                var track = sequence.createTrack();
-                var programChange = new ShortMessage();
-                programChange.setMessage(
-                    ShortMessage.PROGRAM_CHANGE,
-                    program,
-                    0
-                );
-                track.add(new MidiEvent(programChange, 0));
-                MidiEventFactory.addTempoEvent(track, 0, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
+                var track = new PlaybackTrack();
+                track.selectInstrument(program);
+                track.setTempo(0, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
 
                 var ticks = 0;
 
                 for (var pitch : SCALE) {
-                    var down = new ShortMessage();
-                    down.setMessage(
-                        ShortMessage.NOTE_ON,
-                        pitch,
-                        SCALE_VELOCITY
-                    );
-                    track.add(new MidiEvent(down, ticks));
-
-                    ticks += MidiSequenceBuilder.PPQ / 2;
-                    var up = new ShortMessage();
-                    up.setMessage(
-                        ShortMessage.NOTE_OFF,
-                        pitch,
-                        0
-                    );
-                    track.add(new MidiEvent(up, ticks));
+                    track.strike(ticks, pitch, SCALE_VELOCITY);
+                    ticks += NoteValue.EIGHTH.ticks();
+                    track.release(ticks, pitch);
                 }
 
-                return sequence;
+                return track.end(ticks);
             }
 
             private void setScalePlaying(boolean scalePlaying) {
