@@ -23,12 +23,16 @@ package songscribe.midi;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BeatUnit;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.midi.MidiSequences.Mark;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
@@ -40,11 +44,13 @@ import static songscribe.midi.MidiLetters.A_POSITION;
 import static songscribe.midi.MidiLetters.B_POSITION;
 import static songscribe.midi.MidiLetters.C_POSITION;
 import static songscribe.midi.MidiLetters.ENDING_OVER_B_AND_C;
+import static songscribe.midi.MidiLetters.FIRST_LINE;
 import static songscribe.midi.MidiLetters.letterOf;
 import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
 import static songscribe.midi.MidiLetters.song;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
 import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
+import static songscribe.midi.MidiSequences.marks;
 import static songscribe.midi.MidiSequences.noteOnPitches;
 import static songscribe.midi.MidiSequences.playbackOf;
 
@@ -58,6 +64,15 @@ import static songscribe.midi.MidiSequences.playbackOf;
  */
 class MidiRepeatTest extends UnitTest {
 
+    /** The B of {@code |: A B :|}, which is also the first note of the first ending. */
+    private static final int B_INDEX_IN_SECTION = 2;
+
+    /** The elements of {@code |: A :| B}. */
+    private static final int OPENER_INDEX = 0;
+    private static final int A_INDEX = 1;
+    private static final int CLOSER_INDEX = 2;
+    private static final int B_INDEX = 3;
+
     /**
      * A song built from one {@link SongFactory.LineBuilder} per line, and the order its notes
      * must sound in.
@@ -69,18 +84,31 @@ class MidiRepeatTest extends UnitTest {
      * @param settings      how the playback sounds the song, repeats taken or not
      * @param ending        the range of the first line's elements an ending covers, or
      *                      {@code null} when the song has none
+     * @param startIndex    the element of the first line where playback starts
      */
     private record RepeatCase(
         String description,
         SongFactory.LineBuilder[] lines,
         String expectedOrder,
         PlaybackSettings settings,
-        @Nullable ElementRange ending
+        @Nullable ElementRange ending,
+        int startIndex
     ) {
 
-        /** A song with no ending, played with repeats taken. */
+        /** A song with no ending, played whole with repeats taken. */
         RepeatCase(String description, SongFactory.LineBuilder[] lines, String expectedOrder) {
-            this(description, lines, expectedOrder, REPEATED_PLAYBACK, null);
+            this(description, lines, expectedOrder, REPEATED_PLAYBACK, null, 0);
+        }
+
+        /** A whole song with an ending. */
+        RepeatCase(
+            String description,
+            SongFactory.LineBuilder[] lines,
+            String expectedOrder,
+            PlaybackSettings settings,
+            ElementRange ending
+        ) {
+            this(description, lines, expectedOrder, settings, ending, 0);
         }
     }
 
@@ -88,7 +116,8 @@ class MidiRepeatTest extends UnitTest {
     @MethodSource("repeatCases")
     void testPlaybackFollowsTheRepeatMarkers(RepeatCase testCase) throws Exception {
         var song = song(testCase.lines(), testCase.ending());
-        var sequence = playbackOf(song, testCase.settings());
+        var start = new ElementLocation(FIRST_LINE, testCase.startIndex());
+        var sequence = MidiSequenceBuilder.build(song, testCase.settings(), start);
         var order = new StringBuilder();
 
         noteOnPitches(sequence).forEach(pitch -> order.append(letterOf(pitch)));
@@ -172,8 +201,71 @@ class MidiRepeatTest extends UnitTest {
                 endingLines(), "ABAC", REPEATED_PLAYBACK, ENDING_OVER_B_AND_C),
 
             new RepeatCase("|: A [B :| [C with repeats off plays A C, the first ending skipped",
-                endingLines(), "AC", PLAIN_PLAYBACK, ENDING_OVER_B_AND_C)
+                endingLines(), "AC", PLAIN_PLAYBACK, ENDING_OVER_B_AND_C),
+
+            new RepeatCase("|: A |: B :| C :| goes back once for each :|, the inner one to the inner |:",
+                new SongFactory.LineBuilder[] {
+                    lineWithoutAccidentals(line -> {
+                        line.append(repeatLeft());
+                        line.append(note(A_POSITION));
+                        line.append(repeatLeft());
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(C_POSITION));
+                        line.append(repeatRight());
+                    })
+                },
+                "ABBCABC"),
+
+            new RepeatCase("playback from B inside |: A B :| C still goes back to the start of the section",
+                new SongFactory.LineBuilder[] {
+                    lineWithoutAccidentals(line -> {
+                        line.append(repeatLeft());
+                        line.append(note(A_POSITION));
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(C_POSITION));
+                    })
+                },
+                "BABC", REPEATED_PLAYBACK, null, B_INDEX_IN_SECTION),
+
+            new RepeatCase("playback from inside a first ending plays it, then skips it on the replay",
+                endingLines(), "BAC", REPEATED_PLAYBACK, ENDING_OVER_B_AND_C, B_INDEX_IN_SECTION),
+
+            new RepeatCase("with repeats off, playback from inside a first ending goes to the second",
+                endingLines(), "C", PLAIN_PLAYBACK, ENDING_OVER_B_AND_C, B_INDEX_IN_SECTION)
         );
+    }
+
+    /**
+     * Each element that sounds or is passed is marked at the tick where playback reaches it. The
+     * terminal that the song maintains is not marked, and a {@code :|} that goes back is passed
+     * only when it does not.
+     */
+    @Test
+    void testTheSequenceMarksEachStepAtTheTickWherePlaybackReachesIt() throws Exception {
+        var song = song(new SongFactory.LineBuilder[] {
+            lineWithoutAccidentals(line -> {
+                line.append(repeatLeft());
+                line.append(note(A_POSITION));
+                line.append(repeatRight());
+                line.append(note(B_POSITION));
+            })
+        }, null);
+        var quarter = BeatUnit.CROTCHET.ticks();
+
+        var sequence = playbackOf(song, REPEATED_PLAYBACK);
+
+        assertThat(marks(sequence)).containsExactly(
+            markAt(0, OPENER_INDEX),
+            markAt(0, A_INDEX),
+            markAt(quarter, A_INDEX),
+            markAt(2L * quarter, CLOSER_INDEX),
+            markAt(2L * quarter, B_INDEX));
+    }
+
+    private static Mark markAt(long tick, int elementIndex) {
+        return new Mark(tick, new PlayingNoteMarker(FIRST_LINE, elementIndex));
     }
 
     /**

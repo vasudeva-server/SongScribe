@@ -26,7 +26,8 @@ import songscribe.dom.PlayOrder;
  * The listener's choices for one playback.
  *
  * @param noteDuration the share of its time that a note sounds for. A note's own override
- *                     replaces it, and a note that a glissando joins to the next one sounds in full
+ *                     replaces it, and it does not apply to a note that a glissando joins to the
+ *                     next one
  */
 public record PlaybackSettings(
     MidiProgram instrument,

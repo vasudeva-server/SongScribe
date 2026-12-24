@@ -88,10 +88,11 @@ public final class MidiSequenceBuilder {
      *
      * <p>A note strikes where it starts, as hard as {@link VelocityMap} states for its location.
      * It releases after the share of its time that {@link PlaybackSettings#noteDuration()} gives,
-     * or its {@linkplain NoteElement#findMidiDurationOverride own override}. A note whose
-     * glissando has a {@linkplain Line#glissandoTargetAt target} instead sounds for the whole of
-     * its time, whatever its articulation, and slides to the pitch of the target. A note with a
-     * fall keeps its articulation and slides down to its release.
+     * or its {@linkplain NoteElement#findMidiDurationOverride own override}, rounded down to a
+     * whole tick. A note whose glissando has a {@linkplain Line#glissandoTargetAt target} instead
+     * releases one tick before the end of its time, whatever its articulation, so that the reset
+     * of the pitch bend at the next strike is not heard on it, and slides to the pitch of the
+     * target. A note with a fall keeps its articulation and slides down to its release.
      *
      * <p>A tie chain sounds as one note: its first note strikes, the notes tied into it strike
      * nothing, and it releases where its last note does. Where playback does not go from a tied
@@ -242,9 +243,6 @@ public final class MidiSequenceBuilder {
 
                 var glissando = SlideShape.glissando(target.getPitch() - note.getPitch());
 
-                // The next note strikes on the tick where the glissando ends, and the strike sets the
-                // bend back to the center. The earlier release keeps this note from sounding at that
-                // pitch.
                 yield new Release(noteTicks - 1, ClosingSlide.endingAt(noteTicks, glissando));
             }
         };

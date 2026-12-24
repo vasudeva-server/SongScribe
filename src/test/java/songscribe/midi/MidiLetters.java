@@ -24,9 +24,14 @@ import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -36,8 +41,8 @@ import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.note;
 
 /**
- * The notes A, B and C of a test song with no accidentals: where each sits on the staff, and the
- * letter that a sounding pitch names.
+ * Builds test songs from the notes A, B and C in a key with no accidentals, and names the letter
+ * of a sounding pitch.
  */
 final class MidiLetters {
 
@@ -69,6 +74,29 @@ final class MidiLetters {
         }
 
         return song;
+    }
+
+    /** A song of one line, in a key with no accidentals. */
+    static Song oneLineSong(Consumer<? super LineDraft> populate) {
+        return song(new SongFactory.LineBuilder[] {lineWithoutAccidentals(populate)}, null);
+    }
+
+    static NoteElement marked(NoteElement note, Attachment mark) {
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(mark));
+
+        return note;
+    }
+
+    static NoteElement articulated(NoteElement note, ArticulationType type) {
+        ElementWrite.writeDetached(note, new ElementWrite.PutArticulation(new Articulation(type)));
+
+        return note;
+    }
+
+    static NoteElement sliding(NoteElement note, Slide slide) {
+        ElementWrite.writeDetached(note, new ElementWrite.SetSlide(slide));
+
+        return note;
     }
 
     /**

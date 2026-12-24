@@ -10,10 +10,11 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 `PlaybackTempo.java`, `PlaybackTrack.java`, `PlayingNoteMarker.java`, `SlideShape.java`,
 `Tick.java`, `Velocity.java`, `VelocityMap.java`, `package-info.java`. The pass also added
 `Line.performedTicksAt`, `Ending.firstPassRange`, `ElementLocation.SONG_START`,
-`ElementSelection.startLocation` and `Prefs.getDefaultInt(PrefsKey)`. Tests, all in `src/test/java/songscribe/midi/`:
-`MidiPlaybackSpeedTest.java`, `MidiRepeatTest.java`, `MidiTieTest.java`,
-`PlaybackTrackTest.java`, `PlayingNoteMarkerTest.java`, and the helpers
-`MidiLetters.java`, `MidiSequences.java`, `package-info.java`.
+`ElementSelection.startLocation` and `Prefs.getDefaultInt(PrefsKey)`. Tests, in `src/test/java/songscribe/midi/`:
+`MidiPlaybackSpeedTest.java`, `MidiRepeatTest.java`, `MidiSlideTest.java`, `MidiTieTest.java`,
+`MidiVelocityTest.java`, `PlaybackTrackTest.java`, `PlayingNoteMarkerTest.java`, and the helpers
+`MidiLetters.java`, `MidiSequences.java`, `package-info.java`; and, for `Line.performedTicksAt`,
+`src/test/java/songscribe/dom/LineTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -21,7 +22,7 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -53,9 +54,6 @@ Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
 - Built in step 2: `NoteValue.TICKS_PER_QUARTER` replaces `MidiSequenceBuilder.PPQ`.
-- **→ Step 5.** No test starts playback inside a first ending without repeats. `PlayOrder` goes to
-  the second ending there. The other untested branch, a right repeat that ends a second ending, is
-  gone: an `Ending` cannot end on a right repeat (`ElementType.isEndingTerminal`).
 - A grace note with no glissando is valid. `MidiSequenceBuilder.play` keeps every grace note waiting
   for the next strike, and slides from it. How such a grace note sounds is not decided: the user left
   it for the support of unpaired grace notes, which GitHub issue #877 holds. Do not ask about it, and
@@ -68,17 +66,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** No test covers the playback of a slide or of a grace note, the marker of a playing
-  note in a sequence, or a nested repeat (`PlayOrder` goes back one time for each right
-  repeat, so the walk always ends).
-- **→ Step 5.** No test covers playback where the order of play parts a tie: a pitch whose tied note
-  does not sound next releases, and a tied note reached without the note tied to it strikes
-  (`MidiSequenceBuilder.build`). The cases are a repeat that goes back, a skipped first ending, and
-  a start on a tied note.
-- **→ Step 5.** No test covers `VelocityMap.from` (dynamics across lines, accent, a repeat) or the
-  tuplet rounding of `Line.performedTicksAt`.
-- **→ Step 5.** No test covers a glissando between equal pitches in playback, or a grace slide of 0
-  ticks.
+None.
 
 ## Domain promises decided
 

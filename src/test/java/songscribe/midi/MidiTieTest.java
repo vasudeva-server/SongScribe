@@ -20,111 +20,78 @@
 
 package songscribe.midi;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import javax.sound.midi.Sequence;
-import javax.sound.midi.ShortMessage;
-
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BeatUnit;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Key;
+import songscribe.dom.LineDraft;
+import songscribe.dom.SongFactory;
+import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.midi.MidiSequences.Strike;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.midi.MidiLetters.A_POSITION;
+import static songscribe.midi.MidiLetters.C_POSITION;
+import static songscribe.midi.MidiLetters.ENDING_OVER_B_AND_C;
+import static songscribe.midi.MidiLetters.FIRST_LINE;
+import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
+import static songscribe.midi.MidiLetters.song;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
-import static songscribe.midi.MidiSequences.noteOnPitches;
+import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.playbackOf;
+import static songscribe.midi.MidiSequences.releaseTicks;
+import static songscribe.midi.MidiSequences.strikes;
 
 /**
- * A tie chain sounds as one note: a tied note starts no new note when its incoming tie arrives,
- * within a line or across a line break, and the chain releases once, where its last note
- * releases. Every note of the chain advances time by its own written duration.
+ * {@link MidiSequenceBuilder#build} plays a tie chain as one note, and releases a tied note that
+ * playback leaves without reaching the note its tie leads to.
  */
 class MidiTieTest extends UnitTest {
 
     private static final int PITCH = 3;
 
-    /** What two untied notes sound as. */
-    private static final int TWO_NOTES = 2;
-
-    /** What a tied pair sounds as. */
-    private static final int ONE_NOTE = 1;
-
     /** The written notes of a tied pair, and of a chain with a middle note. */
     private static final int PAIR_NOTES = 2;
     private static final int CHAIN_NOTES = 3;
 
-    /**
-     * A song and how many notes it sounds.
-     *
-     * @param description  the case, as the test's display name
-     * @param lines        the song's lines in compact notation
-     * @param soundedNotes how many note-ons the sequence holds
-     */
-    private record TieCase(String description, String[] lines, int soundedNotes) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("tieCases")
-    void testATiedPairSoundsAsOneNote(TieCase testCase) throws Exception {
-        var song = compactSong(Key.NO_ACCIDENTALS, testCase.lines());
-
-        var sequence = playbackOf(song, PLAIN_PLAYBACK);
-
-        assertThat(noteOnPitches(sequence)).hasSize(testCase.soundedNotes());
-    }
-
-    static Stream<TieCase> tieCases() {
-        return Stream.of(
-            new TieCase("two untied notes sound twice",
-                new String[] {PITCH + " " + PITCH}, TWO_NOTES),
-            new TieCase("a tied pair sounds once",
-                new String[] {PITCH + " ~ " + PITCH}, ONE_NOTE),
-            new TieCase("a tied pair across a barline sounds once",
-                new String[] {PITCH + " ~ | " + PITCH}, ONE_NOTE),
-            new TieCase("a tied pair across a line break sounds once",
-                new String[] {PITCH + " ~", "" + PITCH}, ONE_NOTE),
-            new TieCase("a chain of three sounds once",
-                new String[] {PITCH + " ~ " + PITCH + " ~ " + PITCH}, ONE_NOTE),
-            new TieCase("a chain of three across a line break sounds once",
-                new String[] {PITCH + " ~ " + PITCH + " ~", "" + PITCH}, ONE_NOTE)
-        );
-    }
+    private static final long QUARTER = BeatUnit.CROTCHET.ticks();
+    private static final long END_OF_THIRD_NOTE = 3 * QUARTER;
 
     /**
      * A tie chain, and how many written notes it joins.
      *
      * @param description  the case, as the test's display name
-     * @param lines        the song's lines in compact notation, holding only the chain
+     * @param lines        the song's lines in compact notation, holding the chain and bars
      * @param writtenNotes the written notes the chain joins
      */
     private record ChainCase(String description, String[] lines, int writtenNotes) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainCases")
-    void testAChainReleasesOnceAtTheEndOfItsLastNote(ChainCase testCase) throws Exception {
-        var lone = playbackOf(compactSong(Key.NO_ACCIDENTALS, "" + PITCH), PLAIN_PLAYBACK);
-        var writtenTicks = lone.getTracks()[0].ticks();
-        var loneReleaseTick = noteOffTicks(lone).getFirst();
-
+    void testAChainStrikesOnceAndReleasesAtTheEndOfItsLastNote(ChainCase testCase) throws Exception {
         var chain = playbackOf(compactSong(Key.NO_ACCIDENTALS, testCase.lines()), PLAIN_PLAYBACK);
 
-        assertThat(noteOnTicks(chain)).containsExactly(0L);
-        assertThat(noteOffTicks(chain))
+        assertThat(strikes(chain)).extracting(Strike::tick).containsExactly(0L);
+        assertThat(releaseTicks(chain))
             .as("one release, where the last note of the chain releases, and not where the first one ends")
-            .containsExactly((testCase.writtenNotes() - 1) * writtenTicks + loneReleaseTick);
-        assertThat(chain.getTracks()[0].ticks())
-            .as("every note of the chain advances time by its own written duration")
-            .isEqualTo(testCase.writtenNotes() * writtenTicks);
+            .containsExactly(testCase.writtenNotes() * QUARTER);
     }
 
     static Stream<ChainCase> chainCases() {
         return Stream.of(
             new ChainCase("a tied pair", new String[] {PITCH + " ~ " + PITCH}, PAIR_NOTES),
+            new ChainCase("a tied pair across a barline", new String[] {PITCH + " ~ | " + PITCH}, PAIR_NOTES),
             new ChainCase("a tied pair across a line break", new String[] {PITCH + " ~", "" + PITCH}, PAIR_NOTES),
             new ChainCase("a chain of three",
                 new String[] {PITCH + " ~ " + PITCH + " ~ " + PITCH}, CHAIN_NOTES),
@@ -133,32 +100,74 @@ class MidiTieTest extends UnitTest {
         );
     }
 
-    /** The tick of every sounding note-on in the sequence's tracks, in track order. */
-    private static List<Long> noteOnTicks(Sequence sequence) {
-        return messageTicks(sequence, message ->
-            message.getCommand() == ShortMessage.NOTE_ON && message.getData2() > 0);
+    /**
+     * A tie that the order of play parts.
+     *
+     * @param description the case, as the test's display name
+     * @param line        the song's one line
+     * @param ending      the range an ending covers, or {@code null}
+     * @param settings    how the playback sounds the song
+     * @param start       where playback starts
+     * @param strikeTicks where notes strike
+     * @param releaseTicks where notes release
+     */
+    private record PartedCase(
+        String description,
+        SongFactory.LineBuilder line,
+        @Nullable ElementRange ending,
+        PlaybackSettings settings,
+        ElementLocation start,
+        List<Long> strikeTicks,
+        List<Long> releaseTicks
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("partedCases")
+    void testATieThatTheOrderOfPlayPartsReleasesAndStrikesAgain(PartedCase testCase) throws Exception {
+        var song = song(new SongFactory.LineBuilder[] {testCase.line()}, testCase.ending());
+
+        var sequence = MidiSequenceBuilder.build(song, testCase.settings(), testCase.start());
+
+        assertThat(strikes(sequence)).extracting(Strike::tick).containsExactlyElementsOf(testCase.strikeTicks());
+        assertThat(releaseTicks(sequence)).containsExactlyElementsOf(testCase.releaseTicks());
     }
 
-    /** The tick of every note-off in the sequence's tracks, in track order. */
-    private static List<Long> noteOffTicks(Sequence sequence) {
-        return messageTicks(sequence, message ->
-            message.getCommand() == ShortMessage.NOTE_OFF
-                || message.getCommand() == ShortMessage.NOTE_ON && message.getData2() == 0);
+    private static void appendTied(LineDraft line) {
+        var tied = note(A_POSITION);
+        line.append(tied);
+        line.line().addTie(tied);
     }
 
-    private static List<Long> messageTicks(Sequence sequence, Predicate<ShortMessage> matches) {
-        var ticks = new ArrayList<Long>();
+    static Stream<PartedCase> partedCases() {
+        return Stream.of(
+            new PartedCase("a repeat that goes back releases the tied note, and reaches its target later",
+                lineWithoutAccidentals(line -> {
+                    line.append(repeatLeft());
+                    appendTied(line);
+                    line.append(repeatRight());
+                    line.append(note(A_POSITION));
+                }),
+                null, REPEATED_PLAYBACK, ElementLocation.SONG_START,
+                List.of(0L, QUARTER), List.of(QUARTER, END_OF_THIRD_NOTE)),
 
-        for (var track : sequence.getTracks()) {
-            for (var i = 0; i < track.size(); i++) {
-                var event = track.get(i);
+            new PartedCase("a skipped first ending releases the note tied into it",
+                lineWithoutAccidentals(line -> {
+                    line.append(repeatLeft());
+                    appendTied(line);
+                    line.append(note(A_POSITION));
+                    line.append(repeatRight());
+                    line.append(note(C_POSITION));
+                }),
+                ENDING_OVER_B_AND_C, PLAIN_PLAYBACK, ElementLocation.SONG_START,
+                List.of(0L, QUARTER), List.of(QUARTER, 2 * QUARTER)),
 
-                if (event.getMessage() instanceof ShortMessage message && matches.test(message)) {
-                    ticks.add(event.getTick());
-                }
-            }
-        }
-
-        return ticks;
+            new PartedCase("playback that starts on the note a tie leads to strikes it",
+                lineWithoutAccidentals(line -> {
+                    appendTied(line);
+                    line.append(note(A_POSITION));
+                }),
+                null, PLAIN_PLAYBACK, new ElementLocation(FIRST_LINE, 1),
+                List.of(0L), List.of(QUARTER))
+        );
     }
 }
