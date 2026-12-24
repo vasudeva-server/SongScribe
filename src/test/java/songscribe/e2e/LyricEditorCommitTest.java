@@ -45,7 +45,7 @@ class LyricEditorCommitTest extends E2ETest {
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
     @Test
-    void testAPastedSpaceCommittedWithEnterErasesTheLyric() {
+    void testAPastedNoBreakSpaceCommittedWithEnterErasesTheLyric() {
         score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
         var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
         assertThat(lyrics.lyricNotationOfElement(note)).as("the note holds a syllable before the paste")
@@ -55,13 +55,13 @@ class LyricEditorCommitTest extends E2ETest {
         GuiActionRunner.execute(() -> {
             var editor = lyrics.activeEditor();
             editor.selectAll();
-            editor.replaceSelection(" ");
+            editor.replaceSelection("\u00A0");
         });
         lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
 
         assertThat(GuiActionRunner.execute(
             () -> score.song().elementAt(note).getLyricForScript(Script.LATIN)))
-            .as("a pasted space committed with Enter erases the lyric")
+            .as("a pasted no-break space committed with Enter erases the lyric")
             .isNull();
     }
 

@@ -107,6 +107,9 @@ class SongSettingsDialogTest extends E2ETest {
 
     private static final String EMPTY = "";
 
+    /** Text that shows nothing, so a title of it alone is blank. */
+    private static final String NO_BREAK_SPACE = "\u00A0";
+
     /** The first row of the font chooser's size list: its smallest size, unlike the title size of {@link SongFixture#LONG_LAST_SYLLABLE}. */
     private static final int SMALLEST_SIZE_INDEX = 0;
 
@@ -373,7 +376,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
 
-        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, NO_BREAK_SPACE);
         dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);

@@ -46,6 +46,9 @@ class SongTempoDialogTest extends E2ETest {
 
     private static final String ENTERED_DESCRIPTION = "Like a quiet river";
 
+    /** Text that shows nothing, so the prompt refuses it. */
+    private static final String NO_BREAK_SPACE = "\u00A0";
+
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
@@ -106,7 +109,7 @@ class SongTempoDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheOtherRowOpensThePromptAndOkSelectsTheEnteredDescription() {
+    void testTheOtherRowOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription() {
         score.loadFixture(SongFixture.THREE_NOTES);
 
         var dialog = attachments.openSongTempo();
@@ -114,6 +117,9 @@ class SongTempoDialogTest extends E2ETest {
         descriptions.selectItem(Strings.get(Strings.LABEL_OTHER));
 
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
+        dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, NO_BREAK_SPACE);
+        dialogs.button(prompt, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
+
         dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, ENTERED_DESCRIPTION);
         dialogs.pressButton(prompt, Strings.get(Strings.DIALOG_BUTTON_OK));
 
