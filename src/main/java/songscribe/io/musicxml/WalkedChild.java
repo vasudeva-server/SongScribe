@@ -98,7 +98,7 @@ sealed interface WalkedChild {
         ElementInLine annotationHost();
 
         /**
-         * A barline with no element. Its {@code <ending>} marker binds to the next note.
+         * A barline with no element.
          */
         record Invisible() implements BarlineRole {
 

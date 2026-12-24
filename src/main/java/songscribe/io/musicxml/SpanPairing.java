@@ -84,16 +84,23 @@ final class SpanPairing {
     private record AwaitingNote(UserOffset offset, Line line) implements OpenEnding {}
 
     /**
-     * An ending start bound to an element that is already in the line.
+     * An ending start bound to a bar, with no {@code <note>} met since.
+     */
+    private record AnchoredOnBar(ElementInLine anchor, UserOffset offset) implements OpenEnding {
+
+        @Override
+        public Line line() {
+            return anchor.line();
+        }
+    }
+
+    /**
+     * An ending start bound to an element, with a {@code <note>} for its stop to bind to.
      *
-     * @param lastNote the element of the last {@code <note>} met since the start, the anchor
-     *     itself until one is met
+     * @param lastNote the element of the last {@code <note>} met in the ending, which is the anchor
+     *     when the start belongs to a note and no other note is met
      */
     private record Anchored(ElementInLine anchor, UserOffset offset, ElementInLine lastNote) implements OpenEnding {
-
-        Anchored(ElementInLine anchor, UserOffset offset) {
-            this(anchor, offset, anchor);
-        }
 
         Anchored withLastNote(ElementInLine newLastNote) {
             return new Anchored(anchor, offset, newLastNote);
@@ -149,9 +156,6 @@ final class SpanPairing {
             pendingTies);
     }
 
-    /**
-     * An ending is built on its {@code number="2"} stop.
-     */
     void pairEndings(List<WalkedChild> children) throws DamagedDocumentException {
         OpenEnding open = null;
 
@@ -160,7 +164,9 @@ final class SpanPairing {
                 var noteElement = noteChild.note().placed();
 
                 if (open instanceof AwaitingNote awaiting) {
-                    open = new Anchored(noteElement, awaiting.offset());
+                    open = new Anchored(noteElement, awaiting.offset(), noteElement);
+                } else if (open instanceof AnchoredOnBar onBar) {
+                    open = new Anchored(onBar.anchor(), onBar.offset(), noteElement);
                 } else if (open instanceof Anchored anchored) {
                     open = anchored.withLastNote(noteElement);
                 }
@@ -182,15 +188,23 @@ final class SpanPairing {
                         // line break.
                         var offset = MusicXmlUnits.readOffset(marker.relative());
                         open = host != null
-                            ? new Anchored(host, offset)
+                            ? new AnchoredOnBar(host, offset)
                             : new AwaitingNote(offset, barlineChild.line());
                     } else if (marker.number() == EndingNumber.SECOND && isStop) {
                         switch (open) {
                             case null -> dropped.dropDamaged(
                                 ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, ChangeLines.on(barlineChild.line()));
-                            case AwaitingNote awaiting -> dropped.dropDamaged(
-                                ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(awaiting.line()));
-                            case Anchored anchored -> closeEnding(anchored, host != null ? host : anchored.lastNote());
+                            case AwaitingNote awaiting -> dropUnboundEnding(awaiting);
+                            case AnchoredOnBar onBar -> {
+                                if (host != null) {
+                                    closeEnding(new SpanEnds(onBar.anchor(), host), onBar.offset());
+                                } else {
+                                    dropUnboundEnding(onBar);
+                                }
+                            }
+                            case Anchored anchored -> closeEnding(
+                                new SpanEnds(anchored.anchor(), host != null ? host : anchored.lastNote()),
+                                anchored.offset());
                         }
 
                         open = null;
@@ -206,12 +220,16 @@ final class SpanPairing {
         dropOpenEnding(open);
     }
 
-    private void closeEnding(Anchored open, ElementInLine end) {
-        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, new SpanEnds(open.anchor(), end));
+    private void closeEnding(SpanEnds spanEnds, UserOffset offset) {
+        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, spanEnds);
 
         if (ends != null) {
-            pendingEndings.add(new PendingEnding(ends, open.offset()));
+            pendingEndings.add(new PendingEnding(ends, offset));
         }
+    }
+
+    private void dropUnboundEnding(OpenEnding open) {
+        dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(open.line()));
     }
 
     /**

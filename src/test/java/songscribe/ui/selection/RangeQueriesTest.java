@@ -31,7 +31,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeReason;
-import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
@@ -241,56 +240,6 @@ class RangeQueriesTest extends UnitTest {
                 () -> List.of(quaver(), quaver(), quaver(), singleBarline()), false),
             new TupletSelectionCase("a breath mark before three quavers",
                 () -> List.of(breathMark(), quaver(), quaver(), quaver()), false)
-        );
-    }
-
-    /**
-     * A selection, and the ending the first/second ending toggle makes over it.
-     *
-     * @param description the selection, as the test's display name
-     * @param notation    the one line the selection is on
-     * @param selected    the selected elements
-     * @param ending      the range the ending covers, or {@code null} when it is refused
-     */
-    private record EndingSelectionCase(
-        String description,
-        String notation,
-        ElementRange selected,
-        @Nullable ElementRange ending
-    ) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("endingSelectionCases")
-    void testAnEndingCoversTheSelectionExtendedOverTheTerminalAndAnchoredOnItsOpeningElement(
-        EndingSelectionCase testCase
-    ) {
-        var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(FIRST_LINE);
-        var answer = RangeQueries.firstSecondEnding(new ElementSelection(line, testCase.selected()));
-        var covered = testCase.ending();
-
-        if (covered == null) {
-            assertThat(answer).isInstanceOf(Spanning.Refused.class);
-            return;
-        }
-
-        assertThat(answer).isInstanceOf(Spanning.Spanned.class);
-
-        var ending = ((Spanning.Spanned<Ending>) answer).span();
-
-        assertThat(ending.getAnchorElement()).isSameAs(line.getElement(covered.begin()));
-        assertThat(ending.getEndElement()).isSameAs(line.getElement(covered.end()));
-    }
-
-    static Stream<EndingSelectionCase> endingSelectionCases() {
-        return Stream.of(
-            new EndingSelectionCase("a selection ending just before the terminal reaches it",
-                PITCH + " :| " + PITCH + " F", FIRST_THREE, new ElementRange(0, 3)),
-            new EndingSelectionCase("a selection ending elsewhere stops there",
-                PITCH + " :| " + PITCH + " " + PITCH + " F", FIRST_THREE, FIRST_THREE),
-            new EndingSelectionCase("a selection that begins on the note after a single barline anchors on the barline",
-                PITCH + " | " + PITCH + " :| " + PITCH, new ElementRange(2, 4), new ElementRange(1, 4)),
-            new EndingSelectionCase("a single note holds no right repeat to split an ending",
-                "" + PITCH, FIRST_ONLY, null)
         );
     }
 

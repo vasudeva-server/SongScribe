@@ -58,6 +58,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_ACTUAL_NOT
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.endingMark;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
@@ -273,6 +274,9 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
             new DroppedMarkCase("an ending with no note between its start and its end",
                 middleCEighth() + endingStart() + endingStop(), 1,
                 dropped(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND)),
+            new DroppedMarkCase("an ending with no note between its start on a visible barline and its end",
+                middleCEighth() + ENDING_START_ON_A_BAR + endingStop(), 1,
+                dropped(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND)),
             new DroppedMarkCase("an ending's end that no start pairs with",
                 middleCEighth() + endingStop(), 1,
                 dropped(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START)),
@@ -369,6 +373,11 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
 
     private static final String RIGHT_REPEAT =
         MusicXmlRoundTripSupport.barline(RightLeftMiddle.RIGHT, BarStyle.LIGHT_HEAVY, BackwardForward.BACKWARD, "");
+
+    /** The single barline that carries an ending's start, which binds to the barline itself. */
+    private static final String ENDING_START_ON_A_BAR = MusicXmlRoundTripSupport.barline(
+        RightLeftMiddle.LEFT, BarStyle.REGULAR, null,
+        endingMark(EndingNumber.FIRST.token(), MusicXmlRoundTripSupport.TYPE_START));
 
     /** The invisible left barline that carries an ending's start, which binds to the next note. */
     private static String endingStart() {

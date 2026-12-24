@@ -56,8 +56,9 @@ import songscribe.io.ReaderChanges;
  * measure appends a {@link KeyChangeElement}. A line the file gave no {@code <key>} inherits.
  *
  * <p><b>A backward repeat directly followed by a forward repeat</b> is read as one
- * {@link ElementType#REPEAT_LEFT_RIGHT combined repeat sign}. A line break or a note between them
- * keeps them two signs, because a combined sign cannot straddle a line.
+ * {@link ElementType#REPEAT_LEFT_RIGHT combined repeat sign}. A note or a barline of bar style
+ * {@code none} between them keeps them two signs. So does a line break, because a combined sign
+ * cannot straddle a line.
  *
  * <p><b>Two children of {@code <key>} are deliberately not read.</b> {@code <cancel>} is derived
  * by {@code songscribe.dom.Key#accidentalsFrom}, so a document renders under this program's

@@ -49,8 +49,10 @@ import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatLeftRight;
 import static songscribe.dom.StaffElementFactory.repeatRight;
@@ -62,7 +64,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * which reads the song across lines, and the rule that no bar follows the end bar. And the sweep
  * every edit runs through {@link Ending#outcomeFor}: an edit that would leave an attached ending
  * ill formed removes it and reports the reason, and every other edit keeps it, with
- * {@link Ending#spanning} still accepting the kept ending's range afterward.
+ * {@link Ending#spanning} still accepting the kept ending's range afterward. Also which bar is
+ * an ending's end bar ({@link Ending#getEndBar}), and which elements an ending over a selection
+ * covers ({@link Ending#spanningContentOf}).
  */
 class EndingTest extends UnitTest {
 
@@ -176,14 +180,85 @@ class EndingTest extends UnitTest {
     }
 
     /**
-     * @param after what follows the ending's end note
+     * A selection, and the ending over it.
+     *
+     * @param description the selection, as the test's display name
+     * @param notation    the one line the selection is on
+     * @param selected    the selected elements
+     * @param ending      the range the ending covers, or {@code null} when it is refused as not valid
+     */
+    private record EndingSelectionCase(
+        String description,
+        String notation,
+        ElementRange selected,
+        @Nullable ElementRange ending
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endingSelectionCases")
+    void testAnEndingOverASelectionCoversItsContentFromTheOpeningBarToTheFinalBar(EndingSelectionCase testCase) {
+        var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(0);
+        var answer = Ending.spanningContentOf(line, testCase.selected());
+        var covered = testCase.ending();
+
+        if (covered == null) {
+            assertThat(answer).isEqualTo(NOT_VALID);
+            return;
+        }
+
+        assertThat(answer).isInstanceOf(Spanning.Spanned.class);
+
+        var ending = ((Spanning.Spanned<Ending>) answer).span();
+
+        assertThat(ending.getAnchorElement()).isSameAs(line.getElement(covered.begin()));
+        assertThat(ending.getEndElement()).isSameAs(line.getElement(covered.end()));
+    }
+
+    static Stream<EndingSelectionCase> endingSelectionCases() {
+        return Stream.of(
+            new EndingSelectionCase("a selection that stops just before the final bar reaches it",
+                "3 :| 3 F", new ElementRange(0, 2), new ElementRange(0, 3)),
+            new EndingSelectionCase("a selection that stops elsewhere ends there",
+                "3 :| 3 3 F", new ElementRange(0, 2), new ElementRange(0, 2)),
+            new EndingSelectionCase("a selection that starts on the note after a single barline starts on the barline",
+                "3 | 3 :| 3", new ElementRange(2, 4), new ElementRange(1, 4)),
+            new EndingSelectionCase("a single note holds no right repeat to split an ending",
+                "3", ElementRange.single(0), null),
+            new EndingSelectionCase("a selection that stops on a breath mark before a single barline",
+                "3 :| 3 B | 3", new ElementRange(0, 3), new ElementRange(0, 2)),
+            new EndingSelectionCase("a selection that stops on a note whose breath mark stands before the final bar",
+                "3 :| 3 B F", new ElementRange(0, 2), new ElementRange(0, 4)),
+            new EndingSelectionCase("a selection that stops on the breath mark before the final bar",
+                "3 :| 3 B F", new ElementRange(0, 3), new ElementRange(0, 4)),
+            new EndingSelectionCase("a selection that stops on a grace note",
+                "3 :| 3 g4 3", new ElementRange(0, 3), new ElementRange(0, 2)),
+            new EndingSelectionCase("a selection that stops on a key change",
+                "3 :| 3 | K:ONE_FLAT 3", new ElementRange(0, 4), new ElementRange(0, 3)),
+            new EndingSelectionCase("a selection that starts on a grace note",
+                "3 g4 3 :| 3", new ElementRange(1, 4), new ElementRange(2, 4)),
+            new EndingSelectionCase("a selection that starts on a key change behind a single barline",
+                "3 | K:ONE_FLAT 3 :| 3", new ElementRange(2, 5), new ElementRange(1, 5)),
+            new EndingSelectionCase("a selection that holds only a breath mark",
+                "3 B 3", ElementRange.single(1), null),
+            new EndingSelectionCase("a selection that holds only a grace note",
+                "3 g4 3", ElementRange.single(1), null),
+            new EndingSelectionCase("a selection that holds only a key change",
+                "3 | K:ONE_FLAT 3", ElementRange.single(2), null)
+        );
+    }
+
+    /**
+     * @param end the ending's end element, a note or a rest
+     * @param after what follows {@code end}
      * @param endBar the end bar, one of {@code after}; {@code null} when the ending has none
      */
-    private record EndBarCase(String description, List<StaffElement> after, @Nullable StaffElement endBar) {
+    private record EndBarCase(
+        String description, StaffElement end, List<StaffElement> after, @Nullable StaffElement endBar) {
 
-        static EndBarCase reaching(String description, StaffElement endBar, StaffElement... between) {
+        static EndBarCase reaching(
+            StaffElement end, String description, StaffElement endBar, StaffElement... between) {
             return new EndBarCase(
-                description, Stream.concat(Arrays.stream(between), Stream.of(endBar)).toList(), endBar);
+                description, end, Stream.concat(Arrays.stream(between), Stream.of(endBar)).toList(), endBar);
         }
 
         @Override
@@ -193,23 +268,35 @@ class EndingTest extends UnitTest {
     }
 
     static Stream<EndBarCase> endBarCases() {
-        return Stream.of(
-            EndBarCase.reaching("a bar after the end note", doubleBarline()),
-            EndBarCase.reaching("a bar after the end note's breath mark", doubleBarline(), breathMark()),
-            new EndBarCase("nothing after the end note", List.of(), null),
-            new EndBarCase("a breath mark that ends the line", List.of(breathMark()), null),
-            new EndBarCase("a note between the end note and the bar", List.of(crotchet(), doubleBarline()), null),
+        var found = Stream.<StaffElement>of(crotchet(), crotchetRest()).flatMap(end -> {
+            var kind = end.getType().name();
+
+            return Stream.of(
+                EndBarCase.reaching(end, "a bar after the end " + kind, doubleBarline()),
+                EndBarCase.reaching(
+                    end, "a bar after the breath mark of the end " + kind, doubleBarline(), breathMark())
+            );
+        });
+        var others = Stream.of(
+            new EndBarCase("nothing after the end note", crotchet(), List.of(), null),
+            new EndBarCase("a breath mark that ends the line", crotchet(), List.of(breathMark()), null),
+            new EndBarCase("a note between the end note and the bar",
+                crotchet(), List.of(crotchet(), doubleBarline()), null),
             new EndBarCase("a note between the breath mark and the bar",
-                List.of(breathMark(), crotchet(), doubleBarline()), null)
+                crotchet(), List.of(breathMark(), crotchet(), doubleBarline()), null),
+            new EndBarCase("a grace note between the end note and the bar",
+                crotchet(), List.of(graceQuaver(), doubleBarline()), null)
         );
+
+        return Stream.concat(found, others);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("endBarCases")
-    void testTheEndBarOfAnEndNoteIsTheBarThatOnlyABreathMarkMaySeparateFromIt(EndBarCase testCase) {
+    void testTheEndBarOfAnEndNoteOrRestIsTheBarThatOnlyABreathMarkMaySeparateFromIt(EndBarCase testCase) {
         var line = editableLine();
         var after = testCase.after().toArray(StaffElement[]::new);
-        var range = arranged(line, endingFollowedBy(crotchet(), after));
+        var range = arranged(line, endingFollowedBy(testCase.end(), after));
 
         assertThat(endingOver(line, range).getEndBar()).isSameAs(testCase.endBar());
     }
@@ -320,18 +407,15 @@ class EndingTest extends UnitTest {
                 lineOfEnding(bar(type)), EndingTest::wholeRangeOf));
 
         var fixed = Stream.of(
-            new AcceptedCase("a note anchor at the start of the line is accepted",
+            new AcceptedCase("a note anchor at the start of the line, with a note end as the second bracket's "
+                + "content, is accepted",
                 wholeLine(durationAnchorFixture(StaffElementFactory::crotchet))),
             new AcceptedCase("a rest anchor is accepted",
                 wholeLine(durationAnchorFixture(StaffElementFactory::crotchetRest))),
             new AcceptedCase("a note anchor after a note is accepted",
                 anchoredAfter(NOTE, List.of(NOTE))),
-            new AcceptedCase("a note end is the second bracket's content",
-                lineOfEnding(crotchet()), EndingTest::wholeRangeOf),
             new AcceptedCase("a rest end is the second bracket's content",
                 lineOfEnding(StaffElementFactory.crotchetRest()), EndingTest::wholeRangeOf),
-            new AcceptedCase("an end bar that is the last element of its line is accepted",
-                endingFollowedBy(singleBarline())),
             new AcceptedCase("an end note followed by a bar that is the last element of its line is accepted",
                 endingFollowedBy(crotchet(), singleBarline())),
             new AcceptedCase("a bar at the start of the next line is not read",
@@ -391,13 +475,8 @@ class EndingTest extends UnitTest {
                 lineOfEnding(bar(type)), EndingTest::wholeRangeOf, NOT_VALID));
 
         var fixed = Stream.of(
-            new RefusedCase("a note anchor after a REPEAT_LEFT_RIGHT is refused",
-                anchoredAfter(NOTE, List.of(StaffElementFactory::repeatLeftRight)), NOT_VALID),
             new RefusedCase("a rest anchor after a REPEAT_LEFT_RIGHT is refused",
                 anchoredAfter(StaffElementFactory::crotchetRest, List.of(StaffElementFactory::repeatLeftRight)),
-                NOT_VALID),
-            new RefusedCase("a grace note between a DOUBLE_BARLINE and a note anchor does not hide the bar",
-                anchoredAfter(NOTE, List.of(StaffElementFactory::doubleBarline, StaffElementFactory::graceQuaver)),
                 NOT_VALID),
             new RefusedCase("a grace note end is refused",
                 lineOfEnding(graceQuaver()), EndingTest::wholeRangeOf, NOT_VALID),
@@ -407,15 +486,6 @@ class EndingTest extends UnitTest {
                     line.addElement(crotchet());
                     line.addElement(crotchet());
                     line.addElement(crotchet());
-                }),
-                NOT_VALID),
-
-            new RefusedCase("a bracket that holds only a grace note holds no content",
-                wholeLine(line -> {
-                    line.addElement(crotchet());
-                    line.addElement(repeatRight());
-                    line.addElement(graceQuaver());
-                    line.addElement(doubleBarline());
                 }),
                 NOT_VALID),
 
@@ -430,10 +500,6 @@ class EndingTest extends UnitTest {
 
             new RefusedCase("a bar directly after the end bar is refused",
                 endingFollowedBy(singleBarline(), singleBarline()),
-                BAR_AFTER_END),
-
-            new RefusedCase("a bar after the end bar, past a grace note, is refused",
-                endingFollowedBy(singleBarline(), graceQuaver(), singleBarline()),
                 BAR_AFTER_END),
 
             new RefusedCase("a bar after the bar that follows an end note is refused",
@@ -474,9 +540,33 @@ class EndingTest extends UnitTest {
                 OVERLAPS_ENDING)
         );
 
+        var pastNonContent = Stream.<Supplier<StaffElement>>of(
+                StaffElementFactory::graceQuaver, () -> keyChange(Key.ONE_SHARP))
+            .flatMap(nonContent -> {
+                var type = nonContent.get().getType();
+
+                return Stream.of(
+                    new RefusedCase("a " + type + " between a DOUBLE_BARLINE and a note anchor does not hide the bar",
+                        anchoredAfter(NOTE, List.of(StaffElementFactory::doubleBarline, nonContent)),
+                        NOT_VALID),
+
+                    new RefusedCase("a bracket that holds only a " + type + " holds no content",
+                        wholeLine(line -> {
+                            line.addElement(crotchet());
+                            line.addElement(repeatRight());
+                            line.addElement(nonContent.get());
+                            line.addElement(doubleBarline());
+                        }),
+                        NOT_VALID),
+
+                    new RefusedCase("a bar after the end bar, past a " + type + ", is refused",
+                        endingFollowedBy(singleBarline(), nonContent.get(), singleBarline()),
+                        BAR_AFTER_END));
+            });
+
         return Stream.of(
                 fixed, barAnchors, barsInFront, interiorBarsInFirstBracket, interiorBarsInSecondBracket,
-                nonTerminalEnds)
+                nonTerminalEnds, pastNonContent)
             .flatMap(stream -> stream);
     }
 
@@ -517,14 +607,12 @@ class EndingTest extends UnitTest {
         });
 
         // spanning refuses a range that an ending on the line already covers, so the kept ending
-        // comes off for the question, and goes back afterwards
+        // comes off for the question
         var range = ending.range();
 
         song.withoutMutationTracking(() -> ending.removeFrom());
 
         assertThat(Ending.spanning(line, range)).isInstanceOf(Spanning.Spanned.class);
-
-        song.withoutMutationTracking(() -> ending.addTo());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -588,9 +676,6 @@ class EndingTest extends UnitTest {
 
     /** The anchor's index in a {@link #frontedFixture} with one element in front of it. */
     private static final int FRONTED_ANCHOR_INDEX = 1;
-
-    /** The anchor's index in a {@link #frontedFixture} with two elements in front of it. */
-    private static final int TWICE_FRONTED_ANCHOR_INDEX = 2;
 
     /** The anchor's index in a {@link #frontedFixture} with three elements in front of it. */
     private static final int THRICE_FRONTED_ANCHOR_INDEX = 3;

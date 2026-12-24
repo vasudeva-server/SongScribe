@@ -114,10 +114,7 @@ final class MeasureBuilder {
         }
     }
 
-    /**
-     * What one {@link StaffElement} wrote, as far as a later step writes beside it. Each variant
-     * holds only the nodes that such an element always has.
-     */
+    /** The written nodes of one {@link StaffElement} that other nodes are placed beside. */
     sealed interface ElementOutput {}
 
     /**
@@ -152,10 +149,6 @@ final class MeasureBuilder {
             return barline;
         }
 
-        /**
-         * An invisible right barline that already follows the note is the one returned, because a
-         * second one would end the same measure twice.
-         */
         private Barline ensureRightBarline(BuildContext context) {
             var items = items();
             var nextPosition = positionOf(items, note) + 1;
@@ -215,6 +208,12 @@ final class MeasureBuilder {
      * ending's user offset, and no other {@code <barline>} carries an {@code <ending>}. An empty
      * barline, below, is one of bar style {@code none}.
      *
+     * @invariant a measure ends in an empty right barline when it ends at a line break with no bar
+     *     of the song there, or before a {@code REPEAT_LEFT}. At a line break, it tells other
+     *     programs that no barline is drawn, because MusicXML lets only a normal single barline go
+     *     unstated. Before a {@code REPEAT_LEFT}, it keeps a {@code REPEAT_RIGHT} directly in front
+     *     a separate sign, because the reader joins a backward repeat and a forward repeat with no
+     *     barline between them into one {@code REPEAT_LEFT_RIGHT}.
      * @invariant {@code number="1" type="start"}: for an anchor note or rest, on an empty left
      *     barline before the {@code <note>} and the directions of that element, even when a
      *     single barline stands before the anchor; for an anchor single barline, on its right
@@ -223,10 +222,11 @@ final class MeasureBuilder {
      * @invariant {@code number="2" type="start"}: on an empty left barline at the head of the
      *     measure after the split
      * @invariant {@code number="2"} at the end: for an end note or rest, on an empty right
-     *     barline directly after the {@code <note>}, never on a bar that follows it; for an end
-     *     {@code REPEAT_LEFT}, on its forward-repeat left barline; for any other end bar, on its
-     *     right barline. Its type is {@code stop} when {@link Ending#isSecondBracketClosed} and
-     *     {@code discontinue} when not.
+     *     barline directly after the {@code <note>}, never on a bar that follows it. When the empty
+     *     right barline that ends the measure already stands there, that barline carries the
+     *     marker. For an end {@code REPEAT_LEFT}, on its forward-repeat left barline; for any other
+     *     end bar, on its right barline. Its type is {@code stop} when
+     *     {@link Ending#isSecondBracketClosed} and {@code discontinue} when not.
      */
     static ScoreOutput buildLines(BuildContext context) {
         var song = context.song();
@@ -268,9 +268,6 @@ final class MeasureBuilder {
         }
 
         if (outputs.isEmpty() || !(outputs.getLast() instanceof LastBar)) {
-            // The line break ends the measure. An invisible right barline marks it so the
-            // reader can reconstruct the line boundary without inserting a barline element. After
-            // a bar that ends the line, it would only add a spurious empty measure.
             measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         }
 
@@ -299,9 +296,7 @@ final class MeasureBuilder {
         };
     }
 
-    // REPEAT_LEFT opens a new measure: the forward-repeat barline is a left barline, not a
-    // right one. An invisible right barline closes the current measure so the reader can still
-    // see the boundary.
+    // A forward repeat is a left barline in MusicXML, so it opens a new measure.
     private LeftRepeat appendRepeatLeft() {
         measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         measure = openMeasure();
@@ -403,9 +398,6 @@ final class MeasureBuilder {
         return attributes;
     }
 
-    /**
-     * The {@code <cancel>} follows {@link Key#cancels}, the one copy of the cancellation policy.
-     */
     private org.audiveris.proxymusic.Key buildKeyChange(KeyTransition transition) {
         var key = buildKey(context, transition.next());
         var previousKey = transition.previous();

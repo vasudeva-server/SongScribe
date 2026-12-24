@@ -30,9 +30,14 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
+import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
@@ -40,8 +45,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
 
 /**
  * What the reader makes of the barlines a song writes: an ending whose marks sit on barlines that
- * show, a repeat sign that ends one line beside a repeat sign that opens the next, and a repeat
- * sign that ends the song.
+ * show, a repeat sign that ends one line beside a repeat sign that opens the next, a right repeat
+ * directly before a left repeat on one line, and a repeat sign that ends the song.
  */
 class MusicXmlBarlineReadTest extends UnitTest {
 
@@ -84,6 +89,26 @@ class MusicXmlBarlineReadTest extends UnitTest {
         assertThat(song.getLines())
             .flatExtracting(line -> typesOf(line.getElements()))
             .doesNotContain(ElementType.REPEAT_LEFT_RIGHT);
+    }
+
+    @Test
+    void testARightRepeatDirectlyBeforeALeftRepeatStaysTwoSigns() throws Exception {
+        var song = SongFactory.buildSong(line -> {
+            line.append(crotchet());
+            line.append(repeatRight());
+            line.append(repeatLeft());
+            line.append(crotchet());
+            line.append(finalDoubleBarline());
+        });
+
+        var reread = MusicXmlRoundTripSupport.roundTrip(song);
+
+        assertThat(typesOf(reread.getLine(FIRST_LINE_INDEX).getElements())).containsExactly(
+            ElementType.CROTCHET,
+            ElementType.REPEAT_RIGHT,
+            ElementType.REPEAT_LEFT,
+            ElementType.CROTCHET,
+            ElementType.FINAL_DOUBLE_BARLINE);
     }
 
     @Test

@@ -32,10 +32,9 @@ import songscribe.error.RuntimeError;
  * measure, so the whole ending is at most two.
  *
  * <p>
- * {@link #illFormedReason} judges every invariant below but the last two over one line's
- * elements: the section rule reads the song across lines, and the last invariant holds between
- * every two endings on a line. Every attached ending meets all of them. {@link #spanning} is the
- * one way to make an ending for a line.
+ * Every attached ending meets all the invariants below. An ending for a line is made only by
+ * {@link #spanning} or {@link #spanningContentOf}, and {@link #spanning} judges each one, also one
+ * that {@link #spanningContentOf} makes.
  * <p>
  * Two endings may sit back to back on a line; when no repeat opens between them, the section
  * rule refuses the later one.
@@ -60,8 +59,7 @@ import songscribe.error.RuntimeError;
  * @invariant each bracket (the first, {@link #firstBracket}, and the second) holds no bar and at
  *            least one note or rest; a grace note, a breath mark or a key change is not content
  * @invariant the split closes an open repeat section: {@link RepeatSections#sectionStart} at
- *            the split is not {@code null} ({@link #closesOpenSection}), which reads across
- *            lines
+ *            the split is not {@code null}, which reads across lines
  * @invariant the ranges of two endings on a line do not overlap
  */
 public final class Ending extends Span<StaffElement> {
@@ -74,16 +72,7 @@ public final class Ending extends Span<StaffElement> {
 
     /**
      * Returns an ending over {@code range} of {@code line} when the class invariant allows one
-     * there, or the reason it does not. This is the one way to create an ending for a line. The
-     * editor calls it, {@link SpanLoadPass} calls it for the endings a file reader found, and
-     * the paste calls it for each ending a clipboard fragment carries, so a range holds an ending
-     * by the same rule whichever route it arrives by.
-     * <p>
-     * It judges the range over {@code line}'s elements ({@link #illFormedReason}), whether the
-     * range overlaps an ending already on {@code line}, and the section rule
-     * ({@link #closesOpenSection}), which reads the live song across lines. The section rule is
-     * not part of {@link #illFormedReason}, because {@link #outcomeFor} judges a one-line
-     * projection of a pending change, which holds no other line.
+     * there, or the reason it does not.
      * <p>
      * The ending is built, not added: {@code line}'s span registry is unchanged.
      *
@@ -93,8 +82,11 @@ public final class Ending extends Span<StaffElement> {
      * @return {@link Spanning.Spanned} with an ending anchored on the element at
      *     {@code range.begin()} and ending on the element at {@code range.end()}, absorbing
      *     nothing; or
-     *     {@link Spanning.Refused} with {@link Spanning.Cause#RANGE} and the reason
-     *     {@link #illFormedReason} answers when the range is ill formed; with
+     *     {@link Spanning.Refused} with {@link Spanning.Cause#RANGE} when the range is ill formed,
+     *     with the reason of the invariant it breaks:
+     *     {@link ChangeReason.General#ENDING_SPLIT_NOT_RIGHT_REPEAT},
+     *     {@link ChangeReason.General#ENDING_BAR_AFTER_END}, or
+     *     {@link ChangeReason.General#ENDING_NOT_VALID} for any other; with
      *     {@link Spanning.Cause#OTHER_SPAN} and {@link ChangeReason.General#ENDING_OVERLAP}
      *     when it overlaps an ending already on {@code line}; or with {@link Spanning.Cause#RANGE}
      *     and {@link ChangeReason.General#ENDING_NO_OPEN_SECTION} when its split closes no
@@ -133,6 +125,52 @@ public final class Ending extends Span<StaffElement> {
         }
 
         return new Spanning.Spanned<>(new Ending(elements.get(range.begin()), elements.get(range.end())), List.of());
+    }
+
+    /**
+     * The ending over the elements a user selected, whose first and last need not be ones an
+     * ending may start or end on.
+     *
+     * @param line the line the ending would be on, one of its song's lines
+     * @param selected the selected elements; both of its indices are indices of {@code line}
+     * @return {@link Spanning.Spanned} with the ending, not added to {@code line}; or
+     *     {@link Spanning.Refused} with {@link ChangeReason.General#ENDING_NOT_VALID} and
+     *     {@link Spanning.Cause#RANGE} when {@code selected} holds only breath marks, grace notes
+     *     and key changes. Every other refusal is that of {@link #spanning(Line, ElementRange)}.
+     * @invariant the ending covers {@code selected} without the breath marks, grace notes and key
+     *     changes at its two ends
+     * @invariant when the first element it covers of {@code selected} is a note or a rest, and a
+     *     {@link ElementType#SINGLE_BARLINE} stands in front of that with nothing but breath
+     *     marks, grace notes and key changes between, the ending starts on that barline
+     * @invariant when nothing but a breath mark stands between the last selected note or rest and
+     *     the song's final bar, the ending ends on that bar, because a selection of several
+     *     elements never reaches the final bar
+     * @throws IllegalStateException when {@link #spanning(Line, ElementRange)} throws it
+     */
+    public static Spanning<Ending> spanningContentOf(Line line, ElementRange selected) {
+        var elements = line.getElements();
+        var content = contentRangeOf(elements, selected);
+
+        if (content == null) {
+            return refused(ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.RANGE);
+        }
+
+        var anchorIndex = openingElementIndex(elements, content.begin());
+        var endBarIndex = endBarIndexOf(elements, content.end());
+        var endIndex = endBarIndex != null && line.isTerminalAt(endBarIndex) ? endBarIndex : content.end();
+
+        return spanning(line, new ElementRange(anchorIndex, endIndex));
+    }
+
+    /**
+     * @return {@code null} when {@code range} holds only non-content elements
+     */
+    private static @Nullable ElementRange contentRangeOf(List<StaffElement> elements, ElementRange range) {
+        var first = StaffElementRun.firstIndexFrom(elements, range.begin(), type -> !type.isNonContentElement());
+        var last = precedingContentIndex(elements, range.end() + 1);
+
+        // With no content inside the range, each walk leaves it, so the two cross.
+        return first != null && last != null && first <= last ? new ElementRange(first, last) : null;
     }
 
     private static Spanning<Ending> refused(ChangeReason reason, Spanning.Cause cause) {
@@ -328,20 +366,10 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * The editor anchors a new ending on this element, and layout starts the bracket's left edge
-     * at it, so both apply the one rule. Asking twice gives the same answer as asking once, so
-     * the editor can move a selection's anchor onto the bar at creation and layout ask again at
-     * paint time without walking back a second bar.
+     * The opening element of an ending anchored on its opening element is that same element.
      */
     public int getOpeningElementIndex() {
-        return openingElementIndex(line(), requireAnchorElementIndex());
-    }
-
-    /**
-     * The static form is for the editor, which asks before there is an ending.
-     */
-    public static int openingElementIndex(Line line, int anchorIndex) {
-        return openingElementIndex(line.getElements(), anchorIndex);
+        return openingElementIndex(line().getElements(), requireAnchorElementIndex());
     }
 
     private static int openingElementIndex(List<StaffElement> elements, int anchorIndex) {
@@ -366,7 +394,8 @@ public final class Ending extends Span<StaffElement> {
 
     /**
      * @return the end when it is a bar, or the bar that follows an end note or rest, with or without
-     *     a breath mark between them; {@code null} when the second bracket stops after a note
+     *     a breath mark between them; {@code null} when the end is a note or a rest and no bar
+     *     follows it, directly or after its breath mark
      */
     public @Nullable BarElement getEndBar() {
         var line = line();
@@ -410,22 +439,15 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * Decides what happens to this ending when {@code change} lands. It removes the ending
-     * exactly when the ending is not well formed in the projection, as the class invariant
-     * states for one ending: when an endpoint is not present after the change, or when the
-     * range from the anchor's projected position to the end's projected position of
-     * {@link ElementChange#projectedElements} is ill formed ({@link #illFormedReason}). A
-     * replaced endpoint is read as its replacement
-     * ({@link ElementChange#projectedEndpointIndexOf}). The rule is the same for every kind of
-     * change.
+     * Removes the ending exactly when it would not be well formed after {@code change}. A
+     * replaced endpoint is read as its replacement.
      * <p>
-     * The section rule is not judged here: the projection holds one line, and the rule reads
-     * the song across lines, so {@link EndingSectionRule} judges it once the edit is over. No
-     * edit can make two endings on a line overlap, so there is no overlap rule here either.
+     * The rule about the open section is not judged here, because {@link EndingSectionRule}
+     * judges it when the edit is over.
      *
      * @param change the pending change, not yet applied to {@code change.line()}
-     * @return a {@link SpanOutcome.Remove} carrying the reason the ending is not well formed in
-     *     the projection ({@link #illFormedReasonAfter}), otherwise {@link SpanOutcome.Keep#INSTANCE}
+     * @return a {@link SpanOutcome.Remove} carrying the reason the ending would not be well
+     *     formed, otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {

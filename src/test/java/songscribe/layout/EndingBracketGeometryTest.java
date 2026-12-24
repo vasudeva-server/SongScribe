@@ -373,8 +373,8 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /**
      * The rows of {@link #testABracketClosingOnANoteRunsOnToTheFollowingBar}: every bar a note's
-     * bracket may run on to. The end element is a note, which {@link Ending#isValidEnd} admits,
-     * so no row is refused.
+     * bracket may run on to. The end element is a note, which the class contract of {@link Ending}
+     * allows as an end, so no row is refused.
      */
     static Stream<RunOn> runOnAlignments() {
         return BAR_TYPES.stream().map(RunOn::new);

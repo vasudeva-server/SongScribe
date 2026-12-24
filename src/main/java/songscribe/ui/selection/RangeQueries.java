@@ -482,24 +482,8 @@ public final class RangeQueries {
         };
     }
 
-    /**
-     * A selection ending just before the terminal is extended over it, since a multi-element
-     * selection never reaches it. The anchor moves to {@link Ending#openingElementIndex} so it
-     * cannot drift from where layout draws the bracket.
-     */
     public static Spanning<Ending> firstSecondEnding(ElementSelection selection) {
-        var line = selection.line();
-        var bounds = selection.range();
-        var end = bounds.end();
-        var extendedEnd = end + 1;
-
-        if (!line.getElement(end).getType().isEndingTerminal() && line.isTerminalAt(extendedEnd)) {
-            end = extendedEnd;
-        }
-
-        var anchorIndex = Ending.openingElementIndex(line, bounds.begin());
-
-        return Ending.spanning(line, new ElementRange(anchorIndex, end));
+        return Ending.spanningContentOf(selection.line(), selection.range());
     }
 
     /**

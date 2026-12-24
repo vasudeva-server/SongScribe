@@ -65,7 +65,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
 /**
  * Which barlines host the {@code <ending>} markers of a written ending, and that the reader gives the
- * ending back over the same elements. Each case is one line holding one ending.
+ * ending back over the same elements. Each case is one line holding one or more endings.
  */
 class MusicXmlEndingTest extends UnitTest {
 
@@ -116,15 +116,20 @@ class MusicXmlEndingTest extends UnitTest {
     /**
      * @param label    the case, as the test's display name
      * @param elements the whole line
-     * @param ending   the ending's anchor and end, as indices into {@code elements}
+     * @param endings  each ending's anchor and end, as indices into {@code elements}, in line order
      * @param written  what the line writes: its notes, the directions of its elements, its measure
      *     boundaries and every barline
      */
-    private record EndingCase(String label, List<StaffElement> elements, ElementRange ending, List<Written> written) {
+    private record EndingCase(
+        String label, List<StaffElement> elements, List<ElementRange> endings, List<Written> written) {
 
         Song song() {
             var song = SongFactory.buildSong(line -> elements.forEach(line::append));
-            addInEdit(song, () -> endingOver(song.getLine(0), ending));
+
+            for (var ending : endings) {
+                addInEdit(song, () -> endingOver(song.getLine(0), ending));
+            }
+
             return song;
         }
 
@@ -148,7 +153,7 @@ class MusicXmlEndingTest extends UnitTest {
         assertThat(line.spanRegistry().findEndings())
             .extracting(ending -> new ElementRange(
                 ending.requireAnchorElementIndex(), ending.requireEndElementIndex()))
-            .containsExactly(testCase.ending());
+            .containsExactlyInAnyOrderElementsOf(testCase.endings());
     }
 
     /** The anchor of an ending is a note, a rest or a single barline; its end is a note, a rest or a bar. */
@@ -167,11 +172,14 @@ class MusicXmlEndingTest extends UnitTest {
             .toList();
         var endBars = Arrays.stream(ElementType.values()).filter(ElementType::isEndingTerminal).toList();
 
-        assertThat(endingCases().map(testCase -> typeAt(testCase, testCase.ending().begin()).kind()))
+        assertThat(endingCases().flatMap(testCase -> testCase.endings().stream()
+                .map(ending -> typeAt(testCase, ending.begin()).kind())))
             .containsAll(anchorKinds);
-        assertThat(endingCases().map(testCase -> typeAt(testCase, testCase.ending().end()).kind()))
+        assertThat(endingCases().flatMap(testCase -> testCase.endings().stream()
+                .map(ending -> typeAt(testCase, ending.end()).kind())))
             .containsAll(durationKinds);
-        assertThat(endingCases().map(testCase -> typeAt(testCase, testCase.ending().end())))
+        assertThat(endingCases().flatMap(testCase -> testCase.endings().stream()
+                .map(ending -> typeAt(testCase, ending.end()))))
             .containsAll(endBars);
     }
 
@@ -179,93 +187,105 @@ class MusicXmlEndingTest extends UnitTest {
         return Stream.of(
             new EndingCase("anchor is the note that starts the line",
                 List.of(crotchet(), crotchet(), repeatRight(), crotchet(), crotchet(), singleBarline()),
-                new ElementRange(0, 5),
+                List.of(new ElementRange(0, 5)),
                 List.of(NOTE_START, Mark.NOTE, Mark.NOTE,
                     SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, Mark.NOTE, SINGLE_OPEN)),
             new EndingCase("anchor is a note with directions, behind a single barline",
                 List.of(crotchet(), singleBarline(), annotated(crotchet()), repeatRight(), crotchet(),
                     singleBarline()),
-                new ElementRange(2, 5),
+                List.of(new ElementRange(2, 5)),
                 List.of(Mark.NOTE, right(BarStyle.REGULAR), Mark.NEW_MEASURE, NOTE_START, Mark.DIRECTION, Mark.NOTE,
                     SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, SINGLE_OPEN)),
             new EndingCase("anchor is a note behind a note",
                 List.of(crotchet(), crotchet(), repeatRight(), crotchet(), singleBarline()),
-                new ElementRange(1, 4),
+                List.of(new ElementRange(1, 4)),
                 List.of(Mark.NOTE, NOTE_START, Mark.NOTE,
                     SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, SINGLE_OPEN)),
+            new EndingCase("second bracket opens before the directions of the note behind the split",
+                List.of(crotchet(), repeatRight(), annotated(crotchet()), singleBarline()),
+                List.of(new ElementRange(0, 3)),
+                List.of(NOTE_START, Mark.NOTE,
+                    SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.DIRECTION, Mark.NOTE, SINGLE_OPEN)),
             new EndingCase("anchor is a rest behind a single barline",
                 List.of(crotchet(), singleBarline(), crotchetRest(), repeatRight(), crotchet(), singleBarline()),
-                new ElementRange(2, 5),
+                List.of(new ElementRange(2, 5)),
                 List.of(Mark.NOTE, right(BarStyle.REGULAR), Mark.NEW_MEASURE, NOTE_START, Mark.NOTE,
                     SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, SINGLE_OPEN)),
             new EndingCase("anchor is a single barline",
                 List.of(crotchet(), singleBarline(), crotchet(), repeatRight(), crotchet(), singleBarline()),
-                new ElementRange(1, 5),
+                List.of(new ElementRange(1, 5)),
                 List.of(Mark.NOTE, right(BarStyle.REGULAR).with(EndingNumber.FIRST, StartStopDiscontinue.START),
                     Mark.NEW_MEASURE, Mark.NOTE,
                     SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, SINGLE_OPEN)),
             new EndingCase("end is a double barline",
                 List.of(crotchet(), repeatRight(), crotchet(), doubleBarline()),
-                new ElementRange(0, 3),
+                List.of(new ElementRange(0, 3)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE,
                     right(BarStyle.LIGHT_LIGHT).with(EndingNumber.SECOND, StartStopDiscontinue.STOP))),
             new EndingCase("end is a double barline before a note",
                 List.of(crotchet(), repeatRight(), crotchet(), doubleBarline(), crotchet()),
-                new ElementRange(0, 3),
+                List.of(new ElementRange(0, 3)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE,
                     right(BarStyle.LIGHT_LIGHT).with(EndingNumber.SECOND, StartStopDiscontinue.STOP),
                     Mark.NEW_MEASURE, Mark.NOTE, right(BarStyle.NONE))),
             new EndingCase("end is a final double barline",
                 List.of(crotchet(), repeatRight(), crotchet(), finalDoubleBarline()),
-                new ElementRange(0, 3),
+                List.of(new ElementRange(0, 3)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE,
                     right(BarStyle.LIGHT_HEAVY).with(EndingNumber.SECOND, StartStopDiscontinue.STOP))),
             new EndingCase("end is a left repeat",
                 List.of(crotchet(), repeatRight(), crotchet(), repeatLeft(), crotchet()),
-                new ElementRange(0, 3),
+                List.of(new ElementRange(0, 3)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE,
                     right(BarStyle.NONE), Mark.NEW_MEASURE,
                     left(BarStyle.HEAVY_LIGHT).with(EndingNumber.SECOND, StartStopDiscontinue.STOP),
                     Mark.NOTE, right(BarStyle.NONE))),
             new EndingCase("end is the note that ends the line",
                 List.of(crotchet(), repeatRight(), crotchet()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_OPEN)),
             new EndingCase("end is a note before a note",
                 List.of(crotchet(), repeatRight(), crotchet(), crotchet()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_OPEN,
                     Mark.NOTE, right(BarStyle.NONE))),
             new EndingCase("end is a note with a breath mark",
                 List.of(crotchet(), repeatRight(), crotchet(), breathMark(), crotchet()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_OPEN,
                     Mark.NOTE, right(BarStyle.NONE))),
             new EndingCase("end is a note before a single barline",
                 List.of(crotchet(), repeatRight(), crotchet(), singleBarline()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_OPEN,
                     right(BarStyle.REGULAR))),
             new EndingCase("end is a note before a double barline",
                 List.of(crotchet(), repeatRight(), crotchet(), doubleBarline()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_CLOSED,
                     right(BarStyle.LIGHT_LIGHT))),
             new EndingCase("end is a note with a breath mark before a double barline",
                 List.of(crotchet(), repeatRight(), crotchet(), breathMark(), doubleBarline()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_CLOSED,
                     right(BarStyle.LIGHT_LIGHT))),
             new EndingCase("end is a note before a left repeat",
                 List.of(crotchet(), repeatRight(), crotchet(), repeatLeft(), crotchet()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_CLOSED,
                     Mark.NEW_MEASURE, left(BarStyle.HEAVY_LIGHT), Mark.NOTE, right(BarStyle.NONE))),
             new EndingCase("end is a rest before a note",
                 List.of(crotchet(), repeatRight(), crotchetRest(), crotchet()),
-                new ElementRange(0, 2),
+                List.of(new ElementRange(0, 2)),
                 List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_OPEN,
-                    Mark.NOTE, right(BarStyle.NONE)))
+                    Mark.NOTE, right(BarStyle.NONE))),
+            new EndingCase("two endings with a left repeat between them",
+                List.of(crotchet(), repeatRight(), crotchet(), repeatLeft(), crotchet(), crotchet(), repeatRight(),
+                    crotchet(), singleBarline()),
+                List.of(new ElementRange(0, 2), new ElementRange(5, 8)),
+                List.of(NOTE_START, Mark.NOTE, SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, NOTE_CLOSED,
+                    Mark.NEW_MEASURE, left(BarStyle.HEAVY_LIGHT), Mark.NOTE, NOTE_START, Mark.NOTE,
+                    SPLIT_STOP, Mark.NEW_MEASURE, SPLIT_START, Mark.NOTE, SINGLE_OPEN))
         );
     }
 
