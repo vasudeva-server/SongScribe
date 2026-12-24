@@ -98,10 +98,10 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
     }
 
     /**
-     * @param steadyTicks how long the note holds its own pitch, before any slide that ends it
+     * @param noteTicks the time of the note that the slide starts
      */
-    static int graceSlideTicks(int steadyTicks) {
-        return Math.min(LONGEST_GRACE_SLIDE_TICKS, steadyTicks);
+    static int graceSlideTicks(int noteTicks) {
+        return Math.min(LONGEST_GRACE_SLIDE_TICKS, noteTicks);
     }
 
     /**

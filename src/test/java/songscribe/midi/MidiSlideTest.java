@@ -20,8 +20,8 @@
 
 package songscribe.midi;
 
-import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,8 @@ import songscribe.UnitTest;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteElement;
-import songscribe.dom.PlayOrder;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory;
 import songscribe.dom.Stem;
 import songscribe.midi.MidiSequences.Bend;
 import songscribe.midi.MidiSequences.Expression;
@@ -44,21 +42,18 @@ import songscribe.midi.MidiSequences.Strike;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
-import static songscribe.dom.StaffElementFactory.repeatLeft;
-import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.midi.MidiLetters.A_POSITION;
 import static songscribe.midi.MidiLetters.B_POSITION;
 import static songscribe.midi.MidiLetters.C_POSITION;
 import static songscribe.midi.MidiLetters.FIRST_LINE;
 import static songscribe.midi.MidiLetters.articulated;
-import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
 import static songscribe.midi.MidiLetters.oneLineSong;
 import static songscribe.midi.MidiLetters.sliding;
-import static songscribe.midi.MidiLetters.song;
-import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.bends;
 import static songscribe.midi.MidiSequences.expressions;
 import static songscribe.midi.MidiSequences.playbackOf;
@@ -84,7 +79,6 @@ class MidiSlideTest extends UnitTest {
 
     private static final int GRACE_INDEX = 0;
     private static final int HOST_INDEX = 1;
-    private static final int TARGET_INDEX = 2;
 
     /**
      * Two notes a glissando or a grace note joins.
@@ -207,62 +201,58 @@ class MidiSlideTest extends UnitTest {
     }
 
     /**
-     * A semiquaver's glissando starts before the longest slide from a grace note ends, so the two
-     * would write bends over the same ticks.
+     * A host, short enough that its own slide would start before the slide from its grace note ends.
+     *
+     * @param description  the case, as the test's display name
+     * @param host         makes the host, with no slide
+     * @param slide        the slide that ends the host
+     * @param isOwnSlideHeard whether the slide from the grace note leaves time for {@code slide}
      */
-    @Test
-    void testTheSlideFromAGraceNoteEndsBeforeTheSlideThatEndsItsHostStarts() throws Exception {
-        var song = oneLineSong(line -> {
+    private record ShortHost(
+        String description, Supplier<NoteElement> host, Slide slide, boolean isOwnSlideHeard) {}
+
+    static Stream<ShortHost> shortHosts() {
+        return Stream.of(
+            new ShortHost("a glissando that is shortened",
+                () -> semiquaver(B_POSITION, Stem.AUTO), Slide.GLISSANDO, true),
+            new ShortHost("a glissando with no time left",
+                () -> demiSemiquaver(B_POSITION, Stem.AUTO), Slide.GLISSANDO, false),
+            new ShortHost("a fall that is shortened",
+                () -> quaver(B_POSITION, Stem.AUTO), Slide.FALL, true),
+            new ShortHost("a fall with no time left",
+                () -> semiquaver(B_POSITION, Stem.AUTO), Slide.FALL, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shortHosts")
+    void testTheSlideFromAGraceNoteKeepsItsLengthAndTheSlideOfItsHostGivesUpTime(ShortHost testCase)
+        throws Exception {
+        var slideIn = bends(playbackOf(graceNoteBefore(testCase.host().get()), NORMAL_NOTES));
+
+        var actual = bends(playbackOf(
+            graceNoteBefore(sliding(testCase.host().get(), testCase.slide())), NORMAL_NOTES));
+
+        assertThat(slideIn).isNotEmpty();
+        assertThat(actual).startsWith(slideIn.toArray(Bend[]::new));
+
+        var ownSlide = actual.subList(slideIn.size(), actual.size());
+
+        if (testCase.isOwnSlideHeard()) {
+            assertThat(ownSlide)
+                .allSatisfy(bend -> assertThat(bend.tick()).isGreaterThanOrEqualTo(slideIn.getLast().tick()))
+                .anySatisfy(bend -> assertThat(bend.semitones()).isNotZero());
+        } else {
+            assertThat(ownSlide).isEmpty();
+        }
+    }
+
+    /** A grace note that slides into {@code host}, and a note after it. */
+    private static Song graceNoteBefore(NoteElement host) {
+        return oneLineSong(line -> {
             line.append(sliding(graceQuaver(C_POSITION), Slide.GLISSANDO));
-            line.append(sliding(semiquaver(B_POSITION, Stem.AUTO), Slide.GLISSANDO));
+            line.append(host);
             line.append(note(A_POSITION));
         });
-        var rising = pitchAt(song, GRACE_INDEX) < pitchAt(song, HOST_INDEX);
-        assertThat(rising).as("the three pitches lie on one side of each other").isEqualTo(
-            pitchAt(song, HOST_INDEX) < pitchAt(song, TARGET_INDEX));
-
-        var sequence = playbackOf(song, NORMAL_NOTES);
-
-        var nextStrike = strikes(sequence).getLast().tick();
-        List<Double> hostBends = bends(sequence).stream()
-            .filter(bend -> bend.tick() < nextStrike)
-            .map(bend -> rising ? bend.semitones() : -bend.semitones())
-            .toList();
-        assertThat(hostBends).isSorted();
-        assertThat(hostBends.getFirst()).isNegative();
-        assertThat(hostBends.getLast()).isPositive();
-    }
-
-    static Stream<PlaybackSettings> repeatSettings() {
-        return Stream.of(PlayOrder.Repeats.values()).map(MidiSequences::playing);
-    }
-
-    @ParameterizedTest
-    @MethodSource("repeatSettings")
-    void testNoSlideFromAGraceNoteCrossesTheEndOfItsLine(PlaybackSettings settings) throws Exception {
-        var song = song(new SongFactory.LineBuilder[] {
-            lineWithoutAccidentals(line -> {
-                line.append(note(C_POSITION));
-                line.append(graceQuaver(A_POSITION));
-            }),
-            line -> line.append(note(C_POSITION))
-        }, null);
-
-        assertThat(bends(playbackOf(song, settings))).isEmpty();
-    }
-
-    /** The section starts inside its line, so the line rule does not cover the way back. */
-    @Test
-    void testNoSlideFromAGraceNoteGoesBackWithARepeat() throws Exception {
-        var song = oneLineSong(line -> {
-            line.append(note(B_POSITION));
-            line.append(repeatLeft());
-            line.append(note(C_POSITION));
-            line.append(graceQuaver(A_POSITION));
-            line.append(repeatRight());
-        });
-
-        assertThat(bends(playbackOf(song, REPEATED_PLAYBACK))).isEmpty();
     }
 
     private static int pitchAt(Song song, int elementIndex) {

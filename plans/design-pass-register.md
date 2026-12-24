@@ -1207,6 +1207,11 @@ when the user changes the decision.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.
 - Playback ends where the written length of the last note or rest ends.
+- When a note has a grace note that slides into it and also its own glissando or fall, the slide from the
+  grace note keeps its full length. The note's own slide gives up the time.
+- When a note is tied into a first ending that playback skips, the first note of the second ending is
+  struck, also at the same pitch.
+- A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 

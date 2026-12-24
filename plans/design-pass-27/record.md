@@ -31,7 +31,7 @@ and `package-info.java`.
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | 🔄 | n/a | — | The user passed the review of `23bcb7ed7` and answered every domain promise. One answer changed `MidiSequenceBuilder` after that, so the step waits for the user to pass that change. |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -61,9 +61,10 @@ to be. Deleted from the register when claimed.
 - Built in step 2: `NoteValue.TICKS_PER_QUARTER` replaces `MidiSequenceBuilder.PPQ`.
 - A grace note with no glissando is valid. `MidiSequenceBuilder.play` keeps a grace note waiting for the
   next strike, and slides from it, only inside its line and only while playback goes to the next element
-  of the score. How a grace note with no glissando sounds inside its line is not decided: the user left
-  it for the support of unpaired grace notes, which GitHub issue #877 holds. Do not ask about it, and
-  do not change it, without that support.
+  of the score. How a grace note with no glissando sounds, inside its line or at the end of a line or a
+  repeated section, is not decided: the user left it for the support of unpaired grace notes, which
+  GitHub issue #877 holds. No contract and no test states it. Do not ask about it, and do not change it,
+  without that support.
 
 ## Findings raised
 
@@ -80,71 +81,4 @@ Every domain promise step 4 wrote that no earlier decision settles, grouped by c
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
 
-`MidiSequenceBuilder`
-
-  Proposing: when a note has a grace note in front of it and also its own glissando or fall, the
-  slide from the grace note ends at the latest where the note's own slide starts.
-
-  Today: before this pass, the two slides ran over the same time on a short note, and the note
-  played wrong pitches. So the proposal is a change, not a description.
-
-  Also defensible: the slide from the grace note keeps its full length, and the note's own slide
-  starts later. That makes the glissando or the fall shorter than on a note with no grace note.
-
-  Not settled: *Settled promises* has only the entry on a grace note with no glissando. No guide
-  and no test states it, and no commit about slides in playback names a grace note whose host slides.
-
-  Proposing: no slide from a grace note crosses the end of a line, or a place where playback does not
-  go to the next element of the score (a repeat goes back, or a first ending is skipped).
-
-  Today: before this pass, with repeats taken, the first note of a line slid in from a grace note at
-  the end of the line before it, and the first note of a repeated section slid in from a grace note at
-  the end of the section. With repeats not taken, no slide crossed a line. So the proposal is a change,
-  not a description.
-
-  Also defensible: nothing for the end of a line, because the app lets no slide cross a line. At a
-  repeat, the note that playback goes back to slides in from the grace note that sounded before it.
-
-  Not settled: *Settled promises* has only the entry on a grace note with no glissando, which names
-  neither a line nor a repeat. No guide states it.
-
-  Proposing: when playback does not go from a tied note to the note its tie leads to (a repeat goes
-  back, or a first ending is skipped), the tied note stops sounding at the end of its own time. A
-  note that playback reaches without the note tied to it, also the first note of a playback from a
-  selection, is struck.
-
-  Today: before this pass, the tied note sounded on to the end of the playback, and the note reached
-  without it was silent. So the proposal is a change, not a description.
-
-  Also defensible: a playback that starts inside a tie chain stays silent until the next struck
-  note, or starts from the first note of the chain.
-
-  Not settled: *Settled promises* has no entry on the playback of ties. The start commit's Javadoc
-  and tests say only that a tied note starts no new note, for notes that follow one another, and no
-  commit about ties in playback names a repeat, an ending or a selection.
-
-`PlayOrder`
-
-  Proposing: playback reaches a bar line, or any other element that is not a note or a rest, each time
-  that it goes past it. A right repeat that goes back is not reached at that time; it is reached when
-  playback goes past it.
-
-  Today: the same. The proposal is a description, not a change.
-
-  Also defensible: a right repeat is also reached when it goes back. Nothing sounds different.
-
-  Not settled: the contract of `PlayOrder.from` named only notes, rests, grace notes and the terminal.
-
-`Line`
-
-  Proposing: each element of a tuplet takes its own played duration at the ratio of the tuplet, to
-  within one tick.
-
-  Today: the same. The proposal is a description, not a change.
-
-  Also defensible: nothing. Any other share would play a triplet of a quarter and an eighth as
-  something other than what is printed.
-
-  Not settled: the contract of `Line.performedTicksAt` promised only that the times of a tuplet add
-  up to the performed time of the whole, which a tuplet that gives all the time to its first note
-  also keeps.
+None is open. The answers of the user are in *Settled promises* of the register.

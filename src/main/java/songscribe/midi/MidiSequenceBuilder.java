@@ -44,7 +44,22 @@ public final class MidiSequenceBuilder {
      *
      * @param closingSlide {@code null} when the note holds its pitch to the release
      */
-    private record Release(int releaseTicks, @Nullable ClosingSlide closingSlide) {}
+    private record Release(int releaseTicks, @Nullable ClosingSlide closingSlide) {
+
+        /** The slide loses the time before {@code earliestTicks}, and is dropped when none is left. */
+        Release withSlideNoEarlierThan(int earliestTicks) {
+            if (closingSlide == null || closingSlide.startTicks() >= earliestTicks) {
+                return this;
+            }
+
+            var lengthTicks = closingSlide.endTicks() - earliestTicks;
+            var shortened = lengthTicks > 0
+                ? new ClosingSlide(earliestTicks, lengthTicks, closingSlide.shape())
+                : null;
+
+            return new Release(releaseTicks, shortened);
+        }
+    }
 
     private record ClosingSlide(int startTicks, int lengthTicks, SlideShape shape) {
 
@@ -52,6 +67,10 @@ public final class MidiSequenceBuilder {
             var lengthTicks = SlideShape.closingSlideTicks(endTicks);
 
             return new ClosingSlide(endTicks - lengthTicks, lengthTicks, shape);
+        }
+
+        int endTicks() {
+            return startTicks + lengthTicks;
         }
     }
 
@@ -100,9 +119,9 @@ public final class MidiSequenceBuilder {
      * note tied to it strikes.
      *
      * <p>A grace note with a glissando strikes nothing. The note that it leads to starts at the
-     * pitch of the grace note, slides to its own, and strikes softer. That slide ends no later
-     * than the start of the slide that ends the note. No slide from a grace note crosses the end
-     * of a line, or a place where playback does not go to the next element of the score.
+     * pitch of the grace note, slides to its own, and strikes softer. That slide is as long as it
+     * is on a note with no glissando or fall of its own. The note's own glissando or fall starts
+     * no earlier than the end of that slide, and does not sound when no time is left for it.
      *
      * <p>Each element plays at the speed in force at its location in the score, scaled by
      * {@link PlaybackSettings#playbackTempo()}, also where a repeat or a skipped ending leads to
@@ -166,40 +185,37 @@ public final class MidiSequenceBuilder {
 
     private void playNote(ElementLocation location, NoteElement note, int noteTicks)
         throws InvalidMidiDataException {
-        var release = note.tie() == null ? releaseOf(location, note, noteTicks) : null;
-
         // A note that a tie leads into still strikes when playback did not sound the note tied to
         // it, so this asks what sounds and not what the score ties.
-        if (tiedPitch == null) {
-            // A slide from a grace note can outlast a short articulation, but it never runs into
-            // the slide that ends the note.
-            var closingSlide = release == null ? null : release.closingSlide();
-            strike(location, note, closingSlide == null ? noteTicks : closingSlide.startTicks());
-        }
+        var graceSlideTicks = tiedPitch == null ? strike(location, note, noteTicks) : 0;
 
-        if (release == null) {
-            tiedPitch = note.getPitch();
-        } else {
-            release(note, release);
+        if (note.tie() == null) {
+            release(note, releaseOf(location, note, noteTicks).withSlideNoEarlierThan(graceSlideTicks));
             tiedPitch = null;
+        } else {
+            tiedPitch = note.getPitch();
         }
     }
 
-    private void strike(ElementLocation location, NoteElement note, int graceSlideRoom)
+    /**
+     * @return the length of the slide in from the waiting grace note, 0 when none waits
+     */
+    private int strike(ElementLocation location, NoteElement note, int noteTicks)
         throws InvalidMidiDataException {
         var pitch = note.getPitch();
         var velocity = velocityMap.velocityAt(location);
+        var graceSlideTicks = 0;
 
         if (waitingGracePitch != null) {
-            track.slide(
-                now,
-                SlideShape.graceSlideTicks(graceSlideRoom),
-                SlideShape.fromGraceNote(waitingGracePitch - pitch));
+            graceSlideTicks = SlideShape.graceSlideTicks(noteTicks);
+            track.slide(now, graceSlideTicks, SlideShape.fromGraceNote(waitingGracePitch - pitch));
             velocity = velocity.afterGraceNote();
             waitingGracePitch = null;
         }
 
         track.strike(now, pitch, velocity);
+
+        return graceSlideTicks;
     }
 
     private Release releaseOf(ElementLocation location, NoteElement note, int noteTicks) {
