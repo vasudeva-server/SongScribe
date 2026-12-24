@@ -463,8 +463,8 @@ public final class PreviewElementManager {
             elementAtX = null;
         } else {
             currentMouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
-            xIndex = layoutResult.findInsertionIndex(currentMouseXSs, line);
-            elementAtX = layoutResult.findElementAtXSs(currentMouseXSs, line);
+            xIndex = layoutResult.findInsertionIndex(currentMouseXSs);
+            elementAtX = layoutResult.findElementAtXSs(currentMouseXSs);
         }
 
         // Suppress preview over the song's auto-maintained terminal (unless the

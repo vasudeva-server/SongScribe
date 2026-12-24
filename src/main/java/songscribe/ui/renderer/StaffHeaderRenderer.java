@@ -33,7 +33,7 @@ import static songscribe.util.GraphicsState.Property.COLOR;
  * {@link StaffHeader} carries. The clef and the signature are both painted in the element color:
  * the header is not an element of the line, so no paint loop colors it for selection or playback.
  */
-public final class StaffHeaderRenderer implements ElementRenderer<StaffHeader> {
+public final class StaffHeaderRenderer {
 
     private static final double G_LINE_BELOW_MIDDLE_SS = 1.0;
 
@@ -46,13 +46,7 @@ public final class StaffHeaderRenderer implements ElementRenderer<StaffHeader> {
         return INSTANCE;
     }
 
-    @Override
-    public void render(
-        LineInvariants invariants,
-        ElementFrame frame,
-        StaffHeader header,
-        Graphics2D g2
-    ) {
+    public void render(LineInvariants invariants, StaffHeader header, Graphics2D g2) {
         var clefBaselineYSs = invariants.getMiddleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
 
         try (var _ = GraphicsState.save(g2, COLOR)) {

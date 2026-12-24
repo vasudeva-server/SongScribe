@@ -135,7 +135,6 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return line.getGraceModeLockedXSs();
         }
 
-        var musicLine = line.getLine();
         var layoutResult = line.getLayoutResult();
         var hover = PreviewElementManager.hover();
 
@@ -146,8 +145,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         return layoutResult.previewXSs(
             hover.insertionIndex(),
             PreviewElementManager.getCurrentMouseXSs(),
-            previewElement,
-            musicLine);
+            previewElement);
     }
 
     /**

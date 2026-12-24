@@ -81,7 +81,6 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             return null;
         }
 
-        var domLine = line.getLine();
         var layoutResult = line.getLayoutResult();
 
         if (layoutResult == null) {
@@ -91,7 +90,7 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
         var element = ElementType.CROTCHET.newInstance();
         // Center the marker on the head the insertion X was computed for, measured per type rather
         // than with the black-notehead constant.
-        var xSs = layoutResult.insertionMarkerXSs(targetIndex, element, domLine)
+        var xSs = layoutResult.insertionMarkerXSs(targetIndex, element)
             + element.getGlyphWidthSs() / 2;
 
         var middleLineYSs = line.getMiddleLineYSs();

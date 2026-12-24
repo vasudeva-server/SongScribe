@@ -339,8 +339,8 @@ public final class LayoutResult {
     }
 
     /** The contract is that of {@link LayoutHitTester#hitTestHeaderKeyEdit}. */
-    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs, Line line) {
-        return hitTester.hitTestHeaderKeyEdit(mouseXSs, line);
+    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs) {
+        return hitTester.hitTestHeaderKeyEdit(mouseXSs);
     }
 
     /** The contract is that of {@link LayoutHitTester#hitTestCautionaryKeyEdit}. */
@@ -349,8 +349,8 @@ public final class LayoutResult {
     }
 
     /** The contract is that of {@link LayoutHitTester#hitTestMidLineKeyEdit}. */
-    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs, Line line) {
-        return hitTester.hitTestMidLineKeyEdit(mouseXSs, line);
+    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs) {
+        return hitTester.hitTestMidLineKeyEdit(mouseXSs);
     }
 
     // Built on staffBottomYSsInLine() so the hit-test row rides the same painted frame as the
@@ -393,23 +393,23 @@ public final class LayoutResult {
     }
 
     /** The contract is that of {@link LayoutHitTester#findElementAtXSs}. */
-    public @Nullable Integer findElementAtXSs(double mouseXSs, Line line) {
-        return hitTester.findElementAtXSs(mouseXSs, line);
+    public @Nullable Integer findElementAtXSs(double mouseXSs) {
+        return hitTester.findElementAtXSs(mouseXSs);
     }
 
     /** The contract is that of {@link LayoutHitTester#findInsertionIndex}. */
-    public int findInsertionIndex(double mouseXSs, Line line) {
-        return hitTester.findInsertionIndex(mouseXSs, line);
+    public int findInsertionIndex(double mouseXSs) {
+        return hitTester.findInsertionIndex(mouseXSs);
     }
 
     /** The contract is that of {@link LayoutHitTester#previewXSs} and of its class. */
-    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
-        return hitTester.previewXSs(insertionIndex, mouseXSs, previewElement, line);
+    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement) {
+        return hitTester.previewXSs(insertionIndex, mouseXSs, previewElement);
     }
 
     /** The contract is that of {@link LayoutHitTester#insertionMarkerXSs} and of its class. */
-    public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
-        return hitTester.insertionMarkerXSs(insertionIndex, element, line);
+    public double insertionMarkerXSs(int insertionIndex, StaffElement element) {
+        return hitTester.insertionMarkerXSs(insertionIndex, element);
     }
 
     /**

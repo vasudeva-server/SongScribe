@@ -32,7 +32,7 @@ import songscribe.dom.StaffElement;
 /**
  * Answers "what is under the mouse?" and where an inserted preview element is drawn, against a
  * finished {@link LayoutResult}. Call the delegating methods on the result rather than
- * constructing this directly.
+ * constructing this directly, and only while the line holds the elements that the result lays out.
  * <p>
  * Two promises hold for the X of a preview or an insertion marker while the mouse is over no
  * element. After the last element of a line that has room to spare, the X is where the committed
@@ -48,17 +48,20 @@ public final class LayoutHitTester {
     private static final double PREVIEW_BEFORE_FIRST_OFFSET_SS = 1.875;  // 15px
 
     private final LayoutResult layoutResult;
+    private final Line line;
 
     LayoutHitTester(LayoutResult layoutResult) {
         this.layoutResult = layoutResult;
+        line = layoutResult.lineColumns().line();
     }
 
     /**
      * Every line's header is a target, whether or not the line holds a key of its own.
      *
-     * @return {@code null} when {@code mouseXSs} falls outside the header
+     * @return the line that this result lays out; {@code null} when {@code mouseXSs} falls outside
+     *         the header
      */
-    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs, Line line) {
+    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs) {
         return layoutResult.staffHeader().containsXSs(mouseXSs) ? line : null;
     }
 
@@ -76,18 +79,15 @@ public final class LayoutHitTester {
             return null;
         }
 
-        var line = layoutResult.lineColumns().line();
         return line.getSong().getLine(line.index() + 1);
     }
 
     /**
-     * {@code line} must be the line that this result lays out, as it is now.
-     *
      * @return {@code null} when {@code mouseXSs} does not fall within a mid-line key signature's
      *         column
      */
-    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs, Line line) {
-        var index = findElementAtXSs(mouseXSs, line);
+    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs) {
+        var index = findElementAtXSs(mouseXSs);
 
         if (index == null) {
             return null;
@@ -103,12 +103,10 @@ public final class LayoutHitTester {
      * <p>
      * On an overlap the lower index wins: a grace note's column can overlap its host's, and the
      * grace note precedes its host.
-     * <p>
-     * {@code line} must be the line that this result lays out, as it is now.
      *
      * @return {@code null} if mouseXSs is not within any element column's bounds
      */
-    public @Nullable Integer findElementAtXSs(double mouseXSs, Line line) {
+    public @Nullable Integer findElementAtXSs(double mouseXSs) {
         for (var i = 0; i < line.elementCount(); i++) {
             var column = layoutResult.requireElementColumn(line.getElement(i));
 
@@ -128,17 +126,15 @@ public final class LayoutHitTester {
      * The index is never past the bar that closes the line: the terminal, or a bar in front of a
      * cautionary. Everything right of the music in front of that bar answers the bar's
      * own index.
-     * <p>
-     * {@code line} must be the line that this result lays out, as it is now.
      */
-    public int findInsertionIndex(double mouseXSs, Line line) {
-        var lastInsertionIndex = lastInsertionIndex(line);
+    public int findInsertionIndex(double mouseXSs) {
+        var lastInsertionIndex = lastInsertionIndex();
 
         if (lastInsertionIndex == 0) {
             return 0;
         }
 
-        var elementAtX = findElementAtXSs(mouseXSs, line);
+        var elementAtX = findElementAtXSs(mouseXSs);
 
         if (elementAtX != null && elementAtX < lastInsertionIndex) {
             return elementAtX;
@@ -172,8 +168,6 @@ public final class LayoutHitTester {
     }
 
     /**
-     * {@code line} must be the line that this result lays out, as it is now.
-     * <p>
      * While the mouse is over an element, the final barline included, the preview is placed on that
      * element, whatever {@code insertionIndex} is. It is centered on the element, except on a bar that
      * is {@linkplain LayoutResult#isPinnedAtStaffEnd pinned}. There the preview of another bar keeps
@@ -182,30 +176,28 @@ public final class LayoutHitTester {
      *
      * @return the X of the preview element's origin
      */
-    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement, Line line) {
+    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement) {
         if (line.effectiveElementCount() > 0) {
-            var onHoveredElementXSs = onHoveredElementXSs(mouseXSs, previewElement, line);
+            var onHoveredElementXSs = onHoveredElementXSs(mouseXSs, previewElement);
 
             if (onHoveredElementXSs != null) {
                 return onHoveredElementXSs;
             }
         }
 
-        return besideElementsXSs(insertionIndex, previewElement, line);
+        return besideElementsXSs(insertionIndex, previewElement);
     }
 
     /**
-     * {@code line} must be the line that this result lays out, as it is now.
-     *
      * @param element the element whose place the marker shows
      * @return the X of the element's origin, not of its center
      */
-    public double insertionMarkerXSs(int insertionIndex, StaffElement element, Line line) {
-        return besideElementsXSs(insertionIndex, element, line);
+    public double insertionMarkerXSs(int insertionIndex, StaffElement element) {
+        return besideElementsXSs(insertionIndex, element);
     }
 
     /** @return {@code null} when the mouse is over no element */
-    private @Nullable Double onHoveredElementXSs(double mouseXSs, StaffElement previewElement, Line line) {
+    private @Nullable Double onHoveredElementXSs(double mouseXSs, StaffElement previewElement) {
         // The loop includes the terminal so hovering over it snaps the preview to its position.
         for (var i = 0; i < line.elementCount(); i++) {
             var element = line.getElement(i);
@@ -237,7 +229,7 @@ public final class LayoutHitTester {
         return null;
     }
 
-    private boolean isBarBeforeCautionaryAt(int index, Line line) {
+    private boolean isBarBeforeCautionaryAt(int index) {
         return index == line.elementCount() - 1
             && layoutResult.cautionaryPlacement() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
     }
@@ -246,19 +238,19 @@ public final class LayoutHitTester {
      * Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
      * either, so this does not ask whether the layout pins the bar.
      */
-    private int lastInsertionIndex(Line line) {
+    private int lastInsertionIndex() {
         var lastIndex = line.elementCount() - 1;
 
-        return isBarBeforeCautionaryAt(lastIndex, line) ? lastIndex : line.effectiveElementCount();
+        return isBarBeforeCautionaryAt(lastIndex) ? lastIndex : line.effectiveElementCount();
     }
 
-    private double besideElementsXSs(int insertionIndex, StaffElement previewElement, Line line) {
+    private double besideElementsXSs(int insertionIndex, StaffElement previewElement) {
         // The bar that closes the line is no neighbor for spacing the preview, however far it stands
         // from the music.
-        var lastInsertionIndex = lastInsertionIndex(line);
+        var lastInsertionIndex = lastInsertionIndex();
 
         if (lastInsertionIndex == 0) {
-            return insertion(0, previewElement, line).insertedElementXSs();
+            return insertion(0, previewElement).insertedElementXSs();
         }
 
         if (insertionIndex == 0) {
@@ -269,7 +261,7 @@ public final class LayoutHitTester {
         if (insertionIndex >= lastInsertionIndex) {
             var lastElement = line.getElement(lastInsertionIndex - 1);
             var lastColumn = layoutResult.requireElementColumn(lastElement);
-            var insertion = insertion(lastInsertionIndex, previewElement, line);
+            var insertion = insertion(lastInsertionIndex, previewElement);
             var insertionColumn = insertion.measuredLine().columns().get(lastInsertionIndex);
             var naturalXSs = insertion.insertedElementXSs();
 
@@ -277,7 +269,7 @@ public final class LayoutHitTester {
             // so the preview's default spacing can overrun what room is actually left. Splitting the
             // remaining room between the last real element and the boundary reads as the preview
             // floating past the end of the line, rather than pinned flush against the boundary.
-            var boundarySs = endOfInsertionRoomXSs(previewElement, line);
+            var boundarySs = endOfInsertionRoomXSs(previewElement);
 
             if (naturalXSs + insertionColumn.getRightExtentSs() > boundarySs) {
                 // The room starts at the last element's drawn right edge, measured the same way as
@@ -306,8 +298,8 @@ public final class LayoutHitTester {
     }
 
     /** @return the X of the barline that closes the line, or of the staff's right margin */
-    private double endOfInsertionRoomXSs(StaffElement previewElement, Line line) {
-        var lastInsertionIndex = lastInsertionIndex(line);
+    private double endOfInsertionRoomXSs(StaffElement previewElement) {
+        var lastInsertionIndex = lastInsertionIndex();
 
         if (line.elementCount() > lastInsertionIndex) {
             return layoutResult.requireElementColumn(line.getElement(lastInsertionIndex)).getXSs();
@@ -320,7 +312,7 @@ public final class LayoutHitTester {
             : line.getSong().getLineWidthSs().value();
     }
 
-    private InsertionSpacingCalculator.InsertionResult insertion(int index, StaffElement element, Line line) {
+    private InsertionSpacingCalculator.InsertionResult insertion(int index, StaffElement element) {
         return InsertionSpacingCalculator.calculateInsertion(
             ProjectedEdit.inserting(line, index, List.of(element)), layoutResult);
     }

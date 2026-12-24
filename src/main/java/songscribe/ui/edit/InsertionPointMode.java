@@ -335,7 +335,7 @@ public final class InsertionPointMode {
         // findInsertionIndex over an element head returns that element's index — never
         // on an element, always before N — and every return path is bounded by
         // effectiveElementCount(), so no clamping is needed.
-        var index = layoutResult.findInsertionIndex(mouseXSs, line);
+        var index = layoutResult.findInsertionIndex(mouseXSs);
 
         // A slot inside a pair — between a key change and its barline, or between a grace
         // note and its host — is not an insertion point for anyone, whoever is placing.

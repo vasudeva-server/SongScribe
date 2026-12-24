@@ -90,7 +90,7 @@ class LineRenderer {
 
         // Render in proper order (back to front)
         drawStaffLines(g2, invariants);
-        renderLineBeginning(g2, invariants, lineFrame);
+        renderLineBeginning(g2, invariants);
         renderElements(g2, invariants, lineFrame);
         renderSlides(g2, invariants, lineFrame);
         renderBeams(g2, invariants, lineFrame);
@@ -173,9 +173,8 @@ class LineRenderer {
         }
     }
 
-    private void renderLineBeginning(Graphics2D g2, LineInvariants invariants, ElementFrame frame) {
-        StaffHeaderRenderer.getInstance().render(
-            invariants, frame, invariants.getLayoutResult().staffHeader(), g2);
+    private void renderLineBeginning(Graphics2D g2, LineInvariants invariants) {
+        StaffHeaderRenderer.getInstance().render(invariants, invariants.getLayoutResult().staffHeader(), g2);
         renderSongTempoMark(g2, invariants);
     }
 

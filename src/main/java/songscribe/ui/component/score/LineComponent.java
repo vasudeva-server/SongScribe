@@ -646,14 +646,14 @@ public class LineComponent extends ScoreComponent
         var layoutResult = requireLayoutResult();
         var mouseXSs = selectionHandler.layoutXSs(e.getPoint());
         var mainFrame = MainFrame.getInstance();
-        var headerTarget = layoutResult.hitTestHeaderKeyEdit(mouseXSs, line);
+        var headerTarget = layoutResult.hitTestHeaderKeyEdit(mouseXSs);
 
         if (headerTarget != null) {
             KeyChangeDialogController.editLineKey(mainFrame, headerTarget);
             return true;
         }
 
-        var midLineKeyChange = layoutResult.hitTestMidLineKeyEdit(mouseXSs, line);
+        var midLineKeyChange = layoutResult.hitTestMidLineKeyEdit(mouseXSs);
 
         if (midLineKeyChange != null) {
             KeyChangeDialogController.editKeyChange(mainFrame, midLineKeyChange);
