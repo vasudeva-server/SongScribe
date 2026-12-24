@@ -17,7 +17,7 @@ contract of `src/main/java/songscribe/dom/Ending.java`, `scripts/test.sh`, `buil
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Step 5 builds confirmation 5 of `findings-3.md`, the row of the table. |
 | 4 Contracts | ✅ | n/a | — | Step 5 derives the table from the contract of `MeasureBuilder.buildLines`. |
 | 5 Tests and test-only surface | ✅ | n/a | — | No test-only surface. |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | One row added to the table, for an end bar that music follows. No mutation run. |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
