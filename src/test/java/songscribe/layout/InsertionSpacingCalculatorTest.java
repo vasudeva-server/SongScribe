@@ -30,13 +30,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
+import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
@@ -64,8 +67,9 @@ import static songscribe.layout.LineLayouts.songWithTiedNotes;
 /**
  * {@link InsertionSpacingCalculator} places an inserted note as the committed layout will: a note
  * inserted first, after a beamed note whose offset the layout limits, or as the host of a grace note,
- * lands where the committed layout puts it, the host as far from its grace note. An insertion is
- * accepted exactly where the line that it leaves fits.
+ * lands where the committed layout puts it, the host as far from its grace note. So does a barline
+ * inserted last before a cautionary key signature. An insertion is accepted exactly where the line
+ * that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
 
@@ -106,8 +110,21 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         assertInsertedLandsWhereCommitted(line, line.effectiveElementCount(), crotchet());
     }
 
+    @Test
+    void testABarlineInsertedLastBeforeACautionaryLandsWhereTheCommittedLayoutPutsIt() {
+        var line = buildSong(
+            draft -> draft.append(crotchet()),
+            draft -> {
+                draft.line().setKey(Key.TWO_SHARPS);
+                draft.append(crotchet());
+            }).getLine(0);
+
+        assertInsertedLandsWhereCommitted(
+            line, line.effectiveElementCount(), ElementType.DOUBLE_BARLINE.newInstance());
+    }
+
     /** Leaves {@code inserted} in {@code line}. */
-    private static void assertInsertedLandsWhereCommitted(Line line, int index, NoteElement inserted) {
+    private static void assertInsertedLandsWhereCommitted(Line line, int index, StaffElement inserted) {
         var insertion = InsertionSpacingCalculator.calculateInsertion(
             ProjectedEdit.inserting(line, index, List.of(inserted)), layOut(line));
 

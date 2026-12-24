@@ -1057,6 +1057,11 @@ when the user changes the decision.
   barline in front of the accidentals, when the line ends in a cautionary key signature.
 - A tie and a melisma line that continue from the line before start 1.0 staff space right of the staff
   header.
+- A barline or a repeat that ends a line before a cautionary key signature stands with the accidentals at
+  the end of the staff, on a line that fits. It stands with the music again when an element follows it, and
+  the cautionary then draws a barline of its own.
+- A click with a double barline, or any other bar, on the barline that a cautionary draws replaces it, and
+  a click with a single barline changes it back.
 
 **Lines and the end of a song**
 

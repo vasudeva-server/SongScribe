@@ -77,11 +77,22 @@ public abstract sealed class CautionaryKeySignature {
         }
     }
 
-    /** A cautionary behind the barline or the repeat that ends the music. */
+    /**
+     * A cautionary behind the barline or the repeat that ends the music. On a line that fits, that bar
+     * stands with the accidentals at the end of the staff, however far the music ends from it.
+     */
     public static final class BehindBarLine extends CautionaryKeySignature {
 
         private BehindBarLine(KeySignatureExtent extent) {
             super(extent);
+        }
+
+        /**
+         * @param bar the column of the bar that ends the music
+         * @return the X of that column on a line that fits, before the nudge of the notator
+         */
+        double barXSs(ElementColumn bar, double lineWidthSs) {
+            return lineWidthSs - reservationSs() - bar.getRightExtentSs();
         }
 
         @Override

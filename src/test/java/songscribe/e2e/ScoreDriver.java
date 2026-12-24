@@ -48,6 +48,7 @@ import songscribe.dom.Tempo;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
@@ -422,6 +423,23 @@ final class ScoreDriver {
             var x = toViewPx(lineComponent.requireLayoutResult().staffHeader().clefXSs() + INTO_CLEF_SS);
 
             return screenPointOnLine(lineComponent, x, MIDDLE_STAFF_LINE);
+        });
+        assertThat(result).isNotNull();
+
+        return result;
+    }
+
+    /**
+     * The point lies on the barline that the cautionary key signature at the end of the line draws,
+     * which the line must not hold itself.
+     */
+    Point cautionaryBarlinePoint(int lineIndex) {
+        var result = GuiActionRunner.execute(() -> {
+            var lineComponent = lineComponentOf(lineIndex);
+            var cautionary = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
+                lineComponent.requireLayoutResult().cautionary());
+
+            return screenPointOnLine(lineComponent, toViewPx(cautionary.barLineXSs()), MIDDLE_STAFF_LINE);
         });
         assertThat(result).isNotNull();
 

@@ -155,21 +155,24 @@ public class LayoutEngine {
     /**
      * A line whose spacing is solved and whose nudges are still to be applied.
      *
-     * @param nudges their columns stand at the X that spacing solved
+     * @param nudges     their columns stand at the X that spacing solved
+     * @param cautionary {@code null} when the line draws none
      */
-    private record SpacedLine(HorizontalNudges nudges, StaffFit staffFit) {}
+    private record SpacedLine(
+        HorizontalNudges nudges, StaffFit staffFit, @Nullable CautionaryKeySignature cautionary) {}
 
     private SpacedLine spaceLine(Line line) {
         var lineColumns = columnBuilder.buildColumns(line);
+        var cautionary = CautionaryKeySignature.from(line);
 
         // An empty line has no chain to solve and
         // falls straight through to the shared passes of the layout, which all resolve to no-ops or
         // natural zeros on empty columns. It deliberately gets no special-cased result: the
         // extents below feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
-        var staffFit = placeColumnsHorizontally(lineColumns);
+        var staffFit = placeColumnsHorizontally(lineColumns, cautionary);
 
-        return new SpacedLine(HorizontalNudges.of(lineColumns), staffFit);
+        return new SpacedLine(HorizontalNudges.of(lineColumns), staffFit, cautionary);
     }
 
     private LayoutResult layoutHoldingBeamDirections(
@@ -184,7 +187,8 @@ public class LayoutEngine {
         var lineColumns = nudges.lineColumns();
         var staffFit = spaced.staffFit();
         var staffHeader = new StaffHeader(line.getRunningKey());
-        var cautionary = placeCautionary(lineColumns, staffFit);
+        var spacedCautionary = spaced.cautionary();
+        var cautionary = spacedCautionary == null ? null : spacedCautionary.placeIn(lineColumns, staffFit);
         var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionary);
         var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionary);
 
@@ -202,18 +206,6 @@ public class LayoutEngine {
         buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
 
         return buildLayoutResult(builder);
-    }
-
-    /**
-     * @param lineColumns at their final X
-     * @return {@code null} when the line draws no cautionary
-     */
-    private static CautionaryKeySignature.@Nullable Placement placeCautionary(
-        LineColumns lineColumns, StaffFit staffFit) {
-
-        var cautionary = CautionaryKeySignature.from(lineColumns.line());
-
-        return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
     }
 
     private void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
@@ -239,7 +231,10 @@ public class LayoutEngine {
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    private StaffFit placeColumnsHorizontally(LineColumns lineColumns) {
+    /** @param cautionary {@code null} when the line draws none */
+    private StaffFit placeColumnsHorizontally(
+        LineColumns lineColumns, @Nullable CautionaryKeySignature cautionary) {
+
         var columns = lineColumns.columns();
 
         if (columns.isEmpty()) {
@@ -274,8 +269,15 @@ public class LayoutEngine {
         // content it follows. Skipping is not merely the same answer by another route — the snap
         // recomputes the floor without the pair's outer neighbors, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
-        if (line.isLast() && staffFit == StaffFit.WITHIN_STAFF) {
-            positionTerminalFlushRight(columns, line.getSong());
+        if (staffFit == StaffFit.WITHIN_STAFF) {
+            if (line.isLast()) {
+                positionTerminalFlushRight(columns, line.getSong());
+            } else if (cautionary instanceof CautionaryKeySignature.BehindBarLine behindBarLine) {
+                // The solve kept the room of the cautionary clear, so this moves the bar only to the
+                // right, and never onto the content in front of it.
+                var bar = columns.getLast();
+                bar.setXSs(behindBarLine.barXSs(bar, line.getSong().getLineWidthSs().value()));
+            }
         }
 
         return staffFit;

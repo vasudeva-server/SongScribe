@@ -214,10 +214,10 @@ public final class LayoutHitTester {
             var rightEdgeXSs = elementXSs + column.getRightExtentSs();
 
             if (mouseXSs >= elementXSs && mouseXSs <= rightEdgeXSs) {
-                // For the terminal, right-align the preview to the terminal's right edge
-                // so a wider replacement (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE)
-                // doesn't overflow the staff boundary.
-                if (line.isTerminalAt(i)) {
+                // The layout pins the right edge of the terminal, and of a bar in front of a
+                // cautionary, so a wider or narrower replacement keeps that edge
+                // (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE).
+                if (line.isTerminalAt(i) || isBarBeforeCautionaryAt(i, line) && previewElement.getType().isBar()) {
                     return rightEdgeXSs
                         - ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED).right().fullSs();
                 }
@@ -234,6 +234,11 @@ public final class LayoutHitTester {
         }
 
         return null;
+    }
+
+    private boolean isBarBeforeCautionaryAt(int index, Line line) {
+        return index == line.elementCount() - 1
+            && layoutResult.cautionary() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
     }
 
     private double besideElementsXSs(int insertionIndex, StaffElement previewElement, Line line) {
