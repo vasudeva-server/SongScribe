@@ -129,7 +129,7 @@ would re-point every one of those tags at the wrong system. A suffixed row that
 splits again suffixes again: 14b1, 14b2.
 
 A row added after the table was written takes the next free number, wherever in
-the order it belongs — so a row numbered 29 can sit between 22 and 23. **Table
+the order it belongs — so a row numbered 29 can sit between 22 and 28a. **Table
 position is the order; the number is only identity.** Read the order down the
 table, never up the numbers.
 
@@ -157,12 +157,30 @@ table, never up the numbers.
 | 28b | Text | `util`: `StringUtils` | ⏳ | *Independent.* It takes no type from another row. |
 | 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b: `FileUtils` reads `StringUtils.INDEX_NOT_FOUND`. |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
-| 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser`; `message/notification`: `DialogVisibilityDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
-| 24 | Actions | `ui/action`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | *(undecomposed)* — 60 files. |
+| 23a | Dialog window | `ui/dialog`: `BaseDialog`, `Modality`, `DialogGeometry`, `DialogGeometryStore`; `message/notification`: `DialogVisibilityDidChangeNotification` | ⏳ | After 29 and 28a: `BaseDialog` holds a `Bindings`, and `DialogGeometryStore` reads `Prefs`. |
+| 23b | Dialog contract | `ui/dialog`: `StandardDialog`, `DialogOps`, `DialogController`, `DocumentDialogController`, `AfterCommit`, `ValidationResult`, `ValidationFailure` | ⏳ | After 23a: `StandardDialog` extends `BaseDialog`. |
+| 23c | Other-value prompt | `ui/dialog`: `OtherValueComboBox`, `OtherValue`, `OtherValuePrompt`, `OtherValueController`, `OtherValueDialog`, `ConfValues` | ⏳ | After 23b: `OtherValueController` extends `DialogController`. |
+| 23d | Mark dialogs | `ui/dialog`: `MarkDialog`, `AttachmentDialogController`, `AttachmentTarget`, `MetronomeDialogController`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `BeatChangeController`, `BeatChangeDialog`, `TempoChangeController`, `SongTempoController`, `TempoDialog`, `TempoSection` | ⏳ | After 23c: `TempoSection` holds an `OtherValueComboBox`, and `AnnotationDialog` reads `ConfValues`. `SongTempoController` is here because it shares `TempoDialog` with `TempoChangeController`. |
+| 23e | Key change dialog | `ui/dialog`: `KeyChangeDialog`, `KeyChangeDialogController` | ⏳ | After 23b and 18o: the controller validates with `KeyEditFitCalculator`. |
+| 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | ⏳ | After 23b. `FontChooser` reads `BaseDialog.LabelPosition`, and `SizePane` reads the control names of `FontDialog`. |
+| 23g | Song settings | `ui/dialog`: `SongSettingsDialog`, `SongSettingsController`, `SongSettingsInput`, `SongSettingsOutput`, `LyricsContext`, `SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`, `SongSettingsDateInputRow`, `SongSettingsLayout`, `FontSettingRow` | ⏳ | After 23f, 28d, 18o and 19: `FontSettingRow` opens `FontDialog`, the tabs hold `DocumentFonts`, the controller validates with `LyricEditFitCalculator`, and the attribution tab draws with `AttributionRenderer`. |
+| 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | After 23a and 28a: it extends `BaseDialog` directly, with no `DialogOps`, and it writes `Prefs`. |
+| 23i | About window | `ui/dialog`: `AboutDialog` | ⏳ | *Independent.* It is a `JDialog` and takes no type from rows 23a to 23h. |
+| 23j | File chooser | `ui/dialog`: `PlatformFileDialog`, `PropertiesStateStore` | ⏳ | After 28c: `PlatformFileDialog` converts an `ExtensionFileFilter`. `MainFrame` is the only caller of both types. |
+| 24a | Action base | `ui/action`: `UIAction`, `SelectableUIAction`, `StickyUIAction`, `ActionGroup` | ⏳ | After 20, 22, 23a and 28a: `UIAction` reads `ElementSelection`, `InsertionPointMode`, `BaseDialog` and `Prefs`. |
+| 24b | Entry mode and element type | `ui/action`: `ModeAction`, `CycleModeAction`, `RestModeAction`, `ElementTypeAction`, `FinalDoubleBarlineAction`, `DurationActionGroup`, `NonDurationActionGroup`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | After 24a. These actions post the five notifications. |
+| 24c | Note modifiers | `ui/action`: `PreviewElementAction`, `NoteOnlyAction`, `DotAction`, `AccidentalAction`, `ArticulationAction`, `DynamicMarkingAction`, `FermataAction` | ⏳ | After 24a: each of them answers a write through `UIAction.ElementModifiable`. |
+| 24d | Span and notation commands | `ui/action`: `TrillAction`, `TupletAction`, `HairpinAction`, `FirstSecondEndingAction`, `StemDirectionAction`, `ToggleNotationAction` | ⏳ | After 24a and 20: `TrillAction` and `HairpinAction` read `RangeQueries`. |
+| 24e | Edit commands | `ui/action`: `UndoRedoAction`, `UndoAction`, `RedoAction`, `CutAction`, `CopyAction`, `PasteAction`, `DeleteAction`, `SelectAllElementsAction`, `DeselectAction`, `InsertLineAction`, `EditLyricAction` | ⏳ | After 24a and 21. |
+| 24f | Dialog openers | `ui/action`: `DialogOpenAction`, `SongSettingsOpenAction`, `PreferencesOpenAction`, `AboutOpenAction`, `AnnotationAction`, `BeatChangeAction`, `TempoChangeAction`, `KeyChangeAction` | ⏳ | After 24a, 23d, 23e, 23g, 23h and 23i: each action opens a dialog of one of those rows. |
+| 24g | File commands | `ui/action`: `NewAction`, `OpenAction`, `OpenRecentAction`, `ClearRecentsAction`, `SaveAction`, `SaveAsAction`, `RevertToSavedAction`, `PrintAction`, `QuitAction`, `CloseWindowAction` | ⏳ | After 24a and 28a: `ClearRecentsAction` reads `RecentDocumentsManager`. |
+| 24h | Window and view commands | `ui/action`: `ZoomAction`, `ZoomLevelAction`, `ZoomWindowAction`, `MinimizeWindowAction`, `FocusScoreAction`, `ToggleMessagesAction` | ⏳ | After 24a. |
+| 24i | Launch | `ui/action`: `LaunchAction` | ⏳ | *Independent.* It extends `AbstractAction` and takes no type from rows 24a to 24h. |
+| 24j | Action registry | `ui/action`: `Actions` | ⏳ | It holds an instance of each action of rows 24a to 24h, so it is reviewed after all of them. |
 | 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar`; `message/notification`: `ApplicationDidBecomeActiveNotification`, `ApplicationDidEnterBackgroundNotification`, `LintCalloutWasDismissedNotification`, `LintMarkSelectionDidChangeNotification`, `LintMarkWasHoveredNotification`, `MenuWillOpenNotification`, `MusicSelectionDidChangeNotification`, `TextEditingDidChangeNotification` | ⏳ | *(undecomposed)* |
 | 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback`; `util`: `SystemThemeDetector`, `UIUtils`; `message/notification`: `PlaybackStateDidChangeNotification`, `ZoomDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
 | 27 | MIDI | `midi` | ⏳ | *Independent.* |
-| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `DesktopUtils`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | After 23, 24, 25, 26 and 28a, which own the static senders on the message bus: this pass makes the bus an object. The utilities are swept as encountered. |
+| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `DesktopUtils`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | After 23a, 24j, 25, 26 and 28a, which own the static senders on the message bus: this pass makes the bus an object. The utilities are swept as encountered. |
 | 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked
@@ -263,7 +281,7 @@ the reason for it is still in hand.
   writer's arm.
 - **→ Pass 28b.** `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
   `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`.
-- **→ Pass 23.** `ui/dialog/ResolutionDialog.form` is orphaned: no
+- **→ Pass 23a.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
@@ -322,7 +340,7 @@ the reason for it is still in hand.
   a dirty document is not offered for saving, and the only JVM task today,
   `MidiController::closeMidi` (`ui/playback/MidiController.java:212`), runs on the hook thread.
   Row 30 states whether that is the intended behavior of a fatal error.
-- **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
+- **→ Pass 24j.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
   `StaticVariableMayNotBeInitialized`, `StaticNonFinalField` and
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
@@ -332,8 +350,8 @@ the reason for it is still in hand.
   a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
   an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
-- **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
-  `ui/dialog/SongSettingsControllerTest` by pass 12e. Pass 15b changed both again. Both are
+- **→ Pass 23e, Pass 23g.** `ui/dialog/KeyChangeDialogControllerTest` (23e) was changed by pass 12d, and
+  `ui/dialog/SongSettingsControllerTest` (23g) by pass 12e. Pass 15b changed both again. Both are
   untriaged.
 - **→ Pass 25.** `ui/component/ReportPanelStatusTest` was changed by pass 15b and is untriaged.
 - **→ Pass 25.** `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for
@@ -344,24 +362,27 @@ the reason for it is still in hand.
   replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
   `:76`).
 - **→ Pass 25.** `SongDocument` (`SongDocument.java:69`) builds the song's one `UndoHistory`.
-  `MainFrame.java:878` and `RevertToSavedAction.java:62` (row 24) are the only handlers of
+  `MainFrame.java:878` and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 22, 23, 24, 25, 26.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25, 26.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
-  - row 24, actions: `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:425`) and
+  - rows 24a to 24e, actions (24a holds `UIAction`; 24b holds `ElementTypeAction`; 24c holds the
+    accidental, articulation, dynamic, fermata and dot actions; 24d holds the trill, ending,
+    notation, stem and tuplet actions; 24e holds the paste, cut and line actions):
+    `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:425`) and
     its 13 callers (`TrillAction.java:59`, `ElementTypeAction.java:239`, `PasteAction.java:48`,
     `FirstSecondEndingAction.java:42`, `InsertLineAction.java:62`, `ToggleNotationAction.java:160`,
     `AccidentalAction.java:160`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
     `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
-  - row 23, dialog controllers: `AnnotationController.java:49`, `BeatChangeController.java:44`,
-    `TempoChangeController.java:48`, `SongTempoController.java:58`,
-    `SongSettingsController.java:101`, `KeyChangeDialogController.java:140-152`, the abstract
-    `AttachmentDialogController.opName(AttachmentOp)` (`:74`), and
-    `DocumentDialogController.edit(OpName, …)` (`:69`).
+  - rows 23b, 23d, 23e and 23g, dialog controllers: `AnnotationController.java:49`,
+    `BeatChangeController.java:44`, `TempoChangeController.java:48`, `SongTempoController.java:58`
+    and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:74`) (23d);
+    `KeyChangeDialogController.java:140-152` (23e); `SongSettingsController.java:101` (23g); and
+    `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
   - row 25: `ScoreViewController.java:556`, `:589`, `:628`; `LyricEditor.java:806`;
     `PreviewElementInserter.java:191`.
   - rows 22 and 26: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
@@ -397,7 +418,7 @@ the reason for it is still in hand.
   what is under the pointer, because the layout does not hold the placed element yet. Pass 31
   made this change. `e2e/GraceEntryTest.testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost`
   covers the provisional placement; no test covers the renewal after an edit.
-- **→ Pass 24.** `e2e/CheckMarkAfterUndoTest` was added by pass 31 and is untriaged: its subject is
+- **→ Pass 24d.** `e2e/CheckMarkAfterUndoTest` was added by pass 31 and is untriaged: its subject is
   the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
@@ -407,17 +428,18 @@ the reason for it is still in hand.
   `LyricEditorAcrossLineBreakTest`. Pass 32 changed and added the parts of `MessagesPanelDriver`,
   `MessagesPanelMarksTest` and `AttachmentNotHeldReportTest` that check a row's drawn text and place,
   with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
-- **→ Pass 23.** These e2e tests were promoted from manual dialog checks and are untriaged:
-  `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
-  `AnnotationDialogKeepsOffsetTest`, `CancelKeepsTupletsTest`, `KeyChangeDriver`
-  (the driver), `KeyChangeDialogTest`, `KeyMoveStrandsKeyChangeTest`, `PreferencesDialogTest`
-  and `SongSettingsDialogTest`.
+- **→ Pass 23d, Pass 23e, Pass 23g, Pass 23h.** These e2e tests were promoted from manual dialog
+  checks and are untriaged: `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
+  `AnnotationDialogKeepsOffsetTest` and `CancelKeepsTupletsTest` (23d); `KeyChangeDriver`
+  (the driver), `KeyChangeDialogTest` and `KeyMoveStrandsKeyChangeTest` (23e);
+  `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h).
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged. Pass 13 added the grace pitch cases, and pass 18c2 the case of a grace note pressed
   between two notes; they are untriaged too.
-- **→ Pass 23.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest`, for when the checkbox is
-  enabled and when the (none) row can be chosen, and changed `ui/dialog/TempoSectionTest` and
-  `ui/dialog/OtherValueComboBoxTest`. All three are untriaged.
+- **→ Pass 23c, Pass 23d.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest` (23d), for when
+  the checkbox is enabled and when the (none) row can be chosen, and changed
+  `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
+  untriaged.
 - **→ Pass 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`dom/NoteValue.java:28`). The
   tick resolution is a fact about note values: `NoteValue` states every length in terms of it. The
   correct structure: `dom` declares it and `midi` reads it.
@@ -436,14 +458,14 @@ the reason for it is still in hand.
 - **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
   switch over `Mutation` with no `default` arm. A new mutation that moves element indices compiles
   there only after the selection pass decides how it splices.
-- **→ Pass 24.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
+- **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
   (`ui/action/UIAction.java:186`) answers an `ElementWrite<? super E>` for an element; `plan`
   applies it to a stand-in clone through `ElementWrite.applied`, and the plan's mutation lands it
   through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
   `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
   action the actions pass adds answers a write: the element setters are package-private in `dom`,
   so a direct write does not compile outside `dom`.
-- **→ Pass 24.** `e2e/NoteActionUndoTest` was added by pass 13 and is untriaged: its subject is the
+- **→ Pass 24c.** `e2e/NoteActionUndoTest` was added by pass 13 and is untriaged: its subject is the
   undo of a note command of the toolbar.
 - **→ Pass 25.** Two decisions of pass 13 bind the score components.
   - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
@@ -489,14 +511,14 @@ the reason for it is still in hand.
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
   `prefs/Prefs` and `prefs/RecentDocumentsManager` (row 28a), `ui/playback/PlaybackController`
-  (row 26), `ui/dialog/BaseDialog`'s visible-dialog counter (row 23), `ui/action/Actions`
-  (row 24) and `MainFrame`'s `InstanceHolder` (row 25). `dom/Song` builds its own `EditSession`
+  (row 26), `ui/dialog/BaseDialog`'s visible-dialog counter (row 23a), `ui/action/Actions`
+  (row 24j) and `MainFrame`'s `InstanceHolder` (row 25). `dom/Song` builds its own `EditSession`
   (`dom/Song.java:108`, `:138`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 23, Pass 24, Pass 25, Pass 26, Pass 28a.** Each of these rows owns a static sender on
+- **→ Pass 23a, Pass 24j, Pass 25, Pass 26, Pass 28a.** Each of these rows owns a static sender on
   the message bus (see the **→ Pass 28e** entry on the bus as an object): `BaseDialog`'s
-  visible-dialog counter (23), `Actions` (24), `MainFrame`'s `InstanceHolder` (25),
+  visible-dialog counter (23a), `Actions` (24j), `MainFrame`'s `InstanceHolder` (25),
   `PlaybackController` (26), `Prefs` and `RecentDocumentsManager` (28a). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
@@ -506,7 +528,7 @@ the reason for it is still in hand.
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:448`) in the entry
   above.
-- **→ Pass 24.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
+- **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
   added by pass 14c and are untriaged: their subject is an action bound to a preference.
 - **→ Pass 20.** `ui/selection/SelectionCoordinatorTest` and `e2e/SelectAllElementsTest` were added
   by pass 14c, and `ui/selection/RangeQueriesTest` was changed by it. Pass 18d added the cases of the
@@ -546,11 +568,11 @@ the reason for it is still in hand.
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. This row's caller: `ui/edit/EditModeManager.java:109`.
-- **→ Pass 24.** The bus holds a process listener strongly, and a subscription made with
+- **→ Pass 24b, Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. This row's callers: `ui/action/Actions.java:406`,
-  `ui/action/NonDurationActionGroup.java:43`, `ui/action/DurationActionGroup.java:36`.
+  whether it stays reachable. The callers: `ui/action/Actions.java:406` (24j),
+  `ui/action/NonDurationActionGroup.java:43` and `ui/action/DurationActionGroup.java:36` (24b).
 - **→ Pass 25.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -588,9 +610,10 @@ the reason for it is still in hand.
   `get`, and bold and italic from `getFont`. `withFont(FontKey, DocumentFont)` has six callers, two in
   each song settings tab. `DocumentFont` and `FontSize` are reviewed; the row reviews the rest of
   `DocumentFonts` against that split.
-- **→ Pass 23.** The `/check` of pass 16d1 (commit d88aa4fb1) changed `ui/dialog/FontSettingRow`, the
-  three song settings tabs (`SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`)
-  and `ui/dialog/fontchooser/panes/SizePane`. Each tab holds a `DocumentFont` for each role.
+- **→ Pass 23f, Pass 23g.** The `/check` of pass 16d1 (commit d88aa4fb1) changed `ui/dialog/FontSettingRow`
+  and the three song settings tabs (`SongSettingsTitleTab`, `SongSettingsFontTab`,
+  `SongSettingsAttributionTab`), which are in row 23g, and `ui/dialog/fontchooser/panes/SizePane`, which
+  is in row 23f. Each tab holds a `DocumentFont` for each role.
   `FontSettingRow` writes the chooser's font only when it differs from the font the chooser opened with,
   so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
   `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
@@ -624,7 +647,7 @@ the reason for it is still in hand.
   `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
   sealed result for the save, because a caller that ignores a returned value compiles and would go on to
   `document.markSavedTo`.
-- **→ Pass 24 (Actions), and pass 25 for `MainFrame`.** No code asks whether a file exists before it
+- **→ Pass 24g (File commands), and pass 25 for `MainFrame`.** No code asks whether a file exists before it
   opens it. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
   `OPEN_MOST_RECENT` case of `MainFrame.performStartupAction` (`ui/component/MainFrame.java`) only call
   `MainFrame.openFile`; `SongFileLoader` answers `SongLoadResult.FileNotFound`, `ScoreView.openFile` shows
@@ -1173,5 +1196,5 @@ when the user changes the decision.
 ## Blockers
 
 **None.** Every track that held a pass back has landed on `develop`: the dialog
-redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Pass 23
-begins on the package that track left behind.
+redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Passes 23a
+to 23j begin on the package that track left behind.
