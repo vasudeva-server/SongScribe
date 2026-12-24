@@ -324,21 +324,36 @@ final class AppDriver {
 
             var local = new Point(screenPoint);
             SwingUtilities.convertPointFromScreen(local, component);
-            var modifiers = modifierMask | InputEvent.BUTTON1_DOWN_MASK;
-            var now = System.currentTimeMillis();
-
-            for (var id : new int[]{
-                MouseEvent.MOUSE_PRESSED,
-                MouseEvent.MOUSE_RELEASED,
-                MouseEvent.MOUSE_CLICKED}) {
-                component.dispatchEvent(new MouseEvent(
-                    component, id, now, modifiers,
-                    local.x, local.y, 1, false,
-                    MouseEvent.BUTTON1));
-            }
+            dispatchSyntheticClickOn(component, local, modifierMask);
         });
 
         pause();
+    }
+
+    /**
+     * As {@link #menuShortcutClickAt}, for a component outside the main window, such as one in a
+     * dialog.
+     *
+     * @param point in the coordinates of {@code component}
+     */
+    void menuShortcutClickOn(Component component, Point point) {
+        GuiActionRunner.execute(() -> dispatchSyntheticClickOn(component, point, UIUtils.MENU_SHORTCUT_MASK));
+        pause();
+    }
+
+    private static void dispatchSyntheticClickOn(Component component, Point point, int modifierMask) {
+        var modifiers = modifierMask | InputEvent.BUTTON1_DOWN_MASK;
+        var now = System.currentTimeMillis();
+
+        for (var id : new int[]{
+            MouseEvent.MOUSE_PRESSED,
+            MouseEvent.MOUSE_RELEASED,
+            MouseEvent.MOUSE_CLICKED}) {
+            component.dispatchEvent(new MouseEvent(
+                component, id, now, modifiers,
+                point.x, point.y, 1, false,
+                MouseEvent.BUTTON1));
+        }
     }
 
     /**

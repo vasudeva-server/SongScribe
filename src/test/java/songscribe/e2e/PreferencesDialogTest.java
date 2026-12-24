@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -316,9 +317,7 @@ class PreferencesDialogTest extends E2ETest {
 
         list.clickItem(clickedRow);
         app.robot().waitForIdle();
-        assertThat(AppDriver.readOnEventThread(() -> Prefs.getInt(PrefsKey.INSTRUMENT)))
-            .as("the click stores the instrument")
-            .isEqualTo(clickedProgram);
+        assertThat(storedInstrument()).as("the click stores the instrument").isEqualTo(clickedProgram);
 
         dialog.button(PreferencesDialog.SCALE_BUTTON).click();
         app.robot().waitForIdle();
@@ -336,6 +335,33 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
 
         return instruments;
+    }
+
+    @Test
+    void testAClickedInstrumentIsStoredAndACommandClickOnItKeepsItSelected() {
+        var instruments = loadedInstruments();
+        var dialog = openPreferences();
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        var listFixture = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
+        var list = listFixture.target();
+        var row = AppDriver.readOnEventThread(() -> list.getSelectedIndex() == 0 ? 1 : 0);
+        var program = instruments.get(row).program().number();
+
+        listFixture.clickItem(row);
+        app.robot().waitForIdle();
+
+        assertThat(GuiActionRunner.execute(list::getSelectedIndex)).as("the clicked row").isEqualTo(row);
+        assertThat(storedInstrument()).as("the click stores the instrument").isEqualTo(program);
+
+        var cell = AppDriver.readOnEventThread(() -> list.getCellBounds(row, row));
+        app.menuShortcutClickOn(list, new Point((int) cell.getCenterX(), (int) cell.getCenterY()));
+
+        assertThat(GuiActionRunner.execute(list::getSelectedIndex)).as("the row after the Command-click").isEqualTo(row);
+        assertThat(storedInstrument()).as("the Command-click keeps the instrument").isEqualTo(program);
+    }
+
+    private static int storedInstrument() {
+        return AppDriver.readOnEventThread(() -> Prefs.intProperty(PrefsKey.INSTRUMENT).get());
     }
 
     private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {

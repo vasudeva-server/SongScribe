@@ -30,7 +30,7 @@ Tests:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -66,10 +66,6 @@ register at step 9, before this file is deleted.
 
 Each item is a claim of a findings agent, and its line numbers can be from before steps 2 and 3. The step that takes it confirms it in the tree.
 
-- **→ Step 7a.** Steps 2 and 3 changed production code that these e2e classes reach, and none was run:
-  `PreferencesDialogTest` (radio groups, tick sliders, instrument list), `SongTempoDialogTest` and
-  `NumericSpinnerRangeTest` (`NumericSpinner.intValue`), `SongSettingsDialogTest` (`BoundText`, the title
-  previews), and the tests of the annotation dialog (radio groups).
 - **→ Pass 25.** `ZoomStatusBarPanel.java:87-89` writes a `bind` by hand, and `:76` wires a `JSlider`
   listener by hand.
 
