@@ -84,9 +84,7 @@ public final class ZoomStatusBarPanel extends JPanel {
         percentButton.addActionListener(event -> percentMenu.show(percentButton, 0, percentButton.getHeight()));
         add(percentButton);
 
-        var zoomPercent = scoreView.zoomPercent();
-        updateState(zoomPercent.get());
-        bindings.onNotify(zoomPercent, () -> updateState(zoomPercent.get()));
+        bindings.bind(this::updateState, scoreView.zoomPercent());
     }
 
     private void buildPercentMenu(ScoreView scoreView) {

@@ -183,8 +183,7 @@ table, never up the numbers.
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | *Independent.* It imports only `dom` and `message`. |
 | 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | After 20 and 26c: it reads `SelectionCoordinator`, `LocalizedMessage` and `OptionDialogs`. *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `MidiController` (26f10), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |
 | 26f1 | Edit operations | `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | After 20: the operations read `ElementSelection`, `RangeQueries` and `SelectionCoordinator`. Above row 24a because the actions and the score view read these types. |
-| 29 | Bindings | `binding`, `ui/binding` | 🔄 | *Independent.* Before 28a: `Prefs` is built on `ViewProperty`. *Up the table:* `Controls` reads `TickSlider` (25d), and `Widgets` reads `TitlePreview` (25f). |
-| 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | After 29. `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
+| 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | *Independent.* `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
 | 28b | Text | `util`: `StringUtils` | ⏳ | *Independent.* It takes no type from another row. |
 | 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b: `FileUtils` reads `StringUtils.INDEX_NOT_FOUND`. |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
@@ -258,7 +257,8 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `report`, `smufl`
+- Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `report`,
+  `smufl`, `ui/binding`
 - `font`: `AttributionFonts`, `DocumentFont`, `FontDescription`, `FontSize`, `InstalledFonts`,
   `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
@@ -266,7 +266,7 @@ reviewed.
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/renderer`: `SlideRenderer`
-- `binding`: `ObservableView`
+- `ui/playback`: `ScalePlayer`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CollisionRegion`,
   `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `ElementAtColumn`, `ElementColumn`,
@@ -361,20 +361,27 @@ the reason for it is still in hand.
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
 - **→ Pass 28a.** `Prefs.resetAll()` has no production caller and is the only
-  producer of `PrefsKey.ALL`; delete both, and the `key == PrefsKey.ALL`
-  branches in `BaseDialog.GeometryResetSubscriber.prefsDidChange` and
-  `ScoreViewController.prefsDidChange` that exist only to catch it.
-  `Prefs.reset` has no production caller either. It goes when tests can build
-  their own `PrefsStore`, together with the word `reset` in the class Javadoc of
-  `Prefs` and in the Javadoc of `putMap`. Until then the clean-up of tests calls
-  it.
-  `removeObsoleteKeysForTest`/`removeSystemDefaultKeysFromStoreForTest`/
-  `writeTypedForTest`/`migrateForTest` and the unflagged `getRawStored`/
-  `putRawStored` are visibility relaxations over a load pipeline welded to
-  `Prefs`'s constructor — extract a `PrefsStore`, constructed from a path, that
-  the pipeline runs against, so a test can build one directly. The store then
-  needs a test of an empty file, of text that is not JSON, and of JSON that is
-  not an object: each starts with no stored values.
+  producer of `PrefsKey.ALL`; delete both, with `PrefsTest.testResetAllNotifiesEveryView`, the
+  `PrefsKey.ALL` branches in `UIAction.prefsDidChange` and `ScoreViewController.prefsDidChange` that
+  exist only to catch it, and the comment in `ScoreViewController.prefsDidChange` that names `resetAll()`.
+  `Prefs.reset` has no production caller either. The load pipeline is part of `Prefs`'s constructor, so a
+  test cannot build one: extract a `PrefsStore`, constructed from a path, that the pipeline runs against.
+  `Prefs.reset` goes when tests can build their own store, together with the word `reset` in the class
+  Javadoc of `Prefs` and in the Javadoc of `putMap`. Until then the clean-up of tests calls it. The store
+  needs a test of an empty file, of text that is not JSON, and of JSON that is not an object: each starts
+  with no stored values.
+- **→ Pass 28a.** Pass 29 sealed the value types of `binding` (`binding/ObservableValue.java:29`,
+  `binding/Property.java:25`, `binding/StoredProperty.java:29`), so the `PrefsStore` that this row
+  extracts cannot implement one. It offers its values as `ViewProperty`, and `ViewProperty.stored()`
+  gives the `StoredProperty` that `Prefs.intProperty`, `booleanProperty` and `choiceProperty` return.
+  The compiler does not enforce one rule: every property of one key comes from one `ViewProperty`
+  (`Prefs.storedView`, `prefs/Prefs.java`), so that a write through one notifies the others. Keep one
+  view for each key however the values are stored.
+- **→ Pass 28a.** `prefs/JsonValuesTest` was added by pass 29, for a list with an item that is not a JSON
+  primitive, and `prefs/PrefsTest` was changed by it. Both are untriaged.
+- **→ Pass 25.** `ui/component/InputUtilsTest` was added by pass 29, for the two-line filter of the title
+  field (`ui/component/InputUtils.java`), and is untriaged. The pass also changed `e2e/AppDriver` (the
+  simulated click releases the mouse button) and `e2e/ScoreDriver` (it reads the selection).
 - **→ Pass 28a.** A value of the wrong kind in a `prefs.json` that was edited by hand, such as text
   where a number belongs, loads. The first read of it through `Prefs.getInt`, `getBoolean`,
   `intProperty` or `booleanProperty` then throws `ClassCastException`, which can be at the start of
@@ -451,7 +458,7 @@ the reason for it is still in hand.
   replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
   `:76`).
 - **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
-  `MainFrame.java:878` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
+  `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
 - **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v, 26f1.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
@@ -563,7 +570,7 @@ the reason for it is still in hand.
     `moveBy` distance is zero, so a caller commits at every release and never tests for movement
     itself. It has no `abort()`, because nothing cancels a drag. It has two callers:
     `NoteDragHandler` holds one from the press to the release
-    (`ui/component/score/NoteDragHandler.java:145`, `:252`), and `PitchShifter.shiftPitch`
+    (`ui/component/score/NoteDragHandler.java:143`, `:250`), and `PitchShifter.shiftPitch`
     (`ui/component/score/PitchShifter.java:62`) makes, moves and commits one for an arrow key. A
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
@@ -611,11 +618,11 @@ the reason for it is still in hand.
   `PlaybackController` (26f11), `Prefs` and `RecentDocumentsManager` (28a). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
-- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:415`) is `static`,
-  and its one caller is the static `MainFrame.main` (`:288`). It reaches the frame through
-  `getInstance()` at `:424`, `:431` and `:434`, two of them to call `showOpenDialog()` and
+- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:420`) is `static`,
+  and its one caller is the static `MainFrame.main` (`:293`). It reaches the frame through
+  `getInstance()` at `:429` and `:435`, to call `showOpenDialog()` and
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
-  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:448`) in the entry
+  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
   above.
 - **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
   added by pass 14c and are untriaged: their subject is an action bound to a preference.
@@ -670,7 +677,7 @@ the reason for it is still in hand.
   `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:93` (25r),
   `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:228` (25v),
   `ui/component/StatusBar.java:92` (25w), `ui/component/TupletPopupButton.java:48` (25x),
-  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:237` (25z).
+  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
 - **→ Pass 26f9, Pass 26f11.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -877,12 +884,12 @@ the reason for it is still in hand.
   points to `clearance` for a caller that must tell the two apart.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:118,141`, seven
   delegates at `:337-407`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:675,682,689`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:93`,
+  `LineComponent.java:651,658,665`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:93`,
   `PreviewElementManager.java:466,467`, `InsertionPointMode.java:339`. Hit resolution (18p) comes after
   Layout result. `LayoutResult.elementHitRectSs` (`:185-187`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
-  `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
-  `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
+  `HitRegionBuilder.java:95`, `LineSelectionHandler.java:170`, and in the e2e tree
+  `ScoreDriver.java:521`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:621-649`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
@@ -983,7 +990,7 @@ the reason for it is still in hand.
   (`layout/LayoutResult.java:185-187`) is the one caller of `ElementHitGeometry.elementHitRectSs`
   (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
-  lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
+  lint mark (`ui/component/score/LineSelectionHandler.java:170`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
 - **→ Pass 18p, Pass 19c, Pass 19e, Pass 19g, Pass 19h, Pass 20, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part, and
@@ -1220,6 +1227,11 @@ when the user changes the decision.
   visible when it holds only spaces of any kind, no-break spaces included, and characters that draw
   nothing, such as zero-width characters. Beside visible text such characters stay, at the ends of the
   text too.
+- No empty line stands ahead of the text of a title. Enter in front of a one-line title, Enter in an
+  empty title, or a space typed in place of the first line beeps and changes nothing. The line that the
+  user is about to type may be empty, and a space typed into an empty title stays. A deletion is never
+  refused: an empty first line that it leaves goes when the user types on the second line or leaves the
+  field.
 
 **Attachments and playback**
 
@@ -1237,6 +1249,21 @@ when the user changes the decision.
   unpaired grace notes (GitHub issue #877).
 - In Preferences, a click on the instrument that is already selected plays one note on it. While the
   instrument scale plays, that click does nothing, and the scale goes on without a restart.
+- In Preferences, the label and the tooltip of the scale button name what the next click does, to play
+  the scale or to stop it. They follow the scale however it started or stopped. The words are in
+  `strings.properties`, and the user approved them.
+- The instrument scale of Preferences and the playback of the score never sound together: the scale
+  button stops the score, and Play stops the scale. The scale also stops at Stop, at a new or opened
+  song, at a change of tab, and when the Preferences window loses the focus. It stays silent when the
+  user comes back.
+- While the instrument scale plays, the mouse selects and drags in the score as it does in silence. Only
+  playback of the score refuses the mouse.
+
+**Preferences**
+
+- A preferences file that is empty, is not JSON or does not hold a JSON object does not stop the app: it
+  starts with the default settings. A preference that holds a damaged list reads as its default, and the
+  other preferences keep their values.
 
 **Endings**
 
