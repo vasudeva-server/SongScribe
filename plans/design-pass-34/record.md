@@ -18,8 +18,8 @@ contract of `src/main/java/songscribe/dom/Ending.java`, `scripts/test.sh`, `buil
 | 4 Contracts | ✅ | n/a | — | Step 5 derives the table from the contract of `MeasureBuilder.buildLines`. |
 | 5 Tests and test-only surface | ✅ | n/a | — | No test-only surface. |
 | 6 Coverage and mutation | ✅ | n/a | — | One row added to the table, for an end bar that music follows. No mutation run. |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | No checklist and no e2e run: no geometry or rendering changed. The one changed behavior is how a file is read, and `testing-e2e.md` keeps load fidelity in the unit tests; `MusicXmlEndingTest` holds it. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
