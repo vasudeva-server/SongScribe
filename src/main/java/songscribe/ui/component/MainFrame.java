@@ -97,7 +97,6 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.util.ExtensionFileFilter;
 import songscribe.util.FileUtils;
 import songscribe.util.ModifierState;
 import songscribe.util.UIUtils;
@@ -935,36 +934,40 @@ public class MainFrame extends JFrame {
         }
     }
 
-    private static ExtensionFileFilter[] openFilters() {
+    private static SystemFileChooser.FileNameExtensionFilter[] openFilters() {
         var formats = SongFormat.values();
-        var filters = new ArrayList<ExtensionFileFilter>();
+        var filters = new ArrayList<SystemFileChooser.FileNameExtensionFilter>();
         var allExtensions = Arrays.stream(formats)
             .flatMap(format -> format.extensions().stream())
             .toArray(String[]::new);
-        filters.add(new ExtensionFileFilter(Strings.get(Strings.FILTER_ALL_SUPPORTED), allExtensions));
+        filters.add(new SystemFileChooser.FileNameExtensionFilter(
+            Strings.get(Strings.FILTER_ALL_SUPPORTED),
+            allExtensions
+        ));
 
         for (var format : formats) {
             var label = switch (format) {
                 case MUSICXML -> Strings.FILTER_MUSICXML;
                 case LEGACY -> Strings.FILTER_SONGSCRIBE;
             };
-            filters.add(new ExtensionFileFilter(Strings.get(label), format.extensions().toArray(String[]::new)));
+            filters.add(new SystemFileChooser.FileNameExtensionFilter(
+                Strings.get(label),
+                format.extensions().toArray(String[]::new)
+            ));
         }
 
-        return filters.toArray(ExtensionFileFilter[]::new);
+        return filters.toArray(SystemFileChooser.FileNameExtensionFilter[]::new);
     }
 
     public void showOpenDialog() {
-        var dialog = new PlatformFileDialog(
+        var file = PlatformFileDialog.showOpenDialog(
             this,
             Strings.get(Strings.DIALOG_OPEN_TITLE),
-            true,
-            openFilters(),
-            0
+            openFilters()
         );
 
-        if (dialog.showDialog()) {
-            openFile(dialog.getFile());
+        if (file != null) {
+            openFile(file);
         }
     }
 

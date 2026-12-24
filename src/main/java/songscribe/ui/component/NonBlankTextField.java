@@ -20,10 +20,8 @@
 package songscribe.ui.component;
 
 /**
- * A text field that installs its own {@link NonBlankGuard}.
- *
- * <p><strong>The field is never blank once focus has left it.</strong> Emptying it and moving on
- * beeps, says so, and puts back what was there; {@link NonBlankGuard} carries the rule.
+ * A text field that installs its own {@link NonBlankGuard}, which states what happens when focus
+ * leaves the field.
  *
  * <p>Whoever populates the field must call {@link #rememberCurrentText()} for the restored value
  * to be the one the user was looking at.

@@ -57,11 +57,11 @@ public sealed interface TempoMarking {
     record TextOnly(String description) implements TempoMarking {
 
         public TextOnly {
-            if (!accepts(description)) {
+            description = DESCRIPTION_RULE.clean(description);
+
+            if (description.isEmpty()) {
                 throw new IllegalArgumentException("A text-only tempo marking needs text");
             }
-
-            description = DESCRIPTION_RULE.clean(description);
         }
 
         /**

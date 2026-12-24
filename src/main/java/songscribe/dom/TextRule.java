@@ -20,7 +20,9 @@
 
 package songscribe.dom;
 
+import java.text.Normalizer;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -60,8 +62,7 @@ public enum TextRule {
 
     static final String LINE_FEED = "\n";
 
-    private static final Pattern SHORT_SMALL_A_PATTERN = shortAPattern("\u0103", "a");
-    private static final Pattern SHORT_CAPITAL_A_PATTERN = shortAPattern("\u0102", "A");
+    private static final Pattern SHORT_A_PATTERN = Pattern.compile("(?:[\u0103\u0102]|[aA]\u0306)(?!\\p{M})");
 
     // The complement of the Char production of XML 1.0. A surrogate that is not in a pair is in it.
     private static final Pattern UNSTORABLE_CHARACTER_PATTERN = Pattern.compile(
@@ -100,6 +101,22 @@ public enum TextRule {
     }
 
     /**
+     * For a text in which neither a blank line nor an indent means anything.
+     *
+     * @param text raw text, as typed or read from storage
+     * @return the lines of {@code text} that {@linkplain #hasVisibleText have visible text}, in order,
+     *     each cleaned by this rule and separated by line feeds, or {@code ""} when {@code text} has
+     *     no visible text
+     * @invariant every line of the result has visible text, and none has white space, as
+     *     {@link String#strip()} defines it, at either end
+     * @invariant idempotent: {@code cleanEachLine(cleanEachLine(text))} equals
+     *     {@code cleanEachLine(text)}
+     */
+    public String cleanEachLine(String text) {
+        return visibleLines(text).map(this::clean).collect(Collectors.joining(LINE_FEED));
+    }
+
+    /**
      * @return whether {@code text} holds a character that shows on the page and that an XML 1.0
      *     document can hold. These do not show: white space, a control character, a format character
      *     such as a zero-width joiner, and any other character that draws nothing on its own, such as
@@ -129,13 +146,10 @@ public enum TextRule {
         return LINE_BREAK_PATTERN.matcher(text).replaceAll(LINE_FEED);
     }
 
-    private static Pattern shortAPattern(String precomposed, String plain) {
-        return Pattern.compile("(?:" + precomposed + '|' + plain + "\u0306)(?!\\p{M})");
-    }
-
     private static String withPlainA(String text) {
-        var result = SHORT_SMALL_A_PATTERN.matcher(text).replaceAll("a");
-        return SHORT_CAPITAL_A_PATTERN.matcher(result).replaceAll("A");
+        // The canonical decomposition of a letter with a breve starts with the letter without it.
+        return SHORT_A_PATTERN.matcher(text)
+            .replaceAll(shortA -> Normalizer.normalize(shortA.group(), Normalizer.Form.NFD).substring(0, 1));
     }
 
     // A song file with a character that an XML 1.0 document cannot hold does not open again.

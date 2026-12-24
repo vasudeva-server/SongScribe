@@ -164,6 +164,10 @@ public final class RecordedChange {
             null);
     }
 
+    static RecordedChange songTitleAdded() {
+        return new RecordedChange(ChangeHeading.SONG_TITLE_ADDED, ChangeReason.General.NO_SONG_TITLE, null);
+    }
+
     static RecordedChange attachmentRemoved(Line line, Attachment attachment, ChangeReason reason) {
         var heading = switch (attachment) {
             case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;

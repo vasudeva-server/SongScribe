@@ -27,7 +27,6 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import songscribe.Strings;
 import songscribe.dom.Attribution;
 import songscribe.dom.FileDate;
 import songscribe.dom.Key;
@@ -94,7 +93,7 @@ public final class SongIO {
         private final ReaderChanges changes = new ReaderChanges();
 
         private String number = "";
-        private String title = Strings.get(Strings.DOCUMENT_UNTITLED);
+        private String title = "";
         private String place = "";
         private String year = "";
         @Nullable
@@ -203,8 +202,7 @@ public final class SongIO {
                     DocumentValidation.parseIntOrThrow(tag, str);
                 case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(str);
                 case XML_NUMBER -> number = str;
-                case XML_TITLE -> title =
-                    str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
+                case XML_TITLE -> title = str;
                 case XML_SUBTITLE -> subtitle = str;
                 case XML_PLACE -> place = str;
                 case XML_YEAR -> year = str;
@@ -246,7 +244,7 @@ public final class SongIO {
 
             song.setMetadata(new SongMetadata(
                 SongNumber.ofFileText(number, song::report),
-                new SongTitle(title),
+                SongTitle.ofFileText(title, song::report),
                 new SongSubtitle(subtitle),
                 new Attribution(
                     place,

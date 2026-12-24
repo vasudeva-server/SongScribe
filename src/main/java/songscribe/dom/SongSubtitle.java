@@ -26,7 +26,7 @@ package songscribe.dom;
  */
 public record SongSubtitle(String text) {
 
-    /** A subtitle of more lines has them joined into one with single spaces. */
+    /** The most lines that a subtitle holds. */
     public static final int MAX_LINES = 1;
 
     private static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
@@ -41,6 +41,6 @@ public record SongSubtitle(String text) {
      * @invariant idempotent: {@code new SongSubtitle(subtitle.text())} equals {@code subtitle}
      */
     public SongSubtitle {
-        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join(TextRule.LINE_FEED, LINE_BUDGET.fold(text)));
+        text = LINE_BUDGET.fold(TextRule.TYPOGRAPHIC_PLAIN_A.cleanEachLine(text));
     }
 }

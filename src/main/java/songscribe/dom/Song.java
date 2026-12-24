@@ -63,7 +63,7 @@ public final class Song {
 
     private SongMetadata metadata = new SongMetadata(
         SongNumber.NoNumber.INSTANCE,
-        new SongTitle(Strings.get(Strings.DOCUMENT_UNTITLED)),
+        SongTitle.untitled(),
         new SongSubtitle(""),
         Attribution.DEFAULT
     );

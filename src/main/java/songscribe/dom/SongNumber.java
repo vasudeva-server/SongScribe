@@ -21,6 +21,8 @@ package songscribe.dom;
 
 import java.util.function.Consumer;
 
+import songscribe.Strings;
+
 /**
  * The number of a song in its collection: nothing, or a whole number from {@value #MIN} to
  * {@value #MAX}.
@@ -34,6 +36,17 @@ public sealed interface SongNumber {
      * The digits 0 to 9 with no leading zero in every locale, or {@code ""} for no number.
      */
     String text();
+
+    /**
+     * @param titleText the text of the title, which can be empty while the user edits it
+     * @return the number, a period, a space and the title, such as "12. Aspiration", or
+     *     {@code titleText} alone when this is no number
+     */
+    default String numberedTitle(String titleText) {
+        var numberText = text();
+
+        return numberText.isEmpty() ? titleText : Strings.get(Strings.SONG_TITLE_NUMBERED, numberText, titleText);
+    }
 
     /**
      * Gives the number that the digits 0 to 9 of {@code text} name. Whitespace around them and zeros

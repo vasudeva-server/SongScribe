@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -134,7 +133,7 @@ class LineBudgetTest extends UnitTest {
         var raw = testCase.raw();
         var budget = testCase.budget();
 
-        assertThat(List.of("\r\n", "\r", "\f", "\u0085", "\u2028")).allSatisfy(lineBreak ->
+        assertThat(TextRuleTest.LINE_BREAKS).allSatisfy(lineBreak ->
             assertThat(budget.foldWhileEditing(raw.replace("\n", lineBreak))).isEqualTo(testCase.expected()));
     }
 

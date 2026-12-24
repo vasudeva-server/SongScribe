@@ -113,7 +113,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // re-packs the dialog when its height changes, and a preview following each keystroke
     // would resize the window under the user mid-word.
     private final Property<String> place =
-        Controls.text(placeField, Timing.ON_COMMIT, Attribution.PLACE_RULE::clean);
+        Controls.text(placeField, Timing.ON_COMMIT, Attribution.PLACE_RULE::cleanEachLine);
     private final Property<String> composer =
         Controls.text(composerField, Timing.ON_COMMIT, text -> new CreditedName(text).text());
     private final Property<String> lyricist =

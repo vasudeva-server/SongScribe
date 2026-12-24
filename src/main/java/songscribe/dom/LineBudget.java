@@ -27,9 +27,9 @@ import java.util.List;
  * The number of lines that a text may hold.
  *
  * <p>The budget is spent on lines that {@linkplain TextRule#hasVisibleText have visible text}. A
- * line without any is an artifact of where the text came from, so it is dropped and takes no line.
- * The lines that stay keep their order, and those past the budget are joined onto the last one
- * with single spaces.
+ * line without any is an artifact of where the text came from, so it takes no line of the budget
+ * and is dropped, except as {@link #foldWhileEditing} states. The lines that stay keep their
+ * order, and those past the budget are joined onto the last one with single spaces.
  */
 public record LineBudget(int lines) {
 
@@ -53,9 +53,7 @@ public record LineBudget(int lines) {
     }
 
     /**
-     * Folds a text that a field still edits.
-     *
-     * <p>A last line with no visible text, below a line that has some, is kept as it is while the
+     * A last line with no visible text, below a line that has some, is kept as it is while the
      * budget has room for it. After a paste of text that ends in a line break, or in a line break
      * and spaces, it is the row the caret is on. Dropping it would move the caret off the line that
      * the user is about to type.
@@ -70,9 +68,9 @@ public record LineBudget(int lines) {
      * @invariant idempotent: folding an already-folded text returns it unchanged
      */
     public String foldWhileEditing(String text) {
-        var folded = new ArrayList<>(fold(text));
-        var typedLines = TextRule.withLineFeeds(text).split(TextRule.LINE_FEED, -1);
-        var lastLine = typedLines[typedLines.length - 1];
+        var typedLines = List.of(TextRule.withLineFeeds(text).split(TextRule.LINE_FEED, -1));
+        var folded = joinSurplus(typedLines.stream().filter(TextRule::hasVisibleText).toList());
+        var lastLine = typedLines.getLast();
 
         if (!folded.isEmpty() && folded.size() < lines && !TextRule.hasVisibleText(lastLine)) {
             folded.add(lastLine);
@@ -81,15 +79,21 @@ public record LineBudget(int lines) {
         return String.join(TextRule.LINE_FEED, folded);
     }
 
-    List<String> fold(String text) {
-        var visible = TextRule.withLineFeeds(text).lines().filter(TextRule::hasVisibleText).toList();
+    /**
+     * @param text its lines all {@linkplain TextRule#hasVisibleText have visible text} and are
+     *     separated by line feeds, as {@link TextRule#cleanEachLine} gives them; it may be empty
+     */
+    String fold(String text) {
+        return String.join(TextRule.LINE_FEED, joinSurplus(text.lines().toList()));
+    }
 
-        if (visible.size() <= lines) {
-            return visible;
+    private List<String> joinSurplus(List<String> visibleLines) {
+        if (visibleLines.size() <= lines) {
+            return new ArrayList<>(visibleLines);
         }
 
-        var kept = new ArrayList<>(visible.subList(0, lines - 1));
-        kept.add(String.join(" ", visible.subList(lines - 1, visible.size())));
+        var kept = new ArrayList<>(visibleLines.subList(0, lines - 1));
+        kept.add(String.join(" ", visibleLines.subList(lines - 1, visibleLines.size())));
 
         return kept;
     }

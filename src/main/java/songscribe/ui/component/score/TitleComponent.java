@@ -29,7 +29,7 @@ import songscribe.ui.component.ScoreView;
 /**
  * Draws the song's title or subtitle on the score, sized as {@link TitleText} does.
  * <p>
- * An empty title or subtitle therefore has no hit area, and a double-click where it would sit does
+ * An empty subtitle therefore has no hit area, and a double-click where it would sit does
  * nothing; that is deliberate, because a placeholder target would put an invisible click-swallowing
  * strip above every score.
  */

@@ -29,8 +29,6 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
-import com.formdev.flatlaf.util.SystemInfo;
-
 public final class FileUtils {
 
     private FileUtils() {}
@@ -137,6 +135,20 @@ public final class FileUtils {
 
             throw failure;
         }
+    }
+
+    /**
+     * A file that already has one of {@code extensions}, in any case, is returned unchanged.
+     * Otherwise the first of them is added.
+     *
+     * @param extensions at least one, each lower case and without a period
+     */
+    public static File ensureExtension(File file, String... extensions) {
+        if (hasExtension(file, extensions)) {
+            return file;
+        }
+
+        return new File(file.getAbsolutePath() + '.' + extensions[0]);
     }
 
 }

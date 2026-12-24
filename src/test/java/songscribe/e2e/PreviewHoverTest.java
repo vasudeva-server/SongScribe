@@ -30,6 +30,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import songscribe.Strings;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
 import songscribe.dom.NoteElement;
@@ -94,9 +95,12 @@ class PreviewHoverTest extends E2ETest {
                     .isEqualTo(Accidental.SHARP);
                 assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
                 assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
+                var dotted = Strings.get(Strings.STATUS_BAR_DURATION_DOTTED);
+                var duration = dotted.substring(0, 1).toUpperCase() + dotted.substring(1)
+                    + ' ' + preview.getType().label();
                 assertThat(shownTextsOf(statusBar))
                     .as("the status bar names the dot and the duration, with a capital")
-                    .anySatisfy(text -> assertThat(text).endsWith("Dotted " + preview.getType().label()));
+                    .anySatisfy(text -> assertThat(text).endsWith(duration));
             }
         } finally {
             GuiActionRunner.execute(() -> statusBar.removePitchTextListener(listener));

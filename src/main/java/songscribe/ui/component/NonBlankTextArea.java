@@ -23,9 +23,9 @@ package songscribe.ui.component;
  * The multi-row counterpart of {@link NonBlankTextField}: a text area that installs its own
  * {@link NonBlankGuard}.
  *
- * <p><strong>The area is never blank once focus has left it.</strong> {@link NonBlankGuard}
- * carries the rule; the strip it performs on focus loss takes leading and trailing line breaks
- * along with spaces, and leaves an interior break alone.
+ * <p>{@link NonBlankGuard} states what happens when focus leaves the area. The strip it performs
+ * then takes leading and trailing line breaks along with spaces, and leaves an interior break
+ * alone.
  *
  * <p>Whoever populates the area must call {@link #rememberCurrentText()} for the restored value
  * to be the one the user was looking at.

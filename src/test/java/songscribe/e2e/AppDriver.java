@@ -627,7 +627,7 @@ final class AppDriver {
     }
 
     /**
-     * Waits for the native save panel, then cancels it. Do not call it on the event thread, which
+     * The save panel need not be open yet. Do not call it on the event thread, which
      * the panel holds.
      *
      * @return the file name that the panel showed

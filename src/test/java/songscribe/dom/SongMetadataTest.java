@@ -49,8 +49,12 @@ class SongMetadataTest extends UnitTest {
         return Stream.of(
             new FileNameCase("a title with no number is the name", NO_NUMBER, "Aspiration", "Aspiration"),
             new FileNameCase("a number is padded to three digits", seven, "Aspiration", "007 Aspiration"),
-            new FileNameCase("a longer number stays whole", largest, "Aspiration", "1000 Aspiration"),
+            new FileNameCase("a longer number stays whole", largest, "Aspiration", SongNumber.MAX + " Aspiration"),
             new FileNameCase("diacritics are removed", NO_NUMBER, "Gītā Ānanda", "Gita Ananda"),
+            new FileNameCase("a Korean syllable stays one character", NO_NUMBER, "\uD55C", "\uD55C"),
+            new FileNameCase(
+                "a Bengali vowel sign stays one character",
+                NO_NUMBER, "\u0995\u09CB", "\u0995\u09CB"),
             new FileNameCase("a line break is a space", NO_NUMBER, "One\nTwo", "One Two"),
             new FileNameCase(
                 "each character that a file name cannot hold is a space",
@@ -61,8 +65,7 @@ class SongMetadataTest extends UnitTest {
                 NO_NUMBER, "One\u3000\u00A0: Two", "One Two"),
             new FileNameCase("none stands at either end", seven, "?Who?", "007 Who"),
             new FileNameCase("a title that leaves nothing gives the number alone", seven, "?", "007"),
-            new FileNameCase("an empty title gives the number alone", seven, "", "007"),
-            new FileNameCase("an empty title with no number gives nothing", NO_NUMBER, "", ""));
+            new FileNameCase("a title that leaves nothing, with no number, gives nothing", NO_NUMBER, "?", ""));
     }
 
     @ParameterizedTest(name = "{0}")

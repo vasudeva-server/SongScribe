@@ -29,13 +29,15 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 /**
- * An {@link InputVerifier} for a field that may not be left blank. Emptying the field beeps, says
- * so, and puts back what was in it. Install it with
+ * An {@link InputVerifier} for a field that may not be left blank. Install it with
  * {@code field.setInputVerifier(new NonBlankGuard(field))}.
  *
- * <p><strong>The field is never blank once focus has left it, and never carries leading or
- * trailing whitespace.</strong> Whoever populates the field gives the guard the value it restores,
- * by calling {@link #rememberCurrentText()}. Blank, not empty, is the test: a field without
+ * <p>When focus leaves the field blank, an alert says so, and the field gets its last remembered
+ * text back. It stays blank when it never had any, so the dialog must still refuse a blank value.
+ * The field never carries leading or trailing whitespace once focus has left it.
+ *
+ * <p>Whoever populates the field gives the guard the value it restores, by calling
+ * {@link #rememberCurrentText()}. Blank, not empty, is the test: a field without
  * {@linkplain TextRule#hasVisibleText visible text} has no value.
  */
 public final class NonBlankGuard extends InputVerifier {
@@ -67,8 +69,8 @@ public final class NonBlankGuard extends InputVerifier {
     }
 
     /**
-     * Yielding either way keeps the guard from trapping the user: once the previous value is
-     * back the field is valid. A button that dismisses the dialog and never reads the field
+     * Yielding either way keeps the guard from trapping the user, above all in a field that has no
+     * remembered text and so stays blank. A button that dismisses the dialog and never reads the field
      * declines this verification instead; see {@link songscribe.ui.dialog.StandardDialog}.
      *
      * <p>A field whose text is already stripped is not written, so leaving it untouched fires

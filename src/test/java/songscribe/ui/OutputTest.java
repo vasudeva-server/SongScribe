@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
-import songscribe.dom.SongTitle;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
 
@@ -40,49 +39,33 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 /** Dialogs are suppressed in a unit test. */
 class OutputTest extends UnitTest {
 
-    private enum Title {
-        NONE(""),
-        SOME("Aspiration");
-
-        private final String text;
-
-        Title(String text) {
-            this.text = text;
-        }
-    }
-
     private enum Findings {
         NONE,
         SOME
     }
 
-    private record ConfirmCase(Output output, Title title, Findings findings, boolean allowed) {}
+    private record ConfirmCase(Output output, Findings findings, boolean allowed) {}
 
     private static Stream<ConfirmCase> confirmCases() {
         return Stream.of(
-            new ConfirmCase(Output.SAVE, Title.SOME, Findings.NONE, true),
-            new ConfirmCase(Output.SAVE, Title.SOME, Findings.SOME, true),
-            new ConfirmCase(Output.SAVE, Title.NONE, Findings.NONE, false),
-            new ConfirmCase(Output.SAVE, Title.NONE, Findings.SOME, false),
-            new ConfirmCase(Output.PRINT, Title.SOME, Findings.NONE, true),
-            new ConfirmCase(Output.PRINT, Title.SOME, Findings.SOME, false),
-            new ConfirmCase(Output.PRINT, Title.NONE, Findings.NONE, true),
-            new ConfirmCase(Output.PRINT, Title.NONE, Findings.SOME, false));
+            new ConfirmCase(Output.SAVE, Findings.NONE, true),
+            new ConfirmCase(Output.SAVE, Findings.SOME, true),
+            new ConfirmCase(Output.PRINT, Findings.NONE, true),
+            new ConfirmCase(Output.PRINT, Findings.SOME, false));
     }
 
     @Test
-    void testCasesCoverEveryOutputTitleAndReport() {
-        assertThat(confirmCases().map(c -> c.output().name() + c.title() + c.findings()).distinct())
-            .hasSize(Output.values().length * Title.values().length * Findings.values().length);
+    void testCasesCoverEveryOutputAndReport() {
+        assertThat(confirmCases().map(c -> c.output().name() + c.findings()).distinct())
+            .hasSize(Output.values().length * Findings.values().length);
     }
 
     @ParameterizedTest
     @MethodSource("confirmCases")
-    void testATitleRefusalStandsWhereALintFindingWouldAllowTheOutput(ConfirmCase testCase) {
+    void testASaveNeedsConsentAndAPrintNeedsNoFinding(ConfirmCase testCase) {
         var report = reportWith(testCase.findings());
 
-        assertThat(testCase.output().confirm(new JPanel(), new SongTitle(testCase.title().text), report))
-            .isEqualTo(testCase.allowed());
+        assertThat(testCase.output().confirm(new JPanel(), report)).isEqualTo(testCase.allowed());
     }
 
     private static LintReport reportWith(Findings findings) {

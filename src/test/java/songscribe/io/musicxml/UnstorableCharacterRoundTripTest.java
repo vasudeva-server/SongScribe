@@ -31,9 +31,22 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.Attribution;
+import songscribe.dom.Credit;
+import songscribe.dom.CreditedName;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Lyric;
+import songscribe.dom.LyricNotes;
+import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
+import songscribe.dom.PartialDate;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongMetadata;
 import songscribe.dom.SongMetadataFactory;
+import songscribe.dom.SongSubtitle;
+import songscribe.dom.SyllableEnd;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 
@@ -44,14 +57,16 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
 /**
  * A text with characters that an XML document cannot hold enters a song without them, and the saved
- * song opens again with the same text. There is one row for each type or setter that cleans its own
- * text; the title stands for each text that goes through a {@code TextRule}.
+ * song opens again with the same text. There is one row for each text that a song stores, because each
+ * is cleaned at a place of its own.
  */
 class UnstorableCharacterRoundTripTest extends UnitTest {
 
-    private static final String PASTED_TEXT = "Dol\u0001ce￾";
+    private static final String PASTED_TEXT = "Dol\u0001ce\uFFFE";
 
     private static final String STORED_TEXT = "Dolce";
+
+    private static final String OTHER_COMPOSER = "Traditional";
 
     /**
      * @param description the case, as the test's display name
@@ -76,6 +91,38 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                     return song;
                 },
                 song -> song.getMetadata().title().text()),
+            new TextCase("the subtitle",
+                text -> {
+                    var song = oneNoteSong();
+                    var metadata = song.getMetadata();
+                    song.setMetadata(new SongMetadata(
+                        metadata.number(), metadata.title(), new SongSubtitle(text), metadata.attribution()));
+                    return song;
+                },
+                song -> song.getMetadata().subtitle().text()),
+            new TextCase("the place",
+                text -> songWithAttribution(
+                    text, Attribution.DEFAULT.music().credit(), Attribution.DEFAULT.words()),
+                song -> song.getMetadata().attribution().place()),
+            new TextCase("the composer",
+                text -> songWithAttribution(
+                    Attribution.DEFAULT.place(), composer(text), Attribution.DEFAULT.words()),
+                song -> song.getMetadata().attribution().music().credit().name().text()),
+            new TextCase("the lyricist",
+                text -> songWithAttribution(
+                    Attribution.DEFAULT.place(), composer(OTHER_COMPOSER), lyricist(text)),
+                song -> song.getMetadata().attribution().words().name().text()),
+            new TextCase("a syllable",
+                text -> buildSong(line -> line.append(LyricNotes.syllable(text, SyllableEnd.WORD_END))),
+                song -> ((Lyric.Syllable) Objects.requireNonNull(
+                    song.getLine(0).getElement(0).getLyricForScript(Script.LATIN))).text().value()),
+            new TextCase("the lyrics below the score",
+                text -> {
+                    var song = oneNoteSong();
+                    song.setUnderLyrics(text);
+                    return song;
+                },
+                Song::getUnderLyrics),
             new TextCase("the Bengali lyrics",
                 text -> {
                     var song = oneNoteSong();
@@ -83,6 +130,20 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                     return song;
                 },
                 Song::getBanglaLyrics),
+            new TextCase("the translation",
+                text -> {
+                    var song = oneNoteSong();
+                    song.setTranslatedLyrics(text);
+                    return song;
+                },
+                Song::getTranslatedLyrics),
+            new TextCase("the footnotes",
+                text -> {
+                    var song = oneNoteSong();
+                    song.setFootnotes(text);
+                    return song;
+                },
+                Song::getFootnotes),
             new TextCase("an annotation",
                 text -> buildSong(line -> {
                     var note = crotchet();
@@ -110,6 +171,23 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
 
     private static Song oneNoteSong() {
         return buildSong(line -> line.append(crotchet()));
+    }
+
+    private static Credit<MusicSource> composer(String name) {
+        return new Credit<>(new CreditedName(name), MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE);
+    }
+
+    private static Credit<LyricsSource> lyricist(String name) {
+        return new Credit<>(new CreditedName(name), LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE);
+    }
+
+    private static Song songWithAttribution(
+        String place, Credit<MusicSource> music, Credit<LyricsSource> words) {
+        var song = oneNoteSong();
+        var metadata = song.getMetadata();
+        var attribution = new Attribution(place, new MusicCredit(music, false), words, false);
+        song.setMetadata(new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
+        return song;
     }
 
     private static Song songWithMarking(TempoMarking marking) {

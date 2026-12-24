@@ -67,7 +67,29 @@ class InputUtilsTest extends UnitTest {
             ),
             new InsertionCase("text loses its blank first line", "", atStart, "\nOne", "One"),
             new InsertionCase("text loses its blank line in the middle", "", atStart, "One\n\nTwo", "One\nTwo"),
-            new InsertionCase("text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three")
+            new InsertionCase("text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three"),
+            new InsertionCase("a foreign line break goes in as a line feed", "", atStart, "One\u2028Two", "One\nTwo"),
+            new InsertionCase(
+                "text with a break ahead of an existing one keeps the text and joins the later line",
+                "One\nTwo",
+                Selected.none("O".length()),
+                "x\n",
+                "Ox\nne Two"
+            ),
+            new InsertionCase(
+                "a break over a selected break and line stays",
+                "One\nTwo",
+                new Selected("One".length(), "One\nTwo".length()),
+                "\n",
+                "One\n"
+            ),
+            new InsertionCase(
+                "text over a selected line joins it past the limit",
+                "One\nTwo",
+                new Selected("One\n".length(), "One\nTwo".length()),
+                "x\ny",
+                "One\nx y"
+            )
         );
     }
 

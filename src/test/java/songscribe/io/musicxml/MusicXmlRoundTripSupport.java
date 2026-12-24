@@ -143,8 +143,8 @@ final class MusicXmlRoundTripSupport {
      * Minimal SongScribe provenance block. Every hand-built {@code <score-partwise>}
      * fixture read through {@link MusicXmlReader} must carry the {@code <software>} value
      * {@link SoftwareProvenance#SOFTWARE}, or the reader's provenance gate
-     * refuses the document before mapping any of it. Fixtures insert this immediately after the
-     * root element so future fixtures inherit the tag instead of silently breaking.
+     * refuses the document before mapping any of it. A fixture takes this block from
+     * here so that future fixtures inherit the tag instead of silently breaking.
      */
     static final String SOFTWARE_IDENTIFICATION =
         "  " + openTag(MusicXmlTags.IDENTIFICATION) + '\n' +
@@ -219,6 +219,7 @@ final class MusicXmlRoundTripSupport {
         return
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             openTag(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.ATTR_VERSION, MusicXmlTags.VERSION_VALUE) + '\n' +
+            "  " + element(MusicXmlTags.MOVEMENT_TITLE, "Untitled") + '\n' +
             SOFTWARE_IDENTIFICATION +
             TEST_DEFAULTS +
             "  " + openTag(PART_LIST) + '\n' +

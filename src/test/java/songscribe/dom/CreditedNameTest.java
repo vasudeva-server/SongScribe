@@ -49,6 +49,7 @@ class CreditedNameTest extends UnitTest {
             new NameCase("a blank line becomes one line break", "First\n\nSecond", "First\nSecond"),
             new NameCase("a line of spaces becomes one line break", "First\n \nSecond", "First\nSecond"),
             new NameCase("a space before a blank line goes", "First \n\nSecond", "First\nSecond"),
+            new NameCase("spaces in front of a second line go", "First\n  Second", "First\nSecond"),
             new NameCase("line breaks around the name are trimmed", "\nFirst\n", "First"),
             new NameCase(
                 "quotes, dashes and dots become typographic", "\"Name\" -- it's ...", "“Name” — it’s …"),

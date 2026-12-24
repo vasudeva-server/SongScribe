@@ -83,7 +83,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         new NonBlankTextArea(SongTitle.MAX_LINES, TITLE_FIELD_COLUMNS);
     private final Property<String> number = Controls.text(numberField, Timing.WHILE_TYPING);
     private final Property<String> title =
-        Controls.text(titleField, Timing.WHILE_TYPING, text -> new SongTitle(text).text());
+        Controls.text(titleField, Timing.WHILE_TYPING, SongTitle::cleanedText);
 
     // The title-font chooser's description label. The title font is this tab's own
     // context — no Swing component holds it — so titleFont is where it lives, and
@@ -153,7 +153,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // condition reads the property, which follows the document, so it answers to a
         // paste or a cut as readily as to typing — where titleField's own guard speaks
         // only once focus leaves.
-        requireValid(bindings().computed(() -> !getSongTitle().text().isEmpty()));
+        requireValid(bindings().computed(() -> !cleanedTitle().isEmpty()));
 
         // Each preview sizes itself to its text and is centered in a PreviewRow, which carries
         // the page colour and is one score line wide.
@@ -163,7 +163,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
         dialogBindings.bind(titlePreview::setContent, dialogBindings.computed(() -> new TitlePreview.Content(
-            getSongTitle().numbered(getSongNumber()),
+            getSongNumber().numberedTitle(cleanedTitle()),
             wrapWidthSs.get()
         )));
         dialogBindings.bind(subtitlePreview::setContent, dialogBindings.computed(() -> new TitlePreview.Content(
@@ -388,6 +388,12 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         return panel;
     }
 
+    /** Empty while the title field shows nothing, which no {@link SongTitle} can be. */
+    private String cleanedTitle() {
+        return SongTitle.cleanedText(title.get());
+    }
+
+    /** Call it only for the commit: OK is available only while the title has visible text. */
     SongTitle getSongTitle() {
         return new SongTitle(title.get());
     }
@@ -418,7 +424,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
     private void takeTitleFromLyrics() {
         var maxWords = ((Number) takeFirstWordsSpinnerModel.getValue()).intValue();
-        title.set(SongTitle.fromLyricWords(lyricWords, maxWords).text());
+        title.set(SongTitle.textFromLyricWords(lyricWords, maxWords));
 
         // Words that hold only punctuation, such as "…", can give an empty title, which the guard
         // ignores — so the title the button failed to improve on is still what comes back if the

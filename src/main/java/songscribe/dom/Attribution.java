@@ -31,7 +31,9 @@ import songscribe.Strings;
 /**
  * Who a song is credited to, where it was composed and when.
  *
- * @param place                 cleaned on construction by {@link #PLACE_RULE}
+ * @param place                 each line is cleaned on construction by {@link #PLACE_RULE}, so every
+ *                              line {@linkplain TextRule#hasVisibleText has visible text} and no white
+ *                              space at either end; empty for a song that states no place
  * @param words                 its date is empty when it equals the date of {@code music}, so that
  *                              an empty date means the words have none of their own
  * @param unofficialTranslation whether the translation of the words is by someone other than Sri
@@ -53,7 +55,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         }
     }
 
-    /** The record cleans {@link #place} by this rule, so a short A stays. */
+    /** The record cleans each line of {@link #place} by this rule, so a short A stays. */
     public static final TextRule PLACE_RULE = TextRule.TYPOGRAPHIC;
 
     /**
@@ -106,7 +108,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      * built from both would name the same date twice.
      */
     public Attribution {
-        place = PLACE_RULE.clean(place);
+        place = PLACE_RULE.cleanEachLine(place);
 
         if (words.date().equals(music.credit().date())) {
             words = words.withoutDate();

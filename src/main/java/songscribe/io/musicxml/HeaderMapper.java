@@ -117,7 +117,8 @@ final class HeaderMapper {
      * credited the music that way. A {@code <creator>}, a {@code <miscellaneous-field>}
      * or a {@code <credit-type>} of a kind that this SongScribe does not define is dropped, because a
      * newer minor version can write one. A song number that is not a number is dropped and reported
-     * as a change.
+     * as a change. A title that is missing or has no visible text becomes {@link SongTitle#untitled()}
+     * and is reported as a change.
      *
      * @param score a score that {@link MusicXmlParser#parse} returned, so who wrote it has been
      *     judged and it has an {@code <identification>}
@@ -402,7 +403,7 @@ final class HeaderMapper {
 
         return new SongMetadata(
             SongNumber.ofFileText(number, report),
-            new SongTitle(title),
+            SongTitle.ofFileText(title, report),
             new SongSubtitle(subtitle),
             new Attribution(
                 place,

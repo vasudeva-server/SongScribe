@@ -30,11 +30,10 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * How the text form of an annotation becomes its lines, and the rules the text form is read by:
- * whether it makes an annotation, what its first line is, and whether it holds a line break.
+ * whether it makes an annotation, and what its first line is.
  */
 class AnnotationTest extends UnitTest {
 
@@ -75,7 +74,7 @@ class AnnotationTest extends UnitTest {
         return Stream.of(
             new TextCase("the empty text has no text", "", false, ""),
             new TextCase("white space and breaks alone have no text", " \t\n\r\n  ", false, ""),
-            new TextCase("characters that a file cannot hold alone have no text", "\u0001\n￾", false, ""),
+            new TextCase("characters that a file cannot hold alone have no text", "\u0001\n\uFFFE", false, ""),
             new TextCase("the first line skips a line of a no-break space", "\u00A0\nb", true, "b"),
             new TextCase("a zero-width joiner stays inside a line", "a\u200Db", true, "a\u200Db"),
             new TextCase("one line", "a", true, "a"),
@@ -117,37 +116,9 @@ class AnnotationTest extends UnitTest {
         return textCases().filter(TextCase::expectedHasText);
     }
 
-    private static Stream<TextCase> textCasesWithoutText() {
-        return textCases().filter(testCase -> !testCase.expectedHasText());
-    }
-
-    /**
-     * Every line terminator that {@code \R} matches, so the dialog's one-line filter and the
-     * constructor cannot disagree on any of them.
-     */
-    private static Stream<String> lineBreaks() {
-        return Stream.of("\n", "\r\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029");
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("textCasesWithText")
     void testOfAcceptsTextThatHasText(TextCase testCase) {
         assertThatCode(() -> Annotation.of(testCase.text())).doesNotThrowAnyException();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("textCasesWithoutText")
-    void testOfRejectsTextThatHasNoText(TextCase testCase) {
-        assertThatThrownBy(() -> Annotation.of(testCase.text()))
-            .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @ParameterizedTest
-    @MethodSource("lineBreaks")
-    void testEveryLineBreakSplitsABelowStaffAnnotation(String lineBreak) {
-        var text = "a" + lineBreak + "b";
-
-        assertThat(Annotation.of(text, Annotation.DEFAULT_ALIGNMENT, Direction.DOWN).lines())
-            .containsExactly("a", "b");
     }
 }

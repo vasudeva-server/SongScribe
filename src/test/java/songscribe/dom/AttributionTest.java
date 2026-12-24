@@ -74,28 +74,25 @@ class AttributionTest extends UnitTest {
         }
     }
 
-    static Stream<RawTextCase> rawTextCases() {
+    static Stream<RawTextCase> rawPlaceCases() {
         return Stream.of(
-            new RawTextCase("padding and a run of spaces", "  New   York  ", "New York"),
             new RawTextCase(
-                "straight quotes, a double hyphen and dots",
-                "\"Place\" -- it's ...",
-                "“Place” — it’s …"
+                "padding, a run of spaces, a double hyphen, straight quotes and a short A",
+                "  New   York -- \"Brahmă\" ",
+                "New York — “Brahmă”"
             ),
-            new RawTextCase("a short A", "Brahmă", "Brahmă"),
-            new RawTextCase("empty text", "", ""),
-            new RawTextCase("text of only whitespace", " \n\t ", ""),
-            new RawTextCase("text of only invisible characters", "\u00A0\u200B", "")
+            new RawTextCase(
+                "a blank line and spaces in front of the second line",
+                "New York\n\n   Paris",
+                "New York\nParis"
+            )
         );
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("rawTextCases")
-    void testNormalizePlaceCleansTheTextAndIsIdempotent(RawTextCase testCase) {
-        var once = Attribution.PLACE_RULE.clean(testCase.raw());
-
-        assertThat(once).isEqualTo(testCase.expected());
-        assertThat(Attribution.PLACE_RULE.clean(once)).isEqualTo(once);
+    @MethodSource("rawPlaceCases")
+    void testThePlaceIsCleanedOnConstructionAndKeepsAShortA(RawTextCase testCase) {
+        assertThat(undated(testCase.raw()).place()).isEqualTo(testCase.expected());
     }
 
     @Test

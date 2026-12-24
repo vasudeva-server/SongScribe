@@ -22,6 +22,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -36,7 +37,7 @@ class SongTitleTest extends UnitTest {
     private static final String CARRIAGE_RETURN = "\r";
     private static final String CRLF = "\r\n";
 
-    /** A raw title and what {@link SongTitle} promises to make of it. */
+    /** A raw title and what {@link SongTitle#cleanedText} promises to make of it. */
     private record TitleCase(String description, String raw, String expected) {
 
         @Override
@@ -104,25 +105,32 @@ class SongTitleTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("titleCases")
-    void testATitleKeepsTheFirstBreakAndCleansEachLine(TitleCase testCase) {
-        assertThat(new SongTitle(testCase.raw()).text()).isEqualTo(testCase.expected());
+    void testTheCleanedTextKeepsTheFirstBreakAndCleansEachLine(TitleCase testCase) {
+        assertThat(SongTitle.cleanedText(testCase.raw())).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("titleCases")
-    void testATitleOfTheTextOfATitleIsThatTitle(TitleCase testCase) {
-        var once = new SongTitle(testCase.raw());
+    void testCleaningACleanedTextGivesThatText(TitleCase testCase) {
+        var once = SongTitle.cleanedText(testCase.raw());
 
-        assertThat(new SongTitle(once.text())).isEqualTo(once);
+        assertThat(SongTitle.cleanedText(once)).isEqualTo(once);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("titleCases")
-    void testATitleReadsEveryLineEndingTheSameWay(TitleCase testCase) {
+    void testTheCleanedTextReadsEveryLineEndingTheSameWay(TitleCase testCase) {
         var raw = testCase.raw();
 
-        assertThat(new SongTitle(raw.replace(LINE_FEED, CRLF)).text()).isEqualTo(testCase.expected());
-        assertThat(new SongTitle(raw.replace(LINE_FEED, CARRIAGE_RETURN)).text()).isEqualTo(testCase.expected());
+        assertThat(SongTitle.cleanedText(raw.replace(LINE_FEED, CRLF))).isEqualTo(testCase.expected());
+        assertThat(SongTitle.cleanedText(raw.replace(LINE_FEED, CARRIAGE_RETURN))).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testATitleHoldsTheCleanedText() {
+        var raw = "  Brahmă  \n\n\"Two\"\nThree";
+
+        assertThat(new SongTitle(raw).text()).isEqualTo(SongTitle.cleanedText(raw));
     }
 
     /** The words of some lyrics and the title that their first {@code maxWords} words give. */
@@ -159,19 +167,19 @@ class SongTitleTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("lyricTitleCases")
-    void testFromLyricWordsJoinsTheFirstWords(LyricTitleCase testCase) {
+    void testTextFromLyricWordsJoinsTheFirstWords(LyricTitleCase testCase) {
         assertThat(titleOf(testCase.words(), testCase.maxWords())).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "\"{0}\" is dropped")
     @ValueSource(strings = {",", ";", ":", "-", "–", "—", ".", "…", "...", ",—"})
-    void testFromLyricWordsDropsAMarkThatClosesTheLastWord(String mark) {
+    void testTextFromLyricWordsDropsAMarkThatClosesTheLastWord(String mark) {
         assertThat(titleOf(List.of("my", "love" + mark), 2)).isEqualTo("my Love");
     }
 
     @ParameterizedTest(name = "\"{0}\" stays")
     @ValueSource(strings = {"e", "é", "é", "7", "?", "!", "”", "’", ")", "]", ".”"})
-    void testFromLyricWordsKeepsAnyOtherEndOfTheLastWord(String end) {
+    void testTextFromLyricWordsKeepsAnyOtherEndOfTheLastWord(String end) {
         assertThat(titleOf(List.of("my", "Lov" + end), 2)).isEqualTo("my Lov" + end);
     }
 
@@ -200,6 +208,6 @@ class SongTitleTest extends UnitTest {
     }
 
     private static String titleOf(List<String> words, int maxWords) {
-        return SongTitle.fromLyricWords(words, maxWords).text();
+        return SongTitle.textFromLyricWords(words, maxWords);
     }
 }

@@ -23,7 +23,6 @@ package songscribe.ui.component.score;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -43,6 +42,7 @@ class BalancedWrapTest extends UnitTest {
     private static final int FONT_SIZE = 12;
     private static final int SEARCHED_WORD_COUNT = 6;
     private static final List<Integer> SEARCHED_WORD_LENGTHS = List.of(1, 3, 4, 7);
+    private static final char FIRST_WORD_LETTER = 'a';
 
     /**
      * Metrics in which every character is exactly {@link #CHARACTER_WIDTH_VIEW_PX} wide, so a
@@ -85,21 +85,13 @@ class BalancedWrapTest extends UnitTest {
         assertThat(testCase.wrap()).containsExactlyElementsOf(testCase.expectedLines());
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("wrapCases")
-    void testWrapKeepsEveryWordInOrder(WrapCase testCase) {
-        var words = Arrays.stream(testCase.text().split("\\s+")).filter(word -> !word.isEmpty()).toList();
-
-        assertThat(String.join(" ", testCase.wrap())).isEqualTo(String.join(" ", words));
-    }
-
     /**
      * Tries every way of cutting a text into lines, over every text of up to
      * {@link #SEARCHED_WORD_COUNT} words of {@link #SEARCHED_WORD_LENGTHS}.
      */
     @ParameterizedTest
     @ValueSource(ints = {3, 5, 8, 12})
-    void testNoOtherSplitUsesFewerLinesOrBalancesThemBetter(int maxWidthColumns) {
+    void testWrapKeepsTheWordsInOrderAndNoOtherSplitIsShorterOrBetterBalanced(int maxWidthColumns) {
         for (var words : searchedTexts()) {
             var best = splitsOf(words).stream()
                 .filter(split -> split.stream().allMatch(
@@ -108,11 +100,15 @@ class BalancedWrapTest extends UnitTest {
                     .thenComparingInt(split -> unusedSquares(split, maxWidthColumns))
                     .thenComparingInt(split -> -columns(split.getFirst())))
                 .orElseThrow();
+            var text = String.join(" ", words);
             var wrapped = BalancedWrap.wrap(
-                String.join(" ", words),
+                text,
                 FIXED_WIDTH_METRICS,
                 new ViewPx(maxWidthColumns * CHARACTER_WIDTH_VIEW_PX)
             );
+
+            assertThat(String.join(" ", wrapped)).isEqualTo(text);
+
             var split = wrapped.stream().map(line -> List.of(line.split(" "))).toList();
 
             assertThat(split.size()).as("lines of %s", wrapped).isEqualTo(best.size());
@@ -128,10 +124,11 @@ class BalancedWrapTest extends UnitTest {
         List<List<String>> shorter = List.of(List.of());
 
         for (var count = 1; count <= SEARCHED_WORD_COUNT; count++) {
+            var letter = String.valueOf((char) (FIRST_WORD_LETTER + count - 1));
             shorter = shorter.stream()
                 .flatMap(text -> SEARCHED_WORD_LENGTHS.stream().map(length -> {
                     var longer = new ArrayList<>(text);
-                    longer.add("a".repeat(length));
+                    longer.add(letter.repeat(length));
                     return List.<String>copyOf(longer);
                 }))
                 .toList();

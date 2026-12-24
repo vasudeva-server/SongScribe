@@ -32,8 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
-import songscribe.dom.SongMetadata;
-import songscribe.dom.SongTitle;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
@@ -46,8 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The path from an edit to the save confirmation: a real click inserts a note with no lyric, the
  * linter reports it, and Save, Save As and the close of the window then ask before they write.
  * "No" writes nothing, leaves the window's current file as it was and keeps the Messages panel's
- * rows; "Yes" writes the file. A song with no title gets a warning instead. The checks are
- * unit-tested.
+ * rows; "Yes" writes the file. The checks are unit-tested.
  */
 class SaveBlockedByLintTest extends E2ETest {
 
@@ -118,27 +115,6 @@ class SaveBlockedByLintTest extends E2ETest {
 
         assertThat(Files.readString(file)).as("No on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(panel.rowCount()).as("No on the close keeps the rows").isEqualTo(rows);
-    }
-
-    @Test
-    void testSaveOfASongWithNoTitleWarnsBeforeAnyQuestionAndWritesNothing(@TempDir Path directory)
-        throws IOException {
-        var file = openAFileWithANoteWithNoLyric(directory);
-
-        // The dialogs cannot empty a title, so this is the song of a file changed outside SongScribe.
-        GuiActionRunner.execute(() -> {
-            var song = score.song();
-            var metadata = song.getMetadata();
-            song.setMetadata(new SongMetadata(
-                metadata.number(), new SongTitle(""), metadata.subtitle(), metadata.attribution()));
-        });
-
-        var warning = confirmationOf(SaveAction.class);
-        warning.requireMessage(Strings.get(Strings.ALERT_OUTPUT_SAVE_WITHOUT_TITLE));
-        warning.okButton().click();
-
-        assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
-        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
     }
 
     /**

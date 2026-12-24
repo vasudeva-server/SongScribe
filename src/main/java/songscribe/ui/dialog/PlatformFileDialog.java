@@ -25,157 +25,45 @@ import java.io.File;
 import com.formdev.flatlaf.util.SystemFileChooser;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.util.ExtensionFileFilter;
+import songscribe.util.FileUtils;
 
-public class PlatformFileDialog {
+/** The native windows in which the user chooses a file to open or to save. */
+public final class PlatformFileDialog {
 
-    private final SystemFileChooser chooser;
-    private final Window mainFrame;
-    private final boolean isOpenDialog;
-    private ExtensionFileFilter @Nullable [] originalFilters = null;
-    private SystemFileChooser.FileNameExtensionFilter @Nullable [] convertedFilters = null;
+    private PlatformFileDialog() {}
 
-    static SystemFileChooser.FileNameExtensionFilter convertFilter(ExtensionFileFilter maf) {
-        var extensions = maf.getExtensions();
-
-        var description = maf.getDescription();
-        var parenIndex = description.lastIndexOf('(');
-
-        if (parenIndex > 0) {
-            description = description.substring(0, parenIndex).trim();
-        }
-
-        return new SystemFileChooser.FileNameExtensionFilter(
-            description,
-            extensions.toArray(new String[0])
-        );
-    }
-
-    public PlatformFileDialog(
+    /**
+     * @param filters at least one; the first is selected when the window opens
+     * @return the chosen file, or null if the user cancels
+     */
+    public static @Nullable File showOpenDialog(
         Window mainFrame,
         String title,
-        boolean isOpenDialog,
-        ExtensionFileFilter filter
+        SystemFileChooser.FileNameExtensionFilter... filters
     ) {
-        this(mainFrame, title, isOpenDialog, false);
-        setFileFiler(filter);
-    }
-
-    public PlatformFileDialog(
-        Window mainFrame,
-        String title,
-        boolean isOpenDialog,
-        ExtensionFileFilter filter,
-        boolean directoriesOnly
-    ) {
-        this(mainFrame, title, isOpenDialog, directoriesOnly);
-        setFileFiler(filter);
-    }
-
-    public PlatformFileDialog(
-        Window mainFrame,
-        String title,
-        boolean isOpenDialog,
-        ExtensionFileFilter[] filters,
-        int initialFilterIndex
-    ) {
-        this(mainFrame, title, isOpenDialog, false);
-        originalFilters = filters;
-        convertedFilters = new SystemFileChooser.FileNameExtensionFilter[filters.length];
-
-        for (var i = 0; i < filters.length; i++) {
-            convertedFilters[i] = convertFilter(filters[i]);
-            chooser.addChoosableFileFilter(convertedFilters[i]);
-        }
-
-        chooser.setAcceptAllFileFilterUsed(false);
-        chooser.setFileFilter(convertedFilters[Math.clamp(initialFilterIndex, 0, convertedFilters.length - 1)]);
-    }
-
-    private PlatformFileDialog(
-        Window mainFrame,
-        String title,
-        boolean isOpenDialog,
-        boolean directoriesOnly
-    ) {
-        this.mainFrame = mainFrame;
-        this.isOpenDialog = isOpenDialog;
-
-        chooser = new SystemFileChooser();
+        var chooser = new SystemFileChooser();
         chooser.setDialogTitle(title);
-        chooser.setDialogType(isOpenDialog
-            ? SystemFileChooser.OPEN_DIALOG
-            : SystemFileChooser.SAVE_DIALOG);
+        chooser.setDialogType(SystemFileChooser.OPEN_DIALOG);
 
-        if (directoriesOnly) {
-            chooser.setFileSelectionMode(SystemFileChooser.DIRECTORIES_ONLY);
+        for (var filter : filters) {
+            chooser.addChoosableFileFilter(filter);
         }
 
-    }
-
-    public void setFileFiler(ExtensionFileFilter maf) {
-        var filter = convertFilter(maf);
-        chooser.setFileFilter(filter);
         chooser.setAcceptAllFileFilterUsed(false);
-        originalFilters = new ExtensionFileFilter[] { maf };
-        convertedFilters = new SystemFileChooser.FileNameExtensionFilter[] { filter };
-    }
+        chooser.setFileFilter(filters[0]);
 
-    public @Nullable ExtensionFileFilter getFileFilter() {
-        // The filename extension is more reliable than the filter dropdown on macOS native dialogs.
-        var selectedFile = chooser.getSelectedFile();
-
-        if (selectedFile != null && originalFilters != null) {
-            var fileName = selectedFile.getName().toLowerCase();
-            for (var filter : originalFilters) {
-                for (var ext : filter.getExtensions()) {
-                    if (fileName.endsWith('.' + ext.toLowerCase())) {
-                        return filter;
-                    }
-                }
-            }
+        if (chooser.showOpenDialog(mainFrame) != SystemFileChooser.APPROVE_OPTION) {
+            return null;
         }
 
-        var selectedFilter = chooser.getFileFilter();
-
-        if (originalFilters != null && convertedFilters != null && selectedFilter != null) {
-            var selectedDescription = selectedFilter.getDescription();
-            for (var i = 0; i < convertedFilters.length; i++) {
-                if (convertedFilters[i].getDescription().equals(selectedDescription)) {
-                    return originalFilters[i];
-                }
-            }
-        }
-
-        return originalFilters != null && originalFilters.length > 0
-            ? originalFilters[0]
-            : null;
-    }
-
-    public boolean showDialog() {
-        var result = isOpenDialog
-            ? chooser.showOpenDialog(mainFrame)
-            : chooser.showSaveDialog(mainFrame);
-
-        return result == SystemFileChooser.APPROVE_OPTION;
-    }
-
-    public File getFile() {
         return chooser.getSelectedFile();
     }
 
-    public void setFile(String file) {
-        chooser.setSelectedFile(new File(file));
-    }
-
-    public File[] getFiles() {
-        return chooser.getSelectedFiles();
-    }
-
-    public void setMultiSelectionEnabled(boolean enabled) {
-        chooser.setMultiSelectionEnabled(enabled);
-    }
-
+    /**
+     * @param extensions at least one, each lower case and without a period
+     * @return the chosen file, with the first of {@code extensions} added if it has none of them,
+     * or null if the user cancels
+     */
     public static @Nullable File showSaveDialog(
         Window mainFrame,
         String title,
@@ -183,27 +71,17 @@ public class PlatformFileDialog {
         String suggestedFileName,
         String... extensions
     ) {
-        var dialog = new PlatformFileDialog(
-            mainFrame, title, false, new ExtensionFileFilter(filterDescription, extensions)
-        );
-        dialog.setFile(suggestedFileName);
+        var chooser = new SystemFileChooser();
+        chooser.setDialogTitle(title);
+        chooser.setDialogType(SystemFileChooser.SAVE_DIALOG);
+        chooser.setFileFilter(new SystemFileChooser.FileNameExtensionFilter(filterDescription, extensions));
+        chooser.setAcceptAllFileFilterUsed(false);
+        chooser.setSelectedFile(new File(suggestedFileName));
 
-        if (!dialog.showDialog()) {
+        if (chooser.showSaveDialog(mainFrame) != SystemFileChooser.APPROVE_OPTION) {
             return null;
         }
 
-        var file = dialog.getFile();
-        var name = file.getName().toLowerCase();
-
-        for (var ext : extensions) {
-            var dotExt = ext.startsWith(".") ? ext.toLowerCase() : '.' + ext.toLowerCase();
-
-            if (name.endsWith(dotExt)) {
-                return file;
-            }
-        }
-
-        var firstExt = extensions[0];
-        return new File(file.getAbsolutePath() + (firstExt.startsWith(".") ? firstExt : '.' + firstExt));
+        return FileUtils.ensureExtension(chooser.getSelectedFile(), extensions);
     }
 }

@@ -24,13 +24,11 @@ import java.awt.Component;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.SongTitle;
 import songscribe.lint.LintReport;
 
 /**
  * A way the song leaves the editor. While the song has a lint finding, a save needs the user's
- * consent, and every other output is refused. A song with no title is never saved: the user
- * cannot empty a title, but a file that was changed outside SongScribe can hold none.
+ * consent, and every other output is refused.
  */
 public enum Output {
 
@@ -48,11 +46,6 @@ public enum Output {
         @Override
         @Nullable String questionKey() {
             return Strings.ALERT_OUTPUT_SAVE_ANYWAY;
-        }
-
-        @Override
-        @Nullable String refusalKey(SongTitle title) {
-            return title.text().isEmpty() ? Strings.ALERT_OUTPUT_SAVE_WITHOUT_TITLE : null;
         }
     },
 
@@ -78,38 +71,19 @@ public enum Output {
     }
 
     /**
-     * @return the key of the message that says why a song with this title cannot leave the editor
-     *     this way, whatever the user answers, or {@code null} if the title does not refuse it
-     */
-    @Nullable String refusalKey(SongTitle title) {
-        return null;
-    }
-
-    /**
      * No lyric editor is open, because its text is not in the song that {@code lintReport} judges.
      * {@link songscribe.ui.component.ScoreView#confirmOutput} meets this for the song in the score.
      * <p>
      * When this returns {@code false}, the user was already told why, so the caller shows
-     * nothing more. A refusal for the title comes before anything about the lint findings, so the
-     * user is never asked to consent to a save that cannot be made. Where dialogs are suppressed,
-     * a lint finding still allows a save and refuses every other output, and a refusal for the
-     * title stands.
-     *
-     * @param title the title of the song that {@code lintReport} judges
+     * nothing more. Where dialogs are suppressed, a lint finding still allows a save and refuses
+     * every other output.
      */
-    public boolean confirm(Component parent, SongTitle title, LintReport lintReport) {
-        var titleKey = titleKey();
-        var refusalKey = refusalKey(title);
-
-        if (refusalKey != null) {
-            OptionDialogs.showWarningMessage(parent, titleKey, new LocalizedMessage(refusalKey));
-            return false;
-        }
-
+    public boolean confirm(Component parent, LintReport lintReport) {
         if (lintReport.isEmpty()) {
             return true;
         }
 
+        var titleKey = titleKey();
         var blockedOutput = Strings.get(blockedOutputKey());
         var questionKey = questionKey();
 

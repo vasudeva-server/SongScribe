@@ -19,8 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.stream.Collectors;
-
 /**
  * The name that a song credits with its music or its words. It can be that of a person, of several
  * people, on one line or more, or of a source that is no person, such as a tradition or a book.
@@ -36,7 +34,8 @@ public record CreditedName(String text) {
 
     /**
      * @param text raw text
-     * @invariant {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC}, so a short A stays
+     * @invariant each line of {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC}, so a short A
+     *     stays
      * @invariant every line of {@link #text} has
      *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text has no
@@ -44,8 +43,8 @@ public record CreditedName(String text) {
      * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}
      */
     public CreditedName {
-        var lines = TextRule.visibleLines(text).collect(Collectors.joining(TextRule.LINE_FEED));
-        text = lines.isEmpty() ? SRI_CHINMOY_NAME : TextRule.TYPOGRAPHIC.clean(lines);
+        var cleaned = TextRule.TYPOGRAPHIC.cleanEachLine(text);
+        text = cleaned.isEmpty() ? SRI_CHINMOY_NAME : cleaned;
     }
 
     /**

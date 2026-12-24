@@ -21,6 +21,7 @@ package songscribe.dom;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -28,11 +29,12 @@ import java.util.stream.Collectors;
 import songscribe.Strings;
 
 /**
- * The title of a song. The record normalizes the text, so a caller may pass raw text.
+ * The title of a song, which always has visible text. The record normalizes the text, so a caller may
+ * pass raw text.
  */
 public record SongTitle(String text) {
 
-    /** A title of more lines has its surplus lines joined onto the last line with single spaces. */
+    /** The most lines that a title holds. */
     public static final int MAX_LINES = 2;
 
     public static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
@@ -47,30 +49,62 @@ public record SongTitle(String text) {
     private static final Pattern DROPPED_CLOSING_PATTERN = Pattern.compile("[\\s\\p{Pd},;:.…]+$");
 
     /**
-     * @param text raw text, as typed or read from storage
-     * @invariant {@link #text} holds at most {@value #MAX_LINES} lines
-     * @invariant every line of {@link #text} has
-     *     {@linkplain TextRule#hasVisibleText visible text}
-     * @invariant each line of {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a
-     *     short A becomes a plain {@code a}
-     * @invariant {@link #text} is empty when the raw text has no
-     *     {@linkplain TextRule#hasVisibleText visible text}
-     * @invariant idempotent: {@code new SongTitle(title.text())} equals {@code title}
+     * @param text raw text that has {@linkplain TextRule#hasVisibleText visible text}. The title holds
+     *     its {@link #cleanedText}.
      */
     public SongTitle {
-        text = LINE_BUDGET.fold(text).stream()
-            .map(TextRule.TYPOGRAPHIC_PLAIN_A::clean)
-            .collect(Collectors.joining(TextRule.LINE_FEED));
+        text = cleanedText(text);
+
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException("A song title must have visible text");
+        }
+    }
+
+    /** The title of a song that nobody has named. */
+    public static SongTitle untitled() {
+        return new SongTitle(Strings.get(Strings.DOCUMENT_UNTITLED));
     }
 
     /**
-     * A title made of the first {@code maxWords} words, or of all of them when there are fewer,
-     * with one space between two words.
+     * @param stated the whole text, as the file states it, or {@code ""} when the file states none
+     * @return {@link #untitled()} when {@code stated} has no
+     *     {@linkplain TextRule#hasVisibleText visible text}
+     * @effects {@code report} gets one entry when {@code stated} has no visible text, and nothing
+     *     otherwise
+     */
+    public static SongTitle ofFileText(String stated, Consumer<RecordedChange> report) {
+        if (!TextRule.hasVisibleText(stated)) {
+            report.accept(RecordedChange.songTitleAdded());
+            return untitled();
+        }
+
+        return new SongTitle(stated);
+    }
+
+    /**
+     * The text that a title made of {@code raw} holds.
+     *
+     * @param raw raw text, as typed or read from storage
+     * @return {@code ""} when {@code raw} has no {@linkplain TextRule#hasVisibleText visible text},
+     *     which no title can hold
+     * @invariant the result holds at most {@value #MAX_LINES} lines
+     * @invariant every line of the result has visible text
+     * @invariant each line of the result is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a
+     *     short A becomes a plain {@code a}
+     * @invariant idempotent: {@code cleanedText(cleanedText(raw))} equals {@code cleanedText(raw)}
+     */
+    public static String cleanedText(String raw) {
+        return LINE_BUDGET.fold(TextRule.TYPOGRAPHIC_PLAIN_A.cleanEachLine(raw));
+    }
+
+    /**
+     * The text of a title made of the first {@code maxWords} words, or of all of them when there are
+     * fewer, with one space between two words.
      *
      * @param words    a compound is one word and holds its hyphen
      * @param maxWords at least 1
-     * @return empty when there are no words, or when the words hold only characters that a title
-     *     drops at its end
+     * @return {@link #cleanedText cleaned}, and {@code ""} when there are no words, or when the words
+     *     hold only characters that a title drops at its end
      * @invariant each word after the first starts with a capital, and so does each part of a
      *     compound after its first part: "self-giving love" gives "self-Giving Love"
      * @invariant the result does not end in a comma, a semicolon, a colon, a hyphen, a dash, a
@@ -78,22 +112,17 @@ public record SongTitle(String text) {
      * @invariant any other character at the end of the last word stays: a letter, with its accent,
      *     a digit, a question mark, an exclamation mark, or a closing quotation mark or bracket
      */
-    public static SongTitle fromLyricWords(List<String> words, int maxWords) {
+    public static String textFromLyricWords(List<String> words, int maxWords) {
         var joined = words.stream().limit(maxWords).collect(Collectors.joining(" "));
         var capitalized = CAPITALIZED_START_PATTERN
             .matcher(joined)
             .replaceAll(start -> Matcher.quoteReplacement(start.group().toUpperCase(Locale.ROOT)));
 
-        return new SongTitle(DROPPED_CLOSING_PATTERN.matcher(capitalized).replaceFirst(""));
+        return cleanedText(DROPPED_CLOSING_PATTERN.matcher(capitalized).replaceFirst(""));
     }
 
-    /**
-     * @return the number, a period, a space and the title, such as "12. Aspiration", or the title alone
-     *     when {@code number} is no number
-     */
+    /** @return the title as {@link SongNumber#numberedTitle} gives it */
     public String numbered(SongNumber number) {
-        var numberText = number.text();
-
-        return numberText.isEmpty() ? text : Strings.get(Strings.SONG_TITLE_NUMBERED, numberText, text);
+        return number.numberedTitle(text);
     }
 }

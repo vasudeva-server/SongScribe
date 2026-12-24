@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TextRuleTest extends UnitTest {
 
-    private static final List<String> LINE_BREAKS =
+    static final List<String> LINE_BREAKS =
         List.of("\n", "\r\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029");
 
     /**
@@ -53,9 +53,9 @@ class TextRuleTest extends UnitTest {
     @Test
     void testOnlyTheCharactersThatAnXmlDocumentCannotHoldAreRemoved() {
         var storable = List.of(
-            "\t", "\n", " ","퟿", "", "�", "𐀀", "􏿿");
+            "\t", "\n", " ","\uD7FF", "\uE000", "\uFFFD", "\uD800\uDC00", "\uDBFF\uDFFF");
         var unstorable = List.of(
-            "\0", "\b", "\u000E", "\u001F", "\uD800", "\uDFFF", "￾", "￿");
+            "\0", "\b", "\u000E", "\u001F", "\uD800", "\uDFFF", "\uFFFE", "\uFFFF");
 
         assertThat(storable).allSatisfy(character ->
             assertThat(TextRule.PLAIN.clean("a" + character + "b")).isEqualTo("a" + character + "b"));
@@ -168,6 +168,32 @@ class TextRuleTest extends UnitTest {
         assertThat(TextRule.PLAIN.clean(testCase.raw())).isEqualTo(testCase.expected());
     }
 
+    private static Stream<CleanTextCase> cleanEachLineCases() {
+        return Stream.of(
+            new CleanTextCase("spaces in front of a second line go", "one\n  two", "one\ntwo"),
+            new CleanTextCase("spaces at the end of a first line go", "one  \ntwo", "one\ntwo"),
+            new CleanTextCase("a blank line in the middle goes", "one\n\ntwo", "one\ntwo"),
+            new CleanTextCase("a line of only a no-break space goes", "one\n\u00A0\ntwo", "one\ntwo"),
+            new CleanTextCase("a text with nothing visible becomes empty", " \n\u00A0\n\u200B", ""));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cleanEachLineCases")
+    void testCleaningEachLineKeepsOnlyVisibleLinesWithoutOuterWhiteSpace(CleanTextCase testCase) {
+        assertThat(TextRule.values()).allSatisfy(rule ->
+            assertThat(rule.cleanEachLine(testCase.raw())).isEqualTo(testCase.expected()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cleanEachLineCases")
+    void testCleaningEachLineOfACleanedTextChangesNothing(CleanTextCase testCase) {
+        assertThat(TextRule.values()).allSatisfy(rule -> {
+            var once = rule.cleanEachLine(testCase.raw());
+
+            assertThat(rule.cleanEachLine(once)).isEqualTo(once);
+        });
+    }
+
     private static Stream<TypographicCase> typographicCases() {
         return Stream.of(
             new TypographicCase("the text is trimmed", "  Brahmă  ", "Brahmă", "Brahma"),
@@ -182,10 +208,10 @@ class TextRuleTest extends UnitTest {
                 "\"Hă\" -- it's ă...", "“Hă” — it’s ă…", "“Ha” — it’s a…"),
             new TypographicCase(
                 "the spaces around a character that a file cannot hold are trimmed and collapsed",
-                "￾ Hă \u0001 one", "Hă one", "Ha one"),
+                "\uFFFE Hă \u0001 one", "Hă one", "Ha one"),
             new TypographicCase("text of only whitespace becomes empty", "  \t  ", "", ""),
-            new TypographicCase("an ideographic space at either end is trimmed", "　Hă　", "Hă", "Ha"),
-            new TypographicCase("text of only an ideographic space becomes empty", "　", "", ""),
+            new TypographicCase("an ideographic space at either end is trimmed", "\u3000Hă\u3000", "Hă", "Ha"),
+            new TypographicCase("text of only an ideographic space becomes empty", "\u3000", "", ""),
             new TypographicCase("text of only invisible characters becomes empty", "\u00A0\u200B\u00A0", "", ""),
             new TypographicCase(
                 "a no-break space at the end of visible text stays", "Hă\u00A0 ", "Hă\u00A0", "Ha\u00A0"));
@@ -212,6 +238,9 @@ class TextRuleTest extends UnitTest {
             new CleanTextCase("a quote after a dash that ends a phrase closes", "\"I was--\"", "“I was—”"),
             new CleanTextCase(
                 "a quote between a dash and a space closes", "\"I was--\" he said", "“I was—” he said"),
+            new CleanTextCase("a quote between an en dash and a word opens", "1931–\"om\"", "1931–“om”"),
+            new CleanTextCase("a quote after an en dash that ends a phrase closes", "\"I was–\"", "“I was–”"),
+            new CleanTextCase("a quote between a dash and a digit opens", "a--\"108\"", "a—“108”"),
             new CleanTextCase("an apostrophe after a single hyphen closes", "rock-'n'-roll", "rock-’n’-roll"),
             new CleanTextCase("a double quote between a hyphen and a word opens", "non-\"dual\"", "non-“dual”"),
             new CleanTextCase("a double quote after a hyphen that ends a phrase closes", "\"pre-\"", "“pre-”"),

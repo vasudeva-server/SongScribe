@@ -12,7 +12,7 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 `src/test/java/songscribe/dom/TextRuleTest.java`, `src/test/java/songscribe/dom/LineBudgetTest.java`,
 `src/test/java/songscribe/dom/SongMetadataTest.java`,
 `src/test/java/songscribe/ui/component/score/BalancedWrapTest.java`,
-`src/test/java/songscribe/ui/component/MaxLinesDocumentFilterTest.java`,
+`src/test/java/songscribe/ui/component/InputUtilsTest.java`,
 `src/test/java/songscribe/ui/OutputTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
@@ -63,13 +63,12 @@ register at step 9, before this file is deleted.
 
 Paths are under `src/main/java/songscribe/` unless stated.
 
-- **→ Step 9.** The line on the suggested file name in *Settled promises* of the register says "a space
-  in place of each character"; the decision in `findings-3.md` and the code give one space for each run.
 - **→ Step 9.** Behavior that changed, for the report: a line terminator other than `\n`, `\r\n` and
   `\r` in a song text (U+0085, U+2028, U+2029, a form feed, a vertical tab) is now a line break in every
-  text; a form feed and a vertical tab were removed before. The suggested file name of a numbered song
-  with an empty title is the number alone, with no space at its end. The suggested name has one space
-  for each run of white space and of `/ \ : * ? " < > |`. The action commands of About, Settings and
+  text; a form feed and a vertical tab were removed before. A file with no title, or with one
+  that shows nothing, opens with the title "Untitled", and the Messages panel says that the title was
+  added. The suggested name has one space
+  for each run of white space and of `/ \ : * ? < > |`. The action commands of About, Settings and
   Song Settings no longer change with the language of the interface. A straight quote after a
   no-break space now opens.
 

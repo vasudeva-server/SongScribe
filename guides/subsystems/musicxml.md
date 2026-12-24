@@ -20,7 +20,8 @@ Read `MusicXmlWriter` first.
   `ProxyMusicAccess.require` or `DocumentValidation.corrupt`, naming the element. Never read such an
   absent value as a default: the default would be saved back as if the file had stated it. A value
   that an older SongScribe did not write, such as the source of the music or a font field, takes its
-  default when it is absent.
+  default when it is absent. The title of the song is the exception: when it is absent, give the song
+  a title and report it, because the song is worth opening without one.
 - Route each constant of `CreatorType`, `MiscellaneousField` and `CreditType` through a `switch` with
   no `default`. The build makes `MissingCasesInEnumSwitch` an error (`build.gradle.kts`), so a constant
   that the writer gains does not compile until the reader routes it. A case that drops the value says

@@ -202,6 +202,9 @@ public final class InputUtils {
      * <p>A deletion is never refused, so it can leave a blank line ahead of another line. An
      * insertion of text on another line then takes it out.
      *
+     * <p>Every line break that goes in becomes a line feed. The filter beeps whenever it refuses or
+     * changes an edit, except when that conversion is the only change.
+     *
      * <p>A beep is all a filter may do: {@link AbstractDocument} holds its write lock across the
      * call, and a modal dialog would pump the event queue inside it. An alert belongs to an
      * {@link javax.swing.InputVerifier}, which runs outside the write.
@@ -241,7 +244,7 @@ public final class InputUtils {
             }
 
             // Let the edit through where the user made it, so the caret ends up after what they
-            // typed or pasted, and take the surplus break out as a second, separate edit. Doing
+            // typed or pasted, and take out what the fold drops as a second, separate edit. Doing
             // both at once means one replacement spanning to the end of the document, which
             // leaves the caret at the end rather than in the text.
             accept(fb, normalized);

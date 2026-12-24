@@ -33,8 +33,9 @@ public record SongMetadata(SongNumber number, SongTitle title, SongSubtitle subt
 
     // Windows or macOS refuses these characters in a file name, and the save window reads a slash
     // as a folder boundary. White space, a line break of the title included, goes with them so that
-    // no run of spaces is left.
-    private static final Pattern FILE_NAME_GAP_PATTERN = Pattern.compile("[\\p{IsWhite_Space}/\\\\:*?\"<>|]+");
+    // no run of spaces is left. Windows also refuses a straight double quote, which a title never
+    // holds.
+    private static final Pattern FILE_NAME_GAP_PATTERN = Pattern.compile("[\\p{IsWhite_Space}/\\\\:*?<>|]+");
 
     private static final String FILE_NAME_NUMBER_FORMAT = "%03d";
 
@@ -48,11 +49,13 @@ public record SongMetadata(SongNumber number, SongTitle title, SongSubtitle subt
      *     one, with a space between them. Empty when the song has no number and its title leaves
      *     nothing.
      * @invariant one space stands for each run of white space and of the characters
-     *     {@code / \ : * ? " < > |} in the title, and the result neither starts nor ends with one
+     *     {@code / \ : * ? < > |} in the title, and the result neither starts nor ends with one
+     * @invariant the result is in Unicode normalization form NFC
      */
     public String suggestedFileName() {
         var decomposed = Normalizer.normalize(title.text(), Normalizer.Form.NFD);
-        var plainTitle = DIACRITICS_PATTERN.matcher(decomposed).replaceAll("");
+        var withoutDiacritics = DIACRITICS_PATTERN.matcher(decomposed).replaceAll("");
+        var plainTitle = Normalizer.normalize(withoutDiacritics, Normalizer.Form.NFC);
         var titleInFileName = FILE_NAME_GAP_PATTERN.matcher(plainTitle).replaceAll(" ").strip();
 
         if (!(number instanceof SongNumber.Numbered numbered)) {
