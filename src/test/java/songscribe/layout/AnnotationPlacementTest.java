@@ -115,7 +115,7 @@ class AnnotationPlacementTest extends UnitTest {
 
         var result = layOut(note);
 
-        var typeset = result.decorationLayouts().requireTypeset(annotation, TextBlock.class);
+        var typeset = result.decorationLayouts().requireAnnotation(annotation);
         var squiggleBottomSs = typeset.ySs() + typeset.content().lastBaselineOffsetSs()
             + AnnotationSquiggle.depthBelowBaselineSs();
         assertThat(result.belowMidlineSs()).isLessThan(squiggleBottomSs);

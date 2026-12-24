@@ -180,8 +180,8 @@ public class SystemStacker {
         var placed = systemLayer.reserveAtAnchor(content.regions(), xSs,
             new StaffAnchor(placement, staffPosition, marginSs));
 
-        builder.decorationLayouts().putTypeset(
-            annotation, LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putAnnotation(
+            annotation,LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
     private void stackMetronomeAttachment(
@@ -206,7 +206,7 @@ public class SystemStacker {
         var placed = systemLayer.reserveAbove(
             content.regions(), xSs, staffPosition, marginSs);
 
-        builder.decorationLayouts().putTypeset(
-            attachment, LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putMetronome(
+            attachment,LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 }

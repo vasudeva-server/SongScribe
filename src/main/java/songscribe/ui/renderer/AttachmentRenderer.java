@@ -27,8 +27,6 @@ import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
-import songscribe.layout.MetronomeContent;
-import songscribe.layout.TextBlock;
 
 /**
  * The one place that maps an attachment to its renderer, so that a new kind fails to compile
@@ -77,25 +75,21 @@ public final class AttachmentRenderer {
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element,
-                        annotation,
-                        decorationLayouts.requireTypeset(annotation, TextBlock.class)),
+                        element, annotation, decorationLayouts.requireAnnotation(annotation)),
                     g2);
 
                 case TempoChangeAttachment tempo -> TempoChangeRenderer.getInstance().render(
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element, tempo, decorationLayouts.requireTypeset(tempo, MetronomeContent.class)),
+                        element, tempo, decorationLayouts.requireMetronome(tempo)),
                     g2);
 
                 case BeatChangeAttachment beatChange -> BeatChangeRenderer.getInstance().render(
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element,
-                        beatChange,
-                        decorationLayouts.requireTypeset(beatChange, MetronomeContent.class)),
+                        element, beatChange, decorationLayouts.requireMetronome(beatChange)),
                     g2);
             }
         }

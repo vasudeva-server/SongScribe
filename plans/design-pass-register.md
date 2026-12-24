@@ -133,7 +133,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | 🔄 | |
 | 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
 | 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange` | ⏳ | After 18h: the tie curve needs the header's right edge. |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | |
@@ -178,11 +177,12 @@ reviewed.
 - `ui/renderer`: `SlideRenderer`
 - `binding`: `ObservableView`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
-- `layout`: `AccidentalGeometry`, `BeamScoring`, `Beaming`, `CollisionRegion`, `ColumnGap`, `DotGeometry`,
-  `DotRow`, `ElementAtColumn`, `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `HorizontalNudges`,
-  `LineColumns`, `LyricFontMetrics`, `LyricMeasurement`, `LyricPlace`, `LyricRowGeometry`, `LyricWidths`,
-  `MarkRegions`, `NoteGeometry`, `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StemGeometry`,
-  `VerticalBand`
+- `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CollisionRegion`,
+  `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `ElementAtColumn`, `ElementColumn`,
+  `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HorizontalNudges`, `LineColumns`, `LineStack`,
+  `LyricFontMetrics`, `LyricMeasurement`, `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`,
+  `MetronomeContent`, `NoteGeometry`, `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StemGeometry`,
+  `TextBlock`, `TextItem`, `TypesetItem`, `VerticalBand`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -207,11 +207,12 @@ reviewed.
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
+  `Attribution.Lines`, `Attribution.WordedLines`,
   `BarAppearance`,
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
-  `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `DocumentScale.SsFont`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditAnswer`, `EditOutcome`, `EditRecorder`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
@@ -252,7 +253,8 @@ the reason for it is still in hand.
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
-- **→ Pass 28.** `util/StringUtilsTest` was changed by pass 12b and is untriaged.
+- **→ Pass 28.** `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
+  `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`.
 - **→ Pass 23.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
@@ -352,7 +354,7 @@ the reason for it is still in hand.
     `SongSettingsController.java:101`, `KeyChangeDialogController.java:140-152`, the abstract
     `AttachmentDialogController.opName(AttachmentOp)` (`:74`), and
     `DocumentDialogController.edit(OpName, …)` (`:69`).
-  - row 25: `ScoreViewController.java:556`, `:589`, `:628`; `LyricEditor.java:805`;
+  - row 25: `ScoreViewController.java:556`, `:589`, `:628`; `LyricEditor.java:806`;
     `PreviewElementInserter.java:191`.
   - rows 22 and 26: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then), `ui/SlideOperations.java:115`, `ui/edit/PasteModeManager.java:92`.
@@ -632,10 +634,10 @@ the reason for it is still in hand.
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
-  constants (for example `NoteAttachedStacker.java:230,301`, `SystemStacker.java:180`,
+  constants (for example `NoteAttachedStacker.java:230,301`, `StackingLayer.java:84`,
   `VerticalStackingCalculator.java:100,149`, `DynamicGeometry.java:54`). A role type for each component
   was refused because each construction site would wrap a bare `double` in place (for example
-  `SystemStacker.java:180`), so a transposed argument still compiles: the role types prevent nothing.
+  `StackingLayer.java:84`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
   move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:438`, `:470`,
@@ -661,7 +663,7 @@ the reason for it is still in hand.
   `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
   `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:77-121`). This
   ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:88,98,111`), and the readers of
-  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:106`,
+  the right edge (`HitRegionBuilder.java:261`, `SweepRange.java:97`, `SystemStacker.java:105`,
   `LayoutHitTester.java:59`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
   right-end counterpart, has no owner either; step 2 places it.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
@@ -751,7 +753,7 @@ the reason for it is still in hand.
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:515`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:616-644`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:621-649`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
   statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
@@ -773,14 +775,19 @@ the reason for it is still in hand.
   `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
   by pass 12e. Both are untriaged. Pass 18e added rows to the second for a dynamic, a fermata, a tempo
   change, a beat change and each articulation; they are untriaged.
-- **→ Pass 18n.** `StackingLayer.reserveAbove(MarkRegions regions, double xSs, int staffPosition,
-  double marginSs)` (`StackingLayer.java:185`) is the one way a composite mark reserves space above.
-  It takes the mark's regions and the X of the mark's left edge, and nothing else about its footprint:
-  the returned placement's X is `xSs`, its Y is the mark's top edge, and its width and height are
-  `MarkRegions.widthSs()` and `heightSs()`. Callers: `StructuralStacker.java:510`,
-  `SystemStacker.java:109,121,206`. A caller passes no separate footprint or width beside the regions,
-  because the two could disagree. The `int staffPosition` sits between `xSs` and `marginSs` on
-  purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do not reorder.
+- **→ Pass 18n.** `StackingLayer` reserves the `MarkRegions` of a mark in two ways.
+  `reserveAbove(MarkRegions regions, double xSs, int staffPosition, double marginSs)`
+  (`StackingLayer.java:190`) is the one way that reserves each region separately, so that the space
+  beside a shorter region stays open to later marks. `reserveAtAnchor(MarkRegions regions, double xSs,
+  StaffAnchor anchor)` (`:81`) reserves one flat box that bounds the regions, above or below the staff;
+  its one caller places an annotation (`SystemStacker.java:180`), which has one region. Each takes the
+  regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
+  returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
+  `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
+  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:510`,
+  `SystemStacker.java:108,121,206`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
+  `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
+  not reorder.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
   `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
   type, with no change of behavior. `LayoutHitTester.besideElementsXSs` calls
@@ -885,8 +892,22 @@ the reason for it is still in hand.
   a point type. Also `LayoutEngine.tieLineAvoidedHeightSs` (`LayoutEngine.java:779`; its two `double`s can
   be swapped past the `int` between them), `tieOuterEdgeDistSs` (`:818`) and
   `tieHeightForOuterEdgeDistSs` (`:822`).
-- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:537`) and `Sloped` (`:578`) need
-  a type for the box.
+- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:537`) and `Sloped` (`:583`)
+  need a type for the box. `Typeset` stores no width or height: it answers both from
+  `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
+  must not give `Typeset` stored dimensions.
+- **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
+  box of every annotation (`LayoutResult.java:94-95`). That is an upper bound: the squiggle hangs from the
+  last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
+  and it sets the spacing between staff lines (`ui/component/score/StaffLinesLayout.java:100`), so a change
+  alters how songs are laid out and is a question for the user.
+- **→ Pass 19.** `DecorationContentRenderer.draw` is the one loop that draws every `DecorationContent`; it
+  switches on `TextItem` and `GlyphItem`. Do not merge the two into one record of a string and a font: the
+  `SMuFLGlyph` would become a private-use `String` inside `layout`, and the music font would be a second
+  producer of `DocumentScale.SsFont`. Do not merge `TextBlock` and `MetronomeContent`: only a text block has a
+  last baseline (`TextBlock.lastBaselineOffsetSs`), which `AnnotationSquiggle.centerline(TextBlock)` reads.
+  `AnnotationRenderer` builds the path of the squiggle on each paint, and only for an annotation with a lint
+  finding; add no cache.
 - **→ Pass 18n.** `StructuralStacker.BracketLine` (`layout/stacking/StructuralStacker.java:218`) has five
   adjacent `double`s.
 
@@ -950,6 +971,10 @@ when the user changes the decision.
 - A file whose line is too wide for the narrowest page size at its least margin is refused with a
   message of its own, not as damaged. The app never narrows the line and never opens the file at
   another width.
+- The gap around the equals sign of a metronome mark is the same on both sides, and it is the same in
+  every tempo mark and beat change.
+- The attribution block stands as low as its lines permit. Each of its lines keeps its own clearance
+  from the marks below it, so a mark beside a short line does not push the block up.
 - The insertion preview draws a note's stem as the note gets it on insertion.
 - On a line with room, the insertion preview after the last element stands where the element lands. The
   preview of a grace note's host stands where the host lands, so its glissando has the length that it has
@@ -1057,16 +1082,18 @@ when the user changes the decision.
 - The gap between a rest and its first dot is measured from the rest's ink at the height of the dot, not
   from its bounding box, so the gap is the same for every rest.
 
+**Song text**
+
+- Text with nothing visible is no text, as text of ordinary spaces is, for every song text: an
+  annotation, a text-only tempo mark, a credited name, a place, a title, a subtitle, a syllable, the
+  lyrics text below the score, the Bangla lyrics, the translation and the footnotes. Text has nothing
+  visible when it holds only spaces of any kind, no-break spaces included, and characters that draw
+  nothing, such as zero-width characters. Beside visible text such characters stay, at the ends of the
+  text too.
+
 **Attachments and playback**
 
 - An annotation above the staff keeps only the first of its lines.
-- Text of only no-break spaces or zero-width characters is no text, as text of ordinary spaces is, for an
-  annotation, a text-only tempo mark, a credited name, a place, a title, a subtitle, a syllable, the lyrics
-  text below the score, the Bangla lyrics, the translation and the footnotes. Such characters stay inside
-  other text.
-- The gap is the same on both sides of the equals sign, and in every tempo mark and beat change.
-- The attribution stands as low as its lines permit. Each line keeps the clearance from the marks below it on
-  its own, so a mark beside a short line does not push the block up.
 - A fermata plays its note for half again its written length.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.

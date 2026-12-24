@@ -28,7 +28,9 @@ import java.util.function.BiFunction;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Ending;
+import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Ss;
 import songscribe.dom.Tuplet;
@@ -52,15 +54,17 @@ public final class DecorationLayouts {
     private final Map<OffsetMark, DecorationLayout> layouts;
     private final Map<Tuplet, Sloped> tuplets;
     private final Map<Ending, Volta> endings;
-    private final Map<OffsetMark, Typeset<?>> typesets;
+    private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations;
+    private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes;
     private final Map<Class<?>, List<Map.Entry<OffsetMark, DecorationLayout>>> layoutsByExactType;
-    private final @Nullable Typeset<?> songTempoMark;
+    private final @Nullable Typeset<MetronomeContent> songTempoMark;
     private final @Nullable Typeset<TextBlock> attribution;
 
     private DecorationLayouts(Builder builder) {
         tuplets = Map.copyOf(builder.tuplets);
         endings = Map.copyOf(builder.endings);
-        typesets = Map.copyOf(builder.typesets);
+        annotations = Map.copyOf(builder.annotations);
+        metronomes = Map.copyOf(builder.metronomes);
         songTempoMark = builder.songTempoMark;
         attribution = builder.attribution;
         layouts = Map.copyOf(builder.allLayouts());
@@ -82,13 +86,27 @@ public final class DecorationLayouts {
     }
 
     public DecorationLayout requireDecorationLayout(OffsetMark element) {
-        var decorationLayout = layouts.get(element);
+        return require(layouts, element);
+    }
 
-        if (decorationLayout == null) {
+    public Typeset<TextBlock> requireAnnotation(AnnotationAttachment annotation) {
+        return require(annotations, annotation);
+    }
+
+    public Typeset<MetronomeContent> requireMetronome(MetronomeAttachment metronome) {
+        return require(metronomes, metronome);
+    }
+
+    private static <E extends OffsetMark, L extends DecorationLayout> L require(
+        Map<E, L> layouts, E element) {
+
+        var layout = layouts.get(element);
+
+        if (layout == null) {
             throw new IllegalStateException("no decoration layout recorded for " + element);
         }
 
-        return decorationLayout;
+        return layout;
     }
 
     public <T extends OffsetMark> List<Map.Entry<T, DecorationLayout>> getDecorationLayoutsByType(
@@ -116,36 +134,13 @@ public final class DecorationLayouts {
     }
 
     /** {@code null} on every line that draws no song tempo mark. */
-    public @Nullable Typeset<?> songTempoMark() {
+    public @Nullable Typeset<MetronomeContent> songTempoMark() {
         return songTempoMark;
     }
 
     /** {@code null} on every line but the first. */
     public @Nullable Typeset<TextBlock> attribution() {
         return attribution;
-    }
-
-    /**
-     * @param element     an element stacked on this line as typeset content
-     * @param contentType the class of the content {@code element} was typeset as
-     */
-    public <C extends DecorationContent> Typeset<C> requireTypeset(
-        OffsetMark element,
-        Class<C> contentType) {
-
-        var typeset = typesets.get(element);
-
-        if (typeset == null || !contentType.isInstance(typeset.content())) {
-            throw new IllegalStateException(
-                "no typeset layout of " + contentType.getSimpleName() + " recorded for " + element);
-        }
-
-        // The check above is what makes this cast safe: a typeset's type argument is the class of
-        // its content.
-        @SuppressWarnings("unchecked")
-        var typed = (Typeset<C>) typeset;
-
-        return typed;
     }
 
     public int size() {
@@ -159,10 +154,11 @@ public final class DecorationLayouts {
     public static final class Builder {
 
         private final Map<OffsetMark, Plain> plains = new HashMap<>();
-        private final Map<OffsetMark, Typeset<?>> typesets = new HashMap<>();
+        private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations = new HashMap<>();
+        private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes = new HashMap<>();
         private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
-        private @Nullable Typeset<?> songTempoMark = null;
+        private @Nullable Typeset<MetronomeContent> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
         private UserOffset attributionOffset = UserOffset.NONE;
 
@@ -170,11 +166,15 @@ public final class DecorationLayouts {
             plains.put(element, layout);
         }
 
-        public void putTypeset(OffsetMark element, Typeset<?> layout) {
-            typesets.put(element, layout);
+        public void putAnnotation(AnnotationAttachment annotation, Typeset<TextBlock> layout) {
+            annotations.put(annotation, layout);
         }
 
-        public void putSongTempoMark(Typeset<?> layout) {
+        public void putMetronome(MetronomeAttachment metronome, Typeset<MetronomeContent> layout) {
+            metronomes.put(metronome, layout);
+        }
+
+        public void putSongTempoMark(Typeset<MetronomeContent> layout) {
             songTempoMark = layout;
         }
 
@@ -196,7 +196,7 @@ public final class DecorationLayouts {
 
         /** Null if not yet recorded. */
         public @Nullable DecorationLayout getDecorationLayout(OffsetMark element) {
-            for (var layoutsOfKind : List.of(plains, typesets, tuplets, endings)) {
+            for (var layoutsOfKind : List.of(plains, annotations, metronomes, tuplets, endings)) {
                 var layout = layoutsOfKind.get(element);
 
                 if (layout != null) {
@@ -213,7 +213,8 @@ public final class DecorationLayouts {
          */
         public void applyUserOffsets() {
             shiftByUserOffsets(plains, Plain::shiftedBy);
-            shiftByUserOffsets(typesets, Typeset::shiftedBy);
+            shiftByUserOffsets(annotations, Typeset::shiftedBy);
+            shiftByUserOffsets(metronomes, Typeset::shiftedBy);
             shiftByUserOffsets(tuplets, Sloped::shiftedBy);
             shiftByUserOffsets(endings, Volta::shiftedBy);
 
@@ -250,7 +251,8 @@ public final class DecorationLayouts {
 
         private Map<OffsetMark, DecorationLayout> allLayouts() {
             var all = new HashMap<OffsetMark, DecorationLayout>(plains);
-            all.putAll(typesets);
+            all.putAll(annotations);
+            all.putAll(metronomes);
             all.putAll(tuplets);
             all.putAll(endings);
 
