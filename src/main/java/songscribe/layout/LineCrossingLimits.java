@@ -60,27 +60,25 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
     private static double exitXSs(
         LineColumns lineColumns, CautionaryKeySignature.@Nullable Placement cautionary) {
 
-        if (cautionary instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
-            return withBarLine.barLineXSs();
-        }
+        return switch (cautionary) {
+            case CautionaryKeySignature.Placement.WithBarLine withBarLine -> withBarLine.barLineXSs();
+            case CautionaryKeySignature.Placement.AccidentalsOnly _ -> lineColumns.columns().getLast().getXSs();
+            case null -> exitXSsWithoutCautionary(lineColumns);
+        };
+    }
 
-        var line = lineColumns.line();
-        var elementCount = line.elementCount();
-        var lineWidthSs = line.getSong().getLineWidthSs().value();
+    private static double exitXSsWithoutCautionary(LineColumns lineColumns) {
+        var columns = lineColumns.columns();
+        var lineWidthSs = lineColumns.line().getSong().getLineWidthSs().value();
 
-        if (elementCount == 0) {
+        if (columns.isEmpty()) {
             return lineWidthSs;
         }
 
-        var lastElement = line.getElement(elementCount - 1);
+        var lastColumn = columns.getLast();
+        var endsInFlushBar = lastColumn.getElement().getType().isBar()
+            && lastColumn.getRightEdgeXSs() >= lineWidthSs - FLUSH_RIGHT_TOLERANCE_SS;
 
-        if (!lastElement.getType().isBar()) {
-            return lineWidthSs;
-        }
-
-        var lastColumn = lineColumns.require(lastElement);
-        var isFlushRight = lastColumn.getRightEdgeXSs() >= lineWidthSs - FLUSH_RIGHT_TOLERANCE_SS;
-
-        return cautionary != null || isFlushRight ? lastColumn.getXSs() : lineWidthSs;
+        return endsInFlushBar ? lastColumn.getXSs() : lineWidthSs;
     }
 }

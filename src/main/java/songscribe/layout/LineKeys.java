@@ -31,10 +31,18 @@ import songscribe.dom.ProjectedLine;
  * document does not hold. They travel together because changing one line's key moves all three;
  * projecting one while reading the others off the unedited document would measure a line that will
  * never exist.
- *
- * @param nextRunningKey null when the line has no line after it and so warns about nothing
  */
-public record LineKeys(Key headerKey, Key keyAtEndOfLine, @Nullable Key nextRunningKey) {
+public final class LineKeys {
+
+    private final Key headerKey;
+    private final Key keyAtEndOfLine;
+    private final @Nullable Key nextRunningKey;
+
+    private LineKeys(Key headerKey, Key keyAtEndOfLine, @Nullable Key nextRunningKey) {
+        this.headerKey = headerKey;
+        this.keyAtEndOfLine = keyAtEndOfLine;
+        this.nextRunningKey = nextRunningKey;
+    }
 
     public static LineKeys from(Line line) {
         return new LineKeys(line.getRunningKey(), line.keyAtEndOfLine(), line.nextLineRunningKey());
@@ -43,5 +51,18 @@ public record LineKeys(Key headerKey, Key keyAtEndOfLine, @Nullable Key nextRunn
     public static LineKeys from(ProjectedLine projectedLine) {
         return new LineKeys(
             projectedLine.startKey(), projectedLine.keyAtEndOfLine(), projectedLine.nextLineStartKey());
+    }
+
+    public Key headerKey() {
+        return headerKey;
+    }
+
+    public Key keyAtEndOfLine() {
+        return keyAtEndOfLine;
+    }
+
+    /** @return {@code null} when the line has no line after it and so warns about nothing */
+    public @Nullable Key nextRunningKey() {
+        return nextRunningKey;
     }
 }

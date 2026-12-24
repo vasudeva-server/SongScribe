@@ -33,7 +33,7 @@ import songscribe.smufl.SMuFLMetadata;
  *
  * @param key {@link Key#NO_ACCIDENTALS} draws nothing and measures zero in both dimensions
  */
-public record StaffHeader(double clefXSs, double keySignatureXSs, Key key) {
+public record StaffHeader(Key key) {
 
     private static final double CLEF_X_SS = 0.625;  // 5px
 
@@ -62,8 +62,12 @@ public record StaffHeader(double clefXSs, double keySignatureXSs, Key key) {
      */
     private static final double FIRST_SYLLABLE_CLEARANCE_SS = 0.3;
 
-    public static StaffHeader of(Key key) {
-        return new StaffHeader(CLEF_X_SS, CLEF_X_SS + clefWidthSs() + CLEF_GAP_SS, key);
+    public double clefXSs() {
+        return CLEF_X_SS;
+    }
+
+    public double keySignatureXSs() {
+        return CLEF_X_SS + clefWidthSs() + CLEF_GAP_SS;
     }
 
     private static double clefWidthSs() {
@@ -76,7 +80,7 @@ public record StaffHeader(double clefXSs, double keySignatureXSs, Key key) {
     }
 
     public double rightEdgeXSs() {
-        return drawsNoSignature() ? clefXSs + clefWidthSs() : keySignatureXSs + key.signatureWidthSs();
+        return drawsNoSignature() ? CLEF_X_SS + clefWidthSs() : keySignatureXSs() + key.signatureWidthSs();
     }
 
     /**
@@ -86,7 +90,7 @@ public record StaffHeader(double clefXSs, double keySignatureXSs, Key key) {
      */
     public double firstInkXSs() {
         return drawsNoSignature()
-            ? clefXSs + Math.max(clefWidthSs(), CLEF_FIRST_NOTE_SPAN_SS)
+            ? CLEF_X_SS + Math.max(clefWidthSs(), CLEF_FIRST_NOTE_SPAN_SS)
             : rightEdgeXSs() + KEY_SIGNATURE_FIRST_NOTE_GAP_SS;
     }
 

@@ -155,10 +155,9 @@ public class LayoutEngine {
     /**
      * A line whose spacing is solved and whose nudges are still to be applied.
      *
-     * @param nudges         their columns stand at the X that spacing solved
-     * @param fitsStaffWidth false when the line overflowed and was placed on its collision floors
+     * @param nudges their columns stand at the X that spacing solved
      */
-    private record SpacedLine(HorizontalNudges nudges, boolean fitsStaffWidth) {}
+    private record SpacedLine(HorizontalNudges nudges, StaffFit staffFit) {}
 
     private SpacedLine spaceLine(Line line) {
         var lineColumns = columnBuilder.buildColumns(line);
@@ -168,9 +167,9 @@ public class LayoutEngine {
         // natural zeros on empty columns. It deliberately gets no special-cased result: the
         // extents below feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
-        var fitsStaffWidth = placeColumnsHorizontally(lineColumns);
+        var staffFit = placeColumnsHorizontally(lineColumns);
 
-        return new SpacedLine(HorizontalNudges.of(lineColumns), fitsStaffWidth);
+        return new SpacedLine(HorizontalNudges.of(lineColumns), staffFit);
     }
 
     private LayoutResult layoutHoldingBeamDirections(
@@ -183,13 +182,13 @@ public class LayoutEngine {
         nudges.apply();
 
         var lineColumns = nudges.lineColumns();
-        var overflowsStaffWidth = !spaced.fitsStaffWidth();
-        var staffHeader = StaffHeader.of(line.getRunningKey());
-        var cautionary = placeCautionary(lineColumns, overflowsStaffWidth);
+        var staffFit = spaced.staffFit();
+        var staffHeader = new StaffHeader(line.getRunningKey());
+        var cautionary = placeCautionary(lineColumns, staffFit);
         var crossingLimits = LineCrossingLimits.of(staffHeader, lineColumns, cautionary);
 
         var builder = LayoutResult.builder(staffHeader, cautionary, lyricMeasurement, nudges);
-        builder.setOverflowsStaffWidth(overflowsStaffWidth);
+        builder.setStaffFit(staffFit);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
@@ -209,22 +208,11 @@ public class LayoutEngine {
      * @return {@code null} when the line draws no cautionary
      */
     private static CautionaryKeySignature.@Nullable Placement placeCautionary(
-        LineColumns lineColumns, boolean overflowsStaffWidth) {
+        LineColumns lineColumns, StaffFit staffFit) {
 
-        var line = lineColumns.line();
-        var cautionary = CautionaryKeySignature.from(line);
+        var cautionary = CautionaryKeySignature.from(lineColumns.line());
 
-        if (cautionary == null) {
-            return null;
-        }
-
-        var contentRightEdgeSs = lineColumns.columns().stream()
-            .mapToDouble(ElementColumn::getRightEdgeXSs)
-            .max()
-            .orElse(0);
-
-        return cautionary.placeIn(
-            overflowsStaffWidth, contentRightEdgeSs, line.getSong().getLineWidthSs().value());
+        return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
     }
 
     private void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
@@ -254,26 +242,25 @@ public class LayoutEngine {
      * The solve is the one the insertion pre-check also runs, so a line the pre-check accepts is
      * one this can always place. Column X positions are written in place. A line the solver calls
      * infeasible is still placed, on its struts, and what will not fit runs past the staff end.
-     *
-     * @return false when the line overflowed and was placed on its collision floors
      */
-    private boolean placeColumnsHorizontally(LineColumns lineColumns) {
+    private StaffFit placeColumnsHorizontally(LineColumns lineColumns) {
         var columns = lineColumns.columns();
 
         if (columns.isEmpty()) {
-            return true;
+            return StaffFit.WITHIN_STAFF;
         }
 
         var line = lineColumns.line();
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
-        var fitsStaffWidth = !solution.isInfeasible();
+        var staffFit = solution.isInfeasible() ? StaffFit.OVERFLOWS : StaffFit.WITHIN_STAFF;
 
         columns.getFirst().setXSs(solution.firstXSs());
 
         // An infeasible solve carries no lengths — the struts it could not fit are the placement.
-        var gapLengthsSs = fitsStaffWidth
-            ? solution.result().gapLengthsSs()
-            : strutLengthsSs(solution.springs());
+        var gapLengthsSs = switch (staffFit) {
+            case WITHIN_STAFF -> solution.result().gapLengthsSs();
+            case OVERFLOWS -> strutLengthsSs(solution.springs());
+        };
 
         if (gapLengthsSs == null) {
             throw new IllegalStateException("solve succeeded but gapLengthsSs is null");
@@ -291,11 +278,11 @@ public class LayoutEngine {
         // content it follows. Skipping is not merely the same answer by another route — the snap
         // recomputes the floor without the pair's outer neighbours, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
-        if (line.isLast() && fitsStaffWidth) {
+        if (line.isLast() && staffFit == StaffFit.WITHIN_STAFF) {
             positionTerminalFlushRight(columns, line.getSong());
         }
 
-        return fitsStaffWidth;
+        return staffFit;
     }
 
     private static double[] strutLengthsSs(List<Spring> springs) {

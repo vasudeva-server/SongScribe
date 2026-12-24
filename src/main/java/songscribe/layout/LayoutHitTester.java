@@ -72,13 +72,7 @@ public final class LayoutHitTester {
     public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
         var cautionary = layoutResult.cautionary();
 
-        if (cautionary == null) {
-            return null;
-        }
-
-        var startXSs = cautionary.accidentalsXSs();
-
-        if (mouseXSs < startXSs || mouseXSs > startXSs + cautionary.extent().widthSs()) {
+        if (cautionary == null || !cautionary.accidentalsContainXSs(mouseXSs)) {
             return null;
         }
 

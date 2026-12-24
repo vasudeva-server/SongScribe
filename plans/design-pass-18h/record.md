@@ -15,7 +15,7 @@ Run by `/design-pass 18h` — register row `18h`, *Staff ends*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, Staff ends: the three types and `CautionaryKeySignatureTest`. No order question and no ownership question. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -37,21 +37,15 @@ Run by `/design-pass 18h` — register row `18h`, *Staff ends*.
 
 ## Findings raised
 
-- **→ Step 3.** The constructor of `StaffHeader` accepts any `clefXSs` and `keySignatureXSs`, although
-  `StaffHeader.of` derives both from constants.
-- **→ Step 3.** "The line ends in a bar" is stated three times: `CautionaryKeySignature.endsAtBarLine`,
-  `LineCrossingLimits.exitXSs` and `HorizontalSpacingCalculator.melismaExitFloorSs`.
-- **→ Step 3.** `CautionaryKeySignature.barLineToStaffEndSs` has no meaning when `drawsBarLine` is false,
-  and its one caller, `HorizontalSpacingCalculator.trailingReservationSs`, states that in a comment.
-- **→ Step 3.** `CautionaryKeySignature.placeIn` (`:188`) has two `double`s that a caller can swap, and
-  `extent()` (`:144-146`) builds a new value on each call.
-- **→ Step 5.** The `LineKeys` constructor has no production caller outside its factories;
-  `CautionaryKeySignatureTest.java:116,118,227` use it.
-- **→ Pass 18p, 18m.** `LayoutHitTester.hitTestHeaderKeyEdit` (`LayoutHitTester.java:58-60`) returns its own
-  `line` argument or null.
+- **→ Step 4.** The Javadocs of `CautionaryKeySignature` (the class, `from`, `reservationSs` and `placeIn`)
+  come from the form before step 3. `placeIn` names `LayoutEngine.positionTerminalFlushRight`, a mechanism
+  of another class.
+- **→ Step 4.** The Javadoc of `LayoutEngine.placeColumnsHorizontally` describes collaborators and the
+  mechanism.
+- **→ Step 5.** `LineCrossingLimits.HEADER_GAP_SS` is visible in the package only for
+  `LineCrossingLimitsTest`.
+- **→ Pass 18p, 18m.** `LayoutHitTester.hitTestHeaderKeyEdit` returns its own `line` argument or null.
 - **→ Pass 19.** `StaffHeaderRenderer` implements `ElementRenderer<StaffHeader>` and ignores `frame`,
   though the header is no element (`StaffHeaderRenderer.java:36,49-64`).
-- **→ Step 4.** The Javadoc of `CautionaryKeySignature.placeIn` names
-  `LayoutEngine.positionTerminalFlushRight`, a mechanism of another class.
 
 ## Domain promises decided

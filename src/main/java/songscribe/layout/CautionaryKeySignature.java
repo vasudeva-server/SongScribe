@@ -22,7 +22,6 @@ package songscribe.layout;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Key;
 import songscribe.dom.KeySignatureExtent;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
@@ -35,27 +34,67 @@ import songscribe.engraving.EngravingConstants;
  * different key. The layout that reserves room, the renderer and the hit test all read one answer
  * from here; a second derivation would fail silently.
  *
- * <p>A cautionary is a barline followed by a run of accidentals, the barline drawn only when the
- * line does not already end in a barline or a repeat. Padding either side of the accidentals is
- * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
+ * <p>A cautionary is a barline followed by a run of accidentals, which is never empty. The cautionary
+ * draws the barline only when the line does not already end in a barline or a repeat. Padding either
+ * side of the accidentals is {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
  *
  * <p>It is no part of the song and is written to no file.
- *
- * @param previousKey   the key the line leaves off in — the left-hand side of the change
- * @param nextKey       the key the following line begins in, never equal to {@code previousKey}
- * @param drawsBarLine  whether the cautionary draws a barline of its own, false when the line
- *                      already ends in a barline or a repeat
- * @param lineRest      separates the music from a barline the cautionary draws for itself
  */
-public record CautionaryKeySignature(
-    Key previousKey,
-    Key nextKey,
-    boolean drawsBarLine,
-    LineRest lineRest
-) {
+public abstract sealed class CautionaryKeySignature {
 
-    private static final double BAR_LINE_TO_ACCIDENTALS_SS =
-        BarStroke.THIN.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+    private final KeySignatureExtent extent;
+
+    private CautionaryKeySignature(KeySignatureExtent extent) {
+        this.extent = extent;
+    }
+
+    /** A cautionary on a line whose music ends in no barline, so that it draws its own. */
+    public static final class WithOwnBarLine extends CautionaryKeySignature {
+
+        private static final double BAR_LINE_TO_ACCIDENTALS_SS =
+            BarStroke.THIN.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+
+        /** Separates the music from the barline. */
+        private final LineRest lineRest;
+
+        private WithOwnBarLine(KeySignatureExtent extent, LineRest lineRest) {
+            super(extent);
+            this.lineRest = lineRest;
+        }
+
+        /** From the left edge of the barline to the staff's right edge, on a line that fits. */
+        double barLineToStaffEndSs() {
+            return BAR_LINE_TO_ACCIDENTALS_SS + accidentalsToStaffEndSs();
+        }
+
+        @Override
+        double leadInSs() {
+            return lineRest.valueSs() + BAR_LINE_TO_ACCIDENTALS_SS;
+        }
+
+        @Override
+        Placement placedAt(double accidentalsXSs) {
+            return new Placement.WithBarLine(accidentalsXSs, this);
+        }
+    }
+
+    /** A cautionary behind the barline or the repeat that ends the music. */
+    public static final class BehindBarLine extends CautionaryKeySignature {
+
+        private BehindBarLine(KeySignatureExtent extent) {
+            super(extent);
+        }
+
+        @Override
+        double leadInSs() {
+            return EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+        }
+
+        @Override
+        Placement placedAt(double accidentalsXSs) {
+            return new Placement.AccidentalsOnly(accidentalsXSs, this);
+        }
+    }
 
     /**
      * Where a cautionary's parts are drawn, in the staff-space coordinates of the line.
@@ -67,16 +106,29 @@ public record CautionaryKeySignature(
         /** The pen position the first accidental is drawn from. */
         double accidentalsXSs();
 
+        CautionaryKeySignature cautionary();
+
         /** The accidentals drawn, never empty. */
-        KeySignatureExtent extent();
+        default KeySignatureExtent extent() {
+            return cautionary().extent();
+        }
 
-        /**
-         * @param barLineXSs the left edge of that barline
-         */
-        record WithBarLine(double barLineXSs, double accidentalsXSs, KeySignatureExtent extent)
-            implements Placement {}
+        /** Both edges of the run of accidentals count as inside it. */
+        default boolean accidentalsContainXSs(double xSs) {
+            var startXSs = accidentalsXSs();
 
-        record AccidentalsOnly(double accidentalsXSs, KeySignatureExtent extent) implements Placement {}
+            return xSs >= startXSs && xSs <= startXSs + extent().widthSs();
+        }
+
+        record WithBarLine(double accidentalsXSs, WithOwnBarLine cautionary) implements Placement {
+
+            /** The left edge of the barline. */
+            public double barLineXSs() {
+                return accidentalsXSs - WithOwnBarLine.BAR_LINE_TO_ACCIDENTALS_SS;
+            }
+        }
+
+        record AccidentalsOnly(double accidentalsXSs, BehindBarLine cautionary) implements Placement {}
     }
 
     /**
@@ -115,29 +167,26 @@ public record CautionaryKeySignature(
             return null;
         }
 
-        return new CautionaryKeySignature(
-            keyAtEndOfLine,
-            nextRunningKey,
-            lastElement == null || !endsAtBarLine(lastElement),
-            lineRest);
+        var extent = new KeySignatureExtent(keyAtEndOfLine, nextRunningKey);
+
+        return lastElement != null && lastElement.getType().isBar()
+            ? new BehindBarLine(extent)
+            : new WithOwnBarLine(extent, lineRest);
     }
 
-    private static boolean endsAtBarLine(StaffElement lastElement) {
-        var type = lastElement.getType();
-        return type.isBar();
+    /** What the cautionary draws, never empty. */
+    public KeySignatureExtent extent() {
+        return extent;
     }
 
-    /**
-     * Returns how wide the drawn run of accidentals is, excluding the padding either side of it.
-     *
-     * @return the width in staff spaces, always greater than zero
-     */
-    public double accidentalsWidthSs() {
-        return extent().widthSs();
-    }
+    /** From the right extent of the music to the first accidental, the barline it may draw included. */
+    abstract double leadInSs();
 
-    private KeySignatureExtent extent() {
-        return new KeySignatureExtent(previousKey, nextKey);
+    abstract Placement placedAt(double accidentalsXSs);
+
+    /** From the first accidental to the staff's right edge, on a line that fits. */
+    final double accidentalsToStaffEndSs() {
+        return extent.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
     }
 
     /**
@@ -153,66 +202,32 @@ public record CautionaryKeySignature(
      * @return the span in staff spaces
      */
     public double reservationSs() {
-        return leadInSs() + accidentalsWidthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+        return leadInSs() + accidentalsToStaffEndSs();
     }
 
     /**
-     * From the left edge of the barline this cautionary draws to the staff's right edge, on a line
-     * that fits. Not to be read when {@link #drawsBarLine()} is false.
-     */
-    double barLineToStaffEndSs() {
-        return BAR_LINE_TO_ACCIDENTALS_SS
-            + accidentalsWidthSs()
-            + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
-    }
-
-    /**
-     * Returns where this cautionary's parts are drawn on a line whose columns stand at their final X.
+     * Returns where this cautionary's parts are drawn.
      *
      * <p>Placement depends on whether the line's content fits the staff:
      * <ul>
-     *   <li>On a line that fits, the run is right-aligned to {@code lineWidthSs} less
+     *   <li>On a line that fits, the run is right-aligned to the line width less
      *       {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}, and the barline sits that same
      *       padding ahead of it. Layout reserved exactly that span, so both clear the music.</li>
-     *   <li>On a line whose {@link LayoutResult#overflowsStaffWidth() content overflows}, the margin
-     *       is already behind the last element and pinning to it would drop the run on top of the
-     *       music. The cautionary instead starts one lead-in past the rightmost element edge and
-     *       extends the overflow. {@code LayoutEngine.positionTerminalFlushRight} skips an
-     *       overflowing line for the same reason.</li>
+     *   <li>On a line that overflows, the margin is already behind the last element and pinning to it
+     *       would drop the run on top of the music. The cautionary instead starts one lead-in past the
+     *       rightmost element edge and extends the overflow.
+     *       {@code LayoutEngine.positionTerminalFlushRight} skips an overflowing line for the same
+     *       reason.</li>
      * </ul>
      *
-     * @param overflowsStaffWidth whether the line's content
-     *                            {@link LayoutResult#overflowsStaffWidth() overflows the staff}
-     * @param contentRightEdgeSs  the line's rightmost column edge, 0 when it holds no column. Not the
-     *                            last column's edge: a wide extent anywhere in the line still has to be
-     *                            cleared
-     * @param lineWidthSs         the width of the staff line
-     * @return the coordinates to draw from, and the ones a hit test on the glyphs reads;
-     *     a {@link Placement.WithBarLine} exactly when {@link #drawsBarLine()} is true
+     * @param columns  the columns of the line that this cautionary ends, at their final X
+     * @param staffFit how the solve placed those columns
      */
-    public Placement placeIn(boolean overflowsStaffWidth, double contentRightEdgeSs, double lineWidthSs) {
-        double accidentalsXSs;
-
-        if (overflowsStaffWidth) {
-            accidentalsXSs = contentRightEdgeSs + leadInSs();
-        } else {
-            accidentalsXSs =
-                lineWidthSs - EngravingConstants.KEY_SIGNATURE_PADDING_SS - accidentalsWidthSs();
-        }
-
-        if (!drawsBarLine) {
-            return new Placement.AccidentalsOnly(accidentalsXSs, extent());
-        }
-
-        return new Placement.WithBarLine(
-            accidentalsXSs - BAR_LINE_TO_ACCIDENTALS_SS, accidentalsXSs, extent());
-    }
-
-    private double leadInSs() {
-        if (!drawsBarLine) {
-            return EngravingConstants.KEY_SIGNATURE_PADDING_SS;
-        }
-
-        return lineRest.valueSs() + BAR_LINE_TO_ACCIDENTALS_SS;
+    Placement placeIn(LineColumns columns, StaffFit staffFit) {
+        return placedAt(switch (staffFit) {
+            case WITHIN_STAFF ->
+                columns.line().getSong().getLineWidthSs().value() - accidentalsToStaffEndSs();
+            case OVERFLOWS -> columns.contentRightEdgeXSs() + leadInSs();
+        });
     }
 }

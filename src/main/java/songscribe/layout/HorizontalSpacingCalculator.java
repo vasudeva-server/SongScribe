@@ -267,7 +267,9 @@ public final class HorizontalSpacingCalculator {
             springs.add(buildSpring(ColumnGap.at(columns, i), line));
         }
 
-        if (!springs.isEmpty() && cautionaryAfter(columns.getLast(), line, keys) != null) {
+        if (!springs.isEmpty()
+            && cautionaryAfter(columns.getLast(), line, keys) instanceof CautionaryKeySignature.BehindBarLine) {
+
             var lastGapIndex = springs.size() - 1;
             var floorSs = melismaExitFloorSs(ColumnGap.at(columns, lastGapIndex));
 
@@ -281,14 +283,12 @@ public final class HorizontalSpacingCalculator {
      * A melisma that runs on into the next line stops at the closing barline when a cautionary
      * stands behind it, so its minimum length must fit in front of that barline.
      *
-     * @param lastGap the last gap of a line that ends in a cautionary
+     * @param lastGap the gap in front of that closing barline
      */
     private static double melismaExitFloorSs(ColumnGap lastGap) {
-        if (!lastGap.curr().getElement().getType().isBar() || !lastGap.lyricBefore().leavesMelismaOpen()) {
-            return 0;
-        }
+        var lyric = lastGap.lyricBefore();
 
-        return lastGap.lyricBefore().rightReachSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        return lyric.leavesMelismaOpen() ? lyric.rightReachSs() + LyricWidths.MIN_MELISMA_LENGTH_SS : 0;
     }
 
     private static @Nullable CautionaryKeySignature cautionaryAfter(
@@ -350,7 +350,7 @@ public final class HorizontalSpacingCalculator {
      * @param columns as for {@link #calculateAnchorXSs(List, Line)}
      */
     public static double calculateAnchorXSs(List<ElementColumn> columns, Key headerKey) {
-        var header = StaffHeader.of(headerKey);
+        var header = new StaffHeader(headerKey);
         var firstLyric = LyricPlace.startingAt(columns, 0);
         var inkClearedXSs = header.firstInkXSs() - columns.getFirst().getLeftExtentSs();
         var syllableClearedXSs = header.firstSyllableLimitXSs()
@@ -401,9 +401,10 @@ public final class HorizontalSpacingCalculator {
             gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricWidths.MIN_MELISMA_LENGTH_SS);
         }
 
-        // The last column holds a syllable, so no barline ends the music and the cautionary draws its own.
-        if (cautionary != null && lastLyric.opensConnector()) {
-            gapToStaffEndSs += cautionary.barLineToStaffEndSs();
+        if (cautionary instanceof CautionaryKeySignature.WithOwnBarLine withOwnBarLine
+            && lastLyric.opensConnector()) {
+
+            gapToStaffEndSs += withOwnBarLine.barLineToStaffEndSs();
         }
 
         return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);

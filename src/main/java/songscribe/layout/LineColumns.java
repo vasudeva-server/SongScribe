@@ -103,6 +103,15 @@ public final class LineColumns {
     }
 
     /**
+     * The rightmost edge of any column, which need not be that of the last one. The line must
+     * hold a
+     * column.
+     */
+    double contentRightEdgeXSs() {
+        return columns.stream().mapToDouble(ElementColumn::getRightEdgeXSs).max().orElseThrow();
+    }
+
+    /**
      * @param span a span of the line these columns lay out
      */
     public SpanColumns spanColumns(Span<?> span) {

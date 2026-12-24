@@ -326,7 +326,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var columns = new ElementColumnBuilder(LATIN).buildColumns(line).columns();
         var column = columns.getFirst();
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
-        var header = StaffHeader.of(line.getRunningKey());
+        var header = new StaffHeader(line.getRunningKey());
         var gapEndXSs = header.firstInkXSs();
         var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
 
@@ -381,7 +381,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             var grace = fitted.columns().getFirst();
             var host = fitted.columns().getLast();
             var box = textBox(fitted.lyrics(), grace);
-            var header = StaffHeader.of(fitted.line().getRunningKey());
+            var header = new StaffHeader(fitted.line().getRunningKey());
             var syllableLimitXSs = header.firstSyllableLimitXSs();
 
             assertThat(box.widthSs())
@@ -632,7 +632,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             if (columns != null) {
                 var edges = new LyricLayoutBuilder.LineEdges(
                     LyricLayoutBuilder.EnteringMark.NONE,
-                    new LineCrossingLimits(StaffHeader.of(line.getRunningKey()).rightEdgeXSs(), widthSs));
+                    new LineCrossingLimits(new StaffHeader(line.getRunningKey()).rightEdgeXSs(), widthSs));
                 var lyrics = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().widths(), edges);
                 fittedLines.add(new FittedLine(widthSs, line, columns, lyrics));
             }

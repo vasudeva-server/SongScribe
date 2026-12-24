@@ -75,7 +75,7 @@ public final class LayoutResult {
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
     private final List<LyricConnectorLayout> lyricConnectors;
     private final LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine;
-    private final boolean overflowsStaffWidth;
+    private final StaffFit staffFit;
     private final HitRegistry hitRegistry;
     private final LayoutHitTester hitTester;
 
@@ -113,7 +113,7 @@ public final class LayoutResult {
         lyricPlaceholders = Map.copyOf(builder.lyricPlaceholders);
         lyricConnectors = List.copyOf(builder.lyricConnectors);
         lyricMarkIntoNextLine = builder.lyricMarkIntoNextLine;
-        overflowsStaffWidth = builder.overflowsStaffWidth;
+        staffFit = builder.staffFit;
         // The registry is built from a finished result and attached with withHitRegistry, so a
         // freshly built one has nothing clickable yet.
         hitRegistry = HitRegistry.EMPTY;
@@ -138,7 +138,7 @@ public final class LayoutResult {
         lyricPlaceholders = source.lyricPlaceholders;
         lyricConnectors = source.lyricConnectors;
         lyricMarkIntoNextLine = source.lyricMarkIntoNextLine;
-        overflowsStaffWidth = source.overflowsStaffWidth;
+        staffFit = source.staffFit;
         this.hitRegistry = hitRegistry;
         // The copy answers hit tests against itself, not against source.
         hitTester = new LayoutHitTester(this);
@@ -377,7 +377,7 @@ public final class LayoutResult {
      * staff, where the component's bounds clip it.
      */
     public boolean overflowsStaffWidth() {
-        return overflowsStaffWidth;
+        return staffFit == StaffFit.OVERFLOWS;
     }
 
     /** The contract is that of {@link LayoutHitTester#findElementAtXSs}. */
@@ -672,7 +672,7 @@ public final class LayoutResult {
         private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
         private final List<LyricConnectorLayout> lyricConnectors;
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
-        private boolean overflowsStaffWidth = false;
+        private StaffFit staffFit = StaffFit.WITHIN_STAFF;
 
         Builder(
             StaffHeader staffHeader,
@@ -748,13 +748,8 @@ public final class LayoutResult {
             return this;
         }
 
-        /**
-         * @param overflowsStaffWidth true when the content could not fit the staff width even at
-         *                            its collision floors, so the tail of the line runs past the
-         *                            staff
-         */
-        public Builder setOverflowsStaffWidth(boolean overflowsStaffWidth) {
-            this.overflowsStaffWidth = overflowsStaffWidth;
+        Builder setStaffFit(StaffFit staffFit) {
+            this.staffFit = staffFit;
             return this;
         }
 
