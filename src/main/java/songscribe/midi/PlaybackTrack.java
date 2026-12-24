@@ -88,8 +88,8 @@ public final class PlaybackTrack {
     }
 
     /**
-     * A program change selects from the bank that was last selected, which can be a bank of
-     * variations.
+     * Call before {@link #selectInstrument} to get the General MIDI instrument: a program change
+     * selects from the bank that was last selected, which can be a bank of variations.
      */
     void selectMelodicBank() throws InvalidMidiDataException {
         addControlChange(Tick.START, BANK_SELECT_MSB_CONTROLLER, MELODIC_BANK);
@@ -101,9 +101,9 @@ public final class PlaybackTrack {
     }
 
     /**
-     * The event holds the length of one quarter note at {@code quarterNotesPerMinute} scaled by
-     * {@code playbackTempo}, to the nearest microsecond.
-     *
+     * @effects from {@code tick} on, the sequence plays at {@code quarterNotesPerMinute} scaled
+     *     by {@code playbackTempo}: the MIDI tempo is the length of one quarter note at that speed,
+     *     to the nearest microsecond
      * @param quarterNotesPerMinute {@linkplain QuarterNotesPerMinute#isInRange() in range}: MIDI
      *                              holds a tempo in three bytes, and a speed outside the range
      *                              gives a tempo that does not fit them at some
@@ -147,6 +147,8 @@ public final class PlaybackTrack {
     /**
      * Where the shape ends away from the struck pitch or the full loudness, the channel stays there
      * until the next strike or slide. A slide that starts a note is written before the strike.
+     *
+     * @param lengthTicks 0 or less writes nothing
      */
     void slide(Tick tick, int lengthTicks, SlideShape shape) throws InvalidMidiDataException {
         if (lengthTicks <= 0) {
@@ -167,8 +169,12 @@ public final class PlaybackTrack {
     }
 
     /**
-     * The end of the sequence is what stops playback, so {@code tick} can be later than the last
-     * release. Write nothing after this.
+     * Completes the sequence. Write nothing after this.
+     *
+     * @param tick where playback stops, which is what the end of a sequence does; not before any
+     *     event that was written, and it can be later than the last release
+     * @effects the channel is left with no pitch bend and at full loudness, so a sequence that
+     *     loops starts clean
      */
     public Sequence end(Tick tick) throws InvalidMidiDataException {
         restoreAfterSlide(tick);

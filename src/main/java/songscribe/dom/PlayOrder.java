@@ -36,7 +36,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 public final class PlayOrder {
 
     /**
-     * One element, at one of the times that it sounds.
+     * One element, at one of the times that playback reaches it.
      *
      * @param startsPassage {@code true} when this is the first step, or when the step before it is
      *                      not the element before it in the score: a repeat went back, or a first
@@ -50,6 +50,7 @@ public final class PlayOrder {
         this.steps = List.copyOf(steps);
     }
 
+    /** Whether the right repeats of a song go back. */
     public enum Repeats {
 
         /**
@@ -59,13 +60,13 @@ public final class PlayOrder {
          */
         TAKEN,
 
-        /** Each section sounds one time, with its second ending and not its first. */
+        /**
+         * Each section sounds one time, with its second ending and not its first, also when the
+         * start element is inside the first ending.
+         */
         NOT_TAKEN
     }
 
-    /**
-     * The terminal that the song maintains at its end is not a step.
-     */
     public List<Step> steps() {
         return steps;
     }
@@ -88,7 +89,11 @@ public final class PlayOrder {
     }
 
     /**
-     * @param start an element of {@code song}
+     * The order in which the elements of {@code song} sound, from {@code start} to its end. A note,
+     * rest or grace note is a step once for each time that it sounds. The terminal that the song
+     * maintains at its end is never a step.
+     *
+     * @param start an element of {@code song}, or {@link ElementLocation#SONG_START}
      */
     public static PlayOrder from(Song song, ElementLocation start, Repeats repeats) {
         // The right repeats that do not go back, or not again.

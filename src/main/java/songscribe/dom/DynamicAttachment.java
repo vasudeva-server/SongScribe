@@ -71,8 +71,8 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
         }
 
         /**
-         * The share of the song's master playback velocity at which a note sounds under this
-         * dynamic.
+         * @return the share of the maximum MIDI velocity that a note under this dynamic strikes
+         *     with, 0 to 1
          */
         public double getVelocityFraction() {
             return velocityFraction;

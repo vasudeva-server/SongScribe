@@ -27,7 +27,7 @@ import javax.sound.midi.MetaMessage;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The note that starts to sound, as a MIDI sequence carries it to whoever highlights the note.
+ * The element that playback reaches, as a MIDI sequence carries it.
  *
  * @param lineIndex    from 0 to {@value #MAX_INDEX}
  * @param elementIndex from 0 to {@value #MAX_INDEX}
@@ -56,7 +56,7 @@ public record PlayingNoteMarker(int lineIndex, int elementIndex) {
     }
 
     /**
-     * @param message a message of a sequence that {@link MidiSequenceBuilder} built
+     * @param message a message of a sequence that was written through {@link PlaybackTrack}
      * @return {@code null} when {@code message} carries no marker
      */
     public static @Nullable PlayingNoteMarker from(MetaMessage message) {

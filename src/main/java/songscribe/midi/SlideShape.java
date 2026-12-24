@@ -72,27 +72,32 @@ record SlideShape(Ramp semitones, Ramp expression, double curveExponent) {
     static final SlideShape FALL =
         new SlideShape(new Ramp(0, -FALL_SEMITONES), new Ramp(FULL_EXPRESSION, 0), FALL_CURVE_EXPONENT);
 
-    /** The slide that ends a note whose glissando reaches a note {@code interval} semitones above it. */
+    /**
+     * The slide that ends a note with a glissando.
+     *
+     * @param interval semitones from the note up to the note that the glissando reaches, negative
+     *     when that note is lower
+     */
     static SlideShape glissando(int interval) {
         return new SlideShape(new Ramp(0, interval), Ramp.constant(FULL_EXPRESSION), EVEN);
     }
 
-    /** The slide that starts a note whose grace note is {@code interval} semitones above it. */
+    /**
+     * The slide that starts a note from its grace note.
+     *
+     * @param interval semitones from the note up to its grace note, negative when the grace note
+     *     is lower
+     */
     static SlideShape fromGraceNote(int interval) {
         return new SlideShape(
             new Ramp(interval, 0), new Ramp(GRACE_START_EXPRESSION, FULL_EXPRESSION), EVEN);
     }
 
-    /**
-     * How long a slide lasts that ends a note.
-     */
     static int closingSlideTicks(int soundingTicks) {
         return (int) Math.round(soundingTicks * CLOSING_SLIDE_SHARE);
     }
 
     /**
-     * How long a slide from a grace note lasts.
-     *
      * @param steadyTicks how long the note holds its own pitch, before any slide that ends it
      */
     static int graceSlideTicks(int steadyTicks) {

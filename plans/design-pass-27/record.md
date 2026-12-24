@@ -20,7 +20,7 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 | 1 Map | ✅ | ✅ | — | One system, MIDI sequence building. The order is trivial, and no state lacks an owner. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -71,9 +71,12 @@ register at step 9, before this file is deleted.
 - **→ Step 5.** No test covers the playback of a slide or of a grace note, the marker of a playing
   note in a sequence, or a nested repeat (`PlayOrder` goes back one time for each right
   repeat, so the walk always ends).
-- **→ Step 4.** The Javadoc at `dom/DynamicAttachment.java:74` names "the song's master playback
-  velocity". No song has one: it is the MIDI maximum.
-- **→ Step 4.** The range of the speed that `PlaybackTrack.setTempo` takes stays a precondition.
+- **→ Step 5.** No test covers playback where the order of play parts a tie: a pitch whose tied note
+  does not sound next releases, and a tied note reached without the note tied to it strikes
+  (`MidiSequenceBuilder.build`). The cases are a repeat that goes back, a skipped first ending, and
+  a start on a tied note.
+- **→ Step 5.** No test covers `VelocityMap.from` (dynamics across lines, accent, a repeat) or the
+  tuplet rounding of `Line.performedTicksAt`.
 - **→ Step 5.** No test covers a glissando between equal pitches in playback, or a grace slide of 0
   ticks.
 
@@ -96,3 +99,18 @@ review.
 
   Not settled: *Settled promises* has only the entry on a grace note with no glissando. No guide
   and no test states it, and no commit about slides in playback names a grace note whose host slides.
+
+  Proposing: when playback does not go from a tied note to the note its tie leads to (a repeat goes
+  back, or a first ending is skipped), the tied note stops sounding at the end of its own time. A
+  note that playback reaches without the note tied to it, also the first note of a playback from a
+  selection, is struck.
+
+  Today: before this pass, the tied note sounded on to the end of the playback, and the note reached
+  without it was silent. So the proposal is a change, not a description.
+
+  Also defensible: a playback that starts inside a tie chain stays silent until the next struck
+  note, or starts from the first note of the chain.
+
+  Not settled: *Settled promises* has no entry on the playback of ties. The start commit's Javadoc
+  and tests say only that a tied note starts no new note, for notes that follow one another, and no
+  commit about ties in playback names a repeat, an ending or a selection.

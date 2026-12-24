@@ -29,9 +29,9 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 
 /**
- * Pre-computed MIDI velocity map for a song. Velocities are derived
- * from point dynamic markings ({@link DynamicAttachment}) on notes, with
- * forward propagation within and across lines.
+ * How hard each element of a song strikes, under the dynamics and accents of the score.
+ *
+ * <p>A snapshot of the song when the map was made; it does not follow later edits.
  */
 public final class VelocityMap {
 
@@ -43,6 +43,15 @@ public final class VelocityMap {
         this.velocities = velocities;
     }
 
+    /**
+     * @invariant an element strikes under the {@linkplain DynamicAttachment dynamic} of the
+     *     nearest element at or before it in score order that holds one, across lines, and under
+     *     mezzo-forte where none does
+     * @invariant an element with an accent strikes harder than its dynamic alone gives, up to
+     *     {@value Velocity#MAX}
+     * @invariant the order of play changes nothing: an element strikes the same way each time
+     *     that it sounds, and wherever playback starts
+     */
     public static VelocityMap from(Song song) {
         var lines = song.getLines();
         var velocities = new Velocity[lines.size()][];
@@ -71,7 +80,8 @@ public final class VelocityMap {
     }
 
     /**
-     * @param location any element of the song except the terminal that the song maintains
+     * @param location any element of the song of this map except the terminal that the song
+     *     maintains
      */
     public Velocity velocityAt(ElementLocation location) {
         return velocities[location.lineIndex()][location.elementIndex()];

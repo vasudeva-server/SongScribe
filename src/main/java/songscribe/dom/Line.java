@@ -909,9 +909,12 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * How long the element sounds or rests, in ticks at the written speed. In a tuplet, the ratio is
-     * the one that the tuplet stores, never one inferred from the beat around it, so what is printed
-     * is what is heard.
+     * @return how long the element takes in playback, in ticks at the written speed: its
+     *     {@linkplain StaffElement#playedDuration played duration}, in a tuplet at the ratio that
+     *     the tuplet stores, never one inferred from the beat around it, so what is printed is what
+     *     is heard
+     * @invariant the elements of a tuplet together take the performed time of their total played
+     *     duration, rounded half up, so rounding does not add up over the tuplet
      */
     public int performedTicksAt(int elementIndex) {
         var writtenTicks = getElement(elementIndex).playedDuration();

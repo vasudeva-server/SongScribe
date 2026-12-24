@@ -23,10 +23,10 @@ package songscribe.midi;
 import songscribe.dom.PlayOrder;
 
 /**
- * The listener's choices for one playback, applied by {@link MidiSequenceBuilder}.
+ * The listener's choices for one playback.
  *
- * @param noteDuration the share of its written duration a note sounds for, unless the note
- *                     carries its own override
+ * @param noteDuration the share of its time that a note sounds for. A note's own override
+ *                     replaces it, and a note that a glissando joins to the next one sounds in full
  */
 public record PlaybackSettings(
     MidiProgram instrument,

@@ -342,8 +342,8 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * The elements that sound on the first pass only: the first bracket and the right repeat after
-     * it.
+     * @return the elements that sound on the first pass only: the first bracket and the right
+     *     repeat after it
      */
     ElementRange firstPassRange() {
         return new ElementRange(firstBracket().begin(), getSplitIndex());

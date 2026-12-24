@@ -30,7 +30,7 @@ import songscribe.prefs.PrefsKey;
  */
 public record MidiProgram(int number) {
 
-    private static final int MAX_NUMBER = 127;
+    public static final int MAX_NUMBER = 127;
 
     public MidiProgram {
         if (!isValid(number)) {
@@ -39,8 +39,8 @@ public record MidiProgram(int number) {
     }
 
     /**
-     * The instrument in the preferences. A stored number that is no program reads as the default, as
-     * {@link Prefs#getChoice} reads a value that it does not know.
+     * The instrument in the preferences. A stored number that is no program reads as the default of
+     * the preference.
      */
     public static MidiProgram chosen() {
         var stored = Prefs.getInt(PrefsKey.INSTRUMENT);

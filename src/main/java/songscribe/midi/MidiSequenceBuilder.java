@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.KeyChangeElement;
+import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.PlayOrder;
 import songscribe.dom.Song;
@@ -34,18 +35,6 @@ import songscribe.dom.TempoMap;
 
 /**
  * Builds the MIDI sequence that plays a song, whole or from a given note to its end.
- *
- * <p>A tie chain sounds as one note. Its first note strikes, the notes tied into it strike
- * nothing, and the chain releases once, where its last note releases: at the end of that note's
- * sounding duration, after its articulation and {@link PlaybackSettings#noteDuration()}
- * shorten it. Every note of the chain still advances time by its own written duration.
- *
- * <p>Each element plays at the speed in force at its location in the score, scaled by
- * {@link PlaybackSettings#playbackTempo()}. That holds also for the element that playback lands on after a
- * repeat jumps back or an ending is skipped, whatever speed was in force where playback left off.
- *
- * <p>The sequence ends where the last played element's written duration ends, not where that
- * element's sound releases, because the end of the sequence is what stops playback.
  */
 public final class MidiSequenceBuilder {
 
@@ -79,6 +68,9 @@ public final class MidiSequenceBuilder {
     private Tick now = Tick.START;
     private @Nullable WaitingGraceNote waitingGraceNote = null;
 
+    /** The pitch that sounds on because its note is tied to the next one. */
+    private @Nullable Integer tiedPitch = null;
+
     private MidiSequenceBuilder(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
         this.song = song;
         this.settings = settings;
@@ -86,6 +78,43 @@ public final class MidiSequenceBuilder {
         velocityMap = VelocityMap.from(song);
     }
 
+    /**
+     * The sequence that plays {@code song} from {@code start} to its end. The elements play in the
+     * order that {@link PlayOrder#from} gives for {@link PlaybackSettings#repeats()}, on the
+     * General MIDI instrument {@link PlaybackSettings#instrument()}.
+     *
+     * <p>Each note and rest takes the time that {@link Line#performedTicksAt} gives it, and no
+     * other element takes time.
+     *
+     * <p>A note strikes where it starts, as hard as {@link VelocityMap} states for its location.
+     * It releases after the share of its time that {@link PlaybackSettings#noteDuration()} gives,
+     * or its {@linkplain NoteElement#findMidiDurationOverride own override}. A note whose
+     * glissando has a {@linkplain Line#glissandoTargetAt target} instead sounds for the whole of
+     * its time, whatever its articulation, and slides to the pitch of the target. A note with a
+     * fall keeps its articulation and slides down to its release.
+     *
+     * <p>A tie chain sounds as one note: its first note strikes, the notes tied into it strike
+     * nothing, and it releases where its last note does. Where playback does not go from a tied
+     * note to the note that its tie leads to, as at a repeat or a skipped ending, the pitch
+     * releases at the end of the time of the tied note. A note that playback reaches without the
+     * note tied to it strikes.
+     *
+     * <p>A grace note with a glissando strikes nothing. The note that it leads to starts at the
+     * pitch of the grace note, slides to its own, and strikes softer. That slide ends no later
+     * than the start of the slide that ends the note.
+     *
+     * <p>Each element plays at the speed in force at its location in the score, scaled by
+     * {@link PlaybackSettings#playbackTempo()}, also where a repeat or a skipped ending leads to
+     * it.
+     *
+     * @param start an element of {@code song}, or {@link ElementLocation#SONG_START}
+     * @invariant for each step of the order, the sequence holds the {@link PlayingNoteMarker} of
+     *     its element at the tick where playback reaches it, in the order of the steps
+     * @invariant the tick at which an element starts depends on {@code song}, {@code start} and
+     *     the repeats only, so a tick position keeps its place when another setting changes
+     * @invariant the sequence ends where the time of the last note or rest ends, not where its
+     *     sound releases, because the end of the sequence is what stops playback
+     */
     public static Sequence build(Song song, PlaybackSettings settings, ElementLocation start)
         throws InvalidMidiDataException {
         return new MidiSequenceBuilder(song, settings).buildFrom(start);
@@ -107,6 +136,12 @@ public final class MidiSequenceBuilder {
         var elementIndex = location.elementIndex();
         var line = song.getLine(location.lineIndex());
         var element = line.getElement(elementIndex);
+
+        // The note that a tie leads to does not sound next, so nothing else releases the pitch.
+        if (step.startsPassage() && tiedPitch != null) {
+            track.release(now, tiedPitch);
+            tiedPitch = null;
+        }
 
         // A mid-line key change is never the first element of its line.
         if (elementIndex == 0) {
@@ -142,15 +177,20 @@ public final class MidiSequenceBuilder {
         throws InvalidMidiDataException {
         var release = note.tie() == null ? releaseOf(location, note, noteTicks) : null;
 
-        if (note.incomingTie() == null) {
+        // A note that a tie leads into still strikes when playback did not sound the note tied to
+        // it, so this asks what sounds and not what the score ties.
+        if (tiedPitch == null) {
             // A slide from a grace note can outlast a short articulation, but it never runs into
             // the slide that ends the note.
             var closingSlide = release == null ? null : release.closingSlide();
             strike(location, note, closingSlide == null ? noteTicks : closingSlide.startTicks());
         }
 
-        if (release != null) {
+        if (release == null) {
+            tiedPitch = note.getPitch();
+        } else {
             release(note, release);
+            tiedPitch = null;
         }
     }
 
@@ -187,10 +227,6 @@ public final class MidiSequenceBuilder {
         };
     }
 
-    /**
-     * A glissando joins its note to the next one, so its note sounds for the whole of
-     * {@code noteTicks}, whatever articulation it has. The note of a fall keeps its articulation.
-     */
     private Release releaseOf(ElementLocation location, NoteElement note, int noteTicks) {
         var articulatedTicks = articulatedTicks(note, noteTicks);
 

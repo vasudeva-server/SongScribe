@@ -20,6 +20,7 @@
 
 package songscribe.midi;
 
+/** The types that the MIDI standard gives to the meta messages of a sequence. */
 public final class MidiMetaMessageTypes {
 
     public static final int END_OF_TRACK = 0x2F;

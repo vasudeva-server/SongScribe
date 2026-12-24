@@ -29,7 +29,7 @@ import songscribe.dom.DynamicAttachment.DynamicType;
  */
 public record Velocity(int value) {
 
-    private static final int MAX = 127;
+    public static final int MAX = 127;
 
     private static final int ACCENT_BOOST = 30;
 
@@ -49,9 +49,6 @@ public record Velocity(int value) {
         return new Velocity(Math.min(value + ACCENT_BOOST, MAX));
     }
 
-    /**
-     * The softer strike of a note that a slide from a grace note leads into.
-     */
     Velocity afterGraceNote() {
         return new Velocity((int) (value * GRACE_HOST_RATIO));
     }
