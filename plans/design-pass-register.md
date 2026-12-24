@@ -148,7 +148,7 @@ table, never up the numbers.
 | 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
-| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | *Independent.* The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
+| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | 🔄 | *Independent.* The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
 | 19 | Rendering | `ui/renderer`; `shape`: `AccentShape`, `EndingBracketShape`, `HairpinShape`, `TupletBracketShape`; `util`: `GraphicsState` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | |
@@ -880,8 +880,6 @@ the reason for it is still in hand.
 - **→ Pass 25.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
   `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:
   their subject is the press on a mark of the score.
-- **→ Pass 34.** `VoltaAlignmentFixtureTest` was changed by pass 12c and is untriaged: it compares only the
-  `<part>` element of the document with the fixture `fixtures/volta-alignments.musicxml`.
 
 - **→ Pass 18j.** These take adjacent values of one type that a call can swap without a compile error. The
   methods that take a left and a right `ElementColumn` take a `ColumnGap` (`layout/ColumnGap.java`), which
