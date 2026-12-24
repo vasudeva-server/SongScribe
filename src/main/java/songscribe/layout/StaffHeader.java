@@ -99,10 +99,10 @@ public record StaffHeader(Key key) {
     }
 
     /**
-     * Every X left of the header's right edge is inside. The right edge itself is inside also, as it
-     * is in the staff-line hit region.
+     * Every X left of the header's right edge is inside. The right edge itself is outside, as it is
+     * in the staff-line hit region.
      */
     public boolean containsXSs(double xSs) {
-        return xSs <= rightEdgeXSs();
+        return xSs < rightEdgeXSs();
     }
 }
