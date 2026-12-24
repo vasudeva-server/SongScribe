@@ -404,22 +404,33 @@ class OpNamesTest extends UnitTest {
         assertThat(OpNames.addName(type)).isEqualTo(OpName.of(testCase.addKey()));
     }
 
-    @Test
-    void testRemoveNameFoldsAGraceNoteIntoItsHostsCategory() {
-        var types = List.of(ElementType.CROTCHET, ElementType.GRACE_QUAVER);
+    private record SeveralTypesCase(String description, List<ElementType> types, OpName expected) {
 
-        assertThat(OpNames.removeName(types))
-            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, types.size()));
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testRemoveNameIsGenericForAMixOfCategories() {
-        // The pair a key change's deletion actually produces: Line.effectiveBegin drags the
-        // barline the key change sits behind out with it, and the two are in different
-        // categories.
-        var types = List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE);
+    static Stream<SeveralTypesCase> severalTypesCases() {
+        var noteWithGrace = List.of(ElementType.CROTCHET, ElementType.GRACE_QUAVER);
 
-        assertThat(OpNames.removeName(types))
-            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_ELEMENTS));
+        return Stream.of(
+            new SeveralTypesCase("a grace note folds into its host's category",
+                noteWithGrace, OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, noteWithGrace.size())),
+
+            // The pair a key change's deletion actually produces: Line.effectiveBegin drags the
+            // barline the key change sits behind out with it, and the two are in different
+            // categories.
+            new SeveralTypesCase("a mix of categories is generic",
+                List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE),
+                OpName.of(Strings.ACTION_EDIT_OP_REMOVE_ELEMENTS))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("severalTypesCases")
+    void testRemoveNameNamesElementsOfSeveralTypes(SeveralTypesCase testCase) {
+        assertThat(OpNames.removeName(testCase.types())).isEqualTo(testCase.expected());
     }
 }

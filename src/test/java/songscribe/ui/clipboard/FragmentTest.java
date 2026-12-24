@@ -48,8 +48,10 @@ import songscribe.dom.Trill;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfNotation;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.trillOver;
@@ -83,9 +85,6 @@ class FragmentTest extends UnitTest {
 
     /** The key a fragment's own key change establishes when it is meant to be a real change. */
     private static final Key FRAGMENT_KEY = Key.TWO_SHARPS;
-
-    /** An empty line follows each case's line, so it is never the song's last. */
-    private static final String EMPTY_LINE = "";
 
     private static final String FOUR_QUAVERS = "Q Q Q Q";
 
@@ -134,11 +133,6 @@ class FragmentTest extends UnitTest {
 
     /** In {@link #LEADING_BAR_NOTATION}, the redundant key change. */
     private static final int PAIR_KEY_CHANGE_INDEX = 13;
-
-    /** The line of a one-line song whose notation is {@code notation}. */
-    private static Line lineOfNotation(String notation) {
-        return compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE, EMPTY_LINE).getLine(0);
-    }
 
     /** A line of {@link #FOUR_QUAVERS} holding a trill over {@link #CAPTURED_SPAN}. */
     private static Line quaversWithTrill() {

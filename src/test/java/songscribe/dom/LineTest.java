@@ -44,20 +44,23 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.DUPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.SpanFactory.ratioOf;
+import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.SpanFactory.tupletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
-import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.NO_MARK;
+import static songscribe.dom.TempoSongs.marked;
 
 /**
  * What {@link Line} promises about a position and about a run landing at one.
@@ -79,6 +82,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>{@link Line#write} records a write whose snapshots share no mark with the song, and records
  * nothing in a load, where no edit need be open.
+ *
+ * <p>{@link Line#takesTempoChangeAt} and {@link Line#takesBeatChangeAt} say which elements take a
+ * tempo change and which take a beat change.
  *
  * <p>{@link Line#performedTicksAt} gives a tuplet's elements times that add up to the time of the
  * tuplet, and gives each element its own played duration at the tuplet's ratio.
@@ -159,6 +165,8 @@ class LineTest extends UnitTest {
         source.setSlide(testCase.slide());
         line.addElement(source);
         line.addElement(crotchet());
+        // A note behind the follower, so a deletion of the follower brings up another note.
+        line.addElement(crotchet());
 
         testCase.edit().edit().accept(line);
 
@@ -199,18 +207,8 @@ class LineTest extends UnitTest {
      * the line, and a key change behind its barline at 2–3, then a note.
      */
     private static Line pairedLine() {
-        var line = detachedLine();
-
-        var grace = graceQuaver();
-        grace.setSlide(Slide.GLISSANDO);
-        line.addElement(grace);
-        line.addElement(crotchet());
-
-        line.addElement(singleBarline());
-        line.addElement(keyChange(Key.TWO_SHARPS));
-        line.addElement(crotchet());
-
-        return line;
+        return lineOf(LyricNotes.pairedGrace(null), crotchet(),
+            singleBarline(), keyChange(Key.TWO_SHARPS), crotchet());
     }
 
     static Stream<PositionCase> positionCases() {
@@ -267,15 +265,11 @@ class LineTest extends UnitTest {
      * {@link #SECOND_CHANGE_KEY}.
      */
     private static Line keyLine() {
-        var line = detachedLine();
+        var line = lineOf(
+            crotchet(), singleBarline(), keyChange(FIRST_CHANGE_KEY),
+            crotchet(), singleBarline(), keyChange(SECOND_CHANGE_KEY),
+            crotchet());
         line.setKey(RUNNING_KEY);
-        line.addElement(crotchet());
-        line.addElement(singleBarline());
-        line.addElement(keyChange(FIRST_CHANGE_KEY));
-        line.addElement(crotchet());
-        line.addElement(singleBarline());
-        line.addElement(keyChange(SECOND_CHANGE_KEY));
-        line.addElement(crotchet());
 
         return line;
     }
@@ -443,13 +437,7 @@ class LineTest extends UnitTest {
     }
 
     private static Line membershipLine() {
-        var line = detachedLine();
-
-        for (var i = 0; i < MEMBERSHIP_LINE_LENGTH; i++) {
-            line.addElement(crotchet());
-        }
-
-        return line;
+        return lineOf(Stream.generate(StaffElementFactory::crotchet).limit(MEMBERSHIP_LINE_LENGTH).toList());
     }
 
     /**
@@ -479,11 +467,8 @@ class LineTest extends UnitTest {
     @MethodSource("setKeyCases")
     void testSetKeyHoldsNoKeyWhereTheLineWouldInheritTheOneGiven(SetKeyCase testCase) {
         var song = SongFactory.buildSong(
-            line -> {
-                line.line().setKey(RUNNING_KEY);
-                line.append(crotchet());
-            },
-            line -> line.append(crotchet()));
+            SongFactory.noteLine(RUNNING_KEY),
+            SongFactory.noteLine());
         var inheriting = song.getLine(1);
 
         song.withModification(() -> inheriting.setKey(testCase.given()));
@@ -521,9 +506,7 @@ class LineTest extends UnitTest {
         var line = song.getLine(0);
         var note = line.getElement(0);
         var fermata = new FermataAttachment();
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> line.write(note, new ElementWrite.PutAttachment(fermata)));
 
             assertThat(note.findAttachment(fermata.kind())).as("the live note").isSameAs(fermata);
@@ -534,9 +517,7 @@ class LineTest extends UnitTest {
             assertThat(modifications).singleElement().satisfies(
                 modification -> assertThat(modification.afterElement().findAttachment(fermata.kind()))
                     .as("the record's after snapshot").isNotNull().isNotSameAs(fermata));
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @Test
@@ -545,16 +526,12 @@ class LineTest extends UnitTest {
         var note = crotchet();
         addLines(song, draft -> draft.append(note));
         var fermata = new FermataAttachment();
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.getLine(0).write(note, new ElementWrite.PutAttachment(fermata));
 
             assertThat(note.findAttachment(fermata.kind())).isSameAs(fermata);
             assertThat(recorder.mutationLists()).as("batches delivered").isEmpty();
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     /**
@@ -660,5 +637,57 @@ class LineTest extends UnitTest {
 
     private static void insertRun(Line line, List<StaffElement> elements) {
         line.insertRun(RUN_INDEX, elements);
+    }
+
+    private static final int SONG_START = 0;
+    private static final int PLAIN_NOTE = 1;
+    private static final ElementRange TRIPLET = new ElementRange(2, 4);
+    private static final int TRIPLET_START = TRIPLET.begin();
+    private static final int LATER_TRIPLET_NOTE = TRIPLET.end();
+    private static final int LINE_LENGTH = TRIPLET.end() + 1;
+
+    private record MarkCase(
+        String description,
+        int index,
+        @Nullable Attachment mark,
+        boolean takesTempoChange,
+        boolean takesBeatChange
+    ) {}
+
+    static Stream<MarkCase> markCases() {
+        return Stream.of(
+            new MarkCase("the song's first element", SONG_START, NO_MARK, false, false),
+            new MarkCase("a bare note", PLAIN_NOTE, NO_MARK, true, true),
+            new MarkCase("a note that holds a tempo change", PLAIN_NOTE, tempoChange(), true, false),
+            new MarkCase("a note that holds a beat change", PLAIN_NOTE, beatChange(), false, true),
+            new MarkCase("the first note of a tuplet", TRIPLET_START, NO_MARK, true, true),
+            new MarkCase("a later note of a tuplet", LATER_TRIPLET_NOTE, NO_MARK, false, false),
+            new MarkCase("a later note of a tuplet that holds a tempo change",
+                LATER_TRIPLET_NOTE, tempoChange(), true, false),
+            new MarkCase("a later note of a tuplet that holds a beat change",
+                LATER_TRIPLET_NOTE, beatChange(), false, true)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markCases")
+    void testAnElementTakesAMarkByItsPlaceAndTheMarkItHolds(MarkCase testCase) {
+        var line = lineOfQuavers(LINE_LENGTH);
+        var song = line.getSong();
+        var index = testCase.index();
+
+        addWithoutTracking(song, () -> tripletOver(line, TRIPLET, NoteValue.EIGHTH));
+        song.withoutMutationTracking(() -> marked(line.getElement(index), testCase.mark()));
+
+        assertThat(line.takesTempoChangeAt(index)).as("tempo change").isEqualTo(testCase.takesTempoChange());
+        assertThat(line.takesBeatChangeAt(index)).as("beat change").isEqualTo(testCase.takesBeatChange());
+    }
+
+    private static Attachment tempoChange() {
+        return new TempoChangeAttachment(Tempo.DEFAULT);
+    }
+
+    private static Attachment beatChange() {
+        return TempoSongs.beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
     }
 }

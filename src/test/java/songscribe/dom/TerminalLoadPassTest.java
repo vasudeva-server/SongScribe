@@ -67,7 +67,7 @@ class TerminalLoadPassTest extends UnitTest {
             .map(lineIndex -> new ReportedChange(
                 ChangeHeading.FINAL_BARLINES_REMOVED,
                 ChangeReason.General.FINAL_BARLINE_NOT_LAST,
-                new LineRange(lineIndex, lineIndex)))
+                ReportedChanges.onLine(lineIndex)))
             .toList());
 
         var finalBarLineCount = song.getLines().stream()

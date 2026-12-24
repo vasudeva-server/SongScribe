@@ -20,7 +20,6 @@
 
 package songscribe.ui.component;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -28,25 +27,20 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
-import songscribe.dom.ReportedChange;
 import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
 import songscribe.lint.Linter;
 import songscribe.report.ReportRows;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.ReportedChanges.ONE_CHANGE;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * {@link ReportStatus#from}: a lint row outranks a change row, and the status is empty only when there is no row.
  */
 class ReportStatusTest extends UnitTest {
-
-    private static final ChangeReport ONE_CHANGE = new ChangeReport(
-        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
 
     private static final SongFactory.LineBuilder NO_NOTES = line -> { };
 

@@ -198,7 +198,10 @@ final class MusicXmlRoundTripSupport {
     /** The {@code <pitch>} of middle C. */
     static final String MIDDLE_C_PITCH = pitchInMiddleCOctave(MIDDLE_C_STEP);
 
-    private static final String NEW_SYSTEM_PRINT = "      " + emptyTag(PRINT, ATTR_NEW_SYSTEM, YES) + '\n';
+    /** The {@code <print>} that starts a new line, as a child of a measure. */
+    static final String NEW_SYSTEM_PRINT = "      " + emptyTag(PRINT, ATTR_NEW_SYSTEM, YES) + '\n';
+
+    private static final String SECOND_MEASURE_NUMBER = "2";
 
     private static final String SECTION_KEY = "        " + element(KEY, element(MusicXmlTags.FIFTHS, "0")) + '\n';
 
@@ -255,18 +258,6 @@ final class MusicXmlRoundTripSupport {
     }
 
     /**
-     * {@code document} with its {@code target} replaced by {@code replacement}. The document must
-     * hold {@code target}, so that a case built by replacement cannot pass for another reason.
-     */
-    static String replacingPresent(String document, String target, String replacement) {
-        if (!document.contains(target)) {
-            throw new IllegalArgumentException("The document does not hold " + target);
-        }
-
-        return document.replace(target, replacement);
-    }
-
-    /**
      * A document of one note whose {@code <identification>} holds {@code creators} and the
      * {@code <miscellaneous-field>}s {@code fields}.
      */
@@ -287,6 +278,26 @@ final class MusicXmlRoundTripSupport {
     static String scoreWithCredit(String creditBody) {
         return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS,
             TEST_DEFAULTS + openTag(MusicXmlTags.CREDIT) + creditBody + closeTag(MusicXmlTags.CREDIT));
+    }
+
+    /** A {@code <creator>} of the kind {@code type}. */
+    static String creator(String type, String name) {
+        return openTag(CREATOR, ATTR_TYPE, type) + name + closeTag(CREATOR);
+    }
+
+    /** The {@code <credit-type>} child of a {@code <credit>}. */
+    static String creditType(String type) {
+        return element(MusicXmlTags.CREDIT_TYPE, type);
+    }
+
+    /** A {@code <credit-words>} child of a {@code <credit>} that states no font. */
+    static String creditWords(String text) {
+        return element(MusicXmlTags.CREDIT_WORDS, text);
+    }
+
+    /** The end of the first measure and the start of a second one. */
+    static String nextMeasure() {
+        return closeTag(MEASURE) + '\n' + openTag(MEASURE, MusicXmlTags.ATTR_NUMBER, SECOND_MEASURE_NUMBER) + '\n';
     }
 
     static String miscellaneousField(MiscellaneousField field, String text) {
@@ -371,10 +382,26 @@ final class MusicXmlRoundTripSupport {
 
     /** A {@code <lyric>} of one whole word. Both file formats write it so. */
     static String lyricNumbered(int number) {
+        return lyricNumbered(number, SYLLABLE);
+    }
+
+    /** As {@link #lyricNumbered(int)}, with {@code text} as the syllable. */
+    static String lyricNumbered(int number, String text) {
         return openTag(LYRIC, MusicXmlTags.ATTR_NUMBER, Integer.toString(number))
             + element(MusicXmlTags.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
-            + element(LYRIC_TEXT, SYLLABLE)
+            + element(LYRIC_TEXT, text)
             + closeTag(LYRIC);
+    }
+
+    /** A middle-C grace eighth note carrying {@code markers} after its {@code <type>}. */
+    static String graceEighth(String... markers) {
+        var children = new ArrayList<>(List.of(
+            element(GRACE, ""),
+            MIDDLE_C_PITCH,
+            element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
+        children.addAll(List.of(markers));
+
+        return note(children.toArray(String[]::new));
     }
 
     /** A {@code <direction>} holding a wedge of {@code wedgeType}, which binds to the next note. */

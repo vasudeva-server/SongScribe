@@ -167,9 +167,8 @@ class AttachmentDialogControllerTest extends UnitTest {
     private static AttachmentTarget targetCarrying(Consumer<StaffElement> attachExisting) {
         var note = crotchet();
         attachExisting.accept(note);
-        var line = lineOf(note);
 
-        return new AttachmentTarget(line, line.getElement(0));
+        return AttachmentTargets.firstElementOf(lineOf(note));
     }
 
     @ParameterizedTest(name = "{0}")

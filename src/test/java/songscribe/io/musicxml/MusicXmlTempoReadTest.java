@@ -31,11 +31,10 @@ import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.emptyTag;
-import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.NEW_SYSTEM_PRINT;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.nextMeasure;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -51,7 +50,6 @@ class MusicXmlTempoReadTest extends UnitTest {
 
     private static final int BPM = 92;
     private static final int OTHER_BPM = 60;
-    private static final String SECOND_MEASURE_NUMBER = "2";
     private static final int FIRST_LINE_INDEX = 0;
     private static final int SECOND_LINE_INDEX = 1;
 
@@ -82,9 +80,8 @@ class MusicXmlTempoReadTest extends UnitTest {
     void testAHiddenTempoChangeIsShownAndReportedOnItsLine() throws Exception {
         var visibleSongTempo = metronome(
             tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), Integer.toString(OTHER_BPM)));
-        var secondLineMeasure = closeTag(MusicXmlRoundTripSupport.MEASURE) + '\n'
-            + openTag(MusicXmlRoundTripSupport.MEASURE, MusicXmlTags.ATTR_NUMBER, SECOND_MEASURE_NUMBER) + '\n'
-            + emptyTag(MusicXmlRoundTripSupport.PRINT, MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM, MusicXmlRoundTripSupport.YES) + '\n'
+        var secondLineMeasure = nextMeasure()
+            + NEW_SYSTEM_PRINT
             + hiddenMetronome()
             + middleCEighth();
         var result = parseResult(scoreWithMeasureBody(visibleSongTempo + middleCEighth() + secondLineMeasure));
@@ -98,8 +95,7 @@ class MusicXmlTempoReadTest extends UnitTest {
 
     @Test
     void testATempoInALaterMeasureIsAChangeOnItsNoteWhenTheFirstMeasureStatesNone() throws Exception {
-        var secondMeasureTempo = closeTag(MusicXmlRoundTripSupport.MEASURE) + '\n'
-            + openTag(MusicXmlRoundTripSupport.MEASURE, MusicXmlTags.ATTR_NUMBER, SECOND_MEASURE_NUMBER) + '\n'
+        var secondMeasureTempo = nextMeasure()
             + metronome(tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), Integer.toString(OTHER_BPM)))
             + middleCEighth();
         var result = parseResult(scoreWithMeasureBody(middleCEighth() + secondMeasureTempo));

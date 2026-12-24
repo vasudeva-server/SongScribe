@@ -31,12 +31,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.KeySignatureExtent;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.engraving.BarStroke;
@@ -46,7 +44,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.layOut;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
@@ -87,7 +84,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     ) {
 
         Line line() {
-            return lineOf(elements.get());
+            return lineBeforeAnother(elements.get());
         }
 
         /** The expected span from the ink of the music to the first accidental. */
@@ -119,7 +116,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         return Stream.concat(
             Stream.of(new LineEndingCase("a note owes the cautionary its own barline",
                 () -> List.of(crotchet()), true)),
-            barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
+            StaffElementFactory.barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
                 "a %s is one the cautionary stands behind".formatted(barType),
                 () -> List.of(StaffElementFactory.bar(barType)), false)));
     }
@@ -129,7 +126,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         return Stream.concat(
             Stream.of(new LineEndingCase("a note ends the line",
                 () -> List.of(nudgedCrotchet(), crotchet()), true)),
-            barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
+            StaffElementFactory.barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
                 "a %s ends the line".formatted(barType),
                 () -> List.of(nudgedCrotchet(), StaffElementFactory.bar(barType)), false)));
     }
@@ -164,7 +161,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     void testOnALineThatFitsTheAccidentalsEndOnePaddingBeforeTheStaffEnd(LineEndingCase testCase) {
         var line = testCase.line();
         var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var placement = cautionaryOf(line).placeIn(columnsOf(line), StaffFit.WITHIN_STAFF);
+        var placement = cautionaryOf(line).placeIn(LineLayouts.columnsOf(line), StaffFit.WITHIN_STAFF);
 
         assertThat(placement.accidentalsXSs() + placement.extent().widthSs())
             .isCloseTo(lineWidthSs - EngravingConstants.KEY_SIGNATURE_PADDING_SS, within(TOLERANCE_SS));
@@ -175,9 +172,9 @@ class CautionaryKeySignatureTest extends UnitTest {
     /** The narrowest width at which the line fits is where the solve leaves the least room after the note. */
     @Test
     void testOnALineThatBarelyFitsTheCautionarysBarLineStandsAtLeastOneLineRestPastTheLastNote() {
-        var song = narrowestSongToFit(() -> lineOf(List.of(crotchet(), crotchet())).getSong(), 0);
+        var song = narrowestSongToFit(() -> lineBeforeAnother(List.of(crotchet(), crotchet())).getSong(), 0);
         var line = song.getLine(0);
-        var lastNote = line.getElement(line.elementCount() - 1);
+        var lastNote = LineLayouts.lastElementOf(line);
         var layout = layOut(line);
 
         assertThat(layout.overflowsStaffWidth()).isFalse();
@@ -197,7 +194,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     @MethodSource("filledLineCases")
     void testPlacementOnAnOverflowingLineStartsOneLeadInPastTheContent(LineEndingCase testCase) {
         var line = testCase.line();
-        var columns = columnsOf(line);
+        var columns = LineLayouts.columnsOf(line);
         var lastColumn = columns.columns().getLast();
         lastColumn.setXSs(OVERFLOWING_COLUMN_X_SS);
 
@@ -218,7 +215,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         var line = atOverfullWidth(testCase::line);
         var layout = layOut(line);
         var firstRightEdgeXSs = layout.requireElementColumn(line.getElement(0)).getRightEdgeXSs();
-        var lastElement = line.getElement(line.elementCount() - 1);
+        var lastElement = LineLayouts.lastElementOf(line);
 
         assertThat(layout.overflowsStaffWidth()).isTrue();
         assertThat(firstRightEdgeXSs)
@@ -233,15 +230,11 @@ class CautionaryKeySignatureTest extends UnitTest {
         assertBarLinePlacement(testCase, placement);
     }
 
-    static Stream<ElementType> barTypesBeforeTheSongsEnd() {
-        return StaffElementFactory.barTypesBeforeTheSongsEnd();
-    }
-
     @ParameterizedTest(name = "{0}")
-    @MethodSource("barTypesBeforeTheSongsEnd")
+    @MethodSource("songscribe.dom.StaffElementFactory#barTypesBeforeTheSongsEnd")
     void testABarThatEndsALineWithRoomToSpareStandsOnePaddingBeforeTheAccidentals(ElementType barType) {
         var bar = StaffElementFactory.bar(barType);
-        var layout = layOut(lineOf(List.of(crotchet(), bar)));
+        var layout = layOut(lineBeforeAnother(List.of(crotchet(), bar)));
 
         assertThat(layout.overflowsStaffWidth()).isFalse();
         assertThat(layout.cautionaryPlacement()).isInstanceOf(CautionaryKeySignature.Placement.AccidentalsOnly.class);
@@ -250,13 +243,13 @@ class CautionaryKeySignatureTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("barTypesBeforeTheSongsEnd")
+    @MethodSource("songscribe.dom.StaffElementFactory#barTypesBeforeTheSongsEnd")
     void testABarThatANoteFollowsStandsWithTheMusicAndTheCautionaryDrawsItsOwn(ElementType barType) {
         var bar = StaffElementFactory.bar(barType);
-        var layout = layOut(lineOf(List.of(crotchet(), bar, crotchet())));
+        var layout = layOut(lineBeforeAnother(List.of(crotchet(), bar, crotchet())));
         var sameBarWithNoCautionary = StaffElementFactory.bar(barType);
         var layoutWithNoCautionary = layOut(
-            lineOf(List.of(crotchet(), sameBarWithNoCautionary, crotchet()), START_KEY));
+            lineBeforeAnother(List.of(crotchet(), sameBarWithNoCautionary, crotchet()), START_KEY));
 
         assertThat(layout.cautionaryPlacement()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
         assertThat(layout.getElementXSs(bar))
@@ -290,17 +283,17 @@ class CautionaryKeySignatureTest extends UnitTest {
 
     private static StaffElement nudgedCrotchet() {
         var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.SetUserXOffset(new Ss(NUDGE_PAST_THE_NEXT_ELEMENT_SS)));
+        StaffElementFactory.movedSideways(note, NUDGE_PAST_THE_NEXT_ELEMENT_SS);
 
         return note;
     }
 
     /** A line that holds {@code elements}, and that a line in another key follows. */
-    private static Line lineOf(List<? extends StaffElement> elements) {
-        return lineOf(elements, OTHER_KEY);
+    private static Line lineBeforeAnother(List<? extends StaffElement> elements) {
+        return lineBeforeAnother(elements, OTHER_KEY);
     }
 
-    private static Line lineOf(List<? extends StaffElement> elements, Key nextLineKey) {
+    private static Line lineBeforeAnother(List<? extends StaffElement> elements, Key nextLineKey) {
         return buildSong(
             line -> {
                 line.line().setKey(START_KEY);
@@ -314,7 +307,7 @@ class CautionaryKeySignatureTest extends UnitTest {
 
     /** A line that changes from {@link #START_KEY} to {@link #OTHER_KEY} behind a barline. */
     private static Line lineWithKeyChange(Key nextLineKey) {
-        return lineOf(
+        return lineBeforeAnother(
             List.of(
                 crotchet(),
                 StaffElementFactory.singleBarline(),
@@ -325,9 +318,5 @@ class CautionaryKeySignatureTest extends UnitTest {
 
     private static CautionaryKeySignature cautionaryOf(Line line) {
         return Objects.requireNonNull(CautionaryKeySignature.from(line));
-    }
-
-    private static LineColumns columnsOf(Line line) {
-        return new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
     }
 }

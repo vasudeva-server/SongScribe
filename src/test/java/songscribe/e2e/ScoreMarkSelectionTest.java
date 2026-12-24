@@ -1,0 +1,290 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import javax.swing.KeyStroke;
+
+import org.assertj.swing.edt.GuiActionRunner;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.Strings;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.FermataAttachment;
+import songscribe.dom.Script;
+import songscribe.dom.Slide;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.hit.HitTarget;
+import songscribe.ui.action.Actions;
+import songscribe.ui.renderer.ScoreColors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.containsColor;
+import static songscribe.e2e.ScoreDriver.FIRST_LINE;
+import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
+import static songscribe.e2e.ScoreDriver.SECOND_LINE;
+
+/**
+ * What selecting a decoration or another mark of the score does.
+ * <p>
+ * Delete removes a selected decoration from the element that holds it, and Undo puts back one equal
+ * to it; one row is an attachment, one an articulation and one a slide, because the three are
+ * selected through different targets; that each kind is removed and restored is unit-tested.
+ * <p>
+ * An undo or a redo that removes the notation a selected decoration names deselects it: the
+ * selection is revalidated after every change, on the line the change was made on and across lines.
+ * The edit that spans lines is the redo of the deletion of a whole line. Which targets stay live
+ * through a change is unit-tested.
+ * <p>
+ * The marks that differ from an ordinary decoration: a tie is drawn by two lines, a grace note's
+ * glissando refuses a selection, and a lyric takes a click in note input.
+ */
+class ScoreMarkSelectionTest extends E2ETest {
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+    private final UndoDriver undo = new UndoDriver(score);
+
+    /**
+     * One kind of decoration.
+     *
+     * @param description     names the parameterized case
+     * @param decorationClass the class of the decoration that the fixture holds on the target
+     * @param target          answers the target of that decoration in the loaded fixture
+     */
+    private record DeleteCase(
+        String description,
+        Class<?> decorationClass,
+        Function<HitRegionDriver, HitTarget.Selectable> target
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<DeleteCase> deleteCases() {
+        return Stream.of(
+            new DeleteCase(
+                "fermata",
+                FermataAttachment.class,
+                regions -> regions.attachmentTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE), AttachmentKind.FERMATA)),
+            new DeleteCase(
+                "articulation",
+                Articulation.class,
+                regions -> regions.articulationTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.ACCENT_NOTE), ArticulationType.ACCENT)),
+            new DeleteCase(
+                "slide",
+                Slide.class,
+                regions -> regions.slideTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.FALL_NOTE)))
+        );
+    }
+
+    /**
+     * One edit made while a decoration is selected.
+     *
+     * @param description   names the parameterized case
+     * @param arrange       builds the song and selects the decoration, and answers its target
+     * @param edit          the edit made while the decoration is selected
+     */
+    private record RevalidationCase(
+        String description,
+        Function<ScoreMarkSelectionTest, HitTarget.Selectable> arrange,
+        Consumer<ScoreMarkSelectionTest> edit
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RevalidationCase> revalidationCases() {
+        return Stream.of(
+            new RevalidationCase(
+                "undo of the edit that added a fermata",
+                ScoreMarkSelectionTest::selectAFermataAddedByTheLastEdit,
+                test -> test.undo.undo()),
+            new RevalidationCase(
+                "redo of the deletion of the line that holds an annotation",
+                ScoreMarkSelectionTest::selectAnAnnotationOfARestoredLine,
+                test -> test.undo.redo())
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("revalidationCases")
+    void testAnEditThatRemovesASelectedDecorationsNotationDeselectsIt(RevalidationCase testCase) {
+        var target = testCase.arrange().apply(this);
+        assertThat(hitRegions.selectedTarget()).as("the arrangement selects the decoration").isEqualTo(target);
+
+        testCase.edit().accept(this);
+
+        assertThat(hitRegions.selectedTarget()).as("no target is selected").isNull();
+    }
+
+    private HitTarget.Selectable selectAFermataAddedByTheLastEdit() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        score.selectNote(note);
+        app.clickMenuItem(Actions.FERMATA_ACTION);
+
+        return hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
+    }
+
+    private HitTarget.Selectable selectAnAnnotationOfARestoredLine() {
+        score.loadFixture(SongFixture.ANNOTATION_ABOVE_EMPTY_LINE);
+        score.selectLine(ScoreDriver.FIRST_LINE);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
+        undo.undo();
+        var annotatedNote = SongFixture.ANNOTATION_ABOVE_EMPTY_LINE.at(Place.ANNOTATED_NOTE);
+
+        return hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(annotatedNote, AttachmentKind.ANNOTATION));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("deleteCases")
+    void testDeleteRemovesASelectedDecorationAndUndoPutsBackAnEqualOne(DeleteCase testCase) {
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+        var target = hitRegions.selectDecoration(ScoreDriver.FIRST_LINE, testCase.target().apply(hitRegions));
+        assertThat(hitRegions.selectedTarget()).as("the click selects the decoration").isEqualTo(target);
+        var before = decorationOn(target);
+        assertThat(before).as("the element holds the decoration").isInstanceOf(testCase.decorationClass());
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
+        assertThat(decorationOn(target)).as("after Delete the element holds none").isNull();
+
+        undo.undo();
+        assertThat(decorationOn(target)).as("after Undo the element holds one equal to it")
+            .usingRecursiveComparison()
+            .withStrictTypeChecking()
+            .isEqualTo(before);
+    }
+
+    /** The decoration that {@code target} names, or {@code null} when its element holds none. */
+    private static @Nullable Object decorationOn(HitTarget.Selectable target) {
+        return GuiActionRunner.execute(() -> switch (target) {
+            case HitTarget.Attachment(var element, var kind) -> element.findAttachment(kind);
+            case HitTarget.Articulation(var note, var type) -> note.findArticulation(type);
+            case HitTarget.Slide slideTarget -> slideTarget.note().getSlide();
+            default -> throw new AssertionError("not a decoration: " + target);
+        });
+    }
+
+    @Test
+    void testATieAcrossALineBreakSelectedFromOneHalfIsDrawnSelectedByBothLines() {
+        score.loadFixture(SongFixture.TIE_ACROSS_LINE_BREAK);
+        var tie = hitRegions.tieTarget(SongFixture.TIE_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE));
+
+        hitRegions.selectDecoration(SECOND_LINE, tie);
+
+        assertThat(hitRegions.selectedTarget()).as("the click selects the tie").isEqualTo(tie);
+        assertThat(hasSelectionColor(FIRST_LINE)).as("the first line draws its half selected").isTrue();
+        assertThat(hasSelectionColor(SECOND_LINE)).as("the second line draws its half selected").isTrue();
+
+        score.deselectAll();
+
+        assertThat(hasSelectionColor(FIRST_LINE)).as("nothing else of the first line has the color").isFalse();
+        assertThat(hasSelectionColor(SECOND_LINE)).as("nothing else of the second line has the color").isFalse();
+    }
+
+    @Test
+    void testAClickOnAFallDrawsItInTheSelectionColor() {
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+
+        var fallNote = SongFixture.DECORATED_NOTES.at(Place.FALL_NOTE);
+        var fall = hitRegions.slideTarget(fallNote);
+
+        hitRegions.selectDecoration(FIRST_LINE, fall);
+
+        assertThat(hitRegions.selectedTarget()).as("the click selects the fall").isEqualTo(fall);
+        assertThat(hasSelectionColor(FIRST_LINE, hitRegions.fallBoundsInLine(fallNote)))
+            .as("the fall's own box is drawn selected").isTrue();
+    }
+
+    @Test
+    void testAClickOnAGraceNotesGlissandoWarnsAndSelectsNothing() {
+        score.loadFixture(SongFixture.GRACE_PAIR);
+        score.enterSelectMode();
+
+        app.clickAt(hitRegions.screenPointOf(FIRST_LINE, new HitTarget.GraceGlissando()));
+
+        var alert = dialogs.awaitAlert();
+        assertThat(dialogs.messageOf(alert)).as("the alert gives the reason")
+            .contains(Strings.get(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE));
+        alert.okButton().click();
+        app.pause();
+
+        assertThat(hitRegions.selectedTarget()).as("nothing is selected").isNull();
+        assertThat(hasSelectionColor(FIRST_LINE)).as("nothing is drawn selected").isFalse();
+    }
+
+    @Test
+    void testInNoteInputThePointerOverALyricShowsNoPreviewAndAClickSelectsTheLyric() {
+        score.loadFixture(SongFixture.BELOW_STAFF_ANNOTATION);
+        var elementsBefore = score.elementCount(FIRST_LINE);
+        var lyric = hitRegions.lyricTarget(
+            SongFixture.BELOW_STAFF_ANNOTATION.at(Place.FIRST_NOTE), Script.LATIN);
+        score.enterEditMode();
+        app.robot().moveMouse(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
+        app.pause();
+        assertThat(score.previewHover()).as("the staff shows the preview").isNotNull();
+
+        var lyricPoint = hitRegions.screenPointOf(FIRST_LINE, lyric);
+        app.robot().moveMouse(lyricPoint);
+        app.pause();
+        assertThat(score.previewHover()).as("the lyric shows no preview").isNull();
+
+        app.clickAt(lyricPoint);
+        assertThat(hitRegions.selectedTarget()).as("the click selects the lyric").isEqualTo(lyric);
+        assertThat(score.elementCount(FIRST_LINE)).as("the click enters no note").isEqualTo(elementsBefore);
+    }
+
+    private boolean hasSelectionColor(int lineIndex) {
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
+        var image = capture(lineComponent);
+
+        return containsColor(
+            image, new Rectangle(image.getWidth(), image.getHeight()), ScoreColors.getSelectionColor());
+    }
+
+    private boolean hasSelectionColor(int lineIndex, Rectangle boundsInLine) {
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
+
+        return containsColor(capture(lineComponent), boundsInLine, ScoreColors.getSelectionColor());
+    }
+}

@@ -48,11 +48,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.restOf;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /** The dots of a note or a rest, against the space reserved for them. */
 class DotGeometryTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     private static final double INK_TOLERANCE_SS = 0.001;
 

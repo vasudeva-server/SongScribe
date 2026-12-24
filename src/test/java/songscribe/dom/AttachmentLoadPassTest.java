@@ -68,7 +68,7 @@ class AttachmentLoadPassTest extends UnitTest {
 
         assertThat(testCase.holder().findAttachment(attachment.kind())).isNull();
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
-            removalHeading(attachment), MarkDamage.WRONG_ELEMENT, new LineRange(LINE, LINE)));
+            removalHeading(attachment), MarkDamage.WRONG_ELEMENT, ReportedChanges.onLine(LINE)));
     }
 
     /** A bar holds an annotation and no other attachment; a breath mark holds none. */

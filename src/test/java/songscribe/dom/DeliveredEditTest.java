@@ -201,9 +201,7 @@ class DeliveredEditTest extends UnitTest {
     private static Outcome deliver(DeliveryCase testCase) {
         var song = lineOfQuavers(QUAVERS).getSong();
         var edit = testCase.arrange().apply(song);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        return BatchRecorder.readWhileRecording(song, recorder -> {
             var before = SongReading.from(song);
             song.withModification(edit);
             var afterEdit = SongReading.from(song);
@@ -216,9 +214,7 @@ class DeliveredEditTest extends UnitTest {
             var afterRedo = SongReading.from(song);
 
             return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.batch().mutations());
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -288,9 +284,7 @@ class DeliveredEditTest extends UnitTest {
     void testAnUndoAndARedoEachDeliverTheChangesTheyMake(Direction direction) {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
         var line = song.getLine(FIRST_LINE);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> move(line, FIRST_ELEMENT, OTHER));
             var batchCountBeforeReplay = recorder.mutationLists().size();
             direction.run(recorder.edits().getFirst());
@@ -306,18 +300,14 @@ class DeliveredEditTest extends UnitTest {
                     assertThat(staffPositionOf(change.afterElement())).as("after the replay")
                         .isEqualTo(direction.staffPositionAfter);
                 });
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @Test
     void testTheRevisionChangesWithEachDeliveredEditUndoAndRedoButNotWithAnUntrackedChange() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
         var line = song.getLine(FIRST_LINE);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             var initial = song.getRevision();
 
             song.withoutMutationTracking(() -> move(line, FIRST_ELEMENT, OTHER));
@@ -333,9 +323,7 @@ class DeliveredEditTest extends UnitTest {
 
             recorder.edits().getFirst().redo();
             assertThat(song.getRevision()).as("after the redo").isNotIn(initial, afterEdit, afterUndo);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     private static int staffPositionOf(StaffElement note) {

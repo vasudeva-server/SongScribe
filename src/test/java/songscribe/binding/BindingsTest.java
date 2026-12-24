@@ -65,11 +65,9 @@ class BindingsTest extends UnitTest {
         var readFirst = new ValueProperty<>(true);
         var first = new ValueProperty<>("first");
         var second = new ValueProperty<>("second");
-        var seen = new ArrayList<String>();
         var bindings = new Bindings();
         var derived = bindings.computed(() -> readFirst.get() ? first.get() : second.get());
-
-        bindings.onNotify(derived, () -> seen.add(derived.get()));
+        var seen = NotifiedValues.of(bindings, derived);
 
         // Dependencies are discovered by running the body, so the derivation has to be
         // read before it has any.
@@ -89,7 +87,6 @@ class BindingsTest extends UnitTest {
     void testComputedReadingAComputedKeepsItsOwnDependencies() {
         var innerSource = new ValueProperty<>("inner");
         var outerSource = new ValueProperty<>("outer");
-        var seen = new ArrayList<String>();
         var bindings = new Bindings();
         var inner = bindings.computed(innerSource::get);
 
@@ -97,7 +94,7 @@ class BindingsTest extends UnitTest {
         // reads another value after it.
         var outer = bindings.computed(() -> inner.get() + " " + outerSource.get());
 
-        bindings.onNotify(outer, () -> seen.add(outer.get()));
+        var seen = NotifiedValues.of(bindings, outer);
         assertThat(outer.get()).isEqualTo("inner outer");
 
         outerSource.set("second");

@@ -85,10 +85,10 @@ class ElementSubstitutionTest extends UnitTest {
         var substitution = substitutionAt(line, testCase.index(), testCase.newType());
         var projectedLine = substitution.projectedEdit().projectedLine();
 
-        assertThat(typesOf(projectedLine)).as("the projected line").isEqualTo(typesAfter);
+        assertThat(SongReading.typesOf(projectedLine)).as("the projected line").isEqualTo(typesAfter);
 
         makeThenUndo(line, substitution, resultIndex -> {
-            assertThat(typesOf(line)).as("the line after the edit").isEqualTo(typesAfter);
+            assertThat(SongReading.typesOf(line)).as("the line after the edit").isEqualTo(typesAfter);
             assertThat(resultIndex).as("the index of the element in the place").isEqualTo(testCase.resultIndex());
         });
     }
@@ -104,9 +104,7 @@ class ElementSubstitutionTest extends UnitTest {
         var song = line.getSong();
         var before = SongReading.from(song);
         var resultIndex = new AtomicInteger();
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> resultIndex.set(substitution.make()));
 
             afterEdit.accept(resultIndex.get());
@@ -115,9 +113,7 @@ class ElementSubstitutionTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(SongReading.from(song)).as("one undo restores the song").isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     static Stream<SubstitutionCase> substitutionCases() {
@@ -280,7 +276,7 @@ class ElementSubstitutionTest extends UnitTest {
             line.getSong().withModification(substitution::make);
 
             var kept = line.getElement(NEIGHBOR_INDEX).findAttachment(AttachmentKind.ANNOTATION);
-            var changes = recorder.reports().stream().flatMap(List::stream).toList();
+            var changes = recorder.entries();
 
             assertThat(kept).isNotNull();
             assertThat(kept.getAnnotation()).isEqualTo(testCase.kept().getAnnotation());
@@ -324,12 +320,6 @@ class ElementSubstitutionTest extends UnitTest {
         }
 
         return element;
-    }
-
-    private static List<ElementType> typesOf(StaffElementRun run) {
-        return Stream.iterate(0, index -> index < run.elementCount(), index -> index + 1)
-            .map(index -> run.getElement(index).getType())
-            .toList();
     }
 
     private static List<ElementType> typesOf(String notation) {

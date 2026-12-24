@@ -20,13 +20,9 @@
 
 package songscribe.e2e;
 
-import java.awt.event.KeyEvent;
-import javax.swing.KeyStroke;
-
 import org.junit.jupiter.api.Test;
 
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -62,13 +58,10 @@ class StaffHeaderPointerTest extends E2ETest {
         score.loadFixture(SONG);
         var cleanTitle = undo.cleanTitle();
         var notesBefore = score.elementCount(FIRST_LINE);
-        score.selectNote(SONG.at(Place.FIRST_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
-        score.deselectAll();
+        score.copyWithShortcut(SONG.at(Place.FIRST_NOTE));
 
         try {
-            app.clickMenuItem(Actions.PASTE_ACTION);
-            assertThat(score.isPlacementPending()).as("the paste starts paste mode").isTrue();
+            score.startPaste();
 
             app.clickAt(score.staffHeaderPoint(FIRST_LINE));
 
@@ -76,9 +69,7 @@ class StaffHeaderPointerTest extends E2ETest {
             assertThat(score.elementCount(FIRST_LINE)).as("nothing is pasted").isEqualTo(notesBefore);
             undo.assertUnmodified(cleanTitle, "a click in the header");
         } finally {
-            if (score.isPlacementPending()) {
-                app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
-            }
+            score.cancelPendingPlacement();
         }
     }
 

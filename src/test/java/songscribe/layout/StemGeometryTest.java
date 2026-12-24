@@ -46,14 +46,13 @@ import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * The length of a note's stem at every staff position and stem, and where the flag box puts its tip
  * against the stem that {@link LayoutEngine} stores for it.
  */
 class StemGeometryTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Far enough from the middle line that an auto stem is lengthened to reach it. */
     private static final int FAR_FROM_MIDDLE_POSITION = 10;

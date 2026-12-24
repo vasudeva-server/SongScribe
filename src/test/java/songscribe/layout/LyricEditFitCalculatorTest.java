@@ -36,14 +36,11 @@ import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.LyricNotes.carrier;
-import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
-import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
-import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.committedLineFits;
 
@@ -54,8 +51,6 @@ import static songscribe.layout.LineLayouts.committedLineFits;
 class LyricEditFitCalculatorTest extends UnitTest {
 
     private static final double LINE_WIDTH_STEP_SS = 0.1;
-
-    private static final String SHORT_SYLLABLE = "a";
 
     /**
      * A word-final syllable written on a note of the first line, which ends a melisma, so that a note
@@ -78,20 +73,10 @@ class LyricEditFitCalculatorTest extends UnitTest {
     static Stream<MelismaCase> melismaCases() {
         return Stream.of(
             new MelismaCase("a syllable on a note inside a melisma",
-                () -> buildSong(line -> {
-                    line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
-                    line.append(carrier(Lyric.Carrier.Kind.MELISMA));
-                    line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
-                    line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
-                }),
+                LineLayouts::songWithMelisma,
                 1, 0, EditFitGate.Verdict.EDITED_LINE_FULL),
             new MelismaCase("a syllable in the place of the start of a melisma that runs onto the next line",
-                () -> buildSong(
-                    line -> line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA)),
-                    line -> {
-                        line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
-                        line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
-                    }),
+                LineLayouts::songWithMelismaOntoNextLine,
                 0, 1, EditFitGate.Verdict.OTHER_LINE_FULL));
     }
 

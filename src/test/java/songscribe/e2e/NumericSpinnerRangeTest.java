@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import songscribe.Strings;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.TempoDialog;
@@ -85,10 +84,8 @@ class NumericSpinnerRangeTest extends E2ETest {
         var initial = valueOf(walked.spinner());
         typeAboveTheMaximum(walked);
 
-        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)))
-            .okButton()
-            .click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(
+            dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0))));
         app.pause();
 
         assertThat(app.focusOwner()).as("Tab on a value above the maximum keeps focus in the field")
@@ -105,10 +102,8 @@ class NumericSpinnerRangeTest extends E2ETest {
         var initial = valueOf(walked.spinner());
         typeAboveTheMaximum(walked);
 
-        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)))
-            .okButton()
-            .click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(
+            dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))));
         app.pause();
 
         assertThat(walked.dialog().target().isShowing()).as("Enter on a value above the maximum leaves the dialog open")
@@ -193,7 +188,7 @@ class NumericSpinnerRangeTest extends E2ETest {
         assertThat(opened.dialog().target().isShowing()).as("the same Enter accepts the dialog").isFalse();
 
         if (which == Spinner.FONT_SIZE) {
-            dialogs.pressButton(dialogs.awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+            dialogs.pressCancel(dialogs.awaitDialog(SongSettingsDialog.class));
         }
     }
 
@@ -243,10 +238,10 @@ class NumericSpinnerRangeTest extends E2ETest {
     }
 
     private void close(Spinner which, DialogFixture dialog) {
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
 
         if (which == Spinner.FONT_SIZE) {
-            dialogs.pressButton(dialogs.awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+            dialogs.pressCancel(dialogs.awaitDialog(SongSettingsDialog.class));
         }
     }
 

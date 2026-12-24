@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import net.engio.mbassy.listener.Handler;
 
@@ -91,6 +92,35 @@ public final class BatchReplay {
         public void dispose() {
             mutations.dispose();
         }
+
+        /**
+         * Runs {@code body} with a recorder made for {@code song}, and disposes the recorder when
+         * the body returns or throws.
+         *
+         * @param song a song with no recorder yet ({@link Song#recordEditsWith})
+         * @param body the edit and its assertions
+         */
+        public static void whileRecording(Song song, Consumer<BatchRecorder> body) {
+            readWhileRecording(song, recorder -> {
+                body.accept(recorder);
+                return true;
+            });
+        }
+
+        /**
+         * {@link #whileRecording} for a body that answers what it read.
+         *
+         * @return what {@code body} answers
+         */
+        public static <T> T readWhileRecording(Song song, Function<BatchRecorder, T> body) {
+            var recorder = new BatchRecorder(song);
+
+            try {
+                return body.apply(recorder);
+            } finally {
+                recorder.dispose();
+            }
+        }
     }
 
     /**
@@ -112,6 +142,22 @@ public final class BatchReplay {
                 .filter(report -> !report.isEmpty())
                 .map(ChangeReport::changes)
                 .toList();
+        }
+
+        /** The entries of every report delivered since this recorder was made, in delivery order. */
+        public List<ReportedChange> entries() {
+            return reports().stream().flatMap(List::stream).toList();
+        }
+
+        /**
+         * Makes {@code edit} to {@code line} inside a modification bracket of its song, then hands
+         * the reports the edit delivered to {@code verdict}.
+         */
+        static void whileEditing(Line line, Consumer<? super Line> edit, Consumer<ReportRecorder> verdict) {
+            whileRecording(reports -> {
+                line.getSong().withModification(() -> edit.accept(line));
+                verdict.accept(reports);
+            });
         }
 
         /** Every report delivered since this recorder was made, empty ones included. */

@@ -49,10 +49,12 @@ import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.XmlFixtures.replacingPresent;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.HALIGN_LEFT_ATTRIBUTE;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_ACTUAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.barline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.eighthOnStep;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
@@ -60,8 +62,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.lyricNumbered;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronomeNote;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.nextMeasure;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.replacingPresent;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.tempo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.threeNoteTuplet;
@@ -103,7 +105,6 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     private static final String NON_NUMERIC_LYRIC_NUMBER = "x";
 
     private static final String LYRIC_EXTEND = "extend";
-    private static final String SECOND_MEASURE_NUMBER = "2";
     private static final String CHANGED_FIFTHS = "1";
 
     /**
@@ -123,7 +124,7 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
             new UnwrittenMarkCase("an accidental glyph",
                 accidentalBody(AccidentalValue.SHARP.value()), accidentalBody(AccidentalValue.QUARTER_SHARP.value())),
             new UnwrittenMarkCase("a barline style",
-                barlineBody(BarStyle.LIGHT_HEAVY.value()), barlineBody(BarStyle.DASHED.value())),
+                barlineBody(BarStyle.LIGHT_HEAVY), barlineBody(BarStyle.DASHED)),
             new UnwrittenMarkCase("a hairpin of type continue",
                 hairpinBody(WedgeType.CRESCENDO.value()), hairpinBody(WedgeType.CONTINUE.value())),
             new UnwrittenMarkCase("a volta ending numbered other than 1 or 2",
@@ -136,16 +137,12 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
                 beatChangeBody(WRITTEN_BEAT_CHANGE_UNIT), beatChangeBody(UNWRITTEN_BEAT_UNIT)),
             new UnwrittenMarkCase("a time modification with an unknown normal type",
                 tripletBody(WRITTEN_NOTE_TYPE), tripletBody(UNWRITTEN_NOTE_TYPE)),
-            new UnwrittenMarkCase("a note with an unknown type",
-                middleCEighth(), middleCEighth().replace(
-                    element(MusicXmlTags.TYPE, WRITTEN_NOTE_TYPE),
-                    element(MusicXmlTags.TYPE, UNWRITTEN_NOTE_TYPE))),
             withoutPart("a pitched note with no step",
                 eighthOnStep(WRITTEN_STEP), element(MusicXmlTags.STEP, WRITTEN_STEP)),
             new UnwrittenMarkCase("a note that is not a rest and states no pitch",
                 middleCEighth(), middleCEighth().replace(MusicXmlRoundTripSupport.MIDDLE_C_PITCH, UNPITCHED)),
             withoutPart("a barline with no style",
-                barlineBody(BarStyle.LIGHT_HEAVY.value()),
+                barlineBody(BarStyle.LIGHT_HEAVY),
                 element(MusicXmlTags.BAR_STYLE, BarStyle.LIGHT_HEAVY.value())),
             withoutPart("an ending with no type",
                 endingBody(WRITTEN_ENDING_START_NUMBER),
@@ -172,9 +169,9 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
             withoutPart("a lyric extension with no type",
                 extendedLyricBody(), ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START)),
             new UnwrittenMarkCase("a key change after a note in the same measure",
-                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY.value())), keyChangeAfter(middleCEighth())),
+                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY)), keyChangeAfter(middleCEighth())),
             new UnwrittenMarkCase("a key change on a line with no element",
-                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY.value())), keyChangeAfter("")),
+                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY)), keyChangeAfter("")),
             new UnwrittenMarkCase("a lyric whose number is no integer",
                 lyricBody(), lyricBody().replace(
                     lyricNumberAttribute(WRITTEN_LYRIC_NUMBER), lyricNumberAttribute(NON_NUMERIC_LYRIC_NUMBER)))
@@ -221,8 +218,7 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     /** {@code before}, then a second measure that begins with a key change on the same line. */
     private static String keyChangeAfter(String before) {
         return before
-            + closeTag(MusicXmlRoundTripSupport.MEASURE) + '\n'
-            + openTag(MusicXmlRoundTripSupport.MEASURE, MusicXmlTags.ATTR_NUMBER, SECOND_MEASURE_NUMBER) + '\n'
+            + nextMeasure()
             + element(MusicXmlRoundTripSupport.ATTRIBUTES,
                 element(MusicXmlRoundTripSupport.KEY, element(MusicXmlTags.FIFTHS, CHANGED_FIFTHS)))
             + middleCEighth();
@@ -237,11 +233,7 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
      * writes, taken out.
      */
     private static UnwrittenMarkCase withoutPart(String description, String writtenBody, String part) {
-        if (!writtenBody.contains(part)) {
-            throw new IllegalArgumentException("The written body of '" + description + "' does not hold " + part);
-        }
-
-        return new UnwrittenMarkCase(description, writtenBody, writtenBody.replace(part, ""));
+        return new UnwrittenMarkCase(description, writtenBody, replacingPresent(writtenBody, part, ""));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -305,11 +297,8 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
         return middleCEighth(element(MusicXmlTags.ACCIDENTAL, glyph));
     }
 
-    private static String barlineBody(String style) {
-        return middleCEighth()
-            + openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
-            + element(MusicXmlTags.BAR_STYLE, style)
-            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
+    private static String barlineBody(BarStyle style) {
+        return middleCEighth() + barline(RightLeftMiddle.RIGHT, style, null, "");
     }
 
     private static String hairpinBody(String startType) {

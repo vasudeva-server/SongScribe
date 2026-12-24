@@ -627,11 +627,8 @@ class EndingTest extends UnitTest {
             song.withModification(() -> testCase.edit().accept(line));
 
             assertThat(line.spanRegistry().getSpans()).doesNotContain(ending);
-            assertThat(reports.reports()).singleElement().satisfies(entries ->
-                assertThat(entries).singleElement().satisfies(entry -> {
-                    assertThat(entry.heading()).isEqualTo(ChangeHeading.ENDINGS_REMOVED);
-                    assertThat(entry.reason()).isEqualTo(testCase.reason());
-                }));
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.ENDINGS_REMOVED, testCase.reason());
         });
     }
 

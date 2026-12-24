@@ -63,9 +63,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
     private static void assertEditWalksItselfAndUndoRestores(Song song, Runnable edit) {
         var before = snapshot(song);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(edit);
             assertThat(AccidentalChain.walkSong(song))
                 .as("the recorded edit already leaves every note as a fresh walk would decide it")
@@ -73,9 +71,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
             assertThat(snapshot(song)).as("undo of the edit restores every note's prior state").isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     /** A song and the edit under test, built together so the edit can close over whatever the song needs it to. */

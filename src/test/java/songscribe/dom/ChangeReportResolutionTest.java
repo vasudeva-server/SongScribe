@@ -69,12 +69,12 @@ class ChangeReportResolutionTest extends UnitTest {
                 "a line inserted in front of the recorded line moves the index up",
                 FIRST_LINE, FIRST_LINE,
                 song -> song.insertEmptyLine(FIRST_LINE),
-                new LineRange(SECOND_LINE, SECOND_LINE)),
+                ReportedChanges.onLine(SECOND_LINE)),
             new ResolutionCase(
                 "a line removed in front of the recorded line moves the index down",
                 SECOND_LINE, SECOND_LINE,
                 song -> song.deleteLine(FIRST_LINE),
-                new LineRange(FIRST_LINE, FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new ResolutionCase(
                 "a line inserted in front of two recorded lines moves both indices up",
                 FIRST_LINE, SECOND_LINE,

@@ -170,19 +170,8 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testACommitThatStrandsAKeyChangeRemovesItWithItsBarlineInOneUndoStep(StrandingCase testCase) {
         var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
-        var before = LineContents.from(line);
 
-        try (var undo = new SongUndo(song)) {
-            commit(testCase.site().apply(line), testCase.key());
-
-            assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(testCase.expected());
-            assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
-
-            undo.history().undo();
-
-            assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
-            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
-        }
+        assertCommitIsOneUndoStep(line, testCase.site().apply(line), testCase.key(), testCase.expected());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -225,21 +214,10 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testAnInsertionStandsBehindABarlineAndOneUndoTakesItBack(InsertionCase testCase) {
         var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
-        var before = LineContents.from(line);
 
-        try (var undo = new SongUndo(song)) {
-            commit(new KeyChangeSite.NewPosition(line, testCase.insertionIndex()), OTHER_KEY);
-
-            assertThat(LineContents.from(line)).as("the line after the insertion").isEqualTo(new LineContents(
-                DOCUMENT_KEY,
+        assertCommitIsOneUndoStep(line, new KeyChangeSite.NewPosition(line, testCase.insertionIndex()), OTHER_KEY,
+            new LineContents(DOCUMENT_KEY,
                 List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY, ElementType.CROTCHET)));
-            assertThat(undo.history().canUndo()).as("an undo step after the insertion").isTrue();
-
-            undo.history().undo();
-
-            assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
-            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
-        }
     }
 
     static Stream<InsertionCase> insertionCases() {
@@ -328,6 +306,26 @@ class KeyChangeDialogControllerTest extends UnitTest {
         assertThat(opsAt(testCase.siteIn(song)).validate().apply(WIDEST_KEY))
             .isEqualTo(ValidationResult.invalid(
                 new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected())));
+    }
+
+    /**
+     * Commits {@code key} at {@code site}, and asserts that the line then holds {@code expected} and
+     * that one undo, the only one there is, restores it.
+     */
+    private static void assertCommitIsOneUndoStep(Line line, KeyChangeSite site, Key key, LineContents expected) {
+        var before = LineContents.from(line);
+
+        try (var undo = new SongUndo(line.getSong())) {
+            commit(site, key);
+
+            assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(expected);
+            assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
+
+            undo.history().undo();
+
+            assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
+            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
+        }
     }
 
     private static void commit(KeyChangeSite site, Key key) {

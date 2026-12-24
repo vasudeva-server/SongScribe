@@ -42,55 +42,62 @@ class SoftwareProvenanceTest extends UnitTest {
 
     private static final Semver CURRENT_VERSION = new Semver(Version.PUBLIC_VERSION);
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("acceptedSoftwareValues")
-    void testCheckAcceptsSongScribeFromTheMinimumVersionThroughThisMajorVersion(String software) {
-        assertThatCode(() -> SoftwareProvenance.check(software)).doesNotThrowAnyException();
-    }
+    /**
+     * @param refusal what {@code check} throws for {@code software}, or null when it accepts it
+     */
+    private record SoftwareCase(
+        String description, @Nullable String software, @Nullable Class<? extends Exception> refusal
+    ) {
 
-    static Stream<String> acceptedSoftwareValues() {
-        return Stream.of(
-            SoftwareProvenance.SOFTWARE,
-            SoftwareProvenance.software(SoftwareProvenance.MIN_VERSION),
-            SoftwareProvenance.software(CURRENT_VERSION.nextMinor().getVersion()),
-            SoftwareProvenance.software(CURRENT_VERSION.nextPatch().getVersion())
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("newerMajorVersionValues")
-    void testCheckRefusesSongScribeOfANewerMajorVersion(String software) {
-        assertThatExceptionOfType(NewerMajorVersionException.class)
-            .isThrownBy(() -> SoftwareProvenance.check(software));
-    }
-
-    static Stream<String> newerMajorVersionValues() {
-        return Stream.of(SoftwareProvenance.software(CURRENT_VERSION.nextMajor().getVersion()));
-    }
-
-    @ParameterizedTest(name = "\"{0}\"")
-    @MethodSource("foreignSoftwareValues")
-    void testCheckRefusesSoftwareWrittenByAnotherProgram(@Nullable String software) {
-        assertThatExceptionOfType(ForeignSoftwareException.class)
-            .isThrownBy(() -> SoftwareProvenance.check(software));
-    }
-
-    static Stream<@Nullable String> foreignSoftwareValues() {
-        return Stream.of(null, "", "MuseScore 4.0", "SongScribeMax 1.0");
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("unsupportedVersionValues")
-    void testCheckRefusesSongScribeVersionThisProgramDoesNotRead(String software) {
-        assertThatExceptionOfType(UnsupportedVersionException.class)
-            .isThrownBy(() -> SoftwareProvenance.check(software));
+    @MethodSource("softwareCases")
+    void testCheckAcceptsOrRefusesEachSoftwareValue(SoftwareCase testCase) {
+        var refusal = testCase.refusal();
+
+        if (refusal == null) {
+            assertThatCode(() -> SoftwareProvenance.check(testCase.software())).doesNotThrowAnyException();
+        } else {
+            assertThatExceptionOfType(refusal).isThrownBy(() -> SoftwareProvenance.check(testCase.software()));
+        }
     }
 
-    static Stream<String> unsupportedVersionValues() {
+    static Stream<SoftwareCase> softwareCases() {
         var minimum = Semver.parse(SoftwareProvenance.MIN_VERSION);
         assertThat(minimum).isNotNull();
         var belowMinimum = (minimum.getMajor() - 1) + ".9.9";
 
-        return Stream.of(SoftwareProvenance.software("2.x"), SoftwareProvenance.software(belowMinimum));
+        return Stream.of(
+            accepted("the software value this program writes", SoftwareProvenance.SOFTWARE),
+            accepted("the minimum version", SoftwareProvenance.software(SoftwareProvenance.MIN_VERSION)),
+            accepted("a newer minor version",
+                SoftwareProvenance.software(CURRENT_VERSION.nextMinor().getVersion())),
+            accepted("a newer patch version",
+                SoftwareProvenance.software(CURRENT_VERSION.nextPatch().getVersion())),
+            new SoftwareCase("a newer major version",
+                SoftwareProvenance.software(CURRENT_VERSION.nextMajor().getVersion()),
+                NewerMajorVersionException.class),
+            foreign("no software value", null),
+            foreign("an empty software value", ""),
+            foreign("another program", "MuseScore 4.0"),
+            foreign("another program whose name starts with SongScribe", "SongScribeMax 1.0"),
+            new SoftwareCase("a version that is no version number",
+                SoftwareProvenance.software("2.x"), UnsupportedVersionException.class),
+            new SoftwareCase("a version below the minimum",
+                SoftwareProvenance.software(belowMinimum), UnsupportedVersionException.class)
+        );
+    }
+
+    private static SoftwareCase accepted(String description, String software) {
+        return new SoftwareCase(description, software, null);
+    }
+
+    private static SoftwareCase foreign(String description, @Nullable String software) {
+        return new SoftwareCase(description, software, ForeignSoftwareException.class);
     }
 }

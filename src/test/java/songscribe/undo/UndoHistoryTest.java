@@ -20,7 +20,6 @@
 
 package songscribe.undo;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -31,16 +30,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.Key;
 import songscribe.dom.OpName;
-import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.ReportedChanges.ONE_CHANGE;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
@@ -152,12 +148,9 @@ class UndoHistoryTest extends UnitTest {
 
     @Test
     void testASongThatItsLoadChangedIsModifiedUntilItIsSaved() {
-        var loadReport = new ChangeReport(
-            List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
-
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song, loadReport)) {
+        try (var undo = new SongUndo(song, ONE_CHANGE)) {
             assertThat(undo.history().isModified()).as("modified after the load").isTrue();
 
             undo.history().markSaved();
@@ -194,15 +187,12 @@ class UndoHistoryTest extends UnitTest {
 
     private static OpName nameOfTheRowHeightChange() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
-        var recorder = new BatchReplay.BatchRecorder(song);
 
-        try {
+        return BatchReplay.BatchRecorder.readWhileRecording(song, recorder -> {
             song.edit(null, () -> song.setRowHeightAdjustmentSs(new Ss(1)));
 
             return OpNames.changesName(recorder.edits().getFirst().batch());
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @ParameterizedTest(name = "{0}")

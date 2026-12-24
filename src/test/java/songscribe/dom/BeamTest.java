@@ -104,31 +104,15 @@ class BeamTest extends UnitTest {
         return new BeamedLine(song, line, beam);
     }
 
-    /**
-     * Makes {@code edit} to the beamed line inside a modification bracket, then hands the reports
-     * the edit delivered to {@code verdict}.
-     */
-    private static void whileEditing(BeamedLine beamed, Consumer<Line> edit, Consumer<ReportRecorder> verdict) {
-        ReportRecorder.whileRecording(reports -> {
-            var line = beamed.line();
-
-            beamed.song().withModification(() -> edit.accept(line));
-            verdict.accept(reports);
-        });
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("removalCases")
     void testAnEditThatBreaksTheInvariantRemovesTheBeamAndReportsWhy(RemovalCase testCase) {
         var beamed = beamedLine();
 
-        whileEditing(beamed, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(beamed.line(), testCase.edit(), reports -> {
             assertThat(beamed.line().spanRegistry().findSpans(Beam.class)).isEmpty();
-            assertThat(reports.reports()).singleElement().satisfies(entries ->
-                assertThat(entries).singleElement().satisfies(entry -> {
-                    assertThat(entry.heading()).isEqualTo(ChangeHeading.BEAMS_REMOVED);
-                    assertThat(entry.reason()).isEqualTo(testCase.reason());
-                }));
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.BEAMS_REMOVED, testCase.reason());
         });
     }
 
@@ -137,7 +121,7 @@ class BeamTest extends UnitTest {
     void testAnEditThatLeavesTheInvariantIntactKeepsTheBeam(KeptCase testCase) {
         var beamed = beamedLine();
 
-        whileEditing(beamed, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(beamed.line(), testCase.edit(), reports -> {
             assertThat(beamed.line().spanRegistry().findSpans(Beam.class)).containsExactly(beamed.beam());
             assertThat(reports.reports()).isEmpty();
         });

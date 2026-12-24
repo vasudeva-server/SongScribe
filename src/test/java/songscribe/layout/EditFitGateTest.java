@@ -62,6 +62,7 @@ import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
+import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
@@ -92,7 +93,6 @@ class EditFitGateTest extends UnitTest {
 
     private static final int OTHER_LINE = 1;
 
-    private static final String SHORT_SYLLABLE = "a";
 
     /**
      * A line of two decided notes, a detached note projected between them carrying a sharp that
@@ -230,12 +230,7 @@ class EditFitGateTest extends UnitTest {
                     line.append(crotchet());
                     line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
                 })),
-            new LineBreakCase("a melisma", () -> buildSong(
-                line -> line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA)),
-                line -> {
-                    line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
-                    line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
-                })));
+            new LineBreakCase("a melisma", LineLayouts::songWithMelismaOntoNextLine));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -298,19 +293,19 @@ class EditFitGateTest extends UnitTest {
                 line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(repeatLeft())),
                 line -> line.insertRun(SECOND_NOTE_INDEX, List.of(repeatLeft()))),
             new MissingSyllableCase("a repeat inside a melisma, which ends the melisma",
-                EditFitGateTest::songWithMelisma,
+                LineLayouts::songWithMelisma,
                 line -> ProjectedEdit.inserting(line, SECOND_NOTE_INDEX, List.of(repeatLeft())),
                 line -> line.insertRun(SECOND_NOTE_INDEX, List.of(repeatLeft()))),
             new MissingSyllableCase("a rest in the place of a note inside a melisma",
-                EditFitGateTest::songWithMelisma,
+                LineLayouts::songWithMelisma,
                 line -> restOnSecondNote(line).projectedEdit(),
                 line -> restOnSecondNote(line).make()),
             new MissingSyllableCase("a rest in the place of the note that starts a melisma",
-                EditFitGateTest::songWithMelisma,
+                LineLayouts::songWithMelisma,
                 line -> restOnFirstNote(line).projectedEdit(),
                 line -> restOnFirstNote(line).make()),
             new MissingSyllableCase("a paste over the start of a melisma",
-                EditFitGateTest::songWithMelisma,
+                LineLayouts::songWithMelisma,
                 line -> ProjectedEdit.replacing(line, ElementRange.single(0), List.of(crotchet())),
                 line -> pasteNoteOver(line, 0)));
     }
@@ -342,16 +337,6 @@ class EditFitGateTest extends UnitTest {
         return buildSong(line -> {
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.CONTINUES));
             line.append(carrier(Lyric.Carrier.Kind.HYPHEN));
-            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
-        });
-    }
-
-    /** One line: a melisma of three notes, then a long syllable. */
-    private static Song songWithMelisma() {
-        return buildSong(line -> {
-            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
-            line.append(carrier(Lyric.Carrier.Kind.MELISMA));
-            line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
         });
     }

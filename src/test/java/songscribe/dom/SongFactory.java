@@ -103,6 +103,9 @@ public final class SongFactory {
         return atLayout(new StoredLayout(new LineWidth(new Ss(lineWidthSs)), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
     }
 
+    /** Where {@link #notesAroundKeyChange} puts its key change in a line that was empty. */
+    public static final int MID_LINE_KEY_CHANGE_INDEX = 2;
+
     /**
      * Adds a note to {@code line}, then a key change establishing {@code key} behind the barline
      * its position invariant requires, then another note — so the line holds a mid-line key
@@ -116,6 +119,19 @@ public final class SongFactory {
         line.append(singleBarline());
         line.append(keyChange(key));
         line.append(crotchet());
+    }
+
+    /** A line that establishes no key of its own and holds one crotchet. */
+    public static LineBuilder noteLine() {
+        return draft -> draft.append(crotchet());
+    }
+
+    /** A line that establishes {@code key} and holds one crotchet. */
+    public static LineBuilder noteLine(Key key) {
+        return draft -> {
+            draft.line().setKey(key);
+            draft.append(crotchet());
+        };
     }
 
     /**
@@ -216,7 +232,7 @@ public final class SongFactory {
     private static final String KEY_CHANGE_PREFIX = "K:";
 
     /** The compact notation of a line that holds no elements. */
-    private static final String EMPTY_LINE = "";
+    public static final String EMPTY_LINE = "";
 
     /** The compact notation of one quaver. */
     private static final String QUAVER_TOKEN = "Q";
@@ -443,12 +459,10 @@ public final class SongFactory {
         List<ElementRange> endings, Key startingKey, String... notations
     ) throws RefusedSongException {
         return loadCompactSong(
-            song -> new PendingMarks(
-                List.of(),
+            song -> PendingMarksFactory.endings(
                 endings.stream()
                     .map(ending -> new PendingEnding(MarkEnds.in(song.getLine(0), ending), UserOffset.NONE))
-                    .toList(),
-                List.of(), List.of(), List.of(), List.of()),
+                    .toList()),
             startingKey, notations);
     }
 
@@ -554,6 +568,19 @@ public final class SongFactory {
      */
     public static Line lineOfQuavers(int length) {
         return compactSong(Key.NO_ACCIDENTALS, quaverNotation(length), EMPTY_LINE).getLine(0);
+    }
+
+    /**
+     * The first line of a song in {@link Key#NO_ACCIDENTALS} whose first line is {@code notation},
+     * for a test that edits the line as {@link #editableLine} states.
+     *
+     * <p>Two empty lines follow the returned one, so the returned line is never the song's last.
+     *
+     * @param notation the compact notation of the line; see {@link #addCompactElements} for the
+     *                 grammar
+     */
+    public static Line lineOfNotation(String notation) {
+        return compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE, EMPTY_LINE).getLine(0);
     }
 
     /**

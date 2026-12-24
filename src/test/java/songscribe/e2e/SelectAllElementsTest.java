@@ -30,8 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Select All selects every selectable element of the line that holds the selection. */
 class SelectAllElementsTest extends E2ETest {
 
-    private static final int SECOND_LINE = 1;
-
     @Test
     void testSelectAllSelectsEveryElementOfTheActiveLine() {
         var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
@@ -55,13 +53,13 @@ class SelectAllElementsTest extends E2ETest {
     void testSelectAllFromASelectedLineSelectsEveryElementOfThatLine() {
         var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
         score.loadFixture(fixture);
-        app.clickAt(score.staffHeaderPoint(SECOND_LINE));
+        app.clickAt(score.staffHeaderPoint(ScoreDriver.SECOND_LINE));
         assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).as("a selected line enables it").isTrue();
 
         app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
 
         var selection = score.selection();
-        var line = AppDriver.readOnEventThread(() -> score.song().getLine(SECOND_LINE));
+        var line = AppDriver.readOnEventThread(() -> score.song().getLine(ScoreDriver.SECOND_LINE));
         var lastNote = fixture.at(Place.SECOND_NOTE_OF_SECOND_LINE);
         assertThat(selection).as("the command leaves a selection").isNotNull();
         assertThat(selection.line()).as("on the selected line").isSameAs(line);

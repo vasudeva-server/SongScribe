@@ -38,7 +38,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
-import static songscribe.io.XmlFixtures.emptyTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.NEW_SYSTEM_PRINT;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -53,8 +53,6 @@ class MusicXmlBarlineReadTest extends UnitTest {
     private static final int FIRST_LINE_INDEX = 0;
     private static final int SECOND_LINE_INDEX = 1;
 
-    private static final String NEW_SYSTEM =
-        "      " + emptyTag(MusicXmlRoundTripSupport.PRINT, MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM, MusicXmlRoundTripSupport.YES) + '\n';
 
     @Test
     void testAnEndingBetweenVisibleBarlinesSpansFromItsStartBarlineToItsStopBarline() throws Exception {
@@ -80,7 +78,7 @@ class MusicXmlBarlineReadTest extends UnitTest {
     void testARepeatEndedOnOneLineAndOpenedOnTheNextStaysTwoSigns() throws Exception {
         var result = parseResult(scoreWithMeasureBody(
             middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)
-                + NEW_SYSTEM
+                + NEW_SYSTEM_PRINT
                 + shownBarline(RightLeftMiddle.LEFT, BackwardForward.FORWARD) +middleCEighth()));
         var song = result.song();
 

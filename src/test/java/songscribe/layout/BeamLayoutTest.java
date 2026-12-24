@@ -33,9 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Ss;
 import songscribe.dom.Stem;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
@@ -44,8 +42,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.semiquaver;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * The beam line and the stems that {@link LayoutEngine} lays out for a beamed group.
@@ -58,8 +58,6 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
  * outer edge of that beam, Y down.
  */
 class BeamLayoutTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     private static final Stem FORCED_UP = new Stem.Forced(Direction.UP);
 
@@ -196,7 +194,7 @@ class BeamLayoutTest extends UnitTest {
         var group = threeEighthsOnTheMiddleLine();
 
         for (var i = 0; i < group.size(); i++) {
-            ElementWrite.writeDetached(group.get(i), new ElementWrite.SetUserXOffset(new Ss(nudgesSs.get(i))));
+            movedSideways(group.get(i), nudgesSs.get(i));
         }
 
         var nudged = LaidOutGroup.of(group);
@@ -238,7 +236,7 @@ class BeamLayoutTest extends UnitTest {
         var solvedXSs = LaidOutGroup.of(solvedGroup).result().requireElementColumn(solvedGroup.get(1)).getXSs();
         var group = threeEighthsOnTheMiddleLine();
         var middle = group.get(1);
-        ElementWrite.writeDetached(middle, new ElementWrite.SetUserXOffset(new Ss(SMALL_NUDGE_SS)));
+        movedSideways(middle, SMALL_NUDGE_SS);
 
         var nudgedXSs = LaidOutGroup.of(group).result().requireElementColumn(middle).getXSs();
 

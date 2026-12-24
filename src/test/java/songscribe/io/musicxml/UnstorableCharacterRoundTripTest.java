@@ -34,7 +34,6 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricNotes;
 import songscribe.dom.LyricsSource;
@@ -43,9 +42,7 @@ import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.SongMetadata;
 import songscribe.dom.SongMetadataFactory;
-import songscribe.dom.SongSubtitle;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
@@ -53,6 +50,7 @@ import songscribe.dom.TempoMarking;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
 /**
@@ -94,9 +92,7 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
             new TextCase("the subtitle",
                 text -> {
                     var song = oneNoteSong();
-                    var metadata = song.getMetadata();
-                    song.setMetadata(new SongMetadata(
-                        metadata.number(), metadata.title(), new SongSubtitle(text), metadata.attribution()));
+                    song.setMetadata(SongMetadataFactory.withSubtitle(song.getMetadata(), text));
                     return song;
                 },
                 song -> song.getMetadata().subtitle().text()),
@@ -145,11 +141,8 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                 },
                 Song::getFootnotes),
             new TextCase("an annotation",
-                text -> buildSong(line -> {
-                    var note = crotchet();
-                    ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(new AnnotationAttachment(Annotation.of(text))));
-                    line.append(note);
-                }),
+                text -> buildSong(line -> line.append(
+                    marked(crotchet(), new AnnotationAttachment(Annotation.of(text))))),
                 song -> Objects.requireNonNull(
                     song.getLine(0).getElement(0).findAttachment(AttachmentKind.ANNOTATION)).getAnnotation().text()),
             new TextCase("the description of a metronome",
@@ -184,9 +177,8 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
     private static Song songWithAttribution(
         String place, Credit<MusicSource> music, Credit<LyricsSource> words) {
         var song = oneNoteSong();
-        var metadata = song.getMetadata();
         var attribution = new Attribution(place, new MusicCredit(music, false), words, false);
-        song.setMetadata(new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
+        song.setMetadata(SongMetadataFactory.withAttribution(song.getMetadata(), attribution));
         return song;
     }
 

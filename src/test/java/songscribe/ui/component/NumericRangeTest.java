@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.UnitTest;
 import songscribe.ui.component.NumericRange.Blank;
 import songscribe.ui.component.NumericRange.Bounds;
 
@@ -32,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Pins which text a {@link NumericRange} contains and which it lets a field keep.
  */
-class NumericRangeTest {
+class NumericRangeTest extends UnitTest {
 
     private static final int MIN = 10;
     private static final int MAX = 20;

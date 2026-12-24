@@ -19,21 +19,32 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Attribution;
+import songscribe.dom.Credit;
+import songscribe.dom.CreditedName;
 import songscribe.dom.LineRest;
 import songscribe.dom.LineWidth;
+import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
+import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.SongMetadata;
-import songscribe.dom.SongSubtitle;
 import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFont;
@@ -46,18 +57,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.TEST_LINE_WIDTH;
 import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
+import static songscribe.dom.SongMetadataFactory.withAttribution;
+import static songscribe.dom.SongMetadataFactory.withSubtitle;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
  * the credits, the place, the dates, the fonts of the eight roles, the text blocks below the score,
  * and the layout values: the line
- * width, the line rest, the offset of the attribution and the row height adjustment.
+ * width, the line rest, the offset of the attribution and the row height adjustment. The source of
+ * the music survives beside each source of the words, and a file that states none gives a default.
  */
 class HeaderRoundTripTest extends UnitTest {
+
+    private static final CreditedName TRADITIONAL = new CreditedName("Traditional");
 
     private static final int FIRST_NON_DEFAULT_SIZE = 31;
 
@@ -126,9 +144,7 @@ class HeaderRoundTripTest extends UnitTest {
         var song = fullSong(EnumSet.of(FontKey.SUBTITLE, FontKey.BANGLA, FontKey.FOOTNOTE));
         song.setBanglaLyrics("");
         song.setFootnotes("");
-        var metadata = song.getMetadata();
-        song.setMetadata(new SongMetadata(
-            metadata.number(), metadata.title(), new SongSubtitle(""), metadata.attribution()));
+        song.setMetadata(withSubtitle(song.getMetadata(), ""));
 
         var reopened = roundTrip(song);
 
@@ -176,6 +192,41 @@ class HeaderRoundTripTest extends UnitTest {
         var reopened = roundTrip(song);
 
         assertThat(reopened.getFonts().get(FontKey.TITLE)).isEqualTo(statedFont);
+    }
+
+    static Stream<Arguments> sourcePairs() {
+        return Arrays.stream(MusicSource.values())
+            .flatMap(music -> Arrays.stream(LyricsSource.values()).map(words -> Arguments.of(music, words)));
+    }
+
+    @ParameterizedTest(name = "music from {0}, words from {1}")
+    @MethodSource("sourcePairs")
+    void testTheSourceOfTheMusicSurvivesARoundTripWhateverTheSourceOfTheWords(
+        MusicSource source,
+        LyricsSource wordsSource
+    ) throws Exception {
+        var noDate = PartialDate.EmptyDate.INSTANCE;
+        var song = SongFactory.buildSong(line -> line.append(crotchet()));
+        var attribution = new Attribution(
+            "",
+            new MusicCredit(new Credit<>(TRADITIONAL, source, noDate), false),
+            new Credit<>(TRADITIONAL, wordsSource, noDate),
+            false);
+        song.setMetadata(withAttribution(song.getMetadata(), attribution));
+
+        assertThat(roundTrip(song).getMetadata().attribution()).isEqualTo(attribution);
+    }
+
+    @ParameterizedTest(name = "words from {0}")
+    @EnumSource(LyricsSource.class)
+    void testAFileWithNoSourceOfTheMusicGivesTheMusicTheColonOnlyWhenTheWordsHaveIt(
+        LyricsSource wordsSource
+    ) throws Exception {
+        var expected = wordsSource == LyricsSource.OTHER ? MusicSource.OTHER : MusicSource.PERSON;
+        var xml = scoreWithIdentification(
+            "", miscellaneousField(MiscellaneousField.LYRICS_SOURCE, LyricsSourceMapping.toMusicXml(wordsSource)));
+
+        assertThat(parse(xml).getMetadata().attribution().music().credit().source()).isEqualTo(expected);
     }
 
     private static String withoutFontFields(String xml) {

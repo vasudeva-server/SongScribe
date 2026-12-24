@@ -56,6 +56,7 @@ import songscribe.dom.SongTitle;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
+import songscribe.hit.HitTarget;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.FontDialog;
@@ -68,8 +69,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * field and its font Choose and Reset; the Attribution tab's date row, the years that it takes
  * from the composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
  * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
- * reopening shows and where; and the double-click on a title that opens the dialog on that title's
- * field.
+ * reopening shows and where; the double-click on a title that opens the dialog on that title's
+ * field; and the double-click on the attribution block above the first line that opens the dialog
+ * on the Attribution tab, in select mode and in edit mode.
  */
 class SongSettingsDialogTest extends E2ETest {
 
@@ -119,6 +121,30 @@ class SongSettingsDialogTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(EditorMode.class)
+    void testADoubleClickOnTheBlockOpensTheAttributionTab(EditorMode mode) {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        switch (mode) {
+            case SELECT -> score.enterSelectMode();
+            case EDIT -> score.enterEditMode();
+        }
+
+        app.doubleClickAt(hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.Attribution()));
+
+        var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
+        dialog.list(BaseDialog.TAB_LIST)
+            .requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
+        dialogs.pressCancel(dialog);
+    }
+
+    private enum EditorMode {
+        SELECT,
+        EDIT
+    }
 
     @Test
     void testTakeFillsTheTitleFromTheLyricsAndChangesThePreview() {
@@ -137,7 +163,7 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo(TAKEN_TITLE);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Take");
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -147,7 +173,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).requireDisabled();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -159,7 +185,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the number is typed");
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -181,7 +207,7 @@ class SongSettingsDialogTest extends E2ETest {
             .as("the preview showed the normalized title while the raw one was typed")
             .isTrue();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -206,7 +232,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(label.text()).as("Reset shows the default title font").isEqualTo(defaultDescription);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Reset");
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -231,7 +257,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.target().getHeight()).as("expanding it again leaves the window's height alone")
             .isEqualTo(windowHeight);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -251,7 +277,7 @@ class SongSettingsDialogTest extends E2ETest {
             .as("the title field holds two lines and every character typed")
             .isEqualTo("One\n T");
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -273,7 +299,7 @@ class SongSettingsDialogTest extends E2ETest {
             .as("leaving the title field trims each of its lines")
             .isEqualTo("One\nTwo");
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -288,7 +314,7 @@ class SongSettingsDialogTest extends E2ETest {
             .as("leaving the subtitle field normalizes it")
             .isEqualTo(new SongSubtitle(TYPED_SUBTITLE).text());
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -322,7 +348,7 @@ class SongSettingsDialogTest extends E2ETest {
         month.requireDisabled().requireSelection(NO_CHOICE_INDEX);
         day.requireDisabled().requireSelection(NO_CHOICE_INDEX);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -338,7 +364,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         awaitFocusOn(SongSettingsDialog.MUSIC_MONTH_COMBO);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -350,7 +376,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         requireDaysFollowTheMonth(dialog);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -371,7 +397,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
         clickOn(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD);
 
-        ok(dialog);
+        dialogs.pressOk(dialog);
 
         var metadata = metadata();
         assertThat(metadata.title().text()).as("OK commits the title").isEqualTo(new SongTitle(TYPED_TITLE).text());
@@ -398,7 +424,7 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
         requirePreviewChanged(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW, preview, "after the source of the music");
 
-        ok(dialog);
+        dialogs.pressOk(dialog);
 
         var attribution = metadata().attribution();
         assertThat(attribution.music().credit().source()).as("OK commits the source of the music").isEqualTo(MusicSource.OTHER);
@@ -409,7 +435,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         dialog.comboBox(SongSettingsDialog.MUSIC_SOURCE_COMBO).requireSelection(MusicSource.OTHER.toString());
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -422,8 +448,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
-        dialogs.awaitAlert().okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(dialogs.awaitAlert());
         app.pause();
 
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
@@ -431,7 +456,7 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo(title);
         dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -443,7 +468,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("the title is not normalized before the click")
             .isEqualTo(TYPED_TITLE);
-        ok(dialog);
+        dialogs.pressOk(dialog);
 
         dialog.requireNotVisible();
     }
@@ -458,7 +483,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         dialogs.enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
         assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
 
         dialog = dialogs.openSongSettings();
@@ -470,7 +495,7 @@ class SongSettingsDialogTest extends E2ETest {
             .as("the reopened dialog shows the song's place")
             .isEqualTo(before.attribution().place());
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -482,12 +507,12 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.moveTo(new Point(location.x + MOVE_OFFSET_VIEW_PX, location.y + MOVE_OFFSET_VIEW_PX));
         app.robot().waitForIdle();
         var leftAt = dialog.target().getLocation();
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
 
         dialog = dialogs.openSongSettings();
         assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     private enum TitleBlockPart {
@@ -523,7 +548,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
         awaitFocusOn(part.fieldName);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -539,7 +564,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
         chooseSmallestTitleFont(dialog);
-        ok(dialog);
+        dialogs.pressOk(dialog);
 
         assertThat(titleComponentFont()).as("OK puts the chosen font in the score").isNotEqualTo(fixtureFont);
         var chosenFont = titleComponentFont();
@@ -584,7 +609,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        ok(dialog);
+        dialogs.pressOk(dialog);
         app.robot().waitForIdle();
         app.pause();
 
@@ -618,7 +643,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.target().isShowing()).as("the warning leaves the dialog open").isTrue();
         requireNoMusicDate(dialog);
 
-        ok(dialog);
+        dialogs.pressOk(dialog);
 
         assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
         var credit =metadata().attribution().music().credit();
@@ -642,7 +667,7 @@ class SongSettingsDialogTest extends E2ETest {
             }
         }, Timeout.timeout(FOCUS_TIMEOUT_MS));
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -656,7 +681,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         assertThat(dialogs.showingAlerts()).as("the words take the years of the lyricist, not of the composer").isEmpty();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -677,7 +702,7 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo(CreditedName.SRI_CHINMOY.text());
         awaitFocusOn(SongSettingsDialog.PLACE_FIELD);
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -687,7 +712,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = openOnASongByAnotherPerson();
         dialogs.enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
 
         assertThat(dialogs.showingAlerts()).as("Cancel warns of nothing").isEmpty();
         assertThat(dialog.target().isShowing()).as("Cancel closes the dialog").isFalse();
@@ -705,7 +730,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         assertThat(dialogs.showingAlerts()).as("another person may have the year").isEmpty();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -717,15 +742,14 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
 
         commitYear(dialog, YEAR_TEXT_OF_ANOTHER_PERSON);
-        dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE)).okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE)));
         app.pause();
 
         awaitFocusOn(SongSettingsDialog.MUSIC_YEAR_FIELD);
         dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD).requireText(YEAR_TEXT_OF_ANOTHER_PERSON);
         dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).requireDisabled();
 
-        cancel(dialog);
+        dialogs.pressCancel(dialog);
     }
 
     /**
@@ -765,8 +789,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private void dismissDateClearedWarning() {
-        dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_DATE_CLEARED)).okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_DATE_CLEARED)));
         app.pause();
         assertThat(dialogs.showingAlerts()).as("one warning shows").isEmpty();
     }
@@ -777,19 +800,11 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
     }
 
-    private void ok(DialogFixture dialog) {
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-    }
-
-    private void cancel(DialogFixture dialog) {
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
     private void chooseSmallestTitleFont(DialogFixture dialog) {
         dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
         var fontDialog = dialogs.awaitDialog(FontDialog.class);
         fontDialog.list(FontDialog.SIZE_LIST).selectItem(SMALLEST_SIZE_INDEX);
-        dialogs.pressButton(fontDialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+        dialogs.pressOk(fontDialog);
     }
 
     private Font titleComponentFont() {

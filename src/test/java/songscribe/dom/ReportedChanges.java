@@ -23,13 +23,40 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * The entries of a {@link ChangeReport} under one heading, for tests that assert what a load or an
  * edit reported.
  */
 public final class ReportedChanges {
 
+    /** A report of one change, for a test that needs a report that is not empty. */
+    public static final ChangeReport ONE_CHANGE = new ChangeReport(
+        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
+
     private ReportedChanges() {
+    }
+
+    /** The place of a change that starts and ends on line {@code lineIndex}. */
+    public static LineRange onLine(int lineIndex) {
+        return new LineRange(lineIndex, lineIndex);
+    }
+
+    /**
+     * Asserts that {@code reports} is one report of one entry, under {@code heading} and for
+     * {@code reason}.
+     *
+     * @param reports the entries of each report delivered
+     */
+    public static void assertOnlyEntry(
+        List<List<ReportedChange>> reports, ChangeHeading heading, ChangeReason reason
+    ) {
+        assertThat(reports).singleElement().satisfies(entries ->
+            assertThat(entries).singleElement().satisfies(entry -> {
+                assertThat(entry.heading()).isEqualTo(heading);
+                assertThat(entry.reason()).isEqualTo(reason);
+            }));
     }
 
     /** The place each entry under {@code heading} names, in the order recorded. */

@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -41,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.element;
+import static songscribe.io.XmlFixtures.replacingPresent;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.GARBLED_STEP;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.OCTAVE;
@@ -102,9 +102,11 @@ class MusicXmlParserTest extends UnitTest {
     }
 
     /**
-     * @param damaged the valid document with one change
+     * @param damaged the valid document with what the case names changed
+     * @param refusal what the parser throws for it
      */
-    private record RefusedDocumentCase(String description, String damaged) {
+    private record RefusedDocumentCase(String description, String damaged, Class<? extends Exception> refusal) {
+
 
         @Override
         public String toString() {
@@ -120,27 +122,43 @@ class MusicXmlParserTest extends UnitTest {
     }
 
     static Stream<RefusedDocumentCase> refusedDocumentCases() {
+        var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
+        var topReference = '&' + entityName(ENTITY_NESTING_DEPTH) + ';';
+
         return Stream.of(
-            new RefusedDocumentCase("a document that is cut off", DOCUMENT.substring(0, DOCUMENT.length() / 2)),
-            new RefusedDocumentCase("a document with no element", ""),
-            new RefusedDocumentCase("a root that is not score-partwise",
+            damaged("a document that is cut off", DOCUMENT.substring(0, DOCUMENT.length() / 2)),
+            damaged("a document with no element", ""),
+            damaged("a root that is not score-partwise",
                 DOCUMENT.replace(MusicXmlTags.SCORE_PARTWISE, ROOT_OF_ANOTHER_KIND)),
-            new RefusedDocumentCase("a root with no version",
+            damaged("a root with no version",
                 DOCUMENT.replace(attr(MusicXmlTags.ATTR_VERSION, MusicXmlTags.VERSION_VALUE), "")),
-            new RefusedDocumentCase("a version that is no number", withVersion(UNPARSEABLE_VERSION)),
-            new RefusedDocumentCase("a version older than this program reads", withVersion(OLDER_VERSION)),
-            new RefusedDocumentCase("a number that does not parse",
+            damaged("a version that is no number", withVersion(UNPARSEABLE_VERSION)),
+            damaged("a version older than this program reads", withVersion(OLDER_VERSION)),
+            damaged("a number that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceAll(
                     "<" + OCTAVE + ">[^<]*</" + OCTAVE + '>', element(OCTAVE, NOT_A_NUMBER)))),
-            new RefusedDocumentCase("a decimal that does not parse",
+            damaged("a decimal that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceAll(
                     "<" + DURATION + ">[^<]*</" + DURATION + '>', element(DURATION, NOT_A_NUMBER)))),
-            new RefusedDocumentCase("an accidental that is no MusicXML word",
+            damaged("an accidental that is no MusicXML word",
                 scoreWithMeasureBody(middleCEighth(element(MusicXmlTags.ACCIDENTAL, GARBLED_ACCIDENTAL)))),
-            new RefusedDocumentCase("a decimal attribute that does not parse",
+            damaged("a decimal attribute that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceFirst("<note", "<note " +
-                    attr(MusicXmlTags.ATTR_RELATIVE_X, NOT_A_NUMBER))))
+                    attr(MusicXmlTags.ATTR_RELATIVE_X, NOT_A_NUMBER)))),
+            damaged("a document whose entities expand past the limit",
+                withSoftware(withDoctype(DOCUMENT, nestedEntityDoctype()), topReference)),
+            new RefusedDocumentCase("a document with the standard DOCTYPE of another program",
+                withSoftware(withDoctype(DOCUMENT, standardDoctype()), OTHER_PROGRAM),
+                ForeignSoftwareException.class),
+            new RefusedDocumentCase("a garbled document of a newer SongScribe major version",
+                writtenBySongScribe(GARBLED_DOCUMENT, nextMajor), NewerMajorVersionException.class),
+            new RefusedDocumentCase("a garbled document of another program",
+                withSoftware(GARBLED_DOCUMENT, OTHER_PROGRAM), ForeignSoftwareException.class)
         );
+    }
+
+    private static RefusedDocumentCase damaged(String description, String document) {
+        return new RefusedDocumentCase(description, document, DamagedDocumentException.class);
     }
 
     static Stream<AcceptedDocumentCase> acceptedDocumentCases() {
@@ -163,11 +181,7 @@ class MusicXmlParserTest extends UnitTest {
      * @param doctype a whole {@code DOCTYPE} declaration
      */
     private static String withDoctype(String document, String doctype) {
-        if (!document.contains(XML_DECLARATION_END)) {
-            throw new IllegalArgumentException("The document has no XML declaration");
-        }
-
-        return document.replaceFirst(Pattern.quote(XML_DECLARATION_END), XML_DECLARATION_END + doctype + '\n');
+        return replacingPresent(document, XML_DECLARATION_END, XML_DECLARATION_END + doctype + '\n');
     }
 
     private static String standardDoctype() {
@@ -202,28 +216,11 @@ class MusicXmlParserTest extends UnitTest {
     }
 
     @Test
-    void testADocumentWithTheStandardDoctypeOfAnotherProgramIsRefusedAsForeign() {
-        var document = withSoftware(withDoctype(DOCUMENT, standardDoctype()), OTHER_PROGRAM);
-
-        assertThatExceptionOfType(ForeignSoftwareException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(document)));
-    }
-
-    @Test
     void testNothingTheDoctypeNamesIsFetched(@TempDir Path directory) throws IOException {
         var definition = Files.writeString(directory.resolve("partwise.dtd"), UNREADABLE_DEFINITION);
         var document = withDoctype(DOCUMENT, externalDoctype(definition.toUri().toString()));
 
         assertThatCode(() -> MusicXmlParser.parse(bytesOf(document))).doesNotThrowAnyException();
-    }
-
-    @Test
-    void testADocumentWhoseEntitiesExpandPastTheLimitIsRefusedAsDamaged() {
-        var topReference = '&' + entityName(ENTITY_NESTING_DEPTH) + ';';
-        var document = withSoftware(withDoctype(DOCUMENT, nestedEntityDoctype()), topReference);
-
-        assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(document)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -232,24 +229,10 @@ class MusicXmlParserTest extends UnitTest {
         assertThatCode(() -> MusicXmlParser.parse(bytesOf(testCase.document()))).doesNotThrowAnyException();
     }
 
-    @Test
-    void testADocumentOfANewerSongScribeMajorVersionIsRefusedAsNewerWhateverItHolds() {
-        var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
-
-        assertThatExceptionOfType(NewerMajorVersionException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(writtenBySongScribe(GARBLED_DOCUMENT, nextMajor))));
-    }
-
-    @Test
-    void testADocumentOfAnotherProgramIsRefusedAsForeignWhateverItHolds() {
-        assertThatExceptionOfType(ForeignSoftwareException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(withSoftware(GARBLED_DOCUMENT, OTHER_PROGRAM))));
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusedDocumentCases")
-    void testADamagedDocumentIsRefused(RefusedDocumentCase testCase) {
-        assertThatExceptionOfType(DamagedDocumentException.class)
+    void testADocumentIsRefusedForWhatIsWrongWithIt(RefusedDocumentCase testCase) {
+        assertThatExceptionOfType(testCase.refusal())
             .isThrownBy(() -> MusicXmlParser.parse(bytesOf(testCase.damaged())));
     }
 

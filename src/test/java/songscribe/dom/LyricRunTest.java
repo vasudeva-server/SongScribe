@@ -232,18 +232,14 @@ class LyricRunTest extends UnitTest {
     private static Stream<InsertionCase> melismaRows() {
         return Stream.of(
             new InsertionCase("a rest inserted inside a melisma leaves it running",
-                melisma(),
+                LyricNotes.melisma(FIRST_SYLLABLE, 0),
                 insertingAt(INSERTION_INDEX, List.of(crotchetRest())),
                 List.of("hal_", "", "|")),
             new InsertionCase("a note inserted inside a melisma breaks it and removes its carrier",
-                melisma(),
+                LyricNotes.melisma(FIRST_SYLLABLE, 0),
                 insertingAt(INSERTION_INDEX, List.of(crotchet())),
                 List.of("hal", "", ""))
         );
-    }
-
-    private static List<StaffElement> melisma() {
-        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     private static Stream<InsertionCase> distantNeighborRows() {
@@ -296,24 +292,17 @@ class LyricRunTest extends UnitTest {
     private static Stream<InsertionCase> wordCarrierRows() {
         return Stream.of(
             new InsertionCase("a note inserted after a word's carrier ends the word and removes its carriers",
-                wordWithCarrier(),
+                LyricNotes.wordWithCarrier(RUN_SYLLABLE, RUN_SYLLABLE),
                 insertingAt(AFTER_SECOND_ELEMENT, List.of(crotchet())),
                 List.of("la", "", "", "la")),
             new InsertionCase("a paired grace note inserted untracked inside a word ends the word and removes its carriers",
-                wordWithCarrier(),
+                LyricNotes.wordWithCarrier(RUN_SYLLABLE, RUN_SYLLABLE),
                 (song, line) -> {
                     var provisional = line.insertProvisionally(INSERTION_INDEX, pairedGrace(null));
                     song.withModification(provisional::commit);
                 },
                 List.of("la", "", "", "la"))
         );
-    }
-
-    private static List<StaffElement> wordWithCarrier() {
-        return List.of(
-            syllable(RUN_SYLLABLE, SyllableEnd.CONTINUES),
-            carrier(Lyric.Carrier.Kind.HYPHEN),
-            syllable(RUN_SYLLABLE, SyllableEnd.WORD_END));
     }
 
     private static InsertStep insertingAt(int index, List<StaffElement> run) {
@@ -420,9 +409,7 @@ class LyricRunTest extends UnitTest {
         var leadingContextSize = row.leadingContext().size();
         var song = songOfLines(gap.lines(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES), row.leadingContext(),
             syllable(LAST_SYLLABLE, SyllableEnd.WORD_END)));
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> gap.insert(song, leadingContextSize, row.inserted()));
 
             assertThat(notation(song.getLine(FIRST_LINE)).getFirst()).isEqualTo(row.openingNotation());
@@ -437,8 +424,6 @@ class LyricRunTest extends UnitTest {
             assertThat(notation(song.getLine(SECOND_LINE)).get(gap.closingIndexBeforeInsertion(leadingContextSize)))
                 .as("and closes it on the next line")
                 .isEqualTo(LAST_SYLLABLE);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 }

@@ -75,6 +75,28 @@ public final class XmlFixtures {
     }
 
     /**
+     * {@code document} with its {@code target} replaced by {@code replacement}. The document must
+     * hold {@code target}, so that a case built by replacement cannot pass for another reason.
+     */
+    public static String replacingPresent(String document, String target, String replacement) {
+        if (!document.contains(target)) {
+            throw new IllegalArgumentException("The document does not hold " + target);
+        }
+
+        return document.replace(target, replacement);
+    }
+
+    /**
+     * A {@code .mssw} document of one line holding a crotchet and the final barline.
+     *
+     * @param headerTags as in {@link #legacyDocument}
+     */
+    public static String legacyOneNoteDocument(String headerTags) {
+        return legacyDocument(
+            headerTags, legacyLine("", legacyNote("CROTCHET"), legacyNote("FINAL_DOUBLE_BARLINE")));
+    }
+
+    /**
      * A {@code .mssw} document of {@code lines}, with no accidentals in its key.
      *
      * @param headerTags tags of the song, in front of its lines; a tag that the frame states too

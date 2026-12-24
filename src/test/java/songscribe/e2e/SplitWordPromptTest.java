@@ -34,8 +34,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SplitWordPromptTest extends E2ETest {
 
-    private static final int SECOND_LINE = ScoreDriver.FIRST_LINE + 1;
-
     private static final int LINE_COUNT = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
@@ -49,9 +47,9 @@ class SplitWordPromptTest extends E2ETest {
 
         answer(insertALineAfterTheFirst(), Strings.BUTTON_CONTINUE);
 
-        assertThat(lineCount()).as("the line is inserted").isEqualTo(LINE_COUNT + 1);
+        assertThat(score.lineCount()).as("the line is inserted").isEqualTo(LINE_COUNT + 1);
         assertNoLyricsOn(ScoreDriver.FIRST_LINE, "the line before");
-        assertNoLyricsOn(SECOND_LINE + 1, "the line after");
+        assertNoLyricsOn(ScoreDriver.SECOND_LINE + 1, "the line after");
 
         undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_INSERT_LINE, cleanTitle);
     }
@@ -63,7 +61,7 @@ class SplitWordPromptTest extends E2ETest {
 
         answer(insertALineAfterTheFirst(), Strings.BUTTON_CANCEL);
 
-        assertThat(lineCount()).as("no line is inserted").isEqualTo(LINE_COUNT);
+        assertThat(score.lineCount()).as("no line is inserted").isEqualTo(LINE_COUNT);
         undo.assertUnmodified(cleanTitle, "after Cancel");
     }
 
@@ -73,14 +71,14 @@ class SplitWordPromptTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
 
         answer(
-            deleteLine(SECOND_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS), Strings.BUTTON_CONTINUE);
+            deleteLine(ScoreDriver.SECOND_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS), Strings.BUTTON_CONTINUE);
 
-        assertThat(lineCount()).as("the line is deleted").isEqualTo(LINE_COUNT - 1);
+        assertThat(score.lineCount()).as("the line is deleted").isEqualTo(LINE_COUNT - 1);
         assertNoLyricsOn(ScoreDriver.FIRST_LINE, "the line before");
 
         undo.undo();
 
-        assertThat(lineCount()).as("one Undo restores the line").isEqualTo(LINE_COUNT);
+        assertThat(score.lineCount()).as("one Undo restores the line").isEqualTo(LINE_COUNT);
         undo.assertUnmodified(cleanTitle, "one Undo takes the deletion back");
     }
 
@@ -92,12 +90,12 @@ class SplitWordPromptTest extends E2ETest {
         answer(
             deleteLine(ScoreDriver.FIRST_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT), Strings.BUTTON_CANCEL);
 
-        assertThat(lineCount()).as("no line is deleted").isEqualTo(LINE_COUNT);
+        assertThat(score.lineCount()).as("no line is deleted").isEqualTo(LINE_COUNT);
         undo.assertUnmodified(cleanTitle, "after Cancel");
     }
 
     private JOptionPaneFixture insertALineAfterTheFirst() {
-        selectLine(ScoreDriver.FIRST_LINE);
+        score.selectLine(ScoreDriver.FIRST_LINE);
 
         var insertAfter = Strings.get(Strings.MENU_SONG_LINE_AFTER);
         var prompt = dialogs.awaitAlertFromMenu(insertAfter, item -> insertAfter.equals(item.getText()));
@@ -107,17 +105,12 @@ class SplitWordPromptTest extends E2ETest {
     }
 
     private JOptionPaneFixture deleteLine(int lineIndex, String messageKey) {
-        selectLine(lineIndex);
+        score.selectLine(lineIndex);
 
         var prompt = dialogs.awaitAlertFromMenu(Actions.DELETE_ACTION);
         assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(messageKey));
 
         return prompt;
-    }
-
-    private void selectLine(int lineIndex) {
-        score.enterSelectMode();
-        app.clickAt(score.staffHeaderPoint(lineIndex));
     }
 
     private void answer(JOptionPaneFixture prompt, String buttonKey) {
@@ -126,9 +119,5 @@ class SplitWordPromptTest extends E2ETest {
 
     private void assertNoLyricsOn(int lineIndex, String description) {
         assertThat(lyrics.lyricNotationOfLine(lineIndex)).as(description).allMatch(String::isEmpty);
-    }
-
-    private int lineCount() {
-        return AppDriver.readOnEventThread(() -> score.song().lineCount());
     }
 }

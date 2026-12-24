@@ -49,6 +49,7 @@ import songscribe.checks.TestNames;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 /**
@@ -147,6 +148,12 @@ final class DialogDriver {
             .using(app.robot());
     }
 
+    /** Presses the OK button of an alert. */
+    void dismissAlert(JOptionPaneFixture alert) {
+        alert.okButton().click();
+        app.robot().waitForIdle();
+    }
+
     String messageOf(JOptionPaneFixture alert) {
         return String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage()));
     }
@@ -177,6 +184,25 @@ final class DialogDriver {
 
     void pressNo(JOptionPaneFixture confirmation) {
         pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
+    }
+
+    void pressOk(AbstractContainerFixture<?, ?, ?> window) {
+        pressButton(window, Strings.get(Strings.DIALOG_BUTTON_OK));
+    }
+
+    void pressCancel(AbstractContainerFixture<?, ?, ?> window) {
+        pressButton(window, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    /** Waits for the alert that the dialog's button with {@code text} opens. */
+    JOptionPaneFixture awaitAlertFromButton(DialogFixture dialog, String text) {
+        var target = button(dialog, text).target();
+
+        return awaitAlert(target::doClick);
+    }
+
+    DialogFixture openPreferences() {
+        return awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
     }
 
     void selectTab(DialogFixture dialog, String titleKey) {

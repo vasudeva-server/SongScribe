@@ -181,11 +181,10 @@ class BreathMarkLoadPassTest extends UnitTest {
     void testTheEntryForARemovedBreathMarkPrecedesTheEntryForTheTupletItsRemovalTakes()
         throws RefusedSongException {
         var loaded = loadCompactSong(
-            song -> new PendingMarks(
+            song -> PendingMarksFactory.tuplets(
                 List.of(new PendingTuplet(
                     MarkEnds.in(song.getLine(FIRST_LOSING_LINE_INDEX), TUPLET), TupletGrade.TRIPLET,
-                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), UserOffset.NONE)),
-                List.of(), List.of(), List.of(), List.of(), List.of()),
+                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), UserOffset.NONE))),
             Key.NO_ACCIDENTALS, TUPLET_AROUND_BREATH_MARKS);
 
         assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
@@ -197,6 +196,6 @@ class BreathMarkLoadPassTest extends UnitTest {
         return new ReportedChange(
             ChangeHeading.BREATH_MARKS_REMOVED,
             ChangeReason.General.BREATH_MARK_HOST,
-            new LineRange(lineIndex, lineIndex));
+            ReportedChanges.onLine(lineIndex));
     }
 }

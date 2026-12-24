@@ -20,6 +20,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +46,13 @@ record SongReading(List<LineReading> lines, String document) {
         static LineReading from(Line line) {
             return new LineReading(line, List.copyOf(line.getElements()), line.getKey(), line.getRunningKey());
         }
+    }
+
+    /** The type of each element of {@code run}, in order. */
+    static List<ElementType> typesOf(StaffElementRun run) {
+        return Stream.iterate(0, index -> index < run.elementCount(), index -> index + 1)
+            .map(index -> run.getElement(index).getType())
+            .toList();
     }
 
     static SongReading from(Song song) {

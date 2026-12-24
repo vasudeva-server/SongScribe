@@ -22,9 +22,11 @@ package songscribe.e2e;
 
 import java.awt.Component;
 import java.awt.Frame;
+import java.awt.GraphicsConfiguration;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -551,6 +553,18 @@ final class AppDriver {
         var item = requireMenuItem(description, matches);
 
         return AppDriver.readOnEventThread(item::isEnabled);
+    }
+
+    /**
+     * The part of the configuration's screen that the menu bar and the Dock leave free. Call it on
+     * the event thread.
+     */
+    static Rectangle usableScreenBounds(GraphicsConfiguration configuration) {
+        var bounds = configuration.getBounds();
+        var insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
+
+        return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+            bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
     }
 
     /**

@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -28,6 +29,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -36,9 +38,12 @@ import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.quavers;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverRest;
@@ -160,11 +165,8 @@ class HairpinSweepTest extends UnitTest {
     void testAnEditThatBreaksTheInvariantRemovesTheHairpinAndReportsTheReason(RemoveCase testCase) {
         editAndAssert(testCase, (line, reports) -> {
             assertThat(line.spanRegistry().findSpans(Hairpin.class)).isEmpty();
-            assertThat(reports.reports()).singleElement().satisfies(entries ->
-                assertThat(entries).singleElement().satisfies(entry -> {
-                    assertThat(entry.heading()).isEqualTo(ChangeHeading.HAIRPINS_REMOVED);
-                    assertThat(entry.reason()).isEqualTo(testCase.reason());
-                }));
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.HAIRPINS_REMOVED, testCase.reason());
         });
     }
 
@@ -174,6 +176,64 @@ class HairpinSweepTest extends UnitTest {
         editAndAssert(testCase, (line, reports) -> {
             assertThat(line.spanRegistry().findSpans(Hairpin.class)).isEmpty();
             assertThat(reports.reports()).as("the user deleted the hairpin, so nothing is reported").isEmpty();
+        });
+    }
+
+    /** The hairpin the bar edits land in. */
+    private static final ElementRange EDITED = new ElementRange(0, 2);
+
+    /** The note strictly inside {@link #EDITED} that a bar edit lands on. */
+    private static final int EDITED_INTERIOR = EDITED.begin() + 1;
+
+    private static final int EDITED_LINE_LENGTH = 6;
+
+    private static final int PITCH = 3;
+
+    /**
+     * A line of {@link #EDITED_LINE_LENGTH} notes in compact notation, whose song gives each note
+     * the accidental state an edit inside a modification bracket reads.
+     */
+    private static final String LINE_OF_NOTES =
+        String.join(" ", Collections.nCopies(EDITED_LINE_LENGTH, String.valueOf(PITCH)));
+
+    /** How an edit brings a bar inside a hairpin. */
+    private enum BarEdit {
+        /** The bar is inserted in front of {@link #EDITED_INTERIOR}. */
+        INSERTION,
+        /** The bar replaces the note at {@link #EDITED_INTERIOR}. */
+        REPLACEMENT
+    }
+
+    /**
+     * Every bar other than a single barline that an edit can put inside a hairpin, with each edit.
+     * A final double barline is not one: it may only end the song, so nothing follows it.
+     */
+    static Stream<Arguments> structuralBarEdits() {
+        return barTypesBeforeTheSongsEnd()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
+            .flatMap(type -> Stream.of(BarEdit.values()).map(edit -> Arguments.of(type, edit)));
+    }
+
+    @ParameterizedTest(name = "{1} of {0}")
+    @MethodSource("structuralBarEdits")
+    void testAnEditThatBringsAStructuralBarInsideAHairpinRemovesItReported(
+        ElementType barType, BarEdit edit
+    ) {
+        var song = compactSong(Key.NO_ACCIDENTALS, LINE_OF_NOTES);
+        var line = song.getLine(FIRST_LINE);
+        addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, EDITED));
+
+        ReportRecorder.whileRecording(reports -> {
+            song.withModification(() -> {
+                switch (edit) {
+                    case INSERTION -> line.addElement(EDITED_INTERIOR, bar(barType));
+                    case REPLACEMENT -> line.setElement(EDITED_INTERIOR, bar(barType));
+                }
+            });
+
+            assertThat(line.spanRegistry().findSpans(Hairpin.class)).isEmpty();
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.HAIRPINS_REMOVED, ChangeReason.General.HAIRPIN_NON_SINGLE_BAR);
         });
     }
 
@@ -277,8 +337,7 @@ class HairpinSweepTest extends UnitTest {
      * host are paired, and the barline stands between the host and the notes after it.
      */
     private static List<StaffElement> pairedGraceNoteBeforeBarline() {
-        var grace = graceQuaver();
-        grace.setSlide(Slide.GLISSANDO);
+        var grace = LyricNotes.pairedGrace(null);
 
         return List.of(grace, quaver(), singleBarline(), quaver(), quaver());
     }

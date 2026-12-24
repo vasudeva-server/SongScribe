@@ -1,0 +1,572 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.awt.event.KeyEvent;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+
+import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.fixture.JOptionPaneFixture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.Strings;
+import songscribe.dom.ElementLocation;
+import songscribe.dom.LyricNotes;
+import songscribe.dom.Script;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.layout.LyricConnectorLayout;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.NewAction;
+import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.renderer.LineInvariants;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
+
+/**
+ * The lyric editor, with real key events on the editor and a real repaint.
+ * <p>
+ * Across a line break, {@code -} on a line's last note opens the editor on the next line and scrolls
+ * it into view, and {@code _} in an empty editor on a line's first note extends a melisma back from
+ * the line before and redraws that line. A word or a melisma that crosses the break is drawn on both
+ * lines, and playback highlights it on both lines. Where each key's chain lands is unit-tested in
+ * {@code LyricChainTest} and {@code LyricPositionTest}; the geometry of each connector, from the line
+ * edges it is given, in {@code LyricLayoutBuilderTest}.
+ * <p>
+ * At a repeat, the keys that continue a word or a melisma stop: on the last note before one, and in
+ * an empty editor on the first note after one, each leaves the editor on the note and changes no
+ * lyric. Where a chain stops is unit-tested in {@code LyricChainTest}; this proves the editor's
+ * refusal reaches the user. The beep of each refusal is checked by hand in {@code LyricEditor.md}.
+ * <p>
+ * The tests also cover what the editor writes when Enter commits pasted text, what happens to the
+ * typed text when a command replaces or prints the song or the editor loses the focus, and a
+ * syllable on a line's last note where the line has little room left. When the line can close up, a
+ * hyphen shows after the syllable inside the staff. When it cannot, committing the syllable, with a
+ * key or with a switch to another application, shows the alert one time, keeps the line as it was
+ * and leaves the editor open.
+ */
+class LyricEditorTest extends E2ETest {
+
+    /** The keys that continue a word, a melisma and a compound word onto the next note. */
+    private static final List<String> CHAIN_KEYS = List.of("-", "_", "=");
+
+    /** The key that, in an empty editor, extends a melisma back from the lyric before. */
+    private static final String EXTEND_BACK_KEY = "_";
+
+    private static final String WIDEST_LETTER = "W";
+
+    /**
+     * Reaches almost to the end of the staff on the last note of the first line of
+     * {@link SongFixture#LONG_LAST_SYLLABLE}.
+     */
+    private static final String LONG_SYLLABLE = "swell";
+
+    /** The index of the last note on each line of {@link SongFixture#MANY_LINES}. */
+    private static final int LAST_OF_TWO = 1;
+
+    /** What {@link songscribe.dom.LyricNotes#notation} writes after a syllable that starts a melisma. */
+    private static final String MELISMA_MARK = "_";
+
+    /** What {@link songscribe.dom.LyricNotes#notation} writes for a carrier that stops a melisma. */
+    private static final String STOPS_MARK = "|";
+
+    /** How long a note of the test songs may take to start sounding after Play. */
+    private static final long PLAYBACK_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
+
+    private static final long PLAYBACK_POLL_MILLIS = 10;
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+    private final PlaybackDriver playback = new PlaybackDriver();
+
+    private record FocusLossCase(String description, Consumer<AppDriver> loseFocus) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<FocusLossCase> focusLossCases() {
+        return Stream.of(
+            new FocusLossCase("a Focus Score command", driver -> driver.clickMenuItem(Actions.FOCUS_SCORE_ACTION)),
+            new FocusLossCase("a switch to another application", AppDriver::switchToOtherApplicationAndBack));
+    }
+
+    static Stream<String> chainKeys() {
+        return CHAIN_KEYS.stream();
+    }
+
+    @Test
+    void testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore() {
+        score.loadFixture(SongFixture.TWO_LINES_OF_TWO_NOTES);
+        var lastNoteOfFirstLine = SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.LAST_NOTE_OF_FIRST_LINE);
+
+        lyrics.openLyricEditorOn(lastNoteOfFirstLine);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        assertThat(extendersIntoNextLineFrom(lastNoteOfFirstLine))
+            .as("before the underscore, the first line holds no extender from its last note")
+            .isEmpty();
+
+        lyrics.type("_");
+        assertThat(lyrics.lyricNotationOfElement(lastNoteOfFirstLine))
+            .as("an underscore in an empty editor on a line's first note extends a melisma from the line before")
+            .isEqualTo(LyricEditorDriver.SYLLABLE + MELISMA_MARK);
+        app.robot().waitForIdle();
+        assertThat(extendersIntoNextLineFrom(lastNoteOfFirstLine))
+            .as("the line the melisma now starts on is drawn with its extender, from that line's last note")
+            .hasSize(1);
+    }
+
+    private List<LyricConnectorLayout> extendersIntoNextLineFrom(ElementLocation note) {
+        return score.layoutResultOf(note.lineIndex()).getLyricConnectors().stream()
+            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.DANGLING_EXTENDER)
+            .filter(connector -> Objects.equals(connector.sourceElementIndex(), note.elementIndex()))
+            .toList();
+    }
+
+    @Test
+    void testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView() {
+        score.loadFixture(SongFixture.MANY_LINES);
+        var lineIndex = lastFullyVisibleLineBeforeAHiddenOne();
+        var nextLine = lineIndex + 1;
+
+        lyrics.openLyricEditorOn(new ElementLocation(lineIndex, LAST_OF_TWO));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+
+        lyrics.assertEditorOn(
+            new ElementLocation(nextLine, 0), "a hyphen on a line's last note opens the next line's first note");
+        app.robot().waitForIdle();
+        assertThat(isFullyVisible(nextLine))
+            .as("the score scrolls to show the whole next line")
+            .isTrue();
+    }
+
+    @Test
+    void testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable() {
+        score.loadFixture(SongFixture.TWO_LINES_OF_TWO_NOTES);
+        var lastNoteOfFirstLine = SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.LAST_NOTE_OF_FIRST_LINE);
+
+        lyrics.openLyricEditorOn(lastNoteOfFirstLine);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+
+        var lineWidthSs = AppDriver.readOnEventThread(() -> score.song().getLineWidthSs().value());
+        assertThat(score.layoutResultOf(ScoreDriver.FIRST_LINE).getLyricConnectors())
+            .as("the hyphen runs from the syllable to the end of a line that ends with a note")
+            .anySatisfy(connector -> {
+                assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
+                assertThat(connector.sourceElementIndex()).isEqualTo(lastNoteOfFirstLine.elementIndex());
+                assertThat(connector.endXSs()).isEqualTo(lineWidthSs);
+            });
+        var nextLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
+        var firstSyllable = GuiActionRunner.execute(
+            () -> nextLineLayout.getLyricBoxes(score.song().getLine(ScoreDriver.SECOND_LINE).getElement(0)));
+        assertThat(firstSyllable).as("the next line's first note shows its syllable").hasSize(1);
+        var firstSyllableXSs = firstSyllable.getFirst().xSs();
+        assertThat(nextLineLayout.getLyricConnectors())
+            .as("one hyphen stands in front of the next line's first syllable")
+            .singleElement()
+            .satisfies(connector -> {
+                assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
+                assertThat(connector.endXSs()).isEqualTo(firstSyllableXSs);
+            });
+    }
+
+    @Test
+    void testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts() {
+        score.loadFixture(SongFixture.TIE_ACROSS_LINE_BREAK);
+        var lastNoteOfFirstLine = SongFixture.TIE_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE);
+
+        lyrics.openLyricEditorOn(lastNoteOfFirstLine);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("_");
+        assertThat(lyrics.lyricNotationOfElement(SongFixture.TIE_ACROSS_LINE_BREAK.at(Place.FIRST_NOTE_OF_SECOND_LINE)))
+            .as("the melisma crosses the break and stops on the next line's first note")
+            .isEqualTo(STOPS_MARK);
+        lyrics.closeEditor();
+
+        var secondLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
+        var secondLineTies = secondLineLayout.tieLayouts();
+        assertThat(secondLineTies).as("the tie continues on the second line").hasSize(1);
+        var tieStartXSs = secondLineTies.getFirst().startXSs();
+        assertThat(secondLineLayout.getLyricConnectors())
+            .as("the melisma starts on the next line just past the staff header, where the continued tie starts")
+            .filteredOn(connector -> connector.sourceElementIndex() == null)
+            .singleElement()
+            .satisfies(connector -> {
+                assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.EXTENDER);
+                assertThat(connector.startXSs()).isEqualTo(tieStartXSs);
+            });
+    }
+
+    @Test
+    void testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying() {
+        score.loadFixture(SongFixture.MELISMA_ACROSS_LINE_BREAK);
+
+        score.deselectAll();
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            assertBothLinesHighlightWhilePlaying(
+                SongFixture.MELISMA_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE), "the syllable that starts the melisma");
+            assertBothLinesHighlightWhilePlaying(
+                SongFixture.MELISMA_ACROSS_LINE_BREAK.at(Place.FIRST_NOTE_OF_SECOND_LINE), "the note that stops the melisma");
+        } finally {
+            playback.stopPlayback();
+        }
+    }
+
+    /** The last line wholly in the score view whose next line is not. */
+    private int lastFullyVisibleLineBeforeAHiddenOne() {
+        var lineCount = AppDriver.readOnEventThread(() -> score.song().lineCount());
+
+        for (var index = 0; index < lineCount - 1; index++) {
+            if (isFullyVisible(index) && !isFullyVisible(index + 1)) {
+                return index;
+            }
+        }
+
+        return fail("the fixture has more lines than the score view shows, so one line's next line is hidden");
+    }
+
+    private boolean isFullyVisible(int lineIndex) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = score.lineComponentOf(lineIndex);
+
+            return lineComponent.getVisibleRect().getSize().equals(lineComponent.getSize());
+        });
+    }
+
+    /**
+     * Waits until playback reaches the note, then asserts that both lines show that note as the
+     * one playing, read together on the event thread.
+     */
+    private void assertBothLinesHighlightWhilePlaying(ElementLocation noteLocation, String note) {
+        var lineIndex = noteLocation.lineIndex();
+        var deadline = System.nanoTime() + PLAYBACK_TIMEOUT_NANOS;
+
+        while (System.nanoTime() < deadline) {
+            var highlights = GuiActionRunner.execute(() -> new LineInvariants.Playing[]{
+                score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
+                score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
+            });
+            assertThat(highlights).isNotNull();
+            var ownLine = highlights[lineIndex];
+
+            if (ownLine != null && ownLine.noteIndex() == noteLocation.elementIndex() && isLine(ownLine, lineIndex)) {
+                assertThat(highlights)
+                    .as("while " + note + " plays, both lines highlight it")
+                    .containsOnly(ownLine);
+
+                return;
+            }
+
+            try {
+                Thread.sleep(PLAYBACK_POLL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for playback");
+            }
+        }
+
+        fail("playback never reached " + note);
+    }
+
+    private boolean isLine(LineInvariants.Playing playing, int lineIndex) {
+        return AppDriver.readOnEventThread(() -> playing.line() == score.song().getLine(lineIndex));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("chainKeys")
+    void testAKeyThatContinuesAChainChangesNothingOnTheLastNoteBeforeARepeat(String key) {
+        score.loadFixture(SongFixture.REPEAT_BETWEEN_NOTE_PAIRS);
+
+        openAndAssertRefused(key, SongFixture.REPEAT_BETWEEN_NOTE_PAIRS.at(Place.LAST_NOTE_BEFORE_REPEAT),
+            "on the last note before a repeat");
+    }
+
+    @Test
+    void testTheKeyThatExtendsAMelismaBackChangesNothingOnTheFirstNoteAfterARepeat() {
+        score.loadFixture(SongFixture.REPEAT_BETWEEN_NOTE_PAIRS);
+
+        openAndAssertRefused(EXTEND_BACK_KEY, SongFixture.REPEAT_BETWEEN_NOTE_PAIRS.at(Place.FIRST_NOTE_AFTER_REPEAT),
+            "in an empty editor on the first note after a repeat");
+    }
+
+    private void openAndAssertRefused(String key, ElementLocation noteLocation, String where) {
+        var before = songNotation();
+
+        lyrics.openLyricEditorOn(noteLocation);
+        lyrics.type(key);
+
+        lyrics.assertEditorOn(noteLocation, key + " " + where + " leaves the editor on the note");
+        assertThat(songNotation()).as(key + " " + where + " changes no lyric").isEqualTo(before);
+        lyrics.closeEditor();
+    }
+
+    private List<List<String>> songNotation() {
+        return AppDriver.readOnEventThread(() -> LyricNotes.notation(score.song()));
+    }
+
+    @Test
+    void testAPastedNoBreakSpaceCommittedWithEnterErasesTheLyric() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
+        assertThat(lyrics.lyricNotationOfElement(note)).as("the note holds a syllable before the paste")
+            .isEqualTo(LyricEditorDriver.SYLLABLE);
+
+        lyrics.openLyricEditorOn(note);
+        GuiActionRunner.execute(() -> {
+            var editor = lyrics.activeEditor();
+            editor.selectAll();
+            editor.replaceSelection("\u00A0");
+        });
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+
+        assertThat(GuiActionRunner.execute(
+            () -> score.song().elementAt(note).getLyricForScript(Script.LATIN)))
+            .as("a pasted no-break space committed with Enter erases the lyric")
+            .isNull();
+    }
+
+    @Test
+    void testNewAsksToSaveASyllableThatIsStillInTheEditor() {
+        typeASyllableOnTheNoteWithoutOne();
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getUndoHistory().isModified()))
+            .as("the song has no other change")
+            .isFalse();
+
+        var question = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
+        question.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        dialogs.pressButton(question, Strings.get(Strings.BUTTON_DONT_SAVE));
+    }
+
+    @Test
+    void testPrintJudgesTheSongWithTheSyllableThatIsStillInTheEditor() {
+        typeASyllableOnTheNoteWithoutOne();
+
+        var alert = dialogs.awaitAlertFromMenu(Actions.PRINT_ACTION);
+
+        assertThat(dialogs.messageOf(alert))
+            .as("the typed syllable leaves the song with no error, so Print is not refused")
+            .isEqualTo(Strings.get(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
+        dialogs.dismissAlert(alert);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("focusLossCases")
+    void testTheScoreKeysWorkAfterTheEditorLosesTheFocus(FocusLossCase testCase) {
+        typeASyllableOnTheNoteWithoutOne();
+
+        testCase.loseFocus().accept(app);
+
+        assertTheEditIsOverAndTheScoreKeysWork();
+    }
+
+    private void typeASyllableOnTheNoteWithoutOne() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+    }
+
+    private void assertTheEditIsOverAndTheScoreKeysWork() {
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+            .as("the loss of the focus closes the lyric editor")
+            .isNull();
+        assertThat(lyrics.lyricNotationOfElement(note)).as("the loss of the focus writes the syllable")
+            .isEqualTo(LyricEditorDriver.SYLLABLE);
+
+        score.selectNote(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE));
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+
+        GuiActionRunner.execute(() -> {
+            var expected = score.song().elementAt(note);
+            assertThat(score.scoreView().getSingleSelectedElement())
+                .as("the Right arrow key selects the next note")
+                .isSameAs(expected);
+        });
+    }
+
+    @Test
+    void testALongSyllableOnALinesLastNoteClosesTheLineUpSoAHyphenShowsInsideTheStaff() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var lastNote = AppDriver.readOnEventThread(() -> new ElementLocation(
+            ScoreDriver.FIRST_LINE, score.song().getLine(ScoreDriver.FIRST_LINE).elementCount() - 1));
+        var lastNoteXSsBefore = elementXSs(lastNote);
+
+        lyrics.openLyricEditorOn(lastNote);
+        lyrics.type(LONG_SYLLABLE);
+        typeExpectingNoAlert('-');
+        lyrics.assertEditorOn(
+            SongFixture.LONG_LAST_SYLLABLE.at(Place.FIRST_NOTE_OF_SECOND_LINE),
+            "the hyphen fits, so the editor moves on to the next line's first note");
+        lyrics.closeEditor();
+
+        assertThat(elementXSs(lastNote))
+            .as("the line closes up: the last note moves left to make room for the syllable and its hyphen")
+            .isLessThan(lastNoteXSsBefore);
+
+        var layout = score.layoutResultOf(ScoreDriver.FIRST_LINE);
+        var lineWidthSs = AppDriver.readOnEventThread(() -> score.song().getLineWidthSs().value());
+        assertThat(layout.overflowsStaffWidth()).as("the line closes up to fit inside the staff").isFalse();
+        assertThat(layout.getLyricConnectors())
+            .as("at least one hyphen shows after the syllable, inside the staff")
+            .anySatisfy(connector -> {
+                assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
+                assertThat(connector.sourceElementIndex()).isEqualTo(lastNote.elementIndex());
+                assertThat(connector.endXSs()).isLessThanOrEqualTo(lineWidthSs);
+            });
+    }
+
+    @Test
+    void testASyllableTheLineCannotHoldShowsTheAlertAndLeavesTheEditorOpen() {
+        var syllable = pasteASyllableTheLineCannotHold();
+        var before = lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE);
+
+        closeLineFullAlert(dialogs.awaitAlert(() -> lyrics.typeNow('-')));
+
+        assertTheSyllableIsRefused(syllable, before);
+    }
+
+    @Test
+    void testASwitchToAnotherApplicationWithASyllableTheLineCannotHoldShowsOneAlertAndLeavesTheEditorOpen() {
+        var syllable = pasteASyllableTheLineCannotHold();
+        var before = lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE);
+
+        app.switchToOtherApplicationAndBack();
+
+        var alert = dialogs.awaitAlert();
+        assertThat(dialogs.showingAlerts()).as("the switch and the return show one alert").hasSize(1);
+        closeLineFullAlert(alert);
+        assertNoAlertShows("no second alert shows after OK");
+
+        assertTheSyllableIsRefused(syllable, before);
+    }
+
+    /**
+     * Leaves the editor open on the last note of the first line of
+     * {@link SongFixture#TWO_LINES_OF_TWO_NOTES}, with the syllable in it and not in the song.
+     */
+    private String pasteASyllableTheLineCannotHold() {
+        score.loadFixture(SongFixture.TWO_LINES_OF_TWO_NOTES);
+
+        var syllable = syllableWiderThanHalfTheStaff();
+        lyrics.openLyricEditorOn(SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.FIRST_NOTE));
+        paste(syllable);
+        lyrics.type(" ");
+        lyrics.assertEditorOn(
+            SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.LAST_NOTE_OF_FIRST_LINE),
+            "one syllable wider than half the staff fits, and Space moves on");
+        paste(syllable);
+
+        return syllable;
+    }
+
+    private void closeLineFullAlert(JOptionPaneFixture alert) {
+        alert.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_LYRIC));
+        dialogs.dismissAlert(alert);
+        app.pause();
+    }
+
+    /** Closes the editor, so that the syllable opens no alert later. */
+    private void assertTheSyllableIsRefused(String syllable, List<String> lyricsBefore) {
+        lyrics.assertEditorOn(
+            SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.LAST_NOTE_OF_FIRST_LINE),
+            "the editor stays open on the note");
+        assertEditorHolds(syllable, "the editor keeps the refused syllable");
+        assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
+            .as("the refused syllable leaves the line's lyrics as they were")
+            .isEqualTo(lyricsBefore);
+        lyrics.closeEditor();
+    }
+
+    /**
+     * The element's x in the layout of its line. The element is read again on each call, because a
+     * lyric edit can replace it.
+     */
+    private double elementXSs(ElementLocation location) {
+        var layout = score.layoutResultOf(location.lineIndex());
+
+        return AppDriver.readOnEventThread(() -> layout.requireElementColumn(score.song().elementAt(location)).getXSs());
+    }
+
+    /**
+     * Queues the key on the event thread, because a key that opens the modal alert holds that
+     * thread, and asserts that no alert shows.
+     */
+    private void typeExpectingNoAlert(char character) {
+        SwingUtilities.invokeLater(() -> lyrics.typeNow(character));
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertNoAlertShows("'" + character + "' shows no alert that the line is too full");
+    }
+
+    /**
+     * An alert that does show is closed first, so that no dialog stays open for the next class.
+     */
+    private void assertNoAlertShows(String promise) {
+        var alerts = dialogs.showingAlerts();
+        alerts.forEach(alert -> new JOptionPaneFixture(app.robot(), alert).okButton().click());
+        assertThat(alerts).as(promise).isEmpty();
+    }
+
+    private void paste(String syllable) {
+        GuiActionRunner.execute(() -> lyrics.activeEditor().replaceSelection(syllable));
+        assertEditorHolds(syllable, "the editor takes the whole pasted syllable");
+    }
+
+    private void assertEditorHolds(String text, String promise) {
+        assertThat(GuiActionRunner.execute(() -> lyrics.activeEditor().getText())).as(promise).isEqualTo(text);
+    }
+
+    /**
+     * The shortest run of the widest letter that is wider than half the staff, so a line holds one
+     * and never two. No syllable the editor takes is wider than the whole staff.
+     */
+    private String syllableWiderThanHalfTheStaff() {
+        return AppDriver.readOnEventThread(() -> {
+            var metrics = score.scoreView().getLyricFontMetrics();
+            var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
+            var syllable = WIDEST_LETTER;
+
+            while (metrics.syllableWidthSs(LyricNotes.text(syllable)) <= halfStaffWidthSs) {
+                syllable += WIDEST_LETTER;
+            }
+
+            return syllable;
+        });
+    }
+}

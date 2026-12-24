@@ -28,7 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,23 +58,13 @@ class BalancedFineCheckTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("fineCases")
     void testFlagsExactlyTheFinesAndReferencesTheClassDescriptionNames(FineCase testCase) {
-        var song = LintSongs.song(testCase.notationArray());
-
-        var findings = new BalancedFineCheck().check(song, Script.LATIN);
-
-        assertThat(LintSongs.found(song, findings))
-            .containsExactlyInAnyOrderElementsOf(
-                LintSongs.expected(testCase.reasons(), testCase.notationArray()));
+        LintSongs.assertFlagsMarked(new BalancedFineCheck(), testCase.reasons(), testCase.notationArray());
     }
 
     @Test
     void testCasesCoverEveryReasonOfTheRule() {
-        var reasonsOfRule = Stream.of(LintReason.values())
-            .filter(reason -> reason.rule() == LintRule.BALANCED_FINE)
-            .toList();
-
         assertThat(fineCases().flatMap(testCase -> testCase.reasons().stream()).distinct())
-            .containsExactlyInAnyOrderElementsOf(reasonsOfRule);
+            .containsExactlyInAnyOrderElementsOf(LintSongs.reasonsOf(LintRule.BALANCED_FINE));
     }
 
     static Stream<FineCase> fineCases() {

@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.midi.MidiSequences;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.SequencerReader;
 
@@ -44,6 +46,11 @@ final class PlaybackDriver {
 
     void stopPlayback() {
         GuiActionRunner.execute(PlaybackController::stop);
+    }
+
+    /** Without the loop, the score of a short fixture can end before the test acts on it. */
+    void loopPlayback() {
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.LOOP_PLAYBACK, true));
     }
 
     boolean isPlaying() {

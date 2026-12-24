@@ -30,7 +30,6 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -42,6 +41,7 @@ import static songscribe.dom.SongFactory.lineWithBar;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
 /**
@@ -108,7 +108,7 @@ class MusicXmlAnnotationTest extends UnitTest {
     @MethodSource("songscribe.dom.StaffElementFactory#barTypes")
     void testAnAnnotationOnABarIsReadBackOnThatBarAloneWithItsOffset(ElementType barType) throws Exception {
         var bar = bar(barType);
-        ElementWrite.writeDetached(bar, new ElementWrite.PutAttachment(attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET)));
+        marked(bar, attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET));
 
         var annotated = roundTrip(songOfLines(lineWithBar(bar))).getLine(0).getElements().stream()
             .filter(element -> element.findAttachment(AttachmentKind.ANNOTATION) != null)
@@ -131,11 +131,7 @@ class MusicXmlAnnotationTest extends UnitTest {
      * @return a one-line song whose only note carries {@code annotation}, moved by {@code offset}
      */
     private static Song songWith(Annotation annotation, UserOffset offset) {
-        return buildSong(line -> {
-            var note = crotchet();
-            ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachmentWith(annotation, offset)));
-            line.append(note);
-        });
+        return buildSong(line -> line.append(marked(crotchet(), attachmentWith(annotation, offset))));
     }
 
     private static AnnotationAttachment attachmentWith(Annotation annotation, UserOffset offset) {

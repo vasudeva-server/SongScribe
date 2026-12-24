@@ -31,14 +31,13 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * Where the glissando from one note to another is drawn, and when it is too short to draw, as
  * {@link SlideLayout.NoteAnchors#glissandoTo} promises.
  */
 class SlideLayoutTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Far enough from a limit that rounding does not decide which side of it a case is on. */
     private static final double LIMIT_MARGIN_SS = 0.001;

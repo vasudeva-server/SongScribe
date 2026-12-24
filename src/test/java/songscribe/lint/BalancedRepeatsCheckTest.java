@@ -28,7 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -52,23 +51,13 @@ class BalancedRepeatsCheckTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("repeatCases")
     void testFlagsExactlyTheBarsOfEachKindOfFinding(RepeatCase testCase) {
-        var song = LintSongs.song(testCase.notation());
-
-        var findings = new BalancedRepeatsCheck().check(song, Script.LATIN);
-
-        assertThat(LintSongs.found(song, findings))
-            .containsExactlyInAnyOrderElementsOf(
-                LintSongs.expected(testCase.reasons(), testCase.notation()));
+        LintSongs.assertFlagsMarked(new BalancedRepeatsCheck(), testCase.reasons(), testCase.notation());
     }
 
     @Test
     void testCasesCoverEveryReasonOfTheRule() {
-        var reasonsOfRule = Stream.of(LintReason.values())
-            .filter(reason -> reason.rule() == LintRule.BALANCED_REPEATS)
-            .toList();
-
         assertThat(repeatCases().flatMap(testCase -> testCase.reasons().stream()).distinct())
-            .containsExactlyInAnyOrderElementsOf(reasonsOfRule);
+            .containsExactlyInAnyOrderElementsOf(LintSongs.reasonsOf(LintRule.BALANCED_REPEATS));
     }
 
     static Stream<RepeatCase> repeatCases() {

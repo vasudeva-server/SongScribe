@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.dom.TempoSongs.songOfElements;
 import static songscribe.dom.TempoSongs.tempoChange;
@@ -51,8 +52,6 @@ class StartingMarkTest extends UnitTest {
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
 
-    private static final int SLOWER_STEP_BPM = 20;
-    private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() - SLOWER_STEP_BPM;
 
     private static final String SONG_MARKING = "Andante";
     private static final String CHANGE_MARKING = "Allegro";
@@ -248,7 +247,7 @@ class StartingMarkTest extends UnitTest {
             assertThat(markedNote.findAttachment(AttachmentKind.METRONOME)).isNull();
             assertThat(line.getElement(0)).isSameAs(markedNote);
             assertThat(song.getTempo()).isEqualTo(testCase.expectedTempo());
-            assertThat(reports.reports().stream().flatMap(List::stream)).isEmpty();
+            assertThat(reports.entries()).isEmpty();
         });
     }
 

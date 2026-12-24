@@ -22,8 +22,6 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
-import java.util.Comparator;
 import java.util.function.Predicate;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -32,8 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.lint.LintMark;
-import songscribe.ui.action.Actions;
-import songscribe.ui.action.ZoomLevelAction;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,10 +83,7 @@ class LintToolTipPositionTest extends E2ETest {
     void testAZoomedRowScrollsItsAnnotationClearOfTheViewsRightEdge() {
         load();
         var row = panel.lintRowOf(Kind.ANNOTATION.matches);
-        var highestZoom = Actions.ZOOM_LEVEL_ACTIONS.stream()
-            .max(Comparator.comparingInt(ZoomLevelAction::getZoomPercent))
-            .orElseThrow();
-        app.pressShortcut(highestZoom);
+        score.zoomToHighestLevel();
         score.scrollViewTo(new Point(0, score.lineBoundsInView(LINE).y));
         assertThat(itemOnScreen(row).getMaxX()).as("the zoom puts the annotation right of the view")
             .isGreaterThan(viewportOnScreen().getMaxX());
@@ -153,13 +146,7 @@ class LintToolTipPositionTest extends E2ETest {
     }
 
     private static Rectangle usableScreen() {
-        return AppDriver.readOnEventThread(() -> {
-            var configuration = MainFrame.getInstance().getGraphicsConfiguration();
-            var bounds = configuration.getBounds();
-            var insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
-
-            return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
-                bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
-        });
+        return AppDriver.readOnEventThread(
+            () -> AppDriver.usableScreenBounds(MainFrame.getInstance().getGraphicsConfiguration()));
     }
 }

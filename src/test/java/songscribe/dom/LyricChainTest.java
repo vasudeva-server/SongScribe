@@ -51,6 +51,9 @@ class LyricChainTest extends UnitTest {
 
     private static final String SYLLABLE = "la";
 
+    /** The carriers that continue a melisma on four notes, between its syllable and its stop. */
+    private static final int FOUR_NOTE_CARRIERS = 2;
+
     /**
      * A note of a song, and the opener of the lyric span that covers it.
      *
@@ -147,15 +150,6 @@ class LyricChainTest extends UnitTest {
         }
     }
 
-    /** A melisma on four notes: its syllable, two carriers that continue it, and its stop. */
-    private static List<StaffElement> fourNoteMelisma() {
-        return List.of(
-            syllable(SYLLABLE, SyllableEnd.MELISMA),
-            carrier(Lyric.Carrier.Kind.MELISMA),
-            carrier(Lyric.Carrier.Kind.MELISMA),
-            carrier(Lyric.Carrier.Kind.MELISMA_END));
-    }
-
     private static LyricEdit wordFinal(String syllable) {
         return new LyricEdit.Write(LyricWrite.syllable(text(syllable), SyllableEnd.WORD_END));
     }
@@ -178,18 +172,18 @@ class LyricChainTest extends UnitTest {
                 SECOND_NOTE, new LyricEdit.Write(LyricWrite.syllable(text("le"), SyllableEnd.CONTINUES_COMPOUND)),
                 SECOND_NOTE, List.of(List.of("hal-", "le--", "--", "lu"))),
             new CommitCase("a syllable typed over a carrier ends the melisma on the carrier before it and removes the carriers after it",
-                List.of(fourNoteMelisma()), THIRD_NOTE, wordFinal("ta"), THIRD_NOTE,
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), THIRD_NOTE, wordFinal("ta"), THIRD_NOTE,
                 List.of(List.of("la_", "|", "ta", ""))),
             new CommitCase("a syllable typed over a melisma's first carrier ends the melisma on its syllable",
-                List.of(fourNoteMelisma()), SECOND_NOTE, wordFinal("ta"), SECOND_NOTE,
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), SECOND_NOTE, wordFinal("ta"), SECOND_NOTE,
                 List.of(List.of("la", "ta", "", ""))),
             new CommitCase("a syllable typed over the carrier that stops a melisma ends it on the carrier before it",
-                List.of(fourNoteMelisma()), FOURTH_NOTE, wordFinal("ta"), FOURTH_NOTE,
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), FOURTH_NOTE, wordFinal("ta"), FOURTH_NOTE,
                 List.of(List.of("la_", "~", "|", "ta"))),
             new CommitCase("erasing a carrier ends the melisma on the carrier before it and removes the carriers after it",
-                List.of(fourNoteMelisma()), THIRD_NOTE, ERASE, THIRD_NOTE, List.of(List.of("la_", "|", "", ""))),
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), THIRD_NOTE, ERASE, THIRD_NOTE, List.of(List.of("la_", "|", "", ""))),
             new CommitCase("erasing a melisma's first carrier ends the melisma on its syllable and removes the carriers after it",
-                List.of(fourNoteMelisma()), SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("la", "", "", ""))),
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("la", "", "", ""))),
             new CommitCase("erasing a syllable that starts a melisma removes its carriers",
                 List.of(List.of(
                     syllable(SYLLABLE, SyllableEnd.MELISMA),
@@ -257,7 +251,7 @@ class LyricChainTest extends UnitTest {
                 List.of(List.of(crotchet()), List.of(crotchet())),
                 FIRST_NOTE, RUN_MELISMA_ON, FIRST_OF_SECOND_LINE, List.of(List.of("ta_"), List.of("|"))),
             new CommitCase("a melisma run on from a carrier ends the melisma the carrier was under on the lyric before it",
-                List.of(fourNoteMelisma()), SECOND_NOTE, RUN_MELISMA_ON, THIRD_NOTE,
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), SECOND_NOTE, RUN_MELISMA_ON, THIRD_NOTE,
                 List.of(List.of("la", "ta_", "|", ""))),
             new CommitCase("a syllable that continued its word ends the word and opens the melisma extended back",
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
@@ -357,7 +351,7 @@ class LyricChainTest extends UnitTest {
                 List.of(List.of(syllable("hal", SyllableEnd.CONTINUES), syllable("lu", SyllableEnd.WORD_END))),
                 SECOND_NOTE, CONTINUE_WORD),
             new RefusalCase("a word continued onto a melisma carrier",
-                List.of(fourNoteMelisma()), SECOND_NOTE, CONTINUE_WORD),
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), SECOND_NOTE, CONTINUE_WORD),
             new RefusalCase("a word continued onto a note after a word-final syllable",
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), crotchet())), SECOND_NOTE, CONTINUE_WORD)
         );
@@ -396,29 +390,22 @@ class LyricChainTest extends UnitTest {
     /** The text of a syllable that no {@link #noChangeCases()} row stores. */
     private static final String CHANGED_SYLLABLE = "zo";
 
-    private static List<StaffElement> wordWithCarrier() {
-        return List.of(
-            syllable("hal", SyllableEnd.CONTINUES),
-            carrier(Lyric.Carrier.Kind.HYPHEN),
-            syllable("lu", SyllableEnd.WORD_END));
-    }
-
     static Stream<NoChangeCase> noChangeCases() {
         return Stream.of(
             new NoChangeCase("a word-final syllable written over the same syllable",
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))), FIRST_NOTE, wordFinal(SYLLABLE)),
             new NoChangeCase("a hyphenated syllable written over the same syllable",
-                List.of(wordWithCarrier()), FIRST_NOTE,
+                List.of(LyricNotes.wordWithCarrier("hal", "lu")), FIRST_NOTE,
                 new LyricEdit.Write(LyricWrite.syllable(text("hal"), SyllableEnd.CONTINUES))),
             new NoChangeCase("a melisma's syllable written over the same syllable",
-                List.of(fourNoteMelisma()), FIRST_NOTE, new LyricEdit.Write(new LyricWrite.Store(MELISMA_START))),
+                List.of(LyricNotes.melisma(SYLLABLE, FOUR_NOTE_CARRIERS)), FIRST_NOTE, new LyricEdit.Write(new LyricWrite.Store(MELISMA_START))),
             new NoChangeCase("a word's carrier written over the same carrier",
-                List.of(wordWithCarrier()), SECOND_NOTE,
+                List.of(LyricNotes.wordWithCarrier("hal", "lu")), SECOND_NOTE,
                 new LyricEdit.Write(new LyricWrite.Store(new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN)))),
             new NoChangeCase("an erase on an empty note",
                 List.of(List.of(crotchet())), FIRST_NOTE, ERASE),
             new NoChangeCase("a word continued onto a note that holds the word's carrier",
-                List.of(wordWithCarrier()), SECOND_NOTE, CONTINUE_WORD)
+                List.of(LyricNotes.wordWithCarrier("hal", "lu")), SECOND_NOTE, CONTINUE_WORD)
         );
     }
 
@@ -432,9 +419,7 @@ class LyricChainTest extends UnitTest {
         var song = songOfLines(testCase.lines());
         var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Script.LATIN);
         var index = testCase.at().elementIndex();
-        var recorder = new BatchReplay.BatchRecorder(song);
-
-        try {
+        BatchReplay.BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> chain.commit(index, testCase.edit()));
 
             assertThat(recorder.mutationLists()).allMatch(List::isEmpty);
@@ -444,8 +429,6 @@ class LyricChainTest extends UnitTest {
             assertThat(recorder.mutationLists())
                 .as("a write that changes the lyric is recorded")
                 .anyMatch(batch -> !batch.isEmpty());
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 }

@@ -55,6 +55,7 @@ import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.layOut;
 
 /**
@@ -77,8 +78,6 @@ class LineCrossingLimitsTest extends UnitTest {
     private static final double NARROWEST_LINE_WIDTH_SS = 1.0;
     private static final double WIDEST_LINE_WIDTH_SS = 60.0;
     private static final double LINE_WIDTH_STEP_SS = 0.1;
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Far more than any rounding, so that the last element is plainly short of the staff end. */
     private static final double SHORTFALL_SS = 1.0;
@@ -136,7 +135,8 @@ class LineCrossingLimitsTest extends UnitTest {
                 .isCloseTo(exitXSs, within(TOLERANCE_SS));
             assertThat(connector.endXSs() - connector.startXSs())
                 .as("the length of the %s at a staff width of %s", connector.kind(), lineWidthSs)
-                .isGreaterThanOrEqualTo(minimumLengthSs(testCase.syllableEnd()) - TOLERANCE_SS);
+                .isGreaterThanOrEqualTo(LineLayouts.minimumConnectorLengthSs(
+                    testCase.syllableEnd(), LYRIC_MEASUREMENT.metrics().widths()) - TOLERANCE_SS);
         }
 
         assertThat(fittingWidthsSs)
@@ -145,12 +145,8 @@ class LineCrossingLimitsTest extends UnitTest {
             .hasSizeLessThan(lineWidthsSs.length);
     }
 
-    static Stream<Key> headerKeys() {
-        return Stream.of(Key.NO_ACCIDENTALS, NEXT_KEY);
-    }
-
     @ParameterizedTest
-    @MethodSource("headerKeys")
+    @MethodSource("songscribe.layout.LineLayouts#headerKeys")
     void testATieAndAMelismaThatEnterALineStartTheHeaderGapPastItsHeader(Key key) {
         var song = buildSong(
             line -> {
@@ -216,7 +212,7 @@ class LineCrossingLimitsTest extends UnitTest {
     @MethodSource("lineEndCases")
     void testOnALineWithNoCautionaryOnlyATieKeepsAGapFromWhereItStops(LineEndCase testCase) {
         var line = buildSong(builder -> testCase.elements().get().forEach(builder::append)).getLine(0);
-        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+        var columns = LineLayouts.columnsOf(line);
         var lineWidthSs = line.getSong().getLineWidthSs().value();
         var lastColumn = columns.columns().getLast();
         var shortfallSs = testCase.lastElementAt() == LastElementAt.STAFF_END ? 0.0 : SHORTFALL_SS;
@@ -229,7 +225,7 @@ class LineCrossingLimitsTest extends UnitTest {
     @Test
     void testOnAnEmptyLineWithNoCautionaryAMarkStopsAtTheMarginAndOnlyATieKeepsAGap() {
         var line = buildSong(_ -> {}).getLine(0);
-        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+        var columns = LineLayouts.columnsOf(line);
 
         assertOnlyATieKeepsAGap(
             new StaffHeader(line.getRunningKey()), columns, line.getSong().getLineWidthSs().value());
@@ -247,19 +243,9 @@ class LineCrossingLimitsTest extends UnitTest {
             .isCloseTo(stopXSs - LayoutEngine.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
     }
 
-    private static double minimumLengthSs(SyllableEnd syllableEnd) {
-        return syllableEnd.continuesWord()
-            ? LYRIC_MEASUREMENT.metrics().widths().hyphenWidthSs()
-            : LyricWidths.MIN_MELISMA_LENGTH_SS;
-    }
-
     private static double barLineXSs(LineEnd lineEnd, Song song, LayoutResult layout) {
         return switch (lineEnd) {
-            case NO_BAR_LINE -> {
-                assertThat(layout.cautionaryPlacement())
-                    .isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
-                yield ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionaryPlacement()).barLineXSs();
-            }
+            case NO_BAR_LINE -> LineLayouts.cautionaryBarLineXSs(layout);
 
             case BAR_LINE -> {
                 assertThat(layout.cautionaryPlacement())

@@ -83,7 +83,7 @@ public final class Fixtures {
      * Reads the {@linkplain #file file} of a fixture, with the change report its load produced.
      */
     public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
-        var result = SongFileLoader.load(file(fixtureName), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
+        var result = loadFile(file(fixtureName));
 
         if (result instanceof SongLoadResult.Success success) {
             return success.loaded();
@@ -91,6 +91,11 @@ public final class Fixtures {
 
         throw new IllegalStateException(
             "Fixture '" + fixtureName + "' failed to load: " + result, causeOf(result));
+    }
+
+    /** What the app's loader makes of {@code file}, at the line width of the test songs. */
+    public static SongLoadResult loadFile(File file) {
+        return SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
     }
 
     private static @Nullable Throwable causeOf(SongLoadResult result) {

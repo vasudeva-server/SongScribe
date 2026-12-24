@@ -19,6 +19,7 @@
  */
 package songscribe.io;
 
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -63,17 +64,14 @@ class AnnotationIOTest extends UnitTest {
         }
     }
 
-    /** One legacy {@code <alignment>} value that names no alignment. */
-    private record UnusableAlignmentCase(String description, String text) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    /** One legacy {@code <placement>} value that names no direction. */
-    private record UnusablePlacementCase(String description, String text) {
+    /**
+     * @param tag the tag of the annotation element that holds {@code text}
+     * @param property reads what the tag sets from the finished annotation
+     * @param expected the value of that property in an annotation that no tag set
+     */
+    private record UnusableValueCase(
+        String description, String tag, String text, Function<Annotation, Object> property, Object expected
+    ) {
 
         @Override
         public String toString() {
@@ -100,20 +98,12 @@ class AnnotationIOTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("unusableAlignmentCases")
-    void testAnAlignmentNamingNoAlignmentLeavesTheDefault(UnusableAlignmentCase testCase) {
-        assertThat(readAligned(testCase.text()).alignment()).isEqualTo(Annotation.DEFAULT_ALIGNMENT);
-    }
+    @MethodSource("unusableValueCases")
+    void testAValueNamingNothingLeavesTheDefault(UnusableValueCase testCase) {
+        var annotation = readElement(ANNOTATION_TEXT, new ChildTag(testCase.tag(), testCase.text()));
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("unusablePlacementCases")
-    void testAPlacementNamingNoDirectionLeavesTheDefault(UnusablePlacementCase testCase) {
-        assertThat(readPlaced(testCase.text()).placement()).isEqualTo(Annotation.DEFAULT_PLACEMENT);
-    }
-
-    @Test
-    void testAnAnnotationWithNoTextIsDroppedRatherThanImported() {
-        assertThat(readAnnotation("", null)).isNull();
+        assertThat(annotation).isNotNull();
+        assertThat(testCase.property().apply(annotation)).isEqualTo(testCase.expected());
     }
 
     static Stream<LegacyAlignmentCase> legacyAlignmentCases() {
@@ -131,20 +121,25 @@ class AnnotationIOTest extends UnitTest {
         );
     }
 
-    static Stream<UnusableAlignmentCase> unusableAlignmentCases() {
+    static Stream<UnusableValueCase> unusableValueCases() {
         return Stream.of(
-            new UnusableAlignmentCase("a number no alignment uses", "0.3"),
-            new UnusableAlignmentCase("text that is not a number", "left"),
-            new UnusableAlignmentCase("an empty tag", "")
+            unusableAlignment("an alignment that is a number no alignment uses", "0.3"),
+            unusableAlignment("an alignment that is text that is not a number", "left"),
+            unusableAlignment("an empty alignment tag", ""),
+            unusablePlacement("a placement that is a word no placement uses", "BESIDE"),
+            unusablePlacement("a placement in the wrong case", "above"),
+            unusablePlacement("an empty placement tag", "")
         );
     }
 
-    static Stream<UnusablePlacementCase> unusablePlacementCases() {
-        return Stream.of(
-            new UnusablePlacementCase("a word no placement uses", "BESIDE"),
-            new UnusablePlacementCase("a placement in the wrong case", "above"),
-            new UnusablePlacementCase("an empty tag", "")
-        );
+    private static UnusableValueCase unusableAlignment(String description, String text) {
+        return new UnusableValueCase(
+            description, AnnotationIO.XML_ALIGNMENT, text, Annotation::alignment, Annotation.DEFAULT_ALIGNMENT);
+    }
+
+    private static UnusableValueCase unusablePlacement(String description, String text) {
+        return new UnusableValueCase(
+            description, AnnotationIO.XML_PLACEMENT, text, Annotation::placement, Annotation.DEFAULT_PLACEMENT);
     }
 
     /**
@@ -152,7 +147,8 @@ class AnnotationIOTest extends UnitTest {
      * @return the annotation a legacy element with that alignment and ordinary text reads as
      */
     private static Annotation readAligned(String alignment) {
-        var annotation = readAnnotation(ANNOTATION_TEXT, alignment);
+        var annotation = readElement(
+            ANNOTATION_TEXT, new ChildTag(AnnotationIO.XML_ALIGNMENT, alignment));
         assertThat(annotation).isNotNull();
 
         return annotation;
@@ -168,18 +164,6 @@ class AnnotationIOTest extends UnitTest {
         assertThat(annotation).isNotNull();
 
         return annotation;
-    }
-
-    /**
-     * @param text the value of the {@code name} tag
-     * @param alignment the value of the {@code alignment} tag, or {@code null} to write no
-     *        {@code alignment} tag at all
-     * @return the annotation finishing the element answers, or {@code null} when it answers none
-     */
-    private static @Nullable Annotation readAnnotation(String text, @Nullable String alignment) {
-        return alignment == null
-            ? readElement(text)
-            : readElement(text, new ChildTag(AnnotationIO.XML_ALIGNMENT, alignment));
     }
 
     private record ChildTag(String name, String value) {}

@@ -458,7 +458,7 @@ class LineSpansTest extends UnitTest {
 
             // The ending's case leaves the section opener first in the song, and the song-start
             // rule reports that barline's removal.
-            assertThat(reports.reports().stream().flatMap(List::stream)
+            assertThat(reports.entries().stream()
                 .filter(change -> change.heading() != ChangeHeading.LEADING_BARS_REMOVED))
                 .as("the user deleted the span, so it is not reported").isEmpty();
         });

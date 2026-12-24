@@ -45,7 +45,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * An edit that strands a key change behind a bar that the user wrote removes the key change and
  * keeps the bar, reports nothing, and is undone in one step. Which bars those are is the subject of
- * {@link StrandedKeyChangeTest}.
+ * {@link StaffElementRunTest.RestatedKeyChanges}.
  */
 class StrandedKeyChangeRemovalTest extends UnitTest {
 
@@ -101,9 +101,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
         var before = SongReading.from(song);
 
         ReportRecorder.whileRecording(reportRecorder -> {
-            var batchRecorder = new BatchRecorder(song);
-
-            try {
+            BatchRecorder.whileRecording(song, batchRecorder -> {
                 song.withModification(() -> testCase.edit().edit().accept(song));
 
                 assertThat(line.getElements()).contains(bar).doesNotContain(stranded);
@@ -114,9 +112,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
                 batchRecorder.edits().getFirst().undo();
 
                 assertThat(SongReading.from(song)).isEqualTo(before);
-            } finally {
-                batchRecorder.dispose();
-            }
+            });
         });
     }
 

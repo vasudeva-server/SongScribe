@@ -224,12 +224,10 @@ class SplitWordsTest extends UnitTest {
         var song = SongFactory.songOfLines(testCase.lines());
         var script = testCase.script();
         var before = LyricNotes.notation(script, song);
-        var recorder = new BatchRecorder(song);
-
         assertThat(SplitWords.ofLineInsertion(song, testCase.index()).place())
             .isEqualTo(testCase.isSplit() ? SplitWords.Place.END_OF_PREVIOUS_LINE : null);
 
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.insertEmptyLine(testCase.index());
 
             assertThat(LyricNotes.notation(script, song)).isEqualTo(testCase.expected());
@@ -237,8 +235,6 @@ class SplitWordsTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(LyricNotes.notation(script, song)).as("one undo restores the lyrics").isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 }

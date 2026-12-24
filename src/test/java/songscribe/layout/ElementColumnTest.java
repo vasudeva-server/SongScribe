@@ -33,7 +33,6 @@ import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,10 +40,9 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 class ElementColumnTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     private static final int STAFF_POSITION = 4;
 
@@ -97,7 +95,7 @@ class ElementColumnTest extends UnitTest {
     @MethodSource("facingCases")
     void testAFlagIsChargedToANeighborOnlyWhereItOverlapsItOrTheColumnIsWidened(FacingCase facingCase) {
         var note = facingCase.newNote().get();
-        var column = offLineColumn(note);
+        var column = LineLayouts.bareColumn(note);
         var flagBoundsSs = Objects.requireNonNull(StemGeometry.flagBBoxLocalSs(note, Beaming.UNBEAMED));
         var flag = new VerticalBand(flagBoundsSs.topSs(), flagBoundsSs.bottomSs())
             .shiftedBy(column.getPositionSs());
@@ -112,10 +110,5 @@ class ElementColumnTest extends UnitTest {
 
         assertThat(column.getRightExtentFacingSs(facingCase.neighborOfFlag().apply(flag)))
             .isCloseTo(expectedSs, within(TOLERANCE_SS));
-    }
-
-    private static ElementColumn offLineColumn(StaffElement element) {
-        return new ElementColumn(
-            element, new ElementColumn.NoLyric(), null, LineLayouts.LYRIC_MEASUREMENT.metrics().widths());
     }
 }

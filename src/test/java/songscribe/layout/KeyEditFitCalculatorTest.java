@@ -40,6 +40,7 @@ import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
@@ -68,9 +69,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** Between a line's first two notes, where an inserted key change needs a barline in front of it. */
     private static final int INSERTION_INDEX = 1;
 
-    /** Where {@link songscribe.dom.SongFactory#notesAroundKeyChange} puts its key change. */
-    private static final int KEY_CHANGE_INDEX = 2;
-
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
     private static final double WIDEST_LINE_WIDTH_SS = 200.0;
     private static final double LINE_WIDTH_STEP_SS = 1.0;
@@ -94,7 +92,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** Its second note, at the position of the note of {@link #ONE_NOTE_LINE}, has a note in front of it. */
     private static final String E_THEN_DENSE_LINE = "4 " + DENSE_LINE;
 
-    /** A line with a key change to four sharps at {@link #KEY_CHANGE_INDEX}. */
+    /** A line with a key change to four sharps at {@link songscribe.dom.SongFactory#MID_LINE_KEY_CHANGE_INDEX}. */
     private static final String KEY_CHANGE_LINE = "N | K:FOUR_SHARPS N";
 
     /** As {@link #KEY_CHANGE_LINE}, with room for a key change in front of the one it holds. */
@@ -159,7 +157,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     private static KeyChangeSite keyChangeIn(Song song) {
-        return new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX));
+        return new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), MID_LINE_KEY_CHANGE_INDEX));
     }
 
     private static KeyChangeSite betweenFirstTwoNotesOf(Song song, int lineIndex) {

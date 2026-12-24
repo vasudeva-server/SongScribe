@@ -101,12 +101,14 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.dottedQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOf;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.restOf;
 import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
@@ -338,12 +340,6 @@ class MusicXmlSchemaTest extends UnitTest {
         return mark;
     }
 
-    private static <E extends StaffElement> E movedSideways(E element) {
-        ElementWrite.writeDetached(element, new ElementWrite.SetUserXOffset(new Ss(OFFSET_SS)));
-
-        return element;
-    }
-
     private static List<StaffElement> compact(String notation) {
         return compactTokens(notation).stream().map(SongFactory::compactElement).toList();
     }
@@ -367,15 +363,15 @@ class MusicXmlSchemaTest extends UnitTest {
      */
     private static List<StaffElement> pitchesAndKeys() {
         var elements = new ArrayList<StaffElement>(
-            List.of(crotchet(), singleBarline(), movedSideways(keyChange(Key.ONE_FLAT))));
+            List.of(crotchet(), singleBarline(), movedSideways(keyChange(Key.ONE_FLAT), OFFSET_SS)));
 
         for (var accidental : Accidental.values()) {
             elements.add(note(0, accidental));
         }
 
         elements.addAll(List.of(
-            singleBarline(), movedSideways(keyChange(Key.NO_ACCIDENTALS)), crotchet(),
-            singleBarline(), movedSideways(keyChange(Key.ONE_SHARP)), crotchet()));
+            singleBarline(), movedSideways(keyChange(Key.NO_ACCIDENTALS), OFFSET_SS), crotchet(),
+            singleBarline(), movedSideways(keyChange(Key.ONE_SHARP), OFFSET_SS), crotchet()));
 
         return elements;
     }
@@ -387,7 +383,7 @@ class MusicXmlSchemaTest extends UnitTest {
             elements.add(note(0, new Stem.Forced(direction)));
         }
 
-        elements.add(movedSideways(crotchet()));
+        elements.add(movedSideways(crotchet(), OFFSET_SS));
 
         for (var dynamicType : DynamicAttachment.DynamicType.values()) {
             elements.add(crotchetWith(new DynamicAttachment(dynamicType)));
@@ -405,7 +401,7 @@ class MusicXmlSchemaTest extends UnitTest {
         ElementWrite.writeDetached(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
 
         elements.addAll(List.of(
-            decorated, movedSideways(breathMark()), crotchet(), movedSideways(breathMark()),
+            decorated, movedSideways(breathMark(), OFFSET_SS), crotchet(), movedSideways(breathMark(), OFFSET_SS),
             glissando, note(GLISSANDO_END_POSITION), pairedGrace(null), note(GLISSANDO_END_POSITION)));
 
         return elements;
@@ -485,7 +481,7 @@ class MusicXmlSchemaTest extends UnitTest {
 
     private static NoteElement crotchetWith(Attachment attachment) {
         var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(moved(attachment)));
+        marked(note, moved(attachment));
 
         return note;
     }

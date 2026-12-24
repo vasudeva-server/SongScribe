@@ -100,11 +100,6 @@ class EndingSectionRuleTest extends UnitTest {
         return new Fixture(song, ending);
     }
 
-    /** The report's place for a removed ending: the one line it stood on, in the song as the edit left it. */
-    private static LineRange endingOn(int lineIndex) {
-        return new LineRange(lineIndex, lineIndex);
-    }
-
     /**
      * An edit that removes the ending.
      *
@@ -177,23 +172,23 @@ class EndingSectionRuleTest extends UnitTest {
             new RemovedCase("deleting the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).removeRange(ElementRange.single(OPENER_INDEX)),
-                endingOn(FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new RemovedCase("inserting a closing repeat after the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).addElement(OPENER_INDEX + 1, repeatRight()),
-                endingOn(FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new RemovedCase("inserting a double barline after the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).addElement(OPENER_INDEX + 1, doubleBarline()),
-                endingOn(FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new RemovedCase("replacing the opening repeat with a single barline removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).setElement(OPENER_INDEX, singleBarline()),
-                endingOn(FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new RemovedCase("deleting the line that holds the opening repeat removes the ending",
                 ENDING_LINE_ANCHOR_INDEX, new String[] {"3 :| 3", "|: 3", ENDING_LINE},
                 song -> song.deleteLine(OPENER_LINE),
-                endingOn(SECOND_LINE))
+                ReportedChanges.onLine(SECOND_LINE))
         );
     }
 

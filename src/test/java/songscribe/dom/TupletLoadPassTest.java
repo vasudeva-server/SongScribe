@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -85,17 +86,34 @@ class TupletLoadPassTest extends UnitTest {
     private static final UserOffset OFFSET = new UserOffset(new Ss(0.75), new Ss(1.5));
 
     /**
-     * One pending tuplet over {@link #SPAN} that the pass adds.
+     * One pending tuplet that the pass adds.
      *
      * @param description    the case, as the test's display name
+     * @param notes          the notes of {@link #LINE}
+     * @param span           the elements the tuplet covers
+     * @param grade          the tuplet's grade
      * @param statedRatio    the ratio the file states, or {@code null} when it states none
+     * @param arrange        what the reader found on {@link #LINE} besides the tuplet
+     * @param expectedRatio  the ratio the added tuplet has
      * @param expectedReport what the pass records for it
      */
     private record AddedCase(
         String description,
+        String notes,
+        ElementRange span,
+        TupletGrade grade,
         @Nullable TupletNormalTime statedRatio,
+        Consumer<Line> arrange,
+        TupletNormalTime expectedRatio,
         List<ReportedChange> expectedReport
-    ) {}
+    ) {
+
+        /** A triplet of two crotchets' time over {@link #SPAN} of {@link #THREE_NOTES}. */
+        AddedCase(String description, @Nullable TupletNormalTime statedRatio, List<ReportedChange> expectedReport) {
+            this(description, THREE_NOTES, SPAN, TupletGrade.TRIPLET, statedRatio, line -> {}, TWO_CROTCHETS,
+                expectedReport);
+        }
+    }
 
     /**
      * One pending tuplet over {@link #SPAN} that the pass drops.
@@ -109,14 +127,18 @@ class TupletLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedCases")
     void testAPendingTupletIsAddedWithItsRatioAndOffset(AddedCase testCase) throws RefusedSongException {
-        var loaded = loadWithTuplet(testCase.statedRatio());
+        var loaded = loadWithTuplets(testCase.notes(), line -> {
+            testCase.arrange().accept(line);
+
+            return List.of(pendingOver(line, testCase.span(), testCase.grade(), testCase.statedRatio()));
+        });
         var line = loaded.song().getLine(LINE);
 
         assertThat(loaded.report().changes()).isEqualTo(testCase.expectedReport());
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
-            assertThat(tuplet.range()).isEqualTo(SPAN);
-            assertThat(tuplet.getGrade()).isEqualTo(TupletGrade.TRIPLET);
-            assertThat(tuplet.getRatio()).isEqualTo(TWO_CROTCHETS);
+            assertThat(tuplet.range()).isEqualTo(testCase.span());
+            assertThat(tuplet.getGrade()).isEqualTo(testCase.grade());
+            assertThat(tuplet.getRatio()).isEqualTo(testCase.expectedRatio());
             assertThat(tuplet.getUserOffset()).isEqualTo(OFFSET);
         });
     }
@@ -129,29 +151,17 @@ class TupletLoadPassTest extends UnitTest {
                 List.of(new ReportedChange(
                     ChangeHeading.TUPLETS_UPDATED,
                     new ChangeReason.RatioDerived(TupletGrade.TRIPLET, TWO_CROTCHETS),
-                    lineRange())))
+                    ReportedChanges.onLine(LINE)))),
+            new AddedCase("an absent ratio is derived at the beat that another tempo gives",
+                FIVE_NOTES, FIVE_NOTE_SPAN, TupletGrade.QUINTUPLET, null,
+                line -> line.getElement(SPAN_BEGIN)
+                    .putAttachment(new TempoChangeAttachment(SongFactory.DOTTED_BEAT_TEMPO)),
+                THREE_CROTCHETS,
+                List.of(new ReportedChange(
+                    ChangeHeading.TUPLETS_UPDATED,
+                    new ChangeReason.RatioDerived(TupletGrade.QUINTUPLET, THREE_CROTCHETS),
+                    ReportedChanges.onLine(LINE))))
         );
-    }
-
-    @Test
-    void testAnAbsentRatioIsDerivedAtTheBeatThatAnotherTempoGives() throws RefusedSongException {
-        var loaded = loadWithTuplets(
-            FIVE_NOTES,
-            line -> {
-                line.getElement(SPAN_BEGIN).putAttachment(new TempoChangeAttachment(SongFactory.DOTTED_BEAT_TEMPO));
-
-                return List.of(pendingOver(line, FIVE_NOTE_SPAN, TupletGrade.QUINTUPLET, null));
-            });
-        var line = loaded.song().getLine(LINE);
-
-        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
-            ChangeHeading.TUPLETS_UPDATED,
-            new ChangeReason.RatioDerived(TupletGrade.QUINTUPLET, THREE_CROTCHETS),
-            lineRange()));
-        assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
-            assertThat(tuplet.range()).isEqualTo(FIVE_NOTE_SPAN);
-            assertThat(tuplet.getRatio()).isEqualTo(THREE_CROTCHETS);
-        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -164,7 +174,7 @@ class TupletLoadPassTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,
             testCase.reason(),
-            lineRange()));
+            ReportedChanges.onLine(LINE)));
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).isEmpty();
     }
 
@@ -187,7 +197,7 @@ class TupletLoadPassTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,
             ChangeReason.General.REPLACED,
-            lineRange()));
+            ReportedChanges.onLine(LINE)));
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
             assertThat(tuplet.range()).isEqualTo(LONGER_SPAN);
             assertThat(tuplet.getRatio()).isEqualTo(TWO_MINIMS);
@@ -212,15 +222,8 @@ class TupletLoadPassTest extends UnitTest {
     private static SongLoad.LoadedSong loadWithTuplets(String notes, Function<Line, List<PendingTuplet>> tupletsOn)
         throws RefusedSongException {
         return loadCompactSong(
-            song -> new PendingMarks(
-                tupletsOn.apply(song.getLine(LINE)),
-                List.of(), List.of(), List.of(), List.of(), List.of()),
+            song -> PendingMarksFactory.tuplets(tupletsOn.apply(song.getLine(LINE))),
             Key.NO_ACCIDENTALS, LEADING_LINE, notes);
-    }
-
-    /** The range every report entry of this class names: the line under test. */
-    private static LineRange lineRange() {
-        return new LineRange(LINE, LINE);
     }
 
     private static PendingTuplet pendingOver(

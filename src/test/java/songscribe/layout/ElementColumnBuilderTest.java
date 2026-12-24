@@ -37,13 +37,12 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * Where the stem-side edge of a column lies against the tip of its note's stem.
  */
 class ElementColumnBuilderTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Far enough from the middle line that an unbeamed auto stem is longer than standard. */
     private static final int FAR_FROM_MIDDLE_POSITION = 10;
@@ -68,7 +67,7 @@ class ElementColumnBuilderTest extends UnitTest {
 
         var stemLayout = LineLayouts.layOut(line).getStemLayout(note);
         assertThat(stemLayout).as("the stem is laid out").isNotNull();
-        var column = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).columns().getFirst();
+        var column = LineLayouts.columnsOf(line).columns().getFirst();
 
         assertThat(stemSideEdgeYSs(column, note))
             .isCloseTo(stemLayout.tipYSs(note.direction()), within(TOLERANCE_SS));
@@ -80,7 +79,7 @@ class ElementColumnBuilderTest extends UnitTest {
         var notes =
             List.of(quaver(stemCase.farPosition(), Stem.AUTO), quaver(stemCase.offPosition(), Stem.AUTO));
         var line = beamedSong(notes).getLine(0);
-        var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line).columns();
+        var columns = LineLayouts.columnsOf(line).columns();
 
         for (var i = 0; i < notes.size(); i++) {
             var note = notes.get(i);

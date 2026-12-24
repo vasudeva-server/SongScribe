@@ -209,7 +209,7 @@ class LineDeletionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lyricCases")
     void testDeleteRangeLeavesWholeWordsAndWholeMelismas(LyricCase testCase) {
-        var line = lineHolding(testCase.elements());
+        var line = lineOf(testCase.elements());
 
         line.deleteRange(line.effectiveRange(testCase.named()));
 
@@ -361,9 +361,7 @@ class LineDeletionTest extends UnitTest {
         var song = SongFactory.songOfLines(testCase.lines());
         var script = testCase.script();
         var before = LyricNotes.notation(script, song);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> song.deleteLine(testCase.deleted()));
 
             assertThat(LyricNotes.notation(script, song)).isEqualTo(testCase.expected());
@@ -373,9 +371,7 @@ class LineDeletionTest extends UnitTest {
             assertThat(LyricNotes.notation(script, song))
                 .as("undo restores the lyrics of every line")
                 .isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @Test
@@ -388,9 +384,7 @@ class LineDeletionTest extends UnitTest {
         });
         var soleLine = song.getLine(0);
         var elements = List.copyOf(soleLine.getElements());
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> song.deleteLine(0));
 
             assertThat(song.lineCount()).isEqualTo(1);
@@ -408,9 +402,7 @@ class LineDeletionTest extends UnitTest {
             assertThat(song.getLines()).containsExactly(soleLine);
             assertThat(soleLine.getKey()).isEqualTo(ownKey);
             assertThat(soleLine.getElements()).containsExactlyElementsOf(elements);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -446,10 +438,13 @@ class LineDeletionTest extends UnitTest {
     /**
      * The last line deleted from a song of two lines.
      *
-     * @param lineBefore the first line, in compact notation
-     * @param expected   the types on the first line afterwards
+     * @param lineBefore   the first line, in compact notation
+     * @param keptElements how many of that line's elements, from its start, still stand afterwards
+     * @param expected     the types on the first line afterwards
      */
-    private record LastLineCase(String description, String lineBefore, List<ElementType> expected) {
+    private record LastLineCase(
+        String description, String lineBefore, int keptElements, List<ElementType> expected
+    ) {
 
         @Override
         public String toString() {
@@ -459,17 +454,17 @@ class LineDeletionTest extends UnitTest {
 
     static Stream<LastLineCase> lastLineCases() {
         return Stream.of(
-            new LastLineCase("the terminal follows a note", "3",
+            new LastLineCase("the terminal follows a note", "3", 1,
                 List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
-            new LastLineCase("the terminal takes the place of a single barline", "3 |",
+            new LastLineCase("the terminal takes the place of a single barline", "3 |", 1,
                 List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
-            new LastLineCase("the terminal takes the place of a double barline", "3 ||",
+            new LastLineCase("the terminal takes the place of a double barline", "3 ||", 1,
                 List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
-            new LastLineCase("the terminal follows an opening repeat", "3 |:",
+            new LastLineCase("the terminal follows an opening repeat", "3 |:", 2,
                 List.of(ElementType.CROTCHET, ElementType.REPEAT_LEFT, ElementType.FINAL_DOUBLE_BARLINE)),
-            new LastLineCase("a closing repeat is the terminal", "3 :|",
+            new LastLineCase("a closing repeat is the terminal", "3 :|", 2,
                 List.of(ElementType.CROTCHET, ElementType.REPEAT_RIGHT)),
-            new LastLineCase("the terminal is the one element of an empty line", "",
+            new LastLineCase("the terminal is the one element of an empty line", "", 0,
                 List.of(ElementType.FINAL_DOUBLE_BARLINE)));
     }
 
@@ -477,21 +472,17 @@ class LineDeletionTest extends UnitTest {
     @MethodSource("lastLineCases")
     void testDeletingTheLastLineEndsTheLineBeforeItInATerminalAndUndoRestoresTheSong(LastLineCase testCase) {
         var song = compactSong(LINE_KEY, testCase.lineBefore(), "3 3");
+        var elementsBefore = List.copyOf(song.getLine(0).getElements());
 
-        assertAfterDeletingTheLastLineThatUndoRestoresTheSong(song, newLastLine ->
+        assertAfterDeletingTheLastLineThatUndoRestoresTheSong(song, newLastLine -> {
             assertThat(newLastLine.getElements())
                 .extracting(StaffElement::getType)
-                .containsExactlyElementsOf(testCase.expected()));
-    }
+                .containsExactlyElementsOf(testCase.expected());
 
-    @Test
-    void testDeletingTheLineAfterAClosingRepeatKeepsTheRepeat() {
-        var song = compactSong(LINE_KEY, "3 :|", "3 3");
-        var repeat = song.getLine(0).getElements().getLast();
-
-        song.withModification(() -> song.deleteLine(1));
-
-        assertThat(song.getLine(0).getElements().getLast()).isSameAs(repeat);
+            for (var index = 0; index < testCase.keptElements(); index++) {
+                assertThat(newLastLine.getElement(index)).isSameAs(elementsBefore.get(index));
+            }
+        });
     }
 
     @Test
@@ -499,12 +490,10 @@ class LineDeletionTest extends UnitTest {
         var song = compactSong(LINE_KEY, "3 | K:" + Key.TWO_SHARPS.name() + " 3", "3 3");
         var keyBefore = song.getLine(1).getRunningKey();
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder(song);
-
         assertThat(keyBefore).as("the fixture reaches the case only if the line runs in another key")
             .isEqualTo(Key.TWO_SHARPS);
 
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> song.deleteLine(0));
 
             assertThat(song.lineCount()).isEqualTo(1);
@@ -513,9 +502,7 @@ class LineDeletionTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(SongReading.from(song)).isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     /**
@@ -524,9 +511,7 @@ class LineDeletionTest extends UnitTest {
      */
     private static void assertAfterDeletingTheLastLineThatUndoRestoresTheSong(Song song, Consumer<Line> assertion) {
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> song.deleteLine(song.lineCount() - 1));
 
             assertion.accept(song.getLines().getLast());
@@ -534,20 +519,7 @@ class LineDeletionTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(SongReading.from(song)).isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
-    }
-
-    @Test
-    void testDeleteRangeLeavesNoGlissandoIntoTheRange() {
-        var source = crotchet();
-        source.setSlide(Slide.GLISSANDO);
-        var line = lineHolding(List.of(source, crotchet(), crotchet()));
-
-        line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(1)));
-
-        assertThat(source.getSlide()).isNull();
+        });
     }
 
     /** The key the fixture line runs in, and the one both its key changes restate. */
@@ -574,18 +546,6 @@ class LineDeletionTest extends UnitTest {
             crotchet());
     }
 
-    private static Line lineHolding(List<StaffElement> elements) {
-        var line = detachedLine();
-
-        line.setKey(LINE_KEY);
-
-        for (var element : elements) {
-            line.addElement(element);
-        }
-
-        return line;
-    }
-
     /** The elements standing on {@code line}, in order, for an identity comparison. */
     private static List<StaffElement> elementsOf(Line line) {
         var standing = new ArrayList<StaffElement>();
@@ -604,7 +564,7 @@ class LineDeletionTest extends UnitTest {
     @Test
     void testDeleteRangesRemovesTheElementsEveryRangeNamed() {
         var elements = fixtureElements();
-        var line = lineHolding(elements);
+        var line = lineOf(elements);
 
         line.deleteRanges(List.of(
             line.effectiveRange(
@@ -650,7 +610,7 @@ class LineDeletionTest extends UnitTest {
             song.withModification(() -> testCase.deletion().accept(song));
 
             assertThat(anchor.isTiedToNext()).isFalse();
-            assertThat(reports.reports().stream().flatMap(List::stream))
+            assertThat(reports.entries())
                 .noneMatch(change -> change.heading().equals(ChangeHeading.TIES_REMOVED));
         });
     }

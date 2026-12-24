@@ -76,9 +76,8 @@ class AnnotationControllerTest extends UnitTest {
             Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
         attachment.setUserOffset(OFFSET);
         ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
-        var line = lineOf(note);
 
-        return new AttachmentTarget(line, line.getElement(0));
+        return AttachmentTargets.firstElementOf(lineOf(note));
     }
 
     private static void commit(AttachmentTarget target, Direction placement) {

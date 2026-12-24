@@ -26,9 +26,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,18 +38,45 @@ class PackageDependencyTest extends UnitTest {
 
     private static final Path SRC_ROOT = Paths.get("src/main/java");
 
-    // Collect all import lines, plain and static, in .java files under a given source
-    // root-relative path that match the forbidden prefix.
-    private List<String> findForbiddenImports(String sourceDir, String forbiddenPrefix)
-        throws IOException {
-        return findForbiddenImports(SRC_ROOT.resolve(sourceDir), null, forbiddenPrefix);
+    /**
+     * @param description    the rule, as the test's display name and failure message
+     * @param scannedDir     the directory under {@link #SRC_ROOT} the rule binds, empty for all of it
+     * @param exemptDir      the directory under {@link #SRC_ROOT} the rule does not bind, or null
+     * @param forbiddenPrefix what no bound file may import
+     */
+    private record DependencyRule(
+        String description,
+        String scannedDir,
+        @Nullable String exemptDir,
+        String forbiddenPrefix
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    private List<String> findForbiddenImportsOutside(String exemptDir, String forbiddenPrefix)
-        throws IOException {
-        return findForbiddenImports(SRC_ROOT, SRC_ROOT.resolve(exemptDir), forbiddenPrefix);
+    private static DependencyRule mustNotImport(String scannedPackage, String forbiddenPackage) {
+        return new DependencyRule(
+            "songscribe." + scannedPackage + " must not import songscribe." + forbiddenPackage,
+            "songscribe/" + scannedPackage, null, "songscribe." + forbiddenPackage);
     }
 
+    static Stream<DependencyRule> dependencyRules() {
+        return Stream.of(
+            mustNotImport("dom", "layout"),
+            mustNotImport("dom", "ui"),
+            mustNotImport("lint", "ui"),
+            mustNotImport("shape", "layout"),
+            mustNotImport("layout", "ui"),
+            new DependencyRule("no file outside songscribe.io may import songscribe.io.LyricNumbers",
+                "", "songscribe/io", "songscribe.io.LyricNumbers")
+        );
+    }
+
+    // Collect all import lines, plain and static, in .java files under a directory that match
+    // the forbidden prefix.
     private List<String> findForbiddenImports(Path dir, @Nullable Path exemptDir, String forbiddenPrefix)
         throws IOException {
         var violations = new ArrayList<String>();
@@ -71,51 +100,15 @@ class PackageDependencyTest extends UnitTest {
         return violations;
     }
 
-    @Test
-    void domMustNotImportLayout() throws IOException {
-        var violations = findForbiddenImports("songscribe/dom", "songscribe.layout");
-        assertThat(violations)
-            .as("songscribe.dom must not import songscribe.layout")
-            .isEmpty();
-    }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dependencyRules")
+    void testNoBoundFileImportsTheForbiddenPrefix(DependencyRule rule) throws IOException {
+        var exemptDir = rule.exemptDir() == null ? null : SRC_ROOT.resolve(rule.exemptDir());
+        var violations = findForbiddenImports(
+            SRC_ROOT.resolve(rule.scannedDir()), exemptDir, rule.forbiddenPrefix());
 
-    @Test
-    void domMustNotImportUi() throws IOException {
-        var violations = findForbiddenImports("songscribe/dom", "songscribe.ui");
         assertThat(violations)
-            .as("songscribe.dom must not import songscribe.ui")
-            .isEmpty();
-    }
-
-    @Test
-    void lintMustNotImportUi() throws IOException {
-        var violations = findForbiddenImports("songscribe/lint", "songscribe.ui");
-        assertThat(violations)
-            .as("songscribe.lint must not import songscribe.ui")
-            .isEmpty();
-    }
-
-    @Test
-    void shapeMustNotImportLayout() throws IOException {
-        var violations = findForbiddenImports("songscribe/shape", "songscribe.layout");
-        assertThat(violations)
-            .as("songscribe.shape must not import songscribe.layout")
-            .isEmpty();
-    }
-
-    @Test
-    void layoutMustNotImportUi() throws IOException {
-        var violations = findForbiddenImports("songscribe/layout", "songscribe.ui");
-        assertThat(violations)
-            .as("songscribe.layout must not import songscribe.ui")
-            .isEmpty();
-    }
-
-    @Test
-    void onlyIoMayImportLyricNumbers() throws IOException {
-        var violations = findForbiddenImportsOutside("songscribe/io", "songscribe.io.LyricNumbers");
-        assertThat(violations)
-            .as("no file outside songscribe.io may import songscribe.io.LyricNumbers")
+            .as(rule.description())
             .isEmpty();
     }
 }

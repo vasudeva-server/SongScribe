@@ -484,12 +484,14 @@ the reason for it is still in hand.
 - **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:600`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
-- **→ Pass 25r.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
+- **→ Pass 25r.** In `e2e/BarlineClickTest`,
+  `testAnOpeningRepeatClickedOnTheNoteAfterAClosingRepeatLeavesOneSignAndOneUndoRestoresTheNote` and
+  `testTheFallKeyAfterAJoinInASpaceLeavesTheNextNoteAsItWas` are untriaged: their subject is the
   click of `PreviewElementInserter`.
-- **→ Pass 25s.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
-  the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 25o.** `e2e/LeadingBarlineReportTest` was added by pass 31 (moved out of
-  `MessagesPanelMarksTest`) and is untriaged: its subject is the change report in the Messages panel.
+- **→ Pass 25s.** `e2e/SongSettingsDialogTest.testADoubleClickOnTheBlockOpensTheAttributionTab` is
+  untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
+- **→ Pass 25o.** `e2e/ChangeReportTest` is untriaged: its subject is the change report in the
+  Messages panel.
 - **→ Pass 25o.** `ui/component/ReportPanel` reads `report/ReportRow` and is not reviewed;
   `ReportStatus` is reviewed (pass 32), so row 25o takes `ReportPanel` alone. Pass 32 settled the rows
   it reads; do not reopen them. A row holds its source (`ChangeRow(ReportedChange)`,
@@ -512,20 +514,22 @@ the reason for it is still in hand.
   what is under the pointer, because the layout does not hold the placed element yet. Pass 31
   made this change. `e2e/GraceEntryTest.testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost`
   covers the provisional placement; no test covers the renewal after an edit.
-- **→ Pass 24d.** `e2e/CheckMarkAfterUndoTest` was added by pass 31 and is untriaged: its subject is
-  the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
+- **→ Pass 24d.** `e2e/CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection`
+  is untriaged: its subject is the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25o, Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
-  design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
-  `MessagesPanelSelectionTest`, `MessagesPanelToggleTest` and `AttachmentNotHeldReportTest` test the
-  Messages panel (25o); `LyricEditorDriver` (the driver), `LyricEditorAtRepeatTest`, `LyricEditorCommitTest`
-  and `LyricEditorLineFitTest` test the lyric editor (25p). Pass 9 triaged only
-  `LyricEditorAcrossLineBreakTest`. Pass 32 changed and added the parts of `MessagesPanelDriver`,
-  `MessagesPanelMarksTest` and `AttachmentNotHeldReportTest` that check a row's drawn text and place,
-  with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
+  design regime: `MessagesPanelDriver` (the driver), `MessagesPanelTest` and `ChangeReportTest` test the
+  Messages panel (25o); `LyricEditorDriver` (the driver) and `LyricEditorTest` test the lyric editor
+  (25p). Of `LyricEditorTest`, pass 9 triaged only the five methods that cross a line break:
+  `testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore`,
+  `testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView`,
+  `testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable`,
+  `testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts` and
+  `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
+  `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
+  place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
 - **→ Pass 23d, Pass 23e, Pass 23g, Pass 23h.** These e2e tests were promoted from manual dialog
-  checks and are untriaged: `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
-  `AnnotationDialogKeepsOffsetTest` and `CancelKeepsTupletsTest` (23d); `KeyChangeDriver`
-  (the driver), `KeyChangeDialogTest` and `KeyMoveStrandsKeyChangeTest` (23e);
+  checks and are untriaged: `AttachmentDialogDriver` (the driver) and
+  `AttachmentDialogTest` (23d); `KeyChangeDriver` (the driver) and `KeyChangeTest` (23e);
   `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
   `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
@@ -558,8 +562,8 @@ the reason for it is still in hand.
   `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
   action the actions pass adds answers a write: the element setters are package-private in `dom`,
   so a direct write does not compile outside `dom`.
-- **→ Pass 24c.** `e2e/NoteActionUndoTest` was added by pass 13 and is untriaged: its subject is the
-  undo of a note command of the toolbar.
+- **→ Pass 24c.** `e2e/CommandUndoTest.testOneUndoTakesBackTheChangeToTheNoteAndRedoMakesItAgain` is
+  untriaged: its subject is the undo of a note command of the toolbar.
 - **→ Pass 25q, Pass 25r, Pass 25v.** Two decisions of pass 13 bind the score components. The
   first binds row 25q. The second binds rows 25r and 25v.
   - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
@@ -581,7 +585,8 @@ the reason for it is still in hand.
     and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
     height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
     on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
-- **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and `e2e/PreviewHoverTest` were added by pass 13 and are
+- **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and
+  `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce` are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
   preview (25r).
 - **→ Pass 22.** `ui/edit/EditModeManager.java:245-246` writes the renewed preview element through
@@ -622,14 +627,17 @@ the reason for it is still in hand.
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:439`) in the entry
   above.
-- **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
-  added by pass 14c and are untriaged: their subject is an action bound to a preference.
+- **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and
+  `e2e/PlaybackTest.testTheButtonTogglesItsSelectedState` are untriaged: their subject is an action bound to a preference.
 - **→ Pass 20.** `ui/selection/SelectionCoordinatorTest` and `e2e/SelectAllElementsTest` were added
   by pass 14c, and `ui/selection/RangeQueriesTest` was changed by it. Pass 18d added the cases of the
   redraw and of a line that moves to `SelectionCoordinatorTest`. The other cases are untriaged: their
   subject is the selection.
-- **→ Pass 25v.** `e2e/ScoreModeKeysTest`, `e2e/SpanEditTest` and `e2e/TieToggleTest` were added by
-  pass 14c and are untriaged: their subjects are the mode keys of the score, and the span and tie
+- **→ Pass 25v.** `e2e/ScoreModeKeysTest` and four methods of `e2e/CommandUndoTest`
+  (`testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt`,
+  `testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt`,
+  `testToggleBeamOverTwoEighthNotesBeamsThemAndOneUndoRemovesTheBeam` and
+  `testToggleTieOnTwoNotesOfOnePitchTiesThemAndOneUndoRemovesTheTie`) are untriaged: their subjects are the mode keys of the score, and the span and tie
   edits that the score's actions request.
 - **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:161-162`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:88`), and
@@ -733,8 +741,8 @@ the reason for it is still in hand.
   again), and a result variant for a line wider than every page (`PageModel.fitsEveryPageSize`, tested in the
   `Success` case at `:290`), which would give `io` its first dependency on `layout`. `Success` means "the file
   reads", not "the file opens". Do not add a second switch, a wrapper, or an alert with its own title: the
-  title is a settled promise (see *Files that cannot open* in *Settled promises*). `OpenRefusedFileTest` holds
-  three methods on purpose: one that proves the wiring (an invalid MusicXML file), the line too wide for every
+  title is a settled promise (see *Files that cannot open* in *Settled promises*). `OpenFileTest` holds
+  three methods for a refused file on purpose: one that proves the wiring (an invalid MusicXML file), the line too wide for every
   page (the one refusal of a file that loaded), and a foreign file that names no software (the one case that
   chooses its text). `SongFileLoaderTest` proves which result each file gives. Add no e2e method for another
   result, and no unit test that lists the alert of each result: choosing a message for a result is display
@@ -901,7 +909,7 @@ the reason for it is still in hand.
   Layout result. `LayoutResult.elementHitRectSs` (`:198-200`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
-  `ScoreDriver.java:556`, `MessagesPanelMarksTest.java:208` and `MessagesPanelDriver.java:309`.
+  `ScoreDriver.java:616`, `MessagesPanelTest.java:533` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:633-661`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
@@ -982,9 +990,9 @@ the reason for it is still in hand.
   is no element. The metrics of the header are private to `StaffHeader`; the renderer reads its positions.
 - **→ Pass 20, 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
   the preview, a pending paste and a drag over the staff header.
-- **→ Pass 25r.** `e2e/BarlineBeforeCautionaryTest` was added by pass 18h and is untriaged: its subject is the
-  click that replaces the barline of a cautionary.
-- **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeDialogTest` and changed
+- **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
+  is untriaged: its subject is the click that replaces the barline of a cautionary.
+- **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeTest` and changed
   `e2e/KeyChangeDriver`; the changes are untriaged.
 - **→ Pass 18q, 19e, 19g.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. A note with no stem
@@ -1036,8 +1044,9 @@ the reason for it is still in hand.
   to the registry, so no caller holds a region. A "?" is the kind `MissingLyric`, not `Selectable`.
   `Slide.requireSlide` and `Attachment.requireAttachment` hold the one throw for a target whose occupant is
   gone; a consumer writes none.
-- **→ Pass 25s.** `e2e/ScoreMarkClickTest` was added by pass 18d, and the driver `e2e/HitRegionDriver`,
-  `e2e/BelowStaffAnnotationTest` and `e2e/DecorationDeleteUndoTest` were changed by it. They are untriaged:
+- **→ Pass 25s.** `e2e/ScoreMarkSelectionTest`, the driver `e2e/HitRegionDriver`, and
+  `testABelowStaffAnnotationMovesTheNextLineDown` and
+  `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
 - **→ Pass 18j.** These take adjacent values of one type that a call can swap without a compile error. The

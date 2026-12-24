@@ -60,8 +60,10 @@ import songscribe.dom.UserOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfNotation;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
@@ -92,8 +94,6 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class PasteSpanReconciliationTest extends UnitTest {
 
     private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.25), new Ss(-1.5));
-
-    private static final String EMPTY_LINE = "";
 
     /** The notation of a line that holds the shape an ending covers whole. */
     private static final String ENDING_LINE = "6 :| 6 |";
@@ -395,17 +395,6 @@ class PasteSpanReconciliationTest extends UnitTest {
     }
 
     @Test
-    void testATupletWithATempoChangeAfterItsFirstNoteIsNotAddedAndIsReportedWithTheRulesReason() {
-        var source = quaversWithTempoChangeAt(FIRST_TRIPLET.size(), FIRST_TRIPLET.end());
-        addTriplet(source, FIRST_TRIPLET);
-
-        var pasted = paste(Fragment.capture(source, FIRST_TRIPLET).instantiate(), lineOfNotation(EMPTY_LINE), 0);
-
-        assertThat(pasted.spansOnLine()).isEmpty();
-        assertOnlyTheMetronomeMarkIsReported(pasted.reports());
-    }
-
-    @Test
     void testEverySpanOfAFragmentIsEitherAddedOrReportedNeverBoth() {
         var source = quaversWithTempoChangeAt(SECOND_TRIPLET.end() + 1, SECOND_TRIPLET.end());
         addTriplet(source, FIRST_TRIPLET);
@@ -442,10 +431,6 @@ class PasteSpanReconciliationTest extends UnitTest {
                 ChangeHeading.ENDINGS_REMOVED,
                 ChangeReason.General.ENDPOINT_DELETED,
                 new LineRange(FIRST_LINE, FIRST_LINE)));
-    }
-
-    private static Line lineOfNotation(String notation) {
-        return compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE, EMPTY_LINE).getLine(FIRST_LINE);
     }
 
     private static Tuplet tuplet(Line line) {

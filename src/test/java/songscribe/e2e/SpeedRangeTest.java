@@ -74,19 +74,16 @@ class SpeedRangeTest extends E2ETest {
         var bareNote = SongFixture.SLOWEST_TEMPO.at(Place.BARE_NOTE);
         var dialog = attachments.openDialog(BEAT_CHANGE, bareNote);
         dialog.comboBox(BeatChangeDialog.DURATION_COMBO).selectItem(BeatUnit.SEMI_BREVE.ordinal());
-        var addButton = dialogs.button(dialog, Strings.get(Strings.LABEL_BUTTON_ADD)).target();
-
-        var alert = dialogs.awaitAlert(addButton::doClick);
+        var alert = dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")
             .contains(Strings.get(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE));
-        alert.okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(alert);
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(BEAT_CHANGE, bareNote)).as("nothing is written").isNull();
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -100,16 +97,14 @@ class SpeedRangeTest extends E2ETest {
 
         var dialog = attachments.openSongTempo();
         dialog.spinner(TempoDialog.TEMPO_SPINNER).select(SLOWEST_BPM);
-        var modifyButton = dialogs.button(dialog, modifyLabel()).target();
-
-        dismissRefusal(dialogs.awaitAlert(modifyButton::doClick));
+        dismissRefusal(dialogs.awaitAlertFromButton(dialog, modifyLabel()));
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
         assertThat(score.songTempo().beatsPerMinute().value()).as("the tempo is not changed")
             .isEqualTo(TWICE_SLOWEST_BPM);
         assertThat(attachments.valueAt(BEAT_CHANGE, beatChangeNote)).as("the beat change stands").isEqualTo(halving);
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -118,14 +113,12 @@ class SpeedRangeTest extends E2ETest {
         var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
 
         var dialog = attachments.openDialog(TEMPO_CHANGE, tempoChangeNote);
-        var removeButton = dialogs.button(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)).target();
-
-        dismissRefusal(dialogs.awaitAlert(removeButton::doClick));
+        dismissRefusal(dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)));
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -187,14 +180,11 @@ class SpeedRangeTest extends E2ETest {
     void testARefusedPasteAtAnInsertionPointKeepsPasteMode() {
         score.loadFixture(SongFixture.SLOW_SECTION_BEFORE_DOUBLING);
         var cleanTitle = undo.cleanTitle();
-        score.selectNote(SongFixture.SLOW_SECTION_BEFORE_DOUBLING.at(Place.FAST_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
-        score.deselectAll();
+        score.copyWithShortcut(SongFixture.SLOW_SECTION_BEFORE_DOUBLING.at(Place.FAST_NOTE));
         var elementCount = score.elementCount(ScoreDriver.FIRST_LINE);
 
         try {
-            app.clickMenuItem(Actions.PASTE_ACTION);
-            assertThat(score.isPlacementPending()).as("the paste starts paste mode").isTrue();
+            score.startPaste();
 
             var insertionPoint = score.insertionPointBefore(
                 SongFixture.SLOW_SECTION_BEFORE_DOUBLING.at(Place.BEAT_CHANGE_NOTE), ScoreDriver.MIDDLE_STAFF_LINE);
@@ -217,8 +207,7 @@ class SpeedRangeTest extends E2ETest {
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")
             .contains(Strings.get(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE));
-        alert.okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(alert);
     }
 
     private @Nullable StaffElement selectedElement() {

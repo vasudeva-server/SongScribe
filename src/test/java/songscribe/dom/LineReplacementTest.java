@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
@@ -141,9 +140,7 @@ class LineReplacementTest extends UnitTest {
         var line = song.getLine(0);
         var before = notation(line);
         var replacing = StaffElement.convertedFrom(testCase.newType(), line.getElement(testCase.index()));
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(
                 () -> line.replace(ElementChange.Replacement.single(line, testCase.index(), replacing)));
 
@@ -152,9 +149,7 @@ class LineReplacementTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(notation(line)).as("undo restores the lyrics").containsExactlyElementsOf(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     static Stream<ReplacementCase> replacementCases() {
@@ -190,13 +185,13 @@ class LineReplacementTest extends UnitTest {
                 REPLACED_INDEX, ElementType.CROTCHET_REST,
                 List.of("hal", "", "la")),
             new ReplacementCase("a rest replaces a carrier inside a melisma",
-                LineReplacementTest::melismaOverThreeNotes, REPLACED_INDEX, ElementType.CROTCHET_REST,
+                () -> LyricNotes.melisma(FIRST_SYLLABLE, 1), REPLACED_INDEX, ElementType.CROTCHET_REST,
                 List.of("hal_", "", "|")),
             new ReplacementCase("a rest replaces the stop carrier of a melisma",
-                LineReplacementTest::melismaOverThreeNotes, LAST_INDEX, ElementType.CROTCHET_REST,
+                () -> LyricNotes.melisma(FIRST_SYLLABLE, 1), LAST_INDEX, ElementType.CROTCHET_REST,
                 List.of("hal_", "|", "")),
             new ReplacementCase("a rest replaces the syllable of a melisma",
-                LineReplacementTest::melismaOverThreeNotes, 0, ElementType.CROTCHET_REST,
+                () -> LyricNotes.melisma(FIRST_SYLLABLE, 1), 0, ElementType.CROTCHET_REST,
                 List.of("", "", ""))
         );
     }
@@ -208,7 +203,7 @@ class LineReplacementTest extends UnitTest {
                 LineReplacementTest::threeSyllableWord, REPLACED_INDEX, ElementType.QUAVER,
                 List.of("hal-", "ri-", "le")),
             new ReplacementCase("a quaver replaces a carrier inside a melisma",
-                LineReplacementTest::melismaOverThreeNotes, REPLACED_INDEX, ElementType.QUAVER,
+                () -> LyricNotes.melisma(FIRST_SYLLABLE, 1), REPLACED_INDEX, ElementType.QUAVER,
                 List.of("hal_", "~", "|"))
         );
     }
@@ -218,8 +213,4 @@ class LineReplacementTest extends UnitTest {
             syllable(LAST_SYLLABLE, SyllableEnd.WORD_END));
     }
 
-    private static List<StaffElement> melismaOverThreeNotes() {
-        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
-            carrier(Lyric.Carrier.Kind.MELISMA_END));
-    }
 }

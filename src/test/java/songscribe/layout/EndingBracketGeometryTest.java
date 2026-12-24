@@ -45,10 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
-import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.note;
 
 /**
@@ -430,23 +430,6 @@ class EndingBracketGeometryTest extends UnitTest {
         return elements;
     }
 
-    /** A bar of {@code type}, a crotchet or a crotchet rest: the types the fixture's rows use. */
-    private static StaffElement elementOf(ElementType type) {
-        if (type.isBar()) {
-            return bar(type);
-        }
-
-        if (type == ElementType.CROTCHET) {
-            return crotchet();
-        }
-
-        if (type == ElementType.CROTCHET_REST) {
-            return crotchetRest();
-        }
-
-        throw new IllegalArgumentException("the fixture has no element of type " + type);
-    }
-
     /** A one-line song of {@code elements}, carrying one ending, with a stub column per element. */
     private static Fixture fixtureOf(List<StaffElement> elements, int anchorIndex, int endIndex) {
         var song = SongFactory.buildSong(line -> {
@@ -466,8 +449,7 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element) {
-        var column = new ElementColumn(
-            element, new ElementColumn.NoLyric(), null, LineLayouts.LYRIC_MEASUREMENT.metrics().widths());
+        var column = LineLayouts.bareColumn(element);
 
         column.setXSs(columnXSs(index));
 

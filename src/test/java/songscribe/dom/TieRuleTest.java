@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -66,7 +65,6 @@ class TieRuleTest extends UnitTest {
      * The place of a removal when the edit leaves the tie from the first line with no element to
      * reach in another line.
      */
-    private static final LineRange ON_FIRST_LINE = new LineRange(FIRST_LINE, FIRST_LINE);
 
     /**
      * The place of a removal when the edit leaves the tie from the first line with an element to
@@ -113,7 +111,7 @@ class TieRuleTest extends UnitTest {
             var first = (NoteElement) line.getElement(ANCHOR);
             var expectedEnd = testCase.endIndex();
 
-            assertTieReport(reports, testCase.reason(), ON_FIRST_LINE);
+            assertTieReport(reports, testCase.reason(), ReportedChanges.onLine(FIRST_LINE));
 
             if (expectedEnd == null) {
                 assertThat(first.isTiedToNext()).as("the tie is removed, not only broken").isFalse();
@@ -134,8 +132,7 @@ class TieRuleTest extends UnitTest {
     private static void assertTieReport(
         ReportRecorder reports, @Nullable ChangeReason reason, @Nullable LineRange where
     ) {
-        var tieEntries = reports.reports().stream()
-            .flatMap(List::stream)
+        var tieEntries = reports.entries().stream()
             .filter(change -> change.heading().equals(ChangeHeading.TIES_REMOVED))
             .toList();
 
@@ -246,7 +243,7 @@ class TieRuleTest extends UnitTest {
             new CrossLineCase("inserting an empty line between the two lines removes it, with no note following",
                 new String[] {TIED + " ~", "" + TIED},
                 song -> song.insertEmptyLine(SECOND_LINE),
-                Tie.Judgment.Reason.NO_FOLLOWING_NOTE, ON_FIRST_LINE)
+                Tie.Judgment.Reason.NO_FOLLOWING_NOTE, ReportedChanges.onLine(FIRST_LINE))
         );
     }
 }

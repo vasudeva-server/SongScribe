@@ -36,7 +36,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
@@ -50,12 +49,14 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
 import static songscribe.layout.LineLayouts.fineLineWidths;
@@ -78,8 +79,6 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     /** Leftward, and longer than the line. */
     private static final double OFFSET_PAST_THE_FIRST_NOTE_SS = -LineLayouts.STAFF_RIGHT_MARGIN_SS;
 
-    private static final double TOLERANCE_SS = 0.0001;
-
     @Test
     void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
         var line = buildSong(draft -> draft.append(crotchet())).getLine(0);
@@ -96,7 +95,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     void testANoteInsertedAfterABeamedNoteWithALimitedOffsetLandsWhereTheCommittedLayoutPutsIt() {
         var first = quaver(STAFF_POSITION, Stem.AUTO);
         var last = quaver(STAFF_POSITION, Stem.AUTO);
-        ElementWrite.writeDetached(last, new ElementWrite.SetUserXOffset(new Ss(OFFSET_PAST_THE_FIRST_NOTE_SS)));
+        movedSideways(last, OFFSET_PAST_THE_FIRST_NOTE_SS);
         var line = beamedSong(List.of(first, last)).getLine(0);
         var layoutBefore = layOut(line);
 

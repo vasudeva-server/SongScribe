@@ -26,7 +26,6 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.assertj.core.groups.Tuple;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -142,15 +141,7 @@ class AccidentalChainTest extends UnitTest {
 
     /** A line with its own key ends what was in force at the line before it, exactly as a mid-line key change does. */
     private static SongCase ownLineKeyEndsInForceCase() {
-        var song = SongFactory.buildSong(
-            line -> {
-                line.line().setKey(Key.NO_ACCIDENTALS);
-                SongFactory.addCompactElements(line, F + "f " + F);
-            },
-            line -> {
-                line.line().setKey(Key.ONE_SHARP);
-                SongFactory.addCompactElements(line, "" + F);
-            });
+        var song = SongFactory.songWithKeyedSecondLine(Key.ONE_SHARP, F + "f " + F, "" + F);
 
         return new SongCase("a line with its own key ending what is in force", song,
             List.of(ChainType.ANCHOR, ChainType.IMPLICIT, ChainType.IN_KEY));
@@ -186,53 +177,6 @@ class AccidentalChainTest extends UnitTest {
             .map(NoteElement.class::cast)
             .map(note -> note.chainedAccidental().type())
             .toList();
-    }
-
-    @Test
-    void testPressingNaturalOnTheFifthNoteMakesItACancelAndTheSixthAnAnchor() {
-        var song = workedExampleCase().song();
-        var line = song.getLine(0);
-        var fifth = (NoteElement) line.getElement(4);
-        var sixth = (NoteElement) line.getElement(5);
-        var originalSixth = sixth.chainedAccidental();
-
-        var restamps = AccidentalChain.walk(song, choose(song, new Cursor(0, 4), Accidental.NATURAL));
-
-        assertRestamps(restamps, tuple(fifth, Accidental.NATURAL, ChainType.CANCEL), tuple(sixth, Accidental.FLAT, ChainType.ANCHOR));
-        assertThat(sixth.chainedAccidental()).isEqualTo(originalSixth);
-
-        var ninth = (NoteElement) line.getElement(8);
-        assertThat(restamps).as("the walk stops once the span closes, so it never reaches the ninth note")
-            .noneMatch(restamp -> restamp.note() == ninth);
-    }
-
-    @Test
-    void testDeselectingTheSecondNotesFlatMakesItInKeyAndTheThirdAnAnchor() {
-        var song = workedExampleCase().song();
-        var line = song.getLine(0);
-        var second = (NoteElement) line.getElement(1);
-        var third = (NoteElement) line.getElement(2);
-
-        var restamps = AccidentalChain.walk(song, choose(song, new Cursor(0, 1), Accidental.NATURAL));
-
-        assertRestamps(restamps, tuple(second, Accidental.NATURAL, ChainType.IN_KEY), tuple(third, Accidental.FLAT, ChainType.ANCHOR));
-    }
-
-    @Test
-    void testPressingFlatOnTheSeventhNoteMakesItImplicitAndTheNinthACancel() {
-        var song = workedExampleCase().song();
-        var line = song.getLine(0);
-        var seventh = (NoteElement) line.getElement(6);
-        var eighth = (NoteElement) line.getElement(7);
-        var ninth = (NoteElement) line.getElement(8);
-        var originalEighth = eighth.chainedAccidental();
-
-        var restamps = AccidentalChain.walk(song, choose(song, new Cursor(0, 6), Accidental.FLAT));
-
-        assertRestamps(restamps, tuple(seventh, Accidental.FLAT, ChainType.IMPLICIT), tuple(ninth, Accidental.NATURAL, ChainType.CANCEL));
-        assertThat(eighth.chainedAccidental())
-            .as("the eighth note sits between the two changed notes but its own decision does not change")
-            .isEqualTo(originalEighth);
     }
 
     /** A restamp a case expects, its note named by where it stands once the edit has landed. */
@@ -271,9 +215,20 @@ class AccidentalChainTest extends UnitTest {
                 List.of(new ExpectedRestamp(new Cursor(0, 3), Accidental.FLAT, ChainType.ANCHOR))));
     }
 
-    /** A song, and an edit that lands in it untracked and answers the {@link ChainEdit} describing itself. */
+    /**
+     * A song, and an edit that lands in it untracked and answers the {@link ChainEdit} describing itself.
+     *
+     * @param undisturbed where, after the edit, stand notes whose decision the walk must leave as it was
+     */
     private record EditCase(
-        String description, Supplier<Song> song, Function<Song, ChainEdit> edit, List<ExpectedRestamp> expected) {
+        String description, Supplier<Song> song, Function<Song, ChainEdit> edit, List<ExpectedRestamp> expected,
+        List<Cursor> undisturbed) {
+
+        private EditCase(
+            String description, Supplier<Song> song, Function<Song, ChainEdit> edit,
+            List<ExpectedRestamp> expected) {
+            this(description, song, edit, expected, List.of());
+        }
 
         @Override
         public String toString() {
@@ -286,12 +241,55 @@ class AccidentalChainTest extends UnitTest {
     void testAnEditRedecidesTheNotesItReaches(EditCase testCase) {
         var song = testCase.song().get();
         var edit = testCase.edit().apply(song);
+        var decisionsBefore = decisionsAt(song, testCase.undisturbed());
 
         assertRestamps(AccidentalChain.walk(song, edit), expectedTuples(song, testCase.expected()));
+        assertThat(decisionsAt(song, testCase.undisturbed())).isEqualTo(decisionsBefore);
+    }
+
+    private static List<Object> decisionsAt(Song song, List<Cursor> cursors) {
+        return cursors.stream()
+            .<Object>map(at -> ((NoteElement) song.getLine(at.lineIndex()).getElement(at.index())).chainedAccidental())
+            .toList();
     }
 
     static Stream<EditCase> editCases() {
         return Stream.of(
+            new EditCase("pressing natural on the fifth note makes it a cancel and the sixth an anchor",
+                () -> workedExampleCase().song(),
+                song -> choose(song, new Cursor(0, 4), Accidental.NATURAL),
+                List.of(
+                    new ExpectedRestamp(new Cursor(0, 4), Accidental.NATURAL, ChainType.CANCEL),
+                    new ExpectedRestamp(new Cursor(0, 5), Accidental.FLAT, ChainType.ANCHOR)),
+                List.of(new Cursor(0, 5))),
+            new EditCase("deselecting the second note's flat makes it in key and the third an anchor",
+                () -> workedExampleCase().song(),
+                song -> choose(song, new Cursor(0, 1), Accidental.NATURAL),
+                List.of(
+                    new ExpectedRestamp(new Cursor(0, 1), Accidental.NATURAL, ChainType.IN_KEY),
+                    new ExpectedRestamp(new Cursor(0, 2), Accidental.FLAT, ChainType.ANCHOR))),
+            new EditCase("pressing flat on the seventh note makes it implicit and the ninth a cancel",
+                () -> workedExampleCase().song(),
+                song -> choose(song, new Cursor(0, 6), Accidental.FLAT),
+                List.of(
+                    new ExpectedRestamp(new Cursor(0, 6), Accidental.FLAT, ChainType.IMPLICIT),
+                    new ExpectedRestamp(new Cursor(0, 8), Accidental.NATURAL, ChainType.CANCEL)),
+                List.of(new Cursor(0, 7))),
+            new EditCase("an adopting note moved to another position takes what is in force there",
+                () -> compactSong(Key.NO_ACCIDENTALS, F + "f " + OTHER + "f " + F),
+                song -> write(song, new Cursor(0, 1),
+                    new ElementWrite.SetStaffPosition(new StaffPosition(F)), new ElementWrite.Adopt()),
+                List.of(
+                    new ExpectedRestamp(new Cursor(0, 1), Accidental.FLAT, ChainType.IMPLICIT),
+                    new ExpectedRestamp(new Cursor(0, 2), Accidental.FLAT, ChainType.IMPLICIT))),
+            new EditCase("an inserted key change walks on to the next key change, restating every note it alters",
+                () -> compactSong(Key.NO_ACCIDENTALS, "| " + B + "f " + OTHER + " " + B + "n " + OTHER + " " + B + "n"),
+                song -> insert(song, new Cursor(0, 1), StaffElementFactory.keyChange(Key.ONE_FLAT)),
+                List.of(
+                    new ExpectedRestamp(new Cursor(0, 2), Accidental.FLAT, ChainType.IN_KEY),
+                    new ExpectedRestamp(new Cursor(0, 4), Accidental.NATURAL, ChainType.ANCHOR),
+                    new ExpectedRestamp(new Cursor(0, 6), Accidental.NATURAL, ChainType.REPETITION)),
+                List.of(new Cursor(0, 3))),
             new EditCase("a key change inside the edited range puts its key in force, and the walk goes on to the next key change",
                 () -> compactSong(Key.NO_ACCIDENTALS, F + "f " + OTHER + " " + F),
                 song -> insert(song, new Cursor(0, 1),
@@ -306,15 +304,7 @@ class AccidentalChainTest extends UnitTest {
                 song -> choose(song, new Cursor(0, 4), Accidental.FLAT),
                 List.of(new ExpectedRestamp(new Cursor(0, 4), Accidental.FLAT, ChainType.ANCHOR))),
             new EditCase("what is in force arriving at the edit stops at the start of a line with its own key",
-                () -> SongFactory.buildSong(
-                    line -> {
-                        line.line().setKey(Key.NO_ACCIDENTALS);
-                        SongFactory.addCompactElements(line, F + "f");
-                    },
-                    line -> {
-                        line.line().setKey(Key.ONE_SHARP);
-                        SongFactory.addCompactElements(line, OTHER + " " + F);
-                    }),
+                () -> SongFactory.songWithKeyedSecondLine(Key.ONE_SHARP, F + "f", OTHER + " " + F),
                 song -> choose(song, new Cursor(1, 1), Accidental.FLAT),
                 List.of(new ExpectedRestamp(new Cursor(1, 1), Accidental.FLAT, ChainType.ANCHOR))),
             new EditCase("the element before the edit skips rests and breath marks",
@@ -325,41 +315,6 @@ class AccidentalChainTest extends UnitTest {
                 () -> compactSong(Key.NO_ACCIDENTALS, F + "f " + F + " R " + F),
                 song -> insert(song, new Cursor(0, 2), StaffElementFactory.singleBarline()),
                 List.of(new ExpectedRestamp(new Cursor(0, 4), Accidental.FLAT, ChainType.REPETITION))));
-    }
-
-    @Test
-    void testAnAdoptingNoteMovedToAnotherPositionTakesWhatIsInForceThere() {
-        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + OTHER + "f " + F);
-        var line = song.getLine(0);
-        var moved = (NoteElement) line.getElement(1);
-        var trailing = (NoteElement) line.getElement(2);
-
-        var edit = write(song, new Cursor(0, 1),
-            new ElementWrite.SetStaffPosition(new StaffPosition(F)), new ElementWrite.Adopt());
-        var restamps = AccidentalChain.walk(song, edit);
-
-        assertRestamps(restamps, tuple(moved, Accidental.FLAT, ChainType.IMPLICIT), tuple(trailing, Accidental.FLAT, ChainType.IMPLICIT));
-    }
-
-    @Test
-    void testInsertingAKeyChangeWalksOnToTheNextKeyChangeRestatingEveryNoteItAlters() {
-        var song = compactSong(Key.NO_ACCIDENTALS, "| " + B + "f " + OTHER + " " + B + "n " + OTHER + " " + B + "n");
-        var line = song.getLine(0);
-        var leadingFlat = (NoteElement) line.getElement(1);
-        var firstNatural = (NoteElement) line.getElement(3);
-        var trailingNatural = (NoteElement) line.getElement(5);
-        var firstOther = (NoteElement) line.getElement(2);
-        var originalFirstOther = firstOther.chainedAccidental();
-
-        var restamps = AccidentalChain.walk(song, insert(song, new Cursor(0, 1), StaffElementFactory.keyChange(Key.ONE_FLAT)));
-
-        assertRestamps(restamps,
-            tuple(leadingFlat, Accidental.FLAT, ChainType.IN_KEY),
-            tuple(firstNatural, Accidental.NATURAL, ChainType.ANCHOR),
-            tuple(trailingNatural, Accidental.NATURAL, ChainType.REPETITION));
-        assertThat(firstOther.chainedAccidental())
-            .as("a position the new key does not alter is undisturbed")
-            .isEqualTo(originalFirstOther);
     }
 
     /** Chooses {@code accidental} for the note at {@code at}, untracked, and answers the edit that describes it. */

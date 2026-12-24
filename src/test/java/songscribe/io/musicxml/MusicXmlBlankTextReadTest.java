@@ -30,13 +30,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Syllabic;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.element;
-import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.lyricNumbered;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -51,7 +48,7 @@ class MusicXmlBlankTextReadTest extends UnitTest {
     private static final int FIRST_ELEMENT_INDEX = 0;
     private static final String BLANK = "   ";
     private static final String ANNOTATION_TEXT = "dolce";
-    private static final String LYRIC_NUMBER = "1";
+    private static final int LYRIC_NUMBER = 1;
 
     private record BlankCase(String name, Supplier<String> xml, Predicate<NoteElement> hasMark) {
 
@@ -64,19 +61,11 @@ class MusicXmlBlankTextReadTest extends UnitTest {
     static Stream<BlankCase> blankCases() {
         return Stream.of(
             new BlankCase("a blank syllable",
-                () -> scoreWithMeasureBody(middleCEighth(blankLyric())),
+                () -> scoreWithMeasureBody(middleCEighth(lyricNumbered(LYRIC_NUMBER, BLANK))),
                 note -> !note.getLyrics().isEmpty()),
             new BlankCase("a blank annotation",
                 () -> scoreWithMeasureBody(annotationDirection().replace(ANNOTATION_TEXT, BLANK) + middleCEighth()),
                 note -> note.findAttachment(AttachmentKind.ANNOTATION) != null));
-    }
-
-    private static String blankLyric() {
-        return openTag(
-                MusicXmlRoundTripSupport.LYRIC, MusicXmlTags.ATTR_NUMBER, LYRIC_NUMBER)
-            + element(MusicXmlTags.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
-            + element(MusicXmlRoundTripSupport.LYRIC_TEXT, BLANK)
-            + closeTag(MusicXmlRoundTripSupport.LYRIC);
     }
 
     @ParameterizedTest(name = "{0}")

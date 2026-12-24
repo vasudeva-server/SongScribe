@@ -23,14 +23,17 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.File;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -55,6 +58,7 @@ import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.action.ZoomLevelAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
@@ -78,6 +82,12 @@ final class ScoreDriver {
 
     /** The line that the drivers of a single-line fixture read and build. */
     static final int FIRST_LINE = 0;
+
+    static final int SECOND_LINE = 1;
+
+    static final int THIRD_LINE = 2;
+
+    static final int FOURTH_LINE = 3;
 
     static final StaffPosition MIDDLE_STAFF_LINE = new StaffPosition(0);
 
@@ -207,6 +217,56 @@ final class ScoreDriver {
     void selectNote(ElementLocation location) {
         enterSelectMode();
         app.clickAt(elementScreenPoint(location));
+    }
+
+    /** Selects the run of one line from {@code first} to {@code last}, with a click and a Shift-click. */
+    void selectRange(ElementLocation first, ElementLocation last) {
+        selectNote(first);
+        app.shiftClickAt(elementScreenPoint(last));
+    }
+
+    /** Selects the line with a click on its staff header. */
+    void selectLine(int lineIndex) {
+        enterSelectMode();
+        app.clickAt(staffHeaderPoint(lineIndex));
+    }
+
+    /** Copies the element with the keyboard shortcut and leaves nothing selected. */
+    void copyWithShortcut(ElementLocation location) {
+        selectNote(location);
+        app.pressShortcut(Actions.COPY_ACTION);
+        deselectAll();
+    }
+
+    /** Chooses Paste from the menu, which leaves the paste waiting for its place. */
+    void startPaste() {
+        app.clickMenuItem(Actions.PASTE_ACTION);
+        assertThat(isPlacementPending()).as("the paste starts paste mode").isTrue();
+    }
+
+    /** Presses Escape when a paste or another placement is still waiting for its place. */
+    void cancelPendingPlacement() {
+        if (isPlacementPending()) {
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+        }
+    }
+
+    void zoomToHighestLevel() {
+        app.pressShortcut(Actions.ZOOM_LEVEL_ACTIONS.stream()
+            .max(Comparator.comparingInt(ZoomLevelAction::getZoomPercent))
+            .orElseThrow());
+    }
+
+    int lineCount() {
+        return AppDriver.readOnEventThread(() -> song().lineCount());
+    }
+
+    /** The types on the line, without the final barline that the song maintains. */
+    List<ElementType> elementTypes(int lineIndex) {
+        return elementsOf(lineIndex).stream()
+            .limit(elementCount(lineIndex))
+            .map(StaffElement::getType)
+            .toList();
     }
 
     /** Null when no element is selected. */

@@ -168,31 +168,15 @@ class TrillTest extends UnitTest {
         return new TrilledLine(song, line, trill);
     }
 
-    /**
-     * Makes {@code edit} to the trilled line inside a modification bracket, then hands the reports
-     * the edit delivered to {@code verdict}.
-     */
-    private static void whileEditing(TrilledLine trilled, Consumer<Line> edit, Consumer<ReportRecorder> verdict) {
-        ReportRecorder.whileRecording(reports -> {
-            var line = trilled.line();
-
-            trilled.song().withModification(() -> edit.accept(line));
-            verdict.accept(reports);
-        });
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("removalCases")
     void testAnEditThatBreaksTheInvariantRemovesTheTrillAndReportsWhy(RemovalCase testCase) {
         var trilled = trilledLine();
 
-        whileEditing(trilled, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(trilled.line(), testCase.edit(), reports -> {
             assertThat(trilled.line().spanRegistry().findSpans(Trill.class)).isEmpty();
-            assertThat(reports.reports()).singleElement().satisfies(entries ->
-                assertThat(entries).singleElement().satisfies(entry -> {
-                    assertThat(entry.heading()).isEqualTo(ChangeHeading.TRILLS_REMOVED);
-                    assertThat(entry.reason()).isEqualTo(testCase.reason());
-                }));
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.TRILLS_REMOVED, testCase.reason());
         });
     }
 
@@ -201,7 +185,7 @@ class TrillTest extends UnitTest {
     void testAnEditThatLeavesTheInvariantIntactKeepsTheTrill(KeptCase testCase) {
         var trilled = trilledLine();
 
-        whileEditing(trilled, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(trilled.line(), testCase.edit(), reports -> {
             assertThat(trilled.line().spanRegistry().findSpans(Trill.class)).containsExactly(trilled.trill());
             assertThat(reports.reports()).isEmpty();
         });

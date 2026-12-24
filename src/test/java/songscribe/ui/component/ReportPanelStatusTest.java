@@ -20,15 +20,9 @@
 
 package songscribe.ui.component;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
-import songscribe.dom.ChangeReport;
-import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
@@ -39,14 +33,12 @@ import songscribe.undo.SongUndo;
 import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.ReportedChanges.ONE_CHANGE;
 
 /**
  * The status that {@link ReportPanel} publishes across a sequence of edits.
  */
 class ReportPanelStatusTest extends UnitTest {
-
-    private static final ChangeReport ONE_CHANGE = new ChangeReport(
-        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
 
     @Test
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {

@@ -21,6 +21,7 @@ package songscribe.io.musicxml;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.ObjectFactory;
@@ -29,7 +30,9 @@ import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
@@ -53,29 +56,37 @@ class SupportedFeatureTest extends UnitTest {
         assertThat(declared).containsExactly(feature);
     }
 
-    @ParameterizedTest
-    @EnumSource(SupportedFeature.class)
-    void testTheExactEntryWithTypeNoDeclaresNothing(SupportedFeature feature) {
-        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, feature.attribute, YesNo.NO)));
+    /** An entry made for a feature that declares no feature. */
+    private record UndeclaringEntryCase(String description, Function<SupportedFeature, Supports> entry) {
 
-        assertThat(declared).isEmpty();
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @ParameterizedTest
-    @EnumSource(SupportedFeature.class)
-    void testAnEntryWithAStrayAttributeDeclaresNothing(SupportedFeature feature) {
-        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, STRAY_ATTRIBUTE, YesNo.YES)));
+    static Stream<Arguments> undeclaringEntryCases() {
+        var variants = List.of(
+            new UndeclaringEntryCase("the exact entry with type no",
+                feature -> entry(feature.element, feature.attribute, YesNo.NO)),
+            new UndeclaringEntryCase("an entry with a stray attribute",
+                feature -> entry(feature.element, STRAY_ATTRIBUTE, YesNo.YES)),
+            new UndeclaringEntryCase("an entry naming another element",
+                feature -> entry(
+                    feature.element.equals(MusicXmlTags.NOTE) ? MusicXmlTags.BEAM : MusicXmlTags.NOTE,
+                    feature.attribute,
+                    YesNo.YES)));
 
-        assertThat(declared).isEmpty();
+        return variants.stream().flatMap(variant ->
+            Stream.of(SupportedFeature.values()).map(feature -> Arguments.of(variant, feature)));
     }
 
-    @ParameterizedTest
-    @EnumSource(SupportedFeature.class)
-    void testAnEntryNamingAnotherElementDeclaresNothing(SupportedFeature feature) {
-        var otherElement = feature.element.equals(MusicXmlTags.NOTE) ? MusicXmlTags.BEAM : MusicXmlTags.NOTE;
-        var declared = SupportedFeature.declaredIn(List.of(entry(otherElement, feature.attribute, YesNo.YES)));
+    @ParameterizedTest(name = "{0}: {1}")
+    @MethodSource("undeclaringEntryCases")
+    void testAnEntryThatIsNotTheFeatureSayingYesDeclaresNothing(
+        UndeclaringEntryCase testCase, SupportedFeature feature) {
 
-        assertThat(declared).isEmpty();
+        assertThat(SupportedFeature.declaredIn(List.of(testCase.entry().apply(feature)))).isEmpty();
     }
 
     @ParameterizedTest

@@ -212,9 +212,7 @@ class ProvisionalInsertionTest extends UnitTest {
         var song = songOfLines(original);
         var line = song.getLine(0);
         var accidentalBefore = melismaStop.chainedAccidental();
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             var insertion = line.insertProvisionally(INSERTION_INDEX, (NoteElement) compactElement("g3n"));
 
             assertThat(melismaStop.chainedAccidental())
@@ -228,8 +226,6 @@ class ProvisionalInsertionTest extends UnitTest {
             assertThat(notation(line)).containsExactly("hal_", "~", "|");
             assertThat(melismaStart.getSlide()).isEqualTo(Slide.GLISSANDO);
             assertThat(melismaStop.chainedAccidental()).isEqualTo(accidentalBefore);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 }

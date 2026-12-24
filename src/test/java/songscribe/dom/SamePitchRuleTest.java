@@ -101,7 +101,7 @@ class SamePitchRuleTest extends UnitTest {
 
             assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());
             assertThat(glissandoOwner.getSlide()).isEqualTo(testCase.expectedSlide());
-            assertThat(reports.reports().stream().flatMap(List::stream).map(ReportedChange::heading))
+            assertThat(reports.entries().stream().map(ReportedChange::heading))
                 .containsExactlyElementsOf(testCase.expectedHeadings());
         });
     }

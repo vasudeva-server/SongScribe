@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -45,6 +46,7 @@ import static songscribe.dom.SongFactory.quavers;
 import static songscribe.dom.SpanFactory.DUPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.dupletOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -66,6 +68,10 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * another, a swap of a note for a rest of the same value or back while a pitched note remains,
  * and an insertion or a deletion of grace notes only, strictly inside the bracket. Also {@link Tuplet#performedTicks}, which
  * scales a written duration to the time it is performed in.
+ *
+ * <p>And the two facts the drawn bracket depends on: whether the tuplet's anchor draws an upward
+ * stem ({@link Tuplet#anchorStemUp()}), and whether only the number is drawn, which needs the tuplet
+ * under one beam with that stem ({@link Tuplet#isNumberOnly()}).
  */
 class TupletTest extends UnitTest {
 
@@ -119,6 +125,14 @@ class TupletTest extends UnitTest {
     /** One tick scaled by a duplet's 3:2, which is one and a half ticks, rounded up. */
     private static final long ONE_AND_A_HALF_TICKS_ROUNDED_UP = 2;
 
+    private static final int NOTE_POSITION = 0;
+
+    /** The three elements of the anchor case: the anchor, then two alike that end the triplet. */
+    private static final ElementRange ANCHOR_RANGE = new ElementRange(0, 2);
+
+    private static final Stem.Forced UP = new Stem.Forced(Direction.UP);
+    private static final Stem.Forced DOWN = new Stem.Forced(Direction.DOWN);
+
     /** A song of one line, and the tuplet on it. */
     private record Fixture(Song song, Line line, Tuplet tuplet) {}
 
@@ -143,31 +157,15 @@ class TupletTest extends UnitTest {
      */
     private record KeptCase(String description, Supplier<Fixture> fixture, Consumer<Line> edit) {}
 
-    /**
-     * Makes {@code edit} to the fixture's line inside a modification bracket, then hands the
-     * reports the edit delivered to {@code verdict}.
-     */
-    private static void whileEditing(Fixture fixture, Consumer<Line> edit, Consumer<ReportRecorder> verdict) {
-        ReportRecorder.whileRecording(reports -> {
-            var line = fixture.line();
-
-            fixture.song().withModification(() -> edit.accept(line));
-            verdict.accept(reports);
-        });
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("removalCases")
     void testAnEditThatUnbalancesTheTupletRemovesItAndReportsWhy(RemovalCase testCase) {
         var fixture = testCase.fixture().get();
 
-        whileEditing(fixture, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(fixture.line(), testCase.edit(), reports -> {
             assertThat(fixture.line().spanRegistry().findSpans(Tuplet.class)).isEmpty();
-            assertThat(reports.reports()).singleElement().satisfies(entries ->
-                assertThat(entries).singleElement().satisfies(entry -> {
-                    assertThat(entry.heading()).isEqualTo(ChangeHeading.TUPLETS_REMOVED);
-                    assertThat(entry.reason()).isEqualTo(testCase.reason());
-                }));
+            ReportedChanges.assertOnlyEntry(
+                reports.reports(), ChangeHeading.TUPLETS_REMOVED, testCase.reason());
         });
     }
 
@@ -176,7 +174,7 @@ class TupletTest extends UnitTest {
     void testAnEditThatLeavesTheTupletBalancedKeepsIt(KeptCase testCase) {
         var fixture = testCase.fixture().get();
 
-        whileEditing(fixture, testCase.edit(), reports -> {
+        ReportRecorder.whileEditing(fixture.line(), testCase.edit(), reports -> {
             assertThat(fixture.line().spanRegistry().findSpans(Tuplet.class)).containsExactly(fixture.tuplet());
             assertThat(reports.reports()).isEmpty();
         });
@@ -440,6 +438,112 @@ class TupletTest extends UnitTest {
                 TupletTest::dupletOfQuavers, ONE_TICK, RoundingMode.HALF_UP, ONE_AND_A_HALF_TICKS_ROUNDED_UP),
             new PerformedCase("a duplet's one and a half ticks round half down",
                 TupletTest::dupletOfQuavers, ONE_TICK, RoundingMode.HALF_DOWN, ONE_TICK)
+        );
+    }
+
+    /**
+     * A tuplet anchor and whether it draws an upward stem. The two elements after the anchor
+     * are alike, and the triplet's share of the whole group is the value that makes the three a
+     * triplet.
+     *
+     * @param description the anchor, as the test's display name
+     * @param anchor      makes the anchor element
+     * @param follower    makes each of the two elements after the anchor
+     * @param share       the written value of one normal note of the triplet
+     * @param expected    whether the anchor draws an upward stem
+     */
+    private record AnchorCase(
+        String description,
+        Supplier<StaffElement> anchor,
+        Supplier<StaffElement> follower,
+        NoteValue share,
+        boolean expected
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("anchorCases")
+    void testOnlyAStemmedNoteWithAnUpwardStemDrawsAnUpwardStem(AnchorCase testCase) {
+        var song = buildSong(line -> {
+            line.append(testCase.anchor().get());
+            line.append(testCase.follower().get());
+            line.append(testCase.follower().get());
+        });
+        var line = song.getLine(FIRST_LINE);
+        var tuplet = addWithoutTracking(song, () -> tripletOver(line, ANCHOR_RANGE, testCase.share()));
+
+        assertThat(tuplet.anchorStemUp()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<AnchorCase> anchorCases() {
+        return Stream.of(
+            new AnchorCase("a note with a forced upward stem does",
+                () -> quaver(NOTE_POSITION, UP), StaffElementFactory::quaver, NoteValue.EIGHTH, true),
+            new AnchorCase("a note with a forced downward stem does not",
+                () -> quaver(NOTE_POSITION, DOWN), StaffElementFactory::quaver, NoteValue.EIGHTH, false),
+            new AnchorCase("a rest has no stem to draw",
+                StaffElementFactory::quaverRest, StaffElementFactory::quaver, NoteValue.EIGHTH, false),
+            new AnchorCase("a semibreve has no stem to draw, whichever way it is forced",
+                TupletTest::semibreveForcedUp, StaffElementFactory::crotchet, NoteValue.HALF, false)
+        );
+    }
+
+    private static NoteElement semibreveForcedUp() {
+        var semibreve = StaffElementFactory.semibreve();
+        semibreve.setStem(UP);
+
+        return semibreve;
+    }
+
+    /**
+     * A line of quavers holding a triplet over {@link #NOTES_TRIPLET}, and the beams over it.
+     *
+     * @param description the arrangement, as the test's display name
+     * @param anchorStem  the stem of the triplet's anchor
+     * @param beams       the ranges the beams cover
+     * @param expected    whether only the number is drawn
+     */
+    private record NumberOnlyCase(
+        String description, Stem anchorStem, List<ElementRange> beams, boolean expected) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("numberOnlyCases")
+    void testOnlyTheNumberIsDrawnWhenOneBeamCoversTheTupletWithAnUpwardAnchorStem(NumberOnlyCase testCase) {
+        var song = buildSong(line -> {
+            for (var i = 0; i < NOTES_LENGTH; i++) {
+                line.append(i == ANCHOR_INDEX
+                    ? quaver(NOTE_POSITION, testCase.anchorStem())
+                    : quaver(NOTE_POSITION, Stem.AUTO));
+            }
+        });
+        var line = song.getLine(FIRST_LINE);
+
+        for (var range : testCase.beams()) {
+            addWithoutTracking(song, () -> beamOver(line, range));
+        }
+
+        var tuplet = addWithoutTracking(song, () -> tripletOver(line, NOTES_TRIPLET, NoteValue.EIGHTH));
+
+        assertThat(tuplet.isNumberOnly()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<NumberOnlyCase> numberOnlyCases() {
+        return Stream.of(
+            new NumberOnlyCase("beamed across the whole tuplet with an upward anchor stem",
+                UP, List.of(NOTES_TRIPLET), true),
+            new NumberOnlyCase("beamed across the whole tuplet with a downward anchor stem",
+                DOWN, List.of(NOTES_TRIPLET), false),
+            new NumberOnlyCase("beamed at the anchor but not at the end",
+                UP, List.of(new ElementRange(ANCHOR_INDEX, END_INDEX - 1)), false),
+            new NumberOnlyCase("beamed at the end but not at the anchor",
+                UP, List.of(new ElementRange(INTERIOR_INDEX, END_INDEX)), false),
+            new NumberOnlyCase("under two beams, one at each end, so the bracket is drawn",
+                UP,
+                List.of(
+                    new ElementRange(ANCHOR_INDEX, INTERIOR_INDEX),
+                    new ElementRange(END_INDEX, PAST_END_INDEX)),
+                false),
+            new NumberOnlyCase("not beamed at all",
+                UP, List.of(), false)
         );
     }
 }

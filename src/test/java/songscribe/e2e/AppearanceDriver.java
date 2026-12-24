@@ -70,6 +70,17 @@ final class AppearanceDriver {
         awaitTransition();
     }
 
+    /** Runs {@code body}, then switches back to the appearance that was current before it. */
+    void restoringAppearance(Runnable body) {
+        var original = current();
+
+        try {
+            body.run();
+        } finally {
+            switchTo(original);
+        }
+    }
+
     void awaitTransition() {
         Pause.pause(TRANSITION_MS);
         app.robot().waitForIdle();

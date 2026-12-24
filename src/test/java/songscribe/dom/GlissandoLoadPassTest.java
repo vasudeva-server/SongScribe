@@ -132,7 +132,7 @@ class GlissandoLoadPassTest extends UnitTest {
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .isEqualTo(keeps ? List.of() : List.of(testCase.owner().reason));
         assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
-            .isEqualTo(keeps ? List.of() : List.of(on(FIRST_LINE)));
+            .isEqualTo(keeps ? List.of() : List.of(ReportedChanges.onLine(FIRST_LINE)));
     }
 
     @Test
@@ -147,7 +147,7 @@ class GlissandoLoadPassTest extends UnitTest {
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(ChangeReason.General.GLISSANDO_SAME_PITCH);
         assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
-            .containsExactly(on(FIRST_LINE));
+            .containsExactly(ReportedChanges.onLine(FIRST_LINE));
     }
 
     @Test
@@ -159,26 +159,36 @@ class GlissandoLoadPassTest extends UnitTest {
         })).isInstanceOf(SamePitchGracePairException.class);
     }
 
-    @Test
-    void testAGraceNoteWithNoGlissandoAtThePitchOfTheNoteAfterItStaysUnreported() throws RefusedSongException {
-        var loaded = loadSong(line -> {
-            var grace = graceQuaver();
-            line.append(grace);
-            line.append(note(grace.getStaffPosition().value()));
-        });
+    /**
+     * A line holding one grace note that has no glissando.
+     *
+     * @param description the case, as the test's display name
+     * @param line        builds the line
+     * @param graceIndex  where the grace note stands on it
+     */
+    private record PlainGraceCase(String description, SongFactory.LineBuilder line, int graceIndex) {}
 
-        assertThat(loaded.song().getLine(FIRST_LINE).getElement(0).getType().isGraceNote()).isTrue();
-        assertThat(loaded.report().changes()).isEmpty();
+    static Stream<PlainGraceCase> plainGraceCases() {
+        return Stream.of(
+            new PlainGraceCase("at the pitch of the note after it", line -> {
+                var grace = graceQuaver();
+                line.append(grace);
+                line.append(note(grace.getStaffPosition().value()));
+            }, 0),
+            new PlainGraceCase("at the end of its line", line -> {
+                line.append(crotchet());
+                line.append(graceQuaver());
+            }, 1));
     }
 
-    @Test
-    void testAGraceNoteWithNoGlissandoThatEndsItsLineIsUnreported() throws RefusedSongException {
-        var loaded = loadSong(line -> {
-            line.append(crotchet());
-            line.append(graceQuaver());
-        });
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("plainGraceCases")
+    void testAGraceNoteWithNoGlissandoStaysUnreported(PlainGraceCase testCase) throws RefusedSongException {
+        var loaded = loadSong(testCase.line());
+        var line = loaded.song().getLine(FIRST_LINE);
 
-        assertThat(placesReportedUnder(loaded.report(), ChangeHeading.GLISSANDOS_REMOVED)).isEmpty();
+        assertThat(line.getElement(testCase.graceIndex()).getType().isGraceNote()).isTrue();
+        assertThat(loaded.report().changes()).isEmpty();
     }
 
     @Test
@@ -205,14 +215,11 @@ class GlissandoLoadPassTest extends UnitTest {
 
         assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .as("line %d keeps its glissando", SECOND_LINE)
-            .containsExactly(on(FIRST_LINE), on(THIRD_LINE), on(THIRD_LINE), on(THIRD_LINE));
+            .containsExactly(ReportedChanges.onLine(FIRST_LINE), ReportedChanges.onLine(THIRD_LINE), ReportedChanges.onLine(THIRD_LINE), ReportedChanges.onLine(THIRD_LINE));
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(
                 MarkDamage.UNBOUND,
                 ChangeReason.General.GRACE_GLISSANDO_HOST, MarkDamage.UNBOUND, ChangeReason.General.GLISSANDO_SAME_PITCH);
     }
 
-    private static LineRange on(int lineIndex) {
-        return new LineRange(lineIndex, lineIndex);
-    }
 }

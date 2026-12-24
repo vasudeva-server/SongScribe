@@ -29,9 +29,12 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Songs for the lint check tests, written as notation and read back as a flat list of elements.
@@ -129,6 +132,22 @@ final class LintSongs {
         }
 
         return expected;
+    }
+
+    /** Fails unless {@code check} reports exactly the marks of {@code notations}, with {@code reasons}. */
+    static void assertFlagsMarked(LintCheck check, List<LintReason> reasons, String... notations) {
+        var song = song(notations);
+
+        var findings = check.check(song, Script.LATIN);
+
+        assertThat(found(song, findings))
+            .containsExactlyInAnyOrderElementsOf(expected(reasons, notations));
+    }
+
+    static List<LintReason> reasonsOf(LintRule rule) {
+        return Arrays.stream(LintReason.values())
+                     .filter(reason -> reason.rule() == rule)
+                     .toList();
     }
 
     private static String stripMarks(String token) {

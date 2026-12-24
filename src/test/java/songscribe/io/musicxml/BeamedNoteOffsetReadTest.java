@@ -28,11 +28,9 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.dom.Stem;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LineLayouts;
@@ -42,6 +40,7 @@ import songscribe.layout.OpeningBeamOffsetLimits;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SpanFactory.beamedSong;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
@@ -107,7 +106,7 @@ class BeamedNoteOffsetReadTest extends UnitTest {
     /** One line of three eighth notes on the middle line, under one beam. */
     private static Song beamedEighthsWithFirstNudged(double nudgeSs) {
         var notes = List.of(quaver(0, Stem.AUTO), quaver(0, Stem.AUTO), quaver(0, Stem.AUTO));
-        ElementWrite.writeDetached(notes.getFirst(), new ElementWrite.SetUserXOffset(new Ss(nudgeSs)));
+        movedSideways(notes.getFirst(), nudgeSs);
 
         return beamedSong(notes);
     }

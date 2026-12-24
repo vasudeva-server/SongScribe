@@ -32,7 +32,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * That each of the three places a key change can be bound to answers the key in effect there, and
@@ -121,11 +120,8 @@ class KeyChangeSiteTest extends UnitTest {
      */
     private static Line inheritingLine() {
         var song = buildSong(
-            line -> {
-                line.line().setKey(INHERITED_KEY);
-                line.append(crotchet());
-            },
-            line -> line.append(crotchet()));
+            SongFactory.noteLine(INHERITED_KEY),
+            SongFactory.noteLine());
 
         return song.getLine(1);
     }

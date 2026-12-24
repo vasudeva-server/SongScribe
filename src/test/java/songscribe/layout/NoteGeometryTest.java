@@ -37,13 +37,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * The accidental of a note, against the space reserved for it and the ledger lines beside it.
  */
 class NoteGeometryTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Below the staff, so the note has ledger lines. */
     private static final int LEDGERED_POSITION = 8;

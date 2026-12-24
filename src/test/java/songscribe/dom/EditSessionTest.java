@@ -72,9 +72,7 @@ class EditSessionTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
         var end = (NoteElement) line.getElement(END);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> move(line, END, OTHER));
 
             assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit removes the tie").isFalse();
@@ -89,9 +87,7 @@ class EditSessionTest extends UnitTest {
 
             assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
             assertThat(anchor.isTiedToNext()).isFalse();
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     /**
@@ -106,9 +102,7 @@ class EditSessionTest extends UnitTest {
         var end = (NoteElement) line.getElement(END);
         song.withoutMutationTracking(() -> move(line, END, OTHER));
 
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> move(line, END, TIED));
 
             assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit keeps the tie").isTrue();
@@ -119,9 +113,7 @@ class EditSessionTest extends UnitTest {
             assertThat(anchor.isTiedToNext())
                 .as("the undo leaves a tie across two pitches, and nothing removes it")
                 .isTrue();
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     /**
@@ -134,9 +126,7 @@ class EditSessionTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
         var end = (NoteElement) line.getElement(END);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
 
             var edit = recorder.edits().getFirst();
@@ -148,9 +138,7 @@ class EditSessionTest extends UnitTest {
             assertThat(anchor.isTiedToNext())
                 .as("the redo leaves a tie across two pitches, and nothing removes it")
                 .isTrue();
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     private static void moveTheEndAndThrow(Song song) {
@@ -165,16 +153,12 @@ class EditSessionTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
 
             assertThat(anchor.isTiedToNext()).isTrue();
             assertThat(recorder.mutationLists()).singleElement()
                 .satisfies(batch -> assertThat(batch).noneMatch(TieRemoval.class::isInstance));
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 }

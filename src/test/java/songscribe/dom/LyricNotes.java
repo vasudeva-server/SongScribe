@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -91,6 +92,34 @@ public final class LyricNotes {
             carrier(script, Lyric.Carrier.Kind.MELISMA),
             pairedGrace(script, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)),
             crotchet());
+    }
+
+    /**
+     * A melisma's notes: {@code syllable}, {@code continuingCarriers} carriers that continue it,
+     * and its stop. Each call makes new elements.
+     */
+    public static List<StaffElement> melisma(String syllable, int continuingCarriers) {
+        var notes = new ArrayList<StaffElement>();
+        notes.add(syllable(syllable, SyllableEnd.MELISMA));
+
+        for (var i = 0; i < continuingCarriers; i++) {
+            notes.add(carrier(Lyric.Carrier.Kind.MELISMA));
+        }
+
+        notes.add(carrier(Lyric.Carrier.Kind.MELISMA_END));
+
+        return notes;
+    }
+
+    /**
+     * A hyphenated word on three notes: {@code first}, a carrier and {@code last}. Each call makes
+     * new elements.
+     */
+    public static List<StaffElement> wordWithCarrier(String first, String last) {
+        return List.of(
+            syllable(first, SyllableEnd.CONTINUES),
+            carrier(Lyric.Carrier.Kind.HYPHEN),
+            syllable(last, SyllableEnd.WORD_END));
     }
 
     /**

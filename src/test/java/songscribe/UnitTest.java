@@ -23,6 +23,8 @@ package songscribe;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.UIManager;
 
@@ -168,9 +170,7 @@ public abstract class UnitTest {
      * Creates a minimal Song mock that records no change, with both
      * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
      * {@code withoutMutationTracking}, {@code applyChange} and {@code applyWrite} delegating directly
-     * to the caller's code. {@code edit} and {@code editForResult} accept every edit. Shared by
-     * {@link #detachedLine()} and
-     * {@link songscribe.ui.selection.ReflectionTestHelper}.
+     * to the caller's code. {@code edit} and {@code editForResult} accept every edit.
      *
      * <p>Every one of these is a chokepoint that wraps the caller's real work, so an
      * unstubbed mock would swallow the runnable entirely and the edit under test would
@@ -283,6 +283,11 @@ public abstract class UnitTest {
 
     /** Creates a {@link #detachedLine()} holding {@code elements}, in order. */
     protected static Line lineOf(StaffElement... elements) {
+        return lineOf(Arrays.asList(elements));
+    }
+
+    /** {@link #lineOf(StaffElement...)} for a list of elements. */
+    protected static Line lineOf(List<? extends StaffElement> elements) {
         var draft = detachedDraft(minimalSongMock());
 
         for (var element : elements) {

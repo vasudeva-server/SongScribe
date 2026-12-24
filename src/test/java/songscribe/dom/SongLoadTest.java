@@ -54,6 +54,7 @@ import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.dom.TempoSongs.tempo;
@@ -71,7 +72,6 @@ class SongLoadTest extends UnitTest {
     /** The line the report test's changes are made on, behind a line of its own. */
     private static final int REPORTED_LINE_INDEX = 1;
 
-    private static final LineRange THE_LINE = new LineRange(REPORTED_LINE_INDEX, REPORTED_LINE_INDEX);
 
     /** The three notes of the tuplet the file did not give a ratio. */
     private static final ElementRange DERIVED_TUPLET = new ElementRange(0, 2);
@@ -94,8 +94,6 @@ class SongLoadTest extends UnitTest {
 
     /** The speed of the song's own tempo, which a redundant tempo change restates. */
     private static final int SONG_BPM = Tempo.DEFAULT.beatsPerMinute().value();
-
-    private static final int SLOWER_BPM = SONG_BPM - 20;
 
     /** How many times a crotchet beat's speed the beat change "semibreve = quaver" divides by. */
     private static final int EIGHTHS_TO_THE_SEMIBREVE = BeatUnit.SEMI_BREVE.ticks() / BeatUnit.QUAVER.ticks();
@@ -147,23 +145,23 @@ class SongLoadTest extends UnitTest {
             new ReportedChange(
                 ChangeHeading.TUPLETS_UPDATED,
                 new ChangeReason.RatioDerived(REPAIRED_TUPLET_GRADE, ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER)),
-                THE_LINE),
+                ReportedChanges.onLine(REPORTED_LINE_INDEX)),
             new ReportedChange(
                 ChangeHeading.TUPLETS_REMOVED,
                 TupletValidator.Reason.NUMBER_EQUALS_NORMAL_NOTES,
-                THE_LINE),
+                ReportedChanges.onLine(REPORTED_LINE_INDEX)),
             new ReportedChange(
                 ChangeHeading.ENDINGS_REMOVED,
                 ChangeReason.General.ENDING_NOT_VALID,
-                THE_LINE),
+                ReportedChanges.onLine(REPORTED_LINE_INDEX)),
             new ReportedChange(
                 ChangeHeading.HAIRPINS_REMOVED,
                 ChangeReason.HairpinEndpoint.UNUSABLE,
-                THE_LINE),
+                ReportedChanges.onLine(REPORTED_LINE_INDEX)),
             new ReportedChange(
                 ChangeHeading.BREATH_MARKS_REMOVED,
                 ChangeReason.General.BREATH_MARK_HOST,
-                THE_LINE));
+                ReportedChanges.onLine(REPORTED_LINE_INDEX)));
     }
 
     @Test
@@ -208,11 +206,11 @@ class SongLoadTest extends UnitTest {
                     new ReportedChange(
                         ChangeHeading.FERMATAS_REMOVED,
                         MarkDamage.WRONG_ELEMENT,
-                        new LineRange(FIRST_LINE, FIRST_LINE)),
+                        ReportedChanges.onLine(FIRST_LINE)),
                     new ReportedChange(
                         ChangeHeading.FINAL_BARLINES_REMOVED,
                         ChangeReason.General.FINAL_BARLINE_NOT_LAST,
-                        new LineRange(FIRST_LINE, FIRST_LINE)))),
+                        ReportedChanges.onLine(FIRST_LINE)))),
 
             new OrderCase("a glissando that leads to a final barline is judged before the barline is removed",
                 () -> loadSongOfLines(List.of(List.of(crotchetWithGlissando(), finalDoubleBarline(), crotchet()))),
@@ -241,11 +239,11 @@ class SongLoadTest extends UnitTest {
                         new ReportedChange(
                             ChangeHeading.LEADING_BARS_REMOVED,
                             ChangeReason.General.LEADING_BAR,
-                            new LineRange(FIRST_LINE, FIRST_LINE)),
+                            ReportedChanges.onLine(FIRST_LINE)),
                         new ReportedChange(
                             ChangeHeading.TEMPO_CHANGES_REMOVED,
                             ChangeReason.General.MARK_FIRST_ELEMENT,
-                            new LineRange(FIRST_LINE, FIRST_LINE)));
+                            ReportedChanges.onLine(FIRST_LINE)));
                 }),
 
             new OrderCase("a beam over a tied pair is refused and reported while the tie stays",
@@ -266,13 +264,13 @@ class SongLoadTest extends UnitTest {
                     assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
                         ChangeHeading.BEAMS_REMOVED,
                         ChangeReason.General.BEAM_TIED_NOTES,
-                        new LineRange(FIRST_LINE, FIRST_LINE)));
+                        ReportedChanges.onLine(FIRST_LINE)));
                 }),
 
             new OrderCase("a song that starts with a breath mark and a barline loses both",
                 () -> loadCompactSong(DOCUMENT_KEY, "B | " + PITCH + " " + PITCH),
                 loaded -> {
-                    assertThat(loaded.song().getLine(FIRST_LINE).getElements().stream().map(StaffElement::getType))
+                    assertThat(SongReading.typesOf(loaded.song().getLine(FIRST_LINE)))
                         .containsExactlyElementsOf(TWO_NOTES_AND_TERMINAL);
                     assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
                         .containsExactly(ChangeHeading.BREATH_MARKS_REMOVED, ChangeHeading.LEADING_BARS_REMOVED);
@@ -293,11 +291,11 @@ class SongLoadTest extends UnitTest {
                         new ReportedChange(
                             ChangeHeading.TEMPO_CHANGES_REMOVED,
                             MarkDamage.WRONG_ELEMENT,
-                            new LineRange(FIRST_LINE, FIRST_LINE)),
+                            ReportedChanges.onLine(FIRST_LINE)),
                         new ReportedChange(
                             ChangeHeading.TEMPO_CHANGES_REMOVED,
                             ChangeReason.General.TEMPO_CHANGE_REDUNDANT,
-                            new LineRange(FIRST_LINE, FIRST_LINE)));
+                            ReportedChanges.onLine(FIRST_LINE)));
                 }),
 
             new OrderCase("the final accidental stamp sees a removed final double barline",
@@ -420,14 +418,8 @@ class SongLoadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusedLoadCases")
     void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
-        var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
-
-        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
-            song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
-            addLines(song, builder);
-
-            return PendingMarks.NONE;
-        })).isInstanceOf(SpeedOutOfRangeException.class);
+        assertThatThrownBy(() -> loadSlowSong(testCase.elements()))
+            .isInstanceOf(SpeedOutOfRangeException.class);
     }
 
     static Stream<RefusedLoadCase> refusedLoadCases() {
@@ -459,14 +451,7 @@ class SongLoadTest extends UnitTest {
     @MethodSource("removedMarkCases")
     void testALoadDoesNotRefuseASongWhoseOutOfRangeSpeedIsOnAMarkTheLoadRemoves(RemovedMarkCase testCase)
         throws RefusedSongException {
-        var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
-
-        var loaded = SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
-            song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
-            addLines(song, builder);
-
-            return PendingMarks.NONE;
-        });
+        var loaded = loadSlowSong(testCase.elements());
 
         var line = loaded.song().getLine(FIRST_LINE);
 
@@ -475,7 +460,7 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.BEAT_CHANGES_REMOVED,
             testCase.reason(),
-            new LineRange(FIRST_LINE, FIRST_LINE)));
+            ReportedChanges.onLine(FIRST_LINE)));
     }
 
     static Stream<RemovedMarkCase> removedMarkCases() {
@@ -486,6 +471,17 @@ class SongLoadTest extends UnitTest {
             new RemovedMarkCase("a beat change on a barline",
                 List.of(crotchet(), marked(singleBarline(), eighthSpeed()), crotchet()),
                 MarkDamage.WRONG_ELEMENT));
+    }
+
+    /** Loads a song of one line holding {@code elements}, at {@link #SLOW_SONG_BPM}. */
+    private static SongLoad.LoadedSong loadSlowSong(List<StaffElement> elements) throws RefusedSongException {
+        return SongLoad.<RuntimeException, RuntimeException>run(
+            SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
+                song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
+                addLines(song, draft -> elements.forEach(draft::append));
+
+                return PendingMarks.NONE;
+            });
     }
 
     private static Attachment eighthSpeed() {

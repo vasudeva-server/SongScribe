@@ -65,7 +65,7 @@ class SongTempoDialogTest extends E2ETest {
             .isEqualTo(Strings.get(Strings.DIALOG_TEMPO_TITLE));
         dialog.spinner(TempoDialog.TEMPO_SPINNER).requireValue(tempo.beatsPerMinute().value());
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -105,7 +105,7 @@ class SongTempoDialogTest extends E2ETest {
         descriptions.selectItem(none);
         descriptions.requireSelection(description);
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test
@@ -121,11 +121,11 @@ class SongTempoDialogTest extends E2ETest {
         dialogs.button(prompt, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 
         dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, ENTERED_DESCRIPTION);
-        dialogs.pressButton(prompt, Strings.get(Strings.DIALOG_BUTTON_OK));
+        dialogs.pressOk(prompt);
 
         descriptions.requireSelection(ENTERED_DESCRIPTION);
 
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressCancel(dialog);
     }
 
     @Test

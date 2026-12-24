@@ -58,4 +58,19 @@ public final class SongMetadataFactory {
         return new SongMetadata(
             metadata.number(), new SongTitle(title), metadata.subtitle(), metadata.attribution());
     }
+
+    /**
+     * @return {@code metadata} with its subtitle replaced by {@code subtitle}
+     */
+    public static SongMetadata withSubtitle(SongMetadata metadata, String subtitle) {
+        return new SongMetadata(
+            metadata.number(), metadata.title(), new SongSubtitle(subtitle), metadata.attribution());
+    }
+
+    /**
+     * @return {@code metadata} with its attribution replaced by {@code attribution}
+     */
+    public static SongMetadata withAttribution(SongMetadata metadata, Attribution attribution) {
+        return new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution);
+    }
 }

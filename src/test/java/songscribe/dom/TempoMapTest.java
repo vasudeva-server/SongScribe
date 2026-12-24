@@ -36,6 +36,8 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.NO_MARK;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
+import static songscribe.dom.TempoSongs.SLOWER_STEP_BPM;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.lines;
 import static songscribe.dom.TempoSongs.marked;
@@ -57,9 +59,7 @@ class TempoMapTest extends UnitTest {
     private static final Tempo SONG_TEMPO = Tempo.DEFAULT;
     private static final QuarterNotesPerMinute SONG_SPEED = SONG_TEMPO.quarterNotesPerMinute();
     private static final int SONG_BPM = SONG_TEMPO.beatsPerMinute().value();
-    private static final int SLOWER_STEP_BPM = 20;
     private static final int HALF_SPEED_BPM = SONG_BPM / 2;
-    private static final int SOME_SLOWER_BPM = SONG_BPM - SLOWER_STEP_BPM;
     private static final int DOUBLE_SPEED_BPM = SONG_BPM * 2;
     private static final int THREE_AGAINST_TWO_BPM = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)
         .applyTo(SONG_SPEED).wholeBeatsPerMinute(BeatUnit.CROTCHET).value();
@@ -105,7 +105,7 @@ class TempoMapTest extends UnitTest {
     static Stream<InForceCase> inForceCases() {
         var songSpeed = SONG_SPEED;
         var songBeat = SONG_TEMPO.beat();
-        var slower = tempo(BeatUnit.QUAVER, SOME_SLOWER_BPM);
+        var slower = tempo(BeatUnit.QUAVER, SLOWER_BPM);
         var halved = tempo(songBeat, HALF_SPEED_BPM);
         var newBeatSameSpeed = tempo(BeatUnit.QUAVER, DOUBLE_SPEED_BPM);
         var threeAgainstTwo = new BeatChange(BeatUnit.CROTCHET_DOTTED, songBeat);
@@ -157,7 +157,7 @@ class TempoMapTest extends UnitTest {
     @EnumSource(BeatUnit.class)
     void testABeatChangeFromABeatToItselfChangesNothingWhateverTheBeat(BeatUnit beat) {
         var song = songOf(
-            tempo(BeatUnit.CROTCHET, SOME_SLOWER_BPM),
+            tempo(BeatUnit.CROTCHET, SLOWER_BPM),
             lines(marks(
                 beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET),
                 beatChange(beat, beat))));
@@ -362,7 +362,7 @@ class TempoMapTest extends UnitTest {
 
     static Stream<WithMarkCase> withMarkCases() {
         var first = new ElementLocation(0, 0);
-        var slower = new TempoChangeAttachment(tempo(BeatUnit.CROTCHET, SOME_SLOWER_BPM));
+        var slower = new TempoChangeAttachment(tempo(BeatUnit.CROTCHET, SLOWER_BPM));
         var toMinim = new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET, BeatUnit.MINIM));
         var restated = new TempoChangeAttachment(SONG_TEMPO);
 
@@ -374,7 +374,7 @@ class TempoMapTest extends UnitTest {
             new WithMarkCase("a mark that is itself redundant",
                 lines(marks(NO_MARK, NO_MARK)), first, restated),
             new WithMarkCase("a mark that makes a later mark redundant",
-                lines(marks(NO_MARK), marks(tempoChange(BeatUnit.CROTCHET, SOME_SLOWER_BPM))), first, slower),
+                lines(marks(NO_MARK), marks(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM))), first, slower),
             new WithMarkCase("a beat change before another beat change",
                 lines(marks(NO_MARK, beatChange(BeatUnit.CROTCHET, BeatUnit.SEMI_BREVE))), first, toMinim)
         );

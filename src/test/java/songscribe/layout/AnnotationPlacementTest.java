@@ -42,6 +42,7 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.lineWithBar;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * An annotation placed below the staff lies below the line's lyric band, clear of the other
@@ -50,7 +51,6 @@ import static songscribe.dom.StaffElementFactory.bar;
  */
 class AnnotationPlacementTest extends UnitTest {
 
-    private static final double TOLERANCE_SS = 0.0001;
     private static final String LONG_TEXT = "con molto espressione e sentimento";
     private static final String THREE_LINE_TEXT = "con molto\nespressione\ne sentimento";
 

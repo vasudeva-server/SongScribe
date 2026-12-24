@@ -28,6 +28,7 @@ import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -36,6 +37,7 @@ import songscribe.dom.TerminalType;
 import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
@@ -56,7 +58,12 @@ public final class LineLayouts {
     /** Wide enough to reach past the note that is beside it. */
     static final String LONG_SYLLABLE = "supercalifragilistic";
 
+    static final String SHORT_SYLLABLE = "a";
+
     static final int SECOND_NOTE_INDEX = 1;
+
+    /** How far apart two measurements in staff spaces can be and still be the same. */
+    static final double TOLERANCE_SS = 0.0001;
 
     /** Far narrower than half a word space, which a check with a wrong syllable gap is off by. */
     private static final double FINE_STEP_SS = 0.02;
@@ -71,6 +78,11 @@ public final class LineLayouts {
         LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getLyricsFont()), Script.LATIN);
 
     private LineLayouts() {}
+
+    /** A column of {@code element} with no lyric, built apart from any line. */
+    static ElementColumn bareColumn(StaffElement element) {
+        return new ElementColumn(element, new ElementColumn.NoLyric(), null, LYRIC_MEASUREMENT.metrics().widths());
+    }
 
     /**
      * The song that {@code build} answers at the narrowest line width at which its line
@@ -104,9 +116,36 @@ public final class LineLayouts {
         return atLineWidth(NARROWEST_LINE_WIDTH_SS, build);
     }
 
+    /** The keys that give a staff header no key signature and one with accidentals. */
+    static Stream<Key> headerKeys() {
+        return Stream.of(Key.NO_ACCIDENTALS, Key.TWO_SHARPS);
+    }
+
+    /** The shortest that the connector which a syllable ending in {@code end} opens may be. */
+    static double minimumConnectorLengthSs(SyllableEnd end, LyricWidths widths) {
+        return end.continuesWord() ? widths.hyphenWidthSs() : LyricWidths.MIN_MELISMA_LENGTH_SS;
+    }
+
+    /** Where the barline stands that the cautionary of {@code layout} draws; it must draw one. */
+    static double cautionaryBarLineXSs(LayoutResult layout) {
+        var placement = layout.cautionaryPlacement();
+
+        assertThat(placement).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+
+        return ((CautionaryKeySignature.Placement.WithBarLine) placement).barLineXSs();
+    }
+
+    static StaffElement lastElementOf(Line line) {
+        return line.getElement(line.elementCount() - 1);
+    }
+
+    static LineColumns columnsOf(Line line) {
+        return new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+    }
+
     /** Whether {@code line} fits, as the committed layout solves it. */
     static boolean committedLineFits(Line line) {
-        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line).columns();
+        var columns = columnsOf(line).columns();
 
         return HorizontalSpacingCalculator.solveLine(columns, line).staffFit() == StaffFit.WITHIN_STAFF;
     }
@@ -158,6 +197,26 @@ public final class LineLayouts {
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             line.line().addTie(anchor);
         });
+    }
+
+    /** One line: a melisma of three notes, then a long syllable. */
+    static Song songWithMelisma() {
+        return buildSong(line -> {
+            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
+            line.append(carrier(Lyric.Carrier.Kind.MELISMA));
+            line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
+            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+        });
+    }
+
+    /** A melisma that runs onto the first note of the second line, then a long syllable. */
+    static Song songWithMelismaOntoNextLine() {
+        return buildSong(
+            line -> line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA)),
+            line -> {
+                line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
+                line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            });
     }
 
     static ElementSubstitution restOnSecondNote(Line line) {

@@ -1,0 +1,225 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import songscribe.Fixtures;
+import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.Beam;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
+import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementType;
+import songscribe.dom.LineRange;
+import songscribe.dom.MarkDamage;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.action.Actions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
+
+/**
+ * What the song changes on its own, and how the Messages panel tells the user.
+ * <p>
+ * An attachment that its element cannot hold is taken: on an edit that turns its note into a
+ * barline, and on the load of an old file; which element holds which attachment is unit-tested. A
+ * barline left first in a line is removed, and one Undo restores it. Opening a file whose beamed
+ * note carries a stored horizontal offset that would carry it past the next note of its beam gives
+ * the note the offset that stops it short of that note, names the note in the panel and opens the
+ * song modified; how far the offset is limited is unit-tested.
+ */
+class ChangeReportTest extends E2ETest {
+
+    private static final LineRange FIRST_LINE_RANGE = new LineRange(ScoreDriver.FIRST_LINE, ScoreDriver.FIRST_LINE);
+
+    /** Columns that layout places at one X agree to well under a pixel. */
+    private static final double TOLERANCE_SS = 1.0e-6;
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
+    private final UndoDriver undo = new UndoDriver(score);
+    private final AttachmentDialogDriver attachments =
+        new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
+
+    @AfterEach
+    void forgetTheOpenedFile() {
+        app.forgetCurrentFile();
+    }
+
+    @Test
+    void testANoteThatBecomesABarlineLosesItsMarksAndOneUndoRestoresThem() {
+        score.loadFixture(SongFixture.FERMATA_AND_TEMPO_CHANGE_ON_SECOND_NOTE);
+        var markedNote = SongFixture.FERMATA_AND_TEMPO_CHANGE_ON_SECOND_NOTE.at(Place.MARKED_NOTE);
+        var tempoChange = attachments.valueAt(TEMPO_CHANGE, markedNote);
+        assertThat(tempoChange).as("the note holds a tempo change").isNotNull();
+
+        score.enterEditMode();
+        score.selectBarline(ElementType.SINGLE_BARLINE);
+        app.clickAt(score.elementScreenPoint(markedNote));
+
+        assertThat(typeAt(markedNote)).as("the note becomes a barline").isEqualTo(ElementType.SINGLE_BARLINE);
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(
+            firstLineRow(ChangeHeading.FERMATAS_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
+            firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD));
+
+        undo.undo();
+
+        assertThat(typeAt(markedNote)).as("one Undo restores the note").isEqualTo(ElementType.CROTCHET);
+        assertThat(attachments.valueAt(TEMPO_CHANGE, markedNote)).as("one Undo restores the tempo change")
+            .isEqualTo(tempoChange);
+        assertThat(hasFermata(markedNote)).as("one Undo restores the fermata").isTrue();
+    }
+
+    @Test
+    void testOpeningAnOldFileListsTheMarksThatTheLoadTook() throws Exception {
+        score.newSong();
+
+        app.openFile(Fixtures.legacyFile(SongFixture.ATTACHMENTS_ON_BAR_AND_BREATH_MARK.fileName()));
+
+        assertThat(messages.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(
+            firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.WRONG_ELEMENT),
+            firstLineRow(ChangeHeading.FERMATAS_REMOVED, MarkDamage.WRONG_ELEMENT));
+    }
+
+    private static List<String> firstLineRow(ChangeHeading heading, ChangeReason reason) {
+        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, FIRST_LINE_RANGE.firstLineNumber()),
+            reason.text());
+    }
+
+    private ElementType typeAt(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> score.song().elementAt(location).getType());
+    }
+
+    private boolean hasFermata(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> score.song().elementAt(location)
+                .findAttachment(AttachmentKind.FERMATA) != null);
+    }
+
+    @Test
+    void testABarlineLeftFirstIsRemovedAndOneUndoRestoresIt() {
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
+        var before = score.elementTypes(ScoreDriver.FIRST_LINE);
+        assertThat(before.get(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.BARLINE).elementIndex()))
+            .isEqualTo(ElementType.SINGLE_BARLINE);
+
+        score.selectNote(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
+        app.clickMenuItem(Actions.DELETE_ACTION);
+
+        assertThat(score.elementTypes(ScoreDriver.FIRST_LINE))
+            .as("deleting the first note removes the barline left first")
+            .containsExactly(ElementType.CROTCHET);
+        assertThat(messages.changeRowCount()).as("the panel lists the removal").isEqualTo(1);
+        assertThat(messages.findings()).as("the note that is left has a lyric, so there are no findings").isEmpty();
+
+        app.clickMenuItem(Actions.UNDO_ACTION);
+
+        assertThat(score.elementTypes(ScoreDriver.FIRST_LINE))
+            .as("one Undo restores the note and the barline").isEqualTo(before);
+        assertThat(messages.changeRowCount()).as("the Undo leaves no change row").isZero();
+    }
+
+    /**
+     * Each nudged note is limited by the note after it, at the minimum gap, so its place does not
+     * depend on how far its offset reaches; the other two notes stay where spacing puts them, which
+     * the line with no offset shows, since an offset moves its note only after spacing.
+     */
+    @Test
+    void testOpeningAFileWhoseBeamedNoteIsNudgedPastTheNextStopsTheNoteBeforeItAndReportsIt() throws Exception {
+        var fixture = SongFixture.BEAMED_TRIPLETS_NUDGED_PAST_NEIGHBORS;
+        score.newSong();
+
+        app.openFile(Fixtures.file(fixture.fileName()));
+
+        var nearerNudge = fixture.at(Place.FIRST_NOTE);
+        var fartherNudge = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
+        var spacedXSs = memberXSs(fixture.at(Place.FIRST_NOTE_OF_THIRD_LINE));
+        var nearerXSs = memberXSs(nearerNudge);
+        var fartherXSs = memberXSs(fartherNudge);
+
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(changedRow(nearerNudge), changedRow(fartherNudge));
+        assertThat(undo.isModified()).as("the song opens modified").isTrue();
+
+        for (var nudged : List.of(nearerNudge, fartherNudge)) {
+            assertThat(isBeamLaidOut(nudged)).as("the beam on line %d is laid out", nudged.lineIndex()).isTrue();
+            assertThat(spacedXSs.getFirst() + firstMemberOffsetSs(nudged))
+                .as("the offset on line %d puts its note where it is drawn", nudged.lineIndex())
+                .isCloseTo(memberXSs(nudged).getFirst(), within(TOLERANCE_SS));
+        }
+
+        for (var nudgedXSs : List.of(nearerXSs, fartherXSs)) {
+            assertThat(nudgedXSs.get(1)).as("the second note stays").isCloseTo(spacedXSs.get(1), within(TOLERANCE_SS));
+            assertThat(nudgedXSs.get(2)).as("the third note stays").isCloseTo(spacedXSs.get(2), within(TOLERANCE_SS));
+            assertThat(nudgedXSs.getFirst())
+                .as("the nudged note moves right, at most to the minimum gap from the second")
+                .isGreaterThanOrEqualTo(spacedXSs.getFirst() - TOLERANCE_SS)
+                .isLessThan(nudgedXSs.get(1));
+        }
+
+        assertThat(fartherXSs.getFirst())
+            .as("a farther offset stops the note at the same place")
+            .isCloseTo(nearerXSs.getFirst(), within(TOLERANCE_SS));
+    }
+
+    private static List<String> changedRow(ElementLocation note) {
+        return List.of(
+            ChangeHeading.NOTE_POSITIONS_CHANGED.text(),
+            Strings.get(Strings.REPORT_LOCATION_ELEMENT, note.lineNumber(), note.elementNumber()),
+            ChangeReason.General.BEAMED_NOTE_TOO_CLOSE.text());
+    }
+
+    /** @param firstMember the first note of a beam */
+    private List<Double> memberXSs(ElementLocation firstMember) {
+        var layout = score.layoutResultOf(firstMember.lineIndex());
+
+        return AppDriver.readOnEventThread(
+            () -> requireBeamAt(firstMember).members().stream()
+                .map(member -> layout.getElementXSs(member.note()))
+                .toList());
+    }
+
+    private double firstMemberOffsetSs(ElementLocation firstMember) {
+        return AppDriver.readOnEventThread(
+            () -> requireBeamAt(firstMember).members().getFirst().note().getUserXOffset().value());
+    }
+
+    private boolean isBeamLaidOut(ElementLocation firstMember) {
+        var layout = score.layoutResultOf(firstMember.lineIndex());
+
+        return AppDriver.readOnEventThread(() -> layout.getBeamLayout(requireBeamAt(firstMember)) != null);
+    }
+
+    private Beam requireBeamAt(ElementLocation location) {
+        var beam = score.song().getLine(location.lineIndex()).spanRegistry().findBeamAt(location.elementIndex());
+
+        if (beam == null) {
+            throw new AssertionError("no beam at " + location);
+        }
+
+        return beam;
+    }
+}

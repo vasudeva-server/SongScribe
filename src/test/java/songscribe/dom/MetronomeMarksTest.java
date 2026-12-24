@@ -40,6 +40,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.TempoSongs.NO_MARK;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
+import static songscribe.dom.TempoSongs.SLOWER_STEP_BPM;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.lines;
 import static songscribe.dom.TempoSongs.marked;
@@ -62,8 +64,6 @@ class MetronomeMarksTest extends UnitTest {
     private static final Tempo SONG_TEMPO = Tempo.DEFAULT;
 
     private static final int SONG_BPM = SONG_TEMPO.beatsPerMinute().value();
-    private static final int SLOWER_STEP_BPM = 20;
-    private static final int SLOWER_BPM = SONG_BPM - SLOWER_STEP_BPM;
     private static final int SECTION_END_BPM = SONG_BPM - SLOWER_STEP_BPM / 2;
 
     /** A minim beat at this speed is as fast as the song's crotchet beat. */
@@ -100,7 +100,7 @@ class MetronomeMarksTest extends UnitTest {
         ReportedChange report() {
             var line = location.lineIndex();
 
-            return new ReportedChange(heading, reason, new LineRange(line, line));
+            return new ReportedChange(heading, reason, ReportedChanges.onLine(line));
         }
     }
 
@@ -115,9 +115,7 @@ class MetronomeMarksTest extends UnitTest {
     void testAnEditThatMakesAMarkRedundantRemovesAndReportsItAndOneUndoRestoresTheSong(RedundantEditCase testCase) {
         var song = testCase.song().get();
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             ReportRecorder.whileRecording(reports -> {
                 song.edit(null, () -> testCase.edit().accept(song));
 
@@ -135,9 +133,7 @@ class MetronomeMarksTest extends UnitTest {
             recorder.edits().getFirst().undo();
 
             assertThat(SongReading.from(song)).isEqualTo(before);
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     static Stream<RedundantEditCase> redundantEditCases() {
@@ -242,11 +238,11 @@ class MetronomeMarksTest extends UnitTest {
             assertThat(line.getElement(GRACE_NOTE_INDEX).getType().isGraceNote()).as("the grace note is gone").isFalse();
             assertThat(line.getElement(GRACE_NOTE_INDEX).findAttachment(AttachmentKind.METRONOME)).isNull();
             assertThat(song.getTempo()).as("the song's tempo does not change").isEqualTo(SONG_TEMPO);
-            assertThat(reports.reports().stream().flatMap(List::stream).toList())
+            assertThat(reports.entries())
                 .contains(new ReportedChange(
                     ChangeHeading.TEMPO_CHANGES_REMOVED,
                     ChangeReason.General.MARK_FIRST_ELEMENT,
-                    new LineRange(FIRST_LINE, FIRST_LINE)));
+                    ReportedChanges.onLine(FIRST_LINE)));
         });
     }
 
@@ -269,11 +265,11 @@ class MetronomeMarksTest extends UnitTest {
             new ReportedChange(
                 ChangeHeading.TEMPO_CHANGES_REMOVED,
                 ChangeReason.General.TEMPO_CHANGE_REDUNDANT,
-                new LineRange(FIRST_LINE, FIRST_LINE)),
+                ReportedChanges.onLine(FIRST_LINE)),
             new ReportedChange(
                 ChangeHeading.BEAT_CHANGES_REMOVED,
                 ChangeReason.General.BEAT_CHANGE_REDUNDANT,
-                new LineRange(SECOND_LINE, SECOND_LINE)));
+                ReportedChanges.onLine(SECOND_LINE)));
     }
 
     @Test
@@ -288,7 +284,7 @@ class MetronomeMarksTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TEMPO_CHANGES_REMOVED,
             ChangeReason.General.MARK_FIRST_ELEMENT,
-            new LineRange(FIRST_LINE, FIRST_LINE)));
+            ReportedChanges.onLine(FIRST_LINE)));
     }
 
     private static void removeMark(Song song, ElementLocation location) {

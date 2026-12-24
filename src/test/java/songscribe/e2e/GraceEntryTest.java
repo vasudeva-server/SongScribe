@@ -53,6 +53,9 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * real mouse events. A grace note whose entry ends without a host never stays on the line, and a
  * grace note pressed in front of an existing pair forms a second pair in front of it. Once a host
  * is placed, the toolbar shows the duration that is current. A change of the song ends the entry.
+ * A bare host placed at the grace note's staff position, which would sound its pitch, is refused
+ * with the same-pitch error and leaves the song as it was; which hosts sound that pitch is
+ * unit-tested on {@link songscribe.dom.ProvisionalInsertion}.
  */
 class GraceEntryTest extends E2ETest {
 
@@ -161,23 +164,7 @@ class GraceEntryTest extends E2ETest {
     }
 
     @Test
-    void testEscapeBeforeTheHostRemovesTheGraceNote() {
-        score.loadFixture(SongFixture.THREE_NOTES);
-        var before = score.elementsOf(FIRST_LINE);
-
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        assertAGraceNoteWasPlaced(before.size());
-
-        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
-
-        assertThat(score.elementsOf(FIRST_LINE))
-            .as("Escape before the host is placed removes the grace note")
-            .containsExactlyElementsOf(before);
-    }
-
-    @Test
-    void testEscapeBeforeTheHostPlacesThePreviewAgain() {
+    void testEscapeBeforeTheHostRemovesTheGraceNoteAndPlacesThePreviewAgain() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
         var notesBefore = score.elementCount(FIRST_LINE);
@@ -188,6 +175,9 @@ class GraceEntryTest extends E2ETest {
 
         app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
 
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("Escape before the host is placed removes the grace note")
+            .containsExactlyElementsOf(before);
         assertThat(score.previewHover())
             .as("the preview is after the last note, where the pointer is")
             .isNotNull()
@@ -232,8 +222,7 @@ class GraceEntryTest extends E2ETest {
             SongFixture.FULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
         optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM));
-        optionPane.okButton().click();
-        app.robot().waitForIdle();
+        dialogs.dismissAlert(optionPane);
         app.pause();
 
         assertThat(score.elementsOf(FIRST_LINE))
@@ -317,6 +306,34 @@ class GraceEntryTest extends E2ETest {
         assertThat(elements.subList(NOTES_IN_A_PAIR, NOTES_IN_A_PAIR * 2))
             .as("the first pair is unchanged, after the second")
             .containsExactlyElementsOf(firstPair);
+    }
+
+    @Test
+    void testABareHostOnTheGraceNotesPitchIsRefusedWithTheSamePitchErrorAndLeavesNoStep() {
+        score.newSong();
+
+        var before = score.elementsOf(FIRST_LINE);
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the first click places the grace note")
+            .anyMatch(element -> element.getType() == ElementType.GRACE_QUAVER)
+            .hasSize(before.size() + 1);
+
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        var optionPane = dialogs.awaitAlert();
+        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_SAME_PITCH));
+        dialogs.dismissAlert(optionPane);
+
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("neither the grace note nor the host is on the line")
+            .containsExactlyElementsOf(before);
+        assertThat(undo.isModified())
+            .as("the refused pairing leaves no undo step")
+            .isFalse();
     }
 
     /** The screen point in the slot between the grace note of the loaded pair and its host. */

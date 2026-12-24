@@ -37,7 +37,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
@@ -45,7 +44,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
@@ -66,6 +64,7 @@ import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.committedLineFits;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
@@ -79,8 +78,6 @@ import static songscribe.layout.LineLayouts.narrowestSongToFit;
  * that closes an overfull line, the preview of a bar is centered on that bar.
  */
 class LayoutHitTesterTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** Over no element of a line that ends inside the margin. */
     private static final double MOUSE_PAST_THE_LINE_SS = 2 * STAFF_RIGHT_MARGIN_SS;
@@ -151,7 +148,7 @@ class LayoutHitTesterTest extends UnitTest {
     @ValueSource(doubles = {-STORED_OFFSET_SS, STORED_OFFSET_SS})
     void testAnElementAppendedAfterANoteWithAStoredOffsetLandsWhereItsPreviewIs(double offsetSs) {
         var noteBefore = crotchet();
-        ElementWrite.writeDetached(noteBefore, new ElementWrite.SetUserXOffset(new Ss(offsetSs)));
+        StaffElementFactory.movedSideways(noteBefore, offsetSs);
 
         assertAppendedLandsWherePreviewed(lineNotLastInItsSong(draft -> draft.append(noteBefore)), crotchet());
     }
@@ -167,12 +164,12 @@ class LayoutHitTesterTest extends UnitTest {
         LineEnd lineEnd, AppendedCase appendedCase) {
 
         var line = lineEnd.song().getLine(0);
-        var lastElement = line.getElement(line.elementCount() - 1);
+        var lastElement = LineLayouts.lastElementOf(line);
 
         assertAppendedLandsWherePreviewed(line, appendedCase.newElement().get());
 
         if (lineEnd == LineEnd.BARLINE_BEFORE_A_CAUTIONARY) {
-            assertThat(line.getElement(line.elementCount() - 1)).as("the bar still ends the line").isSameAs(lastElement);
+            assertThat(LineLayouts.lastElementOf(line)).as("the bar still ends the line").isSameAs(lastElement);
         }
     }
 
@@ -240,10 +237,7 @@ class LayoutHitTesterTest extends UnitTest {
 
             @Override
             double boundarySs(Line line, LayoutResult layout) {
-                assertThat(layout.cautionaryPlacement())
-                    .isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
-
-                return ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionaryPlacement()).barLineXSs();
+                return LineLayouts.cautionaryBarLineXSs(layout);
             }
         },
         BARLINE_BEFORE_A_CAUTIONARY {
@@ -259,7 +253,7 @@ class LayoutHitTesterTest extends UnitTest {
 
             @Override
             double boundarySs(Line line, LayoutResult layout) {
-                return layout.getElementXSs(line.getElement(line.elementCount() - 1));
+                return layout.getElementXSs(LineLayouts.lastElementOf(line));
             }
         };
 
@@ -299,12 +293,8 @@ class LayoutHitTesterTest extends UnitTest {
         assertThat(committedLineFits(line)).isFalse();
     }
 
-    static Stream<LineLayouts.ClosedLine> linesClosedByABar() {
-        return LineLayouts.linesClosedByABar();
-    }
-
     @ParameterizedTest(name = "{0}")
-    @MethodSource("linesClosedByABar")
+    @MethodSource("songscribe.layout.LineLayouts#linesClosedByABar")
     void testABarThatReplacesTheBarThatClosesALineThatFitsLandsWhereItsPreviewIs(LineLayouts.ClosedLine closedLine) {
         assertThat(replacementsOfTheClosingBar(closedLine.fitting())).isNotEmpty().allSatisfy(type -> {
             var line = closedLine.fitting();
@@ -367,7 +357,7 @@ class LayoutHitTesterTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("linesClosedByABar")
+    @MethodSource("songscribe.layout.LineLayouts#linesClosedByABar")
     void testAPreviewOfABarOverTheBarThatClosesAnOverfullLineIsCenteredOnThatBar(LineLayouts.ClosedLine closedLine) {
         var line = closedLine.overfull();
         var layout = LineLayouts.layOut(line);

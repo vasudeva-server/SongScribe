@@ -36,13 +36,11 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
-import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.Staff;
@@ -60,6 +58,7 @@ import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * A word that continues from the line before onto a first note that holds the word's carrier is
@@ -72,8 +71,6 @@ import static songscribe.dom.StaffElementFactory.noteOfType;
  * not. A bar that a note follows is not pinned.
  */
 class LayoutEngineTest extends UnitTest {
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     private static final int STAFF_POSITION = 3;
 
@@ -205,32 +202,24 @@ class LayoutEngineTest extends UnitTest {
         assertThat(LineLayouts.layOut(line).getSlideLayout(source)).as("while the grace note waits").isNull();
     }
 
-    static Stream<LineLayouts.ClosedLine> linesClosedByABar() {
-        return LineLayouts.linesClosedByABar();
-    }
-
     @ParameterizedTest(name = "{0}")
-    @MethodSource("linesClosedByABar")
+    @MethodSource("songscribe.layout.LineLayouts#linesClosedByABar")
     void testABarThatClosesALineIsPinnedOnlyWhenTheLineFits(LineLayouts.ClosedLine closedLine) {
         var fittingLine = closedLine.fitting();
         var fittingLayout = LineLayouts.layOut(fittingLine);
 
         assertThat(fittingLayout.overflowsStaffWidth()).as("the line fits").isFalse();
-        assertThat(fittingLayout.isPinnedAtStaffEnd(lastElementOf(fittingLine))).isTrue();
+        assertThat(fittingLayout.isPinnedAtStaffEnd(LineLayouts.lastElementOf(fittingLine))).isTrue();
 
         var overfullLine = closedLine.overfull();
         var overfullLayout = LineLayouts.layOut(overfullLine);
 
         assertThat(overfullLayout.overflowsStaffWidth()).as("the line is overfull").isTrue();
-        assertThat(overfullLayout.isPinnedAtStaffEnd(lastElementOf(overfullLine))).isFalse();
-    }
-
-    static Stream<ElementType> barTypesBeforeTheSongsEnd() {
-        return StaffElementFactory.barTypesBeforeTheSongsEnd();
+        assertThat(overfullLayout.isPinnedAtStaffEnd(LineLayouts.lastElementOf(overfullLine))).isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("barTypesBeforeTheSongsEnd")
+    @MethodSource("songscribe.dom.StaffElementFactory#barTypesBeforeTheSongsEnd")
     void testABarThatANoteFollowsIsNotPinned(ElementType barType) {
         var bar = elementOf(barType);
         var line = buildSong(
@@ -242,10 +231,6 @@ class LayoutEngineTest extends UnitTest {
             draft -> draft.line().setKey(Key.TWO_SHARPS)).getLine(0);
 
         assertThat(LineLayouts.layOut(line).isPinnedAtStaffEnd(bar)).isFalse();
-    }
-
-    private static StaffElement lastElementOf(Line line) {
-        return line.getElement(line.elementCount() - 1);
     }
 
     /** The stems of the two notes of a tie, in the order of the notes. */

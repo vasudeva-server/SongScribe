@@ -30,9 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ATTR_NAME;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.CREATOR;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MISCELLANEOUS_FIELD;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creator;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creditType;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creditWords;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -56,8 +58,8 @@ class HeaderUnknownKindReadTest extends UnitTest {
 
     private static String unknownCredit() {
         return openTag(MusicXmlTags.CREDIT)
-            + openTag(MusicXmlTags.CREDIT_TYPE) + UNKNOWN_KIND + closeTag(MusicXmlTags.CREDIT_TYPE)
-            + openTag(MusicXmlTags.CREDIT_WORDS) + "text" + closeTag(MusicXmlTags.CREDIT_WORDS)
+            + creditType(UNKNOWN_KIND)
+            + creditWords("text")
             + closeTag(MusicXmlTags.CREDIT);
     }
 
@@ -67,8 +69,7 @@ class HeaderUnknownKindReadTest extends UnitTest {
         return Stream.of(
             new UnknownKindCase("a <creator>",
                 MusicXmlRoundTripSupport.scoreWithIdentification(
-                    openTag(CREATOR, MusicXmlTags.TYPE, UNKNOWN_KIND) + "someone"
-                        + closeTag(CREATOR), ""),
+                    creator(UNKNOWN_KIND, "someone"), ""),
                 MusicXmlRoundTripSupport.scoreWithIdentification("", "")),
             new UnknownKindCase("a <miscellaneous-field>",
                 MusicXmlRoundTripSupport.scoreWithIdentification(

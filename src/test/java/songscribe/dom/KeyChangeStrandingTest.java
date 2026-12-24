@@ -35,7 +35,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * What an edit that moves a key strands on the lines it reaches, computed before the edit
@@ -96,17 +95,14 @@ class KeyChangeStrandingTest extends UnitTest {
     @BeforeAll
     void buildSongWithKeyChanges() {
         song = buildSong(
-            line -> {
-                line.line().setKey(DOCUMENT_KEY);
-                line.append(crotchet());
-            },
+            SongFactory.noteLine(DOCUMENT_KEY),
             line -> notesAroundKeyChange(line, CHANGED_KEY),
             line -> notesAroundKeyChange(line, DOCUMENT_KEY),
             line -> {
                 line.line().setKey(OWN_KEY);
                 notesAroundKeyChange(line, CHANGED_KEY);
             },
-            line -> line.append(crotchet()));
+            SongFactory.noteLine());
     }
 
     /**

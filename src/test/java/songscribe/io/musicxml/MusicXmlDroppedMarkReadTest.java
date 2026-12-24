@@ -53,12 +53,13 @@ import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.NEW_SYSTEM_PRINT;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_ACTUAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.endingMark;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.graceEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
@@ -123,20 +124,18 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     /** A note markup that leaves the {@code <time-modification>} out. */
     private static final String NO_TIME_MODIFICATION = "";
 
-    private static final String NEW_SYSTEM =
-        "      " + emptyTag(MusicXmlRoundTripSupport.PRINT, MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM, MusicXmlRoundTripSupport.YES) + '\n';
 
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
     private static final LineRange FIRST_LINE_RANGE = new LineRange(FIRST_LINE, FIRST_LINE);
 
-    /** The lines a span's notes land on when {@link #NEW_SYSTEM} splits them. */
+    /** The lines a span's notes land on when {@link #NEW_SYSTEM_PRINT} splits them. */
     private static final int CROSS_LINE_COUNT = 2;
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("crossLineCases")
     void testASpanOpeningOnOneLineAndClosingOnTheNextIsDropped(CrossLineCase testCase) throws Exception {
-        var result = parseResult(scoreWithMeasureBody(testCase.markupSplitBeforeLastNote(NEW_SYSTEM)));
+        var result = parseResult(scoreWithMeasureBody(testCase.markupSplitBeforeLastNote(NEW_SYSTEM_PRINT)));
 
         assertThat(result.song().getLines())
             .as("a line holds its own spans, so a span across two lines has no line to live on")
@@ -227,7 +226,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     void testAHairpinLeftOpenOnOneLineDoesNotTakeTheHairpinOfTheNextLine() throws Exception {
         var result = parseResult(scoreWithMeasureBody(
             wedge(MusicXmlRoundTripSupport.WEDGE_CRESCENDO) + middleCEighth() + middleCEighth()
-                + NEW_SYSTEM
+                + NEW_SYSTEM_PRINT
                 + wedge(MusicXmlRoundTripSupport.WEDGE_CRESCENDO) + middleCEighth()
                 + wedge(MusicXmlRoundTripSupport.TYPE_STOP) + middleCEighth()));
         var song = result.song();
@@ -334,8 +333,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
                 eighthRest(TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a tie on a grace note",
-                note(element(MusicXmlRoundTripSupport.GRACE, ""), MIDDLE_C_PITCH,
-                    element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
+                graceEighth(TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a trill starting on a rest",
                 eighthRest(trill(MusicXmlRoundTripSupport.TYPE_START)) + middleCEighth(trill(MusicXmlRoundTripSupport.TYPE_STOP)), 2,

@@ -42,7 +42,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
@@ -60,6 +59,7 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.build;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
@@ -298,10 +298,7 @@ class MusicXmlEndingTest extends UnitTest {
     }
 
     private static StaffElement annotated(StaffElement element) {
-        ElementWrite.writeDetached(
-            element, new ElementWrite.PutAttachment(new AnnotationAttachment(Annotation.of(ANNOTATION_TEXT))));
-
-        return element;
+        return marked(element, new AnnotationAttachment(Annotation.of(ANNOTATION_TEXT)));
     }
 
     private static ElementType typeAt(EndingCase testCase, int index) {

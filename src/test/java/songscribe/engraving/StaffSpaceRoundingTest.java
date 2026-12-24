@@ -118,12 +118,6 @@ class StaffSpaceRoundingTest extends UnitTest {
      */
     static Stream<ContainsSsCase> containsSsCases() {
         return Stream.of(
-            new ContainsSsCase("the middle line is on the grid", 0.0, true),
-            new ContainsSsCase("a whole staff space below is on the grid", 1.0, true),
-            new ContainsSsCase("the highest valid position is on the grid",
-                StaffPosition.MIN.toSs(), true),
-            new ContainsSsCase("the lowest valid position is on the grid",
-                StaffPosition.MAX.toSs(), true),
             new ContainsSsCase("half a position above the highest valid one rounds back onto it",
                 StaffPosition.MIN.toSs() - HALF_WAY_SS, true),
             new ContainsSsCase("a hair further above leaves the grid",
@@ -138,10 +132,7 @@ class StaffSpaceRoundingTest extends UnitTest {
                 Staff.halfSpacesToSs(StaffPosition.MAX.value() + 1), false));
     }
 
-    /** The rows of {@link #containsSsCases()} that fall outside the grid. */
-    static Stream<ContainsSsCase> offTheGridCases() {
-        return containsSsCases().filter(testCase -> !testCase.onTheGrid());
-    }
+
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("containsSsCases")

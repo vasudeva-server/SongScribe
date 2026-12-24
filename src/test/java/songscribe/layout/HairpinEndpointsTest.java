@@ -154,7 +154,7 @@ class HairpinEndpointsTest extends UnitTest {
         var wedgeRange = new ElementRange(FixtureLine.ANCHOR_INDEX, FixtureLine.END_INDEX);
         var wedge = addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, wedgeRange));
 
-        var columns = new ElementColumnBuilder(LineLayouts.LYRIC_MEASUREMENT).buildColumns(line);
+        var columns = LineLayouts.columnsOf(line);
 
         for (var index = 0; index < FixtureLine.LENGTH; index++) {
             columns.require(line.getElement(index)).setXSs(index * pitchSs);

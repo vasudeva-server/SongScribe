@@ -145,11 +145,9 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication() {
-        var original = AppearanceDriver.current();
-
-        try {
+        appearance.restoringAppearance(() -> {
             appearance.switchTo(Appearance.SYSTEM);
-            var dialog = openPreferences();
+            var dialog = dialogs.openPreferences();
             var radios = appearanceRadios();
             assertThat(radios.keySet()).as("a radio for every Appearance").containsExactly(Appearance.values());
 
@@ -163,16 +161,14 @@ class PreferencesDialogTest extends E2ETest {
             assertThat(samePixels(light, dark)).as("the window is retinted").isFalse();
 
             clickAppearance(dialog, radios, Appearance.SYSTEM);
-        } finally {
-            appearance.switchTo(original);
-        }
+        });
     }
 
     @Test
     void testAPageSizeChangeLaysOutTheOpenScoreAgain() {
         score.newSong();
 
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
 
         dialog.radioButton(PreferencesDialog.LETTER_RADIO).click();
         app.robot().waitForIdle();
@@ -188,7 +184,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testInvokingPreferencesWhileTheWindowIsOpenShowsNoSecondWindow() {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
 
         GuiActionRunner.execute(() -> Actions.PREFERENCES_ACTION.open());
         app.robot().waitForIdle();
@@ -198,25 +194,21 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testAnAppearanceSwitchedWhileTheWindowIsOpenMovesItsRadio() {
-        var original = AppearanceDriver.current();
-
-        try {
+        appearance.restoringAppearance(() -> {
             appearance.switchTo(Appearance.SYSTEM);
-            var dialog = openPreferences();
+            var dialog = dialogs.openPreferences();
             var radios = appearanceRadios();
 
             appearance.switchTo(Appearance.DARK);
 
             assertOnlySelected(dialog, radios, Appearance.DARK);
-        } finally {
-            appearance.switchTo(original);
-        }
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("playChecks")
     void testAPlayCheckShowsItsStoredValueAfterReopening(String name) {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
 
         var check = dialog.checkBox(name);
@@ -227,7 +219,7 @@ class PreferencesDialogTest extends E2ETest {
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
-        var reopened = openPreferences();
+        var reopened = dialogs.openPreferences();
         dialogs.selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
 
         assertThat(isSelected(reopened.checkBox(name).target()::isSelected)).as(name).isEqualTo(!before);
@@ -236,7 +228,7 @@ class PreferencesDialogTest extends E2ETest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("playSliders")
     void testAPlaySliderShowsItsStoredValueAfterReopening(String name) {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
 
         var slider = dialog.slider(name);
@@ -247,7 +239,7 @@ class PreferencesDialogTest extends E2ETest {
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
-        var reopened = openPreferences();
+        var reopened = dialogs.openPreferences();
         dialogs.selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
 
         var shown = reopened.slider(name).target();
@@ -256,7 +248,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testTheDurationSliderHasOneStopForEachNoteDurationWithItsLabel() {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.DURATION_SLIDER).target();
 
@@ -267,7 +259,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testADragLandingOnAStopChangesTheSetting() {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
@@ -288,7 +280,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testTheTempoSliderHasOneLabeledStopForEachPlaybackTempoAndStoresIt() {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
@@ -309,7 +301,7 @@ class PreferencesDialogTest extends E2ETest {
         var lastRow = instruments.size() - 1;
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program().number()));
 
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST).target();
 
@@ -322,7 +314,7 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt() {
         var instruments = loadedInstruments();
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
         var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
@@ -381,7 +373,7 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testPlayAndANewSongEachStopTheScaleWhilePreferencesHasTheFocus() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        loopPlayback();
+        playback.loopPlayback();
         var dialog = openInstrumentsTab();
 
         // By its shortcut, because a click on its toolbar button takes the focus from Preferences.
@@ -397,7 +389,7 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testAClickOnTheScaleButtonStopsTheScoreAndPlaysTheScale() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        loopPlayback();
+        playback.loopPlayback();
         var dialog = openInstrumentsTab();
         app.pressShortcut(PlaybackController.PLAY_STOP_ACTION);
         playback.awaitPlaybackStart();
@@ -438,14 +430,9 @@ class PreferencesDialogTest extends E2ETest {
         }
     }
 
-    /** Without the loop, the score of a short fixture can end before the test acts on it. */
-    private static void loopPlayback() {
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.LOOP_PLAYBACK, true));
-    }
-
     private DialogFixture openInstrumentsTab() {
         loadedInstruments();
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
 
         return dialog;
@@ -507,18 +494,14 @@ class PreferencesDialogTest extends E2ETest {
         return radios;
     }
 
-    private DialogFixture openPreferences() {
-        return dialogs.awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
-    }
-
     private <E extends Enum<E> & PrefsValue> void requireRadiosKeepTheirValues(RadioGroup<E> group) {
-        var dialog = openPreferences();
+        var dialog = dialogs.openPreferences();
 
         var last = clickEachRadio(dialog, group.radios(), group.key(), group.type());
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
-        var reopened = openPreferences();
+        var reopened = dialogs.openPreferences();
 
         assertOnlySelected(reopened, group.radios(), last);
     }

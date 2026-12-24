@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * How far a melisma and a hyphen reach past the column they start on — the promise that a column
@@ -71,8 +72,6 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     /** No case here draws a hyphen into a syllable on the line's first note, so any width serves. */
     private static final double HYPHEN_WIDTH_SS = 0.5;
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /** A fixture line has no staff header, so a mark entering it begins at its left edge. */
     private static final double ENTRY_XSS = 0.0;
@@ -133,13 +132,46 @@ class LyricLayoutBuilderTest extends UnitTest {
             .isCloseTo(syllableBoxLeftXSs(next) - SPACE_WIDTH_SS, within(TOLERANCE_SS));
     }
 
-    @Test
-    void testAHyphenLeftOpenAtTheEndOfALineReachesTheNextSyllableSlot() {
-        var opening = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES);
-        var barline = bareColumn(1, StaffElementFactory.singleBarline());
+    /**
+     * A hyphenated word left open whose next syllable slot stands behind a column that can take no
+     * syllable.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param opening     the column that opens the word
+     * @param middle      the column between it and the slot
+     */
+    private record DanglingHyphenCase(
+        String description, Supplier<ElementColumn> opening, Supplier<ElementColumn> middle) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<DanglingHyphenCase> danglingHyphenCases() {
+        return Stream.of(
+            new DanglingHyphenCase(
+                "a hyphen left open at the end of a line reaches the next syllable slot",
+                () -> syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES),
+                () -> bareColumn(1, StaffElementFactory.singleBarline())),
+            // A note with a grace note paired in front of it carries the grace's syllable, never one
+            // of its own, so it is not the slot the word continues on however note-like its type is.
+            new DanglingHyphenCase(
+                "a hyphen opened on a grace note reaches past the host that can bear no syllable",
+                () -> column(0, pairedGrace(null),
+                    new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.CONTINUES)),
+                () -> bareColumn(1, StaffElementFactory.crotchet())));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("danglingHyphenCases")
+    void testAHyphenLeftOpenReachesTheNextSyllableSlot(DanglingHyphenCase testCase) {
+        var opening = testCase.opening().get();
+        var middle = testCase.middle().get();
         var slot = bareColumn(2, StaffElementFactory.crotchet());
 
-        var result = build(List.of(opening, barline, slot));
+        var result = build(List.of(opening, middle, slot));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
 
         assertThat(hyphen.endXSs())
@@ -157,25 +189,6 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(hyphen.endXSs())
             .as("hyphens fill the space from the syllable to the exit limit")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
-    }
-
-    /**
-     * A note with a grace note paired in front of it carries the grace's syllable, never one of
-     * its own, so it is not the slot the word continues on however note-like its type is.
-     */
-    @Test
-    void testAHyphenOpenedOnAGraceNoteReachesPastTheHostThatCanBearNoSyllable() {
-        var opening = column(0, pairedGrace(null),
-            new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.CONTINUES));
-        var host = bareColumn(1, StaffElementFactory.crotchet());
-        var slot = bareColumn(2, StaffElementFactory.crotchet());
-
-        var result = build(List.of(opening, host, slot));
-        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
-
-        assertThat(hyphen.endXSs())
-            .as("the host carries the grace's syllable, so the word continues on the note after it")
-            .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
     }
 
     /**

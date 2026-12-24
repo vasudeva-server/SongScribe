@@ -62,8 +62,7 @@ class ScoreModeKeysTest extends E2ETest {
     void testEscapeInSelectModeClearsTheSelection() {
         var fixture = SongFixture.THREE_NOTES;
         score.loadFixture(fixture);
-        score.selectNote(fixture.at(Place.FIRST_NOTE));
-        app.shiftClickAt(score.elementScreenPoint(fixture.at(Place.THIRD_NOTE)));
+        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
         assertThat(score.selection()).as("the notes are selected").isNotNull();
 
         app.pressKey(ESCAPE);

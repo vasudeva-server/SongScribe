@@ -26,14 +26,17 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIOException;
@@ -74,24 +77,35 @@ class SongFileWriterTest extends UnitTest {
         assertOnlyFileIn(folder, file);
     }
 
-    @Test
-    void testASaveThroughASymbolicLinkChangesTheFileAndKeepsTheLink(
-        @TempDir Path folder, @TempDir Path linkFolder) throws IOException {
+    @FunctionalInterface
+    private interface LinkTarget {
 
-        var file = oldFile(folder);
-        var link = Files.createSymbolicLink(linkFolder.resolve("link.musicxml"), file);
-
-        save(link);
-
-        assertThat(link).isSymbolicLink();
-        assertHoldsTheSong(file);
+        /** The file in {@code folder} that the link names. */
+        Path in(Path folder) throws IOException;
     }
 
-    @Test
-    void testASaveThroughASymbolicLinkToNoFileMakesTheFileAndKeepsTheLink(
-        @TempDir Path folder, @TempDir Path linkFolder) throws IOException {
+    private record SymbolicLinkCase(String description, LinkTarget target) {
 
-        var file = folder.resolve("new.musicxml");
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<SymbolicLinkCase> symbolicLinkCases() {
+        return Stream.of(
+            new SymbolicLinkCase("a link to a file is kept and the file is changed", SongFileWriterTest::oldFile),
+            new SymbolicLinkCase("a link to no file is kept and the file is made",
+                folder -> folder.resolve("new.musicxml"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("symbolicLinkCases")
+    void testASaveThroughASymbolicLinkWritesTheFileAndKeepsTheLink(
+        SymbolicLinkCase testCase, @TempDir Path folder, @TempDir Path linkFolder) throws IOException {
+
+        var file = testCase.target().in(folder);
         var link = Files.createSymbolicLink(linkFolder.resolve("link.musicxml"), file);
 
         save(link);
@@ -146,7 +160,7 @@ class SongFileWriterTest extends UnitTest {
     }
 
     private static void assertHoldsTheSong(Path file) {
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success ->
                 assertThat(success.format()).isEqualTo(SongFormat.MUSICXML));
     }

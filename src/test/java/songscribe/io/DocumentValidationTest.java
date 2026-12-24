@@ -21,14 +21,15 @@ package songscribe.io;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.ThrowingSupplier;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -36,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.TempoSongs.marked;
 
 /** A damaged value is refused with a message that names what was damaged. */
 class DocumentValidationTest extends UnitTest {
@@ -56,22 +58,53 @@ class DocumentValidationTest extends UnitTest {
 
     private static final double WRITTEN_DOUBLE = 1.5;
 
-    @Test
-    void testAnIndexRangeInsideTheElementsIsReturned() throws SAXException {
-        assertThat(DocumentValidation.requireRangeInLine(new IndexPair(INDEX_INSIDE, LAST_INDEX), ELEMENT_COUNT, KIND))
-            .isEqualTo(new ElementRange(INDEX_INSIDE, LAST_INDEX));
+    private record AcceptedRangeCase(String description, ThrowingSupplier<ElementRange> read, ElementRange expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testAPositionInsideTheElementsIsReturnedAsASingleRange() throws SAXException {
-        assertThat(DocumentValidation.requirePositionInLine(INDEX_INSIDE, ELEMENT_COUNT, KIND))
-            .isEqualTo(ElementRange.single(INDEX_INSIDE));
+    private record ParsedValueCase(String description, ThrowingSupplier<Object> parse, Object expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testAStartEqualToTheEndIsAccepted() throws SAXException {
-        assertThat(DocumentValidation.requireRangeInLine(new IndexPair(INDEX_INSIDE, INDEX_INSIDE), ELEMENT_COUNT, KIND))
-            .isEqualTo(ElementRange.single(INDEX_INSIDE));
+    /**
+     * @param named the part of the refusal that names the damaged value
+     */
+    private record RefusedValueCase(String description, ThrowingCallable read, String named) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<AcceptedRangeCase> acceptedRangeCases() {
+        return Stream.of(
+            new AcceptedRangeCase("an index range inside the elements is returned",
+                () -> DocumentValidation.requireRangeInLine(
+                    new IndexPair(INDEX_INSIDE, LAST_INDEX), ELEMENT_COUNT, KIND),
+                new ElementRange(INDEX_INSIDE, LAST_INDEX)),
+            new AcceptedRangeCase("a position inside the elements is returned as a single range",
+                () -> DocumentValidation.requirePositionInLine(INDEX_INSIDE, ELEMENT_COUNT, KIND),
+                ElementRange.single(INDEX_INSIDE)),
+            new AcceptedRangeCase("a start equal to the end is accepted",
+                () -> DocumentValidation.requireRangeInLine(
+                    new IndexPair(INDEX_INSIDE, INDEX_INSIDE), ELEMENT_COUNT, KIND),
+                ElementRange.single(INDEX_INSIDE))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("acceptedRangeCases")
+    void testARangeInsideTheElementsIsReturned(AcceptedRangeCase testCase) throws Throwable {
+        assertThat(testCase.read().get()).isEqualTo(testCase.expected());
     }
 
     @Test
@@ -95,50 +128,52 @@ class DocumentValidationTest extends UnitTest {
         DocumentValidation.requireTrue(new TagName("flag"), "true");
     }
 
-    @Test
-    void testAFlagThatIsNotTrueIsRefused() {
-        assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> DocumentValidation.requireTrue(new TagName("flag"), "false"))
-            .withMessageContaining("flag");
-    }
-
-    @Test
-    void testAnIntegerThatIsWrittenIsParsed() throws SAXException {
-        assertThat(DocumentValidation.parseIntOrThrow(new TagName("count"), String.valueOf(WRITTEN_INT))).isEqualTo(WRITTEN_INT);
-    }
-
-    @Test
-    void testAnIntegerThatIsNoNumberIsRefused() {
-        assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> DocumentValidation.parseIntOrThrow(new TagName("count"), "twelve"))
-            .withMessageContaining("count");
-    }
-
-    @Test
-    void testADecimalThatIsWrittenIsParsed() throws SAXException {
-        assertThat(DocumentValidation.parseDoubleOrThrow(new TagName("width"), String.valueOf(WRITTEN_DOUBLE)))
-            .isEqualTo(WRITTEN_DOUBLE);
-    }
-
-    @Test
-    void testADecimalThatIsNoNumberIsRefused() {
-        assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), "wide"))
-            .withMessageContaining("width");
+    static Stream<ParsedValueCase> parsedValueCases() {
+        return Stream.of(
+            new ParsedValueCase("an integer that is written is parsed",
+                () -> DocumentValidation.parseIntOrThrow(new TagName("count"), String.valueOf(WRITTEN_INT)),
+                WRITTEN_INT),
+            new ParsedValueCase("a decimal that is written is parsed",
+                () -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), String.valueOf(WRITTEN_DOUBLE)),
+                WRITTEN_DOUBLE)
+        );
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("notFiniteDecimals")
-    void testADecimalWhoseTextIsNotFiniteIsRefused(String text) {
+    @MethodSource("parsedValueCases")
+    void testAWrittenNumberIsParsed(ParsedValueCase testCase) throws Throwable {
+        assertThat(testCase.parse().get()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<RefusedValueCase> refusedValueCases() {
+        return Stream.of(
+            new RefusedValueCase("a flag that is not true",
+                () -> DocumentValidation.requireTrue(new TagName("flag"), "false"), "flag"),
+            new RefusedValueCase("an integer that is no number",
+                () -> DocumentValidation.parseIntOrThrow(new TagName("count"), "twelve"), "count"),
+            refusedDecimal("a decimal that is no number", "wide"),
+            refusedDecimal("a decimal that is NaN", "NaN"),
+            refusedDecimal("a decimal that is positive infinity", "Infinity"),
+            refusedDecimal("a decimal that is negative infinity", "-Infinity")
+        );
+    }
+
+    private static RefusedValueCase refusedDecimal(String description, String text) {
+        return new RefusedValueCase(
+            description, () -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), text), "width");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedValueCases")
+    void testAValueThatIsNotOfItsKindIsRefused(RefusedValueCase testCase) {
         assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), text))
-            .withMessageContaining("width");
+            .isThrownBy(testCase.read())
+            .withMessageContaining(testCase.named());
     }
 
     @Test
-    void testASecondAttachmentOfOneKindIsRefused() throws SAXException {
-        var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(new FermataAttachment()));
+    void testASecondAttachmentOfOneKindIsRefused() {
+        var note = marked(crotchet(), new FermataAttachment());
 
         assertThatExceptionOfType(DamagedDocumentException.class)
             .isThrownBy(() -> DocumentValidation.refuseSecondAttachment(note, new FermataAttachment()))
@@ -146,16 +181,11 @@ class DocumentValidationTest extends UnitTest {
     }
 
     @Test
-    void testAnAttachmentOfAnotherKindIsAccepted() throws SAXException {
-        var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(new FermataAttachment()));
+    void testAnAttachmentOfAnotherKindIsAccepted() {
+        var note = marked(crotchet(), new FermataAttachment());
 
         assertThatCode(() -> DocumentValidation.refuseSecondAttachment(
             note, new DynamicAttachment(DynamicAttachment.DynamicType.PIANO)))
             .doesNotThrowAnyException();
-    }
-
-    private static Stream<String> notFiniteDecimals() {
-        return Stream.of("NaN", "Infinity", "-Infinity");
     }
 }

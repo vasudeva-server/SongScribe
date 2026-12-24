@@ -21,38 +21,86 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javax.sound.midi.Sequence;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.PreferenceToggleAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
+ * The playback toolbar and what playback does to the rest of the application.
+ * <p>
  * The Play button starts the song at the selection and ends the scale of the preferences, and a
- * preference changed while the song plays applies to it. What the sequence holds for a song is unit-tested in {@code songscribe.midi}.
+ * preference changed while the song plays applies to it. The Loop and Play with Repeats buttons each
+ * toggle their selected state. While the song's repeats are unbalanced, Play with repeats disables
+ * the Play button, whose tooltip gives the reason; which rule blocks playback is a declaration in
+ * {@link songscribe.lint.LintRule}. A command that the score refuses on the current selection stays
+ * disabled when playback ends, since playback disables every command here and its end recomputes
+ * them all. What the sequence holds for a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
     private final PlaybackDriver playback = new PlaybackDriver();
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final EnumMap<PrefsKey, Boolean> startValues = new EnumMap<>(PrefsKey.class);
+
+    /**
+     * @param action answers the action, which exists only once the frame is built
+     * @param key    the preference that the action stores
+     */
+    private record ToggleCase(String description, Supplier<PreferenceToggleAction> action, PrefsKey key) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ToggleCase> toggleCases() {
+        return Stream.of(
+            new ToggleCase("loop playback", () -> PlaybackController.LOOP_PLAYBACK_ACTION, PrefsKey.LOOP_PLAYBACK),
+            new ToggleCase(
+                "play with repeats", () -> PlaybackController.PLAY_WITH_REPEATS_ACTION, PrefsKey.PLAY_WITH_REPEATS));
+    }
+
+    @BeforeEach
+    void rememberPreferences() {
+        toggleCases().forEach(testCase ->
+            startValues.put(testCase.key(), AppDriver.readOnEventThread(() -> Prefs.getBoolean(testCase.key()))));
+    }
 
     @AfterEach
     void stopAndRestoreThePreferences() {
         playback.stopPlayback();
-        GuiActionRunner.execute(() -> {
-            Prefs.reset(PrefsKey.PLAYBACK_TEMPO);
-            Prefs.reset(PrefsKey.LOOP_PLAYBACK);
+        GuiActionRunner.execute(() -> Prefs.reset(PrefsKey.PLAYBACK_TEMPO));
+        startValues.forEach((key, value) -> {
+            var action = toggleCases().filter(testCase -> testCase.key() == key).findFirst().orElseThrow().action().get();
+
+            GuiActionRunner.execute(() -> {
+                Prefs.put(key, value);
+                action.setSelected(value);
+            });
         });
     }
 
@@ -80,12 +128,12 @@ class PlaybackTest extends E2ETest {
         score.deselectAll();
         // Without a loop the song can end during the steps in Preferences, on a slow machine or in
         // the slow mode of the suite.
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.LOOP_PLAYBACK, true));
+        playback.loopPlayback();
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
         playback.awaitPlaybackStart();
         var tempoBefore = playback.firstTempo();
 
-        var dialog = dialogs.awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
+        var dialog = dialogs.openPreferences();
 
         try {
             dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
@@ -105,8 +153,8 @@ class PlaybackTest extends E2ETest {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         score.deselectAll();
         // Without a loop the song can end before the last check.
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.LOOP_PLAYBACK, true));
-        var dialog = dialogs.awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
+        playback.loopPlayback();
+        var dialog = dialogs.openPreferences();
         Sequence scale;
 
         try {
@@ -142,5 +190,132 @@ class PlaybackTest extends E2ETest {
     private void close(DialogFixture dialog) {
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("toggleCases")
+    void testTheButtonTogglesItsSelectedState(ToggleCase testCase) {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        var action = testCase.action().get();
+        var before = AppDriver.readOnEventThread(action::isSelected);
+        assertThat(app.isEnabled(action)).as("the button is enabled").isTrue();
+
+        app.clickToolbarButton(action);
+
+        assertThat(AppDriver.readOnEventThread(action::isSelected)).as("the click toggles the button").isEqualTo(!before);
+    }
+
+    @Test
+    void testBalancedRepeatsGiveThePlayTooltip() {
+        playWithRepeats();
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
+            .as("balanced repeats leave Play enabled").isTrue();
+        assertThat(playButtonToolTip()).as("with balanced repeats")
+            .contains(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP))
+            .doesNotContain(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP));
+    }
+
+    @Test
+    void testUnbalancedRepeatsDisablePlayAndItsTooltipGivesTheReason() {
+        playWithRepeats();
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
+            .as("unbalanced repeats disable Play").isFalse();
+        assertThat(playButtonToolTip()).as("with unbalanced repeats")
+            .contains(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP))
+            .doesNotContain(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP));
+    }
+
+    /** Unbalanced repeats block only a playback that plays the repeats. */
+    private static void playWithRepeats() {
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_WITH_REPEATS, true));
+    }
+
+    private String playButtonToolTip() {
+        var button = app.findButtonByName(PlaybackController.PLAY_STOP_ACTION.getActionCommand());
+
+        return String.valueOf(GuiActionRunner.execute(() -> {
+            return button.getToolTipText();
+        }));
+    }
+
+    @Test
+    void testEachCommandHasTheSameStateOnTheRunOfNotesAfterPlaybackAsBefore() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+
+        // A run of half notes on different pitches takes no beam and no tie.
+        score.selectRange(
+            SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE),
+            SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE));
+        var onTheRun = enabledStates();
+        assertThat(onTheRun)
+            .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), true)
+            .containsEntry(Actions.TOGGLE_BEAM_ACTION.getActionCommand(), false)
+            .containsEntry(Actions.TOGGLE_TIE_ACTION.getActionCommand(), false);
+        assertThat(Actions.TOGGLE_TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
+            .anyMatch(app::isEnabled)
+            .anyMatch(action -> !app.isEnabled(action));
+        playAndStop();
+        assertThat(enabledStates()).as("on the run, after playback").isEqualTo(onTheRun);
+    }
+
+    @Test
+    void testEachCommandHasTheSameStateOnTheRestAfterPlaybackAsBefore() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+
+        // A rest has no stem, and the song's first element takes no tempo change or beat change.
+        var rest = SongFixture.REST_AND_HALF_NOTES.at(Place.REST);
+        score.selectNote(rest);
+        var onTheRest = enabledStates();
+        assertThat(onTheRest)
+            .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), false)
+            .containsEntry(Actions.TEMPO_CHANGE_ACTION.getActionCommand(), false)
+            .containsEntry(Actions.BEAT_CHANGE_ACTION.getActionCommand(), false);
+        playAndStop();
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getSingleSelectedElement()))
+            .as("the rest is still selected")
+            .isSameAs(GuiActionRunner.execute(() -> score.song().elementAt(rest)));
+        assertThat(enabledStates()).as("on the rest, after playback").isEqualTo(onTheRest);
+    }
+
+    private void playAndStop() {
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            playback.awaitPlaybackStart();
+            assertThat(enabledStates()).as("playback disables every command").doesNotContainValue(true);
+        } finally {
+            playback.stopPlayback();
+        }
+
+        playback.awaitPlaybackStop();
+        app.robot().waitForIdle();
+    }
+
+    /** Whether each command is enabled, by its action command. */
+    private static Map<String, Boolean> enabledStates() {
+        return AppDriver.readOnEventThread(() -> {
+            var states = new LinkedHashMap<String, Boolean>();
+
+            commands().forEach(action -> states.put(action.getActionCommand(), action.isEnabled()));
+
+            return states;
+        });
+    }
+
+    private static Stream<UIAction> commands() {
+        return Stream.concat(
+            Stream.of(
+                Actions.TOGGLE_BEAM_ACTION,
+                Actions.TOGGLE_TIE_ACTION,
+                Actions.FLIP_STEM_DIRECTION_ACTION,
+                Actions.AUTO_STEM_DIRECTION_ACTION,
+                Actions.TEMPO_CHANGE_ACTION,
+                Actions.BEAT_CHANGE_ACTION),
+            Actions.TOGGLE_TUPLET_ACTIONS.stream());
     }
 }

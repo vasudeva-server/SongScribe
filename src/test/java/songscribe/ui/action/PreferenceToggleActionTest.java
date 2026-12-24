@@ -20,20 +20,24 @@
 
 package songscribe.ui.action;
 
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import javax.swing.Action;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import songscribe.UnitTest;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PreferenceToggleActionTest {
+class PreferenceToggleActionTest extends UnitTest {
 
     private static final PrefsKey KEY = PrefsKey.LOOP_PLAYBACK;
     private static final int ICON_SIZE = 20;
@@ -76,25 +80,35 @@ class PreferenceToggleActionTest {
         assertThat(action.isSelected()).isEqualTo(stored);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void testSettingTheSelectedStateStoresItInThePreference(boolean selected) {
-        Prefs.put(KEY, !selected);
-        var action = new TestToggleAction(frame);
+    private record ChangeCase(String description, BiConsumer<TestToggleAction, Boolean> change, boolean selected) {
 
-        action.setSelected(selected);
-
-        assertThat(Prefs.getBoolean(KEY)).isEqualTo(selected);
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void testAChangeThroughThePropertyStoresItInThePreference(boolean selected) {
-        Prefs.put(KEY, !selected);
+    static Stream<ChangeCase> changeCases() {
+        BiConsumer<TestToggleAction, Boolean> setter = TestToggleAction::setSelected;
+        BiConsumer<TestToggleAction, Boolean> property =
+            (action, selected) -> action.putValue(Action.SELECTED_KEY, selected);
+
+        return Stream.of(
+            new ChangeCase("set as selected", setter, true),
+            new ChangeCase("set as not selected", setter, false),
+            new ChangeCase("selected through the property", property, true),
+            new ChangeCase("deselected through the property", property, false)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("changeCases")
+    void testAChangeOfTheSelectedStateStoresItInThePreference(ChangeCase testCase) {
+        Prefs.put(KEY, !testCase.selected());
         var action = new TestToggleAction(frame);
 
-        action.putValue(Action.SELECTED_KEY, selected);
+        testCase.change().accept(action, testCase.selected());
 
-        assertThat(Prefs.getBoolean(KEY)).isEqualTo(selected);
+        assertThat(Prefs.getBoolean(KEY)).isEqualTo(testCase.selected());
     }
 }

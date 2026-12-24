@@ -30,7 +30,6 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
-import songscribe.dom.NoteValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ReportedChanges.placesReportedUnder;
@@ -40,9 +39,9 @@ import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.legacyDocument;
 import static songscribe.io.XmlFixtures.legacyLine;
 import static songscribe.io.XmlFixtures.legacyNote;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.NEW_SYSTEM_PRINT;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.graceEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
@@ -57,10 +56,7 @@ class GraceGlissandoReadTest extends UnitTest {
     private static final int GRACE_INDEX = 1;
 
     /** A middle-C grace eighth that opens a glissando. */
-    private static final String GRACE_WITH_GLISSANDO_START = note(
-        element(MusicXmlRoundTripSupport.GRACE, ""),
-        MIDDLE_C_PITCH,
-        element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)),
+    private static final String GRACE_WITH_GLISSANDO_START = graceEighth(
         element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(
             MusicXmlRoundTripSupport.SLIDE,
             MusicXmlRoundTripSupport.ATTR_TYPE,
@@ -74,10 +70,7 @@ class GraceGlissandoReadTest extends UnitTest {
     private static final String MUSICXML_DOCUMENT = scoreWithMeasureBody(
         middleCEighth()
             + GRACE_WITH_GLISSANDO_START
-            + emptyTag(
-                MusicXmlRoundTripSupport.PRINT,
-                MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM,
-                MusicXmlRoundTripSupport.YES)
+            + NEW_SYSTEM_PRINT
             + middleCEighth(GLISSANDO_STOP));
 
     private static final String LEGACY_DOCUMENT = legacyDocument(

@@ -68,8 +68,7 @@ class SoleLineDeletionTest extends E2ETest {
     }
 
     private void deleteTheSoleLine() {
-        score.enterSelectMode();
-        app.clickAt(score.staffHeaderPoint(SOLE_LINE));
+        score.selectLine(SOLE_LINE);
         app.clickMenuItem(Actions.DELETE_ACTION);
     }
 

@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
+import songscribe.binding.NotifiedValues;
 import songscribe.binding.ObservableValue;
 import songscribe.ui.component.MyJTextArea;
 import songscribe.ui.component.MyJTextField;
@@ -71,9 +72,7 @@ class ControlsTest extends UnitTest {
     @MethodSource("programWriteCases")
     void testAProgramWriteNotifiesOnceWithTheNewText(ProgramWriteCase testCase) {
         var view = testCase.view();
-        var seen = new ArrayList<String>();
-        var bindings = new Bindings();
-        bindings.onNotify(view, () -> seen.add(view.get()));
+        var seen = NotifiedValues.of(new Bindings(), view);
 
         testCase.control().setText("Paris");
         testCase.control().setText("Rome");
@@ -87,9 +86,7 @@ class ControlsTest extends UnitTest {
     void testTypingNotifiesAsTheTimingSays(Timing timing) throws BadLocationException {
         var field = new MyJTextField();
         var property = Controls.text(field, timing);
-        var seen = new ArrayList<String>();
-        var bindings = new Bindings();
-        bindings.onNotify(property, () -> seen.add(property.get()));
+        var seen = NotifiedValues.of(new Bindings(), property);
 
         // Typing changes the document and does not call setText.
         field.getDocument().insertString(0, "Paris", null);
@@ -163,9 +160,7 @@ class ControlsTest extends UnitTest {
             property.set(LAST_ROW);
         }
 
-        var seen = new ArrayList<Integer>();
-        var bindings = new Bindings();
-        bindings.onNotify(property, () -> seen.add(property.get()));
+        var seen = NotifiedValues.of(new Bindings(), property);
         list.setValueIsAdjusting(testCase.adjustment() == Adjustment.ADJUSTING);
 
         // What a Cmd-click or Ctrl+Space on the selected row does.

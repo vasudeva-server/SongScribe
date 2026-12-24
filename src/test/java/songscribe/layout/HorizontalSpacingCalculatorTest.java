@@ -63,6 +63,7 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * A line whose last syllable opens a hyphen or a melisma into the next line is solved at every staff
@@ -112,8 +113,6 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     private static final double NARROWEST_MARGIN_SS = 1.0;
     private static final double WIDEST_MARGIN_SS = 60.0;
     private static final double MARGIN_STEP_SS = 0.05;
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /**
      * A connector that the line's last syllable opens into the next line.
@@ -166,13 +165,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     private static OpenConnectorCase connectorCase(
         String description, Supplier<List<StaffElement>> elements, SyllableEnd end) {
 
-        if (end.continuesWord()) {
-            return new OpenConnectorCase(description, elements,
-                LyricConnectorLayout.Kind.HYPHEN, LYRIC_FONT_METRICS.widths().hyphenWidthSs());
-        }
+        var kind = end.continuesWord()
+            ? LyricConnectorLayout.Kind.HYPHEN
+            : LyricConnectorLayout.Kind.DANGLING_EXTENDER;
 
-        return new OpenConnectorCase(description, elements,
-            LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS);
+        return new OpenConnectorCase(description, elements, kind,
+            LineLayouts.minimumConnectorLengthSs(end, LYRIC_FONT_METRICS.widths()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -320,7 +318,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     static Stream<FirstNoteCase> firstNoteCases() {
-        return headerKeys().flatMap(key -> Stream.of(
+        return LineLayouts.headerKeys().flatMap(key -> Stream.of(
             new FirstNoteCase("a bare note after " + key, key, null, null, false),
             new FirstNoteCase("an accidental after " + key, key, Accidental.DOUBLE_FLAT, null, false),
             new FirstNoteCase("a short syllable under a bare note after " + key, key, null, SHORT_SYLLABLE, false),
@@ -374,12 +372,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             .isCloseTo(gapEndXSs, within(TOLERANCE_SS));
     }
 
-    static Stream<Key> headerKeys() {
-        return Stream.of(Key.NO_ACCIDENTALS, Key.TWO_SHARPS);
-    }
-
     @ParameterizedTest(name = "{0}")
-    @MethodSource("headerKeys")
+    @MethodSource("songscribe.layout.LineLayouts#headerKeys")
     void testASyllableWiderThanAPairThatTheGapKeepsClearDoesNotMoveTheFirstNote(Key key) {
         var fittedLines = fittedLines(() -> buildSong(
             line -> {

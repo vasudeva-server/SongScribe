@@ -178,14 +178,6 @@ class AttributionTest extends UnitTest {
         );
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("wordingCases")
-    void testTheWordingOfACreditFollowsItsSourceAndSriChinmoyIsAlwaysBy(CreditCase testCase) {
-        var lines = testCase.attribution().lines(testCase.hasTranslation());
-
-        assertThat(lines.credits()).isEqualTo(testCase.expected());
-    }
-
     static Stream<CreditCase> sharedCreditCases() {
         var sri = CreditedName.SRI_CHINMOY;
         var twoLines = new CreditedName("Alice\nCarol");
@@ -228,8 +220,8 @@ class AttributionTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("sharedCreditCases")
-    void testTheRolesOfOneNameShareACreditInRoleOrderAndTheNameStandsBelow(CreditCase testCase) {
+    @MethodSource({"wordingCases", "sharedCreditCases"})
+    void testTheCreditsAreWordedBySourceAndTheRolesOfOneNameShareOne(CreditCase testCase) {
         var lines = testCase.attribution().lines(testCase.hasTranslation());
 
         assertThat(lines.credits()).isEqualTo(testCase.expected());

@@ -73,15 +73,7 @@ class ElementChangeTest extends UnitTest {
 
     /** The fixture line. */
     private static Line fixtureLine() {
-        var line = detachedLine();
-        line.addElement(crotchet());
-        line.addElement(crotchet());
-        line.addElement(repeatRight());
-        line.addElement(crotchet());
-        line.addElement(crotchet());
-        line.addElement(crotchet());
-
-        return line;
+        return lineOf(crotchet(), crotchet(), repeatRight(), crotchet(), crotchet(), crotchet());
     }
 
     static Stream<ProjectionCase> projectionCases() {

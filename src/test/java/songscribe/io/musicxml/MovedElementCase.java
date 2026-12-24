@@ -25,10 +25,8 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 
 import static songscribe.dom.SongFactory.songOfLines;
@@ -37,6 +35,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.KEY;
 
@@ -77,7 +76,7 @@ record MovedElementCase(
 
     Song songWith(double xOffsetSs) {
         var line = elements.get();
-        ElementWrite.writeDetached(line.get(movedIndex), new ElementWrite.SetUserXOffset(new Ss(xOffsetSs)));
+        movedSideways(line.get(movedIndex), xOffsetSs);
 
         return songOfLines(line);
     }

@@ -20,6 +20,7 @@
 package songscribe.hit;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -125,15 +126,12 @@ class HitTargetLivenessTest extends UnitTest {
         /** Edits the note and undoes the edit, which restores its state onto the same note. */
         void undoAnEditToTheNote() {
             var song = line.getSong();
-            var recorder = new BatchRecorder(song);
 
-            try {
+            BatchRecorder.whileRecording(song, recorder -> {
                 song.withModification(() -> line.write(note,
                     new ElementWrite.SetStaffPosition(new StaffPosition(note.getStaffPosition().value() + 1))));
                 recorder.edits().getFirst().undo();
-            } finally {
-                recorder.dispose();
-            }
+            });
         }
     }
 
@@ -394,24 +392,32 @@ class HitTargetLivenessTest extends UnitTest {
         assertThat(target.isLiveOn(song.getLine(THIRD_LINE))).as("a line that draws neither note").isFalse();
     }
 
-    @Test
-    void testATieTargetIsNotLiveOnceItsNoteIsUntied() {
-        var song = songOfElements(DOTTED_BEAT_TEMPO, List.of(List.of(crotchet(), crotchet())));
-        var line = song.getLine(FIRST_LINE);
-        var anchor = (NoteElement) line.getElement(0);
-        song.withModification(() -> line.addTie(anchor));
-        var tie = anchor.tie();
+    /**
+     * An edit after which the target of the first note's tie is not live.
+     *
+     * @param description     the case, which doubles as the parameterized display name
+     * @param edit            the edit of the line whose first two notes are tied
+     * @param anchorStaysTied whether the first note still carries a tie after the edit
+     */
+    private record TieEditCase(String description, Consumer<Line> edit, boolean anchorStaysTied) {
 
-        assertThat(tie).isNotNull();
-
-        var target = new HitTarget.Tie(tie);
-        song.withModification(() -> line.removeTie(anchor));
-
-        assertThat(target.isLiveOn(line)).isFalse();
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testATieTargetIsNotLiveOnceItsNoteIsTiedToAnotherNote() {
+    static Stream<TieEditCase> tieEditCases() {
+        return Stream.of(
+            new TieEditCase("a tie target is not live once its note is untied",
+                line -> line.removeTie((NoteElement) line.getElement(0)), false),
+            new TieEditCase("a tie target is not live once its note is tied to another note",
+                line -> line.insertRun(1, List.of(crotchet())), true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tieEditCases")
+    void testATieTargetIsNotLiveOnceItsTieIsReplacedOrRemoved(TieEditCase testCase) {
         var song = songOfElements(DOTTED_BEAT_TEMPO, List.of(List.of(crotchet(), crotchet())));
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(0);
@@ -421,9 +427,9 @@ class HitTargetLivenessTest extends UnitTest {
         assertThat(tie).isNotNull();
 
         var target = new HitTarget.Tie(tie);
-        song.withModification(() -> line.insertRun(1, List.of(crotchet())));
+        song.withModification(() -> testCase.edit().accept(line));
 
-        assertThat(anchor.tie()).as("the anchor is still tied").isNotNull();
+        assertThat(anchor.tie() != null).as("whether the anchor is still tied").isEqualTo(testCase.anchorStaysTied());
         assertThat(target.isLiveOn(line)).isFalse();
     }
 }

@@ -38,10 +38,7 @@ import songscribe.dom.PersonYears;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.openTag;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ATTR_TYPE;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.CREATOR;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creator;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
@@ -62,10 +59,18 @@ class MusicXmlDateReadTest extends UnitTest {
     private static final String VIVEKANANDA = "Swami Vivekananda";
 
     /**
+     * @param creators the {@code <creator>} elements of the file
+     * @param music the date of the music as the file states it
+     * @param words the date of the words as the file states it, or {@code ""} for none
      * @param reasons the reason of each entry that the load reports of a date
      */
     private record DateCase(
-        String description, String music, String words, PartialDate expectedMusic, PartialDate expectedWords,
+        String description,
+        String creators,
+        String music,
+        String words,
+        PartialDate expectedMusic,
+        PartialDate expectedWords,
         List<ChangeReason> reasons
     ) {
 
@@ -79,65 +84,44 @@ class MusicXmlDateReadTest extends UnitTest {
         var none = PartialDate.EmptyDate.INSTANCE;
         var valid = day(VALID_DATE);
         var changed = day("1983-02-28");
+        var musicFrom2015 = outOfSriChinmoysYears(DatedPart.MUSIC, "2015");
 
         return Stream.of(
-            new DateCase("blank text states no date", "", "", none, none, List.of()),
-            new DateCase("a music date with a day that does not exist", IMPOSSIBLE_DAY, VALID_DATE, changed, valid,
+            new DateCase("blank text states no date", "", "", "", none, none, List.of()),
+            new DateCase("a music date with a day that does not exist", "", IMPOSSIBLE_DAY, VALID_DATE,
+                changed, valid,
                 List.of(new ChangeReason.DayChanged(DatedPart.MUSIC, IMPOSSIBLE_DAY, changed))),
-            new DateCase("a words date with a day that does not exist", VALID_DATE, IMPOSSIBLE_DAY, valid, changed,
+            new DateCase("a words date with a day that does not exist", "", VALID_DATE, IMPOSSIBLE_DAY,
+                valid, changed,
                 List.of(new ChangeReason.DayChanged(DatedPart.WORDS, IMPOSSIBLE_DAY, changed))),
-            new DateCase("two malformed dates", "1970s", "Spring", none, none,
+            new DateCase("two malformed dates", "", "1970s", "Spring", none, none,
                 List.of(
                     new ChangeReason.NoDate(DatedPart.MUSIC, "1970s"),
                     new ChangeReason.NoDate(DatedPart.WORDS, "Spring"))),
             new DateCase("a day that does not exist, in a year out of range, gives one entry",
-                IMPOSSIBLE_DAY_OUT_OF_RANGE, "", none, none,
+                "", IMPOSSIBLE_DAY_OUT_OF_RANGE, "", none, none,
                 List.of(new ChangeReason.DateOutOfRange(
-                    DatedPart.MUSIC, day("2015-02-28"), PersonYears.SRI_CHINMOY)))
-        );
-    }
-
-    /**
-     * @param music the year of the music
-     * @param words the year of the words, or {@code ""} for a file that states none
-     * @param reasons the reason of each entry that the load reports of a date
-     */
-    private record PersonDateCase(
-        String description,
-        String composer,
-        String music,
-        String lyricist,
-        String words,
-        PartialDate expectedMusic,
-        PartialDate expectedWords,
-        List<ChangeReason> reasons
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<PersonDateCase> personDateCases() {
-        var none = PartialDate.EmptyDate.INSTANCE;
-        var musicFrom2015 = outOfSriChinmoysYears(DatedPart.MUSIC, "2015");
-
-        return Stream.of(
-            new PersonDateCase(
+                    DatedPart.MUSIC, day("2015-02-28"), PersonYears.SRI_CHINMOY))),
+            new DateCase(
                 "music by Sri Chinmoy from 2015",
-                CreditedName.SRI_CHINMOY.text(), "2015", VIVEKANANDA, "", none, none, musicFrom2015),
-            new PersonDateCase(
+                creators(CreditedName.SRI_CHINMOY.text(), VIVEKANANDA), "2015", "", none, none, musicFrom2015),
+            new DateCase(
                 "words with no lyricist from 1895, music by Sri Chinmoy from 1997",
-                CreditedName.SRI_CHINMOY.text(), "1997", "", "1895", year("1997"), none,
+                creators(CreditedName.SRI_CHINMOY.text(), ""), "1997", "1895", year("1997"), none,
                 outOfSriChinmoysYears(DatedPart.WORDS, "1895")),
-            new PersonDateCase(
+            new DateCase(
                 "words by Swami Vivekananda and music by Sri Chinmoy, both from 2015",
-                CreditedName.SRI_CHINMOY.text(), "2015", VIVEKANANDA, "2015", none, year("2015"), musicFrom2015),
-            new PersonDateCase(
+                creators(CreditedName.SRI_CHINMOY.text(), VIVEKANANDA), "2015", "2015", none, year("2015"),
+                musicFrom2015),
+            new DateCase(
                 "words by Swami Vivekananda from 1895, music by Sri Chinmoy from 1997",
-                CreditedName.SRI_CHINMOY.text(), "1997", VIVEKANANDA, "1895", year("1997"), year("1895"), List.of())
+                creators(CreditedName.SRI_CHINMOY.text(), VIVEKANANDA), "1997", "1895", year("1997"), year("1895"),
+                List.of())
         );
+    }
+
+    private static String creators(String composer, String lyricist) {
+        return creator(CreatorType.COMPOSER.token(), composer) + creator(CreatorType.LYRICIST.token(), lyricist);
     }
 
     private static PartialDate.YearOnly year(String year) {
@@ -154,31 +138,14 @@ class MusicXmlDateReadTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("dateCases")
-    void testADateThatTheSongDoesNotHoldAsStatedIsReported(DateCase testCase) throws Exception {
-        var success = parseResult(scoreWithDates("", testCase.music(), testCase.words()));
-        var attribution = success.song().getMetadata().attribution();
-
-        assertThat(attribution.music().credit().date()).isEqualTo(testCase.expectedMusic());
-        assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
-        assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("personDateCases")
-    void testEachDateIsJudgedByTheYearsOfItsOwnNameAndOneOutOfThemIsDroppedAndReported(PersonDateCase testCase)
+    void testEachDateIsJudgedByTheYearsOfItsOwnNameAndOneTheSongDoesNotHoldAsStatedIsReported(DateCase testCase)
         throws Exception {
-        var creators =
-            creator(CreatorType.COMPOSER, testCase.composer()) + creator(CreatorType.LYRICIST, testCase.lyricist());
-        var success = parseResult(scoreWithDates(creators, testCase.music(), testCase.words()));
+        var success = parseResult(scoreWithDates(testCase.creators(), testCase.music(), testCase.words()));
         var attribution = success.song().getMetadata().attribution();
 
         assertThat(attribution.music().credit().date()).isEqualTo(testCase.expectedMusic());
         assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
         assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
-    }
-
-    private static String creator(CreatorType type, String name) {
-        return openTag(CREATOR, ATTR_TYPE, type.token()) + name + closeTag(CREATOR);
     }
 
     private static String scoreWithDates(String creators, String music, String words) {

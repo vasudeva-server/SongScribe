@@ -26,7 +26,6 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Key;
 import songscribe.ui.action.Actions;
@@ -36,12 +35,6 @@ import songscribe.ui.dialog.KeyChangeDialog;
  * Drives the Key Change dialog through each of its gestures, and reads the keys of the song's lines.
  */
 final class KeyChangeDriver {
-
-    static final int SECOND_LINE = 1;
-
-    static final int THIRD_LINE = 2;
-
-    static final int FOURTH_LINE = 3;
 
     /** A barline and a key change. */
     static final int STRANDED_ELEMENT_COUNT = 2;
@@ -91,10 +84,6 @@ final class KeyChangeDriver {
         var combo = dialog.comboBox(KeyChangeDialog.KEYS_COMBO).target();
 
         return (Key) AppDriver.readOnEventThread(combo::getSelectedItem);
-    }
-
-    void pressOk(DialogFixture dialog) {
-        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
     }
 
     Key runningKeyOf(int lineIndex) {

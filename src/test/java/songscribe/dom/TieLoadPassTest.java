@@ -74,8 +74,7 @@ class TieLoadPassTest extends UnitTest {
     void testAPendingTieIsAddedOnlyWhileItHoldsAndEveryOtherIsReported(TieCase testCase)
         throws RefusedSongException {
         var loaded = loadCompactSong(
-            song -> new PendingMarks(
-                List.of(), List.of(), List.of(), List.of(), List.of(),
+            song -> PendingMarksFactory.ties(
                 testCase.anchors().stream()
                     .map(anchor -> new PendingTie(
                         ElementInLine.at(song.getLine(anchor.lineIndex()), anchor.elementIndex())))

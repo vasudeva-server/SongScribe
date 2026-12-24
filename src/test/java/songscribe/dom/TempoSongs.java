@@ -39,6 +39,12 @@ public final class TempoSongs {
 
     public static final @Nullable Attachment NO_MARK = null;
 
+    /** How much slower {@link #SLOWER_BPM} is than the default tempo, in beats per minute. */
+    public static final int SLOWER_STEP_BPM = 20;
+
+    /** A speed slower than that of {@link Tempo#DEFAULT}. */
+    public static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() - SLOWER_STEP_BPM;
+
     private TempoSongs() {}
 
     public static Tempo tempo(BeatUnit beat, int beatsPerMinute) {

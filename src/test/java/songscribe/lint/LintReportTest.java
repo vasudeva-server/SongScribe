@@ -44,31 +44,43 @@ class LintReportTest extends UnitTest {
     private record Placed(LintRule rule, int position) {
     }
 
-    @Test
-    void testFindingsOfDifferentRulesComeInSongOrder() {
-        // Every note lacks a lyric, and the second :| closes no section. The second finding of the first
-        // line stands later in its line than the first finding of the second line, so comparing the
-        // position before the line gives another order. BALANCED_REPEATS is declared before
-        // COMPLETE_LYRICS, so declaration order would list it first.
-        var song = LintSongs.song("N N", "N :| :|");
+    private record OrderCase(String description, List<String> notations, List<Placed> expected) {
 
-        assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.COMPLETE_LYRICS, 0),
-            new Placed(LintRule.COMPLETE_LYRICS, 1),
-            new Placed(LintRule.COMPLETE_LYRICS, 2),
-            new Placed(LintRule.BALANCED_REPEATS, 4));
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testFindingsOnOneElementComeInRuleDeclarationOrder() {
-        // The second :| closes no section and carries a Fine that nothing refers to.
-        var song = LintSongs.song("N :| :|@Fine N");
+    static Stream<OrderCase> orderCases() {
+        return Stream.of(
+            // Every note lacks a lyric, and the second :| closes no section. The second finding of the
+            // first line stands later in its line than the first finding of the second line, so comparing
+            // the position before the line gives another order. BALANCED_REPEATS is declared before
+            // COMPLETE_LYRICS, so declaration order would list it first.
+            new OrderCase("findings of different rules come in song order",
+                List.of("N N", "N :| :|"),
+                List.of(
+                    new Placed(LintRule.COMPLETE_LYRICS, 0),
+                    new Placed(LintRule.COMPLETE_LYRICS, 1),
+                    new Placed(LintRule.COMPLETE_LYRICS, 2),
+                    new Placed(LintRule.BALANCED_REPEATS, 4))),
+            // The second :| closes no section and carries a Fine that nothing refers to.
+            new OrderCase("findings on one element come in rule declaration order",
+                List.of("N :| :|@Fine N"),
+                List.of(
+                    new Placed(LintRule.COMPLETE_LYRICS, 0),
+                    new Placed(LintRule.BALANCED_REPEATS, 2),
+                    new Placed(LintRule.BALANCED_FINE, 2),
+                    new Placed(LintRule.COMPLETE_LYRICS, 3))));
+    }
 
-        assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.COMPLETE_LYRICS, 0),
-            new Placed(LintRule.BALANCED_REPEATS, 2),
-            new Placed(LintRule.BALANCED_FINE, 2),
-            new Placed(LintRule.COMPLETE_LYRICS, 3));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("orderCases")
+    void testFindingsComeInTheirOrder(OrderCase testCase) {
+        var song = LintSongs.song(testCase.notations().toArray(String[]::new));
+
+        assertThat(placedFindings(song)).containsExactlyElementsOf(testCase.expected());
     }
 
     @Test

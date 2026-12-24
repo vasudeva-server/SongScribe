@@ -454,6 +454,6 @@ class LyricLoadPassTest extends UnitTest {
     }
 
     private static ReportedChange entry(ChangeHeading heading, ChangeReason reason, int lineIndex) {
-        return new ReportedChange(heading, reason, new LineRange(lineIndex, lineIndex));
+        return new ReportedChange(heading, reason, ReportedChanges.onLine(lineIndex));
     }
 }

@@ -35,6 +35,7 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -63,9 +64,6 @@ class MeasuredLineTest extends UnitTest {
     /** Between the line's first note and the barline its key change stands behind. */
     private static final int INSERTION_INDEX = 1;
 
-    /** Where {@link songscribe.dom.SongFactory#notesAroundKeyChange} puts its key change. */
-    private static final int EXISTING_KEY_CHANGE_INDEX = 2;
-
     private static final int STAFF_POSITION = 3;
 
     private static double offLineWidthSs(StaffElement element) {
@@ -85,12 +83,12 @@ class MeasuredLineTest extends UnitTest {
             notesAroundKeyChange(line, EXISTING_CHANGE_KEY);
         });
         var line = song.getLine(0);
-        var existingKeyChange = line.getElement(EXISTING_KEY_CHANGE_INDEX);
+        var existingKeyChange = line.getElement(MID_LINE_KEY_CHANGE_INDEX);
         var fragment = List.of(singleBarline(), keyChange(PASTED_CHANGE_KEY), crotchet());
 
         var widthBeforePasteSs = offLineWidthSs(existingKeyChange);
         var projectedColumns = measuredLineOf(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment)).columns();
-        var projectedWidthSs = widthSs(projectedColumns.get(EXISTING_KEY_CHANGE_INDEX + fragment.size()));
+        var projectedWidthSs = widthSs(projectedColumns.get(MID_LINE_KEY_CHANGE_INDEX + fragment.size()));
 
         song.withModification(() -> line.insertRun(INSERTION_INDEX, fragment));
 

@@ -38,9 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ChangeReason.DatedPart.MUSIC;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.element;
-import static songscribe.io.XmlFixtures.legacyDocument;
-import static songscribe.io.XmlFixtures.legacyLine;
-import static songscribe.io.XmlFixtures.legacyNote;
+import static songscribe.io.XmlFixtures.legacyOneNoteDocument;
 import static songscribe.io.XmlFixtures.readLegacy;
 
 /**
@@ -84,8 +82,7 @@ class LegacyMusicDateTest extends UnitTest {
     }
 
     private static DateCase tags(String description, String tags, PartialDate expected, ChangeReason... reasons) {
-        var document = legacyDocument(
-            tags, legacyLine("", legacyNote("CROTCHET"), legacyNote("FINAL_DOUBLE_BARLINE")));
+        var document = legacyOneNoteDocument(tags);
 
         return new DateCase("tags: " + description, document, expected, List.of(reasons));
     }

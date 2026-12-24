@@ -99,9 +99,7 @@ class TieReachTest extends UnitTest {
 
         testCase.before().accept(song);
 
-        var recorder = new BatchRecorder(song);
-
-        try {
+        BatchRecorder.whileRecording(song, recorder -> {
             testCase.edit().accept(song);
 
             var reached = recorder.mutationLists().stream()
@@ -112,9 +110,7 @@ class TieReachTest extends UnitTest {
 
             assertThat(reached)
                 .containsExactlyInAnyOrderElementsOf(testCase.reached().stream().map(song::getLine).toList());
-        } finally {
-            recorder.dispose();
-        }
+        });
     }
 
     static Stream<ReachCase> reachCases() {

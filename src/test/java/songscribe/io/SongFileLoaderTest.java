@@ -55,7 +55,6 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.TempoSongs;
 import songscribe.io.musicxml.SoftwareLines;
-import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
@@ -70,6 +69,7 @@ import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.XmlFixtures.originalDocument;
 import static songscribe.io.XmlFixtures.originalNote;
 import static songscribe.io.XmlFixtures.originalTempoChange;
+import static songscribe.io.XmlFixtures.replacingPresent;
 import static songscribe.io.musicxml.SoftwareLines.withSoftware;
 import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
@@ -105,7 +105,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve(testCase.fileName());
         Files.writeString(file, testCase.content());
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.StrandedKeyChange.class, refused ->
                 assertThat(refused.cause().lineNumber()).isEqualTo(STRANDED_LINE_NUMBER));
     }
@@ -132,7 +132,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("refused.musicxml");
         Files.writeString(file, testCase.document());
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.InvalidMusicXmlDocument.class, invalid ->
                 assertThat(invalid.cause()).isInstanceOf(testCase.cause()));
     }
@@ -144,9 +144,9 @@ class SongFileLoaderTest extends UnitTest {
             new RefusedMusicXmlCase("a document that is not well formed", document.substring(0, document.length() / 2)),
             new RefusedMusicXmlCase("a document with the wrong root element", "<?xml version=\"1.0\"?><other/>"),
             new RefusedMusicXmlCase("a value damaged beyond reading", inserted(document, MUSIC_SOURCE_FIELD, DAMAGED_UNOFFICIAL_FLAG)),
-            new RefusedMusicXmlCase("a value that SongScribe never writes", replaced(document, CROTCHET_TYPE, UNKNOWN_NOTE_TYPE)),
+            new RefusedMusicXmlCase("a value that SongScribe never writes", replacingPresent(document, CROTCHET_TYPE, UNKNOWN_NOTE_TYPE)),
             new RefusedMusicXmlCase("a speed out of range", slowestMusicXmlSongWithBeatChangeThatSlowsIt(), SpeedOutOfRangeException.class),
-            new RefusedMusicXmlCase("a MusicXML version SongScribe does not read", replaced(document, WRITTEN_VERSION, UNREAD_VERSION)));
+            new RefusedMusicXmlCase("a MusicXML version SongScribe does not read", replacingPresent(document, WRITTEN_VERSION, UNREAD_VERSION)));
     }
 
     /**
@@ -179,24 +179,18 @@ class SongFileLoaderTest extends UnitTest {
     private static final String UNKNOWN_NOTE_TYPE = "<type>crotchet</type>";
 
     private static String inserted(String document, String before, String insertion) {
-        return replaced(document, before, insertion + before);
-    }
-
-    /** Fails the case's arrangement, rather than leave the document whole, when it lacks {@code target}. */
-    private static String replaced(String document, String target, String replacement) {
-        assertThat(document).contains(target);
-        return document.replace(target, replacement);
+        return replacingPresent(document, before, insertion + before);
     }
 
     @Test
     void testAMusicXmlFileOfANewerSongScribeMajorVersionIsANewerVersionWhateverItHolds(@TempDir Path directory)
         throws IOException {
         var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
-        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("newer.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, nextMajor));
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOf(SongLoadResult.NewerVersion.class);
     }
 
@@ -227,11 +221,11 @@ class SongFileLoaderTest extends UnitTest {
     @MethodSource("foreignSoftwareCases")
     void testAMusicXmlFileAnotherProgramWroteIsWrongSoftwareWhateverItHolds(
         ForeignSoftwareCase testCase, @TempDir Path directory) throws IOException {
-        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("foreign.musicxml");
         Files.writeString(file, testCase.rewrite().apply(garbled));
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.WrongSoftware.class, wrong ->
                 assertThat(wrong.software()).isEqualTo(testCase.software()));
     }
@@ -241,11 +235,11 @@ class SongFileLoaderTest extends UnitTest {
     @ValueSource(strings = {"1.0.0", "not-a-version"})
     void testAMusicXmlFileOfAVersionNoSongScribeWroteIsAnUnsupportedVersionWhateverItHolds(
         String version, @TempDir Path directory) throws IOException {
-        var garbled = replaced(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("unsupported.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, version));
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.UnsupportedVersion.class, unsupported ->
                 assertThat(unsupported.version()).isEqualTo(version));
     }
@@ -261,7 +255,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("openable.musicxml");
         Files.writeString(file, openableMusicXmlDocument());
 
-        assertThat(load(file.toFile()))
+        assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOf(SongLoadResult.Success.class);
     }
 
@@ -294,7 +288,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("unopenable.mssw");
         Files.writeString(file, testCase.document());
 
-        var result = load(file.toFile());
+        var result = Fixtures.loadFile(file.toFile());
 
         assertThat(result).isInstanceOf(testCase.expected());
 
@@ -305,14 +299,6 @@ class SongFileLoaderTest extends UnitTest {
         if (testCase.causeMessage() != null) {
             assertThat(cause).hasMessageContaining(testCase.causeMessage());
         }
-    }
-
-    private static SongLoadResult load(File file) {
-        return SongFileLoader.load(
-            file,
-            SongFactory.TEST_LINE_WIDTH,
-            new OpeningBeamOffsetLimits()
-        );
     }
 
     private static Throwable causeOf(SongLoadResult result) {
@@ -376,7 +362,7 @@ class SongFileLoaderTest extends UnitTest {
         MissingFileCase testCase, @TempDir Path directory) {
         var file = directory.resolve(testCase.fileName());
 
-        assertThat(load(file.toFile())).isInstanceOf(testCase.expected());
+        assertThat(Fixtures.loadFile(file.toFile())).isInstanceOf(testCase.expected());
     }
 
     static Stream<MissingFileCase> missingFileCases() {
@@ -414,7 +400,7 @@ class SongFileLoaderTest extends UnitTest {
     void testAFileThatExistsButCannotBeReadIsAnUnreadableFile(String fileName, @TempDir Path directory) throws IOException {
         var unreadable = Files.createDirectory(directory.resolve(fileName));
 
-        assertThat(load(unreadable.toFile()))
+        assertThat(Fixtures.loadFile(unreadable.toFile()))
             .isInstanceOf(SongLoadResult.UnreadableFile.class);
     }
 
@@ -427,7 +413,7 @@ class SongFileLoaderTest extends UnitTest {
         var results = new TreeMap<String, SongLoadResult>();
 
         for (var file : Fixtures.allFiles()) {
-            results.put(file.getName(), load(file));
+            results.put(file.getName(), Fixtures.loadFile(file));
         }
 
         assertThat(results).isNotEmpty();

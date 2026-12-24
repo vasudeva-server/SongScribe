@@ -28,7 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -39,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
@@ -112,8 +112,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
      */
     @Test
     void testRelativeXIsIgnoredWhenTheDocumentDoesNotVouchForIt() throws Exception {
-        var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.SetUserXOffset(new Ss(X_OFFSET_SS)));
+        var note = movedSideways(crotchet(), X_OFFSET_SS);
         var xml = writeToString(songOfLines(List.of(note)));
 
         var withoutDeclaration = NOTE_RELATIVE_X_SUPPORTS.matcher(xml).replaceAll("");

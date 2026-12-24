@@ -319,4 +319,15 @@ public final class StaffElementFactory {
     public static KeyChangeElement keyChange(Key key) {
         return new KeyChangeElement(key);
     }
+
+    /**
+     * Gives {@code element} the user's horizontal offset {@code offsetSs}, in staff spaces.
+     *
+     * @return {@code element}
+     */
+    public static <E extends StaffElement> E movedSideways(E element, double offsetSs) {
+        ElementWrite.writeDetached(element, new ElementWrite.SetUserXOffset(new Ss(offsetSs)));
+
+        return element;
+    }
 }

@@ -1,0 +1,278 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.JLabel;
+
+import org.assertj.swing.edt.GuiActionRunner;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import songscribe.Strings;
+import songscribe.dom.Accidental;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
+import songscribe.dom.NoteElement;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.engraving.StaffPosition;
+import songscribe.hit.HitTarget;
+import songscribe.ui.action.Actions;
+import songscribe.ui.component.StatusBar;
+import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.edit.EditModeManager;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.e2e.ScoreDriver.FIRST_LINE;
+import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
+import static songscribe.e2e.ScoreDriver.SECOND_LINE;
+import static songscribe.e2e.ScoreDriver.THIRD_LINE;
+
+/**
+ * The preview element of note input.
+ * <p>
+ * It follows the pointer up and down the staff with the dot and the accidental that are chosen, and
+ * the status bar names the duration and each new pitch once, without being cleared between two
+ * pitches. The pointer reaches every staff position of a line, also where the staves are as near to
+ * each other as they can be, and it reaches the outer half of the highest and the lowest position.
+ * After a change of the song, the preview stands where the pointer is on the new layout, although
+ * the mouse does not move after the click that makes the change.
+ */
+class PreviewTest extends E2ETest {
+
+    /** How far right of the usual insertion point a click lands, so that the new note is not under it. */
+    private static final int CLEAR_OF_NEW_NOTE_X_VIEW_PX = 60;
+
+    /** A point this far outside the center of a position is still nearer to it than to the next one. */
+    private static final int INTO_OUTER_HALF_VIEW_PX = 1;
+
+    private static final StaffPosition FIRST_STEP = new StaffPosition(-1);
+    private static final StaffPosition SECOND_STEP = new StaffPosition(-2);
+    private static final StaffPosition THIRD_STEP = new StaffPosition(-3);
+
+    /** Each position is one step from the one before, so each one names another pitch class. */
+    private static final List<StaffPosition> HOVERED = List.of(
+        FIRST_STEP, SECOND_STEP, THIRD_STEP, SECOND_STEP);
+
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+    private final UndoDriver undo = new UndoDriver(score);
+
+    @AfterEach
+    void turnTheDotAndTheSignOff() {
+        for (var action : List.of(Actions.DOT_ACTION, Actions.SHARP_ACTION)) {
+            if (AppDriver.readOnEventThread(action::isSelected)) {
+                app.clickToolbarButton(action);
+            }
+        }
+    }
+
+    @Test
+    void testAfterAnInsertionInAGapThePreviewStaysInThatGap() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var firstNote = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var gapIndex = firstNote.elementIndex() + 1;
+
+        score.selectBarline(ElementType.SINGLE_BARLINE);
+        app.clickAt(score.insertionPointAfter(firstNote, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        assertThat(score.elementsOf(FIRST_LINE).get(gapIndex).getType())
+            .as("the click enters a barline in the gap")
+            .isEqualTo(ElementType.SINGLE_BARLINE);
+        var hover = requirePreviewHover();
+        assertThat(hover.insertionIndex()).as("the preview stays after the first note").isEqualTo(gapIndex);
+        assertThat(hover.overElementX()).as("the pointer is over no element").isFalse();
+    }
+
+    @Test
+    void testAfterAnAppendThePreviewIsOverTheNewNote() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var newNoteIndex = score.elementCount(FIRST_LINE);
+
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+
+        assertOneElementEntered(FIRST_LINE, newNoteIndex);
+        var hover = requirePreviewHover();
+        assertThat(hover.insertionIndex()).as("the preview is at the new note").isEqualTo(newNoteIndex);
+        assertThat(hover.overElementX()).as("the pointer is over the new note").isTrue();
+    }
+
+    @Test
+    void testAnUndoPlacesThePreviewAgain() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var notesBefore = score.elementCount(FIRST_LINE);
+
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        point.translate(CLEAR_OF_NEW_NOTE_X_VIEW_PX, 0);
+        app.clickAt(point);
+        assertOneElementEntered(FIRST_LINE, notesBefore);
+
+        undo.undo();
+
+        assertThat(score.elementCount(FIRST_LINE)).as("Undo removes the note").isEqualTo(notesBefore);
+        assertThat(requirePreviewHover().insertionIndex())
+            .as("the preview is after the last note that is left")
+            .isEqualTo(notesBefore);
+    }
+
+    @Test
+    void testANoteThatPushesTheStaffDownTakesThePreviewOffTheStaff() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var notesBefore = score.elementCount(FIRST_LINE);
+
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        app.clickAt(hitRegions.screenPointOf(FIRST_LINE, new HitTarget.SongTempo()));
+
+        assertOneElementEntered(FIRST_LINE, notesBefore);
+        assertThat(score.previewHover())
+            .as("the staff moved down, and the pointer is now above the highest position")
+            .isNull();
+    }
+
+    @Test
+    void testANoteThatRaisesTheTopOfALowerLineLeavesThePreviewOnIt() {
+        score.loadFixture(SongFixture.MANY_LINES);
+        var newNoteIndex = score.elementCount(SECOND_LINE);
+        var thirdLineCount = score.elementCount(THIRD_LINE);
+
+        // The room that this note needs also holds the next one, so the second staff stays in place.
+        score.buildNotes(THIRD_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
+        assertOneElementEntered(THIRD_LINE, thirdLineCount);
+        score.buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
+
+        assertOneElementEntered(SECOND_LINE, newNoteIndex);
+        var hover = requirePreviewHover();
+        assertThat(hover.line()).as("the preview is on the second line").isSameAs(score.lineComponentOf(SECOND_LINE));
+        assertThat(hover.staffPosition()).as("the preview keeps the position of the click").isEqualTo(StaffPosition.MIN);
+        assertThat(hover.insertionIndex()).as("the preview is at the new note").isEqualTo(newNoteIndex);
+        assertThat(hover.overElementX()).as("the pointer is over the new note").isTrue();
+    }
+
+    private void assertOneElementEntered(int lineIndex, int countBefore) {
+        assertThat(score.elementCount(lineIndex)).as("the click enters one element").isEqualTo(countBefore + 1);
+    }
+
+    private PreviewHover requirePreviewHover() {
+        var hover = score.previewHover();
+        assertThat(hover).as("a line shows the preview").isNotNull();
+
+        return Objects.requireNonNull(hover);
+    }
+
+    @Test
+    void testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce() {
+        score.newSong();
+        app.clickToolbarButton(Actions.DOT_ACTION);
+        app.clickToolbarButton(Actions.SHARP_ACTION);
+        hoverAt(MIDDLE_STAFF_LINE);
+
+        var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
+        var shownNames = new CopyOnWriteArrayList<String>();
+        var listener = new TextListener(shownNames);
+        GuiActionRunner.execute(() -> statusBar.addPitchTextListener(listener));
+
+        try {
+            for (var staffPosition : HOVERED) {
+                hoverAt(staffPosition);
+
+                var preview = (NoteElement) AppDriver.readOnEventThread(EditModeManager::getPreviewElement);
+                assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
+                    .as("the preview follows the pointer")
+                    .isEqualTo(staffPosition);
+                assertThat(AppDriver.readOnEventThread(preview::dots))
+                    .as("the preview keeps its dot")
+                    .isEqualTo(Dots.ONE);
+                assertThat(AppDriver.readOnEventThread(() -> preview.accidentalState().drawn()))
+                    .as("the preview keeps its sign")
+                    .isEqualTo(Accidental.SHARP);
+                assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
+                assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
+                var dotted = Strings.get(Strings.STATUS_BAR_DURATION_DOTTED);
+                var duration = dotted.substring(0, 1).toUpperCase() + dotted.substring(1)
+                    + ' ' + preview.getType().label();
+                assertThat(shownTextsOf(statusBar))
+                    .as("the status bar names the dot and the duration, with a capital")
+                    .anySatisfy(text -> assertThat(text).endsWith(duration));
+            }
+        } finally {
+            GuiActionRunner.execute(() -> statusBar.removePitchTextListener(listener));
+        }
+
+        assertThat(shownNames)
+            .as("the status bar names each new pitch once and is never cleared between two")
+            .hasSize(HOVERED.size())
+            .allSatisfy(name -> assertThat(name).isNotBlank());
+    }
+
+    private List<String> shownTextsOf(StatusBar statusBar) {
+        var labels = app.robot().finder().findAll(statusBar, label -> label instanceof JLabel && label.isShowing());
+
+        return AppDriver.readOnEventThread(() -> labels.stream().map(label -> ((JLabel) label).getText()).toList());
+    }
+
+    private void hoverAt(StaffPosition staffPosition) {
+        app.robot().moveMouse(score.insertionPoint(FIRST_LINE, staffPosition));
+        app.pause();
+    }
+
+    /** Records the text a label takes, in order. */
+    private record TextListener(List<String> texts) implements PropertyChangeListener {
+
+        @Override
+        public void propertyChange(PropertyChangeEvent event) {
+            texts.add((String) event.getNewValue());
+        }
+    }
+
+    @ParameterizedTest(name = "line {0}")
+    @ValueSource(ints = {0, 1, 2})
+    void testEveryPositionOfALineShowsThePreviewOnThatLine(int lineIndex) {
+        score.loadFixture(SongFixture.THREE_EMPTY_LINES);
+
+        for (var value = StaffPosition.MIN.value(); value <= StaffPosition.MAX.value(); value++) {
+            assertPreviewAt(lineIndex, new StaffPosition(value), 0);
+        }
+
+        assertPreviewAt(lineIndex, StaffPosition.MIN, -INTO_OUTER_HALF_VIEW_PX);
+        assertPreviewAt(lineIndex, StaffPosition.MAX, INTO_OUTER_HALF_VIEW_PX);
+    }
+
+    private void assertPreviewAt(int lineIndex, StaffPosition staffPosition, int offsetYViewPx) {
+        var point = score.insertionPoint(lineIndex, staffPosition);
+        point.translate(0, offsetYViewPx);
+        app.robot().moveMouse(point);
+        app.pause();
+
+        var where = "%d px from the center of position %d".formatted(offsetYViewPx, staffPosition.value());
+        var hover = score.previewHover();
+        assertThat(hover).as("a line shows the preview " + where).isNotNull();
+        assertThat(hover.line()).as("the line under the pointer shows the preview " + where)
+            .isSameAs(score.lineComponentOf(lineIndex));
+        assertThat(hover.staffPosition()).as("the preview has the position under the pointer " + where)
+            .isEqualTo(staffPosition);
+    }
+}
