@@ -81,16 +81,11 @@ final class MeasureBuilder {
 
     private final List<Measure> measures = new ArrayList<>();
 
-    private final List<ElementOutput> outputs;
+    private final List<ElementOutput> outputs = new ArrayList<>();
 
     private final List<StaffElement> noteElements = new ArrayList<>();
 
     private Measure measure;
-
-    // Only the line's last element can set it, because every earlier barline opens the next
-    // measure. It decides whether the line break needs an invisible right barline of its own,
-    // or would only add a spurious empty measure.
-    private boolean endsWithBarline = false;
 
     private MeasureBuilder(BuildContext context, ScoreState state, Line line, Key keyBeforeLine) {
         this.context = context;
@@ -98,12 +93,6 @@ final class MeasureBuilder {
         this.line = line;
         this.keyBeforeLine = keyBeforeLine;
         startsScore = state.isAtFirstMeasure();
-        outputs = new ArrayList<>(line.elementCount());
-
-        for (var i = 0; i < line.elementCount(); i++) {
-            outputs.add(new ElementOutput());
-        }
-
         measure = openMeasure();
     }
 
@@ -126,14 +115,25 @@ final class MeasureBuilder {
     }
 
     /**
+     * What one {@link StaffElement} wrote, as far as a later step writes beside it. Each variant
+     * holds only the nodes that such an element always has.
+     */
+    sealed interface ElementOutput {}
+
+    /**
      * The nodes of an element that wrote a {@code <note>}, all in {@code measure}. {@code head} is
      * the earliest of them: the first direction, or the note when the element carries none.
      */
-    private record NoteContent(
-        Measure measure, Object head, Note note, @Nullable Direction annotation) {
+    record NoteContent(
+        Measure measure, Object head, Note note, @Nullable Direction annotation) implements ElementOutput {
 
-        List<Object> items() {
-            return measure.getNoteOrBackupOrForward();
+        /** {@code output} must be that of a note, a grace note or a rest. */
+        static NoteContent of(ElementOutput output) {
+            if (output instanceof NoteContent content) {
+                return content;
+            }
+
+            throw RuntimeError.exit("The element wrote no note");
         }
 
         /**
@@ -144,52 +144,47 @@ final class MeasureBuilder {
             var items = items();
             items.add(positionOf(items, annotation != null ? annotation : note), wedge);
         }
-    }
 
-    /**
-     * The nodes one {@link StaffElement} contributed. Which parts exist follows the kind of the element: a note, a grace note or a rest has
-     * content; a repeat has a left barline, a right barline or both; any other bar has a right
-     * barline, and the measure after it unless it ends the line. A part that the element's kind
-     * has no way to produce is a defect of the caller that asks for it.
-     */
-    static final class ElementOutput {
-
-        @Nullable private Barline leftBarline = null;
-
-        @Nullable private Barline rightBarline = null;
-
-        @Nullable private Measure measureAfter = null;
-
-        @Nullable private NoteContent content = null;
-
-        private Barline leftBarline() {
-            return required(leftBarline, "left barline");
+        private Barline insertLeftBarline(BuildContext context) {
+            var items = items();
+            var barline = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
+            items.add(positionOf(items, head), barline);
+            return barline;
         }
 
-        private Barline rightBarline() {
-            return required(rightBarline, "right barline");
-        }
+        /**
+         * An invisible right barline that already follows the note is the one returned, because a
+         * second one would end the same measure twice.
+         */
+        private Barline ensureRightBarline(BuildContext context) {
+            var items = items();
+            var nextPosition = positionOf(items, note) + 1;
 
-        private Measure measureAfter() {
-            return required(measureAfter, "measure after");
-        }
-
-        private NoteContent content() {
-            return required(content, "note");
-        }
-
-        void insertWedge(Direction wedge) {
-            content().insertWedge(wedge);
-        }
-
-        private static <T> T required(@Nullable T part, String name) {
-            if (part == null) {
-                throw RuntimeError.exit("The element wrote no " + name);
+            if (items.get(nextPosition) instanceof Barline following && isInvisibleRightBarline(following)) {
+                return following;
             }
 
-            return part;
+            var barline = buildInvisibleBarline(context, RightLeftMiddle.RIGHT);
+            items.add(nextPosition, barline);
+            return barline;
+        }
+
+        private List<Object> items() {
+            return measure.getNoteOrBackupOrForward();
         }
     }
+
+    /** A {@code REPEAT_LEFT}. */
+    private record LeftRepeat(Barline leftBarline) implements ElementOutput {}
+
+    /** A bar with a right barline only, that another element of the line follows. */
+    private record InnerBar(Barline rightBarline, Measure measureAfter) implements ElementOutput {}
+
+    /** A bar with a right barline only, that ends the line. */
+    private record LastBar(Barline rightBarline) implements ElementOutput {}
+
+    /** A breath mark, a key change or a {@code REPEAT_LEFT_RIGHT}: no later step writes beside it. */
+    private record Complete() implements ElementOutput {}
 
     /**
      * What one line contributed to the score. The noteElements list holds only the elements that
@@ -252,90 +247,85 @@ final class MeasureBuilder {
         }
 
         for (var i = 0; i < line.elementCount(); i++) {
-            appendElement(i);
+            outputs.add(appendElement(i));
         }
 
-        if (!endsWithBarline) {
+        if (outputs.isEmpty() || !(outputs.getLast() instanceof LastBar)) {
             // The line break ends the measure. An invisible right barline marks it so the
-            // reader can reconstruct the line boundary without inserting a barline element.
-            measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(RightLeftMiddle.RIGHT));
+            // reader can reconstruct the line boundary without inserting a barline element. After
+            // a bar that ends the line, it would only add a spurious empty measure.
+            measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         }
 
         attachEndings();
         return new LineOutput(line, measures, outputs, noteElements);
     }
 
-    private void appendElement(int elementIndex) {
+    private ElementOutput appendElement(int elementIndex) {
         var element = line.getElement(elementIndex);
-        var output = outputs.get(elementIndex);
 
-        switch (element.getType().kind()) {
-        case NOTE, GRACE_NOTE, REST -> appendNote(element, output, elementIndex);
-        case BARLINE, REPEAT -> appendBar(element, output, elementIndex);
-        case BREATH_MARK -> appendBreathMark(element, elementIndex);
-        case KEY_CHANGE -> appendKeyChange(element, elementIndex);
-        }
+        return switch (element.getType().kind()) {
+            case NOTE, GRACE_NOTE, REST -> appendNote(element, elementIndex);
+            case BARLINE, REPEAT -> appendBar(element, elementIndex);
+            case BREATH_MARK -> appendBreathMark(element, elementIndex);
+            case KEY_CHANGE -> appendKeyChange(element, elementIndex);
+        };
+    }
+
+    private ElementOutput appendBar(StaffElement element, int elementIndex) {
+        appendAnnotation(element);
+
+        return switch (element.getType()) {
+            case REPEAT_LEFT -> appendRepeatLeft();
+            case REPEAT_LEFT_RIGHT -> appendRepeatLeftRight();
+            default -> appendClosingBar(element.getType(), elementIndex);
+        };
     }
 
     // REPEAT_LEFT opens a new measure: the forward-repeat barline is a left barline, not a
     // right one. An invisible right barline closes the current measure so the reader can still
-    // see the boundary. An ending anchored (or ended) on the REPEAT_LEFT rides on the
-    // forward-left barline.
-    private void appendRepeatLeft(StaffElement element, ElementOutput output) {
-        appendAnnotation(element);
-        measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(RightLeftMiddle.RIGHT));
+    // see the boundary.
+    private LeftRepeat appendRepeatLeft() {
+        measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         measure = openMeasure();
-        output.leftBarline = openForwardRepeat();
+        return new LeftRepeat(openForwardRepeat());
     }
 
     // REPEAT_LEFT_RIGHT straddles a measure boundary: a backward-repeat right barline closes
     // the current measure and a forward-repeat left barline opens the next one. The reader
     // reconstructs the REPEAT_LEFT_RIGHT from the pair.
-    private void appendRepeatLeftRight(StaffElement element, ElementOutput output) {
-        appendAnnotation(element);
-        output.rightBarline = buildBarlineFor(ElementType.REPEAT_RIGHT);
-        measure.getNoteOrBackupOrForward().add(output.rightBarline);
+    private Complete appendRepeatLeftRight() {
+        measure.getNoteOrBackupOrForward().add(buildBarlineFor(ElementType.REPEAT_RIGHT));
         measure = openMeasure();
-        output.leftBarline = openForwardRepeat();
+        openForwardRepeat();
+        return new Complete();
     }
 
-    private void appendBar(StaffElement element, ElementOutput output, int elementIndex) {
-        var type = element.getType();
-
-        if (type == ElementType.REPEAT_LEFT) {
-            appendRepeatLeft(element, output);
-        } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
-            appendRepeatLeftRight(element, output);
-        } else {
-            appendClosingBar(element, output, elementIndex);
-        }
-    }
-
-    private void appendClosingBar(StaffElement element, ElementOutput output, int elementIndex) {
-        appendAnnotation(element);
-        output.rightBarline = buildBarlineFor(element.getType());
-        measure.getNoteOrBackupOrForward().add(output.rightBarline);
+    private ElementOutput appendClosingBar(ElementType type, int elementIndex) {
+        var barline = buildBarlineFor(type);
+        measure.getNoteOrBackupOrForward().add(barline);
 
         if (elementIndex == line.elementCount() - 1) {
-            endsWithBarline = true;
-        } else {
-            measure = openMeasure();
-            output.measureAfter = measure;
+            return new LastBar(barline);
         }
+
+        measure = openMeasure();
+        return new InnerBar(barline, measure);
     }
 
     // The key takes effect here, so its <key> goes in this measure's <attributes>.
     // KeyChangeElement's position invariant puts a barline immediately before this element,
     // and that barline opened the measure we are in — so the <attributes> lands at the head of
     // the measure, which is where the schema wants it.
-    private void appendKeyChange(StaffElement element, int elementIndex) {
+    private Complete appendKeyChange(StaffElement element, int elementIndex) {
         var newKey = ((KeyChangeElement) element).getKey();
         var pmKey = buildKeyChange(new KeyTransition(line.keyBefore(elementIndex), newKey));
         pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
         measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(pmKey));
+        return new Complete();
     }
 
-    private void appendNote(StaffElement element, ElementOutput output, int elementIndex) {
+    private NoteContent appendNote(StaffElement element, int elementIndex) {
         var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
         var items = measure.getNoteOrBackupOrForward();
         var headIndex = items.size();
@@ -348,18 +338,19 @@ final class MeasureBuilder {
         LyricBuilder.addLyrics(context, element, pmNote, state.syllabics);
         items.add(pmNote);
 
-        output.content = new NoteContent(measure, items.get(headIndex), pmNote, annotation);
         noteElements.add(element);
         state.writtenNotes.record(element, pmNote);
+        return new NoteContent(measure, items.get(headIndex), pmNote, annotation);
     }
 
-    private void appendBreathMark(StaffElement element, int elementIndex) {
+    private Complete appendBreathMark(StaffElement element, int elementIndex) {
         if (elementIndex == 0) {
             throw RuntimeError.exit("Breath mark at line " + line.index() + " is the first element");
         }
 
-        var precedingNote = outputs.get(elementIndex - 1).content().note();
+        var precedingNote = NoteContent.of(outputs.get(elementIndex - 1)).note();
         NoteBuilder.foldBreathMark(context, element, precedingNote);
+        return new Complete();
     }
 
     private Attributes buildAttributes() {
@@ -462,7 +453,7 @@ final class MeasureBuilder {
         return buildBarline(context, entry.location(), entry.barStyle(), entry.repeatDirection());
     }
 
-    private Barline buildInvisibleBarline(RightLeftMiddle location) {
+    private static Barline buildInvisibleBarline(BuildContext context, RightLeftMiddle location) {
         return buildBarline(context, location, BarStyle.NONE, null);
     }
 
@@ -513,96 +504,52 @@ final class MeasureBuilder {
     private record EndingBracket(EndingNumber number, StartStopDiscontinue type, UserOffset offset) {}
 
     private void attachEndingAnchor(ElementOutput output, Ending ending) {
-        var anchorType = ending.getAnchorElement().getType();
-        var host = anchorType.isDuration() ? leftBarlineBeforeContent(output) : output.rightBarline();
+        var host = switch (output) {
+            case NoteContent content -> content.insertLeftBarline(context);
+            case InnerBar bar -> bar.rightBarline();
+            case LeftRepeat _, LastBar _, Complete _ ->
+                throw RuntimeError.exit("An ending opens on neither a note, a rest nor a bar inside the line");
+        };
+
         attachBracket(
             host,
             new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.START, ending.getUserOffset()));
     }
 
     private void attachEndingEnd(ElementOutput output, Ending ending) {
-        var endType = ending.getEndElement().getType();
+        var host = switch (output) {
+            case NoteContent content -> content.ensureRightBarline(context);
+            case LeftRepeat repeat -> repeat.leftBarline();
+            case InnerBar bar -> bar.rightBarline();
+            case LastBar bar -> bar.rightBarline();
+            case Complete _ -> throw RuntimeError.exit("An ending closes on neither a note, a rest nor a bar");
+        };
         var type = ending.isSecondBracketClosed() ? StartStopDiscontinue.STOP : StartStopDiscontinue.DISCONTINUE;
-        var bracket = new EndingBracket(EndingNumber.SECOND, type, ending.getUserOffset());
 
-        if (endType == ElementType.REPEAT_LEFT) {
-            attachBracket(output.leftBarline(), bracket);
-        } else if (endType.isDuration()) {
-            attachBracket(rightBarlineAfterContent(output), bracket);
-        } else {
-            attachBracket(output.rightBarline(), bracket);
-        }
+        attachBracket(host, new EndingBracket(EndingNumber.SECOND, type, ending.getUserOffset()));
     }
 
     private void attachEndingSplit(ElementOutput output, Ending ending) {
+        if (!(output instanceof InnerBar split)) {
+            throw RuntimeError.exit("An ending is split at an element that is not a bar inside the line");
+        }
+
         var offset = ending.getUserOffset();
         attachBracket(
-            output.rightBarline(),
+            split.rightBarline(),
             new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.STOP, offset));
 
-        var left = buildInvisibleBarline(RightLeftMiddle.LEFT);
-        output.measureAfter().getNoteOrBackupOrForward().add(0, left);
-        output.leftBarline = left;
+        var left = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
+        split.measureAfter().getNoteOrBackupOrForward().add(0, left);
 
         attachBracket(left, new EndingBracket(EndingNumber.SECOND, StartStopDiscontinue.START, offset));
-    }
-
-    private Barline leftBarlineBeforeContent(ElementOutput output) {
-        var existing = output.leftBarline;
-
-        if (existing != null) {
-            return existing;
-        }
-
-        var content = output.content();
-        var items = content.items();
-        var barline = buildInvisibleBarline(RightLeftMiddle.LEFT);
-        items.add(positionOf(items, content.head()), barline);
-        output.leftBarline = barline;
-        return barline;
-    }
-
-    /**
-     * A measure ends in one right barline, so an invisible one that already follows the note
-     * carries the volta.
-     */
-    private Barline rightBarlineAfterContent(ElementOutput output) {
-        var existing = output.rightBarline;
-
-        if (existing != null) {
-            return existing;
-        }
-
-        var content = output.content();
-        var items = content.items();
-        var position = positionOf(items, content.note());
-        var next = items.get(position + 1);
-        Barline barline;
-
-        if (next instanceof Barline following && isInvisibleRightBarline(following)) {
-            barline = following;
-        } else {
-            barline = buildInvisibleBarline(RightLeftMiddle.RIGHT);
-            items.add(position + 1, barline);
-        }
-
-        output.rightBarline = barline;
-        return barline;
     }
 
     private static boolean isInvisibleRightBarline(Barline barline) {
         return barline.getLocation() == RightLeftMiddle.RIGHT && barline.getBarStyle().getValue() == BarStyle.NONE;
     }
 
-    /**
-     * MusicXML allows at most one {@code <ending>} per {@code <barline>}, and the span rules give
-     * each bracket a barline of its own.
-     */
     private void attachBracket(Barline host, EndingBracket bracket) {
-        if (host.getEnding() != null) {
-            throw RuntimeError.exit("A barline would hold two <ending> elements");
-        }
-
         var pmEnding = context.factory().createEnding();
         pmEnding.setNumber(bracket.number().token());
         pmEnding.setType(bracket.type());

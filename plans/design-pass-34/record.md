@@ -4,7 +4,8 @@ Run by `/design-pass 34` — register row `34`, *MusicXML ending fixture test*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: none; the row names a test only, and `io/musicxml` is reviewed.
+**Target.** Production: the row names a test only, but step 3 changed
+`src/main/java/songscribe/io/musicxml/MeasureBuilder.java` and `NoteSpanBuilder.java` beside it.
 Tests: `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java`, with its fixture
 `src/test/resources/fixtures/volta-alignments.musicxml`. The mechanism that rewrites the fixture:
 `scripts/test.sh` (`--generate-fixtures`), `build.gradle.kts` (`updateFixtures`), and the golden-file
@@ -14,7 +15,7 @@ section of `guides/conventions/testing-unit.md`.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system: how `MusicXmlWriter` writes an ending. Subject: `MeasureBuilder` and `EndingNumber`, with `dom.Ending` as input. No order to state, and no unclear owner. |
 | 2 Class design | ✅ | ✅ | — | No code changed: step 5 builds what the step decided. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | Step 5 builds confirmation 5 of `findings-3.md`, the row of the table. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -32,12 +33,6 @@ section of `guides/conventions/testing-unit.md`.
 
 Lines are of `VoltaAlignmentFixtureTest.java` unless a file is named. The findings agents reported them.
 
-- **→ Step 3.** `VoltaCase` (`:121`), `standardCase` (`:238-241`) and `endingCase` (`:346-347`) take adjacent
-  `StaffElement` parameters that a call can swap. `VoltaCase` becomes the row of the table that step 5 writes.
-- **→ Step 3.** `MeasureBuilder.attachEndingAnchor` (`MeasureBuilder.java:515-521`) has two branches, a
-  duration and `rightBarline()`, but `attachEndingEnd` (`:523-535`) has a third for `REPEAT_LEFT`, whose
-  barline is a left one. Not checked: whether an ending can be anchored on a `REPEAT_LEFT`, through the
-  editor or a load. If it can, the write is a defect. If it cannot, name what prevents it.
 - **→ Step 4.** The comments at `:189-190` and `:199-201` and the Javadocs at `:235-236` and `:261-262` state
   the opening and closing rule of `dom.Ending`, which `MeasureBuilder` does not apply.
 - **→ Step 5.** `SongFileLoaderTest:422` opens every file in the fixture directory, so it reads

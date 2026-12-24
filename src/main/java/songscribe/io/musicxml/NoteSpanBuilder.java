@@ -288,12 +288,12 @@ final class NoteSpanBuilder {
             var outputs = entry.elements();
 
             for (var hairpin : hairpins) {
-                outputs.get(hairpin.range().end())
+                MeasureBuilder.NoteContent.of(outputs.get(hairpin.range().end()))
                     .insertWedge(DirectionBuilder.buildHairpinStopDirection(context, hairpin));
             }
 
             for (var hairpin : hairpins) {
-                outputs.get(hairpin.range().begin())
+                MeasureBuilder.NoteContent.of(outputs.get(hairpin.range().begin()))
                     .insertWedge(DirectionBuilder.buildHairpinStartDirection(context, hairpin));
             }
         }
