@@ -255,6 +255,28 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
+    void testLeavingATwoLineTitleTrimsEachLine() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        var titleField = dialog.textBox(SongSettingsDialog.TITLE_FIELD).target();
+
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, "One ");
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(titleField, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
+        " Two ".chars().forEach(character -> dialogs.typeKey(titleField, (char) character));
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("the title field holds the spaces at the ends of both lines while it has the focus")
+            .isEqualTo("One \n Two ");
+
+        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
+
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("leaving the title field trims each of its lines")
+            .isEqualTo("One\nTwo");
+
+        cancel(dialog);
+    }
+
+    @Test
     void testLeavingTheSubtitleFieldNormalizesIt() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
