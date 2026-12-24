@@ -75,8 +75,6 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
-import songscribe.midi.PlaybackNoteDuration;
-import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.FlatLafKey;
@@ -363,13 +361,6 @@ public final class ScoreView
     @Override
     public void syncPlaybackPrefs() {
         EditModeManager.setPlayInsertedNote(Prefs.getBoolean(PrefsKey.PLAY_INSERTED_NOTE));
-        var playWithRepeats = Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS);
-
-        PlaybackController.setInstrument(Prefs.getInt(PrefsKey.INSTRUMENT));
-        PlaybackController.setPlaybackTempo(Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class));
-        PlaybackController.setNoteDuration(
-            Prefs.getChoice(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class));
-        PlaybackController.setPlayWithRepeats(playWithRepeats);
         PlaybackController.applyVolumeFromPrefs();
         PlaybackController.applyPrefsDuringPlayback();
     }

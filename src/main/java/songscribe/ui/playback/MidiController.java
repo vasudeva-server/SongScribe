@@ -49,6 +49,7 @@ import songscribe.Strings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.lifecycle.Shutdown;
+import songscribe.midi.MidiProgram;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -67,10 +68,8 @@ public final class MidiController {
 
     /**
      * An instrument the synthesizer has loaded from the soundbank's General MIDI bank.
-     *
-     * @param program the MIDI program that selects it
      */
-    public record Instrument(String name, int program) {
+    public record Instrument(String name, MidiProgram program) {
     }
 
     /**
@@ -190,7 +189,8 @@ public final class MidiController {
     private static List<Instrument> loadedInstruments(Synthesizer opened) {
         return Arrays.stream(opened.getLoadedInstruments())
             .filter(instrument -> instrument.getPatch().getBank() == GENERAL_MIDI_BANK)
-            .map(instrument -> new Instrument(instrument.getName(), instrument.getPatch().getProgram()))
+            .map(instrument -> new Instrument(
+                instrument.getName(), new MidiProgram(instrument.getPatch().getProgram())))
             .sorted(Comparator.comparing(Instrument::name))
             .toList();
     }
@@ -384,14 +384,14 @@ public final class MidiController {
      * Sent so the correct instrument sounds even when the sequencer resumes past the Program
      * Change event at tick 0.
      */
-    public static void setPlaybackInstrument(int program) {
+    public static void setPlaybackInstrument(MidiProgram program) {
         if (midiReceiver == null) {
             return;
         }
 
         try {
             var msg = new ShortMessage();
-            msg.setMessage(ShortMessage.PROGRAM_CHANGE, 0, Math.clamp(program, 0, MIDI_DATA_MAX), 0);
+            msg.setMessage(ShortMessage.PROGRAM_CHANGE, 0, program.number(), 0);
             midiReceiver.send(msg, NO_TIMESTAMP);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to set playback instrument", e);

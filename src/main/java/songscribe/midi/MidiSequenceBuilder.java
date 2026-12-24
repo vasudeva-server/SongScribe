@@ -20,7 +20,6 @@
 
 package songscribe.midi;
 
-import java.math.RoundingMode;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.Sequence;
 
@@ -28,10 +27,8 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.KeyChangeElement;
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.PlayOrder;
-import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
 
@@ -52,8 +49,6 @@ import songscribe.dom.TempoMap;
  */
 public final class MidiSequenceBuilder {
 
-    private static final double GRACE_HOST_VELOCITY_RATIO = 0.85;
-
     private static final int PERCENT = 100;
 
     /** A grace note that waits for the next note that strikes. */
@@ -62,19 +57,16 @@ public final class MidiSequenceBuilder {
     /**
      * How the sound of a struck note ends, in ticks from the start of the element that releases it.
      *
-     * @param soundingTicks when the note releases
-     * @param steadyTicks   when the note leaves its own pitch, or releases
-     * @param slide         {@code null} when the note holds its pitch to the release
+     * @param closingSlide {@code null} when the note holds its pitch to the release
      */
-    private record Release(int soundingTicks, int steadyTicks, @Nullable SlideShape slide) {
+    private record Release(int releaseTicks, @Nullable ClosingSlide closingSlide) {}
 
-        static Release steady(int soundingTicks) {
-            return new Release(soundingTicks, soundingTicks, null);
-        }
+    private record ClosingSlide(int startTicks, int lengthTicks, SlideShape shape) {
 
-        static Release sliding(int soundingTicks, SlideShape slide) {
-            return new Release(
-                soundingTicks, soundingTicks - SlideShape.closingSlideTicks(soundingTicks), slide);
+        static ClosingSlide endingAt(int endTicks, SlideShape shape) {
+            var lengthTicks = SlideShape.closingSlideTicks(endTicks);
+
+            return new ClosingSlide(endTicks - lengthTicks, lengthTicks, shape);
         }
     }
 
@@ -84,39 +76,30 @@ public final class MidiSequenceBuilder {
     private final VelocityMap velocityMap;
     private final PlaybackTrack track = new PlaybackTrack();
 
-    private int ticks = 0;
+    private Tick now = Tick.START;
     private @Nullable WaitingGraceNote waitingGraceNote = null;
 
     private MidiSequenceBuilder(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
         this.song = song;
         this.settings = settings;
         tempoMap = TempoMap.from(song);
-        velocityMap = VelocityMap.build(song, VelocityMap.MAX_VELOCITY);
+        velocityMap = VelocityMap.from(song);
     }
 
-    public static Sequence buildFullSequence(Song song, PlaybackSettings settings)
+    public static Sequence build(Song song, PlaybackSettings settings, ElementLocation start)
         throws InvalidMidiDataException {
-        return buildFromNoteToEnd(song, settings, new ElementLocation(0, 0));
+        return new MidiSequenceBuilder(song, settings).buildFrom(start);
     }
 
-    public static Sequence buildFromNoteToEnd(Song song, PlaybackSettings settings, ElementLocation start)
-        throws InvalidMidiDataException {
-        return new MidiSequenceBuilder(song, settings).build(start);
-    }
-
-    private Sequence build(ElementLocation start) throws InvalidMidiDataException {
+    private Sequence buildFrom(ElementLocation start) throws InvalidMidiDataException {
         track.selectMelodicBank();
         track.selectInstrument(settings.instrument());
 
-        var playOrder = settings.playWithRepeats()
-            ? PlayOrder.withRepeats(song, start)
-            : PlayOrder.withoutRepeats(song, start);
-
-        for (var step : playOrder.steps()) {
+        for (var step : PlayOrder.from(song, start, settings.repeats()).steps()) {
             play(step);
         }
 
-        return track.end(ticks);
+        return track.end(now);
     }
 
     private void play(PlayOrder.Step step) throws InvalidMidiDataException {
@@ -130,28 +113,28 @@ public final class MidiSequenceBuilder {
             var lineKey = line.getKey();
 
             if (lineKey != null) {
-                track.setKey(ticks, lineKey);
+                track.setKey(now, lineKey);
             }
         } else if (element instanceof KeyChangeElement keyChange) {
-            track.setKey(ticks, keyChange.getKey());
+            track.setKey(now, keyChange.getKey());
         }
 
         if (step.startsPassage() || tempoMap.speedChangesAt(location)) {
-            track.setTempo(ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.playbackTempo());
+            track.setTempo(now, tempoMap.quarterNotesPerMinuteAt(location), settings.playbackTempo());
         }
 
-        track.mark(ticks, new PlayingNoteMarker(location.lineIndex(), elementIndex));
+        track.mark(now, new PlayingNoteMarker(location.lineIndex(), elementIndex));
 
         if (element instanceof NoteElement graceNote && element.getType().isGraceNote()) {
             waitingGraceNote = new WaitingGraceNote(location.lineIndex(), graceNote.getPitch());
         } else if (element.getType().isDuration()) {
-            var elementTicks = elementTicks(line, elementIndex);
+            var elementTicks = line.performedTicksAt(elementIndex);
 
             if (element instanceof NoteElement note) {
                 playNote(location, note, elementTicks);
             }
 
-            ticks += elementTicks;
+            now = now.plus(elementTicks);
         }
     }
 
@@ -162,8 +145,8 @@ public final class MidiSequenceBuilder {
         if (note.incomingTie() == null) {
             // A slide from a grace note can outlast a short articulation, but it never runs into
             // the slide that ends the note.
-            var graceSlideRoom = release == null || release.slide() == null ? noteTicks : release.steadyTicks();
-            strike(location, note, graceSlideRoom);
+            var closingSlide = release == null ? null : release.closingSlide();
+            strike(location, note, closingSlide == null ? noteTicks : closingSlide.startTicks());
         }
 
         if (release != null) {
@@ -174,29 +157,34 @@ public final class MidiSequenceBuilder {
     private void strike(ElementLocation location, NoteElement note, int graceSlideRoom)
         throws InvalidMidiDataException {
         var pitch = note.getPitch();
-        var velocity = velocityMap.getVelocity(location.lineIndex(), location.elementIndex());
+        var velocity = velocityMap.velocityAt(location);
         var graceNote = takeWaitingGraceNote(location.lineIndex());
 
         if (graceNote != null) {
             track.slide(
-                ticks,
+                now,
                 SlideShape.graceSlideTicks(graceSlideRoom),
                 SlideShape.fromGraceNote(graceNote.pitch() - pitch));
-            velocity = (int) (velocity * GRACE_HOST_VELOCITY_RATIO);
+            velocity = velocity.afterGraceNote();
         }
 
-        track.strike(ticks, pitch, velocity);
+        track.strike(now, pitch, velocity);
     }
 
     private @Nullable WaitingGraceNote takeWaitingGraceNote(int lineIndex) {
         var graceNote = waitingGraceNote;
         waitingGraceNote = null;
 
+        if (graceNote == null) {
+            return null;
+        }
+
         // How a grace note sounds that waits past the end of its line is not decided: see GitHub
         // issue #877.
-        return graceNote != null && (settings.playWithRepeats() || graceNote.lineIndex() == lineIndex)
-            ? graceNote
-            : null;
+        return switch (settings.repeats()) {
+            case TAKEN -> graceNote;
+            case NOT_TAKEN -> graceNote.lineIndex() == lineIndex ? graceNote : null;
+        };
     }
 
     /**
@@ -207,46 +195,33 @@ public final class MidiSequenceBuilder {
         var articulatedTicks = articulatedTicks(note, noteTicks);
 
         return switch (note.getSlide()) {
-            case null -> Release.steady(articulatedTicks);
-            case FALL -> Release.sliding(articulatedTicks, SlideShape.FALL);
+            case null -> new Release(articulatedTicks, null);
+            case FALL -> new Release(articulatedTicks, ClosingSlide.endingAt(articulatedTicks, SlideShape.FALL));
             case GLISSANDO -> {
-                var target = glissandoTarget(location);
+                var target = song.getLine(location.lineIndex()).glissandoTargetAt(location.elementIndex());
 
-                yield target == null
-                    ? Release.steady(articulatedTicks)
-                    : Release.sliding(noteTicks, SlideShape.glissando(target.getPitch() - note.getPitch()));
+                if (target == null) {
+                    yield new Release(articulatedTicks, null);
+                }
+
+                var glissando = SlideShape.glissando(target.getPitch() - note.getPitch());
+
+                // The next note strikes on the tick where the glissando ends, and the strike sets the
+                // bend back to the center. The earlier release keeps this note from sounding at that
+                // pitch.
+                yield new Release(noteTicks - 1, ClosingSlide.endingAt(noteTicks, glissando));
             }
         };
     }
 
-    private @Nullable NoteElement glissandoTarget(ElementLocation location) {
-        var line = song.getLine(location.lineIndex());
-        var targetIndex = location.elementIndex() + 1;
-
-        return targetIndex < line.elementCount()
-            && line.getElement(targetIndex) instanceof NoteElement target
-            && target.getType().isPitchedNote()
-            ? target
-            : null;
-    }
-
     private void release(NoteElement note, Release release) throws InvalidMidiDataException {
-        var soundingTicks = release.soundingTicks();
-        var releaseTick = ticks + soundingTicks;
-        var slide = release.slide();
+        var slide = release.closingSlide();
 
         if (slide != null) {
-            var steadyTicks = release.steadyTicks();
-            track.slide(ticks + steadyTicks, soundingTicks - steadyTicks, slide);
-
-            // The next note strikes on the tick where a glissando ends, and the strike sets the bend
-            // back to the center. The earlier release keeps this note from sounding at that pitch.
-            if (note.getSlide() == Slide.GLISSANDO) {
-                releaseTick--;
-            }
+            track.slide(now.plus(slide.startTicks()), slide.lengthTicks(), slide.shape());
         }
 
-        track.release(releaseTick, note.getPitch());
+        track.release(now.plus(release.releaseTicks()), note.getPitch());
     }
 
     private int articulatedTicks(NoteElement note, int noteTicks) {
@@ -254,29 +229,5 @@ public final class MidiSequenceBuilder {
         var percent = override == null ? settings.noteDuration().percent() : override;
 
         return (int) (noteTicks * (long) percent / PERCENT);
-    }
-
-    /**
-     * Inside a tuplet the ratio is the one the tuplet stores, never one inferred from the
-     * surrounding beat, so what is printed is what is heard.
-     */
-    private static int elementTicks(Line line, int elementIndex) {
-        var writtenTicks = line.getElement(elementIndex).playedDuration();
-        var tuplet = line.spanRegistry().findTupletAt(elementIndex);
-
-        if (tuplet == null) {
-            return writtenTicks;
-        }
-
-        var writtenTicksBefore = 0L;
-
-        for (var i = tuplet.requireAnchorElementIndex(); i < elementIndex; i++) {
-            writtenTicksBefore += line.getElement(i).playedDuration();
-        }
-
-        var startOffset = tuplet.performedTicks(writtenTicksBefore, RoundingMode.HALF_UP);
-        var endOffset = tuplet.performedTicks(writtenTicksBefore + writtenTicks, RoundingMode.HALF_UP);
-
-        return (int) (endOffset - startOffset);
     }
 }

@@ -32,21 +32,23 @@ import javax.sound.midi.ShortMessage;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementLocation;
+import songscribe.dom.PlayOrder;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
 
 /** Builds and reads a MIDI {@link Sequence} for a test. */
 final class MidiSequences {
 
-    private static final int PIANO = 0;
+    private static final MidiProgram PIANO = new MidiProgram(0);
 
     /** Every written note sounds for its full length, at the written tempo, without repeats. */
     static final PlaybackSettings PLAIN_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, false);
+        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.NOT_TAKEN);
 
     /** Every written note sounds for its full length, at the written tempo, with repeats taken. */
     static final PlaybackSettings REPEATED_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, true);
+        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, PlayOrder.Repeats.TAKEN);
 
     private MidiSequences() {}
 
@@ -59,7 +61,7 @@ final class MidiSequences {
      * @throws InvalidMidiDataException if the builder produces data a sequence cannot hold
      */
     static Sequence playbackOf(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
-        return MidiSequenceBuilder.buildFullSequence(song, settings);
+        return MidiSequenceBuilder.build(song, settings, ElementLocation.SONG_START);
     }
 
     /**

@@ -20,6 +20,7 @@
 
 package songscribe.ui.selection;
 
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -32,5 +33,9 @@ public record ElementSelection(Line line, ElementRange range) {
 
     public static ElementSelection single(Line line, int elementIndex) {
         return new ElementSelection(line, ElementRange.single(elementIndex));
+    }
+
+    public ElementLocation startLocation() {
+        return new ElementLocation(line.index(), range.begin());
     }
 }

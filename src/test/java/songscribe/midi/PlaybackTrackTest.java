@@ -40,8 +40,6 @@ import static songscribe.midi.MidiSequences.microsecondsOf;
  */
 class PlaybackTrackTest extends UnitTest {
 
-    private static final int TICK = 0;
-
     /**
      * @param speed         the speed the event states
      * @param playbackTempo the playback tempo that scales it
@@ -59,9 +57,9 @@ class PlaybackTrackTest extends UnitTest {
     void testTheEventStatesTheTempoOfTheScaledSpeed(TempoCase testCase) throws Exception {
         var track = new PlaybackTrack();
 
-        track.setTempo(TICK, testCase.speed(), testCase.playbackTempo());
+        track.setTempo(Tick.START, testCase.speed(), testCase.playbackTempo());
 
-        var message = (MetaMessage) track.end(TICK).getTracks()[0].get(0).getMessage();
+        var message = (MetaMessage) track.end(Tick.START).getTracks()[0].get(0).getMessage();
         assertThat(microsecondsOf(message))
             .isEqualTo(expectedMicrosecondsPerQuarter(testCase.speed(), testCase.playbackTempo()));
     }

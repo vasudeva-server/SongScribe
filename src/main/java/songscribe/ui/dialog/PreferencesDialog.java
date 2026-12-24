@@ -72,9 +72,12 @@ import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiMetaMessageTypes;
+import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.midi.PlaybackTrack;
+import songscribe.midi.Tick;
+import songscribe.midi.Velocity;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.SliderStep;
@@ -538,8 +541,8 @@ public class PreferencesDialog extends BaseDialog {
                 instrument,
                 Controls.selectedIndex(instrumentList),
                 new Transform<>(
-                    program -> programToIndex(loaded, program),
-                    index -> indexToProgram(loaded, index))
+                    _ -> programToIndex(loaded, MidiProgram.chosen()),
+                    index -> indexToProgram(loaded, index).number())
             );
 
             // Previewing the instrument is a consequence of the change. Bound to the preference
@@ -557,21 +560,21 @@ public class PreferencesDialog extends BaseDialog {
          * Every program the store can hold is a loaded one, so a program with no row is a broken
          * store, and answering row 0 would hide the disagreement.
          */
-        private static int programToIndex(List<Instrument> loaded, int program) {
+        private static int programToIndex(List<Instrument> loaded, MidiProgram program) {
             for (var i = 0; i < loaded.size(); i++) {
-                if (loaded.get(i).program() == program) {
+                if (loaded.get(i).program().equals(program)) {
                     return i;
                 }
             }
 
-            throw new IllegalStateException("No loaded instrument uses MIDI program " + program);
+            throw new IllegalStateException("No loaded instrument uses " + program);
         }
 
         /**
          * @param index nullable only because the selection binding's type is, and never
          *     {@code null} while the list keeps its selection
          */
-        private static int indexToProgram(List<Instrument> loaded, @Nullable Integer index) {
+        private static MidiProgram indexToProgram(List<Instrument> loaded, @Nullable Integer index) {
             if (index == null || index < 0) {
                 throw new IllegalStateException("The instrument list has no selection");
             }
@@ -579,26 +582,11 @@ public class PreferencesDialog extends BaseDialog {
             return loaded.get(index).program();
         }
 
-        /**
-         * The instrument preference, which the list's selection is bound to once the instruments
-         * have loaded.
-         */
-        private static int selectedProgram() {
-            return Prefs.intProperty(PrefsKey.INSTRUMENT).get();
-        }
-
-        /**
-         * Sets {@link PlaybackController}'s instrument to the clicked row's program first:
-         * {@link PlayThread} reads that field, and the sync that
-         * {@code PrefsDidChangeNotification} drives runs after bound views (see
-         * {@code prefs.md}).
-         */
         private void playSingleNoteIfNotScalePlaying() {
             if (scaleAction.isPlaying()) {
                 return;
             }
 
-            PlaybackController.setInstrument(selectedProgram());
             new PlayThread(ScaleAction.SINGLE_NOTE_PITCH).start();
         }
 
@@ -683,7 +671,7 @@ public class PreferencesDialog extends BaseDialog {
 
             private @Nullable MetaEventListener endListener = null;
 
-            private static final int SCALE_VELOCITY = 70;
+            private static final Velocity SCALE_VELOCITY = new Velocity(70);
             private static final int SCALE_BEATS_PER_MINUTE = 120;
             private static final QuarterNotesPerMinute SCALE_TEMPO =
                 QuarterNotesPerMinute.of(new BeatsPerMinute(SCALE_BEATS_PER_MINUTE), BeatUnit.CROTCHET);
@@ -761,7 +749,7 @@ public class PreferencesDialog extends BaseDialog {
                 }
 
                 try {
-                    seq.setSequence(buildScaleSequence(selectedProgram()));
+                    seq.setSequence(buildScaleSequence(MidiProgram.chosen()));
                     seq.setTickPosition(0);
 
                     setScalePlaying(true);
@@ -786,20 +774,20 @@ public class PreferencesDialog extends BaseDialog {
                 }
             }
 
-            private static Sequence buildScaleSequence(int program) throws InvalidMidiDataException {
+            private static Sequence buildScaleSequence(MidiProgram program) throws InvalidMidiDataException {
                 var track = new PlaybackTrack();
                 track.selectInstrument(program);
-                track.setTempo(0, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
+                track.setTempo(Tick.START, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
 
-                var ticks = 0;
+                var tick = Tick.START;
 
                 for (var pitch : SCALE) {
-                    track.strike(ticks, pitch, SCALE_VELOCITY);
-                    ticks += NoteValue.EIGHTH.ticks();
-                    track.release(ticks, pitch);
+                    track.strike(tick, pitch, SCALE_VELOCITY);
+                    tick = tick.plus(NoteValue.EIGHTH.ticks());
+                    track.release(tick, pitch);
                 }
 
-                return track.end(ticks);
+                return track.end(tick);
             }
 
             private void setScalePlaying(boolean scalePlaying) {

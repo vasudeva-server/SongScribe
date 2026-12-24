@@ -24,12 +24,22 @@ import javax.sound.midi.ShortMessage;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.midi.MidiProgram;
+
+/**
+ * Sounds one note of the chosen instrument for a moment, apart from any playback. Make it on the EDT,
+ * because it reads the chosen instrument.
+ */
 public class PlayThread implements Runnable {
 
     private static final int NOTE_DURATION_MS = 700;
 
     private final int pitch;
     private final boolean playNoteOn;
+
+    // Read here and not in run(), because the preferences are not safe to read off the EDT.
+    private final MidiProgram instrument = MidiProgram.chosen();
+
     private @Nullable Thread thread;
 
     public PlayThread(int pitch) {
@@ -59,7 +69,7 @@ public class PlayThread implements Runnable {
     @Override
     public void run() {
         if (playNoteOn) {
-            sendNoteOn(pitch);
+            sendNoteOn(pitch, instrument);
         }
 
         try {
@@ -70,7 +80,7 @@ public class PlayThread implements Runnable {
         sendNoteOff(pitch);
     }
 
-    private static void setupInstrument() throws InvalidMidiDataException {
+    private static void setupInstrument(MidiProgram instrument) throws InvalidMidiDataException {
         var receiver = MidiController.midiReceiver;
 
         if (receiver == null) {
@@ -86,18 +96,22 @@ public class PlayThread implements Runnable {
         receiver.send(bankLsb, MidiController.NO_TIMESTAMP);
 
         var programChange = new ShortMessage();
-        var instrument = PlaybackController.getPlaybackSettings().instrument();
-        programChange.setMessage(ShortMessage.PROGRAM_CHANGE, 0, instrument, 0);
+        programChange.setMessage(ShortMessage.PROGRAM_CHANGE, 0, instrument.number(), 0);
         receiver.send(programChange, MidiController.NO_TIMESTAMP);
     }
 
+    /** Call it on the EDT, because it reads the chosen instrument. */
     public static void sendNoteOn(int pitch) {
+        sendNoteOn(pitch, MidiProgram.chosen());
+    }
+
+    private static void sendNoteOn(int pitch, MidiProgram instrument) {
         if (MidiController.midiReceiver == null) {
             return;
         }
 
         try {
-            setupInstrument();
+            setupInstrument(instrument);
             var on = new ShortMessage();
             on.setMessage(ShortMessage.NOTE_ON, 0, pitch, PlaybackController.SELECTED_NOTE_VELOCITY);
             MidiController.midiReceiver.send(on, MidiController.NO_TIMESTAMP);

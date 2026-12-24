@@ -39,6 +39,7 @@ import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
+import songscribe.dom.PlayOrder;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -77,7 +78,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
     private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
 
-    private static final int PIANO = 0;
+    private static final MidiProgram PIANO = new MidiProgram(0);
     private static final double WHOLE_PERCENT = 100.0;
     private static final PlaybackNoteDuration SHORT_NOTES = PlaybackNoteDuration.PERCENT_32;
 
@@ -221,7 +222,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         }, null);
         var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
 
-        var actual = noteSpeeds(MidiSequenceBuilder.buildFromNoteToEnd(song, PLAIN_PLAYBACK, fromC));
+        var actual = noteSpeeds(MidiSequenceBuilder.build(song, PLAIN_PLAYBACK, fromC));
 
         assertThat(actual).extracting(note -> letterOf(note.pitch())).containsExactly("C");
         assertThat(actual).extracting(NoteSpeed::microsecondsPerQuarter)
@@ -234,7 +235,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         var song = song(new SongFactory.LineBuilder[] {
             lineWithoutAccidentals(line -> line.append(note(A_POSITION)))
         }, null);
-        var settings = new PlaybackSettings(PIANO, playbackTempo, SHORT_NOTES, false);
+        var settings = new PlaybackSettings(PIANO, playbackTempo, SHORT_NOTES, PlayOrder.Repeats.NOT_TAKEN);
 
         var actual = noteSpeeds(playbackOf(song, settings));
 
@@ -248,7 +249,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         var song = song(new SongFactory.LineBuilder[] {
             lineWithoutAccidentals(line -> line.append(note(A_POSITION)))
         }, null);
-        var settings = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, noteDuration, false);
+        var settings = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, noteDuration, PlayOrder.Repeats.NOT_TAKEN);
 
         var releaseTick = lastNoteOffTick(playbackOf(song, settings));
 
@@ -283,8 +284,8 @@ class MidiPlaybackSpeedTest extends UnitTest {
     }
 
     static Stream<EndCase> endCases() {
-        var shortNotes = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, false);
-        var shortNotesWithRepeats = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, true);
+        var shortNotes = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, PlayOrder.Repeats.NOT_TAKEN);
+        var shortNotesWithRepeats = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, PlayOrder.Repeats.TAKEN);
 
         return Stream.of(
             new EndCase("three notes",

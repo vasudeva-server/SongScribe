@@ -19,6 +19,7 @@
  */
 package songscribe.dom;
 
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -905,6 +906,33 @@ public final class Line implements LyricRun<Line>, EditableRun {
     @Override
     public int effectiveElementCount() {
         return isTerminalAt(elementCount() - 1) ? elementCount() - 1 : elementCount();
+    }
+
+    /**
+     * How long the element sounds or rests, in ticks at the written speed. In a tuplet, the ratio is
+     * the one that the tuplet stores, never one inferred from the beat around it, so what is printed
+     * is what is heard.
+     */
+    public int performedTicksAt(int elementIndex) {
+        var writtenTicks = getElement(elementIndex).playedDuration();
+        var tuplet = spanRegistry().findTupletAt(elementIndex);
+
+        if (tuplet == null) {
+            return writtenTicks;
+        }
+
+        var writtenTicksBefore = 0L;
+
+        for (var i = tuplet.requireAnchorElementIndex(); i < elementIndex; i++) {
+            writtenTicksBefore += getElement(i).playedDuration();
+        }
+
+        // Each element takes the difference of two rounded offsets, so the rounding does not add up
+        // over the tuplet.
+        var startOffset = tuplet.performedTicks(writtenTicksBefore, RoundingMode.HALF_UP);
+        var endOffset = tuplet.performedTicks(writtenTicksBefore + writtenTicks, RoundingMode.HALF_UP);
+
+        return (int) (endOffset - startOffset);
     }
 
     /**

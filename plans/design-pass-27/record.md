@@ -5,10 +5,12 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 **Status:** 🔄 in progress
 
 **Target.** Production: `src/main/java/songscribe/dom/PlayOrder.java`, and in
-`src/main/java/songscribe/midi/`: `MidiMetaMessageTypes.java`, `MidiSequenceBuilder.java`,
-`PlaybackNoteDuration.java`, `PlaybackSettings.java`, `PlaybackTempo.java`,
-`PlaybackTrack.java`, `PlayingNoteMarker.java`, `SlideShape.java`, `VelocityMap.java`,
-`package-info.java`. Tests, all in `src/test/java/songscribe/midi/`:
+`src/main/java/songscribe/midi/`: `MidiMetaMessageTypes.java`, `MidiProgram.java`,
+`MidiSequenceBuilder.java`, `PlaybackNoteDuration.java`, `PlaybackSettings.java`,
+`PlaybackTempo.java`, `PlaybackTrack.java`, `PlayingNoteMarker.java`, `SlideShape.java`,
+`Tick.java`, `Velocity.java`, `VelocityMap.java`, `package-info.java`. The pass also added
+`Line.performedTicksAt`, `Ending.firstPassRange`, `ElementLocation.SONG_START`,
+`ElementSelection.startLocation` and `Prefs.getDefaultInt(PrefsKey)`. Tests, all in `src/test/java/songscribe/midi/`:
 `MidiPlaybackSpeedTest.java`, `MidiRepeatTest.java`, `MidiTieTest.java`,
 `PlaybackTrackTest.java`, `PlayingNoteMarkerTest.java`, and the helpers
 `MidiLetters.java`, `MidiSequences.java`, `package-info.java`.
@@ -17,7 +19,7 @@ Run by `/design-pass 27` — register row `27`, *MIDI*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, MIDI sequence building. The order is trivial, and no state lacks an owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -66,19 +68,14 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** The `masterVelocity` parameter of `VelocityMap.build` has one caller, which passes
-  `MAX_VELOCITY`.
-- **→ Step 3.** `PlaybackSettings.instrument` is a raw `int` from 0 to 127, and `playWithRepeats` is a
-  boolean that selects a mode.
-- **→ Step 3.** `MidiSequenceBuilder.elementTicks` is a function of a line and an index only. It
-  belongs in `dom`.
-- **→ Step 3.** `MidiSequenceBuilder.buildFullSequence` and `buildFromNoteToEnd` are one operation
-  with two entry points.
-- **→ Step 3.** `PlaybackController` (row 26) holds the four fields of `PlaybackSettings` as separate
-  statics.
 - **→ Step 5.** No test covers the playback of a slide or of a grace note, the marker of a playing
-  note in a sequence, or a nested repeat (`PlayOrder.withRepeats` goes back one time for each right
+  note in a sequence, or a nested repeat (`PlayOrder` goes back one time for each right
   repeat, so the walk always ends).
+- **→ Step 4.** The Javadoc at `dom/DynamicAttachment.java:74` names "the song's master playback
+  velocity". No song has one: it is the MIDI maximum.
+- **→ Step 4.** The range of the speed that `PlaybackTrack.setTempo` takes stays a precondition.
+- **→ Step 5.** No test covers a glissando between equal pitches in playback, or a grace slide of 0
+  ticks.
 
 ## Domain promises decided
 

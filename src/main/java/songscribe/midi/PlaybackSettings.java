@@ -20,19 +20,18 @@
 
 package songscribe.midi;
 
+import songscribe.dom.PlayOrder;
+
 /**
  * The listener's choices for one playback, applied by {@link MidiSequenceBuilder}.
  *
- * @param instrument          the General MIDI program number, 0 to 127
- * @param noteDuration        the share of its written duration a note sounds for, unless the note
- *                            carries its own override
- * @param playWithRepeats     when {@code false}, repeat marks play as ordinary bars and every
- *                            first ending is skipped
+ * @param noteDuration the share of its written duration a note sounds for, unless the note
+ *                     carries its own override
  */
 public record PlaybackSettings(
-    int instrument,
+    MidiProgram instrument,
     PlaybackTempo playbackTempo,
     PlaybackNoteDuration noteDuration,
-    boolean playWithRepeats
+    PlayOrder.Repeats repeats
 ) {
 }

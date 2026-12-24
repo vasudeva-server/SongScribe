@@ -24,6 +24,7 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 
@@ -34,51 +35,45 @@ import songscribe.dom.Song;
  */
 public final class VelocityMap {
 
-    public static final int MAX_VELOCITY = 127;
+    private static final DynamicType DEFAULT_DYNAMIC = DynamicType.MEZZO_FORTE;
 
-    static final double DEFAULT_VELOCITY_FRACTION = DynamicType.MEZZO_FORTE.getVelocityFraction();
+    private final Velocity[][] velocities;
 
-    static final int ACCENT_BOOST = 30;
-
-    private final int[][] velocities;
-
-    private VelocityMap(int[][] velocities) {
+    private VelocityMap(Velocity[][] velocities) {
         this.velocities = velocities;
     }
 
-    public static VelocityMap build(Song song, int masterVelocity) {
+    public static VelocityMap from(Song song) {
         var lines = song.getLines();
-        var velocities = new int[lines.size()][];
-        var lastFraction = DEFAULT_VELOCITY_FRACTION;
+        var velocities = new Velocity[lines.size()][];
+        var inForce = DEFAULT_DYNAMIC;
 
         for (var lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             var line = lines.get(lineIndex);
-            var noteCount = line.effectiveElementCount();
-            velocities[lineIndex] = new int[noteCount];
+            var elementCount = line.effectiveElementCount();
+            velocities[lineIndex] = new Velocity[elementCount];
 
-            for (var noteIndex = 0; noteIndex < noteCount; noteIndex++) {
-                var element = line.getElement(noteIndex);
-
+            for (var elementIndex = 0; elementIndex < elementCount; elementIndex++) {
+                var element = line.getElement(elementIndex);
                 var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
 
                 if (dynamic != null) {
-                    lastFraction = dynamic.getType().getVelocityFraction();
+                    inForce = dynamic.getType();
                 }
 
-                var baseVelocity = (int) Math.round(masterVelocity * lastFraction);
-
-                if (element instanceof NoteElement note && note.hasArticulation(ArticulationType.ACCENT)) {
-                    baseVelocity = Math.min(baseVelocity + ACCENT_BOOST, MAX_VELOCITY);
-                }
-
-                velocities[lineIndex][noteIndex] = baseVelocity;
+                var velocity = Velocity.of(inForce);
+                var isAccented = element instanceof NoteElement note && note.hasArticulation(ArticulationType.ACCENT);
+                velocities[lineIndex][elementIndex] = isAccented ? velocity.accented() : velocity;
             }
         }
 
         return new VelocityMap(velocities);
     }
 
-    public int getVelocity(int lineIndex, int noteIndex) {
-        return velocities[lineIndex][noteIndex];
+    /**
+     * @param location any element of the song except the terminal that the song maintains
+     */
+    public Velocity velocityAt(ElementLocation location) {
+        return velocities[location.lineIndex()][location.elementIndex()];
     }
 }

@@ -23,7 +23,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -51,20 +50,17 @@ public final class PlayOrder {
         this.steps = List.copyOf(steps);
     }
 
-    /**
-     * Each right repeat goes back one time to {@link RepeatSections#sectionStart}, also when
-     * {@code start} is inside the section. The second time, its first ending is skipped. A right
-     * repeat that closes no section is an ordinary bar.
-     */
-    public static PlayOrder withRepeats(Song song, ElementLocation start) {
-        return from(song, start, new HashSet<>());
-    }
+    public enum Repeats {
 
-    /**
-     * Each section sounds one time, with its second ending and not its first.
-     */
-    public static PlayOrder withoutRepeats(Song song, ElementLocation start) {
-        return from(song, start, rightRepeatsOf(song));
+        /**
+         * Each right repeat goes back one time to {@link RepeatSections#sectionStart}, also when
+         * the start element is inside the section. The second time, its first ending is skipped. A
+         * right repeat that closes no section is an ordinary bar.
+         */
+        TAKEN,
+
+        /** Each section sounds one time, with its second ending and not its first. */
+        NOT_TAKEN
     }
 
     /**
@@ -74,7 +70,7 @@ public final class PlayOrder {
         return steps;
     }
 
-    private static Set<ElementLocation> rightRepeatsOf(Song song) {
+    private static HashSet<ElementLocation> rightRepeatsOf(Song song) {
         var rightRepeats = new HashSet<ElementLocation>();
         var lines = song.getLines();
 
@@ -92,12 +88,19 @@ public final class PlayOrder {
     }
 
     /**
-     * @param spentRepeats the right repeats that do not go back; the walk adds each one that does
+     * @param start an element of {@code song}
      */
-    private static PlayOrder from(Song song, ElementLocation start, Set<ElementLocation> spentRepeats) {
+    public static PlayOrder from(Song song, ElementLocation start, Repeats repeats) {
+        // The right repeats that do not go back, or not again.
+        var spentRepeats = switch (repeats) {
+            case TAKEN -> new HashSet<ElementLocation>();
+            case NOT_TAKEN -> rightRepeatsOf(song);
+        };
         var steps = new ArrayList<Step>();
         var lines = song.getLines();
-        var firstEndings = lines.stream().map(PlayOrder::firstEndingsOf).toList();
+        var firstEndings = lines.stream()
+            .map(line -> line.spanRegistry().findEndings().stream().map(Ending::firstPassRange).toList())
+            .toList();
         var repeatSections = RepeatSections.from(song);
         var lineIndex = start.lineIndex();
         var elementIndex = start.elementIndex();
@@ -143,15 +146,6 @@ public final class PlayOrder {
         }
 
         return new PlayOrder(steps);
-    }
-
-    /**
-     * @return for each ending of {@code line}, its first bracket and the right repeat that ends it
-     */
-    private static List<ElementRange> firstEndingsOf(Line line) {
-        return line.spanRegistry().findEndings().stream()
-            .map(ending -> new ElementRange(ending.firstBracket().begin(), ending.getSplitIndex()))
-            .toList();
     }
 
     private static @Nullable ElementRange firstEndingAt(List<ElementRange> firstEndings, int elementIndex) {

@@ -35,11 +35,13 @@ import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
+import songscribe.dom.PlayOrder;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.midi.MidiMetaMessageTypes;
+import songscribe.midi.MidiProgram;
 import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
@@ -89,11 +91,6 @@ public final class PlaybackController {
 
     private static PlaybackState state = PlaybackState.STOPPED;
     private static @Nullable HighlightedLines highlightedLines = null;
-
-    private static int instrument = 0;
-    private static PlaybackTempo tempo = PlaybackTempo.PERCENT_100;
-    private static PlaybackNoteDuration noteDuration = PlaybackNoteDuration.PERCENT_100;
-    private static boolean playWithRepeats = false;
 
     @Nullable
     private static ElementSelection activeSelection = null;
@@ -300,34 +297,13 @@ public final class PlaybackController {
         sequencer.setTickPosition(0);
     }
 
-    public static void setInstrument(int value) {
-        instrument = value;
-    }
-
-    public static void setPlaybackTempo(PlaybackTempo value) {
-        tempo = value;
-    }
-
-    public static void setNoteDuration(PlaybackNoteDuration value) {
-        noteDuration = value;
-    }
-
-    public static void setPlayWithRepeats(boolean value) {
-        playWithRepeats = value;
-    }
-
-    public static PlaybackSettings getPlaybackSettings() {
+    private static PlaybackSettings chosenSettings() {
         return new PlaybackSettings(
-            instrument,
-            tempo,
-            noteDuration,
-            playWithRepeats
+            MidiProgram.chosen(),
+            Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class),
+            Prefs.getChoice(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class),
+            Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS) ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
         );
-    }
-
-    public static Sequence buildSequence(Song song)
-        throws InvalidMidiDataException {
-        return MidiSequenceBuilder.buildFullSequence(song, getPlaybackSettings());
     }
 
     public static void togglePlayStop() {
@@ -446,7 +422,7 @@ public final class PlaybackController {
         // Skip reinitChannels() here — the GM System On reset invalidates the
         // SoftSynthesizer's receiver while the sequencer thread is still sending
         // notes-off. Just restore the instrument and volume directly.
-        MidiController.setPlaybackInstrument(instrument);
+        MidiController.setPlaybackInstrument(MidiProgram.chosen());
         applyVolumeFromPrefs();
         sequencer.start();
     }
@@ -491,14 +467,9 @@ public final class PlaybackController {
         Song song,
         @Nullable ElementSelection selection
     ) throws InvalidMidiDataException {
-        if (selection == null) {
-            return buildSequence(song);
-        }
+        var start = selection == null ? ElementLocation.SONG_START : selection.startLocation();
 
-        var lineIndex = song.getLines().indexOf(selection.line());
-
-        return MidiSequenceBuilder.buildFromNoteToEnd(
-            song, getPlaybackSettings(), new ElementLocation(lineIndex, selection.range().begin()));
+        return MidiSequenceBuilder.build(song, chosenSettings(), start);
     }
 
     private static void setSequenceToPlayFromSelection(

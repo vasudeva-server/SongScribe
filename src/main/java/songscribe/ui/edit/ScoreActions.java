@@ -32,7 +32,10 @@ import songscribe.prefs.PrefsKey;
  */
 public interface ScoreActions {
 
-    /** The single authority for which preference keys {@link #syncPlaybackPrefs()} reads. */
+    /**
+     * The single authority for which preferences {@link #syncPlaybackPrefs()} applies, itself or
+     * through the playback that it rebuilds.
+     */
     Set<PrefsKey> PLAYBACK_SYNC_PREFS_KEYS = Set.of(
         PrefsKey.PLAY_INSERTED_NOTE,
         PrefsKey.PLAY_WITH_REPEATS,
@@ -50,7 +53,7 @@ public interface ScoreActions {
      */
     void replacePreviewElement(@Nullable StaffElement element);
 
-    /** Reads exactly the keys in {@link #PLAYBACK_SYNC_PREFS_KEYS}, so the two change together. */
+    /** Applies exactly the keys in {@link #PLAYBACK_SYNC_PREFS_KEYS}, so the two change together. */
     void syncPlaybackPrefs();
 
     void relayoutPage();

@@ -341,6 +341,14 @@ public final class Ending extends Span<StaffElement> {
         return requireSplitIndex(line().getElements(), range());
     }
 
+    /**
+     * The elements that sound on the first pass only: the first bracket and the right repeat after
+     * it.
+     */
+    ElementRange firstPassRange() {
+        return new ElementRange(firstBracket().begin(), getSplitIndex());
+    }
+
     public BarElement getSplitElement() {
         // Only a bar's type closes a repeat, and a bar's type makes its element a BarElement.
         return (BarElement) line().getElement(getSplitIndex());

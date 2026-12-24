@@ -284,6 +284,10 @@ public final class Prefs {
         return INSTANCE.getDefault(key).toString();
     }
 
+    public static int getDefaultInt(PrefsKey key) {
+        return ((Number) INSTANCE.getDefault(key)).intValue();
+    }
+
     public static int getDefaultInt(SystemPrefsKey key) {
         return ((Number) INSTANCE.getDefault(key)).intValue();
     }

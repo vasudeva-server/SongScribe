@@ -294,7 +294,7 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
 
         var lastRow = instruments.size() - 1;
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program()));
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program().number()));
 
         var dialog = openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);

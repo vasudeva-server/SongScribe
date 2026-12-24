@@ -92,15 +92,12 @@ public final class PlaybackTrack {
      * variations.
      */
     void selectMelodicBank() throws InvalidMidiDataException {
-        addControlChange(0, BANK_SELECT_MSB_CONTROLLER, MELODIC_BANK);
-        addControlChange(0, BANK_SELECT_LSB_CONTROLLER, MELODIC_BANK);
+        addControlChange(Tick.START, BANK_SELECT_MSB_CONTROLLER, MELODIC_BANK);
+        addControlChange(Tick.START, BANK_SELECT_LSB_CONTROLLER, MELODIC_BANK);
     }
 
-    /**
-     * @param program the General MIDI program number, 0 to 127
-     */
-    public void selectInstrument(int program) throws InvalidMidiDataException {
-        addShort(0, ShortMessage.PROGRAM_CHANGE, program, 0);
+    public void selectInstrument(MidiProgram program) throws InvalidMidiDataException {
+        addShort(Tick.START, ShortMessage.PROGRAM_CHANGE, program.number(), 0);
     }
 
     /**
@@ -113,7 +110,7 @@ public final class PlaybackTrack {
      *                              {@link PlaybackTempo}
      */
     public void setTempo(
-        int tick,
+        Tick tick,
         QuarterNotesPerMinute quarterNotesPerMinute,
         PlaybackTempo playbackTempo
     ) throws InvalidMidiDataException {
@@ -130,20 +127,20 @@ public final class PlaybackTrack {
             (byte) midiTempo);
     }
 
-    void setKey(int tick, Key key) throws InvalidMidiDataException {
+    void setKey(Tick tick, Key key) throws InvalidMidiDataException {
         addMeta(tick, MidiMetaMessageTypes.KEY_SIGNATURE, (byte) key.fifths(), MAJOR_MODE);
     }
 
-    void mark(int tick, PlayingNoteMarker marker) throws InvalidMidiDataException {
+    void mark(Tick tick, PlayingNoteMarker marker) throws InvalidMidiDataException {
         add(tick, marker.toMessage());
     }
 
-    public void strike(int tick, int pitch, int velocity) throws InvalidMidiDataException {
+    public void strike(Tick tick, int pitch, Velocity velocity) throws InvalidMidiDataException {
         restoreAfterSlide(tick);
-        addShort(tick, ShortMessage.NOTE_ON, pitch, velocity);
+        addShort(tick, ShortMessage.NOTE_ON, pitch, velocity.value());
     }
 
-    public void release(int tick, int pitch) throws InvalidMidiDataException {
+    public void release(Tick tick, int pitch) throws InvalidMidiDataException {
         addShort(tick, ShortMessage.NOTE_OFF, pitch, 0);
     }
 
@@ -151,7 +148,7 @@ public final class PlaybackTrack {
      * Where the shape ends away from the struck pitch or the full loudness, the channel stays there
      * until the next strike or slide. A slide that starts a note is written before the strike.
      */
-    void slide(int tick, int lengthTicks, SlideShape shape) throws InvalidMidiDataException {
+    void slide(Tick tick, int lengthTicks, SlideShape shape) throws InvalidMidiDataException {
         if (lengthTicks <= 0) {
             return;
         }
@@ -160,10 +157,10 @@ public final class PlaybackTrack {
         setBendRange(tick, (int) Math.max(1, Math.ceil(shape.semitones().largestMagnitude())));
 
         for (var elapsed = 0; elapsed < lengthTicks; elapsed += SLIDE_STEP_TICKS) {
-            addSlideStep(tick + elapsed, shape, (double) elapsed / lengthTicks);
+            addSlideStep(tick.plus(elapsed), shape, (double) elapsed / lengthTicks);
         }
 
-        addSlideStep(tick + lengthTicks, shape, 1);
+        addSlideStep(tick.plus(lengthTicks), shape, 1);
 
         isBent = shape.semitones().end() != 0;
         isSoftened = shape.expression().end() != SlideShape.FULL_EXPRESSION;
@@ -173,7 +170,7 @@ public final class PlaybackTrack {
      * The end of the sequence is what stops playback, so {@code tick} can be later than the last
      * release. Write nothing after this.
      */
-    public Sequence end(int tick) throws InvalidMidiDataException {
+    public Sequence end(Tick tick) throws InvalidMidiDataException {
         restoreAfterSlide(tick);
         addMeta(tick, MidiMetaMessageTypes.END_OF_TRACK);
 
@@ -184,7 +181,7 @@ public final class PlaybackTrack {
      * The channel is not restored at the release of the note that slid: the synthesizer lets the
      * note die away after it, so the listener would hear the pitch snap back.
      */
-    private void restoreAfterSlide(int tick) throws InvalidMidiDataException {
+    private void restoreAfterSlide(Tick tick) throws InvalidMidiDataException {
         if (isBent) {
             addPitchBend(tick, 0);
             isBent = false;
@@ -196,7 +193,7 @@ public final class PlaybackTrack {
         }
     }
 
-    private void setBendRange(int tick, int semitones) throws InvalidMidiDataException {
+    private void setBendRange(Tick tick, int semitones) throws InvalidMidiDataException {
         if (semitones == bendRangeSemitones) {
             return;
         }
@@ -208,7 +205,7 @@ public final class PlaybackTrack {
         addControlChange(tick, DATA_ENTRY_LSB_CONTROLLER, 0);
     }
 
-    private void addSlideStep(int tick, SlideShape shape, double time) throws InvalidMidiDataException {
+    private void addSlideStep(Tick tick, SlideShape shape, double time) throws InvalidMidiDataException {
         if (!shape.semitones().isConstant()) {
             addPitchBend(tick, shape.semitonesAt(time) / bendRangeSemitones);
         }
@@ -221,7 +218,7 @@ public final class PlaybackTrack {
     /**
      * @param shareOfRange -1 to 1
      */
-    private void addPitchBend(int tick, double shareOfRange) throws InvalidMidiDataException {
+    private void addPitchBend(Tick tick, double shareOfRange) throws InvalidMidiDataException {
         // The center is not the middle of the values: a bend up has one step less than a bend down.
         var value = Math.clamp(
             Math.round(PITCH_BEND_CENTER + shareOfRange * PITCH_BEND_CENTER), 0, PITCH_BEND_MAX);
@@ -229,23 +226,23 @@ public final class PlaybackTrack {
         addShort(tick, ShortMessage.PITCH_BEND, value & DATA_MASK, value >> DATA_BITS);
     }
 
-    private void addExpression(int tick, double share) throws InvalidMidiDataException {
+    private void addExpression(Tick tick, double share) throws InvalidMidiDataException {
         addControlChange(tick, EXPRESSION_CONTROLLER, (int) Math.round(share * EXPRESSION_MAX));
     }
 
-    private void addControlChange(int tick, int controller, int value) throws InvalidMidiDataException {
+    private void addControlChange(Tick tick, int controller, int value) throws InvalidMidiDataException {
         addShort(tick, ShortMessage.CONTROL_CHANGE, controller, value);
     }
 
-    private void addShort(int tick, int command, int data1, int data2) throws InvalidMidiDataException {
+    private void addShort(Tick tick, int command, int data1, int data2) throws InvalidMidiDataException {
         add(tick, new ShortMessage(command, CHANNEL, data1, data2));
     }
 
-    private void addMeta(int tick, int type, byte... data) throws InvalidMidiDataException {
+    private void addMeta(Tick tick, int type, byte... data) throws InvalidMidiDataException {
         add(tick, new MetaMessage(type, data, data.length));
     }
 
-    private void add(int tick, MidiMessage message) {
-        track.add(new MidiEvent(message, tick));
+    private void add(Tick tick, MidiMessage message) {
+        track.add(new MidiEvent(message, tick.value()));
     }
 }
