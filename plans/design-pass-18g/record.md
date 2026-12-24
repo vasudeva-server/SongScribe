@@ -29,7 +29,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | Findings agent: `af25c26f2ef381445`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent: `acb64dad45856162f`. |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -70,9 +70,6 @@ delete every note that no later step acts on. A finding for a later step goes in
   role type for each component was refused, because each construction site would wrap a bare `double` in
   place, so a transposed argument still compiles. Do not reopen it for a call site that transposes two
   arguments. The register keeps this entry for passes 18i, 18l and 18n.
-- `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its subject is the layout
-  of the attribution block. **→ Step 5.**
-- `layout/TextBlockAnnotationTest` belongs to this row: its subject is `TextBlock`. **→ Step 5.**
 - `MetronomeContent.regions` is a `MarkRegions` (`MetronomeContent.java:56`).
   `MetronomeContent.Builder.build` calls `MarkRegions.topAligned(regions)` (`MetronomeContent.java:271`)
   and moves its own `items` by `Aligned.topYSs()`, so that the drawn items stay in the frame of the
@@ -93,16 +90,6 @@ register at step 9, before this file is deleted.
   `StackingLayer.reserveAtAnchor` (`SystemStacker.java:180`), and `Typeset.of` takes its box from the content.
   Only the caller makes the reserved box and the content's box the same.
 - **→ Pass 18m.** `DecorationLayouts.requireTypeset` (`:132-146`) keeps a class token and an unchecked cast.
-- **→ Step 5.** Test cases that no caller needs, and no contract states:
-  `MetronomeContentTest.testRegionsRunLeftToRightWithEveryItemInsideOne` asserts that the regions run
-  left to right without overlap; only "every item starts inside a region" is a clause.
-  `AnnotationSquiggleTest` asserts that the ink reaches `depthBelowBaselineSs` exactly; the clause is that
-  it is never deeper.
-- **→ Step 5.** No contract states the order of `MetronomeContent.items` or of its regions, and
-  `MetronomeContentTest` picks the equals sign, the description and their regions by position
-  (`textItems().getFirst`, `getLast`, `regions.get(size - 2)`).
-- **→ Step 5.** `AnnotationSquiggleTest` and `TextBlockAttributionTest` were rewritten in step 3 for the new
-  signatures, and are untriaged.
 
 ## Domain promises decided
 

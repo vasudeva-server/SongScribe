@@ -26,7 +26,7 @@ import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
 /**
- * The cleaned, non-blank text of one syllable.
+ * The cleaned text of one syllable, which always has {@linkplain StringUtils#hasVisibleText visible text}.
  */
 public final class SyllableText {
     private final String value;

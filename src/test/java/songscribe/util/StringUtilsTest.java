@@ -279,6 +279,33 @@ class StringUtilsTest extends UnitTest {
             assertThat(StringUtils.removeUnstorableCharacters("a" + character + "b")).isEqualTo("ab"));
     }
 
+    private record VisibleTextCase(String description, String text, boolean visible) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<VisibleTextCase> visibleTextCases() {
+        return Stream.of(
+            new VisibleTextCase("empty text", "", false),
+            new VisibleTextCase("white space", " \t\n\r\u0085\u3000", false),
+            new VisibleTextCase("no-break spaces", "\u00A0\u2007\u202F", false),
+            new VisibleTextCase("control characters", "\u0001\u007F", false),
+            new VisibleTextCase("format characters", "\u00AD\u200B\u200D\uFEFF", false),
+            new VisibleTextCase("characters that a file cannot hold", "\uD800\uFFFE\uFFFF", false),
+            new VisibleTextCase("a letter among invisible characters", "\u00A0a\u200B", true),
+            new VisibleTextCase("punctuation alone", ".", true),
+            new VisibleTextCase("a character beyond the basic plane", "\uD834\uDD1E", true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("visibleTextCases")
+    void testTextIsVisibleOnlyWhenSomeCharacterShowsOnThePage(VisibleTextCase testCase) {
+        assertThat(StringUtils.hasVisibleText(testCase.text())).isEqualTo(testCase.visible());
+    }
+
     static Stream<ProcessTextCase> processTextCases() {
         return Stream.of(
             new ProcessTextCase(

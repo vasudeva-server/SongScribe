@@ -60,7 +60,7 @@ public final class TextBlock implements DecorationContent {
 
     /**
      * @param font sized in document pixels
-     * @return the annotation's lines, left-aligned
+     * @return the annotation's lines, left-aligned, top to bottom in their order
      * @invariant {@link #widthSs} is the advance of the widest line
      * @invariant the box of a line and the gap between lines depend on the font alone, never on the
      *     text, so annotations in one font that stack to the same level share line 1's baseline
@@ -88,7 +88,8 @@ public final class TextBlock implements DecorationContent {
 
     /**
      * @param fonts sized in document pixels
-     * @return the credit lines, and below them the detail lines
+     * @return the credit lines, and below them the detail lines, each list top to bottom in its
+     *     order
      * @invariant {@link #widthSs} is the ink width of the line with the widest ink
      * @invariant the ink of each line is centered in that width
      */

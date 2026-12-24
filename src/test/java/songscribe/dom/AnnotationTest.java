@@ -76,8 +76,6 @@ class AnnotationTest extends UnitTest {
             new TextCase("the empty text has no text", "", false, ""),
             new TextCase("white space and breaks alone have no text", " \t\n\r\n  ", false, ""),
             new TextCase("characters that a file cannot hold alone have no text", "\u0001\n￾", false, ""),
-            new TextCase("no-break spaces and zero-width characters alone have no text",
-                "\u00A0\u202F\n\u200B\uFEFF", false, ""),
             new TextCase("the first line skips a line of a no-break space", "\u00A0\nb", true, "b"),
             new TextCase("a zero-width joiner stays inside a line", "a\u200Db", true, "a\u200Db"),
             new TextCase("one line", "a", true, "a"),

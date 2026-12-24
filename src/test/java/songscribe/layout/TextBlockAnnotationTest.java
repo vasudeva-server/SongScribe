@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -37,8 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The contract of {@link TextBlock#forAnnotation}: left-aligned lines, a width that is the widest
- * line's advance, and one baseline for line 1 of every annotation in one font.
+ * The contract of {@link TextBlock#forAnnotation}: left-aligned lines top to bottom, a width that
+ * is the widest line's advance, and line boxes that depend on the font alone.
  */
 class TextBlockAnnotationTest extends UnitTest {
 
@@ -69,25 +70,38 @@ class TextBlockAnnotationTest extends UnitTest {
             new InkCase("capitals only", "FINE", font)));
     }
 
+    private static TextBlock block(List<String> lines, Font font) {
+        return TextBlock.forAnnotation(
+            Annotation.of(String.join("\n", lines), Annotation.DEFAULT_ALIGNMENT, Direction.DOWN), font);
+    }
+
+    private static List<TextItem> topToBottom(TextBlock block) {
+        return block.items().stream()
+            .sorted(Comparator.comparingDouble(TextItem::baselineOffsetSs))
+            .toList();
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("inkCases")
-    void testEveryAnnotationInOneFontHasTheSameBoxAndBaselineWhateverItsInk(InkCase inkCase) {
-        var compared = TextBlock.forAnnotation(Annotation.of(COMPARED_TEXT), inkCase.font());
-        var content = TextBlock.forAnnotation(Annotation.of(inkCase.text()), inkCase.font());
+    void testEveryAnnotationInOneFontHasTheSameBoxesAndBaselinesWhateverItsInk(InkCase inkCase) {
+        var compared = block(List.of(COMPARED_TEXT, COMPARED_TEXT), inkCase.font());
+        var content = block(List.of(inkCase.text(), inkCase.text()), inkCase.font());
+        var comparedBaselinesSs = topToBottom(compared).stream()
+            .mapToDouble(TextItem::baselineOffsetSs)
+            .toArray();
 
         assertThat(content.heightSs()).isCloseTo(compared.heightSs(), TOLERANCE);
-        assertThat(content.items().getFirst().baselineOffsetSs())
-            .isCloseTo(compared.items().getFirst().baselineOffsetSs(), TOLERANCE);
+        assertThat(topToBottom(content).stream().mapToDouble(TextItem::baselineOffsetSs).toArray())
+            .containsExactly(comparedBaselinesSs, TOLERANCE);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("fonts")
     void testLinesAreLeftAlignedInOrderAndTheBlockIsAsWideAsItsWidestAdvance(Font font) {
         var lines = List.of("Chorus", "gyp", "a much longer third line", "ii");
-        var content = TextBlock.forAnnotation(
-            Annotation.of(String.join("\n", lines), Annotation.DEFAULT_ALIGNMENT, Direction.DOWN), font);
+        var content = block(lines, font);
 
-        assertThat(content.items()).extracting(TextItem::text).containsExactlyElementsOf(lines);
+        assertThat(topToBottom(content)).extracting(TextItem::text).containsExactlyElementsOf(lines);
         assertThat(content.items()).extracting(TextItem::xSs).containsOnly(0.0);
         assertThat(content.widthSs()).isCloseTo(
             lines.stream().mapToDouble(line -> TextMeasurement.textWidthSs(font, line).value()).max().orElseThrow(),

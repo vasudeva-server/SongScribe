@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.Comparator;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
@@ -68,14 +69,16 @@ class TextBlockAttributionTest extends UnitTest {
     private record SourceLine(String text, Font font) {}
 
     @Test
-    void testEachLineCentersItsInkWithinTheBlockWidth() {
+    void testEachLineCentersItsInkTopToBottomWithinTheWidestInkWidth() {
         var sourceLines = Stream.concat(
             LINES.credits().stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
             LINES.details().stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
         ).toList();
         var fonts = new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
         var block = TextBlock.forAttributionLines(LINES, fonts);
-        var typesetLines = block.items();
+        var typesetLines = block.items().stream()
+            .sorted(Comparator.comparingDouble(TextItem::baselineOffsetSs))
+            .toList();
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);
 

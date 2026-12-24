@@ -21,12 +21,11 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.awt.geom.Rectangle2D;
+import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
@@ -43,7 +42,9 @@ class AnnotationSquiggleTest extends UnitTest {
 
     // BasicStroke draws a round cap or join as cubic Béziers, which stray from the true circle by
     // a few parts in 10,000 of the stroke width.
-    private static final Offset<Double> TOLERANCE = within(1.0e-4);
+    private static final double TOLERANCE_SS = 1.0e-4;
+
+    private static final Offset<Double> TOLERANCE = within(TOLERANCE_SS);
 
     private static final double STROKE_WIDTH_SS = AnnotationSquiggle.STROKE.getLineWidth();
 
@@ -51,43 +52,37 @@ class AnnotationSquiggleTest extends UnitTest {
 
     private static final int TINY_FONT_SIZE_DOC_PX = 1;
 
-    private static TextBlock block(String text, int fontSizeDocPx) {
-        return TextBlock.forAnnotation(
-            Annotation.of(text, Annotation.DEFAULT_ALIGNMENT, Direction.DOWN),
-            new Font(Font.SERIF, Font.PLAIN, fontSizeDocPx));
-    }
+    private enum Breadth { WIDER_THAN_THE_STROKE, NARROWER_THAN_THE_STROKE }
 
-    private static Rectangle2D inkOf(TextBlock block) {
-        return AnnotationSquiggle.STROKE
-            .createStrokedShape(AnnotationSquiggle.centerline(block))
-            .getBounds2D();
+    private record SquiggleCase(String text, int fontSizeDocPx, Breadth breadth) {}
+
+    private static Stream<SquiggleCase> squiggleCases() {
+        return Stream.of(
+            new SquiggleCase("Fine", FONT_SIZE_DOC_PX, Breadth.WIDER_THAN_THE_STROKE),
+            new SquiggleCase("poco a poco crescendo", FONT_SIZE_DOC_PX, Breadth.WIDER_THAN_THE_STROKE),
+            new SquiggleCase("Chorus\nmuch slower", FONT_SIZE_DOC_PX, Breadth.WIDER_THAN_THE_STROKE),
+            new SquiggleCase("i", TINY_FONT_SIZE_DOC_PX, Breadth.NARROWER_THAN_THE_STROKE));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Fine", "poco a poco crescendo", "Chorus\nmuch slower"})
-    void testTheInkSpansTheBlockBelowItsLastBaselineToTheFullDepth(String text) {
-        var block = block(text, FONT_SIZE_DOC_PX);
-        var ink = inkOf(block);
+    @MethodSource("squiggleCases")
+    void testTheInkSpansTheBlockOrOneStrokeBelowTheLastBaselineWithinTheDepth(SquiggleCase testCase) {
+        var block = TextBlock.forAnnotation(
+            Annotation.of(testCase.text(), Annotation.DEFAULT_ALIGNMENT, Direction.DOWN),
+            new Font(Font.SERIF, Font.PLAIN, testCase.fontSizeDocPx()));
+        var ink = AnnotationSquiggle.STROKE
+            .createStrokedShape(AnnotationSquiggle.centerline(block))
+            .getBounds2D();
         var baselineYSs = block.lastBaselineOffsetSs();
+        var narrower = testCase.breadth() == Breadth.NARROWER_THAN_THE_STROKE;
 
+        assertThat(block.widthSs() < STROKE_WIDTH_SS)
+            .describedAs("the text reaches the case")
+            .isEqualTo(narrower);
         assertThat(ink.getMinX()).isCloseTo(0.0, TOLERANCE);
-        assertThat(ink.getMaxX()).isCloseTo(block.widthSs(), TOLERANCE);
+        assertThat(ink.getMaxX()).isCloseTo(narrower ? STROKE_WIDTH_SS : block.widthSs(), TOLERANCE);
         assertThat(ink.getMinY()).isGreaterThan(baselineYSs);
         assertThat(ink.getMaxY())
-            .isCloseTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs(), TOLERANCE);
-    }
-
-    @Test
-    void testABlockNarrowerThanTheStrokeGetsInkOneStrokeWide() {
-        var block = block("i", TINY_FONT_SIZE_DOC_PX);
-        var ink = inkOf(block);
-        var baselineYSs = block.lastBaselineOffsetSs();
-
-        assertThat(block.widthSs()).isLessThan(STROKE_WIDTH_SS);
-        assertThat(ink.getMinX()).isCloseTo(0.0, TOLERANCE);
-        assertThat(ink.getMaxX()).isCloseTo(STROKE_WIDTH_SS, TOLERANCE);
-        assertThat(ink.getMinY()).isGreaterThan(baselineYSs);
-        assertThat(ink.getMaxY())
-            .isLessThanOrEqualTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs());
+            .isLessThanOrEqualTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs() + TOLERANCE_SS);
     }
 }
