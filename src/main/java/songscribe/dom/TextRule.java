@@ -41,11 +41,11 @@ public enum TextRule {
     /**
      * {@link #PLAIN}, and also: a run of spaces after a character that is not white space is one
      * space, two or more hyphens are an em dash, three or more dots are an ellipsis, and straight
-     * quotes are curly. A quote opens at the start of a line, and after white space, an opening
-     * bracket or an opening quote. After an en dash or an em dash it opens when the next character
-     * that is not a quote is a letter or a digit, and so does a double quote after a hyphen. Every
-     * other quote closes, so an apostrophe inside a word is {@code ’}, as are both of
-     * {@code rock-'n'-roll}.
+     * quotes are curly. A quote opens at the start of a line, and after white space, a no-break
+     * space, an opening bracket or an opening quote. After an en dash or an em dash it opens when
+     * the next character that is not a quote is a letter or a digit, and so does a double quote
+     * after a hyphen. Every other quote closes, so an apostrophe inside a word is {@code ’}, as are
+     * both of {@code rock-'n'-roll}.
      */
     TYPOGRAPHIC,
 
@@ -147,7 +147,7 @@ public enum TextRule {
 
         private static final Pattern EM_DASH_PATTERN = Pattern.compile("-{2,}");
         private static final Pattern ELLIPSIS_PATTERN = Pattern.compile("\\.{3,}");
-        private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\S) +");
+        private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\P{javaWhitespace}) +");
 
         private static final char OPENING_DOUBLE_QUOTE = '\u201C';
         private static final char CLOSING_DOUBLE_QUOTE = '\u201D';

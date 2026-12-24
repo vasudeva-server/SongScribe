@@ -197,8 +197,7 @@ public final class InputUtils {
      * {@linkplain TextRule#hasVisibleText visible text}. An insertion of nothing but line breaks
      * (pressing Enter) that breaks either rule is refused, and so is a blank one that would leave a
      * blank line ahead of another line. An insertion with text goes in, and then each break past
-     * the limit becomes a space and each blank line goes, so the text is not lost. A beep means that
-     * an insertion was refused or a break was dropped.
+     * the limit becomes a space and each blank line goes, so the text is not lost.
      *
      * <p>A deletion is never refused, so it can leave a blank line ahead of another line. An
      * insertion of text on another line then takes it out.

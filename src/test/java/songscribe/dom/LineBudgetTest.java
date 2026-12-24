@@ -102,6 +102,7 @@ class LineBudgetTest extends UnitTest {
                 TWO_LINES,
                 " One \nTwo  "
             ),
+            new FoldCase("a text with room to spare stays as it is", "One", TWO_LINES, "One"),
             new FoldCase("one blank line alone is no text", " ", TWO_LINES, ""),
             new FoldCase(
                 "text of nothing but whitespace and breaks folds to nothing",

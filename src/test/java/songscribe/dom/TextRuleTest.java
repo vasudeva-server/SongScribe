@@ -210,6 +210,8 @@ class TextRuleTest extends UnitTest {
             new CleanTextCase("quotes beside punctuation close", "\"a\", 'b'.", "“a”, ‘b’."),
             new CleanTextCase("a quote between a dash and a word opens", "a--\"b\" c—'d'", "a—“b” c—‘d’"),
             new CleanTextCase("a quote after a dash that ends a phrase closes", "\"I was--\"", "“I was—”"),
+            new CleanTextCase(
+                "a quote between a dash and a space closes", "\"I was--\" he said", "“I was—” he said"),
             new CleanTextCase("an apostrophe after a single hyphen closes", "rock-'n'-roll", "rock-’n’-roll"),
             new CleanTextCase("a double quote between a hyphen and a word opens", "non-\"dual\"", "non-“dual”"),
             new CleanTextCase("a double quote after a hyphen that ends a phrase closes", "\"pre-\"", "“pre-”"),
@@ -219,7 +221,11 @@ class TextRuleTest extends UnitTest {
             new CleanTextCase("quotes after a dash that ends a phrase both close", "\"'I was--'\"", "“‘I was—’”"),
             new CleanTextCase("one hyphen and two dots stay", "self-giving..", "self-giving.."),
             new CleanTextCase("a longer run of hyphens or dots is one mark", "a---b....", "a—b…"),
-            new CleanTextCase("spaces that start a line stay", "one\n  two  three", "one\n  two three"));
+            new CleanTextCase("spaces that start a line stay", "one\n  two  three", "one\n  two three"),
+            new CleanTextCase(
+                "spaces after an ideographic space that starts a line stay",
+                "one\n\u3000  two", "one\n\u3000  two"),
+            new CleanTextCase("a quote after a no-break space opens", "a\u00A0\"b\"", "a\u00A0\u201Cb\u201D"));
     }
 
     @ParameterizedTest(name = "{0}")

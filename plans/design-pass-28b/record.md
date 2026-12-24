@@ -22,7 +22,7 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -80,7 +80,8 @@ Paths are under `src/main/java/songscribe/` unless stated.
   text; a form feed and a vertical tab were removed before. The suggested file name of a numbered song
   with an empty title is the number alone, with no space at its end. The suggested name has one space
   for each run of white space and of `/ \ : * ? " < > |`. The action commands of About, Settings and
-  Song Settings no longer change with the language of the interface.
+  Song Settings no longer change with the language of the interface. A straight quote after a
+  no-break space now opens.
 
 ## Domain promises decided
 
