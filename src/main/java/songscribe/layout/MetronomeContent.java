@@ -37,11 +37,7 @@ import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
-/**
- * The positioned, measured content of a metronome marking, the single source of truth for every
- * depiction of one. Renderers draw its items without recomputing an advance or position, so the
- * measured box and the drawn ink cannot diverge. The width of its {@link #regions} is never 0.
- */
+/** The typeset content of a tempo mark or of a beat change. */
 public final class MetronomeContent implements DecorationContent {
 
     private static final String EQUALS_STR = " = ";
@@ -65,21 +61,20 @@ public final class MetronomeContent implements DecorationContent {
         this.regions = regions;
     }
 
-    /**
-     * @return the items, left to right
-     */
     @Override
     public List<TypesetItem> items() {
         return items;
     }
 
     /**
-     * @return one region for each note and each piece of text. The regions run left to right and do
-     *     not overlap. Every item starts inside a region. A note and its dot share one region, which
-     *     is exactly as tall as the note's ink. A text region is the font's line box on the baseline
-     *     of the mark's number and description, even when the equals sign stands elsewhere, so that
-     *     the position of the sign does not change how closely the mark stacks. In a beat change,
-     *     which has neither, the equals sign itself stands on that baseline.
+     * @return one region for each note and for each piece of text, the equals sign included, so
+     *     that other marks can nest against the mark part by part
+     * @invariant every item starts inside a region, so nothing is drawn where no room is reserved
+     * @invariant a note and its dot share one region, exactly as tall as the note's ink
+     * @invariant the region of a piece of text is the font's line box on the baseline of the number
+     *     and description, even where the equals sign stands elsewhere, so that the position of the
+     *     sign does not change how closely the mark stacks. A beat change has neither number nor
+     *     description, and its equals sign stands on that baseline.
      */
     @Override
     public MarkRegions regions() {
@@ -92,7 +87,7 @@ public final class MetronomeContent implements DecorationContent {
     }
 
     /**
-     * @param font the resolved annotation font, unscaled, in pixel units
+     * @param font sized in document pixels
      */
     public static MetronomeContent forBeatChange(BeatChange beatChange, Font font) {
         var builder = new Builder(font);
@@ -105,7 +100,7 @@ public final class MetronomeContent implements DecorationContent {
     }
 
     /**
-     * @param font the resolved annotation font, unscaled, in pixel units
+     * @param font sized in document pixels
      */
     public static MetronomeContent forTempo(Tempo tempo, Font font) {
         var builder = new Builder(font);
@@ -150,22 +145,12 @@ public final class MetronomeContent implements DecorationContent {
      */
     private record EqualsSign(double centerYSs, double baselineYSs) {
 
-        /**
-         * The font's own placement of the sign suits the digits and the notes.
-         *
-         * @param font the resolved annotation font, unscaled, in pixel units
-         * @return the sign where the font puts it, on the text baseline
-         */
+        /** The font's own placement of the sign suits the digits and the notes. */
         private static EqualsSign asDesigned(Font font) {
             return new EqualsSign(ReferenceInk.from(EQUALS_STR, font).centerYSs(), 0);
         }
 
-        /**
-         * The middle of the lowercase letters suits a description.
-         *
-         * @param font the resolved annotation font, unscaled, in pixel units
-         * @return the sign centered halfway up the lowercase letters
-         */
+        /** The middle of the lowercase letters suits a description. */
         private static EqualsSign centeredOnXHeight(Font font) {
             var centerYSs = ReferenceInk.from(X_HEIGHT_LETTER, font).centerYSs();
 
@@ -175,8 +160,8 @@ public final class MetronomeContent implements DecorationContent {
     }
 
     /**
-     * Gap advances belong to no region, so the width of the regions, which is the content's
-     * width, never ends on a gap.
+     * Builds one mark, left to right. A gap after a note is paid only when something follows it, so
+     * that the width of the mark never ends on a gap.
      */
     private static final class Builder {
 
@@ -188,9 +173,6 @@ public final class MetronomeContent implements DecorationContent {
         private final List<CollisionRegion> regions = new ArrayList<>();
         private double cursorSs = 0;
 
-        /**
-         * A gap advance owed to whatever is appended next.
-         */
         private double pendingGapSs = 0;
 
         private Builder(Font font) {
@@ -251,9 +233,6 @@ public final class MetronomeContent implements DecorationContent {
             appendText(text, 0);
         }
 
-        /**
-         * @param text must not be empty
-         */
         private void appendText(String text, double baselineYSs) {
             payPendingGap();
 

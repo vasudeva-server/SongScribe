@@ -64,20 +64,20 @@ public final class AnnotationSquiggle {
     }
 
     /**
-     * @return the distance from the baseline of the annotation's last line to the bottom of the
-     *         squiggle's ink, in staff spaces. The baseline is never below the bottom of the box,
-     *         so this distance below the box bottom holds the squiggle too.
+     * @return the greatest distance from the baseline of the annotation's last line down to the
+     *         bottom of the squiggle's ink, in staff spaces. The baseline is never below the bottom
+     *         of the box, so this distance below the box bottom holds the squiggle too.
      */
     public static double depthBelowBaselineSs() {
         return GAP_SS + WAVE_HEIGHT_SS + STROKE_WIDTH_SS;
     }
 
     /**
-     * The centerline of the squiggle of {@code annotation}, in staff spaces, with the origin at the
-     * top-left corner of the block. Stroked with {@link #STROKE}, its ink spans exactly the width of
-     * the block, or one stroke width when the block is narrower than that. Its ink is below the
-     * baseline of the last line and never deeper than {@link #depthBelowBaselineSs()}, and it reaches
-     * that depth when the wave holds a trough.
+     * @return the centerline of the squiggle, in staff spaces from the block's top-left corner
+     * @invariant stroked with {@link #STROKE}, the ink spans exactly the width of the block, or one
+     *     stroke width where the block is narrower than that
+     * @invariant stroked with {@link #STROKE}, the ink is below the baseline of the last line and
+     *     never deeper than {@link #depthBelowBaselineSs()}
      */
     public static Path2D centerline(TextBlock annotation) {
         var midlineYSs = annotation.lastBaselineOffsetSs() + MIDLINE_BELOW_BASELINE_SS;

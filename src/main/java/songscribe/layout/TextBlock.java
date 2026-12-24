@@ -59,11 +59,11 @@ public final class TextBlock implements DecorationContent {
     }
 
     /**
-     * The lines are left-aligned, and the width is the widest line's advance. Line 1 of every
-     * annotation in one font has the same baseline offset, whatever its ink, so two annotations
-     * that stack to the same level share line 1's baseline.
-     *
      * @param font sized in document pixels
+     * @return the annotation's lines, left-aligned
+     * @invariant {@link #widthSs} is the advance of the widest line
+     * @invariant the box of a line and the gap between lines depend on the font alone, never on the
+     *     text, so annotations in one font that stack to the same level share line 1's baseline
      */
     public static TextBlock forAnnotation(Annotation annotation, Font font) {
         var sharedBox = ReferenceInk.from(ANNOTATION_BOX_REFERENCE, font);
@@ -87,8 +87,10 @@ public final class TextBlock implements DecorationContent {
     }
 
     /**
-     * Each line's ink is centered in the block, and the width is the widest line's ink width,
-     * never zero.
+     * @param fonts sized in document pixels
+     * @return the credit lines, and below them the detail lines
+     * @invariant {@link #widthSs} is the ink width of the line with the widest ink
+     * @invariant the ink of each line is centered in that width
      */
     public static TextBlock forAttributionLines(Attribution.Lines lines, AttributionFonts fonts) {
         var stack = new LineStack();
@@ -116,9 +118,6 @@ public final class TextBlock implements DecorationContent {
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
-    /**
-     * @return one item for each line, top to bottom
-     */
     @Override
     public List<TextItem> items() {
         return items;
@@ -137,13 +136,11 @@ public final class TextBlock implements DecorationContent {
         return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
     }
 
-    /**
-     * @return the last line's baseline offset from the block's top, in staff spaces
-     */
     public double lastBaselineOffsetSs() {
         return items.getLast().baselineOffsetSs();
     }
 
+    /** An attribution line with its ink measured, before its X position is known. */
     private record StackedLine(
         String text,
         SsFont scaledFont,

@@ -67,8 +67,10 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         false);
 
     /**
-     * The text of an attribution block, top to bottom. {@link #credits()} is never empty, and no line
-     * of either list is blank or holds a line break. Two values with the same lines are equal.
+     * The text of an attribution block, top to bottom. {@link #credits()} is never empty, because the
+     * words are always credited. Every line of either list
+     * {@linkplain StringUtils#hasVisibleText has visible text} and holds no line break. Two values with
+     * the same lines are equal.
      */
     public sealed interface Lines {
 
@@ -141,8 +143,6 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      * without a label, both with the whole name of the month.
      *
      * @param hasTranslation whether the song has a translation of its words
-     * @invariant {@code credits} is never empty, because the words are always credited
-     * @invariant no line of either list is blank or holds a line break
      */
     public Lines lines(boolean hasTranslation) {
         return new WordedLines(creditLines(hasTranslation), detailLines());

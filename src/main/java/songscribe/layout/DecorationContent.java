@@ -23,11 +23,8 @@ package songscribe.layout;
 import java.util.List;
 
 /**
- * The typeset content of one decoration, positioned and measured once by the layout pass that
- * placed it. The renderer measures no advance and computes no position of its own, so the drawn
- * ink cannot disagree with the box layout measured.
- * <p>
- * Measurements are in staff spaces. Content is rebuilt by every layout pass and holds no cache.
+ * The typeset content of one decoration: what is drawn, and the room it takes. The items and the
+ * regions are both measured in staff spaces from the content's top-left corner.
  */
 public sealed interface DecorationContent
     permits TextBlock, MetronomeContent {

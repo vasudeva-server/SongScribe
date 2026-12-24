@@ -28,7 +28,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | One system (Typeset content; the five tests of *Target*), no boundary question. `AnnotationSquiggle` stays in it: it is drawn from the width and the last baseline of an annotation block. |
 | 2 Class design | ✅ | ✅ | — | Findings agent: `af25c26f2ef381445`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent: `acb64dad45856162f`. |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -92,11 +92,15 @@ register at step 9, before this file is deleted.
 - **→ Pass 18n.** The annotation reserves `content.heightSs()` and `content.widthSs()` through
   `StackingLayer.reserveAtAnchor` (`SystemStacker.java:180`), and `Typeset.of` takes its box from the content.
   Only the caller makes the reserved box and the content's box the same.
-- **→ Step 4.** Javadoc that describes the mechanism: `DecorationContent.java:24-28`,
-  `MetronomeContent.java:40-42`. A broken line wrap: `AnnotationSquiggle.java:78-81`.
 - **→ Pass 18m.** `DecorationLayouts.requireTypeset` (`:132-146`) keeps a class token and an unchecked cast.
-- **→ Step 4.** The `@param` of `LineStack.addGap` and of `MetronomeContent.Builder.appendText` states a
-  precondition that every caller meets already.
+- **→ Step 5.** Test cases that no caller needs, and no contract states:
+  `MetronomeContentTest.testRegionsRunLeftToRightWithEveryItemInsideOne` asserts that the regions run
+  left to right without overlap; only "every item starts inside a region" is a clause.
+  `AnnotationSquiggleTest` asserts that the ink reaches `depthBelowBaselineSs` exactly; the clause is that
+  it is never deeper.
+- **→ Step 5.** No contract states the order of `MetronomeContent.items` or of its regions, and
+  `MetronomeContentTest` picks the equals sign, the description and their regions by position
+  (`textItems().getFirst`, `getLast`, `regions.get(size - 2)`).
 - **→ Step 5.** `AnnotationSquiggleTest` and `TextBlockAttributionTest` were rewritten in step 3 for the new
   signatures, and are untriaged.
 

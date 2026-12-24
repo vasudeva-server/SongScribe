@@ -429,16 +429,19 @@ public final class StringUtils {
     }
 
     /**
-     * Text that this refuses shows nothing on the page. White space includes the no-break spaces
-     * here, which {@link String#isBlank()} takes as text.
+     * @return whether {@code text} holds a character that shows on the page: one that
+     *     {@link #removeUnstorableCharacters} keeps and that is neither white space, nor a control
+     *     character, nor a format character such as a zero-width joiner. A no-break space is white
+     *     space here, though {@link String#isBlank()} takes it as text.
      */
     public static boolean hasVisibleText(String text) {
         return VISIBLE_CHARACTER_PATTERN.matcher(removeUnstorableCharacters(text)).find();
     }
 
     /**
-     * The lines of {@code text} that {@linkplain #hasVisibleText have visible text}, with no
-     * trailing white space and no character that {@link #removeUnstorableCharacters} removes.
+     * @return the lines of {@code text} that {@linkplain #hasVisibleText have visible text}, in order,
+     *     each {@linkplain String#stripTrailing() stripped at its end} and with no character that
+     *     {@link #removeUnstorableCharacters} removes
      */
     public static Stream<String> visibleLines(String text) {
         return LINE_BREAK_PATTERN.splitAsStream(text)
