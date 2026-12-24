@@ -21,13 +21,13 @@ package songscribe.binding;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
 import org.jspecify.annotations.Nullable;
 
-import songscribe.lifecycle.Disposable;
 import songscribe.binding.Binding.InitialWrite;
+import songscribe.lifecycle.Disposable;
 
 /**
  * The set of bindings and effects one owner declares, and the handle that tears
@@ -151,46 +151,6 @@ public final class Bindings implements Disposable {
         Function<S, T> transform
     ) {
         register(new Binding<>(target, source, () -> transform.apply(source.get()), InitialWrite.WRITE, new WriteGuard()));
-    }
-
-    /**
-     * Folds {@code source}'s value into {@code target}'s current value with
-     * {@code merge}, and writes the result back into {@code target} — now and on
-     * every later notification from {@code source}.
-     *
-     * <p>For a target that carries more than the source determines: a font whose
-     * family a combo box selects but whose size and style come from elsewhere, for
-     * instance. {@code merge} receives the source value and the target's current
-     * value, and returns what the target should become.
-     *
-     * <p><b>The target is a {@link Property} here and a {@link WritableValue} on the
-     * other three-argument overload, and the difference is not an oversight.</b>
-     * Merging has to read the target's current value, and only a {@code Property}
-     * can be read. The two overloads resolve unambiguously in any case, since their
-     * lambdas differ in arity.
-     *
-     * <p>Like the transform overload, {@code merge} does not run under the
-     * dependency tracker: reading the target inside it acquires no dependency on
-     * the target, so an edit to the target does not re-fire this binding.
-     *
-     * @param <S> the source's value type
-     * @param <T> the target's value type
-     * @param target what to read, fold into and write
-     * @param source what to read and observe
-     * @param merge receives the source's value and the target's current value, and
-     *     returns the target's new value; it must be pure
-     * @effects evaluates the source, reads {@code target}, and writes the merged
-     *     value into {@code target} before returning, then holds an observation on
-     *     {@code source} until {@link #dispose}.
-     * @invariant the binding writes nothing when the merged value equals the value
-     *     this same binding last wrote, by {@code Objects.equals}.
-     */
-    public <S extends @Nullable Object, T extends @Nullable Object> void bind(
-        Property<T> target,
-        ObservableValue<S> source,
-        BiFunction<S, T, T> merge
-    ) {
-        register(new Binding<>(target, source, () -> merge.apply(source.get(), target.get()), InitialWrite.WRITE, new WriteGuard()));
     }
 
     /**

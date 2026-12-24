@@ -27,10 +27,10 @@
  * declares <i>target &larr; source</i>, and the framework owns observation,
  * propagation and re-entrancy.
  *
- * <p>Nothing here knows about Swing. The views over Swing controls live in
- * {@code songscribe.ui.binding}, and a view over any other storage is written the
- * same way: implement {@link ObservableValue}, {@link WritableValue} or
- * {@link Property} over the storage's own read, write and notification routes.
+ * <p>Nothing here knows about Swing. The views over Swing's own controls live in
+ * {@code songscribe.ui.binding}. The owner of any other storage constructs an
+ * {@link ObservableView} or a {@link ViewProperty} over the storage's own read, write and
+ * notification routes, and never implements {@link ObservableValue} or {@link Property}.
  *
  * <h2>Package invariants</h2>
  *

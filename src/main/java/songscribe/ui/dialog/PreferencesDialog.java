@@ -365,7 +365,7 @@ public class PreferencesDialog extends BaseDialog {
 
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class),
-                Controls.tick(durationSlider),
+                durationSlider.tickValue(),
                 new Transform<>(
                     PlaybackNoteDuration::ordinal,
                     position -> SliderStep.atPosition(PlaybackNoteDuration.class, position))
@@ -373,7 +373,7 @@ public class PreferencesDialog extends BaseDialog {
 
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class),
-                Controls.tick(tempoSlider),
+                tempoSlider.tickValue(),
                 new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
             );
 
@@ -383,7 +383,7 @@ public class PreferencesDialog extends BaseDialog {
             // positions are the same closed set counted two ways.
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class),
-                Controls.tick(volumeSlider),
+                volumeSlider.tickValue(),
                 new Transform<>(PlaybackVolume::ordinal, position -> SliderStep.atPosition(PlaybackVolume.class, position))
             );
         }

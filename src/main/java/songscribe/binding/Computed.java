@@ -32,10 +32,9 @@ import org.jspecify.annotations.Nullable;
  * The derivation returned by {@link Bindings#computed}; the {@link Bindings} that created it
  * cancels its observations via {@link #cancel}.
  */
-final class Computed<T extends @Nullable Object> implements ObservableValue<T>, Subscription {
+final class Computed<T extends @Nullable Object> extends TrackedValue<T> implements Subscription {
 
     private final Supplier<T> body;
-    private final Observers observers = new Observers();
 
     private final Map<ObservableValue<?>, Subscription> dependencies = new LinkedHashMap<>();
 
@@ -49,19 +48,12 @@ final class Computed<T extends @Nullable Object> implements ObservableValue<T>, 
     }
 
     @Override
-    public T get() {
-        DependencyTracker.track(this);
-
+    T read() {
         if (stale) {
             return evaluate();
         }
 
         return value;
-    }
-
-    @Override
-    public Subscription observe(Runnable onNotify) {
-        return observers.add(onNotify);
     }
 
     /**
@@ -126,6 +118,6 @@ final class Computed<T extends @Nullable Object> implements ObservableValue<T>, 
 
     private void dependencyDidChange() {
         stale = true;
-        observers.notifyObservers();
+        notifyObservers();
     }
 }

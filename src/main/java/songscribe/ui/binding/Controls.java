@@ -32,7 +32,6 @@ import javax.swing.ButtonGroup;
 import javax.swing.ButtonModel;
 import javax.swing.JComboBox;
 import javax.swing.JList;
-import javax.swing.JSlider;
 import javax.swing.SpinnerModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -47,7 +46,6 @@ import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.binding.WritableValue;
 import songscribe.error.RuntimeError;
-import songscribe.ui.component.TickSlider;
 
 /**
  * Property views over the Swing controls a user edits — the framework's <i>sources</i>.
@@ -165,21 +163,6 @@ public final class Controls {
     }
 
     /**
-     * Notifies throughout a drag, once per intermediate value. A caller wanting drag-end only
-     * reads the slider directly rather than binding it.
-     */
-    public static Property<Integer> value(JSlider slider) {
-        var property = new ViewProperty<Integer>(
-            slider::getValue,
-            slider::setValue,
-            WriteNotification.FROM_SOURCE
-        );
-        slider.addChangeListener(event -> property.notifyObservers());
-
-        return property;
-    }
-
-    /**
      * The value is an index into the list's current data, so the caller has the data in place
      * first; a selection written into an empty list is silently nothing. "Nothing selected" is
      * {@code null}.
@@ -201,25 +184,6 @@ public final class Controls {
                 property.notifyObservers();
             }
         });
-
-        return property;
-    }
-
-    /**
-     * Reports a landing on a stop and nothing else, not every pixel of a drag. A value that is
-     * not exactly a stop lands on the nearest one.
-     *
-     * <p><b>The tick route does not fire on a programmatic write</b>, so the write through this
-     * property is the only notification; a change to {@code setSnappedValue} that started
-     * reporting would announce every such change twice.
-     */
-    public static Property<Integer> tick(TickSlider slider) {
-        var property = new ViewProperty<Integer>(
-            slider::getValue,
-            slider::setSnappedValue,
-            WriteNotification.FROM_WRITE
-        );
-        slider.addTickListener(property::notifyObservers);
 
         return property;
     }

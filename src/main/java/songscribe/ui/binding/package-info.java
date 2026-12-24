@@ -27,8 +27,11 @@
  * returns two-way {@code Property} views over what the user edits — a checkbox's
  * selected state, a radio group's chosen constant, a text field's text. {@code Widgets}
  * returns write-only {@code WritableValue} sinks for presentation state Swing never
- * reports back: an enabled flag, a font, a preview. {@code Timing} chooses when a text
+ * reports back: an enabled flag, a font. {@code Timing} chooses when a text
  * control's property notifies.
+ *
+ * <p>A component of this repository offers its own view, so nothing here depends on
+ * {@code songscribe.ui.component}.
  *
  * <p>Every invariant of {@code songscribe.binding} holds here too — EDT only, and
  * values replaced rather than mutated.

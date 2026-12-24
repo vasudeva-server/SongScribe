@@ -24,11 +24,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import songscribe.binding.Bindings;
-import songscribe.binding.ObservableValue;
-import songscribe.binding.Property;
-import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
-import songscribe.ui.component.score.TitlePreview;
 
 /**
  * Writable views over the presentation state a dialog computes — the framework's
@@ -68,9 +64,5 @@ public final class Widgets {
 
     public static WritableValue<String> labelText(JLabel label) {
         return label::setText;
-    }
-
-    public static WritableValue<TitlePreview.Content> preview(TitlePreview preview) {
-        return preview::setContent;
     }
 }

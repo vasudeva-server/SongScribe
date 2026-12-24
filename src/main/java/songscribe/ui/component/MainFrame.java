@@ -71,6 +71,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.FileExtensions;
 import songscribe.SongScribe;
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
 import songscribe.io.SongFormat;
@@ -148,6 +149,9 @@ public class MainFrame extends JFrame {
     private JLabel titleBarLabel = null;
 
     private final ReportPanel reportPanel = new ReportPanel(this);
+
+    // Never disposed: the frame lives for the process.
+    private final Bindings bindings = new Bindings();
 
     private final JSplitPane contentSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
 
@@ -626,10 +630,7 @@ public class MainFrame extends JFrame {
         initContentSplitPane();
         contentPane.add(contentSplitPane, BorderLayout.CENTER);
 
-        var reportStatus = reportPanel.status();
-        Runnable showReportStatus = () -> Actions.TOGGLE_MESSAGES_ACTION.setStatus(reportStatus.get());
-        showReportStatus.run();
-        reportStatus.observe(showReportStatus);
+        bindings.bind(Actions.TOGGLE_MESSAGES_ACTION::setStatus, reportPanel.status());
         contentPane.add(new StatusBar(scoreView), BorderLayout.SOUTH);
     }
 

@@ -33,7 +33,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -44,7 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.binding.Property;
-import songscribe.binding.Subscription;
+import songscribe.binding.Transform;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.message.MessageCenter;
@@ -154,7 +153,7 @@ public final class Prefs {
      * @return the view
      */
     public static Property<Integer> intProperty(PrefsKey key) {
-        return new ConvertedView<>(storedView(key), stored -> ((Number) stored).intValue(), Integer::longValue);
+        return storedView(key).converted(new Transform<>(stored -> ((Number) stored).intValue(), Integer::longValue));
     }
 
     /**
@@ -164,7 +163,7 @@ public final class Prefs {
      * @return the view
      */
     public static Property<Boolean> booleanProperty(PrefsKey key) {
-        return new ConvertedView<>(storedView(key), stored -> (Boolean) stored, value -> value);
+        return storedView(key).converted(new Transform<>(stored -> (Boolean) stored, value -> value));
     }
 
     /**
@@ -184,11 +183,10 @@ public final class Prefs {
      *     names no constant either
      */
     public static <E extends Enum<E> & PrefsValue> Property<E> choiceProperty(PrefsKey key, Class<E> type) {
-        return new ConvertedView<>(
-            storedView(key),
+        return storedView(key).converted(new Transform<>(
             stored -> constantFor(key, type, stored.toString()),
             PrefsValue::storedValue
-        );
+        ));
     }
 
     /**
@@ -243,33 +241,8 @@ public final class Prefs {
     }
 
     /**
-     * Layered over the one stored view per key, because the type a caller wants is not a
-     * property of the preference; a converted view registers nothing of its own.
-     */
-    private record ConvertedView<T>(
-        ViewProperty<Object> stored,
-        Function<Object, T> decode,
-        Function<T, Object> encode
-    ) implements Property<T> {
-
-        @Override
-        public T get() {
-            return decode.apply(stored.get());
-        }
-
-        @Override
-        public void set(T value) {
-            stored.set(encode.apply(value));
-        }
-
-        @Override
-        public Subscription observe(Runnable onNotify) {
-            return stored.observe(onNotify);
-        }
-    }
-
-    /**
-     * One per key, or only the view this class notified would report a change. A write through
+     * One per key, or only the view this class notified would report a change. It is untyped,
+     * because the type a caller wants is not a property of the preference. A write through
      * the view reaches {@link #save}, which notifies it, hence
      * {@link WriteNotification#FROM_SOURCE}.
      */

@@ -162,11 +162,11 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // the property answers: the property normalizes on focus loss, so a preview reading it raw
         // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
-        dialogBindings.bind(Widgets.preview(titlePreview), dialogBindings.computed(() -> new TitlePreview.Content(
+        dialogBindings.bind(titlePreview::setContent,dialogBindings.computed(() -> new TitlePreview.Content(
             getSongTitle().numbered(getSongNumber()),
             wrapWidthSs.get()
         )));
-        dialogBindings.bind(Widgets.preview(subtitlePreview), dialogBindings.computed(() -> new TitlePreview.Content(
+        dialogBindings.bind(subtitlePreview::setContent,dialogBindings.computed(() -> new TitlePreview.Content(
             getSongSubtitle().text(),
             wrapWidthSs.get()
         )));

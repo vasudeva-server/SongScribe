@@ -28,9 +28,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>EDT-only.
  */
-public final class ValueProperty<T extends @Nullable Object> implements Property<T> {
+public final class ValueProperty<T extends @Nullable Object> extends TrackedValue<T> implements Property<T> {
 
-    private final Observers observers = new Observers();
     private T value;
 
     public ValueProperty(T initial) {
@@ -38,9 +37,7 @@ public final class ValueProperty<T extends @Nullable Object> implements Property
     }
 
     @Override
-    public T get() {
-        DependencyTracker.track(this);
-
+    T read() {
         return value;
     }
 
@@ -69,11 +66,6 @@ public final class ValueProperty<T extends @Nullable Object> implements Property
         }
 
         value = newValue;
-        observers.notifyObservers();
-    }
-
-    @Override
-    public Subscription observe(Runnable onNotify) {
-        return observers.add(onNotify);
+        notifyObservers();
     }
 }

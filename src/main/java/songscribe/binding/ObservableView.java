@@ -32,9 +32,8 @@ import org.jspecify.annotations.Nullable;
  * job. A view over process-global storage must outlive the dialogs that bind it rather than
  * being created per dialog.
  */
-public sealed class ObservableView<T extends @Nullable Object> implements ObservableValue<T> permits ViewProperty {
+public sealed class ObservableView<T extends @Nullable Object> extends TrackedValue<T> permits ViewProperty {
 
-    private final Observers observers = new Observers();
     private final Supplier<T> reader;
 
     public ObservableView(Supplier<T> reader) {
@@ -42,18 +41,12 @@ public sealed class ObservableView<T extends @Nullable Object> implements Observ
     }
 
     @Override
-    public final T get() {
-        DependencyTracker.track(this);
-
+    final T read() {
         return reader.get();
     }
 
     @Override
-    public final Subscription observe(Runnable onNotify) {
-        return observers.add(onNotify);
-    }
-
     public final void notifyObservers() {
-        observers.notifyObservers();
+        super.notifyObservers();
     }
 }

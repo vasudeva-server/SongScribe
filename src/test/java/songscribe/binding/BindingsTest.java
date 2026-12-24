@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and how often the body runs for consumers sharing it.
  *
  * <p>What propagates along a binding: a binding absorbing the notification its own
- * write caused without silencing the other bindings, a fold that settles, a two-way
+ * write caused without silencing the other bindings, a two-way
  * binding that round-trips, a two-way binding declining to push back a change that
  * arrived from outside it, and the release {@link Bindings#dispose} performs.
  *
@@ -53,10 +53,6 @@ class BindingsTest extends UnitTest {
     /** A later value written from outside, distinct from anything the binding produces. */
     private static final int LATER_COUNT = 5;
 
-    private static final int HEADING_SIZE = 24;
-    private static final int BODY_SIZE = 12;
-    private static final int CAPTION_SIZE = 9;
-
     private static final String SERIF = "Serif";
     private static final String SANS = "Sans";
 
@@ -65,9 +61,6 @@ class BindingsTest extends UnitTest {
 
     private static final int SPELLED_NUMBER = 7;
     private static final int TYPED_NUMBER = 11;
-
-    /** A value carrying more than any one source determines, for the merge case. */
-    private record ChosenFont(String family, int size) {}
 
     @Test
     void testComputedIsNotNotifiedByAValueItsBodyDidNotRead() {
@@ -195,32 +188,6 @@ class BindingsTest extends UnitTest {
 
         assertThat(counter.get()).isEqualTo(LATER_COUNT + 1);
         assertThat(mirror.get()).isEqualTo(LATER_COUNT + 1);
-    }
-
-    @Test
-    void testFixedPointMergeSettlesRatherThanAccumulating() {
-        var chosen = new ValueProperty<>(new ChosenFont(SERIF, BODY_SIZE));
-        var bindings = new Bindings();
-
-        // A derivation notifies on every change to what it read, whether or not its own
-        // value changed, so this keeps re-applying the fold with the same family.
-        var family = bindings.computed(() -> chosen.get().family());
-
-        var applied = new ValueProperty<>(new ChosenFont(SANS, HEADING_SIZE));
-
-        bindings.bind(applied, family, (name, current) -> new ChosenFont(name, current.size()));
-
-        var changes = new AtomicInteger();
-        applied.observe(changes::incrementAndGet);
-
-        chosen.set(new ChosenFont(SERIF, CAPTION_SIZE));
-        chosen.set(new ChosenFont(SERIF, HEADING_SIZE));
-
-        // The fold takes the family from the source and the size from the target, so
-        // folding its own result again produces that result: the target settles, where
-        // a fold that accumulated would move on every notification.
-        assertThat(applied.get()).isEqualTo(new ChosenFont(SERIF, HEADING_SIZE));
-        assertThat(changes).hasValue(0);
     }
 
     @Test

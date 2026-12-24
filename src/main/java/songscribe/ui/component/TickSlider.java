@@ -20,31 +20,38 @@
 
 package songscribe.ui.component;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Hashtable;
-import java.util.List;
 import java.util.Set;
-
 import javax.swing.JLabel;
 import javax.swing.JSlider;
 
 import org.jspecify.annotations.Nullable;
+
+import songscribe.binding.Property;
+import songscribe.binding.ViewProperty;
+import songscribe.binding.ViewProperty.WriteNotification;
 
 /**
  * A {@link JSlider} that reports a change only when its value lands on a tick stop, during drag
  * too, since {@code mouseReleased} is not delivered when the mouse is released outside the
  * parent window.
  *
- * <p>The reporting route is {@link #addTickListener}, which a {@code Controls.tick} view
- * observes. A programmatic {@link #setSnappedValue} does <b>not</b> report.
+ * <p>The reporting route is {@link #tickValue}. A {@link #setValue} made straight to the slider
+ * notifies that property only when the value is a stop.
  */
 public class TickSlider extends JSlider {
 
     private final Set<Integer> stopSet;
     private final int[] stops;
-    private final List<Runnable> tickListeners = new ArrayList<>();
     private int lastCommittedValue;
+
+    // FROM_WRITE, because setSnappedValue suppresses the report of the change listener.
+    private final ViewProperty<Integer> tickValue = new ViewProperty<>(
+        this::getValue,
+        this::setSnappedValue,
+        WriteNotification.FROM_WRITE
+    );
 
     /**
      * @param stops valid tick positions: at least two, ascending, and evenly spaced.
@@ -86,28 +93,20 @@ public class TickSlider extends JSlider {
 
             if (stopSet.contains(value) && value != lastCommittedValue) {
                 lastCommittedValue = value;
-
-                for (var listener : List.copyOf(tickListeners)) {
-                    listener.run();
-                }
+                tickValue.notifyObservers();
             }
         });
     }
 
     /**
-     * The listener is told that a landing happened, not what it landed on; consumers read
-     * {@link #getValue}.
+     * Notifies on a landing on a stop, not on every pixel of a drag. A value that is not a stop
+     * lands on the nearest one, by {@link #nearestStopIndex}.
      */
-    public void addTickListener(Runnable listener) {
-        tickListeners.add(listener);
+    public Property<Integer> tickValue() {
+        return tickValue;
     }
 
-    /**
-     * <b>This does not report a tick</b>: the value arrives from wherever the slider's value is
-     * kept, and reporting it back would be a write nobody asked for. A caller that needs the
-     * change announced announces it itself.
-     */
-    public void setSnappedValue(int value) {
+    private void setSnappedValue(int value) {
         var closest = stops[nearestStopIndex(stops, value)];
 
         // Suppresses the report the change listener would otherwise make when setValue
@@ -118,7 +117,7 @@ public class TickSlider extends JSlider {
 
     /**
      * Static because a stored preference on a different scale is mapped to a stop index without
-     * a slider; {@link #setSnappedValue} uses the same snap.
+     * a slider; {@link #tickValue} uses the same snap.
      *
      * <p>A value below the first stop or above the last answers that end's position, so the
      * result is always a real index.
