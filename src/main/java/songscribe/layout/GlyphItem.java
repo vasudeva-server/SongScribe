@@ -25,7 +25,9 @@ import songscribe.smufl.SMuFLGlyph;
 /**
  * A single SMuFL glyph in a decoration's typeset content.
  *
- * @param scale the share of the music font's full size at which the glyph is drawn
+ * @param scale the share of the music font's full size at which the glyph is drawn; always a
+ *     constant and never a calculated value, because the font of each distinct value is kept for
+ *     the life of the app
  */
 public record GlyphItem(SMuFLGlyph glyph, double scale, double xSs, double baselineOffsetSs)
     implements TypesetItem {

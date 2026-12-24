@@ -35,7 +35,10 @@ public record SongSubtitle(String text) {
     /**
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} is a single line: it holds no line break and no carriage return
-     * @invariant {@link #text} has no whitespace around it
+     * @invariant {@link #text} is cleaned as {@link StringUtils#processText} states under
+     *     {@link ShortA#STRIP}, so a short A becomes a plain {@code a}
+     * @invariant {@link #text} is empty when the raw text has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant idempotent: {@code new SongSubtitle(subtitle.text())} equals {@code subtitle}
      */
     public SongSubtitle {

@@ -138,7 +138,11 @@ class MetronomeContentTest extends UnitTest {
         return MetronomeContent.forBeatChange(new BeatChange(unit, BeatUnit.CROTCHET), FONT);
     }
 
-    private record Mark(String description, MetronomeContent content) {
+    /**
+     * @param units the beat units the mark was built from, in the order they are written; empty
+     *     when the mark has no note
+     */
+    private record Mark(String description, List<BeatUnit> units, MetronomeContent content) {
 
         @Override
         public String toString() {
@@ -151,12 +155,16 @@ class MetronomeContentTest extends UnitTest {
         var beatChanges = Stream.of(BeatUnit.values()).flatMap(from -> Stream.of(BeatUnit.values())
             .map(to -> new Mark(
                 from + " to " + to,
+                List.of(from, to),
                 MetronomeContent.forBeatChange(new BeatChange(from, to), FONT))));
         var tempos = Stream.of(BeatUnit.values()).flatMap(unit -> Stream.of("a tempo", "")
             .map(description -> new Mark(
-                "tempo " + unit + " '" + description + "'", tempoContent(unit, description))));
+                "tempo " + unit + " '" + description + "'",
+                List.of(unit),
+                tempoContent(unit, description))));
         var textOnly = new Mark(
             "text-only tempo",
+            List.of(),
             MetronomeContent.forTempo(
                 new Tempo(
                     BeatUnit.CROTCHET,
@@ -165,6 +173,10 @@ class MetronomeContentTest extends UnitTest {
                 FONT));
 
         return Stream.of(beatChanges, tempos, Stream.of(textOnly)).flatMap(Function.identity());
+    }
+
+    private static Stream<Mark> marksWithNotes() {
+        return marks().filter(mark -> !mark.units().isEmpty());
     }
 
     @ParameterizedTest
@@ -179,7 +191,7 @@ class MetronomeContentTest extends UnitTest {
     }
 
     @ParameterizedTest
-    @MethodSource("marks")
+    @MethodSource("marksWithNotes")
     void testANoteAndItsDotShareOneRegionExactlyAsTallAsTheNoteInk(Mark mark) {
         var content = mark.content();
         var regions = content.regions().all();
@@ -196,8 +208,11 @@ class MetronomeContentTest extends UnitTest {
             });
         });
 
+        var dottedUnitCount = mark.units().stream().filter(BeatUnit::dotted).count();
+
         assertThat(glyphItems(content))
             .filteredOn(item -> item.glyph() == SMuFLGlyph.MET_AUGMENTATION_DOT)
+            .hasSize(Math.toIntExact(dottedUnitCount))
             .allSatisfy(dot -> assertThat(regions).anyMatch(region ->
                 startsInside(dot, region) && notes.stream().anyMatch(note -> startsInside(note, region))));
     }

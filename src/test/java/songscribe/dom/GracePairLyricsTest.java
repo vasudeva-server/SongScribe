@@ -140,7 +140,7 @@ class GracePairLyricsTest extends UnitTest {
 
     private static void writeGraceSyllable(Line line, SyllableEnd end) {
         line.lyricChain(Script.LATIN)
-            .commit(GRACE_NOTE, new LyricEdit.Write(LyricWrite.syllable(GRACE_SYLLABLE, end)));
+            .commit(GRACE_NOTE, new LyricEdit.Write(LyricWrite.syllable(text(GRACE_SYLLABLE), end)));
     }
 
     private static EditStep slideRemovedAt(int graceIndex) {

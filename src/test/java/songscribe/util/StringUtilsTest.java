@@ -222,7 +222,7 @@ class StringUtilsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("foldCases")
-    void testFoldSurplusLineBreaks(FoldCase testCase) {
+    void testBlankLinesAreDroppedAndLinesPastTheBudgetJoinTheLastOne(FoldCase testCase) {
         assertThat(StringUtils.foldSurplusLineBreaks(testCase.raw(), testCase.maxLines()))
             .isEqualTo(testCase.expected());
     }
@@ -295,6 +295,10 @@ class StringUtilsTest extends UnitTest {
             new VisibleTextCase("control characters", "\u0001\u007F", false),
             new VisibleTextCase("format characters", "\u00AD\u200B\u200D\uFEFF", false),
             new VisibleTextCase("characters that a file cannot hold", "\uD800\uFFFE\uFFFF", false),
+            new VisibleTextCase("Hangul fillers", "\u115F\u1160\u3164\uFFA0", false),
+            new VisibleTextCase("the blank braille pattern", "\u2800", false),
+            new VisibleTextCase("a combining grapheme joiner and a variation selector", "\u034F\uFE0F", false),
+            new VisibleTextCase("a letter followed by a variation selector", "a\uFE0F", true),
             new VisibleTextCase("a letter among invisible characters", "\u00A0a\u200B", true),
             new VisibleTextCase("punctuation alone", ".", true),
             new VisibleTextCase("a character beyond the basic plane", "\uD834\uDD1E", true));
@@ -304,6 +308,67 @@ class StringUtilsTest extends UnitTest {
     @MethodSource("visibleTextCases")
     void testTextIsVisibleOnlyWhenSomeCharacterShowsOnThePage(VisibleTextCase testCase) {
         assertThat(StringUtils.hasVisibleText(testCase.text())).isEqualTo(testCase.visible());
+    }
+
+    private record VisibleLinesCase(String description, String text, List<String> expectedLines) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<VisibleLinesCase> visibleLinesCases() {
+        return Stream.of(
+            new VisibleLinesCase(
+                "a space in front of a character that a file cannot hold is removed with it",
+                "one \uFFFE\ntwo\t\u0001",
+                List.of("one", "two")
+            ),
+            new VisibleLinesCase(
+                "a line of only invisible text is dropped",
+                "one\n\u00A0\u200B\ntwo",
+                List.of("one", "two")
+            ),
+            new VisibleLinesCase(
+                "white space at the start of a line stays",
+                "  one\n\ttwo",
+                List.of("  one", "\ttwo")
+            ));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("visibleLinesCases")
+    void testVisibleLinesAreStorableAndStrippedOnlyAtTheirEnd(VisibleLinesCase testCase) {
+        assertThat(StringUtils.visibleLines(testCase.text()))
+            .containsExactlyElementsOf(testCase.expectedLines());
+    }
+
+    private record CleanTextCase(String description, String raw, String expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<CleanTextCase> cleanTextCases() {
+        return Stream.of(
+            new CleanTextCase("white space at both ends is removed", " \t\u3000one\n ", "one"),
+            new CleanTextCase("a character that a file cannot hold is removed", "\uFFFE o\u0001ne", "one"),
+            new CleanTextCase("text of only white space becomes empty", " \t\n\u3000", ""),
+            new CleanTextCase("text of only invisible characters becomes empty", "\u00A0\u200B\u00A0", ""),
+            new CleanTextCase("a no-break space beside visible text stays", " \u00A0one\u00A0 ", "\u00A0one\u00A0"),
+            new CleanTextCase("straight quotes and a run of spaces inside the text stay", "\"one\"   'two'", "\"one\"   'two'"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cleanTextCases")
+    void testCleanTextKeepsOnlyStorableTextWithoutOuterWhiteSpaceAndIsIdempotent(CleanTextCase testCase) {
+        var once = StringUtils.cleanText(testCase.raw());
+
+        assertThat(once).isEqualTo(testCase.expected());
+        assertThat(StringUtils.cleanText(once)).isEqualTo(once);
     }
 
     static Stream<ProcessTextCase> processTextCases() {
@@ -355,6 +420,18 @@ class StringUtilsTest extends UnitTest {
                 "　",
                 "",
                 ""
+            ),
+            new ProcessTextCase(
+                "text of only invisible characters becomes empty",
+                "\u00A0\u200B\u00A0",
+                "",
+                ""
+            ),
+            new ProcessTextCase(
+                "a no-break space at the end of visible text stays",
+                "Hă\u00A0 ",
+                "Hă\u00A0",
+                "Ha\u00A0"
             )
         );
     }

@@ -39,9 +39,9 @@ public final class SyllableText {
      * @return {@code null} when {@code raw} has no {@linkplain StringUtils#hasVisibleText visible text}
      */
     public static @Nullable SyllableText from(String raw) {
-        return StringUtils.hasVisibleText(raw)
-            ? new SyllableText(StringUtils.processText(raw, ShortA.STRIP))
-            : null;
+        var text = StringUtils.processText(raw, ShortA.STRIP);
+
+        return text.isEmpty() ? null : new SyllableText(text);
     }
 
     public String value() {

@@ -156,8 +156,8 @@ class LyricChainTest extends UnitTest {
             carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
-    private static LyricEdit wordFinal(String text) {
-        return new LyricEdit.Write(LyricWrite.syllable(text, SyllableEnd.WORD_END));
+    private static LyricEdit wordFinal(String syllable) {
+        return new LyricEdit.Write(LyricWrite.syllable(text(syllable), SyllableEnd.WORD_END));
     }
 
     static Stream<CommitCase> commitCases() {
@@ -175,7 +175,7 @@ class LyricChainTest extends UnitTest {
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     syllable("lu", SyllableEnd.WORD_END))),
-                SECOND_NOTE, new LyricEdit.Write(LyricWrite.syllable("le", SyllableEnd.CONTINUES_COMPOUND)),
+                SECOND_NOTE, new LyricEdit.Write(LyricWrite.syllable(text("le"), SyllableEnd.CONTINUES_COMPOUND)),
                 SECOND_NOTE, List.of(List.of("hal-", "le--", "--", "lu"))),
             new CommitCase("a syllable typed over a carrier ends the melisma on the carrier before it and removes the carriers after it",
                 List.of(fourNoteMelisma()), THIRD_NOTE, wordFinal("ta"), THIRD_NOTE,
@@ -409,7 +409,7 @@ class LyricChainTest extends UnitTest {
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))), FIRST_NOTE, wordFinal(SYLLABLE)),
             new NoChangeCase("a hyphenated syllable written over the same syllable",
                 List.of(wordWithCarrier()), FIRST_NOTE,
-                new LyricEdit.Write(LyricWrite.syllable("hal", SyllableEnd.CONTINUES))),
+                new LyricEdit.Write(LyricWrite.syllable(text("hal"), SyllableEnd.CONTINUES))),
             new NoChangeCase("a melisma's syllable written over the same syllable",
                 List.of(fourNoteMelisma()), FIRST_NOTE, new LyricEdit.Write(new LyricWrite.Store(MELISMA_START))),
             new NoChangeCase("a word's carrier written over the same carrier",

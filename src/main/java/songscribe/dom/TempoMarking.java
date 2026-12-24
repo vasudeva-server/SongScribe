@@ -35,10 +35,14 @@ public sealed interface TempoMarking {
      */
     String description();
 
-    private static String normalizeDescription(String text) {
-        return StringUtils.hasVisibleText(text)
-            ? StringUtils.removeUnstorableCharacters(text).strip()
-            : "";
+    /**
+     * Public because the prompt for a description must show what the marking will hold.
+     *
+     * @return the description as a marking stores it, {@code ""} when {@code text} has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
+     */
+    static String normalizeDescription(String text) {
+        return StringUtils.cleanText(text);
     }
 
     /**
@@ -62,11 +66,18 @@ public sealed interface TempoMarking {
     record TextOnly(String description) implements TempoMarking {
 
         public TextOnly {
-            description = normalizeDescription(description);
-
-            if (description.isEmpty()) {
+            if (!accepts(description)) {
                 throw new IllegalArgumentException("A text-only tempo marking needs text");
             }
+
+            description = normalizeDescription(description);
+        }
+
+        /**
+         * @return true exactly for the text that the constructor takes without a throw
+         */
+        public static boolean accepts(String description) {
+            return !normalizeDescription(description).isEmpty();
         }
     }
 }

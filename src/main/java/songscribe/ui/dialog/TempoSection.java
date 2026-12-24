@@ -60,9 +60,10 @@ import songscribe.util.StringUtils;
  * being drawn.
  *
  * <p><strong>The description combo and the checkbox cannot both say "nothing".</strong> A checked
- * checkbox is a {@link TempoMarking.TextOnly}, which refuses blank text, so a checked checkbox
- * with {@code (none)} chosen would leave {@link #getTempo()} nothing to build. Two bindings keep
- * that pair out of reach: the checkbox is disabled while the description is blank, and the
+ * checkbox is a {@link TempoMarking.TextOnly}, which refuses a description without
+ * {@linkplain StringUtils#hasVisibleText visible text}, so a checked checkbox with {@code (none)}
+ * chosen would leave {@link #getTempo()} nothing to build. Two bindings keep that pair out of
+ * reach: the checkbox is disabled while the description is without visible text, and the
  * {@code (none)} row is barred while the checkbox is checked.
  */
 class TempoSection extends JPanel {
@@ -144,7 +145,7 @@ class TempoSection extends JPanel {
         bindings.bind(
             Widgets.enabled(showOnlyDescriptionCheckBox),
             tempoDescription,
-            StringUtils::hasVisibleText
+            TempoMarking.TextOnly::accepts
         );
         bindings.bind(
             tempoDescriptionCombo::setEmptyChoiceSelectable,
@@ -177,7 +178,8 @@ class TempoSection extends JPanel {
      *         {@link TempoMarking.TextOnly} while the "show only description" checkbox is
      *         checked, and a {@link TempoMarking.Metronome} otherwise.
      * @throws IllegalArgumentException when the checkbox is checked and the description is
-     *                                  blank. The two bindings make that pair unreachable, so
+     *                                  without {@linkplain StringUtils#hasVisibleText visible
+     *                                  text}. The two bindings make that pair unreachable, so
      *                                  this fires only if one of them is wrong
      */
     Tempo getTempo() {

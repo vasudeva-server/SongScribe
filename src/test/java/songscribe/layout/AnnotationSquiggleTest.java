@@ -66,7 +66,7 @@ class AnnotationSquiggleTest extends UnitTest {
 
     @ParameterizedTest
     @MethodSource("squiggleCases")
-    void testTheInkSpansTheBlockOrOneStrokeBelowTheLastBaselineWithinTheDepth(SquiggleCase testCase) {
+    void testTheInkSpansTheBlockOrOneStrokeAndReachesItsDepthWhereWiderThanTheStroke(SquiggleCase testCase) {
         var block = TextBlock.forAnnotation(
             Annotation.of(testCase.text(), Annotation.DEFAULT_ALIGNMENT, Direction.DOWN),
             new Font(Font.SERIF, Font.PLAIN, testCase.fontSizeDocPx()));
@@ -82,7 +82,14 @@ class AnnotationSquiggleTest extends UnitTest {
         assertThat(ink.getMinX()).isCloseTo(0.0, TOLERANCE);
         assertThat(ink.getMaxX()).isCloseTo(narrower ? STROKE_WIDTH_SS : block.widthSs(), TOLERANCE);
         assertThat(ink.getMinY()).isGreaterThan(baselineYSs);
-        assertThat(ink.getMaxY())
-            .isLessThanOrEqualTo(baselineYSs + AnnotationSquiggle.depthBelowBaselineSs() + TOLERANCE_SS);
+
+        var depthYSs = baselineYSs + AnnotationSquiggle.depthBelowBaselineSs();
+
+        // A narrow squiggle can end before the wave reaches its trough.
+        if (narrower) {
+            assertThat(ink.getMaxY()).isLessThanOrEqualTo(depthYSs + TOLERANCE_SS);
+        } else {
+            assertThat(ink.getMaxY()).isCloseTo(depthYSs, TOLERANCE);
+        }
     }
 }

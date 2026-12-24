@@ -39,6 +39,9 @@ final class LineStack {
         return baselineOffsetSs;
     }
 
+    /**
+     * @param gapSs not negative
+     */
     void addGap(double gapSs) {
         heightSs += gapSs;
     }

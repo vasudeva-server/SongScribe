@@ -103,8 +103,13 @@ class AnnotationTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("textCases")
-    void testHasTextAndFirstLineReadTheTextForm(TextCase testCase) {
+    void testTextIsPresentOnlyWhenALineHasVisibleText(TextCase testCase) {
         assertThat(Annotation.hasText(testCase.text())).isEqualTo(testCase.expectedHasText());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("textCases")
+    void testTheFirstLineIsTheFirstVisibleLineWithoutTrailingWhiteSpace(TextCase testCase) {
         assertThat(Annotation.firstLine(testCase.text())).isEqualTo(testCase.expectedFirstLine());
     }
 

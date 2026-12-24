@@ -57,22 +57,22 @@ public final class AnnotationRenderer {
     ) {
         var element = placed.element();
         var typeset = placed.layout();
-        var xSs = typeset.xSs();
-        var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
 
         // The annotation is selectable on its own, so its color is keyed on the attachment
         // rather than on the note it hangs off.
         var color = RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame);
 
-        var content = typeset.content();
-        DecorationContentRenderer.draw(g2, content, xSs, topYSs, color);
+        DecorationContentRenderer.draw(g2, typeset, invariants, color);
 
         if (invariants.lintOn(element).annotationFlagged()) {
+            var xSs = typeset.xSs();
+            var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
+
             try (var _ = GraphicsState.save(g2, COLOR, STROKE, TRANSFORM)) {
                 g2.setColor(ScoreView.getLintColor());
                 g2.setStroke(AnnotationSquiggle.STROKE);
                 g2.translate(xSs, topYSs);
-                g2.draw(AnnotationSquiggle.centerline(content));
+                g2.draw(AnnotationSquiggle.centerline(typeset.content()));
             }
         }
     }

@@ -733,7 +733,7 @@ public final class Song {
     }
 
     private static String normalizeBanglaLyrics(String text) {
-        return StringUtils.removeUnstorableCharacters(text).strip();
+        return StringUtils.cleanText(text);
     }
 
     private static String normalizeTranslatedLyrics(String text) {

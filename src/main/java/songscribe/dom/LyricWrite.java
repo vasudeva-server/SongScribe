@@ -20,16 +20,17 @@
 
 package songscribe.dom;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A write of one script's lyric on one element: an erasure, or a lyric to store.
  */
 public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Store {
 
     /**
-     * Text that makes no {@link SyllableText} erases the syllable exactly as an empty string does.
+     * A {@code null} {@code text} erases the lyric.
      */
-    static LyricWrite syllable(String rawText, SyllableEnd end) {
-        var text = SyllableText.from(rawText);
+    static LyricWrite syllable(@Nullable SyllableText text, SyllableEnd end) {
         return text == null ? new Erase() : new Store(new Lyric.Syllable(text, end));
     }
 

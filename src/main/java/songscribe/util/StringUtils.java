@@ -51,8 +51,6 @@ public final class StringUtils {
 
     private static final Pattern FOREIGN_LINE_ENDING_PATTERN = Pattern.compile("\r\n?");
 
-    public static final Pattern TRIM_END_PATTERN = Pattern.compile("\\s+$");
-
     // Separates words when wrapping. Any whitespace run breaks a line, and the wrapped
     // result rejoins with single spaces, so how the words were spaced does not survive.
     private static final Pattern WHITESPACE_RUN_PATTERN = Pattern.compile("\\s+");
@@ -99,8 +97,16 @@ public final class StringUtils {
         "[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]"
     );
 
+    // These draw nothing and are neither white space, control nor format characters. U+2800 is
+    // the blank braille pattern. The others are the assigned characters outside Cf that have the
+    // Unicode property Default_Ignorable_Code_Point, listed because Pattern has no name for it.
+    private static final String OTHER_UNDRAWN_CHARACTERS =
+        "\\x{2800}"
+            + "\\x{034F}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}\\x{180B}-\\x{180D}\\x{180F}\\x{3164}"
+            + "\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}";
+
     private static final Pattern VISIBLE_CHARACTER_PATTERN = Pattern.compile(
-        "[^\\p{IsWhite_Space}\\p{Cc}\\p{Cf}]"
+        "[^\\p{IsWhite_Space}\\p{Cc}\\p{Cf}" + OTHER_UNDRAWN_CHARACTERS + ']'
     );
 
     /** Every line terminator of Unicode, with a carriage return and line feed as one. */
@@ -195,10 +201,6 @@ public final class StringUtils {
         return FOREIGN_LINE_ENDING_PATTERN.matcher(text).replaceAll("\n");
     }
 
-    public static String trimEnd(String str) {
-        return TRIM_END_PATTERN.matcher(str).replaceAll("");
-    }
-
     public static String collapseMultipleSpaces(String str) {
         return MULTIPLE_SPACES_PATTERN.matcher(str).replaceAll(" ");
     }
@@ -256,8 +258,7 @@ public final class StringUtils {
      * @invariant no line in the result is empty, except the single empty line yielded by
      * text with no words
      * @invariant a line feed in {@code text} ends a line of the result, unless the stretch
-     * it closes holds no words, in which case it contributes no line. A carriage return is
-     * ordinary whitespace here and ends nothing
+     * it closes holds no words, in which case it contributes no line
      * @invariant a line exceeds {@code maxWidth} only when it holds a single word too wide
      * to fit, which is set on its own line rather than split
      * @invariant each segment uses the fewest lines {@code maxWidth} allows, so balancing
@@ -429,10 +430,12 @@ public final class StringUtils {
     }
 
     /**
-     * @return whether {@code text} holds a character that shows on the page: one that
-     *     {@link #removeUnstorableCharacters} keeps and that is neither white space, nor a control
-     *     character, nor a format character such as a zero-width joiner. A no-break space is white
-     *     space here, though {@link String#isBlank()} takes it as text.
+     * @return whether {@code text} holds a character that shows on the page and that
+     *     {@link #removeUnstorableCharacters} keeps. These do not show: white space, a control
+     *     character, a format character such as a zero-width joiner, and any other character that
+     *     draws nothing on its own, such as a Hangul filler, a variation selector or the blank
+     *     braille pattern. A no-break space is white space here, though {@link String#isBlank()}
+     *     takes it as text.
      */
     public static boolean hasVisibleText(String text) {
         return VISIBLE_CHARACTER_PATTERN.matcher(removeUnstorableCharacters(text)).find();
@@ -450,6 +453,17 @@ public final class StringUtils {
     }
 
     /**
+     * @return {@code text} without the characters that {@link #removeUnstorableCharacters} removes,
+     *     and with no white space at either end, as {@link String#strip()} defines white space. A
+     *     no-break space beside visible text stays. {@code ""} when {@code text} has no
+     *     {@linkplain #hasVisibleText visible text}.
+     * @invariant idempotent: {@code cleanText(cleanText(text))} equals {@code cleanText(text)}
+     */
+    public static String cleanText(String text) {
+        return hasVisibleText(text) ? removeUnstorableCharacters(text).strip() : "";
+    }
+
+    /**
      * What {@link #processText} does with a short A ({@code ă}, {@code Ă}).
      */
     public enum ShortA {
@@ -458,28 +472,26 @@ public final class StringUtils {
     }
 
     /**
-     * Cleans the text of one field: removes the characters that
-     * {@link #removeUnstorableCharacters} removes, strips the whitespace at both ends of it (as
-     * {@link String#strip()} defines whitespace, so an ideographic space counts and a no-break space
-     * does not), collapses each run of spaces after a
-     * character that is not whitespace to one space, makes it typographic as {@link #toTypographic}
-     * does, and under {@link ShortA#STRIP} replaces each {@code ă} with {@code a} and each {@code Ă}
-     * with {@code A}.
+     * Cleans the text of one field: cleans it as {@link #cleanText} does, collapses each run of
+     * spaces after a character that is not whitespace to one space, makes it typographic as
+     * {@link #toTypographic} does, and under {@link ShortA#STRIP} replaces each {@code ă} with
+     * {@code a} and each {@code Ă} with {@code A}.
      *
      * <p>Idempotent because the song model and the song settings dialog both apply it.
      *
+     * @return {@code ""} when {@code text} has no {@linkplain #hasVisibleText visible text}
      * @invariant idempotent: {@code processText(processText(text, shortA), shortA)} equals
      *     {@code processText(text, shortA)}
      * @invariant under {@link ShortA#STRIP} the result holds no {@code ă} and no {@code Ă}
      */
     public static String processText(String text, ShortA shortA) {
-        var trimmed = removeUnstorableCharacters(text).strip();
+        var cleaned = cleanText(text);
 
-        if (trimmed.isEmpty()) {
-            return trimmed;
+        if (cleaned.isEmpty()) {
+            return "";
         }
 
-        var result = collapseMultipleSpaces(toTypographic(trimmed));
+        var result = collapseMultipleSpaces(toTypographic(cleaned));
 
         if (shortA == ShortA.STRIP && SHORT_A_PATTERN.matcher(result).find()) {
             result = result.replace("ă", "a").replace("Ă", "A");

@@ -89,7 +89,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
-import songscribe.util.StringUtils;
 import songscribe.util.UIUtils;
 
 /**
@@ -165,7 +164,7 @@ public final class LyricEditor extends MyJTextField {
 
     /**
      * Stand-in the editor opens with on an element that plays a role in a neighboring syllable.
-     * Never text: while intact the editor commits as if empty (see {@link #commitText()}).
+     * Never text: while intact the editor commits as if empty (see {@link #commitSyllable()}).
      */
     private sealed interface Placeholder {
         String text();
@@ -346,24 +345,25 @@ public final class LyricEditor extends MyJTextField {
      * The shape of a commit without its text.
      */
     private sealed interface CommitSpec {
-        LyricWrite write(String text);
+        LyricWrite write(@Nullable SyllableText text);
 
         /**
          * A commit that keeps the element a text-less carrier of the given kind.
          */
         record Carrier(Lyric.Carrier.Kind kind) implements CommitSpec {
             @Override
-            public LyricWrite write(String text) {
+            public LyricWrite write(@Nullable SyllableText text) {
                 return new LyricWrite.Store(new Lyric.Carrier(kind));
             }
         }
 
         /**
-         * A commit of a syllable with the given end, which erases the lyric when the text is blank.
+         * A commit of a syllable with the given end, which erases the lyric when the syllable is
+         * {@code null}.
          */
         record Syllable(SyllableEnd end) implements CommitSpec {
             @Override
-            public LyricWrite write(String text) {
+            public LyricWrite write(@Nullable SyllableText text) {
                 return LyricWrite.syllable(text, end);
             }
         }
@@ -808,13 +808,11 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * Empty while a placeholder is untouched, and for text that makes no {@link SyllableText}.
-     * Model-facing code reads this, never the field text.
+     * {@code null} while a placeholder is untouched, and for text that makes no syllable.
+     * Code that writes the model reads this, never the field text.
      */
-    private String commitText() {
-        var text = getText();
-
-        return isPlaceholderIntact() || !StringUtils.hasVisibleText(text) ? "" : text;
+    private @Nullable SyllableText commitSyllable() {
+        return isPlaceholderIntact() ? null : SyllableText.from(getText());
     }
 
     private boolean isPlaceholderIntact() {
@@ -827,7 +825,7 @@ public final class LyricEditor extends MyJTextField {
         }
 
         LOG.debug("{} | index={} text='{}' commit='{}' placeholder={} sel={}..{} caret={} | {}",
-            action, line.getElementIndex(element), getText(), commitText(), placeholder,
+            action, line.getElementIndex(element), getText(), commitSyllable(), placeholder,
             getSelectionStart(), getSelectionEnd(), getCaretPosition(),
             lyricChain.lyricRowDescription());
     }
@@ -858,7 +856,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private LyricEdit writeEdit(CommitSpec commitSpec) {
-        return new LyricEdit.Write(commitSpec.write(commitText()));
+        return new LyricEdit.Write(commitSpec.write(commitSyllable()));
     }
 
     /**
@@ -913,8 +911,6 @@ public final class LyricEditor extends MyJTextField {
             return plainWordFinal();
         }
 
-        var text = commitText();
-
         return switch (lyric) {
             case Lyric.Carrier carrier -> {
                 // A carrier holds no text of its own, so it survives only while its placeholder is
@@ -930,7 +926,7 @@ public final class LyricEditor extends MyJTextField {
                 yield plainWordFinal();
             }
             case Lyric.Syllable syllable -> {
-                if (text.isEmpty()) {
+                if (commitSyllable() == null) {
                     trace("neutralCommitSpec: the syllable's text was emptied, no shape left to keep");
                     yield plainWordFinal();
                 }
@@ -996,7 +992,7 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        if (!commitText().isEmpty()) {
+        if (commitSyllable() != null) {
             trace("hyphen: committing syllable as word-continuing, advancing to {}", describe(next));
             advanceTo(new CommitSpec.Syllable(SyllableEnd.CONTINUES), next);
             return;
@@ -1016,7 +1012,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void handleCompound() {
-        if (commitText().isEmpty() || !isCaretAtEnd()) {
+        if (commitSyllable() == null || !isCaretAtEnd()) {
             reject("compound needs non-empty text with the caret at the end");
             return;
         }
@@ -1033,7 +1029,9 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void handleUnderscore() {
-        if (commitText().isEmpty()) {
+        var syllable = commitSyllable();
+
+        if (syllable == null) {
             trace("underscore: empty editor, extending the chain backward");
             extendChainBackward("no preceding lyric to extend a chain from");
             return;
@@ -1050,22 +1048,15 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        startMelismaOnNextElement();
+        startMelismaOnNextElement(syllable);
     }
 
     private boolean isEntireTextSelected() {
         return getSelectionStart() == 0 && getSelectionEnd() == getText().length();
     }
 
-    private void startMelismaOnNextElement() {
-        var text = SyllableText.from(commitText());
-
-        if (text == null) {
-            reject("underscore with no syllable text to start a melisma");
-            return;
-        }
-
-        var edit = new LyricEdit.RunMelismaOn(text);
+    private void startMelismaOnNextElement(SyllableText syllable) {
+        var edit = new LyricEdit.RunMelismaOn(syllable);
 
         if (!ensureLyricFits(edit)) {
             return;

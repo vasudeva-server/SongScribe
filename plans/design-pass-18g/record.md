@@ -70,12 +70,12 @@ delete every note that no later step acts on. A finding for a later step goes in
   role type for each component was refused, because each construction site would wrap a bare `double` in
   place, so a transposed argument still compiles. Do not reopen it for a call site that transposes two
   arguments. The register keeps this entry for passes 18i, 18l and 18n.
-- `MetronomeContent.regions` is a `MarkRegions` (`MetronomeContent.java:56`).
-  `MetronomeContent.Builder.build` calls `MarkRegions.topAligned(regions)` (`MetronomeContent.java:271`)
+- `MetronomeContent.regions` is a `MarkRegions`.
+  `MetronomeContent.Builder.build` calls `MarkRegions.topAligned(regions)`
   and moves its own `items` by `Aligned.topYSs()`, so that the drawn items stay in the frame of the
   regions: the placed Y is the top edge of the reservation, and the items are drawn from it. Keep that
   shift; a shift of the regions alone separates the ink from the reservation. `TextBlock.regions()`
-  (`TextBlock.java:124`) is the one-box mark. `MetronomeContent` has no `widthSs` of its own; the width is
+  is the one-box mark. `MetronomeContent` has no `widthSs` of its own; the width is
   `regions.widthSs()`. `MarkRegions` has no test of its own; `MetronomeContentTest` is the only test of the
   `topAligned` shift.
 
@@ -86,9 +86,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Pass 18n.** The annotation reserves `content.heightSs()` and `content.widthSs()` through
-  `StackingLayer.reserveAtAnchor` (`SystemStacker.java:180`), and `Typeset.of` takes its box from the content.
-  Only the caller makes the reserved box and the content's box the same.
 - **→ Pass 18m.** `DecorationLayouts.requireTypeset` (`:132-146`) keeps a class token and an unchecked cast.
 
 ## Domain promises decided

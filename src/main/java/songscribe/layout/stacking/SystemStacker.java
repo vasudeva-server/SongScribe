@@ -29,7 +29,6 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.AttributionMetrics;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.MetronomeContent;
@@ -178,7 +177,7 @@ public class SystemStacker {
             ? ANNOTATION_MARGIN_SS
             : BELOW_LYRICS_ANNOTATION_MARGIN_SS;
 
-        var placed = systemLayer.reserveAtAnchor(content.heightSs(), new Footprint(xSs, widthSs),
+        var placed = systemLayer.reserveAtAnchor(content.regions(), xSs,
             new StaffAnchor(placement, staffPosition, marginSs));
 
         builder.decorationLayouts().putTypeset(

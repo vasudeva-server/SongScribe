@@ -27,6 +27,7 @@ import songscribe.dom.Lyric;
 import songscribe.dom.Syllabic;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
+import songscribe.util.StringUtils;
 
 /**
  * How both file formats store a lyric, and the decode of a stored lyric into a {@link Lyric}.
@@ -71,7 +72,9 @@ public final class StoredLyric {
     /**
      * Decodes a stored lyric.
      *
-     * @return the lyric, or null when the stored text is blank, so the caller drops the syllable
+     * @return the lyric, or null when the stored text has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}, so the caller drops
+     *     the syllable
      */
     public static <E extends Exception> @Nullable Lyric toLyric(
         Extend extend, String text, SyllabicReader<E> syllabicReader) throws E {

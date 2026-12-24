@@ -45,7 +45,10 @@ class SongSubtitleTest extends UnitTest {
             new SubtitleCase("a CRLF becomes a space", "One\r\nTwo", "One Two"),
             new SubtitleCase("a bare carriage return becomes a space", "One\rTwo", "One Two"),
             new SubtitleCase("several breaks collapse to one space", "  One \n\n Two  ", "One Two"),
-            new SubtitleCase("text of only invisible characters is no subtitle", "\u00A0\u200B", "")
+            new SubtitleCase("text of only invisible characters is no subtitle", "\u00A0\u200B", ""),
+            new SubtitleCase("a short A becomes a plain a", "Brahmă", "Brahma"),
+            new SubtitleCase(
+                "quotes, dashes and dots become typographic", "\"Name\" -- it's ...", "“Name” — it’s …")
         );
     }
 

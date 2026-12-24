@@ -50,7 +50,8 @@ public record SongTitle(String text) {
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} holds at most {@value #MAX_LINES} lines
      * @invariant no line of {@link #text} is blank
-     * @invariant no line of {@link #text} has whitespace around it
+     * @invariant each line of {@link #text} is cleaned as {@link StringUtils#processText} states under
+     *     {@link ShortA#STRIP}, so a short A becomes a plain {@code a}
      * @invariant no carriage return survives
      * @invariant {@link #text} is empty when the raw text has no
      *     {@linkplain StringUtils#hasVisibleText visible text}

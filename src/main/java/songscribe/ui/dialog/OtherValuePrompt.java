@@ -19,8 +19,13 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.function.UnaryOperator;
+
 /**
- * The wording {@link OtherValueDialog} opens with. It carries <strong>resolved display
- * text</strong>, not {@link songscribe.Strings} keys.
+ * What {@link OtherValueDialog} asks for: its wording, and which text is a value. The wording is
+ * <strong>resolved display text</strong>, not {@link songscribe.Strings} keys.
+ *
+ * @param normalizer gives the value as the combo's owner stores it, and {@code ""} for text that is
+ *                   no value
  */
-record OtherValuePrompt(String title, String label) {}
+record OtherValuePrompt(String title, String label, UnaryOperator<String> normalizer) {}

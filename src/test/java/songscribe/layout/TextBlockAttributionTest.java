@@ -105,9 +105,9 @@ class TextBlockAttributionTest extends UnitTest {
             maxInkWidthSs = Math.max(maxInkWidthSs, inkWidthSs);
 
             assertThat(typesetLine.text()).isEqualTo(sourceLine.text());
-            assertThat(typesetLine.scaledFont())
+            assertThat(typesetLine.scaledFont().awtFont())
                 .describedAs(sourceLine.text())
-                .isEqualTo(DocumentScale.fontSizedInSs(sourceLine.font()));
+                .isEqualTo(DocumentScale.fontSizedInSs(sourceLine.font()).awtFont());
             assertThat(inkLeftSs).describedAs(sourceLine.text()).isCloseTo(spaceRightSs, TOLERANCE);
         }
 

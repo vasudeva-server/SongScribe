@@ -25,11 +25,13 @@ import java.awt.Graphics2D;
 
 import songscribe.layout.DecorationContent;
 import songscribe.layout.GlyphItem;
+import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
 import static songscribe.util.GraphicsState.Property.FONT;
+import static songscribe.util.GraphicsState.Property.TRANSFORM;
 
 /** Draws the typeset content of every decoration that has one. */
 final class DecorationContentRenderer {
@@ -37,17 +39,21 @@ final class DecorationContentRenderer {
     private DecorationContentRenderer() {
     }
 
-    /**
-     * @param xSs the content's left edge
-     * @param ySs the content's top edge
-     */
     static void draw(
         Graphics2D g2,
-        DecorationContent content,
-        double xSs,
-        double ySs,
+        Typeset<? extends DecorationContent> typeset,
+        LineInvariants invariants,
         Color color) {
 
+        try (var _ = GraphicsState.save(g2, TRANSFORM)) {
+            g2.translate(
+                typeset.xSs(), RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants));
+            drawAtOrigin(g2, typeset.content(), color);
+        }
+    }
+
+    /** The content's top-left corner is at the origin of {@code g2}. */
+    static void drawAtOrigin(Graphics2D g2, DecorationContent content, Color color) {
         try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
             g2.setColor(color);
 
@@ -63,8 +69,7 @@ final class DecorationContentRenderer {
                     }
                 };
 
-                g2.drawString(
-                    text, (float) (xSs + item.xSs()), (float) (ySs + item.baselineOffsetSs()));
+                g2.drawString(text, (float) item.xSs(), (float) item.baselineOffsetSs());
             }
         }
     }

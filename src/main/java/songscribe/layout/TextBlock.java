@@ -48,14 +48,12 @@ public final class TextBlock implements DecorationContent {
     private static final String ATTRIBUTION_BOX_REFERENCE = "Ty";
 
     private final List<TextItem> items;
-    private final double widthSs;
-    private final double heightSs;
+    private final MarkRegions regions;
 
     /** Private, because nothing here can check that the box holds the lines. */
     private TextBlock(List<TextItem> items, double widthSs, double heightSs) {
         this.items = List.copyOf(items);
-        this.widthSs = widthSs;
-        this.heightSs = heightSs;
+        this.regions = new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
     }
 
     /**
@@ -125,16 +123,16 @@ public final class TextBlock implements DecorationContent {
     }
 
     public double widthSs() {
-        return widthSs;
+        return regions.widthSs();
     }
 
     public double heightSs() {
-        return heightSs;
+        return regions.heightSs();
     }
 
     @Override
     public MarkRegions regions() {
-        return new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
+        return regions;
     }
 
     public double lastBaselineOffsetSs() {

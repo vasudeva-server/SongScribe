@@ -95,7 +95,10 @@ class SongTitleTest extends UnitTest {
                 "a title with no break is left on one line",
                 "One  word",
                 "One word"
-            )
+            ),
+            new TitleCase("a short A becomes a plain a", "Brahmă", "Brahma"),
+            new TitleCase(
+                "quotes, dashes and dots become typographic", "\"Name\" -- it's ...", "“Name” — it’s …")
         );
     }
 

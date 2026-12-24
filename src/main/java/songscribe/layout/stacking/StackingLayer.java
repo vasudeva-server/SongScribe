@@ -49,7 +49,7 @@ import static songscribe.layout.stacking.StackingUtils.staccatoAnchorFloorSs;
  * <p>
  * Reserve-edge / return convention, shared by every placing method: the reservation is written at
  * the element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds
- * its own margin. The value returned is that outer Y.
+ * its own margin. A placing method that returns a number returns that outer Y.
  */
 final class StackingLayer {
 
@@ -65,21 +65,26 @@ final class StackingLayer {
         return extents;
     }
 
-    <E extends OffsetMark & IntrinsicHeight> double stackAtAnchor(
+    <E extends OffsetMark & IntrinsicHeight> void stackAtAnchor(
         E element, Footprint footprint, StaffAnchor anchor) {
 
-        return placeAtInnerEdge(element, Outline.flat(footprint), anchoredInnerEdge(footprint, anchor));
+        placeAtInnerEdge(element, Outline.flat(footprint), anchoredInnerEdge(footprint, anchor));
     }
 
     /**
      * The placement is reserved and returned, not recorded, for a caller that records it as a
-     * {@link LayoutResult.DecorationLayout.Typeset}.
+     * {@link LayoutResult.DecorationLayout.Typeset}. The mark is reserved as one flat box that
+     * bounds its regions, so the space beside a shorter region is not open to later marks.
+     *
+     * @param xSs the X of the mark's left edge on the line
      */
     LayoutResult.DecorationLayout.Plain reserveAtAnchor(
-        double heightSs, Footprint footprint, StaffAnchor anchor) {
+        MarkRegions regions, double xSs, StaffAnchor anchor) {
 
+        var footprint = new Footprint(xSs, regions.widthSs());
         var outline = Outline.flat(footprint);
-        var placed = placementAtInnerEdge(heightSs, outline, anchoredInnerEdge(footprint, anchor));
+        var placed = placementAtInnerEdge(
+            regions.heightSs(), outline, anchoredInnerEdge(footprint, anchor));
         reserve(anchor.direction(), placed, outline.profiles().outer());
 
         return placed;

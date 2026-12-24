@@ -117,14 +117,14 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      * committed, before any record exists, and must show what this record will hold.
      *
      * @param text the raw place, as typed or read from storage
-     * @return {@code text} with no whitespace around it, each run of spaces after other text as one
-     *     space, and its quotes, dashes and dots typographic; a short A stays. {@code ""} when
-     *     {@code text} has no {@linkplain StringUtils#hasVisibleText visible text}.
+     * @return {@code text} cleaned as {@link StringUtils#processText} states under
+     *     {@link ShortA#KEEP}, so a short A stays, and {@code ""} when {@code text} has no
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant idempotent: {@code normalizePlace(normalizePlace(text))} equals
      *     {@code normalizePlace(text)}, so the dialog shows what the record stores
      */
     public static String normalizePlace(String text) {
-        return StringUtils.hasVisibleText(text) ? StringUtils.processText(text, ShortA.KEEP) : "";
+        return StringUtils.processText(text, ShortA.KEEP);
     }
 
     /**

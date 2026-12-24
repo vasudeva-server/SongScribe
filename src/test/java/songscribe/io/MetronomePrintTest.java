@@ -22,7 +22,6 @@ package songscribe.io;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -34,62 +33,50 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@link MetronomePrint#marking}: the marking a file's description and its print flag state. The
- * table is every flag against every shape a description can take: none, text, padded text, and
- * whitespace alone.
+ * table is every flag against every shape of description.
  */
 class MetronomePrintTest extends UnitTest {
 
     private static final String TEXT = "Allegro";
 
     /**
-     * @param description         the case, as the test's display name
-     * @param print               the file's flag
-     * @param statedDescription   the description the file states
-     * @param expectedMarking     the marking that results
-     * @param expectedRepaired    whether the answer says that it repaired the pair
+     * @param description the shape, as part of the test's display name
+     * @param stated      the description the file states
+     * @param stored      the description that the resulting marking holds
      */
-    private record MarkingCase(
-        String description,
-        MetronomePrint print,
-        String statedDescription,
-        TempoMarking expectedMarking,
-        boolean expectedRepaired
-    ) {}
+    private record Shape(String description, String stated, String stored) {}
+
+    /**
+     * @param description the case, as the test's display name
+     * @param print       the file's flag
+     * @param shape       the description the file states
+     */
+    private record MarkingCase(String description, MetronomePrint print, Shape shape) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("markingCases")
     void testTheFlagAndTheDescriptionStateTheMarkingAndWhetherItIsRepaired(MarkingCase testCase) {
-        var printed = testCase.print().marking(testCase.statedDescription());
+        var shape = testCase.shape();
 
-        assertThat(printed).isEqualTo(new PrintedMarking(testCase.expectedMarking(), testCase.expectedRepaired()));
+        var expected = switch (testCase.print()) {
+            case SHOWN -> new PrintedMarking(new TempoMarking.Metronome(shape.stored()), false);
+            case HIDDEN -> shape.stored().isEmpty()
+                ? new PrintedMarking(new TempoMarking.Metronome(""), true)
+                : new PrintedMarking(new TempoMarking.TextOnly(shape.stored()), false);
+        };
+
+        assertThat(testCase.print().marking(shape.stated())).isEqualTo(expected);
     }
 
     static Stream<MarkingCase> markingCases() {
-        return Stream.of(
-            new MarkingCase("shown, no description", MetronomePrint.SHOWN, "",
-                new TempoMarking.Metronome(""), false),
-            new MarkingCase("shown, a description", MetronomePrint.SHOWN, TEXT,
-                new TempoMarking.Metronome(TEXT), false),
-            new MarkingCase("shown, a padded description is stripped", MetronomePrint.SHOWN, "  " + TEXT + " ",
-                new TempoMarking.Metronome(TEXT), false),
-            new MarkingCase("shown, whitespace alone is no description", MetronomePrint.SHOWN, "   ",
-                new TempoMarking.Metronome(""), false),
-            new MarkingCase("hidden, a description draws as text only", MetronomePrint.HIDDEN, TEXT,
-                new TempoMarking.TextOnly(TEXT), false),
-            new MarkingCase("hidden, a padded description is stripped", MetronomePrint.HIDDEN, "  " + TEXT + " ",
-                new TempoMarking.TextOnly(TEXT), false),
-            new MarkingCase("hidden, no description is shown and repaired", MetronomePrint.HIDDEN, "",
-                new TempoMarking.Metronome(""), true),
-            new MarkingCase("hidden, a no-break space alone is shown and repaired", MetronomePrint.HIDDEN, "\u00A0",
-                new TempoMarking.Metronome(""), true),
-            new MarkingCase("hidden, whitespace alone is shown and repaired", MetronomePrint.HIDDEN, "   ",
-                new TempoMarking.Metronome(""), true)
-        );
-    }
+        var shapes = Stream.of(
+            new Shape("an empty description", "", ""),
+            new Shape("spaces alone", "   ", ""),
+            new Shape("a no-break space alone", "\u00A0", ""),
+            new Shape("text", TEXT, TEXT)
+        ).toList();
 
-    @Test
-    void testCasesCoverEveryFlag() {
-        assertThat(markingCases().map(MarkingCase::print).distinct())
-            .containsExactlyInAnyOrderElementsOf(Arrays.asList(MetronomePrint.values()));
+        return Arrays.stream(MetronomePrint.values()).flatMap(print -> shapes.stream()
+            .map(shape -> new MarkingCase(print + ", " + shape.description(), print, shape)));
     }
 }

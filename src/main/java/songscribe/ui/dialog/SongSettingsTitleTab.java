@@ -59,7 +59,6 @@ import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
-import songscribe.util.StringUtils;
 import songscribe.util.UIUtils;
 
 final class SongSettingsTitleTab extends BaseDialog.Tab {
@@ -154,7 +153,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // condition reads the property, which follows the document, so it answers to a
         // paste or a cut as readily as to typing — where titleField's own guard speaks
         // only once focus leaves.
-        requireValid(bindings().computed(() -> StringUtils.hasVisibleText(title.get())));
+        requireValid(bindings().computed(() -> !getSongTitle().text().isEmpty()));
 
         // Each preview sizes itself to its text and is centered in a PreviewRow, which carries
         // the page colour and is one score line wide.

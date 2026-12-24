@@ -160,8 +160,7 @@ public final class MetronomeContent implements DecorationContent {
     }
 
     /**
-     * Builds one mark, left to right. A gap after a note is paid only when something follows it, so
-     * that the width of the mark never ends on a gap.
+     * Assembles one mark, whose width never ends on a gap.
      */
     private static final class Builder {
 

@@ -39,8 +39,10 @@ public record CreditedName(String text) {
 
     /**
      * @param text raw text
-     * @invariant {@link #text} has no whitespace around it, no blank line, each run of spaces after
-     *     other text as one space, and its quotes, dashes and dots typographic; a short A stays
+     * @invariant {@link #text} is cleaned as {@link StringUtils#processText} states under
+     *     {@link ShortA#KEEP}, so a short A stays
+     * @invariant every line of {@link #text} has
+     *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text has no
      *     {@linkplain StringUtils#hasVisibleText visible text}
      * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}

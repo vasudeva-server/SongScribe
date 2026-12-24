@@ -58,14 +58,15 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * {@code placement} does not {@linkplain #allowsSeveralLines allow several lines}, the lines
      * after the first are discarded.
      *
-     * @param lines holds at least one non-blank line once its elements are split at line breaks;
-     *              otherwise this throws {@link IllegalArgumentException}
+     * @param lines holds at least one line that {@linkplain StringUtils#hasVisibleText has visible
+     *              text} once its elements are split at line breaks; otherwise this throws
+     *              {@link IllegalArgumentException}
      */
     public Annotation {
         var normalized = lines.stream().flatMap(StringUtils::visibleLines).toList();
 
         if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("Annotation text must hold a non-blank line");
+            throw new IllegalArgumentException("Annotation text must hold a line with visible text");
         }
 
         lines = allowsSeveralLines(placement)
@@ -110,16 +111,16 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * True when {@code text} has at least one non-blank line, which is exactly the text that
-     * {@link #of(String)} accepts.
+     * True when at least one line of {@code text} {@linkplain StringUtils#hasVisibleText has
+     * visible text}, which is exactly the text that {@link #of(String)} accepts.
      */
     public static boolean hasText(String text) {
         return StringUtils.hasVisibleText(text);
     }
 
     /**
-     * Returns the first non-blank line of {@code text}, as an annotation holds it, or the empty
-     * string when {@code text} has none.
+     * Returns the first line of {@code text} that {@linkplain StringUtils#hasVisibleText has
+     * visible text}, as an annotation holds it, or the empty string when there is none.
      */
     public static String firstLine(String text) {
         return StringUtils.visibleLines(text).findFirst().orElse("");

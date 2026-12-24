@@ -47,18 +47,13 @@ public final class AttributionRenderer {
             return;
         }
 
-        DecorationContentRenderer.draw(
-            g2,
-            typeset.content(),
-            typeset.xSs(),
-            RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants),
-            RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.draw(g2, typeset, invariants, RenderingUtils.ELEMENT_COLOR);
     }
 
     /**
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
     public void renderAtOrigin(Graphics2D g2, TextBlock content) {
-        DecorationContentRenderer.draw(g2, content, 0, 0, RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.drawAtOrigin(g2, content, RenderingUtils.ELEMENT_COLOR);
     }
 }

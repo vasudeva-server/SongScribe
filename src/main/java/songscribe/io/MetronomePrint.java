@@ -41,7 +41,7 @@ public enum MetronomePrint {
      *         the description has no visible text.
      */
     public PrintedMarking marking(String description) {
-        if (this == HIDDEN && StringUtils.hasVisibleText(description)) {
+        if (this == HIDDEN && TempoMarking.TextOnly.accepts(description)) {
             return new PrintedMarking(new TempoMarking.TextOnly(description), false);
         }
 

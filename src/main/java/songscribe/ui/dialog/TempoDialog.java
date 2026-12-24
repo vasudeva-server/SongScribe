@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.dom.Tempo;
+import songscribe.dom.TempoMarking;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -72,7 +73,8 @@ public class TempoDialog extends MarkDialog<Tempo> {
     private static Consumer<OtherValueComboBox> descriptionPromptOpener(MainFrame mainFrame) {
         var prompt = new OtherValuePrompt(
             Strings.get(Strings.DIALOG_TEMPO_TITLE),
-            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT)
+            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT),
+            TempoMarking::normalizeDescription
         );
 
         return combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())

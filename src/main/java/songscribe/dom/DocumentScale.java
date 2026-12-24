@@ -22,8 +22,6 @@ package songscribe.dom;
 
 import java.awt.Font;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.util.GraphicUtils;
 
 /**
@@ -102,16 +100,6 @@ public final class DocumentScale {
 
         public Font awtFont() {
             return awtFont;
-        }
-
-        @Override
-        public boolean equals(@Nullable Object other) {
-            return other instanceof SsFont that && awtFont.equals(that.awtFont);
-        }
-
-        @Override
-        public int hashCode() {
-            return awtFont.hashCode();
         }
     }
 }

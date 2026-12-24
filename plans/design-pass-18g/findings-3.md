@@ -138,8 +138,8 @@ staff lines (`ui/component/score/StaffLinesLayout.java:100`), so it would change
 out.
 
 What stays: the path is built on each paint, only for a flagged annotation
-(`AnnotationRenderer.java:70`). A cached path would be derived state on a content that
-`DecorationContent` promises holds no cache.
+(`AnnotationRenderer.java:70`). The path is built only for an annotation with a lint finding, and
+each layout pass builds new content.
 
 ### 7. `orElseThrow` and `getLast` on a text block stay
 
