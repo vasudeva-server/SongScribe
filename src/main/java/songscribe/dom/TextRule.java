@@ -40,8 +40,12 @@ public enum TextRule {
 
     /**
      * {@link #PLAIN}, and also: a run of spaces after a character that is not white space is one
-     * space, straight quotes are curly, two or more hyphens are an em dash, and three or more dots
-     * are an ellipsis.
+     * space, two or more hyphens are an em dash, three or more dots are an ellipsis, and straight
+     * quotes are curly. A quote opens at the start of a line, and after white space, an opening
+     * bracket or an opening quote. After an en dash or an em dash it opens when the next character
+     * that is not a quote is a letter or a digit, and so does a double quote after a hyphen. Every
+     * other quote closes, so an apostrophe inside a word is {@code ’}, as are both of
+     * {@code rock-'n'-roll}.
      */
     TYPOGRAPHIC,
 
@@ -141,45 +145,77 @@ public enum TextRule {
 
     private static final class Typography {
 
-        private static final Pattern OPENING_DOUBLE_QUOTE_PATTERN =
-            Pattern.compile("(?<=\\s|^|\")\"", Pattern.MULTILINE);
-        private static final Pattern CLOSING_DOUBLE_QUOTE_PATTERN =
-            Pattern.compile("\"(?=\\s|$|[.,!?;:\"])", Pattern.MULTILINE);
-
-        // The lookbehind also accepts the curly left double quote (U+201C): the double-quote pass
-        // runs first, so a single quote nested inside double quotes ("'word'") sees a curly “
-        // before it and must still open as ‘.
-        private static final Pattern OPENING_SINGLE_QUOTE_PATTERN =
-            Pattern.compile("(?<=\\s|^|\"|“)'", Pattern.MULTILINE);
-        private static final Pattern CLOSING_SINGLE_QUOTE_PATTERN =
-            Pattern.compile("'(?=\\s|$|[.,!?;:\"]|s\\b|t\\b|ll\\b|ve\\b|re\\b)", Pattern.MULTILINE);
-
         private static final Pattern EM_DASH_PATTERN = Pattern.compile("-{2,}");
         private static final Pattern ELLIPSIS_PATTERN = Pattern.compile("\\.{3,}");
         private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\S) +");
 
-        private static final String OPENING_DOUBLE_QUOTE = "\u201C";
-        private static final String CLOSING_DOUBLE_QUOTE = "\u201D";
-        private static final String OPENING_SINGLE_QUOTE = "\u2018";
-        private static final String CLOSING_SINGLE_QUOTE = "\u2019";
-        private static final String EM_DASH = "\u2014";
+        private static final char OPENING_DOUBLE_QUOTE = '\u201C';
+        private static final char CLOSING_DOUBLE_QUOTE = '\u201D';
+        private static final char OPENING_SINGLE_QUOTE = '\u2018';
+        private static final char CLOSING_SINGLE_QUOTE = '\u2019';
+        private static final char EN_DASH = '\u2013';
+        private static final char EM_DASH = '\u2014';
         private static final String ELLIPSIS = "\u2026";
 
         private static String apply(String text) {
-            // Leading-apostrophe elisions ('tis, '90s) are not disambiguated: the contextual rules
-            // below are exact for well-formed input, and malformed input gets whatever they produce.
-            var result = OPENING_DOUBLE_QUOTE_PATTERN.matcher(text).replaceAll(OPENING_DOUBLE_QUOTE);
-            result = CLOSING_DOUBLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_DOUBLE_QUOTE);
-            result = result.replace("\"", CLOSING_DOUBLE_QUOTE);
-
-            result = OPENING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(OPENING_SINGLE_QUOTE);
-            result = CLOSING_SINGLE_QUOTE_PATTERN.matcher(result).replaceAll(CLOSING_SINGLE_QUOTE);
-            result = result.replace("'", CLOSING_SINGLE_QUOTE);
-
-            result = EM_DASH_PATTERN.matcher(result).replaceAll(EM_DASH);
-            result = ELLIPSIS_PATTERN.matcher(result).replaceAll(ELLIPSIS);
+            // The dashes come first, because a quote looks at the dash before it.
+            var dashed = EM_DASH_PATTERN.matcher(text).replaceAll(String.valueOf(EM_DASH));
+            var result = ELLIPSIS_PATTERN.matcher(curlQuotes(dashed)).replaceAll(ELLIPSIS);
 
             return MULTIPLE_SPACES_PATTERN.matcher(result).replaceAll(" ");
+        }
+
+        // Leading-apostrophe elisions ('tis, '90s) are not disambiguated: they open, like any quote
+        // in that place.
+        private static String curlQuotes(String text) {
+            var result = new StringBuilder(text);
+
+            for (var i = 0; i < result.length(); i++) {
+                switch (result.charAt(i)) {
+                    case '"' -> result.setCharAt(i, opensAt(result, i) ? OPENING_DOUBLE_QUOTE : CLOSING_DOUBLE_QUOTE);
+                    case '\'' -> result.setCharAt(i, opensAt(result, i) ? OPENING_SINGLE_QUOTE : CLOSING_SINGLE_QUOTE);
+                    default -> {}
+                }
+            }
+
+            return result.toString();
+        }
+
+        /**
+         * @param text whose quotes before {@code index} are already curly
+         */
+        private static boolean opensAt(CharSequence text, int index) {
+            if (index == 0) {
+                return true;
+            }
+
+            var before = text.charAt(index - 1);
+
+            return switch (before) {
+                case '(', '[', '{', OPENING_DOUBLE_QUOTE, OPENING_SINGLE_QUOTE -> true;
+                case EN_DASH, EM_DASH -> wordFollows(text, index);
+                // A single quote after a hyphen is an elision, as in rock-'n'-roll.
+                case '-' -> text.charAt(index) == '"' && wordFollows(text, index);
+                default -> Character.isWhitespace(before) || Character.isSpaceChar(before);
+            };
+        }
+
+        private static boolean wordFollows(CharSequence text, int index) {
+            for (var i = index + 1; i < text.length(); i++) {
+                if (!isQuote(text.charAt(i))) {
+                    return Character.isLetterOrDigit(Character.codePointAt(text, i));
+                }
+            }
+
+            return false;
+        }
+
+        private static boolean isQuote(char character) {
+            return switch (character) {
+                case '"', '\'', OPENING_DOUBLE_QUOTE, CLOSING_DOUBLE_QUOTE, OPENING_SINGLE_QUOTE,
+                    CLOSING_SINGLE_QUOTE -> true;
+                default -> false;
+            };
         }
     }
 }

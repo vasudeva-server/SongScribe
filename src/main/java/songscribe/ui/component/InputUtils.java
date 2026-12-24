@@ -224,8 +224,9 @@ public final class InputUtils {
             var normalized = edit.withText(TextRule.withLineFeeds(edit.text()));
             var prospective = normalized.prospectiveTextIn(doc);
 
-            // Do not compare with the folded text instead. The fold drops a last line of spaces, so
-            // it would take out a space typed into an empty field, or after a break.
+            // Do not compare with the folded text instead. The fold drops a line of spaces that has
+            // no line with visible text above it, so it would take out a space typed into an empty
+            // field.
             if (budget.allowsWhileEditing(prospective)) {
                 accept(fb, normalized);
                 return;

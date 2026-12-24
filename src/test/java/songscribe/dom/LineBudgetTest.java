@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,6 +79,31 @@ class LineBudgetTest extends UnitTest {
                 "One Two Three"
             ),
             new FoldCase(
+                "a space typed on the new last line keeps the break",
+                "One\n ",
+                TWO_LINES,
+                "One\n "
+            ),
+            new FoldCase(
+                "a last line of invisible characters stays while there is room",
+                "One\n\u200B",
+                TWO_LINES,
+                "One\n\u200B"
+            ),
+            new FoldCase(
+                "a blank last line past the budget is dropped",
+                "One\nTwo\n ",
+                TWO_LINES,
+                "One\nTwo"
+            ),
+            new FoldCase(
+                "white space beside visible text stays",
+                " One \nTwo  ",
+                TWO_LINES,
+                " One \nTwo  "
+            ),
+            new FoldCase("one blank line alone is no text", " ", TWO_LINES, ""),
+            new FoldCase(
                 "text of nothing but whitespace and breaks folds to nothing",
                 "  \n \t \n  ",
                 TWO_LINES,
@@ -107,8 +133,8 @@ class LineBudgetTest extends UnitTest {
         var raw = testCase.raw();
         var budget = testCase.budget();
 
-        assertThat(budget.foldWhileEditing(raw.replace("\n", "\r\n"))).isEqualTo(testCase.expected());
-        assertThat(budget.foldWhileEditing(raw.replace("\n", "\r"))).isEqualTo(testCase.expected());
+        assertThat(List.of("\r\n", "\r", "\f", "\u0085", "\u2028")).allSatisfy(lineBreak ->
+            assertThat(budget.foldWhileEditing(raw.replace("\n", lineBreak))).isEqualTo(testCase.expected()));
     }
 
     private record AllowedCase(String description, String text, boolean allowed) {}

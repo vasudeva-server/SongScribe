@@ -22,11 +22,15 @@ package songscribe.ui.component.score;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ViewPx;
@@ -37,6 +41,8 @@ class BalancedWrapTest extends UnitTest {
 
     private static final int CHARACTER_WIDTH_VIEW_PX = 10;
     private static final int FONT_SIZE = 12;
+    private static final int SEARCHED_WORD_COUNT = 6;
+    private static final List<Integer> SEARCHED_WORD_LENGTHS = List.of(1, 3, 4, 7);
 
     /**
      * Metrics in which every character is exactly {@link #CHARACTER_WIDTH_VIEW_PX} wide, so a
@@ -56,8 +62,6 @@ class BalancedWrapTest extends UnitTest {
     /**
      * @param maxWidthColumns the width to wrap at, in characters, so a row reads against
      *                        its own text rather than against a pixel count
-     * @param expectedLines   joined with single spaces, they are every word of {@code text} in
-     *                        order
      */
     private record WrapCase(
         String description,
@@ -81,8 +85,100 @@ class BalancedWrapTest extends UnitTest {
         assertThat(testCase.wrap()).containsExactlyElementsOf(testCase.expectedLines());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("wrapCases")
+    void testWrapKeepsEveryWordInOrder(WrapCase testCase) {
+        var words = Arrays.stream(testCase.text().split("\\s+")).filter(word -> !word.isEmpty()).toList();
+
+        assertThat(String.join(" ", testCase.wrap())).isEqualTo(String.join(" ", words));
+    }
+
+    /**
+     * Tries every way of cutting a text into lines, over every text of up to
+     * {@link #SEARCHED_WORD_COUNT} words of {@link #SEARCHED_WORD_LENGTHS}.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {3, 5, 8, 12})
+    void testNoOtherSplitUsesFewerLinesOrBalancesThemBetter(int maxWidthColumns) {
+        for (var words : searchedTexts()) {
+            var best = splitsOf(words).stream()
+                .filter(split -> split.stream().allMatch(
+                    line -> line.size() == 1 || columns(line) <= maxWidthColumns))
+                .min(Comparator.<List<List<String>>>comparingInt(List::size)
+                    .thenComparingInt(split -> unusedSquares(split, maxWidthColumns))
+                    .thenComparingInt(split -> -columns(split.getFirst())))
+                .orElseThrow();
+            var wrapped = BalancedWrap.wrap(
+                String.join(" ", words),
+                FIXED_WIDTH_METRICS,
+                new ViewPx(maxWidthColumns * CHARACTER_WIDTH_VIEW_PX)
+            );
+            var split = wrapped.stream().map(line -> List.of(line.split(" "))).toList();
+
+            assertThat(split.size()).as("lines of %s", wrapped).isEqualTo(best.size());
+            assertThat(unusedSquares(split, maxWidthColumns)).as("balance of %s", wrapped)
+                .isEqualTo(unusedSquares(best, maxWidthColumns));
+            assertThat(columns(split.getFirst())).as("first line of %s", wrapped)
+                .isEqualTo(columns(best.getFirst()));
+        }
+    }
+
+    private static List<List<String>> searchedTexts() {
+        var texts = new ArrayList<List<String>>();
+        List<List<String>> shorter = List.of(List.of());
+
+        for (var count = 1; count <= SEARCHED_WORD_COUNT; count++) {
+            shorter = shorter.stream()
+                .flatMap(text -> SEARCHED_WORD_LENGTHS.stream().map(length -> {
+                    var longer = new ArrayList<>(text);
+                    longer.add("a".repeat(length));
+                    return List.<String>copyOf(longer);
+                }))
+                .toList();
+            texts.addAll(shorter);
+        }
+
+        return texts;
+    }
+
+    private static List<List<List<String>>> splitsOf(List<String> words) {
+        if (words.isEmpty()) {
+            return List.of(List.of());
+        }
+
+        var splits = new ArrayList<List<List<String>>>();
+
+        for (var end = 1; end <= words.size(); end++) {
+            for (var rest : splitsOf(words.subList(end, words.size()))) {
+                var split = new ArrayList<List<String>>();
+                split.add(words.subList(0, end));
+                split.addAll(rest);
+                splits.add(split);
+            }
+        }
+
+        return splits;
+    }
+
+    private static int columns(List<String> line) {
+        return String.join(" ", line).length();
+    }
+
+    private static int unusedSquares(List<List<String>> split, int maxWidthColumns) {
+        return split.stream()
+            .mapToInt(line -> Math.max(0, maxWidthColumns - columns(line)))
+            .map(unused -> unused * unused)
+            .sum();
+    }
+
     static Stream<WrapCase> wrapCases() {
         return Stream.of(
+            new WrapCase(
+                "a no-break space holds two words together",
+                "aaaa\u00A0bbbb cc",
+                5,
+                List.of("aaaa\u00A0bbbb", "cc")
+            ),
             new WrapCase(
                 "text narrower than the width stays on one line",
                 "one two",

@@ -34,7 +34,7 @@ public record SongMetadata(SongNumber number, SongTitle title, SongSubtitle subt
     // Windows or macOS refuses these characters in a file name, and the save window reads a slash
     // as a folder boundary. White space, a line break of the title included, goes with them so that
     // no run of spaces is left.
-    private static final Pattern FILE_NAME_GAP_PATTERN = Pattern.compile("[\\s/\\\\:*?\"<>|]+");
+    private static final Pattern FILE_NAME_GAP_PATTERN = Pattern.compile("[\\p{IsWhite_Space}/\\\\:*?\"<>|]+");
 
     private static final String FILE_NAME_NUMBER_FORMAT = "%03d";
 

@@ -55,14 +55,15 @@ public record LineBudget(int lines) {
     /**
      * Folds a text that a field still edits.
      *
-     * <p>A trailing blank line is kept while the budget has room for it. After a paste of text
-     * that ends in a line break, that empty last row is the one the caret is on. Dropping it would
-     * move the caret off the line that the user is about to type.
+     * <p>A last line with no visible text, below a line that has some, is kept as it is while the
+     * budget has room for it. After a paste of text that ends in a line break, or in a line break
+     * and spaces, it is the row the caret is on. Dropping it would move the caret off the line that
+     * the user is about to type.
      *
      * @return the folded text, with each line break as a line feed
      * @invariant the result holds at most {@link #lines} lines
      * @invariant every line of the result has {@linkplain TextRule#hasVisibleText visible text},
-     *     except a trailing empty one carried over from {@code text} ending in a line break
+     *     except that last line
      * @invariant apart from each line break becoming a line feed, the only differences from
      *     {@code text} are that a line with no visible text is gone and that a surplus break is a
      *     space
@@ -70,9 +71,11 @@ public record LineBudget(int lines) {
      */
     public String foldWhileEditing(String text) {
         var folded = new ArrayList<>(fold(text));
+        var typedLines = TextRule.withLineFeeds(text).split(TextRule.LINE_FEED, -1);
+        var lastLine = typedLines[typedLines.length - 1];
 
-        if (TextRule.withLineFeeds(text).endsWith(TextRule.LINE_FEED) && folded.size() < lines) {
-            folded.add("");
+        if (!folded.isEmpty() && folded.size() < lines && !TextRule.hasVisibleText(lastLine)) {
+            folded.add(lastLine);
         }
 
         return String.join(TextRule.LINE_FEED, folded);

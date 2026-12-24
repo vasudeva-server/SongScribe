@@ -144,16 +144,10 @@ class AnnotationTest extends UnitTest {
 
     @ParameterizedTest
     @MethodSource("lineBreaks")
-    void testEveryLineBreakIsHeldAndSplitsABelowStaffAnnotation(String lineBreak) {
+    void testEveryLineBreakSplitsABelowStaffAnnotation(String lineBreak) {
         var text = "a" + lineBreak + "b";
 
-        assertThat(Annotation.holdsLineBreak(text)).isTrue();
         assertThat(Annotation.of(text, Annotation.DEFAULT_ALIGNMENT, Direction.DOWN).lines())
             .containsExactly("a", "b");
-    }
-
-    @Test
-    void testTextWithNoLineBreakHoldsNone() {
-        assertThat(Annotation.holdsLineBreak("a \t b")).isFalse();
     }
 }

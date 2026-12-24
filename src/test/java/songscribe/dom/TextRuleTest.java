@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -33,18 +34,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TextRuleTest extends UnitTest {
 
-    private static final List<TextRule> TYPOGRAPHIC_RULES =
-        List.of(TextRule.TYPOGRAPHIC, TextRule.TYPOGRAPHIC_PLAIN_A);
+    private static final List<String> LINE_BREAKS =
+        List.of("\n", "\r\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029");
 
     /**
      * @param kept     what {@code raw} cleans to under {@link TextRule#TYPOGRAPHIC}
      * @param stripped what {@code raw} cleans to under {@link TextRule#TYPOGRAPHIC_PLAIN_A}
      */
-    private record ProcessTextCase(String description, String raw, String kept, String stripped) {
-
-        String expectedUnder(TextRule rule) {
-            return rule == TextRule.TYPOGRAPHIC ? kept : stripped;
-        }
+    private record TypographicCase(String description, String raw, String kept, String stripped) {
 
         @Override
         public String toString() {
@@ -56,7 +53,7 @@ class TextRuleTest extends UnitTest {
     @Test
     void testOnlyTheCharactersThatAnXmlDocumentCannotHoldAreRemoved() {
         var storable = List.of(
-            "\t", "\n", " ","퟿", "", "�", "𐀀", "􏿿");
+            "\t", "\n", " ","퟿", "", "�", "𐀀", "􏿿");
         var unstorable = List.of(
             "\0", "\b", "\u000E", "\u001F", "\uD800", "\uDFFF", "￾", "￿");
 
@@ -67,11 +64,19 @@ class TextRuleTest extends UnitTest {
     }
 
     @Test
-    void testEachLineBreakOfATextBecomesALineFeed() {
-        var lineBreaks = List.of("\r\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029");
+    void testEachLineBreakOfATextIsHeldAndBecomesALineFeed() {
+        assertThat(LINE_BREAKS).allSatisfy(lineBreak -> {
+            var text = "a" + lineBreak + "b";
 
-        assertThat(lineBreaks).allSatisfy(lineBreak ->
-            assertThat(TextRule.PLAIN.clean("a" + lineBreak + "b")).isEqualTo("a\nb"));
+            assertThat(TextRule.holdsLineBreak(text)).isTrue();
+            assertThat(TextRule.PLAIN.clean(text)).isEqualTo("a\nb");
+            assertThat(TextRule.visibleLines(text)).containsExactly("a", "b");
+        });
+    }
+
+    @Test
+    void testATextWithNoLineBreakHoldsNone() {
+        assertThat(TextRule.holdsLineBreak("a \t b")).isFalse();
     }
 
     private record VisibleTextCase(String description, String text, boolean visible) {
@@ -159,95 +164,108 @@ class TextRuleTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cleanTextCases")
-    void testCleanTextKeepsOnlyStorableTextWithoutOuterWhiteSpaceAndIsIdempotent(CleanTextCase testCase) {
-        var once = TextRule.PLAIN.clean(testCase.raw());
-
-        assertThat(once).isEqualTo(testCase.expected());
-        assertThat(TextRule.PLAIN.clean(once)).isEqualTo(once);
+    void testCleanTextKeepsOnlyStorableTextWithoutOuterWhiteSpace(CleanTextCase testCase) {
+        assertThat(TextRule.PLAIN.clean(testCase.raw())).isEqualTo(testCase.expected());
     }
 
-    static Stream<ProcessTextCase> processTextCases() {
+    private static Stream<TypographicCase> typographicCases() {
         return Stream.of(
-            new ProcessTextCase(
-                "the text is trimmed",
-                "  Brahmă  ",
-                "Brahmă",
-                "Brahma"
-            ),
-            new ProcessTextCase(
+            new TypographicCase("the text is trimmed", "  Brahmă  ", "Brahmă", "Brahma"),
+            new TypographicCase(
                 "a run of spaces between words collapses to one space",
-                "ĂRATI   song",
-                "ĂRATI song",
-                "ARATI song"
-            ),
-            new ProcessTextCase(
+                "ĂRATI   song", "ĂRATI song", "ARATI song"),
+            new TypographicCase(
                 "a line break survives while the space runs on each line collapse",
-                "Hă  one\nline  two",
-                "Hă one\nline two",
-                "Ha one\nline two"
-            ),
-            new ProcessTextCase(
+                "Hă  one\nline  two", "Hă one\nline two", "Ha one\nline two"),
+            new TypographicCase(
                 "quotes, double hyphens and runs of dots become typographic",
-                "\"Hă\" -- it's ă...",
-                "“Hă” — it’s ă…",
-                "“Ha” — it’s a…"
-            ),
-            new ProcessTextCase(
+                "\"Hă\" -- it's ă...", "“Hă” — it’s ă…", "“Ha” — it’s a…"),
+            new TypographicCase(
                 "the spaces around a character that a file cannot hold are trimmed and collapsed",
-                "￾ Hă \u0001 one",
-                "Hă one",
-                "Ha one"
-            ),
-            new ProcessTextCase(
-                "text of only whitespace becomes empty",
-                "  \t  ",
-                "",
-                ""
-            ),
-            new ProcessTextCase(
-                "an ideographic space at either end is trimmed",
-                "　Hă　",
-                "Hă",
-                "Ha"
-            ),
-            new ProcessTextCase(
-                "text of only an ideographic space becomes empty",
-                "　",
-                "",
-                ""
-            ),
-            new ProcessTextCase(
-                "text of only invisible characters becomes empty",
-                "\u00A0\u200B\u00A0",
-                "",
-                ""
-            ),
-            new ProcessTextCase(
-                "a no-break space at the end of visible text stays",
-                "Hă\u00A0 ",
-                "Hă\u00A0",
-                "Ha\u00A0"
-            )
-        );
+                "￾ Hă \u0001 one", "Hă one", "Ha one"),
+            new TypographicCase("text of only whitespace becomes empty", "  \t  ", "", ""),
+            new TypographicCase("an ideographic space at either end is trimmed", "　Hă　", "Hă", "Ha"),
+            new TypographicCase("text of only an ideographic space becomes empty", "　", "", ""),
+            new TypographicCase("text of only invisible characters becomes empty", "\u00A0\u200B\u00A0", "", ""),
+            new TypographicCase(
+                "a no-break space at the end of visible text stays", "Hă\u00A0 ", "Hă\u00A0", "Ha\u00A0"));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("processTextCases")
-    void testATypographicRuleCleansTheTextAndAppliesItsShortARule(ProcessTextCase testCase) {
-        for (var rule : TYPOGRAPHIC_RULES) {
-            assertThat(rule.clean(testCase.raw()))
-                .as(rule.name())
-                .isEqualTo(testCase.expectedUnder(rule));
-        }
+    @MethodSource("typographicCases")
+    void testATypographicRuleCleansTheTextAndAppliesItsShortARule(TypographicCase testCase) {
+        assertThat(TextRule.TYPOGRAPHIC.clean(testCase.raw())).isEqualTo(testCase.kept());
+        assertThat(TextRule.TYPOGRAPHIC_PLAIN_A.clean(testCase.raw())).isEqualTo(testCase.stripped());
+    }
+
+    private static Stream<CleanTextCase> punctuationCases() {
+        return Stream.of(
+            new CleanTextCase("quotes around a word open and close", "say 'om' \"om\"", "say ‘om’ “om”"),
+            new CleanTextCase("an apostrophe inside a word closes", "I've we'll the Lord's", "I’ve we’ll the Lord’s"),
+            new CleanTextCase("an apostrophe at the end of a word closes", "the singers' song", "the singers’ song"),
+            new CleanTextCase("a quote after a line break opens", "a\n\"b\"", "a\n“b”"),
+            new CleanTextCase("a quote after an opening bracket opens", "(\"a\") ['b'] {\"c\"}", "(“a”) [‘b’] {“c”}"),
+            new CleanTextCase("a single quote inside double quotes opens", "\"'a' b\"", "“‘a’ b”"),
+            new CleanTextCase("a double quote inside single quotes opens", "'\"a\" b'", "‘“a” b’"),
+            new CleanTextCase("quotes beside punctuation close", "\"a\", 'b'.", "“a”, ‘b’."),
+            new CleanTextCase("a quote between a dash and a word opens", "a--\"b\" c—'d'", "a—“b” c—‘d’"),
+            new CleanTextCase("a quote after a dash that ends a phrase closes", "\"I was--\"", "“I was—”"),
+            new CleanTextCase("an apostrophe after a single hyphen closes", "rock-'n'-roll", "rock-’n’-roll"),
+            new CleanTextCase("a double quote between a hyphen and a word opens", "non-\"dual\"", "non-“dual”"),
+            new CleanTextCase("a double quote after a hyphen that ends a phrase closes", "\"pre-\"", "“pre-”"),
+            new CleanTextCase(
+                "quotes between a hyphen and a word open from the double one", "x-\"'b'\"", "x-“‘b’”"),
+            new CleanTextCase("quotes between a dash and a word both open", "a--\"'b' c\"", "a—“‘b’ c”"),
+            new CleanTextCase("quotes after a dash that ends a phrase both close", "\"'I was--'\"", "“‘I was—’”"),
+            new CleanTextCase("one hyphen and two dots stay", "self-giving..", "self-giving.."),
+            new CleanTextCase("a longer run of hyphens or dots is one mark", "a---b....", "a—b…"),
+            new CleanTextCase("spaces that start a line stay", "one\n  two  three", "one\n  two three"));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("processTextCases")
-    void testATypographicRuleIsIdempotent(ProcessTextCase testCase) {
-        for (var rule : TYPOGRAPHIC_RULES) {
-            var once = rule.clean(testCase.raw());
+    @MethodSource("punctuationCases")
+    void testATypographicRuleSetsQuotesDashesDotsAndSpaces(CleanTextCase testCase) {
+        assertThat(TextRule.TYPOGRAPHIC.clean(testCase.raw())).isEqualTo(testCase.expected());
+        assertThat(TextRule.TYPOGRAPHIC_PLAIN_A.clean(testCase.raw())).isEqualTo(testCase.expected());
+    }
 
-            assertThat(rule.clean(once)).as(rule.name()).isEqualTo(once);
-        }
+    private static Stream<CleanTextCase> shortACases() {
+        return Stream.of("\u0103", "\u0102", "a\u0306", "A\u0306").flatMap(shortA -> {
+            var plain = shortA.equals("\u0103") || shortA.startsWith("a") ? "a" : "A";
+            var accented = shortA + '\u0301';
+
+            return Stream.of(
+                new CleanTextCase("short A " + Arrays.toString(shortA.chars().toArray()), shortA, plain),
+                new CleanTextCase(
+                    "short A with a further mark " + Arrays.toString(accented.chars().toArray()),
+                    accented, accented));
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shortACases")
+    void testOnlyAShortAWithNoFurtherMarkBecomesThePlainLetter(CleanTextCase testCase) {
+        assertThat(TextRule.TYPOGRAPHIC_PLAIN_A.clean("x" + testCase.raw() + "y"))
+            .isEqualTo("x" + testCase.expected() + "y");
+        assertThat(TextRule.TYPOGRAPHIC.clean("x" + testCase.raw() + "y")).isEqualTo("x" + testCase.raw() + "y");
+    }
+
+    private static Stream<String> rawTexts() {
+        return Stream.of(
+                cleanTextCases().map(CleanTextCase::raw),
+                punctuationCases().map(CleanTextCase::raw),
+                shortACases().map(CleanTextCase::raw),
+                typographicCases().map(TypographicCase::raw))
+            .flatMap(raws -> raws);
+    }
+
+    @ParameterizedTest
+    @MethodSource("rawTexts")
+    void testCleaningACleanedTextChangesNothing(String raw) {
+        assertThat(TextRule.values()).allSatisfy(rule -> {
+            var once = rule.clean(raw);
+
+            assertThat(rule.clean(once)).isEqualTo(once);
+        });
     }
 }
