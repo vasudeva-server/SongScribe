@@ -33,7 +33,7 @@ Tests:
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -75,7 +75,7 @@ delete every note that no later step acts on. A finding for a later step goes in
   and moves its own `items` by `Aligned.topYSs()`, so that the drawn items stay in the frame of the
   regions: the placed Y is the top edge of the reservation, and the items are drawn from it. Keep that
   shift; a shift of the regions alone separates the ink from the reservation. `TextBlock.regions()`
-  is the one-box mark. `MetronomeContent` has no `widthSs` of its own; the width is
+  is one box for an annotation, and one region for each line of the attribution. `MetronomeContent` has no `widthSs` of its own; the width is
   `regions.widthSs()`. `MarkRegions` has no test of its own; `MetronomeContentTest` is the only test of the
   `topAligned` shift.
 

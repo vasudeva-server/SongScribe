@@ -36,6 +36,7 @@ import songscribe.UnitTest;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 import songscribe.font.ReferenceInk;
@@ -47,11 +48,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The geometry of a metronome marking: the vertical placement of its notes and equals sign, and
- * its regions. The corpus of the tests of the notes and of the equals sign is the engraving rule:
- * a note with a stem stands on the text baseline, and a whole note is centered on the equals sign.
- * The equals sign is centered on the x-height of a description, and stands on the text baseline
- * when there is none. The tests of the regions derive from the contract of {@link MetronomeContent}.
+ * The geometry of a metronome marking: the placement of its notes and equals sign, and its regions.
+ * The corpus of the tests of the notes and of the equals sign is the engraving rule: a note with a
+ * stem stands on the text baseline, and a whole note is centered on the equals sign. The equals sign
+ * is centered on the x-height of a description, and stands on the text baseline when there is none.
+ * The gap is the same on both sides of the equals sign, and in every tempo and beat change. The tests of the regions derive from the contract of {@link MetronomeContent}.
  */
 class MetronomeContentTest extends UnitTest {
 
@@ -285,6 +286,48 @@ class MetronomeContentTest extends UnitTest {
 
             assertThat(inkCenterYSs).isCloseTo(equalsCenterYSs, TOLERANCE);
         });
+    }
+
+    /**
+     * @param beforeSs from the note or dot in front of the equals sign to the ink of the sign
+     * @param afterSs  from the ink of the sign to the ink of the note or number behind it
+     */
+    private record EqualsSignGaps(double beforeSs, double afterSs) {
+
+        private static EqualsSignGaps of(MetronomeContent content) {
+            var items = content.items();
+            var sign = equalsSign(content);
+            var signIndex = items.indexOf(sign);
+            var signInkPx = TextMeasurement.requireVisualBounds(sign.text(), FONT);
+            var signLeftSs = inkLeftSs(sign);
+            var signRightSs = signLeftSs + DocumentScale.pxToSs(signInkPx.getWidth());
+            var glyphBefore = (GlyphItem) items.get(signIndex - 1);
+            var glyphRightSs = glyphBefore.xSs()
+                + SMuFLMetadata.advanceWidthSs(glyphBefore.glyph()) * glyphBefore.scale();
+
+            return new EqualsSignGaps(
+                signLeftSs - glyphRightSs, inkLeftSs(items.get(signIndex + 1)) - signRightSs);
+        }
+
+        /** The ink of a note glyph starts at its drawing origin. */
+        private static double inkLeftSs(TypesetItem item) {
+            return switch (item) {
+                case GlyphItem glyph -> glyph.xSs();
+                case TextItem text -> text.xSs() + DocumentScale.pxToSs(
+                    TextMeasurement.requireVisualBounds(text.text(), FONT).getX());
+            };
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("marksWithNotes")
+    void testTheGapIsTheSameOnBothSidesOfTheEqualsSignAndInEveryMark(Mark mark) {
+        var gapSs = EqualsSignGaps.of(contentStartingWith(BeatUnit.CROTCHET)).beforeSs();
+        var gaps = EqualsSignGaps.of(mark.content());
+
+        assertThat(gapSs).isPositive();
+        assertThat(gaps.beforeSs()).isCloseTo(gapSs, TOLERANCE);
+        assertThat(gaps.afterSs()).isCloseTo(gapSs, TOLERANCE);
     }
 
     @ParameterizedTest

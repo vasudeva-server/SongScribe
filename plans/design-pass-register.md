@@ -1064,6 +1064,9 @@ when the user changes the decision.
   annotation, a text-only tempo mark, a credited name, a place, a title, a subtitle, a syllable, the lyrics
   text below the score, the Bangla lyrics, the translation and the footnotes. Such characters stay inside
   other text.
+- The gap is the same on both sides of the equals sign, and in every tempo mark and beat change.
+- The attribution stands as low as its lines permit. Each line keeps the clearance from the marks below it on
+  its own, so a mark beside a short line does not push the block up.
 - A fermata plays its note for half again its written length.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.

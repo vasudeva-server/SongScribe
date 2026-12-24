@@ -21,7 +21,9 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.awt.geom.Rectangle2D;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
@@ -37,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The ink of each attribution line sits centered in the block, and the block is as wide as the
- * widest ink. The ink is measured here in document pixels and converted to staff spaces, so each
+ * The ink of each attribution line sits centered in the block and has a region of its own, and the
+ * block is as wide as the widest ink. The ink is measured here in document pixels and converted to staff spaces, so each
  * position is checked as a relation between the margins on either side of the ink rather than
  * recomputed with the production formula.
  */
@@ -66,26 +68,86 @@ class TextBlockAttributionTest extends UnitTest {
 
     private static final Offset<Double> TOLERANCE = within(TOLERANCE_SS);
 
-    private record SourceLine(String text, Font font) {}
+    private record SourceLine(String text, Font font) {
 
-    @Test
-    void testEachLineCentersItsInkTopToBottomWithinTheWidestInkWidth() {
-        var sourceLines = Stream.concat(
+        private Rectangle2D inkPx() {
+            return TextMeasurement.requireVisualBounds(text, font);
+        }
+
+        private double leftBearingSs() {
+            return DocumentScale.pxToSs(inkPx().getX());
+        }
+
+        private double inkWidthSs() {
+            return DocumentScale.pxToSs(inkPx().getWidth());
+        }
+    }
+
+    private static List<SourceLine> sourceLines() {
+        return Stream.concat(
             LINES.credits().stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
             LINES.details().stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
         ).toList();
-        var fonts = new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
-        var block = TextBlock.forAttributionLines(LINES, fonts);
-        var typesetLines = block.items().stream()
+    }
+
+    private static TextBlock block() {
+        return TextBlock.forAttributionLines(
+            LINES, new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT));
+    }
+
+    private static List<TextItem> topToBottom(TextBlock block) {
+        return block.items().stream()
             .sorted(Comparator.comparingDouble(TextItem::baselineOffsetSs))
             .toList();
+    }
+
+    @Test
+    void testEachLineHasARegionOfItsOwnAsWideAsItsInk() {
+        var sourceLines = sourceLines();
+        var block = block();
+        var typesetLines = topToBottom(block);
+        var regions = block.regions().all().stream()
+            .sorted(Comparator.comparingDouble(CollisionRegion::yOffsetSs))
+            .toList();
+
+        assertThat(regions).hasSameSizeAs(sourceLines);
+        assertThat(regions)
+            .describedAs("at least one line has to leave space beside it for the case to be reached")
+            .anyMatch(region -> region.widthSs() < block.widthSs() - TOLERANCE_SS);
+
+        var previousBottomSs = 0.0;
+
+        for (var i = 0; i < sourceLines.size(); i++) {
+            var sourceLine = sourceLines.get(i);
+            var typesetLine = typesetLines.get(i);
+            var region = regions.get(i);
+
+            assertThat(region.xOffsetSs())
+                .describedAs(sourceLine.text())
+                .isCloseTo(typesetLine.xSs() + sourceLine.leftBearingSs(), TOLERANCE);
+            assertThat(region.widthSs())
+                .describedAs(sourceLine.text())
+                .isCloseTo(sourceLine.inkWidthSs(), TOLERANCE);
+            assertThat(typesetLine.baselineOffsetSs())
+                .describedAs(sourceLine.text())
+                .isBetween(region.yOffsetSs(), region.bottomYSs());
+            assertThat(region.yOffsetSs())
+                .describedAs(sourceLine.text())
+                .isGreaterThanOrEqualTo(previousBottomSs);
+
+            previousBottomSs = region.bottomYSs();
+        }
+    }
+
+    @Test
+    void testEachLineCentersItsInkTopToBottomWithinTheWidestInkWidth() {
+        var sourceLines = sourceLines();
+        var block = block();
+        var typesetLines = topToBottom(block);
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);
 
-        var leftBearingsSs = sourceLines.stream()
-            .map(line -> DocumentScale.pxToSs(
-                TextMeasurement.requireVisualBounds(line.text(), line.font()).getX()))
-            .toList();
+        var leftBearingsSs = sourceLines.stream().map(SourceLine::leftBearingSs).toList();
 
         assertThat(leftBearingsSs)
             .describedAs("at least one line needs a left bearing, or the test cannot tell the"
@@ -97,9 +159,8 @@ class TextBlockAttributionTest extends UnitTest {
         for (var i = 0; i < sourceLines.size(); i++) {
             var sourceLine = sourceLines.get(i);
             var typesetLine = typesetLines.get(i);
-            var ink = TextMeasurement.requireVisualBounds(sourceLine.text(), sourceLine.font());
-            var inkWidthSs = DocumentScale.pxToSs(ink.getWidth());
-            var inkLeftSs = typesetLine.xSs() + DocumentScale.pxToSs(ink.getX());
+            var inkWidthSs = sourceLine.inkWidthSs();
+            var inkLeftSs = typesetLine.xSs() + sourceLine.leftBearingSs();
             var spaceRightSs = block.widthSs() - (inkLeftSs + inkWidthSs);
 
             maxInkWidthSs = Math.max(maxInkWidthSs, inkWidthSs);

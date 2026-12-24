@@ -40,7 +40,13 @@ import songscribe.smufl.SMuFLMetadata;
 /** The typeset content of a tempo mark or of a beat change. */
 public final class MetronomeContent implements DecorationContent {
 
-    private static final String EQUALS_STR = " = ";
+    private static final String EQUALS_STR = "=";
+
+    /**
+     * The space on each side of the equals sign, from its ink to the ink beside it, relative to the
+     * font size.
+     */
+    private static final double EQUALS_GAP_RATIO = 0.315;
 
     /**
      * A letter whose ink reaches from the baseline to the x-height and no further.
@@ -115,7 +121,7 @@ public final class MetronomeContent implements DecorationContent {
                 // The "=" and the BPM/description are separate items because they are drawn as
                 // two separate strings at two positions.
                 builder.appendEquals(equalsSign);
-                builder.appendText(
+                builder.appendTextAfterEquals(
                     bpmWithDescription(tempo.beatsPerMinute().value(), description));
             }
             case TempoMarking.TextOnly textOnly -> builder.appendText(textOnly.description());
@@ -159,9 +165,7 @@ public final class MetronomeContent implements DecorationContent {
         }
     }
 
-    /**
-     * Assembles one mark, whose width never ends on a gap.
-     */
+    /** Assembles one mark. */
     private static final class Builder {
 
         private final Font font;
@@ -171,8 +175,6 @@ public final class MetronomeContent implements DecorationContent {
         private final List<TypesetItem> items = new ArrayList<>();
         private final List<CollisionRegion> regions = new ArrayList<>();
         private double cursorSs = 0;
-
-        private double pendingGapSs = 0;
 
         private Builder(Font font) {
             this.font = font;
@@ -184,8 +186,6 @@ public final class MetronomeContent implements DecorationContent {
         }
 
         private void appendNote(BeatUnit unit, EqualsSign equalsSign) {
-            payPendingGap();
-
             var glyph = unit.metronomeGlyph();
             var bbox = SMuFLMetadata.bboxSs(glyph).scale(NOTE_SCALE);
             var offsetFromBaselineSs = noteOriginYSs(unit.noteValue(), bbox, equalsSign);
@@ -195,16 +195,13 @@ public final class MetronomeContent implements DecorationContent {
             items.add(new GlyphItem(glyph, NOTE_SCALE, cursorSs, offsetFromBaselineSs));
             cursorSs += noteAdvanceSs;
 
-            var dotAdvanceSs = dotAdvanceWidthSs();
-
             if (unit.dotted()) {
+                var dotAdvanceSs = dotAdvanceWidthSs();
                 cursorSs += dotAdvanceSs;
                 // The dot sits on the note's own drawing origin.
                 items.add(new GlyphItem(
                     SMuFLGlyph.MET_AUGMENTATION_DOT, NOTE_SCALE, cursorSs, offsetFromBaselineSs));
                 cursorSs += dotAdvanceSs;
-            } else {
-                pendingGapSs = dotAdvanceSs;
             }
 
             regions.add(new CollisionRegion(
@@ -225,29 +222,39 @@ public final class MetronomeContent implements DecorationContent {
         }
 
         private void appendEquals(EqualsSign equalsSign) {
-            appendText(EQUALS_STR, equalsSign.baselineYSs());
+            var gapSs = EQUALS_GAP_RATIO * scaledFont.awtFont().getSize2D();
+            var inkWidthSs = DocumentScale.pxToSs(
+                TextMeasurement.requireVisualBounds(EQUALS_STR, font).getWidth());
+            items.add(new TextItem(
+                EQUALS_STR,
+                scaledFont,
+                cursorSs + gapSs - leftBearingSs(EQUALS_STR),
+                equalsSign.baselineYSs()));
+            appendTextRegion(gapSs + inkWidthSs + gapSs);
+        }
+
+        /**
+         * A digit has space in front of its ink and a note glyph has none, so the ink of the text,
+         * not its drawing origin, starts where a note would start.
+         */
+        private void appendTextAfterEquals(String text) {
+            cursorSs -= leftBearingSs(text);
+            appendText(text);
+        }
+
+        private double leftBearingSs(String text) {
+            return DocumentScale.pxToSs(TextMeasurement.requireVisualBounds(text, font).getX());
         }
 
         private void appendText(String text) {
-            appendText(text, 0);
+            items.add(new TextItem(text, scaledFont, cursorSs, 0));
+            appendTextRegion(TextMeasurement.textWidthSs(font, text).value());
         }
 
-        private void appendText(String text, double baselineYSs) {
-            payPendingGap();
-
-            var advanceSs = TextMeasurement.textWidthSs(font, text).value();
-            items.add(new TextItem(text, scaledFont, cursorSs, baselineYSs));
+        private void appendTextRegion(double widthSs) {
             regions.add(new CollisionRegion(
-                cursorSs,
-                -textAscentSs,
-                advanceSs,
-                textAscentSs + textDescentSs));
-            cursorSs += advanceSs;
-        }
-
-        private void payPendingGap() {
-            cursorSs += pendingGapSs;
-            pendingGapSs = 0;
+                cursorSs, -textAscentSs, widthSs, textAscentSs + textDescentSs));
+            cursorSs += widthSs;
         }
 
         private MetronomeContent build() {

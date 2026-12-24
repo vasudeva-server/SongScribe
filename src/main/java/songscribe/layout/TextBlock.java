@@ -50,10 +50,10 @@ public final class TextBlock implements DecorationContent {
     private final List<TextItem> items;
     private final MarkRegions regions;
 
-    /** Private, because nothing here can check that the box holds the lines. */
-    private TextBlock(List<TextItem> items, double widthSs, double heightSs) {
+    /** Private, because nothing here can check that the regions hold the lines. */
+    private TextBlock(List<TextItem> items, List<CollisionRegion> regions) {
         this.items = List.copyOf(items);
-        this.regions = new MarkRegions(List.of(new CollisionRegion(0, 0, widthSs, heightSs)));
+        this.regions = new MarkRegions(regions);
     }
 
     /**
@@ -81,7 +81,8 @@ public final class TextBlock implements DecorationContent {
             widthSs = Math.max(widthSs, TextMeasurement.textWidthSs(font, line).value());
         }
 
-        return new TextBlock(items, widthSs, stack.heightSs());
+        return new TextBlock(
+            items, List.of(new CollisionRegion(0, 0, widthSs, stack.heightSs())));
     }
 
     /**
@@ -90,6 +91,8 @@ public final class TextBlock implements DecorationContent {
      *     order
      * @invariant {@link #widthSs} is the ink width of the line with the widest ink
      * @invariant the ink of each line is centered in that width
+     * @invariant each line has a region of its own, as wide as its ink, so that the space beside a
+     *     short line is open to the marks below the block
      */
     public static TextBlock forAttributionLines(Attribution.Lines lines, AttributionFonts fonts) {
         var stack = new LineStack();
@@ -103,18 +106,25 @@ public final class TextBlock implements DecorationContent {
 
         var widthSs = measured.stream().mapToDouble(StackedLine::inkWidthSs).max().orElseThrow();
         var items = new ArrayList<TextItem>(measured.size());
+        var regions = new ArrayList<CollisionRegion>(measured.size());
 
         for (var line : measured) {
-            // Center the ink within the block, then shift back by its left bearing so the ink's
-            // left edge — not the drawing origin — is what the centering places.
+            var inkLeftSs = (widthSs - line.inkWidthSs()) / 2.0;
+            var baselineOffsetSs = line.baselineOffsetSs();
+            var lineBox = line.lineBox();
+
+            // The shift by the left bearing puts the ink's left edge, not the drawing origin, where
+            // the centering places it.
             items.add(new TextItem(
-                line.text(),
-                line.scaledFont(),
-                (widthSs - line.inkWidthSs()) / 2.0 - line.inkXSs(),
-                line.baselineOffsetSs()));
+                line.text(), line.scaledFont(), inkLeftSs - line.inkXSs(), baselineOffsetSs));
+            regions.add(new CollisionRegion(
+                inkLeftSs,
+                baselineOffsetSs - lineBox.aboveBaselineSs(),
+                line.inkWidthSs(),
+                lineBox.heightSs()));
         }
 
-        return new TextBlock(items, widthSs, stack.heightSs());
+        return new TextBlock(items, regions);
     }
 
     @Override
@@ -143,6 +153,7 @@ public final class TextBlock implements DecorationContent {
     private record StackedLine(
         String text,
         SsFont scaledFont,
+        ReferenceInk lineBox,
         double inkWidthSs,
         double inkXSs,
         double baselineOffsetSs) {}
@@ -164,6 +175,7 @@ public final class TextBlock implements DecorationContent {
             measured.add(new StackedLine(
                 line,
                 scaledFont,
+                lineBox,
                 DocumentScale.pxToSs(ink.getWidth()),
                 DocumentScale.pxToSs(ink.getX()),
                 stack.addLine(lineBox)));
