@@ -231,6 +231,10 @@ final class AppDriver {
             return SongScribe.buildMainWindow();
         });
 
+        // The log window takes the theme only after the theme starts, and it stays behind the main
+        // window only if it shows first.
+        ResultTracker.showRunLog();
+
         requireMidi(midiReady);
         GuiActionRunner.execute(() -> MainFrame.getInstance().showWindow());
         startWindowBounds = readOnEventThread(() -> MainFrame.getInstance().getBounds());

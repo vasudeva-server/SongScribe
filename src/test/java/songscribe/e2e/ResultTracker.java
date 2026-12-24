@@ -21,32 +21,25 @@
 package songscribe.e2e;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
-import java.util.Objects;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JWindow;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExecutionCondition;
@@ -58,14 +51,13 @@ import org.junit.jupiter.api.extension.TestWatcher;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Shows the progress of an e2e run over the score, stops the run after the first failure, and
- * gives a person who debugs the run control of each test. The counts and slow mode last for the
- * whole run.
+ * Shows the progress of an e2e run in its log window, stops the run after the first failure, and
+ * gives a person who debugs the run control of each test. The counts, the log and slow mode last
+ * for the whole run.
  */
 @SuppressWarnings("AssignmentToStaticFieldFromInstanceMethod")
 final class ResultTracker
-    implements BeforeAllCallback, AfterAllCallback, BeforeTestExecutionCallback, ExecutionCondition, TestWatcher,
-    InvocationInterceptor {
+    implements AfterAllCallback, BeforeTestExecutionCallback, ExecutionCondition, TestWatcher, InvocationInterceptor {
 
     static final boolean DEBUG_MODE = Boolean.getBoolean("e2e.debug");
     private static final boolean FAIL_FAST = Boolean.getBoolean("e2e.failFast");
@@ -81,18 +73,13 @@ final class ResultTracker
     private static int passCount = 0;
     private static int failCount = 0;
 
-    private @Nullable StatusOverlay statusOverlay = null;
+    private static @Nullable RunLog runLog = null;
+
     private boolean continueMode = false;
 
     /** Can change between two tests, so do not keep the answer. */
     static boolean isSlowMode() {
         return slowMode;
-    }
-
-    /** The main window exists by now, because JUnit creates a per-class test instance before this. */
-    @Override
-    public void beforeAll(ExtensionContext context) {
-        statusOverlay = GuiActionRunner.execute(StatusOverlay::new);
     }
 
     @Override
@@ -107,6 +94,7 @@ final class ResultTracker
             return invocation.proceed();
         } catch (Throwable throwable) {
             failCount++;
+            log(log -> log.failed(new RunLog.Entry(namesTo(extensionContext), "constructor", null), throwable));
             throw throwable;
         }
     }
@@ -115,22 +103,15 @@ final class ResultTracker
     public void afterAll(ExtensionContext context) {
         // The exception of a class context comes from a @BeforeAll or @AfterAll method or a class-level
         // extension. JUnit keeps the exception of a test method in the context of that method only.
-        if (context.getExecutionException().isPresent()) {
+        context.getExecutionException().ifPresent(cause -> {
             failCount++;
-        }
-
-        var overlay = statusOverlay;
-
-        // JUnit also calls afterAll when beforeAll threw, and then no overlay exists.
-        if (overlay != null) {
-            GuiActionRunner.execute(overlay::dispose);
-            statusOverlay = null;
-        }
+            log(log -> log.failed(new RunLog.Entry(namesTo(context), "setup or cleanup of the class", null), cause));
+        });
     }
 
     @Override
     public void beforeTestExecution(ExtensionContext context) {
-        showStatus(context);
+        log(log -> log.started(testEntry(context)));
 
         if (DEBUG_MODE && !continueMode) {
             showDebugDialog(buildTestIdentity(context));
@@ -148,13 +129,13 @@ final class ResultTracker
     @Override
     public void testSuccessful(ExtensionContext context) {
         passCount++;
-        showStatus(context);
+        log(log -> log.passed(testEntry(context)));
     }
 
     @Override
     public void testFailed(ExtensionContext context, Throwable cause) {
         failCount++;
-        showStatus(context);
+        log(log -> log.failed(testEntry(context), cause));
     }
 
     @Override
@@ -167,6 +148,27 @@ final class ResultTracker
     }
 
     private static String buildTestIdentity(ExtensionContext context) {
+        return String.join(" > ", namesTo(context));
+    }
+
+    private static RunLog.Entry testEntry(ExtensionContext testContext) {
+        var names = namesTo(testContext);
+
+        var last = names.size() - 1;
+
+        // The parent of one invocation of a method that runs more than once, such as one case of a
+        // parameterized test, is the context of the method. The parent of any other test is a class.
+        if (testContext.getParent().flatMap(ExtensionContext::getTestMethod).isEmpty()) {
+            return new RunLog.Entry(names.subList(0, last), names.get(last), null);
+        }
+
+        var methodIndex = last - 1;
+
+        return new RunLog.Entry(names.subList(0, methodIndex), names.get(methodIndex), names.get(last));
+    }
+
+    /** The names of the classes that contain the context, outermost first, then the name of the context. */
+    private static List<String> namesTo(ExtensionContext context) {
         var parts = new ArrayList<String>();
         var current = context;
 
@@ -186,24 +188,34 @@ final class ResultTracker
             current = current.getParent().orElse(null);
         }
 
-        return String.join(" > ", parts);
+        return parts;
     }
 
-    private void showStatus(ExtensionContext context) {
-        var text = String.format(
-            "<html>&nbsp;&nbsp;<font color='#4caf50'>+%d</font>&nbsp;<font color='#f44336'>-%d</font>"
-                + "&nbsp;&nbsp;&mdash;&nbsp;&nbsp;%s&nbsp;&nbsp;</html>",
-            passCount,
-            failCount,
-            buildTestIdentity(context).replace(">", "&gt;")
-        );
-        var overlay = requireStatusOverlay();
+    private static void log(Consumer<RunLog> entry) {
+        var log = requireRunLog();
 
-        GuiActionRunner.execute(() -> overlay.show(text));
+        GuiActionRunner.execute(() -> {
+            entry.accept(log);
+            log.showCounts(passCount, failCount);
+        });
     }
 
-    private StatusOverlay requireStatusOverlay() {
-        return Objects.requireNonNull(statusOverlay, "the status overlay exists from beforeAll to afterAll");
+    /** Call this after the theme of the application starts and before its main window shows. */
+    static void showRunLog() {
+        requireRunLog();
+    }
+
+    private static RunLog requireRunLog() {
+        var existing = runLog;
+
+        if (existing != null) {
+            return existing;
+        }
+
+        var created = AppDriver.readOnEventThread(RunLog::new);
+        runLog = created;
+
+        return created;
     }
 
     private enum DebugAction { OK, CONTINUE, STOP }
@@ -286,82 +298,4 @@ final class ResultTracker
         }
     }
 
-    /** Lives from its construction, which shows it, to {@link #dispose}. Use it on the event thread only. */
-    private static final class StatusOverlay {
-
-        private static final int ARC_VIEW_PX = 4;
-
-        /** Margin between the bottoms of the overlay and the score view when the score view fits on screen. */
-        private static final int SCORE_MARGIN_VIEW_PX = 8;
-
-        /** Margin between the bottoms of the overlay and the screen when the score view extends below the screen. */
-        private static final int SCREEN_MARGIN_VIEW_PX = 13;
-
-        private static final int VERTICAL_PADDING_VIEW_PX = 6;
-        private static final int HORIZONTAL_PADDING_VIEW_PX = 12;
-        private static final int FONT_SIZE_PT = 16;
-        private static final int BACKGROUND_ALPHA = 180;
-
-        private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
-        private static final Color BACKGROUND = new Color(0, 0, 0, BACKGROUND_ALPHA);
-
-        private final JWindow window = new JWindow(MainFrame.getInstance());
-        private final JLabel label = new JLabel("", SwingConstants.CENTER);
-
-        StatusOverlay() {
-            label.setFont(new Font("Source Sans 3", Font.BOLD, FONT_SIZE_PT));
-            label.setForeground(Color.WHITE);
-            label.setBorder(BorderFactory.createEmptyBorder(
-                VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX, VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX));
-
-            var panel = new JPanel(new BorderLayout()) {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    var graphics2d = (Graphics2D) g.create();
-                    graphics2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    graphics2d.setColor(BACKGROUND);
-                    graphics2d.fillRoundRect(0, 0, getWidth(), getHeight(), ARC_VIEW_PX * 2, ARC_VIEW_PX * 2);
-                    graphics2d.dispose();
-                }
-            };
-            panel.setOpaque(false);
-            panel.add(label);
-
-            window.setBackground(TRANSPARENT);
-            window.setContentPane(panel);
-            window.setAlwaysOnTop(true);
-            window.setVisible(true);
-        }
-
-        void show(String text) {
-            label.setText(text);
-            window.pack();
-            position();
-        }
-
-        void dispose() {
-            window.dispose();
-        }
-
-        private void position() {
-            var scoreView = MainFrame.getInstance().getScoreView();
-            var scoreLocation = scoreView.getLocationOnScreen();
-            var scoreSize = scoreView.getSize();
-            var overlaySize = window.getPreferredSize();
-            var screenBounds = window.getGraphicsConfiguration().getBounds();
-
-            int overlayY;
-
-            var screenBottom = screenBounds.y + screenBounds.height;
-
-            if (scoreLocation.y + scoreSize.height > screenBottom) {
-                overlayY = screenBottom - overlaySize.height - SCREEN_MARGIN_VIEW_PX;
-            } else {
-                overlayY = scoreLocation.y + scoreSize.height - overlaySize.height - SCORE_MARGIN_VIEW_PX;
-            }
-
-            window.setLocation(scoreLocation.x + (scoreSize.width - overlaySize.width) / 2, overlayY);
-            window.setSize(overlaySize);
-        }
-    }
 }
