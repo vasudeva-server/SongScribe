@@ -35,8 +35,8 @@ import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
+import songscribe.util.BalancedWrap;
 import songscribe.util.GraphicsState;
-import songscribe.util.StringUtils;
 
 /**
  * Wraps, measures and draws one title-style text block for a component that sizes to exactly
@@ -197,7 +197,7 @@ final class TitleText {
         }
 
         var metrics = TextMeasurement.fontMetrics(font);
-        var wrapped = StringUtils.wrapText(block.text(), metrics, lineWidthViewPx);
+        var wrapped = BalancedWrap.wrap(block.text(), metrics, lineWidthViewPx);
         var renderedCount = Math.min(wrapped.size(), kind.maxRenderedLines());
         var lines = wrapped
             .subList(0, renderedCount)

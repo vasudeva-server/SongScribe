@@ -45,7 +45,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 /**
  * A text with characters that an XML document cannot hold enters a song without them, and the saved
  * song opens again with the same text. There is one row for each type or setter that cleans its own
- * text; the title stands for each text that goes through {@code StringUtils.processText}.
+ * text; the title stands for each text that goes through a {@code TextRule}.
  */
 class UnstorableCharacterRoundTripTest extends UnitTest {
 

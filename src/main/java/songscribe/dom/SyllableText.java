@@ -22,11 +22,8 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
-
 /**
- * The cleaned text of one syllable, which always has {@linkplain StringUtils#hasVisibleText visible text}.
+ * The cleaned text of one syllable, which always has {@linkplain TextRule#hasVisibleText visible text}.
  */
 public final class SyllableText {
     private final String value;
@@ -36,10 +33,10 @@ public final class SyllableText {
     }
 
     /**
-     * @return {@code null} when {@code raw} has no {@linkplain StringUtils#hasVisibleText visible text}
+     * @return {@code null} when {@code raw} has no {@linkplain TextRule#hasVisibleText visible text}
      */
     public static @Nullable SyllableText from(String raw) {
-        var text = StringUtils.processText(raw, ShortA.STRIP);
+        var text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(raw);
 
         return text.isEmpty() ? null : new SyllableText(text);
     }

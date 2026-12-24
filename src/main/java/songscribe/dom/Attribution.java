@@ -27,13 +27,11 @@ import java.util.List;
 import java.util.Set;
 
 import songscribe.Strings;
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
 
 /**
  * Who a song is credited to, where it was composed and when.
  *
- * @param place                 normalized on construction, as {@link #normalizePlace} states
+ * @param place                 cleaned on construction by {@link #PLACE_RULE}
  * @param words                 its date is empty when it equals the date of {@code music}, so that
  *                              an empty date means the words have none of their own
  * @param unofficialTranslation whether the translation of the words is by someone other than Sri
@@ -55,6 +53,9 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         }
     }
 
+    /** The record cleans {@link #place} by this rule, so a short A stays. */
+    public static final TextRule PLACE_RULE = TextRule.TYPOGRAPHIC;
+
     /**
      * What a song that states no credit carries: words by a lyricist and music by a person, both
      * Sri Chinmoy, with no date, no arrangement, no place and an official translation.
@@ -69,7 +70,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
     /**
      * The text of an attribution block, top to bottom. {@link #credits()} is never empty, because the
      * words are always credited. Every line of either list
-     * {@linkplain StringUtils#hasVisibleText has visible text} and holds no line break. Two values with
+     * {@linkplain TextRule#hasVisibleText has visible text} and holds no line break. Two values with
      * the same lines are equal.
      */
     public sealed interface Lines {
@@ -105,26 +106,11 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
      * built from both would name the same date twice.
      */
     public Attribution {
-        place = normalizePlace(place);
+        place = PLACE_RULE.clean(place);
 
         if (words.date().equals(music.credit().date())) {
             words = words.withoutDate();
         }
-    }
-
-    /**
-     * Public because the song settings dialog shows a field's normalized text when the field is
-     * committed, before any record exists, and must show what this record will hold.
-     *
-     * @param text the raw place, as typed or read from storage
-     * @return {@code text} cleaned as {@link StringUtils#processText} states under
-     *     {@link ShortA#KEEP}, so a short A stays, and {@code ""} when {@code text} has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
-     * @invariant idempotent: {@code normalizePlace(normalizePlace(text))} equals
-     *     {@code normalizePlace(text)}, so the dialog shows what the record stores
-     */
-    public static String normalizePlace(String text) {
-        return StringUtils.processText(text, ShortA.KEEP);
     }
 
     /**
@@ -216,6 +202,6 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
     }
 
     private static void addLinesOf(String text, List<String> lines) {
-        StringUtils.visibleLines(text).forEach(lines::add);
+        TextRule.visibleLines(text).forEach(lines::add);
     }
 }

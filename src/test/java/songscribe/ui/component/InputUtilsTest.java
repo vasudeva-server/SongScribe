@@ -28,12 +28,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.LineBudget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class InputUtilsTest extends UnitTest {
 
-    private static final int MAX_LINES = 2;
+    private static final LineBudget TWO_LINES = new LineBudget(2);
 
     /** @param selected the part of {@code before} that the insertion replaces, or where it goes in when empty */
     private record InsertionCase(String description, String before, Selected selected, String inserted, String expected) {}
@@ -94,7 +95,7 @@ class InputUtilsTest extends UnitTest {
 
     private static JTextArea limitedArea(String text) {
         var area = new JTextArea();
-        InputUtils.addMaxLinesFilter(area, MAX_LINES);
+        InputUtils.addMaxLinesFilter(area, TWO_LINES);
         area.setText(text);
 
         return area;

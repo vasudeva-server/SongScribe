@@ -26,8 +26,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import songscribe.Strings;
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
 
 /**
  * The title of a song. The record normalizes the text, so a caller may pass raw text.
@@ -36,6 +34,8 @@ public record SongTitle(String text) {
 
     /** A title of more lines has its surplus lines joined onto the last line with single spaces. */
     public static final int MAX_LINES = 2;
+
+    public static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
 
     /**
      * The first letter of each word after the first, and of each part of a compound after its
@@ -50,18 +50,16 @@ public record SongTitle(String text) {
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} holds at most {@value #MAX_LINES} lines
      * @invariant no line of {@link #text} is blank
-     * @invariant each line of {@link #text} is cleaned as {@link StringUtils#processText} states under
-     *     {@link ShortA#STRIP}, so a short A becomes a plain {@code a}
+     * @invariant each line of {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a
+     *     short A becomes a plain {@code a}
      * @invariant no carriage return survives
      * @invariant {@link #text} is empty when the raw text has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
+     *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant idempotent: {@code new SongTitle(title.text())} equals {@code title}
      */
     public SongTitle {
-        text = StringUtils.LF_PATTERN
-            .splitAsStream(StringUtils.foldSurplusLineBreaks(text, MAX_LINES))
-            .map(line -> StringUtils.processText(line, ShortA.STRIP))
-            .filter(line -> !line.isEmpty())
+        text = LINE_BUDGET.fold(text).stream()
+            .map(TextRule.TYPOGRAPHIC_PLAIN_A::clean)
             .collect(Collectors.joining("\n"));
     }
 

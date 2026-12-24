@@ -335,7 +335,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(metadata.title().text()).as("OK commits the title").isEqualTo(new SongTitle(TYPED_TITLE).text());
         assertThat(metadata.number().text()).as("OK commits the number").isEqualTo(TYPED_NUMBER);
         assertThat(metadata.subtitle().text()).as("OK commits the subtitle").isEqualTo(new SongSubtitle(TYPED_SUBTITLE).text());
-        assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.normalizePlace(TYPED_PLACE));
+        assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.PLACE_RULE.clean(TYPED_PLACE));
         assertThat(metadata.attribution().music().credit().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
             LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
         assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))

@@ -37,6 +37,7 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
+import songscribe.dom.TextRule;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
@@ -44,7 +45,6 @@ import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
-import songscribe.util.StringUtils;
 
 /**
  * A reusable panel containing the standard tempo controls:
@@ -61,7 +61,7 @@ import songscribe.util.StringUtils;
  *
  * <p><strong>The description combo and the checkbox cannot both say "nothing".</strong> A checked
  * checkbox is a {@link TempoMarking.TextOnly}, which refuses a description without
- * {@linkplain StringUtils#hasVisibleText visible text}, so a checked checkbox with {@code (none)}
+ * {@linkplain TextRule#hasVisibleText visible text}, so a checked checkbox with {@code (none)}
  * chosen would leave {@link #getTempo()} nothing to build. Two bindings keep that pair out of
  * reach: the checkbox is disabled while the description is without visible text, and the
  * {@code (none)} row is barred while the checkbox is checked.
@@ -176,7 +176,7 @@ class TempoSection extends JPanel {
      *         {@link TempoMarking.TextOnly} while the "show only description" checkbox is
      *         checked, and a {@link TempoMarking.Metronome} otherwise.
      * @throws IllegalArgumentException when the checkbox is checked and the description is
-     *                                  without {@linkplain StringUtils#hasVisibleText visible
+     *                                  without {@linkplain TextRule#hasVisibleText visible
      *                                  text}. The two bindings make that pair unreachable, so
      *                                  this fires only if one of them is wrong
      */

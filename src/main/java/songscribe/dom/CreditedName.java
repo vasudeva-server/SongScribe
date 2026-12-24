@@ -21,9 +21,6 @@ package songscribe.dom;
 
 import java.util.stream.Collectors;
 
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
-
 /**
  * The name that a song credits with its music or its words. It can be that of a person, of several
  * people, on one line or more, or of a source that is no person, such as a tradition or a book.
@@ -39,17 +36,16 @@ public record CreditedName(String text) {
 
     /**
      * @param text raw text
-     * @invariant {@link #text} is cleaned as {@link StringUtils#processText} states under
-     *     {@link ShortA#KEEP}, so a short A stays
+     * @invariant {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC}, so a short A stays
      * @invariant every line of {@link #text} has
-     *     {@linkplain StringUtils#hasVisibleText visible text}
+     *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
+     *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}
      */
     public CreditedName {
-        var lines = StringUtils.visibleLines(text).collect(Collectors.joining("\n"));
-        text = lines.isEmpty() ? SRI_CHINMOY_NAME : StringUtils.processText(lines, ShortA.KEEP);
+        var lines = TextRule.visibleLines(text).collect(Collectors.joining("\n"));
+        text = lines.isEmpty() ? SRI_CHINMOY_NAME : TextRule.TYPOGRAPHIC.clean(lines);
     }
 
     /**
@@ -58,10 +54,10 @@ public record CreditedName(String text) {
      *
      * @param text raw text
      * @return {@code nameForMusic} when {@code text} has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
+     *     {@linkplain TextRule#hasVisibleText visible text}
      */
     public static CreditedName forWords(String text, CreditedName nameForMusic) {
-        return StringUtils.hasVisibleText(text) ? new CreditedName(text) : nameForMusic;
+        return TextRule.hasVisibleText(text) ? new CreditedName(text) : nameForMusic;
     }
 
     /**

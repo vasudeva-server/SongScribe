@@ -20,7 +20,6 @@
 
 package songscribe.ui.component;
 
-import java.util.List;
 import java.util.regex.Pattern;
 import javax.swing.JTextField;
 import javax.swing.text.AbstractDocument;
@@ -32,7 +31,8 @@ import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.util.StringUtils;
+import songscribe.dom.LineBudget;
+import songscribe.dom.TextRule;
 import songscribe.util.UIUtils;
 
 // Disambiguates from javax.print.attribute.AttributeSet (also in java.desktop)
@@ -75,11 +75,10 @@ public final class InputUtils {
     }
 
     /**
-     * @param field    its document is an {@link AbstractDocument}
-     * @param maxLines at least 1
+     * @param field its document is an {@link AbstractDocument}
      */
-    public static void addMaxLinesFilter(JTextComponent field, int maxLines) {
-        ((AbstractDocument) field.getDocument()).setDocumentFilter(new MaxLinesDocumentFilter(maxLines));
+    public static void addMaxLinesFilter(JTextComponent field, LineBudget budget) {
+        ((AbstractDocument) field.getDocument()).setDocumentFilter(new MaxLinesDocumentFilter(budget));
     }
 
     /**
@@ -195,7 +194,7 @@ public final class InputUtils {
     /**
      * A filter that holds its document to a fixed number of lines, of which only the last may be
      * blank: that is the line the user is about to type. A blank line has no
-     * {@linkplain StringUtils#hasVisibleText visible text}. An insertion of nothing but line breaks
+     * {@linkplain TextRule#hasVisibleText visible text}. An insertion of nothing but line breaks
      * (pressing Enter) that breaks either rule is refused, and so is a blank one that would leave a
      * blank line ahead of another line. An insertion with text goes in, and then each break past
      * the limit becomes a space and each blank line goes, so the text is not lost. A beep means that
@@ -210,10 +209,10 @@ public final class InputUtils {
      */
     public static final class MaxLinesDocumentFilter extends EditFilter {
 
-        private final int maxLines;
+        private final LineBudget budget;
 
-        private MaxLinesDocumentFilter(int maxLines) {
-            this.maxLines = maxLines;
+        private MaxLinesDocumentFilter(LineBudget budget) {
+            this.budget = budget;
         }
 
         @Override
@@ -222,17 +221,17 @@ public final class InputUtils {
 
             // The document needs no such change, because everything written into it comes through
             // here.
-            var normalized = edit.withText(StringUtils.normalizeLineEndings(edit.text()));
+            var normalized = edit.withText(TextRule.withLineFeeds(edit.text()));
             var prospective = normalized.prospectiveTextIn(doc);
 
             // Do not compare with the folded text instead. The fold drops a last line of spaces, so
             // it would take out a space typed into an empty field, or after a break.
-            if (isAllowed(prospective)) {
+            if (budget.allowsWhileEditing(prospective)) {
                 accept(fb, normalized);
                 return;
             }
 
-            var folded = StringUtils.foldSurplusLineBreaks(prospective, maxLines);
+            var folded = budget.foldWhileEditing(prospective);
 
             // Nothing to preserve, so nothing goes in: the fold exists to keep text a refusal
             // would lose.
@@ -250,13 +249,6 @@ public final class InputUtils {
             UIUtils.beep();
         }
 
-        private boolean isAllowed(String text) {
-            var lines = List.of(StringUtils.LF_PATTERN.split(text, -1));
-
-            return lines.size() <= maxLines
-                && lines.subList(0, lines.size() - 1).stream().allMatch(StringUtils::hasVisibleText);
-        }
-
         private boolean isLostIn(String folded, ProposedEdit edit, Document doc) throws BadLocationException {
             if (edit.text().isEmpty()) {
                 return false;
@@ -264,7 +256,7 @@ public final class InputUtils {
 
             var withoutInsertion = edit.withText("").prospectiveTextIn(doc);
 
-            return folded.equals(StringUtils.foldSurplusLineBreaks(withoutInsertion, maxLines));
+            return folded.equals(budget.foldWhileEditing(withoutInsertion));
         }
 
         /**

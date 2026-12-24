@@ -184,7 +184,7 @@ table, never up the numbers.
 | 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | After 20 and 26c: it reads `SelectionCoordinator`, `LocalizedMessage` and `OptionDialogs`. *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `MidiController` (26f10), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |
 | 26f1 | Edit operations | `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | After 20: the operations read `ElementSelection`, `RangeQueries` and `SelectionCoordinator`. Above row 24a because the actions and the score view read these types. |
 | 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | *Independent.* `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
-| 28b | Text | `util`: `StringUtils` | ⏳ | *Independent.* It takes no type from another row. |
+| 28b | Text | `util`: `StringUtils` | 🔄 | *Independent.* It takes no type from another row. |
 | 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b: `FileUtils` reads `StringUtils.INDEX_NOT_FOUND`. |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
 | 26f2 | macOS bridge | `ui/platform/mac`: `ObjC`, `MacCursor`, `MacWindowControls` | ⏳ | *Independent.* `MacCursor` and `MacWindowControls` read `ObjC` and no other type of the application. Above row 23a because the appearance, the menus, the preview element and the main window read these types. |
@@ -354,8 +354,6 @@ the reason for it is still in hand.
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
-- **→ Pass 28b.** `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
-  `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`.
 - **→ Pass 23a.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through

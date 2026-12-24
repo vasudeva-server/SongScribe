@@ -41,8 +41,6 @@ import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.TempoChange;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
 
 /**
  * The document of SongScribe: the header values and the lines of one song.
@@ -326,24 +324,24 @@ public final class Song {
     }
 
     public void setUnderLyrics(String text) {
-        var newLyrics = normalizeUnderLyrics(text);
+        var newLyrics = TextRule.TYPOGRAPHIC_PLAIN_A.clean(text);
         changeLyrics(LyricsField.UNDER, underLyrics, newLyrics, () -> underLyrics = newLyrics);
     }
 
     public void setBanglaLyrics(String text) {
-        var newLyrics = normalizeBanglaLyrics(text);
+        var newLyrics = TextRule.PLAIN.clean(text);
         changeLyrics(LyricsField.BANGLA, banglaLyrics, newLyrics, () -> banglaLyrics = newLyrics);
     }
 
     public void setTranslatedLyrics(String text) {
-        var newLyrics = normalizeTranslatedLyrics(text);
+        var newLyrics = TextRule.TYPOGRAPHIC.clean(text);
         changeLyrics(
             LyricsField.TRANSLATED, translatedLyrics, newLyrics,
             () -> translatedLyrics = newLyrics);
     }
 
     public void setFootnotes(String text) {
-        var newFootnotes = normalizeFootnotes(text);
+        var newFootnotes = TextRule.TYPOGRAPHIC.clean(text);
         change(new FootnotesChange(footnotes, newFootnotes), () -> footnotes = newFootnotes);
     }
 
@@ -728,20 +726,5 @@ public final class Song {
         modifications.report(change);
     }
 
-    private static String normalizeUnderLyrics(String text) {
-        return StringUtils.processText(text, ShortA.STRIP);
-    }
-
-    private static String normalizeBanglaLyrics(String text) {
-        return StringUtils.cleanText(text);
-    }
-
-    private static String normalizeTranslatedLyrics(String text) {
-        return StringUtils.processText(text, ShortA.KEEP);
-    }
-
-    private static String normalizeFootnotes(String text) {
-        return StringUtils.processText(text, ShortA.KEEP);
-    }
 
 }

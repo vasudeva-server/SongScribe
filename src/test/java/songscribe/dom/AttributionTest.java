@@ -92,10 +92,10 @@ class AttributionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rawTextCases")
     void testNormalizePlaceCleansTheTextAndIsIdempotent(RawTextCase testCase) {
-        var once = Attribution.normalizePlace(testCase.raw());
+        var once = Attribution.PLACE_RULE.clean(testCase.raw());
 
         assertThat(once).isEqualTo(testCase.expected());
-        assertThat(Attribution.normalizePlace(once)).isEqualTo(once);
+        assertThat(Attribution.PLACE_RULE.clean(once)).isEqualTo(once);
     }
 
     @Test

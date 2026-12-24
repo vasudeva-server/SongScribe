@@ -19,9 +19,6 @@
  */
 package songscribe.dom;
 
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
-
 /**
  * The line below the title of a song. The record normalizes the text, so a caller may pass raw text.
  *
@@ -32,16 +29,18 @@ public record SongSubtitle(String text) {
     /** A subtitle of more lines has them joined into one with single spaces. */
     public static final int MAX_LINES = 1;
 
+    private static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
+
     /**
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} is a single line: it holds no line break and no carriage return
-     * @invariant {@link #text} is cleaned as {@link StringUtils#processText} states under
-     *     {@link ShortA#STRIP}, so a short A becomes a plain {@code a}
+     * @invariant {@link #text} is cleaned by {@link TextRule#TYPOGRAPHIC_PLAIN_A}, so a short A becomes a
+     *     plain {@code a}
      * @invariant {@link #text} is empty when the raw text has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
+     *     {@linkplain TextRule#hasVisibleText visible text}
      * @invariant idempotent: {@code new SongSubtitle(subtitle.text())} equals {@code subtitle}
      */
     public SongSubtitle {
-        text = StringUtils.processText(StringUtils.foldSurplusLineBreaks(text, MAX_LINES), ShortA.STRIP);
+        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join("\n", LINE_BUDGET.fold(text)));
     }
 }

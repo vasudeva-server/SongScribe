@@ -142,7 +142,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // logical lines: the notator sees where the break they typed actually falls,
         // where a wrapped row would look like a break they did not take. The filter is
         // what holds the area to that many lines.
-        InputUtils.addMaxLinesFilter(titleField, SongTitle.MAX_LINES);
+        InputUtils.addMaxLinesFilter(titleField, SongTitle.LINE_BUDGET);
 
         // Seeded because FontSettingRow.create captures titleFont::get during initContents();
         // populate replaces both on every opening.

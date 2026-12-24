@@ -20,7 +20,7 @@
 package songscribe.io;
 
 import songscribe.dom.TempoMarking;
-import songscribe.util.StringUtils;
+import songscribe.dom.TextRule;
 
 /**
  * Whether a file prints the metronome of a tempo: its glyph and its speed.
@@ -36,7 +36,7 @@ public enum MetronomePrint {
      *
      * @param description the description the file states, {@code ""} when it states none
      * @return a {@link TempoMarking.TextOnly} when this is {@link #HIDDEN} and the description has
-     *         {@linkplain StringUtils#hasVisibleText visible text}; otherwise a
+     *         {@linkplain TextRule#hasVisibleText visible text}; otherwise a
      *         {@link TempoMarking.Metronome}. It is marked repaired when this is {@link #HIDDEN} and
      *         the description has no visible text.
      */

@@ -24,14 +24,13 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.util.Copyable;
-import songscribe.util.StringUtils;
 
 /**
  * A piece of text placed above or below a note — {@code dolce}, {@code cresc.}, {@code Fine}.
  *
- * <p>{@link #lines()} is never empty. Every line {@linkplain StringUtils#hasVisibleText has
+ * <p>{@link #lines()} is never empty. Every line {@linkplain TextRule#hasVisibleText has
  * visible text}, so the annotation can be seen and clicked, and no line has trailing white space or a
- * character that {@link StringUtils#removeUnstorableCharacters} removes.
+ * character that {@link TextRule#removeUnstorableCharacters} removes.
  * An annotation placed {@link Direction#UP} has exactly one line; one placed
  * {@link Direction#DOWN} may have several.
  */
@@ -58,12 +57,12 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * {@code placement} does not {@linkplain #allowsSeveralLines allow several lines}, the lines
      * after the first are discarded.
      *
-     * @param lines holds at least one line that {@linkplain StringUtils#hasVisibleText has visible
+     * @param lines holds at least one line that {@linkplain TextRule#hasVisibleText has visible
      *              text} once its elements are split at line breaks; otherwise this throws
      *              {@link IllegalArgumentException}
      */
     public Annotation {
-        var normalized = lines.stream().flatMap(StringUtils::visibleLines).toList();
+        var normalized = lines.stream().flatMap(TextRule::visibleLines).toList();
 
         if (normalized.isEmpty()) {
             throw new IllegalArgumentException("Annotation text must hold a line with visible text");
@@ -83,7 +82,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * lines.
      */
     public static boolean holdsLineBreak(String text) {
-        return StringUtils.LINE_BREAK_PATTERN.matcher(text).find();
+        return TextRule.holdsLineBreak(text);
     }
 
     /**
@@ -111,19 +110,19 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * True when at least one line of {@code text} {@linkplain StringUtils#hasVisibleText has
+     * True when at least one line of {@code text} {@linkplain TextRule#hasVisibleText has
      * visible text}, which is exactly the text that {@link #of(String)} accepts.
      */
     public static boolean hasText(String text) {
-        return StringUtils.hasVisibleText(text);
+        return TextRule.hasVisibleText(text);
     }
 
     /**
-     * Returns the first line of {@code text} that {@linkplain StringUtils#hasVisibleText has
+     * Returns the first line of {@code text} that {@linkplain TextRule#hasVisibleText has
      * visible text}, as an annotation holds it, or the empty string when there is none.
      */
     public static String firstLine(String text) {
-        return StringUtils.visibleLines(text).findFirst().orElse("");
+        return TextRule.visibleLines(text).findFirst().orElse("");
     }
 
     /**

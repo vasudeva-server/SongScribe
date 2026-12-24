@@ -74,7 +74,7 @@ public class TempoDialog extends MarkDialog<Tempo> {
         var prompt = new OtherValuePrompt(
             Strings.get(Strings.DIALOG_TEMPO_TITLE),
             Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT),
-            TempoMarking::normalizeDescription
+            TempoMarking.DESCRIPTION_RULE::clean
         );
 
         return combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())

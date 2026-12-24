@@ -19,14 +19,12 @@
  */
 package songscribe.dom;
 
-import songscribe.util.StringUtils;
-
 /**
  * What a tempo draws: either a metronome marking, or a description on its own.
  *
  * <p>A {@link Metronome} always draws a glyph and a {@link TextOnly} always draws text, so every
  * tempo draws something. A marking's description never has leading or trailing whitespace, or a
- * character that {@link StringUtils#removeUnstorableCharacters} removes.
+ * character that {@link TextRule#removeUnstorableCharacters} removes.
  */
 public sealed interface TempoMarking {
 
@@ -35,15 +33,8 @@ public sealed interface TempoMarking {
      */
     String description();
 
-    /**
-     * Public because the prompt for a description must show what the marking will hold.
-     *
-     * @return the description as a marking stores it, {@code ""} when {@code text} has no
-     *     {@linkplain StringUtils#hasVisibleText visible text}
-     */
-    static String normalizeDescription(String text) {
-        return StringUtils.cleanText(text);
-    }
+    /** A marking cleans its description by this rule. */
+    TextRule DESCRIPTION_RULE = TextRule.PLAIN;
 
     /**
      * @param description {@code ""} for none
@@ -51,7 +42,7 @@ public sealed interface TempoMarking {
     record Metronome(String description) implements TempoMarking {
 
         public Metronome {
-            description = normalizeDescription(description);
+            description = DESCRIPTION_RULE.clean(description);
         }
     }
 
@@ -59,7 +50,7 @@ public sealed interface TempoMarking {
      * A description that draws in place of the metronome. The {@link Tempo} still states a beat and
      * a speed, which apply as they do for a metronome.
      *
-     * @param description has {@linkplain StringUtils#hasVisibleText visible text}, because a marking
+     * @param description has {@linkplain TextRule#hasVisibleText visible text}, because a marking
      *                    that draws no glyph and no text would be invisible on the page and
      *                    unreachable by a click
      */
@@ -70,14 +61,14 @@ public sealed interface TempoMarking {
                 throw new IllegalArgumentException("A text-only tempo marking needs text");
             }
 
-            description = normalizeDescription(description);
+            description = DESCRIPTION_RULE.clean(description);
         }
 
         /**
          * @return true exactly for the text that the constructor takes without a throw
          */
         public static boolean accepts(String description) {
-            return !normalizeDescription(description).isEmpty();
+            return !DESCRIPTION_RULE.clean(description).isEmpty();
         }
     }
 }
