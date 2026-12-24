@@ -331,6 +331,9 @@ class PreferencesDialogTest extends E2ETest {
 
         list.clickItem(clickedRow);
         app.robot().waitForIdle();
+        assertThat(AppDriver.readOnEventThread(list.target()::getSelectedIndex))
+            .as("the clicked row")
+            .isEqualTo(clickedRow);
         assertThat(storedInstrument()).as("the click stores the instrument").isEqualTo(clickedProgram);
 
         dialog.button(PreferencesDialog.SCALE_BUTTON).click();
@@ -349,23 +352,6 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
 
         return instruments;
-    }
-
-    @Test
-    void testAClickedInstrumentIsStored() {
-        var instruments = loadedInstruments();
-        var dialog = openPreferences();
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
-        var listFixture = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
-        var list = listFixture.target();
-        var row = AppDriver.readOnEventThread(() -> list.getSelectedIndex() == 0 ? 1 : 0);
-        var program = instruments.get(row).program().number();
-
-        listFixture.clickItem(row);
-        app.robot().waitForIdle();
-
-        assertThat(GuiActionRunner.execute(list::getSelectedIndex)).as("the clicked row").isEqualTo(row);
-        assertThat(storedInstrument()).as("the click stores the instrument").isEqualTo(program);
     }
 
     @Test
