@@ -32,7 +32,7 @@ Tests:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The e2e targets passed. Left: the user checks the pixels of a tempo mark and a beat change, an annotation and its squiggle, the attribution block with its preview in Song Settings, and the lyric hyphens. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
