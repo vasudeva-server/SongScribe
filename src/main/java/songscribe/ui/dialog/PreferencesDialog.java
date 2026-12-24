@@ -125,6 +125,7 @@ public class PreferencesDialog extends BaseDialog {
     public static final String VOLUME_SLIDER = "volume-slider";
     public static final String TEMPO_SLIDER = "tempo-slider";
     public static final String INSTRUMENT_LIST = "instrument-list";
+    public static final String SCALE_BUTTON = "scale-button";
 
     public PreferencesDialog(MainFrame mainFrame) {
         super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE), Modality.MODELESS);
@@ -482,6 +483,7 @@ public class PreferencesDialog extends BaseDialog {
             gc.insets = new Insets(0, 0, 0, 0);
             panel.add(new JScrollPane(instrumentList), gc);
 
+            scaleButton.setName(SCALE_BUTTON);
             scaleButton.setText("\uEF4E");
             scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafProps.getFloat(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE)));
             scaleButton.setMargin(FlatLafProps.getInsets(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING));

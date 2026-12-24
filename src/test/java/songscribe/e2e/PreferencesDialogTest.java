@@ -56,6 +56,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.util.LengthUnit;
 
@@ -86,6 +87,7 @@ class PreferencesDialogTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
+    private final PlaybackDriver playback = new PlaybackDriver();
 
     static Stream<String> playSliders() {
         return Stream.of(
@@ -288,11 +290,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() {
-        var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
-        assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
-        var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
-        assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
-
+        var instruments = loadedInstruments();
         var lastRow = instruments.size() - 1;
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program().number()));
 
@@ -304,6 +302,40 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(GuiActionRunner.execute(() -> list.getVisibleRect().contains(list.getCellBounds(lastRow, lastRow))))
             .as("the stored instrument's row is in view")
             .isTrue();
+    }
+
+    @Test
+    void testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt() {
+        var instruments = loadedInstruments();
+        var dialog = openPreferences();
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
+        var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
+        var clickedRow = storedRow == 0 ? 1 : 0;
+        var clickedProgram = instruments.get(clickedRow).program().number();
+
+        list.clickItem(clickedRow);
+        app.robot().waitForIdle();
+        assertThat(AppDriver.readOnEventThread(() -> Prefs.getInt(PrefsKey.INSTRUMENT)))
+            .as("the click stores the instrument")
+            .isEqualTo(clickedProgram);
+
+        dialog.button(PreferencesDialog.SCALE_BUTTON).click();
+        app.robot().waitForIdle();
+        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
+        assertThat(playback.programNumber()).as("the instrument of the scale").isEqualTo(clickedProgram);
+
+        dialog.button(PreferencesDialog.SCALE_BUTTON).click();
+        playback.awaitSequencerStop();
+    }
+
+    private static List<Instrument> loadedInstruments() {
+        var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
+        assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
+        var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
+        assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
+
+        return instruments;
     }
 
     private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {
