@@ -1182,6 +1182,7 @@ when the user changes the decision.
   its lyrics.
 - A grace note with no glissando may sound the pitch of the note after it, and the app keeps it, on a load
   and after an edit. The app will later support grace notes that are not paired with a host.
+- Toggle Glissando on the host of a grace note removes the glissando and keeps the grace note.
 - When an edit deletes a paired grace note at the pitch of its host, the Messages panel gives the reason "A
   glissando cannot join a grace note to a note of the same pitch."
 

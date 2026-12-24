@@ -31,7 +31,7 @@ and `package-info.java`.
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | 🔄 | n/a | — | The user passed the review of `23bcb7ed7` and answered every domain promise. One answer changed `MidiSequenceBuilder` after that, so the step waits for the user to pass that change. |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
