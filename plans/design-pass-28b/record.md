@@ -24,7 +24,7 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The e2e tests pass. One check by the user is open: a title too long for one line, on the score and in the Song Settings preview, wraps into centered lines of nearly equal length, and no line holds a single word under a full one. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
