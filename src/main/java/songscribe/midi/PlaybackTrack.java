@@ -31,7 +31,6 @@ import javax.sound.midi.Sequence;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Track;
 
-import songscribe.dom.Key;
 import songscribe.dom.NoteValue;
 import songscribe.dom.QuarterNotesPerMinute;
 
@@ -45,9 +44,6 @@ public final class PlaybackTrack {
 
     private static final BigInteger MICROSECONDS_PER_MINUTE = BigInteger.valueOf(60_000_000);
     private static final int PERCENT = 100;
-
-    /** {@code mi} byte for a MIDI key signature meta-event: every SongScribe key is major. */
-    private static final byte MAJOR_MODE = 0;
 
     private static final int CHANNEL = 0;
 
@@ -125,10 +121,6 @@ public final class PlaybackTrack {
             (byte) (midiTempo >> 16),
             (byte) (midiTempo >> 8),
             (byte) midiTempo);
-    }
-
-    void setKey(Tick tick, Key key) throws InvalidMidiDataException {
-        addMeta(tick, MidiMetaMessageTypes.KEY_SIGNATURE, (byte) key.fifths(), MAJOR_MODE);
     }
 
     void mark(Tick tick, PlayingNoteMarker marker) throws InvalidMidiDataException {

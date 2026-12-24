@@ -25,7 +25,6 @@ public final class MidiMetaMessageTypes {
 
     public static final int END_OF_TRACK = 0x2F;
     public static final int SET_TEMPO = 0x51;
-    public static final int KEY_SIGNATURE = 0x59;
 
     private MidiMetaMessageTypes() {}
 }

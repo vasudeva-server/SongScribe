@@ -197,7 +197,8 @@ the playback package for the unit of its own lengths.
 
 ### 6. `MidiMetaMessageTypes` moves to `midi`; `PlayingNoteMarker` owns its own message type
 
-**Decision:** as written, with three constants: `END_OF_TRACK`, `SET_TEMPO` and `KEY_SIGNATURE`.
+**Decision:** as written, with two constants: `END_OF_TRACK` and `SET_TEMPO`. Step 6 deleted
+`KEY_SIGNATURE` and `PlaybackTrack.setKey`: nothing reads the event, and no sequence goes to a file.
 `SEQUENCE_NUMBER` moves into `PlayingNoteMarker`, its only reader.
 
 **Structure.** `MidiMetaMessageTypes` moves from `ui.playback` to `midi`, with only the four

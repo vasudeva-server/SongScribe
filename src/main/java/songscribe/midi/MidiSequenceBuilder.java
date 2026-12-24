@@ -26,7 +26,6 @@ import javax.sound.midi.Sequence;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.PlayOrder;
@@ -142,17 +141,6 @@ public final class MidiSequenceBuilder {
         if (step.startsPassage() && tiedPitch != null) {
             track.release(now, tiedPitch);
             tiedPitch = null;
-        }
-
-        // A mid-line key change is never the first element of its line.
-        if (elementIndex == 0) {
-            var lineKey = line.getKey();
-
-            if (lineKey != null) {
-                track.setKey(now, lineKey);
-            }
-        } else if (element instanceof KeyChangeElement keyChange) {
-            track.setKey(now, keyChange.getKey());
         }
 
         if (step.startsPassage() || tempoMap.speedChangesAt(location)) {
