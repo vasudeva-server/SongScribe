@@ -31,8 +31,8 @@ import songscribe.engraving.EngravingConstants;
 
 /**
  * The cautionary key signature at the end of a line — the warning that the next line begins in a
- * different key. The layout that reserves room, the renderer and the hit test all read one answer
- * from here; a second derivation would fail silently.
+ * different key. A second derivation of whether a line draws one, or of where, would let the drawn
+ * signature disagree with the reserved room and the hit target without any error.
  *
  * <p>A cautionary is a barline followed by a run of accidentals, which is never empty. The cautionary
  * draws the barline only when the line does not already end in a barline or a repeat. Padding either
@@ -48,13 +48,12 @@ public abstract sealed class CautionaryKeySignature {
         this.extent = extent;
     }
 
-    /** A cautionary on a line whose music ends in no barline, so that it draws its own. */
+    /** A cautionary on a line whose music ends in no barline or repeat, so that it draws its own. */
     public static final class WithOwnBarLine extends CautionaryKeySignature {
 
         private static final double BAR_LINE_TO_ACCIDENTALS_SS =
             BarStroke.THIN.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
 
-        /** Separates the music from the barline. */
         private final LineRest lineRest;
 
         private WithOwnBarLine(KeySignatureExtent extent, LineRest lineRest) {
@@ -143,17 +142,12 @@ public abstract sealed class CautionaryKeySignature {
     }
 
     /**
-     * Returns the cautionary a line ending in {@code lastElement} draws under {@code keys}, or
-     * {@code null} when it draws none.
-     *
-     * <p>This is the form a solve of projected keys takes — an edit measured before it is committed
-     * ({@link KeyEditFitCalculator}), whose last column need not be the line's last element.
-     *
-     * @param keys        the keys to read the change off
-     * @param lastElement the line's last element, or {@code null} when the line holds none, which
-     *                    leaves the cautionary to draw its own barline
-     * @return the cautionary, or {@code null} when {@code keys} names no next line or the next line
-     *         begins in the key the line leaves off in
+     * @param keys        need not be the keys that the song holds
+     * @param lastElement the last element of the line as it is measured, which need not be an element
+     *                    that the line holds; {@code null} when the line holds none, which leaves the
+     *                    cautionary to draw its own barline
+     * @return {@code null} when {@code keys} names no next line, or the next line begins in the key
+     *         that this line leaves off in
      */
     public static @Nullable CautionaryKeySignature from(
         LineKeys keys,
@@ -190,38 +184,23 @@ public abstract sealed class CautionaryKeySignature {
     }
 
     /**
-     * Returns the span layout keeps clear past the right extent of the line's last column, so that
-     * the whole cautionary — the lead-in, the barline it may draw, the accidentals and the trailing
-     * padding — fits between that extent and the staff's right edge.
-     *
-     * <p>This is the whole of the line's trailing gap rather than a floor under it: the lead-in
-     * already carries whatever separation the last element is owed, so taking the larger of this
-     * and the ordinary line rest would push a narrow cautionary off its padding and leave the
-     * signature further from its barline than {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
-     *
-     * @return the span in staff spaces
+     * @return the room past the right extent of the line's last column that holds the whole
+     *         cautionary on a line that fits, in staff spaces. It is the whole trailing gap of the
+     *         line, with no line rest added: a larger gap would leave the signature farther from its
+     *         barline than {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
      */
     public double reservationSs() {
         return leadInSs() + accidentalsToStaffEndSs();
     }
 
     /**
-     * Returns where this cautionary's parts are drawn.
+     * On a line that fits the staff, the accidentals end
+     * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS} short of the staff's right edge. On a line
+     * that overflows, the whole cautionary stands after the rightmost edge of the line's content and
+     * adds to the overflow, so that it is never drawn on top of the music.
      *
-     * <p>Placement depends on whether the line's content fits the staff:
-     * <ul>
-     *   <li>On a line that fits, the run is right-aligned to the line width less
-     *       {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}, and the barline sits that same
-     *       padding ahead of it. Layout reserved exactly that span, so both clear the music.</li>
-     *   <li>On a line that overflows, the margin is already behind the last element and pinning to it
-     *       would drop the run on top of the music. The cautionary instead starts one lead-in past the
-     *       rightmost element edge and extends the overflow.
-     *       {@code LayoutEngine.positionTerminalFlushRight} skips an overflowing line for the same
-     *       reason.</li>
-     * </ul>
-     *
-     * @param columns  the columns of the line that this cautionary ends, at their final X
-     * @param staffFit how the solve placed those columns
+     * @param columns the columns of the line that this cautionary ends, at their final X; not empty
+     *                when {@code staffFit} is {@link StaffFit#OVERFLOWS}
      */
     Placement placeIn(LineColumns columns, StaffFit staffFit) {
         return placedAt(switch (staffFit) {

@@ -103,8 +103,7 @@ public final class LineColumns {
     }
 
     /**
-     * The rightmost edge of any column, which need not be that of the last one. The line must
-     * hold a
+     * The rightmost edge of any column, which need not be that of the last one. The line must hold a
      * column.
      */
     double contentRightEdgeXSs() {

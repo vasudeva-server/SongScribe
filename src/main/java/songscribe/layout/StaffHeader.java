@@ -21,38 +21,39 @@
 package songscribe.layout;
 
 import songscribe.dom.Key;
-import songscribe.dom.Line;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * The header a staff line opens with: the treble clef and the key signature, each at the X the
- * layout placed it. The signature draws the line's {@linkplain Line#getRunningKey() running key}.
- * The header is not an element of the line: it takes part in no spacing and contributes nothing to
- * the staff's bounds.
+ * The header a staff line opens with: the treble clef and the key signature. Every X is in the
+ * staff-space coordinates of the line, from its left edge.
  *
- * @param key {@link Key#NO_ACCIDENTALS} draws nothing and measures zero in both dimensions
+ * <p>The header is not an element of the line: it takes part in no spacing and contributes nothing
+ * to the staff's bounds.
+ *
+ * @param key the key that the signature shows. {@link Key#NO_ACCIDENTALS} leaves a bare clef.
  */
 public record StaffHeader(Key key) {
 
-    private static final double CLEF_X_SS = 0.625;  // 5px
+    private static final double CLEF_X_SS = 0.625;
 
     /**
      * Gap from the clef's right edge to the key signature's left edge, from LilyPond's
-     * {@code space-alist} as the two spans below are.
+     * {@code space-alist}.
      */
     private static final double CLEF_GAP_SS = 0.82;
 
     /**
      * Gap from the key signature's right edge to the first column's leftmost ink, its
-     * accidentals included. Line spacing neither compresses nor stretches it.
+     * accidentals included, from LilyPond's {@code space-alist}. Line spacing neither compresses
+     * nor stretches it.
      */
     private static final double KEY_SIGNATURE_FIRST_NOTE_GAP_SS = 2.5;
 
     /**
      * Span from the clef's <em>left</em> edge to the first column's leftmost ink, its accidentals
-     * included, when no key signature intervenes. A floor on the whole span, not a gap added past
-     * the clef.
+     * included, when no key signature intervenes, from LilyPond's {@code space-alist}. A floor on
+     * the whole span, not a gap added past the clef.
      */
     private static final double CLEF_FIRST_NOTE_SPAN_SS = 5.0;
 
@@ -74,7 +75,6 @@ public record StaffHeader(Key key) {
         return SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF);
     }
 
-    /** Whether the header is a bare clef. */
     private boolean drawsNoSignature() {
         return key.signatureWidthSs() == 0;
     }
@@ -84,9 +84,8 @@ public record StaffHeader(Key key) {
     }
 
     /**
-     * Where the first column's leftmost ink stands. The first-note gap starts at a different edge
-     * depending on what the note follows, as in LilyPond: a key signature's right edge, or, for a
-     * bare clef, the clef's <em>left</em> edge, with a floor on the whole span.
+     * @return the X of the first column's leftmost ink, its accidentals included, when no syllable
+     *         moves the column right
      */
     public double firstInkXSs() {
         return drawsNoSignature()
@@ -100,8 +99,8 @@ public record StaffHeader(Key key) {
     }
 
     /**
-     * A point exactly on the header's right edge counts as inside, so this agrees with the
-     * staff-line hit region.
+     * Every X left of the header's right edge is inside. The right edge itself is inside also, as it
+     * is in the staff-line hit region.
      */
     public boolean containsXSs(double xSs) {
         return xSs <= rightEdgeXSs();

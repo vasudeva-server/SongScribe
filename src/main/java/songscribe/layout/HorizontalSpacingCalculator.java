@@ -309,7 +309,6 @@ public final class HorizontalSpacingCalculator {
      * land.
      *
      * @param columns as for a solve; a column of an element that is not on {@code line} is allowed
-     * @param keys    the keys the solve runs against
      * @return one spring per gap, whose natural length is the gap on a line with room to spare
      */
     static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
@@ -334,10 +333,9 @@ public final class HorizontalSpacingCalculator {
     /**
      * The first-note gap ends at the first column's leftmost ink, its accidentals included, so a
      * note with an accidental has the same visible gap as a bare note. A first syllable starts no
-     * farther left than {@link StaffHeader#firstSyllableLimitXSs}, and moves
-     * the column right only when the gap alone does not give that clearance. So removing an
-     * accidental or a syllable never moves the first note right. The "?" of a missing lyric asks for
-     * no clearance.
+     * farther left than {@link StaffHeader#firstSyllableLimitXSs}, and moves the column right only
+     * when the gap alone does not give that clearance. So removing an accidental or a syllable never
+     * moves the first note right. The "?" of a missing lyric asks for no clearance.
      *
      * @param columns the line's columns from its first one on, never empty; when the first is a paired
      *                grace note, its host is among them
@@ -347,9 +345,8 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The same anchor against a stated header key, so a re-header can be measured before commit ({@link KeyEditFitCalculator}).
-     *
-     * @param columns as for {@link #calculateAnchorXSs(List, Line)}
+     * @param columns   as for {@link #calculateAnchorXSs(List, Line)}
+     * @param headerKey need not be the running key of the line
      */
     public static double calculateAnchorXSs(List<ElementColumn> columns, Key headerKey) {
         var header = new StaffHeader(headerKey);
@@ -408,13 +405,6 @@ public final class HorizontalSpacingCalculator {
         return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);
     }
 
-    /**
-     * The trailing gap is zero after the auto-maintained terminal barline, which is pinned
-     * flush-right. A line that leads into a {@link CautionaryKeySignature} takes that cautionary's
-     * {@link CautionaryKeySignature#reservationSs() run} as its whole trailing gap instead of the
-     * line rest; taking the larger of the two would leave it further from its barline than
-     * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
-     */
     private static double glyphTrailingReservationSs(
         ElementColumn lastColumn, Line line, @Nullable CautionaryKeySignature cautionary) {
 
@@ -433,9 +423,6 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The caller supplies the final ordered column list, so full layout and the insertion
-     * pre-check get the same anchor, span and solve, and their verdicts agree.
-     * <p>
      * A solve that fits keeps every syllable inside the line width of the line's song, and a syllable
      * that opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
      * a melisma into the next line at least the melisma's minimum length inside it, because the
@@ -450,12 +437,9 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The same solve against <em>projected</em> keys rather than the ones the song currently holds,
-     * so an edit that re-keys a line can be measured before it is committed
-     * ({@link KeyEditFitCalculator}).
-     *
      * @param columns never empty
-     * @param keys    {@link LineKeys#from(Line)} is what the committed layout uses
+     * @param keys    need not be the keys that the song holds. The result is then that of
+     *                {@link #solveLine(List, Line)} on a line that holds them.
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
         var lineWidthSs = line.getSong().getLineWidthSs().value();

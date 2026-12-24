@@ -129,14 +129,13 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
     /** Whether a hyphen or a melisma line runs on from the syllable past this place. */
     boolean opensConnector() {
         return leavesMelismaOpen()
-            || textColumn.getLyric() instanceof Lyric.Syllable syllable && syllable.end()
-            .continuesWord();
+            || textColumn.getLyric() instanceof Lyric.Syllable syllable
+                && syllable.end().continuesWord();
     }
 
     /**
      * The least gap from the lyric to where its marks stop at the end of a line. It holds the
-     * minimum
-     * length of a melisma that runs on into the next line.
+     * minimum length of a melisma that runs on into the next line.
      */
     double gapToLineExitSs() {
         return leavesMelismaOpen()

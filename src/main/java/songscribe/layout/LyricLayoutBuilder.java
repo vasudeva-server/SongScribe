@@ -62,8 +62,8 @@ import songscribe.dom.StaffElement;
  * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
  * that ends at {@link LineCrossingLimits#exitXSs}. The caller threads {@link Result#markIntoNextLine()}
  * into the next line's {@link LineEdges#enteringMark}, so that line emits a matching leading
- * extender from {@link LineCrossingLimits#entryXSs}, or the
- * hyphen of a word that continues onto it.
+ * extender from {@link LineCrossingLimits#entryXSs}, or the hyphen of a word that continues onto
+ * it.
  */
 public final class LyricLayoutBuilder {
 

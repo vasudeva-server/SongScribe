@@ -328,10 +328,12 @@ public final class LayoutResult {
         return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
     }
 
+    /** The contract is that of {@link LayoutHitTester#hitTestHeaderKeyEdit}. */
     public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs, Line line) {
         return hitTester.hitTestHeaderKeyEdit(mouseXSs, line);
     }
 
+    /** The contract is that of {@link LayoutHitTester#hitTestCautionaryKeyEdit}. */
     public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
         return hitTester.hitTestCautionaryKeyEdit(mouseXSs, line);
     }

@@ -65,6 +65,8 @@ public final class LayoutHitTester {
      * <p>
      * The target is the run of accidentals and not the barline ahead of it, so clicking the
      * line's own barline still selects that element.
+     * <p>
+     * {@code line} must be the line that this result lays out.
      *
      * @return {@code null} when no cautionary is drawn or {@code mouseXSs} falls outside its
      *         drawn run of accidentals

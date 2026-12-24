@@ -28,7 +28,8 @@ import org.jspecify.annotations.Nullable;
  * <p>A mark that exits a line stops at the barline in front of a cautionary key signature, at a closing
  * barline or repeat that stands flush with the end of the staff, and at the staff's right margin
  * otherwise. A breath mark never stops one. In front of a cautionary, every mark stops in the same
- * place, {@link #CAUTIONARY_GAP_SS} from the barline.
+ * place, {@link #CAUTIONARY_GAP_SS} from the barline. At the end of a line with no cautionary, a tie
+ * keeps the gap that it keeps to a notehead, and a hyphen and a melisma line keep none.
  *
  * @param entryXSs where a tie or a melisma line that enters through the line's left edge begins,
  *                 clear of the staff header
@@ -96,7 +97,6 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
         return new LineCrossingLimits(header.rightEdgeXSs() + HEADER_GAP_SS, exitXSs);
     }
 
-    /** The left edge of a flush closing barline or repeat, or the staff's right margin. */
     private static double lineEndXSs(LineColumns lineColumns) {
         var columns = lineColumns.columns();
         var lineWidthSs = lineColumns.line().getSong().getLineWidthSs().value();

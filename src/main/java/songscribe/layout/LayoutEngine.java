@@ -239,11 +239,6 @@ public class LayoutEngine {
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    /**
-     * The solve is the one the insertion pre-check also runs, so a line the pre-check accepts is
-     * one this can always place. Column X positions are written in place. A line the solver calls
-     * infeasible is still placed, on its struts, and what will not fit runs past the staff end.
-     */
     private StaffFit placeColumnsHorizontally(LineColumns lineColumns) {
         var columns = lineColumns.columns();
 
@@ -277,7 +272,7 @@ public class LayoutEngine {
         // collision floor out past the staff, which is as far left as it may legally sit, so there
         // is no room to snap into and pulling it back toward the margin would land it on top of the
         // content it follows. Skipping is not merely the same answer by another route — the snap
-        // recomputes the floor without the pair's outer neighbours, which understates it when the
+        // recomputes the floor without the pair's outer neighbors, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
         if (line.isLast() && staffFit == StaffFit.WITHIN_STAFF) {
             positionTerminalFlushRight(columns, line.getSong());
@@ -466,10 +461,6 @@ public class LayoutEngine {
         }
     }
 
-    /**
-     * A tie whose two notes sit in different lines is laid out once per line, and each line draws
-     * only the half it owns.
-     */
     private void calculateTies(LayoutResult.Builder builder, LineCrossingLimits crossingLimits) {
         var lineColumns = builder.lineColumns();
 
@@ -478,13 +469,6 @@ public class LayoutEngine {
         }
     }
 
-    /**
-     * @param placement      the tie being laid out and its place in the line; the arc is seated
-     *                       against the tie's anchor note
-     * @param columns        the columns of this line
-     * @param crossingLimits where this line's edges stop an open end; the side that attaches to a
-     *                       notehead ignores its half of this
-     */
     private LayoutResult.TieLayout tieLayout(
         Line.TiePlacement placement,
         LineColumns columns,
@@ -538,8 +522,7 @@ public class LayoutEngine {
         // So the continuation half begins where the music does, past the header, and LilyPond's
         // rule and SongScribe's layout agree without either having to be bent. Taken instead to
         // X 0, the arc would be drawn straight across the clef, reading as a marking on the header
-        // rather than as the continuation of a tie. LineCrossingLimits bounds the other end the
-        // same way.
+        // rather than as the continuation of a tie.
         //
         // LineCrossingLimits holds the gap of an open end already. At the end of a line with no
         // cautionary it is the NOTE_HEAD_GAP_SS of an attached end. LilyPond applies one gap in one
