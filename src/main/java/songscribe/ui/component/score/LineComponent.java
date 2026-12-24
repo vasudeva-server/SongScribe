@@ -660,7 +660,7 @@ public class LineComponent extends ScoreComponent
             return true;
         }
 
-        var cautionaryTarget = layoutResult.hitTestCautionaryKeyEdit(mouseXSs, line);
+        var cautionaryTarget = layoutResult.hitTestCautionaryKeyEdit(mouseXSs);
 
         if (cautionaryTarget != null) {
             KeyChangeDialogController.editLineKey(mainFrame, cautionaryTarget);

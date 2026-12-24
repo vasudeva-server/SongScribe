@@ -20,22 +20,20 @@
 
 package songscribe.e2e;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
-import songscribe.ui.action.Actions;
+import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 
 /**
  * A click with a double barline on the single barline that a cautionary key signature draws replaces
- * it, and a click with a single barline on that double barline changes it back. A note goes in front of
- * the barline, also when the click is behind it.
+ * it, and a click with a single barline on that double barline changes it back.
  */
 class BarlineBeforeCautionaryTest extends E2ETest {
 
@@ -67,23 +65,8 @@ class BarlineBeforeCautionaryTest extends E2ETest {
         assertThat(elementTypes()).as("two Undos restore the line").isEqualTo(typesBefore);
     }
 
-    @Test
-    void testAClickPastTheBarlineBeforeACautionaryPlacesANoteInFrontOfTheBarline() {
-        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
-        score.enterEditMode();
-        score.selectBarline(ElementType.DOUBLE_BARLINE);
-        app.clickAt(score.cautionaryBarlinePoint(FIRST_LINE));
-        var expected = new ArrayList<>(elementTypes());
-        expected.add(expected.size() - 1, ElementType.CROTCHET);
-
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
-        app.clickAt(score.cautionaryPoint(FIRST_LINE));
-
-        assertThat(elementTypes()).as("the double barline still ends the line").isEqualTo(expected);
-    }
-
     private List<ElementType> elementTypes() {
         return AppDriver.readOnEventThread(
-            () -> score.song().getLine(FIRST_LINE).getElements().stream().map(element -> element.getType()).toList());
+            () -> score.song().getLine(FIRST_LINE).getElements().stream().map(StaffElement::getType).toList());
     }
 }

@@ -44,10 +44,7 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
      */
     public static final double HEADER_GAP_SS = 1.0;
 
-    /**
-     * From a mark that exits the line to the barline in front of a cautionary. The spacing keeps room
-     * for it.
-     */
+    /** From a mark that exits the line to the barline in front of a cautionary. */
     public static final double CAUTIONARY_GAP_SS = 0.25;
 
     private static final double NO_GAP_SS = 0.0;
@@ -56,37 +53,39 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
     private static final double FLUSH_RIGHT_TOLERANCE_SS = 0.01;
 
     /**
-     * @param columns    at their final X
-     * @param cautionary {@code null} when the line draws none
+     * @param columns             at their final X
+     * @param cautionaryPlacement {@code null} when the line draws none
      */
     static LineCrossingLimits forTies(
         StaffHeader header,
         LineColumns columns,
-        CautionaryKeySignature.@Nullable Placement cautionary) {
+        CautionaryKeySignature.@Nullable Placement cautionaryPlacement
+    ) {
 
-        return of(header, columns, cautionary, LayoutEngine.NOTE_HEAD_GAP_SS);
+        return of(header, columns, cautionaryPlacement, LayoutEngine.NOTE_HEAD_GAP_SS);
     }
 
     /**
-     * @param columns    at their final X
-     * @param cautionary {@code null} when the line draws none
+     * @param columns             at their final X
+     * @param cautionaryPlacement {@code null} when the line draws none
      */
     static LineCrossingLimits forLyrics(
         StaffHeader header,
         LineColumns columns,
-        CautionaryKeySignature.@Nullable Placement cautionary) {
+        CautionaryKeySignature.@Nullable Placement cautionaryPlacement
+    ) {
 
-        return of(header, columns, cautionary, NO_GAP_SS);
+        return of(header, columns, cautionaryPlacement, NO_GAP_SS);
     }
 
     /** @param lineEndGapSs how far the mark stays from the end of a line that draws no cautionary */
     private static LineCrossingLimits of(
         StaffHeader header,
         LineColumns lineColumns,
-        CautionaryKeySignature.@Nullable Placement cautionary,
+        CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
         double lineEndGapSs) {
 
-        var exitXSs = switch (cautionary) {
+        var exitXSs = switch (cautionaryPlacement) {
             case CautionaryKeySignature.Placement.WithBarLine withBarLine ->
                 withBarLine.barLineXSs() - CAUTIONARY_GAP_SS;
             case CautionaryKeySignature.Placement.AccidentalsOnly _ ->

@@ -25,15 +25,20 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
+import songscribe.dom.KeySignatureExtent;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.engraving.BarStroke;
 import songscribe.engraving.EngravingConstants;
 
@@ -41,40 +46,38 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
-import static songscribe.dom.StaffElementFactory.repeatRight;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.layOut;
+import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
- * The geometry {@link CautionaryKeySignature} promises: how much room a line reserves for a
- * cautionary at its end, and where the parts of it then land. The bar that ends the music stands with
- * the accidentals, and a bar that a note follows stands with the music.
- * <p>
- * The two are asserted against each other rather than separately, because the failure this type
- * exists to prevent is the two drifting apart — a reservation the drawn glyphs do not fill, or
- * glyphs that spill past what was reserved.
+ * The geometry {@link CautionaryKeySignature} promises: where the parts of a cautionary stand, and how
+ * far they stand from the music. The bar that ends the music stands with the accidentals, and a bar
+ * that a note follows stands with the music.
  */
 class CautionaryKeySignatureTest extends UnitTest {
 
     /** Where the last column of an overflowing line stands, past the staff width of every fixture. */
     private static final double OVERFLOWING_COLUMN_X_SS = 1000.0;
 
+    /** A nudge that carries a note far past the element after it, however narrow the line. */
+    private static final double NUDGE_PAST_THE_NEXT_ELEMENT_SS = 10.0;
+
     /** Staff spaces within which two computed coordinates count as the same. */
     private static final double TOLERANCE_SS = 1e-9;
 
-    /** The key a line leaves off in, for every case that draws a cautionary. */
-    private static final Key PREVIOUS_KEY = Key.NO_ACCIDENTALS;
+    /** The key the first line of a fixture starts in. */
+    private static final Key START_KEY = Key.NO_ACCIDENTALS;
 
-    /** The key the next line begins in, chosen to differ from {@link #PREVIOUS_KEY}. */
-    private static final Key NEXT_KEY = Key.TWO_SHARPS;
+    /** A key that differs from {@link #START_KEY}. */
+    private static final Key OTHER_KEY = Key.TWO_SHARPS;
 
     /**
      * One line ending, and what the cautionary after it owes.
      *
      * @param description  the case, as the test's display name
-     * @param elements     makes the line's elements, at most one
+     * @param elements     makes the line's elements
      * @param drawsBarLine whether the cautionary is expected to draw a barline of its own
      */
     private record LineEndingCase(
@@ -113,15 +116,22 @@ class CautionaryKeySignatureTest extends UnitTest {
 
     /** The cases of a line that holds an element, which are the ones that can overflow. */
     static Stream<LineEndingCase> filledLineCases() {
-        return Stream.of(
-            new LineEndingCase("a note owes the cautionary its own barline",
-                () -> List.of(crotchet()), true),
-            new LineEndingCase("a single barline is the one the cautionary stands behind",
-                () -> List.of(singleBarline()), false),
-            new LineEndingCase("a final double barline is one the cautionary stands behind",
-                () -> List.of(finalDoubleBarline()), false),
-            new LineEndingCase("a repeat is one the cautionary stands behind",
-                () -> List.of(repeatRight()), false));
+        return Stream.concat(
+            Stream.of(new LineEndingCase("a note owes the cautionary its own barline",
+                () -> List.of(crotchet()), true)),
+            barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
+                "a %s is one the cautionary stands behind".formatted(barType),
+                () -> List.of(StaffElementFactory.bar(barType)), false)));
+    }
+
+    /** Lines whose first note is nudged so far right that it reaches past the element after it. */
+    static Stream<LineEndingCase> nudgedPastTheLastElementCases() {
+        return Stream.concat(
+            Stream.of(new LineEndingCase("a note ends the line",
+                () -> List.of(nudgedCrotchet(), crotchet()), true)),
+            barTypesBeforeTheSongsEnd().map(barType -> new LineEndingCase(
+                "a %s ends the line".formatted(barType),
+                () -> List.of(nudgedCrotchet(), StaffElementFactory.bar(barType)), false)));
     }
 
     static Stream<LineEndingCase> lineEndingCases() {
@@ -136,30 +146,46 @@ class CautionaryKeySignatureTest extends UnitTest {
             new NoCautionaryCase("the line has no line after it",
                 () -> buildSong(line -> line.append(crotchet()))),
             new NoCautionaryCase("the next line begins in the key this one leaves off in",
-                () -> buildSong(line -> line.append(crotchet()), line -> line.append(crotchet()))));
+                () -> buildSong(line -> line.append(crotchet()), line -> line.append(crotchet()))),
+            new NoCautionaryCase("the next line continues in the key of a change inside this one",
+                () -> lineWithKeyChange(OTHER_KEY).getSong()));
     }
 
-    /**
-     * The reservation and the placement are two halves of one promise, so this reads the line's
-     * last element back out of the reservation — the solver lands its ink at
-     * {@code lineWidth - reservationSs()} — and measures the drawn parts from there.
-     */
+    @Test
+    void testCautionaryAfterAKeyChangeInsideTheLineGoesFromThatKeyToTheNextLines() {
+        var line = lineWithKeyChange(START_KEY);
+
+        assertThat(cautionaryOf(line).extent()).isEqualTo(new KeySignatureExtent(OTHER_KEY, START_KEY));
+    }
+
+    /** The staff end alone decides this placement, so an empty line is a case too. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineEndingCases")
-    void testPlacementLeavesThePaddingEitherSideOfTheAccidentals(LineEndingCase testCase) {
+    void testOnALineThatFitsTheAccidentalsEndOnePaddingBeforeTheStaffEnd(LineEndingCase testCase) {
         var line = testCase.line();
-        var cautionary = cautionaryOf(line);
         var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var placement = cautionary.placeIn(columnsOf(line), StaffFit.WITHIN_STAFF);
-        var accidentalsXSs = placement.accidentalsXSs();
-        var lastElementInkEndSs = lineWidthSs - cautionary.reservationSs();
+        var placement = cautionaryOf(line).placeIn(columnsOf(line), StaffFit.WITHIN_STAFF);
 
-        assertThat(accidentalsXSs - lastElementInkEndSs)
-            .isCloseTo(testCase.leadInSs(line), within(TOLERANCE_SS));
-        assertThat(accidentalsXSs + placement.extent().widthSs())
+        assertThat(placement.accidentalsXSs() + placement.extent().widthSs())
             .isCloseTo(lineWidthSs - EngravingConstants.KEY_SIGNATURE_PADDING_SS, within(TOLERANCE_SS));
 
         assertBarLinePlacement(testCase, placement);
+    }
+
+    /** The narrowest width at which the line fits is where the solve leaves the least room after the note. */
+    @Test
+    void testOnALineThatBarelyFitsTheCautionarysBarLineStandsAtLeastOneLineRestPastTheLastNote() {
+        var song = narrowestSongToFit(() -> lineOf(List.of(crotchet(), crotchet())).getSong(), 0);
+        var line = song.getLine(0);
+        var lastNote = line.getElement(line.elementCount() - 1);
+        var layout = layOut(line);
+
+        assertThat(layout.overflowsStaffWidth()).isFalse();
+        assertThat(layout.cautionaryPlacement()).isInstanceOfSatisfying(
+            CautionaryKeySignature.Placement.WithBarLine.class,
+            placement -> assertThat(
+                placement.barLineXSs() - layout.requireElementColumn(lastNote).getRightEdgeXSs())
+                .isGreaterThanOrEqualTo(song.getLineRest().valueSs() - TOLERANCE_SS));
     }
 
     /**
@@ -184,32 +210,55 @@ class CautionaryKeySignatureTest extends UnitTest {
         assertBarLinePlacement(testCase, placement);
     }
 
-    static Stream<ElementType> barTypes() {
-        return Stream.of(ElementType.values()).filter(ElementType::isBar);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nudgedPastTheLastElementCases")
+    void testPlacementOnAnOverflowingLineStartsOneLeadInPastAnElementThatReachesFartherThanTheLast(
+        LineEndingCase testCase) {
+
+        var line = atOverfullWidth(testCase::line);
+        var layout = layOut(line);
+        var firstRightEdgeXSs = layout.requireElementColumn(line.getElement(0)).getRightEdgeXSs();
+        var lastElement = line.getElement(line.elementCount() - 1);
+
+        assertThat(layout.overflowsStaffWidth()).isTrue();
+        assertThat(firstRightEdgeXSs)
+            .as("the first element reaches farther right than the last")
+            .isGreaterThan(layout.requireElementColumn(lastElement).getRightEdgeXSs());
+
+        var placement = Objects.requireNonNull(layout.cautionaryPlacement());
+
+        assertThat(placement.accidentalsXSs() - firstRightEdgeXSs)
+            .isCloseTo(testCase.leadInSs(line), within(TOLERANCE_SS));
+
+        assertBarLinePlacement(testCase, placement);
+    }
+
+    static Stream<ElementType> barTypesBeforeTheSongsEnd() {
+        return StaffElementFactory.barTypesBeforeTheSongsEnd();
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("barTypes")
+    @MethodSource("barTypesBeforeTheSongsEnd")
     void testABarThatEndsALineWithRoomToSpareStandsOnePaddingBeforeTheAccidentals(ElementType barType) {
-        var bar = barType.newInstance();
+        var bar = StaffElementFactory.bar(barType);
         var layout = layOut(lineOf(List.of(crotchet(), bar)));
 
         assertThat(layout.overflowsStaffWidth()).isFalse();
-        assertThat(layout.cautionary()).isInstanceOf(CautionaryKeySignature.Placement.AccidentalsOnly.class);
-        assertThat(layout.cautionary().accidentalsXSs() - layout.requireElementColumn(bar).getRightEdgeXSs())
+        assertThat(layout.cautionaryPlacement()).isInstanceOf(CautionaryKeySignature.Placement.AccidentalsOnly.class);
+        assertThat(layout.cautionaryPlacement().accidentalsXSs() - layout.requireElementColumn(bar).getRightEdgeXSs())
             .isCloseTo(EngravingConstants.KEY_SIGNATURE_PADDING_SS, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("barTypes")
+    @MethodSource("barTypesBeforeTheSongsEnd")
     void testABarThatANoteFollowsStandsWithTheMusicAndTheCautionaryDrawsItsOwn(ElementType barType) {
-        var bar = barType.newInstance();
+        var bar = StaffElementFactory.bar(barType);
         var layout = layOut(lineOf(List.of(crotchet(), bar, crotchet())));
-        var sameBarWithNoCautionary = barType.newInstance();
+        var sameBarWithNoCautionary = StaffElementFactory.bar(barType);
         var layoutWithNoCautionary = layOut(
-            lineOf(List.of(crotchet(), sameBarWithNoCautionary, crotchet()), PREVIOUS_KEY));
+            lineOf(List.of(crotchet(), sameBarWithNoCautionary, crotchet()), START_KEY));
 
-        assertThat(layout.cautionary()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+        assertThat(layout.cautionaryPlacement()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
         assertThat(layout.getElementXSs(bar))
             .isCloseTo(layoutWithNoCautionary.getElementXSs(sameBarWithNoCautionary), within(TOLERANCE_SS));
     }
@@ -239,21 +288,39 @@ class CautionaryKeySignatureTest extends UnitTest {
         assertThat(CautionaryKeySignature.from(testCase.song().get().getLine(0))).isNull();
     }
 
+    private static StaffElement nudgedCrotchet() {
+        var note = crotchet();
+        ElementWrite.writeDetached(note, new ElementWrite.SetUserXOffset(new Ss(NUDGE_PAST_THE_NEXT_ELEMENT_SS)));
+
+        return note;
+    }
+
     /** A line that holds {@code elements}, and that a line in another key follows. */
     private static Line lineOf(List<? extends StaffElement> elements) {
-        return lineOf(elements, NEXT_KEY);
+        return lineOf(elements, OTHER_KEY);
     }
 
     private static Line lineOf(List<? extends StaffElement> elements, Key nextLineKey) {
         return buildSong(
             line -> {
-                line.line().setKey(PREVIOUS_KEY);
+                line.line().setKey(START_KEY);
                 elements.forEach(line::append);
             },
             line -> {
                 line.line().setKey(nextLineKey);
                 line.append(crotchet());
             }).getLine(0);
+    }
+
+    /** A line that changes from {@link #START_KEY} to {@link #OTHER_KEY} behind a barline. */
+    private static Line lineWithKeyChange(Key nextLineKey) {
+        return lineOf(
+            List.of(
+                crotchet(),
+                StaffElementFactory.singleBarline(),
+                StaffElementFactory.keyChange(OTHER_KEY),
+                crotchet()),
+            nextLineKey);
     }
 
     private static CautionaryKeySignature cautionaryOf(Line line) {

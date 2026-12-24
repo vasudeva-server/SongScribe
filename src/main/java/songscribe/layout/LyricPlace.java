@@ -127,10 +127,24 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
     }
 
     /** Whether a hyphen or a melisma line runs on from the syllable past this place. */
-    boolean opensConnector() {
+    private boolean opensConnector() {
         return leavesMelismaOpen()
             || textColumn.getLyric() instanceof Lyric.Syllable syllable
                 && syllable.end().continuesWord();
+    }
+
+    /**
+     * A hyphen or a melisma line that runs on into the next line stops in front of the barline before
+     * a cautionary key signature, whether the cautionary or the music draws that barline, so its
+     * minimum length must fit there.
+     *
+     * @return the least distance from the origin of the place's last column to that barline, or 0 when
+     *         the syllable opens no such mark
+     */
+    double minDistanceToCautionaryBarLineSs() {
+        return opensConnector()
+            ? rightReachSs() + gapToLineExitSs() + LineCrossingLimits.CAUTIONARY_GAP_SS
+            : 0;
     }
 
     /**

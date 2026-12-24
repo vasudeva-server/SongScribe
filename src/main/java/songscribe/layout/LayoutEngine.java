@@ -141,7 +141,7 @@ public class LayoutEngine {
      *     engine's lyric measurement
      */
     HorizontalNudges horizontalNudges(Line line) {
-        return holdingBeamDirections(line, () -> spaceLine(line).nudges());
+        return holdingBeamDirections(line, () -> spaceLine(line).placement().nudges());
     }
 
     private static <T> T holdingBeamDirections(Line line, Supplier<T> work) {
@@ -155,45 +155,54 @@ public class LayoutEngine {
     /**
      * A line whose spacing is solved and whose nudges are still to be applied.
      *
-     * @param nudges     their columns stand at the X that spacing solved
+     * @param placement  the columns of its nudges stand at the X that spacing solved
      * @param cautionary {@code null} when the line draws none
      */
-    private record SpacedLine(
-        HorizontalNudges nudges, StaffFit staffFit, @Nullable CautionaryKeySignature cautionary) {}
+    private record SpacedLine(HorizontalPlacement placement, @Nullable CautionaryKeySignature cautionary) {}
 
     private SpacedLine spaceLine(Line line) {
         var lineColumns = columnBuilder.buildColumns(line);
-        var cautionary = CautionaryKeySignature.from(line);
+        var columns = lineColumns.columns();
 
         // An empty line has no chain to solve and
         // falls straight through to the shared passes of the layout, which all resolve to no-ops or
-        // natural zeros on empty columns. It deliberately gets no special-cased result: the
-        // extents below feed inter-line spacing, so a line that invents content extents it does
+        // natural zeros on empty columns. It deliberately gets no special-cased layout: the
+        // extents feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
-        var staffFit = placeColumnsHorizontally(lineColumns, cautionary);
+        if (columns.isEmpty()) {
+            return new SpacedLine(
+                new HorizontalPlacement(HorizontalNudges.of(lineColumns), StaffFit.WITHIN_STAFF, null),
+                CautionaryKeySignature.from(line));
+        }
 
-        return new SpacedLine(HorizontalNudges.of(lineColumns), staffFit, cautionary);
+        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
+        var pinnedElement = placeColumnsHorizontally(lineColumns, solution);
+
+        return new SpacedLine(
+            new HorizontalPlacement(HorizontalNudges.of(lineColumns), solution.staffFit(), pinnedElement),
+            solution.cautionary());
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         var spaced = spaceLine(line);
-        var nudges = spaced.nudges();
+        var placement = spaced.placement();
+        var nudges = placement.nudges();
 
         // The notator's horizontal nudges land on the solved columns, before anything below reads a
         // column's X.
         nudges.apply();
 
         var lineColumns = nudges.lineColumns();
-        var staffFit = spaced.staffFit();
         var staffHeader = new StaffHeader(line.getRunningKey());
-        var spacedCautionary = spaced.cautionary();
-        var cautionary = spacedCautionary == null ? null : spacedCautionary.placeIn(lineColumns, staffFit);
-        var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionary);
-        var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionary);
+        var cautionary = spaced.cautionary();
+        var cautionaryPlacement = cautionary == null
+            ? null
+            : cautionary.placeIn(lineColumns, placement.staffFit());
+        var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
+        var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
 
-        var builder = LayoutResult.builder(staffHeader, cautionary, lyricMeasurement, nudges);
-        builder.setStaffFit(staffFit);
+        var builder = LayoutResult.builder(staffHeader, cautionaryPlacement, lyricMeasurement, placement);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
@@ -231,19 +240,17 @@ public class LayoutEngine {
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    /** @param cautionary {@code null} when the line draws none */
-    private StaffFit placeColumnsHorizontally(
-        LineColumns lineColumns, @Nullable CautionaryKeySignature cautionary) {
+    /**
+     * @param lineColumns hold at least one column
+     * @param solution    the solve of {@code lineColumns}
+     * @return the {@link HorizontalPlacement#pinnedElement}
+     */
+    private static @Nullable StaffElement placeColumnsHorizontally(
+        LineColumns lineColumns, HorizontalSpacingCalculator.LineSolution solution) {
 
         var columns = lineColumns.columns();
-
-        if (columns.isEmpty()) {
-            return StaffFit.WITHIN_STAFF;
-        }
-
         var line = lineColumns.line();
-        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
-        var staffFit = solution.isInfeasible() ? StaffFit.OVERFLOWS : StaffFit.WITHIN_STAFF;
+        var staffFit = solution.staffFit();
 
         columns.getFirst().setXSs(solution.firstXSs());
 
@@ -261,6 +268,9 @@ public class LayoutEngine {
             columns.get(i).setXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
         }
 
+        var lastColumn = columns.getLast();
+        var lastElement = lastColumn.getElement();
+
         // Layout is the sole writer of the terminal's x position.
         //
         // An overflowing line is skipped: the chain above already placed the terminal on its
@@ -269,18 +279,26 @@ public class LayoutEngine {
         // content it follows. Skipping is not merely the same answer by another route — the snap
         // recomputes the floor without the pair's outer neighbors, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
-        if (staffFit == StaffFit.WITHIN_STAFF) {
-            if (line.isLast()) {
-                positionTerminalFlushRight(columns, line.getSong());
-            } else if (cautionary instanceof CautionaryKeySignature.BehindBarLine behindBarLine) {
-                // The solve kept the room of the cautionary clear, so this moves the bar only to the
-                // right, and never onto the content in front of it.
-                var bar = columns.getLast();
-                bar.setXSs(behindBarLine.barXSs(bar, line.getSong().getLineWidthSs().value()));
-            }
+        if (staffFit == StaffFit.WITHIN_STAFF
+            && line.isLast()
+            && lastElement.getType().terminalType() != null) {
+
+            positionTerminalFlushRight(columns, line.getSong());
+
+            return lastElement;
         }
 
-        return staffFit;
+        var barBeforeCautionaryXSs = solution.barBeforeCautionaryXSs();
+
+        if (barBeforeCautionaryXSs != null) {
+            // The solve kept the room of the cautionary clear, so this moves the bar only to the
+            // right, and never onto the content in front of it.
+            lastColumn.setXSs(barBeforeCautionaryXSs);
+
+            return lastElement;
+        }
+
+        return null;
     }
 
     private static double[] strutLengthsSs(List<Spring> springs) {
@@ -299,13 +317,7 @@ public class LayoutEngine {
      */
     private static void positionTerminalFlushRight(List<ElementColumn> columns, Song song) {
         var lastColumn = columns.getLast();
-        var lastType = lastColumn.getElement().getType();
-
-        if (lastType.terminalType() == null) {
-            return;
-        }
-
-        var flushRightXSs = lastType.flushRightXSs(song.getLineWidthSs().value());
+        var flushRightXSs = lastColumn.getElement().getType().flushRightXSs(song.getLineWidthSs().value());
 
         // Snapping to the margin moves the terminal independently of the solved chain, so on a
         // line whose content already reaches the margin it could land on top of — or left of —

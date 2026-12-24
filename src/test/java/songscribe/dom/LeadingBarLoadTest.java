@@ -164,7 +164,7 @@ class LeadingBarLoadTest extends UnitTest {
     }
 
     static Stream<ElementType> startingBarTypes() {
-        return StaffElementFactory.barTypes().filter(type -> type != ElementType.FINAL_DOUBLE_BARLINE);
+        return StaffElementFactory.barTypesBeforeTheSongsEnd();
     }
 
     @ParameterizedTest(name = "{0}")

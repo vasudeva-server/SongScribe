@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -46,13 +47,16 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.TerminalType;
 import songscribe.engraving.StaffPosition;
 import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -70,7 +74,9 @@ import static songscribe.layout.LineLayouts.narrowestSongToFit;
  * layout puts the element. A bar in front of a cautionary key signature stays the last element: what
  * the pointer places past the music goes in front of it. On a line too full for the element, the
  * preview is centered in the room between the last element and the barline that closes the line, or
- * the end of the staff on a line with no barline.
+ * the end of the staff on a line with no barline. Over the bar that closes a line that fits, the
+ * preview of another bar is where the committed layout puts the bar that replaces it. Over the bar
+ * that closes an overfull line, the preview of a bar is centered on that bar.
  */
 class LayoutHitTesterTest extends UnitTest {
 
@@ -150,21 +156,24 @@ class LayoutHitTesterTest extends UnitTest {
         assertAppendedLandsWherePreviewed(lineNotLastInItsSong(draft -> draft.append(noteBefore)), crotchet());
     }
 
-    @ParameterizedTest
-    @MethodSource("appendedCases")
-    void testAnElementAppendedToALineThatEndsInABarBeforeACautionaryLandsInFrontOfTheBarWhereItsPreviewIs(
-        AppendedCase appendedCase) {
+    static Stream<Arguments> appendedCasesBeforeACautionary() {
+        return Stream.of(LineEnd.BARLINE_OF_A_CAUTIONARY, LineEnd.BARLINE_BEFORE_A_CAUTIONARY)
+            .flatMap(lineEnd -> appendedCases().map(appendedCase -> arguments(lineEnd, appendedCase)));
+    }
 
-        var bar = elementOf(ElementType.DOUBLE_BARLINE);
-        var line = buildSong(
-            draft -> {
-                draft.append(crotchet());
-                draft.append(bar);
-            },
-            LayoutHitTesterTest::changeKey).getLine(0);
+    @ParameterizedTest(name = "{0}: {1}")
+    @MethodSource("appendedCasesBeforeACautionary")
+    void testAnElementAppendedToALineBeforeACautionaryLandsWhereItsPreviewIs(
+        LineEnd lineEnd, AppendedCase appendedCase) {
+
+        var line = lineEnd.song().getLine(0);
+        var lastElement = line.getElement(line.elementCount() - 1);
 
         assertAppendedLandsWherePreviewed(line, appendedCase.newElement().get());
-        assertThat(line.getElement(line.elementCount() - 1)).as("the bar still ends the line").isSameAs(bar);
+
+        if (lineEnd == LineEnd.BARLINE_BEFORE_A_CAUTIONARY) {
+            assertThat(line.getElement(line.elementCount() - 1)).as("the bar still ends the line").isSameAs(lastElement);
+        }
     }
 
     @Test
@@ -231,9 +240,10 @@ class LayoutHitTesterTest extends UnitTest {
 
             @Override
             double boundarySs(Line line, LayoutResult layout) {
-                assertThat(layout.cautionary()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+                assertThat(layout.cautionaryPlacement())
+                    .isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
 
-                return ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionary()).barLineXSs();
+                return ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionaryPlacement()).barLineXSs();
             }
         },
         BARLINE_BEFORE_A_CAUTIONARY {
@@ -287,6 +297,94 @@ class LayoutHitTesterTest extends UnitTest {
         line.getSong().withModification(() -> line.insertRun(index, List.of(preview)));
 
         assertThat(committedLineFits(line)).isFalse();
+    }
+
+    static Stream<LineLayouts.ClosedLine> linesClosedByABar() {
+        return LineLayouts.linesClosedByABar();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("linesClosedByABar")
+    void testABarThatReplacesTheBarThatClosesALineThatFitsLandsWhereItsPreviewIs(LineLayouts.ClosedLine closedLine) {
+        assertThat(replacementsOfTheClosingBar(closedLine.fitting())).isNotEmpty().allSatisfy(type -> {
+            var line = closedLine.fitting();
+            var layout = LineLayouts.layOut(line);
+            var closingIndex = line.elementCount() - 1;
+
+            assertThat(layout.isPinnedAtStaffEnd(line.getElement(closingIndex))).as("the bar is pinned").isTrue();
+
+            var previewXSs = layout.previewXSs(
+                closingIndex, closingBarCenterXSs(layout, line), elementOf(type), line);
+
+            replaceTheClosingBar(line, type);
+
+            var replacement = line.getElement(closingIndex);
+
+            assertThat(replacement.getType()).isEqualTo(type);
+            assertThat(previewXSs)
+                .as("the preview of %s", type)
+                .isCloseTo(LineLayouts.layOut(line).getElementXSs(replacement), within(TOLERANCE_SS));
+        });
+    }
+
+    /** Every other bar type that the bar that closes {@code line} can become. */
+    private static List<ElementType> replacementsOfTheClosingBar(Line line) {
+        var closingIndex = line.elementCount() - 1;
+        var closingType = line.getElement(closingIndex).getType();
+        var types = line.isTerminalAt(closingIndex)
+            ? Stream.of(TerminalType.values()).map(TerminalType::elementType)
+            : StaffElementFactory.barTypesBeforeTheSongsEnd();
+
+        return types.filter(type -> type != closingType).toList();
+    }
+
+    private static void replaceTheClosingBar(Line line, ElementType type) {
+        var song = line.getSong();
+        var closingIndex = line.elementCount() - 1;
+
+        song.withModification(() -> {
+            if (line.isTerminalAt(closingIndex)) {
+                var terminalType = type.terminalType();
+                assertThat(terminalType).isNotNull();
+                song.replaceTerminal(terminalType);
+            } else {
+                LineLayouts.substitutionAt(line, closingIndex, type).make();
+            }
+        });
+    }
+
+    /** Fails when a pointer at that X is not over the bar. */
+    private static double closingBarCenterXSs(LayoutResult layout, Line line) {
+        var closingIndex = line.elementCount() - 1;
+        var closingBar = line.getElement(closingIndex);
+        var centerXSs = layout.getElementXSs(closingBar) + closingBar.getGlyphWidthSs() / 2;
+
+        assertThat(layout.findElementAtXSs(centerXSs, line))
+            .as("the pointer is over the closing bar")
+            .isEqualTo(closingIndex);
+
+        return centerXSs;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("linesClosedByABar")
+    void testAPreviewOfABarOverTheBarThatClosesAnOverfullLineIsCenteredOnThatBar(LineLayouts.ClosedLine closedLine) {
+        var line = closedLine.overfull();
+        var layout = LineLayouts.layOut(line);
+        var closingIndex = line.elementCount() - 1;
+        var closingBarCenterSs = closingBarCenterXSs(layout, line);
+        var previews = StaffElementFactory.barTypes()
+            .map(StaffElementFactory::elementOf)
+            .toList();
+
+        assertThat(layout.overflowsStaffWidth()).as("the line is overfull").isTrue();
+        assertThat(previews).allSatisfy(preview -> {
+            var previewXSs = layout.previewXSs(closingIndex, closingBarCenterSs, preview, line);
+
+            assertThat(previewXSs + preview.getGlyphWidthSs() / 2)
+                .as("the center of a preview of %s", preview.getType())
+                .isCloseTo(closingBarCenterSs, within(TOLERANCE_SS));
+        });
     }
 
     /** A line with no final barline, which only the last line of a song ends with. */

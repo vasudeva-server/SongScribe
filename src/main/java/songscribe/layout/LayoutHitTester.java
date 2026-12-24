@@ -38,7 +38,10 @@ import songscribe.dom.StaffElement;
  * element. After the last element of a line that has room to spare, the X is where the committed
  * layout puts the element, for as long as the elements in front of it stay where they are. When the
  * element does not fit after the last element, it is centered in the room between the last element
- * and the final barline, or the end of the staff when the line has none.
+ * and the barline that closes the line, or the end of the staff when no barline closes it. That
+ * barline is the bar that ends the song, a bar in front of a cautionary key signature, or the barline
+ * that a cautionary draws. A bar takes the place of the barline that a cautionary draws, so the room
+ * for a bar goes on to the end of the staff.
  */
 public final class LayoutHitTester {
 
@@ -60,24 +63,20 @@ public final class LayoutHitTester {
     }
 
     /**
-     * Returns the line the cautionary key change at the end of {@code line} would edit — the line
-     * <em>following</em> {@code line}, not {@code line} itself.
-     * <p>
      * The target is the run of accidentals and not the barline ahead of it, so clicking the
      * line's own barline still selects that element.
-     * <p>
-     * {@code line} must be the line that this result lays out.
      *
-     * @return {@code null} when no cautionary is drawn or {@code mouseXSs} falls outside its
-     *         drawn run of accidentals
+     * @return the line after the one that this result lays out; {@code null} when no cautionary
+     *         is drawn or {@code mouseXSs} falls outside its accidentals
      */
-    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
-        var cautionary = layoutResult.cautionary();
+    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs) {
+        var cautionaryPlacement = layoutResult.cautionaryPlacement();
 
-        if (cautionary == null || !cautionary.accidentalsContainXSs(mouseXSs)) {
+        if (cautionaryPlacement == null || !cautionaryPlacement.accidentalsContainXSs(mouseXSs)) {
             return null;
         }
 
+        var line = layoutResult.lineColumns().line();
         return line.getSong().getLine(line.index() + 1);
     }
 
@@ -126,22 +125,22 @@ public final class LayoutHitTester {
     }
 
     /**
-     * The index is never past a bar that the layout pins at the end of the line: the terminal, or a bar
-     * in front of a cautionary. Everything right of the music in front of that bar answers the bar's
+     * The index is never past the bar that closes the line: the terminal, or a bar in front of a
+     * cautionary. Everything right of the music in front of that bar answers the bar's
      * own index.
      * <p>
      * {@code line} must be the line that this result lays out, as it is now.
      */
     public int findInsertionIndex(double mouseXSs, Line line) {
-        var elementCount = lastInsertionIndex(line);
+        var lastInsertionIndex = lastInsertionIndex(line);
 
-        if (elementCount == 0) {
+        if (lastInsertionIndex == 0) {
             return 0;
         }
 
         var elementAtX = findElementAtXSs(mouseXSs, line);
 
-        if (elementAtX != null && elementAtX < elementCount) {
+        if (elementAtX != null && elementAtX < lastInsertionIndex) {
             return elementAtX;
         }
 
@@ -151,13 +150,13 @@ public final class LayoutHitTester {
             return 0;
         }
 
-        var lastColumn = layoutResult.requireElementColumn(line.getElement(elementCount - 1));
+        var lastColumn = layoutResult.requireElementColumn(line.getElement(lastInsertionIndex - 1));
 
         if (mouseXSs > lastColumn.getRightEdgeXSs()) {
-            return elementCount;
+            return lastInsertionIndex;
         }
 
-        for (var i = 0; i < elementCount - 1; i++) {
+        for (var i = 0; i < lastInsertionIndex - 1; i++) {
             var currentColumn = layoutResult.requireElementColumn(line.getElement(i));
             var nextColumn = layoutResult.requireElementColumn(line.getElement(i + 1));
 
@@ -169,14 +168,17 @@ public final class LayoutHitTester {
             }
         }
 
-        return elementCount;
+        return lastInsertionIndex;
     }
 
     /**
      * {@code line} must be the line that this result lays out, as it is now.
      * <p>
      * While the mouse is over an element, the final barline included, the preview is placed on that
-     * element, whatever {@code insertionIndex} is.
+     * element, whatever {@code insertionIndex} is. It is centered on the element, except on a bar that
+     * is {@linkplain LayoutResult#isPinnedAtStaffEnd pinned}. There the preview of another bar keeps
+     * the right edge of the pinned bar, which is where the committed layout puts the replacement. On
+     * the bar that ends the song every preview keeps that edge.
      *
      * @return the X of the preview element's origin
      */
@@ -212,10 +214,11 @@ public final class LayoutHitTester {
             var rightEdgeXSs = elementXSs + column.getRightExtentSs();
 
             if (mouseXSs >= elementXSs && mouseXSs <= rightEdgeXSs) {
-                // The layout pins the right edge of the terminal, and of a bar in front of a
-                // cautionary, so a wider or narrower replacement keeps that edge
-                // (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE).
-                if (line.isTerminalAt(i) || isBarBeforeCautionaryAt(i, line) && previewElement.getType().isBar()) {
+                // The layout fixes the right edge of a pinned bar, so a wider or narrower
+                // replacement keeps that edge (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE).
+                if (layoutResult.isPinnedAtStaffEnd(element)
+                    && (line.isTerminalAt(i) || previewElement.getType().isBar())) {
+
                     return rightEdgeXSs
                         - ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED).right().fullSs();
                 }
@@ -236,10 +239,13 @@ public final class LayoutHitTester {
 
     private boolean isBarBeforeCautionaryAt(int index, Line line) {
         return index == line.elementCount() - 1
-            && layoutResult.cautionary() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
+            && layoutResult.cautionaryPlacement() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
     }
 
-    /** Nothing is inserted behind a bar that the layout pins at the end of the line. */
+    /**
+     * Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
+     * either, so this does not ask whether the layout pins the bar.
+     */
     private int lastInsertionIndex(Line line) {
         var lastIndex = line.elementCount() - 1;
 
@@ -247,11 +253,11 @@ public final class LayoutHitTester {
     }
 
     private double besideElementsXSs(int insertionIndex, StaffElement previewElement, Line line) {
-        // A bar pinned at the end of the line is no neighbor for spacing the preview, however far it
-        // stands from the music.
-        var elementCount = lastInsertionIndex(line);
+        // The bar that closes the line is no neighbor for spacing the preview, however far it stands
+        // from the music.
+        var lastInsertionIndex = lastInsertionIndex(line);
 
-        if (elementCount == 0) {
+        if (lastInsertionIndex == 0) {
             return insertion(0, previewElement, line).insertedElementXSs();
         }
 
@@ -260,18 +266,18 @@ public final class LayoutHitTester {
             return firstColumn.getXSs() - PREVIEW_BEFORE_FIRST_OFFSET_SS;
         }
 
-        if (insertionIndex >= elementCount) {
-            var lastElement = line.getElement(elementCount - 1);
+        if (insertionIndex >= lastInsertionIndex) {
+            var lastElement = line.getElement(lastInsertionIndex - 1);
             var lastColumn = layoutResult.requireElementColumn(lastElement);
-            var insertion = insertion(elementCount, previewElement, line);
-            var insertionColumn = insertion.measuredLine().columns().get(elementCount);
+            var insertion = insertion(lastInsertionIndex, previewElement, line);
+            var insertionColumn = insertion.measuredLine().columns().get(lastInsertionIndex);
             var naturalXSs = insertion.insertedElementXSs();
 
             // The line can already be visually full — its committed elements compressed to fit —
             // so the preview's default spacing can overrun what room is actually left. Splitting the
             // remaining room between the last real element and the boundary reads as the preview
             // floating past the end of the line, rather than pinned flush against the boundary.
-            var boundarySs = endOfInsertionRoomXSs(elementCount, previewElement, line);
+            var boundarySs = endOfInsertionRoomXSs(previewElement, line);
 
             if (naturalXSs + insertionColumn.getRightExtentSs() > boundarySs) {
                 // The room starts at the last element's drawn right edge, measured the same way as
@@ -299,17 +305,16 @@ public final class LayoutHitTester {
         return centeredInRoomSs(roomStartSs, currColumn.getXSs(), previewElement);
     }
 
-    /**
-     * @param elementCount what {@link #lastInsertionIndex} answers for {@code line}
-     * @return the X of the barline that closes the line, or of the staff's right margin
-     */
-    private double endOfInsertionRoomXSs(int elementCount, StaffElement previewElement, Line line) {
-        if (line.elementCount() > elementCount) {
-            return layoutResult.requireElementColumn(line.getElement(elementCount)).getXSs();
+    /** @return the X of the barline that closes the line, or of the staff's right margin */
+    private double endOfInsertionRoomXSs(StaffElement previewElement, Line line) {
+        var lastInsertionIndex = lastInsertionIndex(line);
+
+        if (line.elementCount() > lastInsertionIndex) {
+            return layoutResult.requireElementColumn(line.getElement(lastInsertionIndex)).getXSs();
         }
 
         // A bar takes the place of the barline that the cautionary draws, so it is not kept off it.
-        return layoutResult.cautionary() instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine
+        return layoutResult.cautionaryPlacement() instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine
             && !previewElement.getType().isBar()
             ? withBarLine.barLineXSs()
             : line.getSong().getLineWidthSs().value();

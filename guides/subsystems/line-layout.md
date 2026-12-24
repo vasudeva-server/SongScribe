@@ -11,6 +11,7 @@ Read `LayoutEngine` first.
 - `StaffFit`
 - `BeamScoring`
 - `HorizontalNudges`
+- `HorizontalPlacement`
 - `Beaming`
 - `NoteGeometry`
 - `AccidentalGeometry`

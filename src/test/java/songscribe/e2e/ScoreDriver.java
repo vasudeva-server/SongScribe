@@ -436,10 +436,10 @@ final class ScoreDriver {
     Point cautionaryBarlinePoint(int lineIndex) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var cautionary = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
-                lineComponent.requireLayoutResult().cautionary());
+            var cautionaryPlacement = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
+                lineComponent.requireLayoutResult().cautionaryPlacement());
 
-            return screenPointOnLine(lineComponent, toViewPx(cautionary.barLineXSs()), MIDDLE_STAFF_LINE);
+            return screenPointOnLine(lineComponent, toViewPx(cautionaryPlacement.barLineXSs()), MIDDLE_STAFF_LINE);
         });
         assertThat(result).isNotNull();
 
@@ -453,8 +453,8 @@ final class ScoreDriver {
     Point cautionaryPoint(int lineIndex) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var cautionary = Objects.requireNonNull(lineComponent.requireLayoutResult().cautionary());
-            var x = toViewPx(cautionary.accidentalsXSs() + cautionary.extent().widthSs() / 2);
+            var cautionaryPlacement = Objects.requireNonNull(lineComponent.requireLayoutResult().cautionaryPlacement());
+            var x = toViewPx(cautionaryPlacement.accidentalsXSs() + cautionaryPlacement.extent().widthSs() / 2);
 
             return screenPointOnLine(lineComponent, x, MIDDLE_STAFF_LINE);
         });

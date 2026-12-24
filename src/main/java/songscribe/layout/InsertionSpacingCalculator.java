@@ -23,8 +23,6 @@ package songscribe.layout;
 import java.util.List;
 import java.util.TreeMap;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
@@ -70,14 +68,14 @@ public final class InsertionSpacingCalculator {
 
             // Layout pins the terminal barline flush right, so the insertion does not shift it.
             var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
-            var springs = HorizontalSpacingCalculator.buildIdealSprings(
-                columns, line, LineKeys.from(projectedLine));
+            var solution = measuredLine.solution();
+            var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line, solution.cautionary());
 
             // Measured from where spacing put the left neighbor, not from where it is drawn: the
             // committed layout adds a stored offset to its own element only.
             double insertedElementXSs;
             var barBeforeCautionaryXSs = insertIndex == columns.size() - 1
-                ? barBeforeCautionaryXSs(measuredLine)
+                ? solution.barBeforeCautionaryXSs()
                 : null;
 
             if (barBeforeCautionaryXSs != null) {
@@ -102,21 +100,6 @@ public final class InsertionSpacingCalculator {
 
             return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
         }
-    }
-
-    /**
-     * @param measuredLine holds at least one column
-     * @return {@code null} when the line does not end in a bar that a cautionary stands behind, or
-     *         does not fit
-     */
-    private static @Nullable Double barBeforeCautionaryXSs(MeasuredLine measuredLine) {
-        var song = measuredLine.line().getSong();
-        var bar = measuredLine.columns().getLast();
-        var cautionary = CautionaryKeySignature.from(measuredLine.keys(), bar.getElement(), song.getLineRest());
-
-        return cautionary instanceof CautionaryKeySignature.BehindBarLine behindBarLine && measuredLine.fits()
-            ? behindBarLine.barXSs(bar, song.getLineWidthSs().value())
-            : null;
     }
 
     public static boolean hasRoomForGraceNote(Line line, int atIndex, LayoutResult layout) {

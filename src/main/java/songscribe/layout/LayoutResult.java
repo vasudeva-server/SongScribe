@@ -55,14 +55,14 @@ public final class LayoutResult {
     /** The room a painted line needs below its midline for the pointer to reach every staff position. */
     private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
 
-    private final HorizontalNudges nudges;
+    private final HorizontalPlacement placement;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> allStemLayouts;
     private final List<TieLayout> tieLayouts;
     private final DecorationLayouts decorationLayouts;
     private final Map<StaffElement, SlideLayout> slideLayouts;
     private final StaffHeader staffHeader;
-    private final CautionaryKeySignature.@Nullable Placement cautionary;
+    private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
     private final double markDepthBelowLyricsSs;
@@ -75,12 +75,11 @@ public final class LayoutResult {
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
     private final List<LyricConnectorLayout> lyricConnectors;
     private final LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine;
-    private final StaffFit staffFit;
     private final HitRegistry hitRegistry;
     private final LayoutHitTester hitTester;
 
     private LayoutResult(Builder builder) {
-        nudges = builder.nudges;
+        placement = builder.placement;
         beamLayouts = Map.copyOf(builder.beamLayouts);
 
         var mergedStems = new HashMap<>(builder.stemLayouts);
@@ -98,7 +97,7 @@ public final class LayoutResult {
             .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
         staffHeader = builder.staffHeader;
-        cautionary = builder.cautionary;
+        cautionaryPlacement = builder.cautionaryPlacement;
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
@@ -113,7 +112,6 @@ public final class LayoutResult {
         lyricPlaceholders = Map.copyOf(builder.lyricPlaceholders);
         lyricConnectors = List.copyOf(builder.lyricConnectors);
         lyricMarkIntoNextLine = builder.lyricMarkIntoNextLine;
-        staffFit = builder.staffFit;
         // The registry is built from a finished result and attached with withHitRegistry, so a
         // freshly built one has nothing clickable yet.
         hitRegistry = HitRegistry.EMPTY;
@@ -121,7 +119,7 @@ public final class LayoutResult {
     }
 
     private LayoutResult(LayoutResult source, HitRegistry hitRegistry) {
-        nudges = source.nudges;
+        placement = source.placement;
         beamLayouts = source.beamLayouts;
         allStemLayouts = source.allStemLayouts;
         tieLayouts = source.tieLayouts;
@@ -129,7 +127,7 @@ public final class LayoutResult {
         lowestSquiggleYSs = source.lowestSquiggleYSs;
         slideLayouts = source.slideLayouts;
         staffHeader = source.staffHeader;
-        cautionary = source.cautionary;
+        cautionaryPlacement = source.cautionaryPlacement;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
@@ -138,7 +136,6 @@ public final class LayoutResult {
         lyricPlaceholders = source.lyricPlaceholders;
         lyricConnectors = source.lyricConnectors;
         lyricMarkIntoNextLine = source.lyricMarkIntoNextLine;
-        staffFit = source.staffFit;
         this.hitRegistry = hitRegistry;
         // The copy answers hit tests against itself, not against source.
         hitTester = new LayoutHitTester(this);
@@ -156,14 +153,18 @@ public final class LayoutResult {
      * @return null if the element was not laid out
      */
     public @Nullable ElementColumn getElementColumn(StaffElement element) {
-        return nudges.lineColumns().find(element);
+        return lineColumns().find(element);
     }
 
     /**
      * @param element an element of the line this result lays out
      */
     public ElementColumn requireElementColumn(StaffElement element) {
-        return nudges.lineColumns().require(element);
+        return lineColumns().require(element);
+    }
+
+    LineColumns lineColumns() {
+        return placement.nudges().lineColumns();
     }
 
     /**
@@ -178,7 +179,16 @@ public final class LayoutResult {
      * @return the X that spacing solved for the element, before its stored offset moved it
      */
     double spacedXSs(StaffElement element) {
-        return getElementXSs(element) - nudges.limitedNudgeSs(element);
+        return getElementXSs(element) - placement.nudges().limitedNudgeSs(element);
+    }
+
+    /**
+     * True only for the bar that ends the song, and for a bar in front of a cautionary key signature,
+     * on a line that fits the staff. Such a bar keeps its place when the music in front of it moves. An
+     * offset that the notator gave the bar does not change the answer.
+     */
+    public boolean isPinnedAtStaffEnd(StaffElement element) {
+        return element == placement.pinnedElement();
     }
 
     /**
@@ -232,8 +242,8 @@ public final class LayoutResult {
     }
 
     /** @return {@code null} when the line draws no cautionary key signature */
-    public CautionaryKeySignature.@Nullable Placement cautionary() {
-        return cautionary;
+    public CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
+        return cautionaryPlacement;
     }
 
     public double aboveMidlineSs() {
@@ -334,8 +344,8 @@ public final class LayoutResult {
     }
 
     /** The contract is that of {@link LayoutHitTester#hitTestCautionaryKeyEdit}. */
-    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
-        return hitTester.hitTestCautionaryKeyEdit(mouseXSs, line);
+    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs) {
+        return hitTester.hitTestCautionaryKeyEdit(mouseXSs);
     }
 
     /** The contract is that of {@link LayoutHitTester#hitTestMidLineKeyEdit}. */
@@ -379,7 +389,7 @@ public final class LayoutResult {
      * staff, where the component's bounds clip it.
      */
     public boolean overflowsStaffWidth() {
-        return staffFit == StaffFit.OVERFLOWS;
+        return placement.staffFit() == StaffFit.OVERFLOWS;
     }
 
     /** The contract is that of {@link LayoutHitTester#findElementAtXSs}. */
@@ -403,23 +413,23 @@ public final class LayoutResult {
     }
 
     /**
-     * @param cautionary {@code null} when the line draws none
-     * @param nudges     already applied to their columns
+     * @param cautionaryPlacement {@code null} when the line draws none
+     * @param placement  its nudges are already applied to their columns
      */
     static Builder builder(
         StaffHeader staffHeader,
-        CautionaryKeySignature.@Nullable Placement cautionary,
+        CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
         LyricMeasurement lyricMeasurement,
-        HorizontalNudges nudges) {
+        HorizontalPlacement placement) {
 
-        return new Builder(staffHeader, cautionary, lyricMeasurement, nudges);
+        return new Builder(staffHeader, cautionaryPlacement, lyricMeasurement, placement);
     }
 
     @Override
     public String toString() {
         return String.format(
             "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
-            nudges.lineColumns().size(),
+            lineColumns().size(),
             decorationLayouts.size(),
             contentAboveStaffSs,
             contentBelowStaffSs
@@ -658,14 +668,14 @@ public final class LayoutResult {
      */
     public static final class Builder {
 
-        private final HorizontalNudges nudges;
+        private final HorizontalPlacement placement;
         private final Map<Beam, BeamLayout> beamLayouts;
         private final Map<StaffElement, StemLayout> stemLayouts;
         private final List<TieLayout> tieLayouts;
         private final DecorationLayouts.Builder decorationLayouts;
         private final Map<StaffElement, SlideLayout> slideLayouts;
         private final StaffHeader staffHeader;
-        private final CautionaryKeySignature.@Nullable Placement cautionary;
+        private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
@@ -674,18 +684,17 @@ public final class LayoutResult {
         private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
         private final List<LyricConnectorLayout> lyricConnectors;
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
-        private StaffFit staffFit = StaffFit.WITHIN_STAFF;
 
         Builder(
             StaffHeader staffHeader,
-            CautionaryKeySignature.@Nullable Placement cautionary,
+            CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
             LyricMeasurement lyricMeasurement,
-            HorizontalNudges nudges) {
+            HorizontalPlacement placement) {
 
             this.staffHeader = staffHeader;
-            this.cautionary = cautionary;
+            this.cautionaryPlacement = cautionaryPlacement;
             this.lyricMeasurement = lyricMeasurement;
-            this.nudges = nudges;
+            this.placement = placement;
             beamLayouts = new HashMap<>();
             stemLayouts = new HashMap<>();
             tieLayouts = new ArrayList<>();
@@ -697,7 +706,7 @@ public final class LayoutResult {
         }
 
         public LineColumns lineColumns() {
-            return nudges.lineColumns();
+            return placement.nudges().lineColumns();
         }
 
         public StaffHeader staffHeader() {
@@ -747,11 +756,6 @@ public final class LayoutResult {
 
         public Builder setLyricMarkIntoNextLine(LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {
             this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
-            return this;
-        }
-
-        Builder setStaffFit(StaffFit staffFit) {
-            this.staffFit = staffFit;
             return this;
         }
 

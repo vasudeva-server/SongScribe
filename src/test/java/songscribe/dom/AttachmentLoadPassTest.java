@@ -31,7 +31,7 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.loadSongOfLines;
 import static songscribe.dom.StaffElementFactory.bar;
-import static songscribe.dom.StaffElementFactory.barTypes;
+import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
@@ -94,8 +94,7 @@ class AttachmentLoadPassTest extends UnitTest {
 
     /** Every attachment on every bar that can stand between two notes, which a final double barline cannot. */
     private static Stream<HolderCase> barCases() {
-        return barTypes()
-            .filter(type -> type != ElementType.FINAL_DOUBLE_BARLINE)
+        return barTypesBeforeTheSongsEnd()
             .flatMap(type -> attachments().map(attachment -> new HolderCase(bar(type), attachment)));
     }
 

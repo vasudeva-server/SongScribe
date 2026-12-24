@@ -1011,9 +1011,7 @@ the reason for it is still in hand.
   `:715`), in `OpticalSpacing` (`correctionSs` `:87`, `verticalOverlapSs` `:93`,
   `oppositeStemCorrectionSs` `:102`, `sameDirectionCorrectionSs` `:129`,
   `downstemAfterBarlineCorrectionSs` `:159`), and `HorizontalNudges.limitFacingPair`
-  (`HorizontalNudges.java:170`). Also `HorizontalSpacingCalculator.logLineSolve` (`:489`, six parameters,
-  two of them lists of springs), `HorizontalSpacingCalculator.solveChain` (`:388`, three adjacent
-  `double`s) and `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
+  (`HorizontalNudges.java:170`). Also `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
 - **→ Pass 18i.** `LayoutResult.TieLayout` (`LayoutResult.java:481`) has twelve adjacent `double`s and needs
   a point type. Also `LayoutEngine.tieLineAvoidedHeightSs` (`LayoutEngine.java:779`; its two `double`s can
   be swapped past the `int` between them), `tieOuterEdgeDistSs` (`:818`) and

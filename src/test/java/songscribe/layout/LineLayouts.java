@@ -22,14 +22,17 @@ package songscribe.layout;
 
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
+import java.util.stream.Stream;
 
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementType;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.TerminalType;
 import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +40,9 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.elementOf;
 
 /**
  * Lays out and measures lines of songs in the default document fonts, with Latin lyrics, at the line
@@ -91,11 +96,19 @@ public final class LineLayouts {
         throw new AssertionError("the line fits at no width in the sweep");
     }
 
+    /**
+     * What {@code build} answers at a line width so narrow that a line of a note and anything after
+     * it does not fit even with every gap at its narrowest.
+     */
+    static <T> T atOverfullWidth(Supplier<T> build) {
+        return atLineWidth(NARROWEST_LINE_WIDTH_SS, build);
+    }
+
     /** Whether {@code line} fits, as the committed layout solves it. */
     static boolean committedLineFits(Line line) {
         var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line).columns();
 
-        return !HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible();
+        return HorizontalSpacingCalculator.solveLine(columns, line).staffFit() == StaffFit.WITHIN_STAFF;
     }
 
     /**
@@ -153,6 +166,49 @@ public final class LineLayouts {
 
     static ElementSubstitution substitutionAt(Line line, int index, ElementType type) {
         return new ElementSubstitution(line, index, StaffElement.convertedFrom(type, line.getElement(index)));
+    }
+
+    /** A line of a note and a bar that closes the line. The bar is the last element. */
+    record ClosedLine(String description, Supplier<Song> song) {
+
+        /** A new line that fits the staff. */
+        Line fitting() {
+            return song.get().getLine(0);
+        }
+
+        /** A new line that does not fit even with every gap at its narrowest. */
+        Line overfull() {
+            return atOverfullWidth(this::fitting);
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /**
+     * Each bar that can close a line: in front of a cautionary key signature every bar type but the final
+     * double barline, which only the last line of a song holds, and at the end of the song every
+     * {@link TerminalType}.
+     */
+    static Stream<ClosedLine> linesClosedByABar() {
+        var beforeCautionary = barTypesBeforeTheSongsEnd().map(barType -> new ClosedLine(
+            barType + " in front of a cautionary",
+            () -> buildSong(
+                draft -> {
+                    draft.append(crotchet());
+                    draft.append(elementOf(barType));
+                },
+                draft -> draft.line().setKey(Key.TWO_SHARPS))));
+        var endingTheSong = Stream.of(TerminalType.values()).map(terminalType -> new ClosedLine(
+            terminalType + " at the end of the song",
+            () -> buildSong(draft -> {
+                draft.append(crotchet());
+                draft.append(elementOf(terminalType.elementType()));
+            })));
+
+        return Stream.concat(beforeCautionary, endingTheSong);
     }
 
     /** Lays out {@code line} as a line that no word continues onto. */

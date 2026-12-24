@@ -35,11 +35,14 @@ import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Key;
+import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.Staff;
@@ -53,6 +56,7 @@ import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
@@ -63,7 +67,9 @@ import static songscribe.dom.StaffElementFactory.noteOfType;
  * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
  * ended. A glissando is hidden while a grace note waits for its host between its two notes. The
  * stems of two tied notes beyond the staff decide how far the tie sits from them, unless the tie must
- * go over the dot of the first note.
+ * go over the dot of the first note. The bar that ends the song, and a bar in front of a cautionary key
+ * signature, is pinned at the end of the staff on a line that fits, and no bar is on a line that does
+ * not. A bar that a note follows is not pinned.
  */
 class LayoutEngineTest extends UnitTest {
 
@@ -197,6 +203,49 @@ class LayoutEngineTest extends UnitTest {
         line.insertProvisionally(1, graceQuaver(WAITING_GRACE_POSITION));
 
         assertThat(LineLayouts.layOut(line).getSlideLayout(source)).as("while the grace note waits").isNull();
+    }
+
+    static Stream<LineLayouts.ClosedLine> linesClosedByABar() {
+        return LineLayouts.linesClosedByABar();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("linesClosedByABar")
+    void testABarThatClosesALineIsPinnedOnlyWhenTheLineFits(LineLayouts.ClosedLine closedLine) {
+        var fittingLine = closedLine.fitting();
+        var fittingLayout = LineLayouts.layOut(fittingLine);
+
+        assertThat(fittingLayout.overflowsStaffWidth()).as("the line fits").isFalse();
+        assertThat(fittingLayout.isPinnedAtStaffEnd(lastElementOf(fittingLine))).isTrue();
+
+        var overfullLine = closedLine.overfull();
+        var overfullLayout = LineLayouts.layOut(overfullLine);
+
+        assertThat(overfullLayout.overflowsStaffWidth()).as("the line is overfull").isTrue();
+        assertThat(overfullLayout.isPinnedAtStaffEnd(lastElementOf(overfullLine))).isFalse();
+    }
+
+    static Stream<ElementType> barTypesBeforeTheSongsEnd() {
+        return StaffElementFactory.barTypesBeforeTheSongsEnd();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("barTypesBeforeTheSongsEnd")
+    void testABarThatANoteFollowsIsNotPinned(ElementType barType) {
+        var bar = elementOf(barType);
+        var line = buildSong(
+            draft -> {
+                draft.append(crotchet());
+                draft.append(bar);
+                draft.append(crotchet());
+            },
+            draft -> draft.line().setKey(Key.TWO_SHARPS)).getLine(0);
+
+        assertThat(LineLayouts.layOut(line).isPinnedAtStaffEnd(bar)).isFalse();
+    }
+
+    private static StaffElement lastElementOf(Line line) {
+        return line.getElement(line.elementCount() - 1);
     }
 
     /** The stems of the two notes of a tie, in the order of the notes. */

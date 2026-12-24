@@ -33,6 +33,7 @@ import songscribe.dom.ElementType;
 import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static songscribe.dom.StaffElementFactory.barTypes;
 
 /**
  * {@link BarlineStyleMapping#fromMusicXml} refuses every pair of style and repeat direction that
@@ -42,8 +43,7 @@ class BarlineStyleMappingTest extends UnitTest {
 
     /** Every single barline and repeat sign; {@code REPEAT_LEFT_RIGHT} is written as a pair of them. */
     private static Stream<ElementType> writtenTypes() {
-        return Stream.of(ElementType.values())
-            .filter(ElementType::isBar)
+        return barTypes()
             .filter(type -> type != ElementType.REPEAT_LEFT_RIGHT);
     }
 

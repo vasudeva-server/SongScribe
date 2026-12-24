@@ -40,6 +40,7 @@ import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
+import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -293,9 +294,8 @@ class HairpinTest extends UnitTest {
      * A final double barline is not one: it may only end the song, so nothing follows it.
      */
     static Stream<Arguments> structuralBarEdits() {
-        return barTypes()
-            .filter(type -> type != ElementType.SINGLE_BARLINE
-                && type != ElementType.FINAL_DOUBLE_BARLINE)
+        return barTypesBeforeTheSongsEnd()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
             .flatMap(type -> Stream.of(BarEdit.values()).map(edit -> Arguments.of(type, edit)));
     }
 

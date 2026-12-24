@@ -31,8 +31,9 @@ import songscribe.engraving.EngravingConstants;
 
 /**
  * The cautionary key signature at the end of a line — the warning that the next line begins in a
- * different key. A second derivation of whether a line draws one, or of where, would let the drawn
- * signature disagree with the reserved room and the hit target without any error.
+ * different key. For a line that holds an element, take it from
+ * {@link HorizontalSpacingCalculator.LineSolution#cautionary}, because a second derivation can let the
+ * drawn signature disagree with the reserved room and the hit target without any error.
  *
  * <p>A cautionary is a barline followed by a run of accidentals, which is never empty. The cautionary
  * draws the barline only when the line does not already end in a barline or a repeat. Padding either
@@ -48,7 +49,13 @@ public abstract sealed class CautionaryKeySignature {
         this.extent = extent;
     }
 
-    /** A cautionary on a line whose music ends in no barline or repeat, so that it draws its own. */
+    /**
+     * A cautionary on a line whose music ends in no barline or repeat, so that it draws its own. On a
+     * line that fits, that barline stands at least one line rest right of the music, before the nudges
+     * of the notator. On a line that overflows, it stands one line rest right of the music, or farther
+     * right where the hyphen or the melisma line that the last syllable opens into the next line needs
+     * the room.
+     */
     public static final class WithOwnBarLine extends CautionaryKeySignature {
 
         private static final double BAR_LINE_TO_ACCIDENTALS_SS =
@@ -69,6 +76,18 @@ public abstract sealed class CautionaryKeySignature {
         @Override
         double leadInSs() {
             return lineRest.valueSs() + BAR_LINE_TO_ACCIDENTALS_SS;
+        }
+
+        @Override
+        double overflowAccidentalsXSs(LineColumns lineColumns) {
+            var columns = lineColumns.columns();
+            var lastColumn = columns.getLast();
+            var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
+            var barLineClearOfLyricXSs = lastColumn.getXSs() + lastLyric.minDistanceToCautionaryBarLineSs();
+
+            return Math.max(
+                super.overflowAccidentalsXSs(lineColumns),
+                barLineClearOfLyricXSs + BAR_LINE_TO_ACCIDENTALS_SS);
         }
 
         @Override
@@ -189,6 +208,15 @@ public abstract sealed class CautionaryKeySignature {
 
     abstract Placement placedAt(double accidentalsXSs);
 
+    /**
+     * The X of the first accidental on a line that overflows the staff.
+     *
+     * @param lineColumns at their final X, not empty
+     */
+    double overflowAccidentalsXSs(LineColumns lineColumns) {
+        return lineColumns.contentRightEdgeXSs() + leadInSs();
+    }
+
     /** From the first accidental to the staff's right edge, on a line that fits. */
     final double accidentalsToStaffEndSs() {
         return extent.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
@@ -208,7 +236,9 @@ public abstract sealed class CautionaryKeySignature {
      * On a line that fits the staff, the accidentals end
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS} short of the staff's right edge. On a line
      * that overflows, the whole cautionary stands after the rightmost edge of the line's content and
-     * adds to the overflow, so that it is never drawn on top of the music.
+     * adds to the overflow, so that it is never drawn on top of the music. There, a barline that the
+     * cautionary draws also stands far enough right that the hyphen or the melisma line that the last
+     * syllable opens into the next line keeps its minimum length in front of it.
      *
      * @param columns the columns of the line that this cautionary ends, at their final X; not empty
      *                when {@code staffFit} is {@link StaffFit#OVERFLOWS}
@@ -217,7 +247,7 @@ public abstract sealed class CautionaryKeySignature {
         return placedAt(switch (staffFit) {
             case WITHIN_STAFF ->
                 columns.line().getSong().getLineWidthSs().value() - accidentalsToStaffEndSs();
-            case OVERFLOWS -> columns.contentRightEdgeXSs() + leadInSs();
+            case OVERFLOWS -> overflowAccidentalsXSs(columns);
         });
     }
 }

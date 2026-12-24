@@ -50,7 +50,6 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
@@ -96,6 +95,7 @@ import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.SpanFactory.tupletOver;
 import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
@@ -414,12 +414,10 @@ class MusicXmlSchemaTest extends UnitTest {
     private static List<StaffElement> bars() {
         var elements = new ArrayList<StaffElement>();
 
-        for (var type : ElementType.values()) {
-            if (type.isBar()) {
-                var bar = bar(type);
-                ElementWrite.writeDetached(bar, new ElementWrite.PutAttachment(moved(new AnnotationAttachment(Annotation.of("Fine")))));
-                elements.addAll(List.of(crotchet(), bar));
-            }
+        for (var type : barTypes().toList()) {
+            var bar = bar(type);
+            ElementWrite.writeDetached(bar, new ElementWrite.PutAttachment(moved(new AnnotationAttachment(Annotation.of("Fine")))));
+            elements.addAll(List.of(crotchet(), bar));
         }
 
         return elements;

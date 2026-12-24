@@ -91,7 +91,7 @@ class StaffHeaderPointerTest extends E2ETest {
         app.pause();
 
         try {
-            app.robot().moveMouse(score.elementScreenPoint(SONG.at(Place.FIRST_NOTE)));
+            app.robot().moveMouse(score.elementScreenPoint(SONG.at(Place.SECOND_NOTE)));
             app.pause();
             app.robot().moveMouse(score.staffHeaderPoint(FIRST_LINE));
             app.pause();

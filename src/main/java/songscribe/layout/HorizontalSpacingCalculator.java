@@ -259,19 +259,20 @@ public final class HorizontalSpacingCalculator {
      *                insertion preview splices a not-yet-added column in — so any line-scoped
      *                floor must key off the pair's elements rather than off their position in
      *                this list.
+     * @param cautionary {@code null} when the line draws none
      */
-    private static List<Spring> buildSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
+    private static List<Spring> buildSprings(
+        List<ElementColumn> columns, Line line, @Nullable CautionaryKeySignature cautionary) {
+
         var springs = new ArrayList<Spring>();
 
         for (var i = 0; i < columns.size() - 1; i++) {
             springs.add(buildSpring(ColumnGap.at(columns, i), line));
         }
 
-        if (!springs.isEmpty()
-            && cautionaryAfter(columns.getLast(), line, keys) instanceof CautionaryKeySignature.BehindBarLine) {
-
+        if (!springs.isEmpty() && cautionary instanceof CautionaryKeySignature.BehindBarLine) {
             var lastGapIndex = springs.size() - 1;
-            var floorSs = connectorExitFloorSs(ColumnGap.at(columns, lastGapIndex));
+            var floorSs = LyricPlace.endingAt(columns, lastGapIndex).minDistanceToCautionaryBarLineSs();
 
             springs.set(lastGapIndex, springs.getLast().withStrutAtLeastSs(floorSs));
         }
@@ -279,28 +280,10 @@ public final class HorizontalSpacingCalculator {
         return springs;
     }
 
-    /**
-     * A hyphen or a melisma that runs on into the next line stops in front of the closing barline when
-     * a cautionary stands behind it, so its minimum length must fit there.
-     *
-     * @param lastGap the gap in front of that closing barline
-     */
-    private static double connectorExitFloorSs(ColumnGap lastGap) {
-        var lyric = lastGap.lyricBefore();
+    private static List<Spring> buildLiftedSprings(
+        List<ElementColumn> columns, Line line, @Nullable CautionaryKeySignature cautionary) {
 
-        return lyric.opensConnector()
-            ? lyric.rightReachSs() + lyric.gapToLineExitSs() + LineCrossingLimits.CAUTIONARY_GAP_SS
-            : 0;
-    }
-
-    private static @Nullable CautionaryKeySignature cautionaryAfter(
-        ElementColumn lastColumn, Line line, LineKeys keys) {
-
-        return CautionaryKeySignature.from(keys, lastColumn.getElement(), line.getSong().getLineRest());
-    }
-
-    private static List<Spring> buildLiftedSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
-        return LyricLift.applyLyricLift(buildSprings(columns, line, keys), columns);
+        return LyricLift.applyLyricLift(buildSprings(columns, line, cautionary), columns);
     }
 
     /**
@@ -308,25 +291,38 @@ public final class HorizontalSpacingCalculator {
      * solves, so a gap built from fewer corrections puts the preview where the element does not
      * land.
      *
-     * @param columns as for a solve; a column of an element that is not on {@code line} is allowed
+     * @param columns    as for a solve; a column of an element that is not on {@code line} is allowed
+     * @param cautionary the {@link LineSolution#cautionary} of the line that {@code columns} measure
      * @return one spring per gap, whose natural length is the gap on a line with room to spare
      */
-    static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line, LineKeys keys) {
-        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, keys), columns);
+    static List<Spring> buildIdealSprings(
+        List<ElementColumn> columns, Line line, @Nullable CautionaryKeySignature cautionary) {
+
+        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, cautionary), columns);
     }
 
     /**
-     * The horizontal solve for one line. Both {@link LayoutEngine} and the insertion pre-check
-     * ({@link InsertionSpacingCalculator}) run the identical solve through {@link #solveLine} /
-     * {@link #solveChain}, so they can never disagree.
+     * The horizontal solve for one line.
+     *
+     * @param cautionary             {@code null} when the line draws none
+     * @param barBeforeCautionaryXSs the X of the last column when it is a bar that the cautionary
+     *                               stands behind, in place of the X that the gaps give it;
+     *                               {@code null} when the line ends in no such bar, or overflows the
+     *                               staff, and the last column then keeps the X that the gaps give it
      */
-    public record LineSolution(double firstXSs, List<Spring> springs, SpringSolveResult result) {
+    public record LineSolution(
+        double firstXSs,
+        List<Spring> springs,
+        SpringSolveResult result,
+        @Nullable CautionaryKeySignature cautionary,
+        @Nullable Double barBeforeCautionaryXSs
+    ) {
         public LineSolution {
             springs = List.copyOf(springs);
         }
 
-        public boolean isInfeasible() {
-            return result.isInfeasible();
+        StaffFit staffFit() {
+            return result.isInfeasible() ? StaffFit.OVERFLOWS : StaffFit.WITHIN_STAFF;
         }
     }
 
@@ -359,28 +355,16 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * The span the gaps may consume leaves the last glyph's right edge, not its origin, at or
-     * before the margin. Shared by full layout and the insertion pre-check.
-     */
-    public static SpringSolveResult solveChain(
-        List<Spring> springs,
-        double firstXSs,
-        double trailingReservationSs,
-        double staffRightMarginSs) {
-
-        var availableSpanSs = staffRightMarginSs - firstXSs - trailingReservationSs;
-        return SpringSpacer.solve(springs, availableSpanSs);
-    }
-
-    /**
      * The score clips everything past the end of the staff, so a syllable ends before it. The
      * connector that the syllable opens into the next line ends before the barline of a cautionary, or
      * before the end of the staff when there is none. The "?" of a missing lyric asks for no room there.
      *
-     * @param columns never empty
+     * @param columns    never empty
+     * @param cautionary {@code null} when the line draws none
      */
-    private static double trailingReservationSs(List<ElementColumn> columns, Line line, LineKeys keys) {
-        var cautionary = cautionaryAfter(columns.getLast(), line, keys);
+    private static double trailingReservationSs(
+        List<ElementColumn> columns, Line line, @Nullable CautionaryKeySignature cautionary) {
+
         var glyphReservationSs = glyphTrailingReservationSs(columns.getLast(), line, cautionary);
         var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
 
@@ -394,15 +378,13 @@ public final class HorizontalSpacingCalculator {
             return glyphReservationSs;
         }
 
-        var gapToStaffEndSs = lastLyric.gapToLineExitSs();
+        var reservationSs = Math.max(glyphReservationSs, lyricRightReachSs + lastLyric.gapToLineExitSs());
 
-        if (cautionary instanceof CautionaryKeySignature.WithOwnBarLine withOwnBarLine
-            && lastLyric.opensConnector()) {
-
-            gapToStaffEndSs += LineCrossingLimits.CAUTIONARY_GAP_SS + withOwnBarLine.barLineToStaffEndSs();
-        }
-
-        return Math.max(glyphReservationSs, lyricRightReachSs + gapToStaffEndSs);
+        return cautionary instanceof CautionaryKeySignature.WithOwnBarLine withOwnBarLine
+            ? Math.max(
+                reservationSs,
+                lastLyric.minDistanceToCautionaryBarLineSs() + withOwnBarLine.barLineToStaffEndSs())
+            : reservationSs;
     }
 
     private static double glyphTrailingReservationSs(
@@ -442,29 +424,45 @@ public final class HorizontalSpacingCalculator {
      *                {@link #solveLine(List, Line)} on a line that holds them.
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
-        var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var springs = buildIdealSprings(columns, line, keys);
+        var song = line.getSong();
+        var lineWidthSs = song.getLineWidthSs().value();
+        var lastColumn = columns.getLast();
+        var cautionary = CautionaryKeySignature.from(keys, lastColumn.getElement(), song.getLineRest());
+        var springs = buildIdealSprings(columns, line, cautionary);
         var firstXSs = calculateAnchorXSs(columns, keys.headerKey());
-        var reservationSs = trailingReservationSs(columns, line, keys);
-        var result = solveChain(springs, firstXSs, reservationSs, lineWidthSs);
+        var reservationSs = trailingReservationSs(columns, line, cautionary);
+        // The reservation includes the last glyph's right extent, so that its right edge, not its
+        // origin, is at or before the margin.
+        var availableSpanSs = lineWidthSs - firstXSs - reservationSs;
+        var result = SpringSpacer.solve(springs, availableSpanSs);
+
+        var barBeforeCautionaryXSs =
+            cautionary instanceof CautionaryKeySignature.BehindBarLine behindBarLine && !result.isInfeasible()
+                ? behindBarLine.barXSs(lastColumn, lineWidthSs)
+                : null;
+        var solution = new LineSolution(firstXSs, springs, result, cautionary, barBeforeCautionaryXSs);
 
         if (LogUtils.isTracingSpacing(LOG)) {
-            var lifted = buildLiftedSprings(columns, line, keys);
-            logLineSolve(columns, line, lifted, springs, result, lineWidthSs - firstXSs - reservationSs);
+            var liftedSprings = buildLiftedSprings(columns, line, cautionary);
+            logLineSolve(new SolveLog(columns, line, liftedSprings, solution, availableSpanSs));
         }
 
-        return new LineSolution(firstXSs, springs, result);
+        return solution;
     }
 
-    private static void logLineSolve(
+    private record SolveLog(
         List<ElementColumn> columns,
         Line line,
-        List<Spring> lifted,
-        List<Spring> corrected,
-        SpringSolveResult result,
-        double availableSpanSs) {
+        List<Spring> liftedSprings,
+        LineSolution solution,
+        double availableSpanSs
+    ) {}
 
-        var solvedSs = result.gapLengthsSs();
+    private static void logLineSolve(SolveLog solveLog) {
+        var columns = solveLog.columns();
+        var availableSpanSs = solveLog.availableSpanSs();
+        var corrected = solveLog.solution().springs();
+        var solvedSs = solveLog.solution().result().gapLengthsSs();
         var naturalSpanSs = 0.0;
 
         for (var spring : corrected) {
@@ -484,10 +482,10 @@ public final class HorizontalSpacingCalculator {
         var sb = new StringBuilder();
         sb.append(String.format(
             "solveLine[line %d]: available=%.2f natural=%.2f -> %s",
-            line.index(), availableSpanSs, naturalSpanSs, verdict));
+            solveLog.line().index(), availableSpanSs, naturalSpanSs, verdict));
 
         for (var i = 0; i < corrected.size(); i++) {
-            var before = lifted.get(i);
+            var before = solveLog.liftedSprings().get(i);
             var after = corrected.get(i);
             var prev = columns.get(i);
             var curr = columns.get(i + 1);

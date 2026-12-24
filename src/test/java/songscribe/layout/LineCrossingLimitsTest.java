@@ -25,12 +25,15 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricNotes.UnsungFollower;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
@@ -45,9 +48,10 @@ import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.note;
-import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
@@ -56,11 +60,12 @@ import static songscribe.layout.LineLayouts.layOut;
 /**
  * On a line that ends in a cautionary key signature, a tie, a hyphen and a melisma line that continue
  * on the next line all stop the same distance from the barline before the accidentals, whether the
- * cautionary or the music draws it. At every staff width at which the line fits, the hyphen or the
- * melisma line keeps its minimum length in front of that barline. On a line with no cautionary, a mark
- * stops at a barline or repeat that stands flush with the end of the staff and at the margin otherwise,
- * and only a tie keeps a gap there. A tie and a melisma line that enter a line start the same distance
- * past its header, with or without a key signature.
+ * cautionary or the music draws it. The hyphen and the melisma line do so also when a rest or, for a
+ * melisma, a note with no syllable follows the last syllable. At every staff width, also one that the line overflows, the hyphen
+ * or the melisma line keeps its minimum length in front of that barline. On a line with no cautionary, a
+ * mark stops at a barline or repeat that stands flush with the end of the staff and at the margin
+ * otherwise, and only a tie keeps a gap there. A tie and a melisma line that enter a line start the same
+ * distance past its header, with or without a key signature.
  */
 class LineCrossingLimitsTest extends UnitTest {
 
@@ -79,15 +84,23 @@ class LineCrossingLimitsTest extends UnitTest {
     private static final double SHORTFALL_SS = 1.0;
 
     private enum LineEnd {
-        NOTE,
+        NO_BAR_LINE,
         BAR_LINE
     }
 
-    private record CrossingCase(LineEnd lineEnd, SyllableEnd syllableEnd) {}
+    /**
+     * @param follower what stands after the last syllable, in front of any barline, or {@code null} for
+     *                 nothing. A tie crosses the line break only from the line's last note, so a case with
+     *                 a follower has no tie.
+     */
+    private record CrossingCase(LineEnd lineEnd, SyllableEnd syllableEnd, @Nullable UnsungFollower follower) {}
 
     static Stream<CrossingCase> crossingCases() {
         return connectorOpeningEnds().flatMap(syllableEnd ->
-            Stream.of(LineEnd.values()).map(lineEnd -> new CrossingCase(lineEnd, syllableEnd)));
+            Stream.of(LineEnd.values()).flatMap(lineEnd -> Stream.concat(
+                Stream.of(new CrossingCase(lineEnd, syllableEnd, null)),
+                UnsungFollower.after(syllableEnd)
+                    .map(follower -> new CrossingCase(lineEnd, syllableEnd, follower)))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -100,19 +113,20 @@ class LineCrossingLimitsTest extends UnitTest {
             var song = atLineWidth(lineWidthSs, () -> songWithCrossingMarks(testCase));
             var layout = layOut(song.getLine(0));
 
-            if (layout.overflowsStaffWidth()) {
-                continue;
+            if (!layout.overflowsStaffWidth()) {
+                fittingWidthsSs.add(lineWidthSs);
             }
-
-            fittingWidthsSs.add(lineWidthSs);
 
             var exitXSs = barLineXSs(testCase.lineEnd(), song, layout) - LineCrossingLimits.CAUTIONARY_GAP_SS;
             var connectors = layout.getLyricConnectors();
 
-            assertThat(layout.tieLayouts()).hasSize(1);
-            assertThat(layout.tieLayouts().getFirst().endXSs())
-                .as("the end of the tie at a staff width of %s", lineWidthSs)
-                .isCloseTo(exitXSs, within(TOLERANCE_SS));
+            if (testCase.follower() == null) {
+                assertThat(layout.tieLayouts()).hasSize(1);
+                assertThat(layout.tieLayouts().getFirst().endXSs())
+                    .as("the end of the tie at a staff width of %s", lineWidthSs)
+                    .isCloseTo(exitXSs, within(TOLERANCE_SS));
+            }
+
             assertThat(connectors).hasSize(1);
 
             var connector = connectors.getFirst();
@@ -184,19 +198,18 @@ class LineCrossingLimitsTest extends UnitTest {
     }
 
     static Stream<LineEndCase> lineEndCases() {
-        return Stream.of(
-            new LineEndCase("an empty line stops a mark at the margin",
-                List::of, LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN),
+        var barCases = barTypes().flatMap(barType -> Stream.of(
+            new LineEndCase("a %s flush with the staff end stops a mark".formatted(barType),
+                () -> List.of(bar(barType)), LastElementAt.STAFF_END, ExpectedStop.LAST_BAR),
+            new LineEndCase("a %s short of the staff end stops no mark".formatted(barType),
+                () -> List.of(bar(barType)), LastElementAt.SHORT_OF_STAFF_END, ExpectedStop.STAFF_MARGIN)));
+        var otherCases = Stream.of(
             new LineEndCase("a note at the staff end stops no mark",
                 () -> List.of(note(STAFF_POSITION)), LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN),
-            new LineEndCase("a barline flush with the staff end stops a mark",
-                () -> List.of(singleBarline()), LastElementAt.STAFF_END, ExpectedStop.LAST_BAR),
-            new LineEndCase("a repeat flush with the staff end stops a mark",
-                () -> List.of(repeatRight()), LastElementAt.STAFF_END, ExpectedStop.LAST_BAR),
-            new LineEndCase("a barline short of the staff end stops no mark",
-                () -> List.of(singleBarline()), LastElementAt.SHORT_OF_STAFF_END, ExpectedStop.STAFF_MARGIN),
             new LineEndCase("a breath mark at the staff end stops no mark",
                 () -> List.of(breathMark()), LastElementAt.STAFF_END, ExpectedStop.STAFF_MARGIN));
+
+        return Stream.concat(barCases, otherCases);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -205,20 +218,27 @@ class LineCrossingLimitsTest extends UnitTest {
         var line = buildSong(builder -> testCase.elements().get().forEach(builder::append)).getLine(0);
         var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
         var lineWidthSs = line.getSong().getLineWidthSs().value();
-        var stopXSs = lineWidthSs;
+        var lastColumn = columns.columns().getLast();
+        var shortfallSs = testCase.lastElementAt() == LastElementAt.STAFF_END ? 0.0 : SHORTFALL_SS;
+        lastColumn.setXSs(lineWidthSs - lastColumn.getRightExtentSs() - shortfallSs);
+        var stopXSs = testCase.stop() == ExpectedStop.LAST_BAR ? lastColumn.getXSs() : lineWidthSs;
 
-        if (!columns.columns().isEmpty()) {
-            var lastColumn = columns.columns().getLast();
-            var shortfallSs = testCase.lastElementAt() == LastElementAt.STAFF_END ? 0.0 : SHORTFALL_SS;
-            lastColumn.setXSs(lineWidthSs - lastColumn.getRightExtentSs() - shortfallSs);
+        assertOnlyATieKeepsAGap(new StaffHeader(line.getRunningKey()), columns, stopXSs);
+    }
 
-            if (testCase.stop() == ExpectedStop.LAST_BAR) {
-                stopXSs = lastColumn.getXSs();
-            }
-        }
+    @Test
+    void testOnAnEmptyLineWithNoCautionaryAMarkStopsAtTheMarginAndOnlyATieKeepsAGap() {
+        var line = buildSong(_ -> {}).getLine(0);
+        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
 
-        var header = new StaffHeader(line.getRunningKey());
+        assertOnlyATieKeepsAGap(
+            new StaffHeader(line.getRunningKey()), columns, line.getSong().getLineWidthSs().value());
+    }
 
+    /**
+     * @param stopXSs where a mark that continues on the next line stops
+     */
+    private static void assertOnlyATieKeepsAGap(StaffHeader header, LineColumns columns, double stopXSs) {
         assertThat(LineCrossingLimits.forLyrics(header, columns, null).exitXSs())
             .as("a hyphen or a melisma line")
             .isCloseTo(stopXSs, within(TOLERANCE_SS));
@@ -235,21 +255,26 @@ class LineCrossingLimitsTest extends UnitTest {
 
     private static double barLineXSs(LineEnd lineEnd, Song song, LayoutResult layout) {
         return switch (lineEnd) {
-            case NOTE -> {
-                assertThat(layout.cautionary()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
-                yield ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionary()).barLineXSs();
+            case NO_BAR_LINE -> {
+                assertThat(layout.cautionaryPlacement())
+                    .isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+                yield ((CautionaryKeySignature.Placement.WithBarLine) layout.cautionaryPlacement()).barLineXSs();
             }
 
             case BAR_LINE -> {
-                assertThat(layout.cautionary())
+                assertThat(layout.cautionaryPlacement())
                     .isInstanceOf(CautionaryKeySignature.Placement.AccidentalsOnly.class);
-                yield layout.getElementXSs(song.getLine(0).getElement(1));
+                yield layout.getElementXSs(song.getLine(0).getElements().getLast());
             }
         };
     }
 
-    /** One note with a long syllable, tied to the first note of a second line in another key. */
+    /**
+     * One note with a long syllable, in front of a second line in another key. With no follower, the
+     * note is tied to the first note of that line.
+     */
     private static Song songWithCrossingMarks(CrossingCase testCase) {
+        var follower = testCase.follower();
         var song = buildSong(
             line -> {
                 line.line().setKey(Key.NO_ACCIDENTALS);
@@ -257,6 +282,10 @@ class LineCrossingLimitsTest extends UnitTest {
                     note(STAFF_POSITION),
                     Script.LATIN,
                     new Lyric.Syllable(text(LONG_SYLLABLE), testCase.syllableEnd())));
+
+                if (follower != null) {
+                    line.append(follower.newElement());
+                }
 
                 if (testCase.lineEnd() == LineEnd.BAR_LINE) {
                     line.append(singleBarline());
@@ -267,7 +296,9 @@ class LineCrossingLimitsTest extends UnitTest {
                 line.append(note(STAFF_POSITION));
             });
 
-        tieAcrossTheLineBreak(song);
+        if (follower == null) {
+            tieAcrossTheLineBreak(song);
+        }
 
         return song;
     }

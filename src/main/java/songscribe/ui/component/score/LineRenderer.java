@@ -27,15 +27,12 @@ import java.awt.geom.RoundRectangle2D;
 
 import songscribe.dom.Beam;
 import songscribe.dom.DocPx;
-import songscribe.dom.ElementType;
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutResult;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.edit.GraceModeManager;
@@ -193,7 +190,6 @@ class LineRenderer {
     private void renderElements(Graphics2D g2, LineInvariants invariants, ElementFrame lineFrame) {
         var noteRenderer = StaffElementRenderer.getInstance();
         var line = invariants.requireCurrentLine();
-        var layoutResult = invariants.getLayoutResult();
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
             for (var i = 0; i < line.elementCount(); i++) {
@@ -202,7 +198,7 @@ class LineRenderer {
                 var color = getElementColor(i, invariants);
                 g2.setColor(color);
 
-                var overrideXSs = computeOverrideXSs(lineFrame, i, element, layoutResult);
+                var overrideXSs = computeOverrideXSs(lineFrame, i, invariants);
 
                 var frame = lineFrame.withElement(i, overrideXSs);
                 noteRenderer.render(invariants, frame, element, g2);
@@ -211,21 +207,35 @@ class LineRenderer {
     }
 
     /**
-     * @return {@link Double#NaN} if no override applies (no shift, element before boundary,
-     *     or element is a final double barline which is never shifted)
+     * @return {@link Double#NaN} when the preview does not move the element
      */
-    private static double computeOverrideXSs(
-        ElementFrame lineFrame,
-        int elementIndex,
-        StaffElement element,
-        LayoutResult layoutResult
-    ) {
+    private static double computeOverrideXSs(ElementFrame lineFrame, int elementIndex, LineInvariants invariants) {
+        var shiftSs = previewShiftSs(lineFrame, elementIndex, invariants);
+
+        if (shiftSs == 0) {
+            return Double.NaN;
+        }
+
+        var element = invariants.requireCurrentLine().getElement(elementIndex);
+
+        return invariants.getLayoutResult().getElementXSs(element) + shiftSs;
+    }
+
+    /**
+     * How far right the grace-note insertion preview moves the element at {@code elementIndex}, and
+     * everything drawn with it. 0 without a preview, for an element in front of the insertion point, and
+     * for a bar pinned at the end of the staff.
+     */
+    private static double previewShiftSs(ElementFrame lineFrame, int elementIndex, LineInvariants invariants) {
         var previewShift = lineFrame.previewShift();
-        return previewShift != null
-            && previewShift.displaces(elementIndex)
-            && element.getType() != ElementType.FINAL_DOUBLE_BARLINE
-            ? layoutResult.getElementXSs(element) + previewShift.shiftSs()
-            : Double.NaN;
+
+        if (previewShift == null || !previewShift.displaces(elementIndex)) {
+            return 0;
+        }
+
+        var element = invariants.requireCurrentLine().getElement(elementIndex);
+
+        return invariants.getLayoutResult().isPinnedAtStaffEnd(element) ? 0 : previewShift.shiftSs();
     }
 
     private Color getElementColor(int elementIndex, LineInvariants invariants) {
@@ -277,9 +287,8 @@ class LineRenderer {
         var line = invariants.requireCurrentLine();
 
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            var anchorIdx = beam.requireAnchorElementIndex();
-            renderWithPreviewShiftIfNeeded(g2, frame, anchorIdx,
-                () -> beamRenderer.renderBeams(g2, invariants, beam));
+            var shiftSs = previewShiftSs(frame, beam.requireAnchorElementIndex(), invariants);
+            renderShifted(g2, shiftSs, () -> beamRenderer.renderBeams(g2, invariants, beam));
         }
     }
 
@@ -287,29 +296,19 @@ class LineRenderer {
         var tieRenderer = TieRenderer.getInstance();
 
         for (var tieLayout : invariants.getLayoutResult().tieLayouts()) {
-            renderWithPreviewShiftIfNeeded(g2, frame, previewShiftStartOf(tieLayout.placement()),
-                () -> tieRenderer.renderTie(g2, tieLayout, invariants));
+            var shiftSs = previewShiftSs(frame, tieLayout.placement().range().begin(), invariants);
+            renderShifted(g2, shiftSs, () -> tieRenderer.renderTie(g2, tieLayout, invariants));
         }
     }
 
-    private static int previewShiftStartOf(Line.TiePlacement placement) {
-        return placement.range().begin();
-    }
+    private static void renderShifted(Graphics2D g2, double shiftSs, Runnable render) {
+        if (shiftSs == 0) {
+            render.run();
+            return;
+        }
 
-    private static void renderWithPreviewShiftIfNeeded(
-        Graphics2D g2,
-        ElementFrame frame,
-        int spanStart,
-        Runnable render
-    ) {
-        var previewShift = frame.previewShift();
-
-        if (previewShift != null && previewShift.displaces(spanStart)) {
-            try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
-                g2.translate(previewShift.shiftSs(), 0);
-                render.run();
-            }
-        } else {
+        try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
+            g2.translate(shiftSs, 0);
             render.run();
         }
     }
@@ -319,10 +318,10 @@ class LineRenderer {
     }
 
     private void renderKeyChanges(Graphics2D g2, LineInvariants invariants) {
-        var cautionary = invariants.getLayoutResult().cautionary();
+        var cautionaryPlacement = invariants.getLayoutResult().cautionaryPlacement();
 
-        if (cautionary != null) {
-            KeySignatureRenderer.getInstance().renderCautionary(g2, cautionary, invariants);
+        if (cautionaryPlacement != null) {
+            KeySignatureRenderer.getInstance().renderCautionary(g2, cautionaryPlacement, invariants);
         }
     }
 
@@ -335,35 +334,18 @@ class LineRenderer {
     }
 
     private void renderAttachments(Graphics2D g2, LineInvariants invariants, ElementFrame lineFrame) {
-        var articulationRenderer = ArticulationRenderer.getInstance();
-        var lyricTextRenderer = LyricTextRenderer.getInstance();
-        var line = lc.getLine();
+        var line = invariants.requireCurrentLine();
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
-            var previewShift = lineFrame.previewShift();
-            var attachmentShiftActive = false;
+        for (var i = 0; i < line.elementCount(); i++) {
+            // The translate of renderShifted moves the attachments, so an X override here would move
+            // them twice.
+            var frame = lineFrame.withElement(i, Double.NaN);
+            var element = line.getElement(i);
 
-            for (var i = 0; i < line.elementCount(); i++) {
-                if (!attachmentShiftActive && previewShift != null && previewShift.displaces(i)) {
-                    g2.translate(previewShift.shiftSs(), 0);
-                    attachmentShiftActive = true;
-                }
-
-                // Attachments use the cumulative g2.translate above for the preview shift,
-                // not a per-element X override, so the override is always absent here.
-                var frame = lineFrame.withElement(i, Double.NaN);
-                var element = line.getElement(i);
-
-                // Tier 1: Articulations (near-note)
-                if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
-                    articulationRenderer.render(invariants, frame, note, g2);
-                }
-
-                AttachmentRenderer.getInstance().render(invariants, frame, element, g2);
-
-                // Tier 5: Lyric syllable text, or a missing-lyric mark (below staff)
-                lyricTextRenderer.render(invariants, frame, element, g2);
-            }
+            renderShifted(
+                g2,
+                previewShiftSs(lineFrame, i, invariants),
+                () -> renderAttachmentsOf(element, g2, invariants, frame));
         }
 
         // Tier 2: Trills (rendered separately as they may span multiple notes)
@@ -371,6 +353,20 @@ class LineRenderer {
 
         // Tier 5: Lyric span connectors (hyphens, extenders) — line-level
         LyricConnectorRenderer.getInstance().render(g2, invariants);
+    }
+
+    private static void renderAttachmentsOf(
+        StaffElement element, Graphics2D g2, LineInvariants invariants, ElementFrame frame) {
+
+        // Tier 1: Articulations (near-note)
+        if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
+            ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
+        }
+
+        AttachmentRenderer.getInstance().render(invariants, frame, element, g2);
+
+        // Tier 5: Lyric syllable text, or a missing-lyric mark (below staff)
+        LyricTextRenderer.getInstance().render(invariants, frame, element, g2);
     }
 
     void renderSelectionBand(Graphics2D g2) {

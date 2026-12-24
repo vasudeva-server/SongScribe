@@ -54,11 +54,16 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
         return from(edit.projectedLine(), lyricMeasurement);
     }
 
+    /** The line must hold at least one column. */
+    public HorizontalSpacingCalculator.LineSolution solution() {
+        return HorizontalSpacingCalculator.solveLine(columns, line, keys);
+    }
+
     /**
      * Judged against the line width of the line's song. Only a line that overflows with every gap at
      * its narrowest does not fit. A line with no elements always fits.
      */
     public boolean fits() {
-        return columns.isEmpty() || !HorizontalSpacingCalculator.solveLine(columns, line, keys).isInfeasible();
+        return columns.isEmpty() || solution().staffFit() == StaffFit.WITHIN_STAFF;
     }
 }

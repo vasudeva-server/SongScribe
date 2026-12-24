@@ -305,6 +305,11 @@ public final class StaffElementFactory {
         return Stream.of(ElementType.values()).filter(ElementType::isBar);
     }
 
+    /** Every bar type that can stand in front of the last bar of a song. */
+    public static Stream<ElementType> barTypesBeforeTheSongsEnd() {
+        return barTypes().filter(type -> type != ElementType.FINAL_DOUBLE_BARLINE);
+    }
+
     /**
      * A mid-line key change establishing {@code key}.
      *

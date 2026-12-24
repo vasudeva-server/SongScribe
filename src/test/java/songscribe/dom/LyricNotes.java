@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -158,6 +159,32 @@ public final class LyricNotes {
     public static Stream<SyllableEnd> connectorOpeningEnds() {
         return Stream.of(SyllableEnd.values())
                      .filter(end -> end.continuesWord() || end.startsMelisma());
+    }
+
+    /**
+     * An element with no syllable that can stand between a line's last syllable and the end of the line,
+     * while the connector that the syllable opens still runs into the next line.
+     */
+    public enum UnsungFollower {
+        REST(StaffElementFactory::crotchetRest),
+        NOTE_WITHOUT_SYLLABLE(StaffElementFactory::crotchet);
+
+        private final Supplier<StaffElement> element;
+
+        UnsungFollower(Supplier<StaffElement> element) {
+            this.element = element;
+        }
+
+        /** The followers of a syllable that ends in {@code end}, which must open a connector. */
+        public static Stream<UnsungFollower> after(SyllableEnd end) {
+            // A hyphen that a note with no syllable follows ends at that note, and never leaves the line.
+            return Stream.of(values())
+                         .filter(follower -> follower == REST || !end.continuesWord());
+        }
+
+        public StaffElement newElement() {
+            return element.get();
+        }
     }
 
     public static SyllableText text(String raw) {
