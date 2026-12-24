@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 public enum TextRule {
 
     /**
-     * The text without the characters that {@link #removeUnstorableCharacters} removes, and with no
+     * The text without the characters that an XML 1.0 document cannot hold, and with no
      * white space at either end, as {@link String#strip()} defines white space. A no-break space
      * beside visible text stays.
      */
@@ -55,7 +55,8 @@ public enum TextRule {
 
     private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\R");
 
-    private static final String LINE_FEED = "\n";
+    /** What a cleaned text holds for a line break. */
+    static final String LINE_FEED = "\n";
 
     private static final Pattern MULTIPLE_SPACES_PATTERN = Pattern.compile("(?<=\\S) +");
 
@@ -129,8 +130,8 @@ public enum TextRule {
     }
 
     /**
-     * @return whether {@code text} holds a character that shows on the page and that
-     *     {@link #removeUnstorableCharacters} keeps. These do not show: white space, a control
+     * @return whether {@code text} holds a character that shows on the page and that an XML 1.0
+     *     document can hold. These do not show: white space, a control
      *     character, a format character such as a zero-width joiner, and any other character that
      *     draws nothing on its own, such as a Hangul filler, a variation selector or the blank
      *     braille pattern. A no-break space is white space here, though {@link String#isBlank()}
@@ -142,8 +143,8 @@ public enum TextRule {
 
     /**
      * @return the lines of {@code text} that {@linkplain #hasVisibleText have visible text}, in order,
-     *     each {@linkplain String#stripTrailing() stripped at its end} and with no character that
-     *     {@link #removeUnstorableCharacters} removes
+     *     each {@linkplain String#stripTrailing() stripped at its end} and with no character that an
+     *     XML 1.0 document cannot hold
      */
     public static Stream<String> visibleLines(String text) {
         return LINE_BREAK_PATTERN.splitAsStream(text)
@@ -162,13 +163,8 @@ public enum TextRule {
         return LINE_BREAK_PATTERN.matcher(text).replaceAll(LINE_FEED);
     }
 
-    /**
-     * Returns {@code text} without the characters that an XML 1.0 document cannot hold. A song file
-     * with one of them does not open again, so no text of a song may hold one.
-     *
-     * @invariant every character that an XML 1.0 document can hold stays, in its order
-     */
-    static String removeUnstorableCharacters(String text) {
+    // A song file with a character that an XML 1.0 document cannot hold does not open again.
+    private static String removeUnstorableCharacters(String text) {
         return UNSTORABLE_CHARACTER_PATTERN.matcher(text).replaceAll("");
     }
 

@@ -44,7 +44,7 @@ public record CreditedName(String text) {
      * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}
      */
     public CreditedName {
-        var lines = TextRule.visibleLines(text).collect(Collectors.joining("\n"));
+        var lines = TextRule.visibleLines(text).collect(Collectors.joining(TextRule.LINE_FEED));
         text = lines.isEmpty() ? SRI_CHINMOY_NAME : TextRule.TYPOGRAPHIC.clean(lines);
     }
 

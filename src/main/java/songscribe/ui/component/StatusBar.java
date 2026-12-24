@@ -46,7 +46,6 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.PreviewElementDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
-import songscribe.util.StringUtils;
 import songscribe.util.UIUtils;
 
 /**
@@ -149,8 +148,9 @@ public final class StatusBar extends JPanel {
     }
 
     private static <E extends StaffElement & Dottable> String getDurationText(E element) {
-        return StringUtils.capitalizeSentence(
-            getDotPrefix(element.dots()) + element.getType().label());
+        var text = getDotPrefix(element.dots()) + element.getType().label();
+
+        return text.substring(0, 1).toUpperCase() + text.substring(1);
     }
 
     private static String getDotPrefix(Dots dots) {

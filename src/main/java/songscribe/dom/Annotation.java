@@ -30,7 +30,7 @@ import songscribe.util.Copyable;
  *
  * <p>{@link #lines()} is never empty. Every line {@linkplain TextRule#hasVisibleText has
  * visible text}, so the annotation can be seen and clicked, and no line has trailing white space or a
- * character that {@link TextRule#removeUnstorableCharacters} removes.
+ * character that an XML 1.0 document cannot hold.
  * An annotation placed {@link Direction#UP} has exactly one line; one placed
  * {@link Direction#DOWN} may have several.
  */
@@ -49,8 +49,6 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     public static final Alignment DEFAULT_ALIGNMENT = Alignment.LEFT;
 
     public static final Direction DEFAULT_PLACEMENT = Direction.UP;
-
-    private static final String LINE_SEPARATOR = "\n";
 
     /**
      * An element of {@code lines} that holds a line break is several lines. When
@@ -129,7 +127,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      * The lines joined with {@code \n}.
      */
     public String text() {
-        return String.join(LINE_SEPARATOR, lines);
+        return String.join(TextRule.LINE_FEED, lines);
     }
 
     @Override

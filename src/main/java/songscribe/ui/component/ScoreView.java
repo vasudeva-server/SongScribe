@@ -31,7 +31,6 @@ import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -57,7 +56,6 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.SongNumber;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
@@ -101,7 +99,6 @@ import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
-import songscribe.util.StringUtils;
 
 /**
  * Manages and draws the music score and its lyrics, and handles input for editing it.
@@ -614,18 +611,6 @@ public final class ScoreView
         }
 
         MessageCenter.post(new ActiveScriptDidChangeNotification());
-    }
-
-    public String getSuggestedFileName() {
-        var metadata = getSong().getMetadata();
-        // A title may hold one line break, and a filename may not, so the break
-        // becomes a space here.
-        var title = StringUtils.stripLinefeeds(metadata.title().text());
-        var titleInFileName = StringUtils.stripDiacritics(title);
-
-        return metadata.number() instanceof SongNumber.Numbered numbered
-            ? String.format(Locale.ROOT, "%03d %s", numbered.value(), titleInFileName)
-            : titleInFileName;
     }
 
     /**

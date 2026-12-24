@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.util;
+package songscribe.ui.component.score;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ViewPx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,7 +70,7 @@ class BalancedWrapTest extends UnitTest {
             return BalancedWrap.wrap(
                 text,
                 FIXED_WIDTH_METRICS,
-                maxWidthColumns * CHARACTER_WIDTH_VIEW_PX
+                new ViewPx(maxWidthColumns * CHARACTER_WIDTH_VIEW_PX)
             );
         }
     }

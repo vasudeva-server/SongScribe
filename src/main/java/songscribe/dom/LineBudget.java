@@ -35,8 +35,6 @@ import java.util.List;
  */
 public record LineBudget(int lines) {
 
-    private static final String LINE_FEED = "\n";
-
     public LineBudget {
         if (lines < 1) {
             throw new IllegalArgumentException("A line budget needs at least 1 line: " + lines);
@@ -50,7 +48,7 @@ public record LineBudget(int lines) {
      *     the last, which is the line that the user is about to type
      */
     public boolean allowsWhileEditing(String text) {
-        var typedLines = List.of(text.split(LINE_FEED, -1));
+        var typedLines = List.of(text.split(TextRule.LINE_FEED, -1));
 
         return typedLines.size() <= lines
             && typedLines.subList(0, typedLines.size() - 1).stream().allMatch(TextRule::hasVisibleText);
@@ -74,11 +72,11 @@ public record LineBudget(int lines) {
     public String foldWhileEditing(String text) {
         var folded = new ArrayList<>(fold(text));
 
-        if (TextRule.withLineFeeds(text).endsWith(LINE_FEED) && folded.size() < lines) {
+        if (TextRule.withLineFeeds(text).endsWith(TextRule.LINE_FEED) && folded.size() < lines) {
             folded.add("");
         }
 
-        return String.join(LINE_FEED, folded);
+        return String.join(TextRule.LINE_FEED, folded);
     }
 
     /**

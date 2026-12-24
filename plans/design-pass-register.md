@@ -185,7 +185,7 @@ table, never up the numbers.
 | 26f1 | Edit operations | `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | After 20: the operations read `ElementSelection`, `RangeQueries` and `SelectionCoordinator`. Above row 24a because the actions and the score view read these types. |
 | 28a | Preferences | `prefs`; `util`: `LengthUnit`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | *Independent.* `LengthUnit` is a `PrefsValue`, and `PrefsUpgrade` reads it. |
 | 28b | Text | `util`: `StringUtils` | 🔄 | *Independent.* It takes no type from another row. |
-| 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b: `FileUtils` reads `StringUtils.INDEX_NOT_FOUND`. |
+| 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils`, `ExtensionFileFilter` | ⏳ | After 28b, which changes `FileUtils`. |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
 | 26f2 | macOS bridge | `ui/platform/mac`: `ObjC`, `MacCursor`, `MacWindowControls` | ⏳ | *Independent.* `MacCursor` and `MacWindowControls` read `ObjC` and no other type of the application. Above row 23a because the appearance, the menus, the preview element and the main window read these types. |
 | 26f3 | Appearance | `ui`: `Appearance`, `AppearanceManager`; `util`: `SystemThemeDetector` | ⏳ | After 26f2 and 28a: `SystemThemeDetector` reads `ObjC`, `Appearance` is a `PrefsValue`, and `AppearanceManager` reads `Prefs`. Above row 23a because `PreferencesDialog` reads the two `ui` types. |
@@ -1230,6 +1230,9 @@ when the user changes the decision.
   user is about to type may be empty, and a space typed into an empty title stays. A deletion is never
   refused: an empty first line that it leaves goes when the user types on the second line or leaves the
   field.
+- The file name that Save suggests for a song that was never saved holds a space in place of each
+  character of the title that a file name cannot hold (`/ \ : * ? " < > |`), as it does for a line
+  break: "AC/DC" suggests "AC DC".
 
 **Attachments and playback**
 

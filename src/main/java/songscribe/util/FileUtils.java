@@ -29,6 +29,8 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
+import com.formdev.flatlaf.util.SystemInfo;
+
 public final class FileUtils {
 
     private FileUtils() {}
@@ -39,7 +41,7 @@ public final class FileUtils {
         var fileName = path.getFileName().toString();
         var lastDot = fileName.lastIndexOf('.');
 
-        if (lastDot == StringUtils.INDEX_NOT_FOUND) {
+        if (lastDot == -1) {
             return "";
         }
 
@@ -49,7 +51,7 @@ public final class FileUtils {
     public static String getPathWithoutExtension(String path) {
         var lastDot = path.lastIndexOf('.');
 
-        if (lastDot == StringUtils.INDEX_NOT_FOUND) {
+        if (lastDot == -1) {
             return path;
         }
 

@@ -60,7 +60,7 @@ public record SongTitle(String text) {
     public SongTitle {
         text = LINE_BUDGET.fold(text).stream()
             .map(TextRule.TYPOGRAPHIC_PLAIN_A::clean)
-            .collect(Collectors.joining("\n"));
+            .collect(Collectors.joining(TextRule.LINE_FEED));
     }
 
     /**

@@ -1044,7 +1044,7 @@ public class MainFrame extends JFrame {
     private boolean chooseFileAndWrite() {
         var document = scoreView.getDocument();
         var suggestedFileName = document.getFile() == null
-            ? scoreView.getSuggestedFileName()
+            ? scoreView.getSong().getMetadata().suggestedFileName()
             : getDisplayName();
         var saveFile = PlatformFileDialog.showSaveDialog(
             this,

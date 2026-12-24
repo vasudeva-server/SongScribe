@@ -35,7 +35,6 @@ import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
-import songscribe.util.BalancedWrap;
 import songscribe.util.GraphicsState;
 
 /**
@@ -188,8 +187,8 @@ final class TitleText {
     private MeasuredText measure(Block block) {
         var scale = block.scale();
         var font = scale.zoomedFont(block.font());
-        var lineWidthViewPx = scale.toViewPx(block.wrapWidthSs()).sizePx();
-        var key = new MeasureKey(block.text(), font, lineWidthViewPx);
+        var lineWidth = scale.toViewPx(block.wrapWidthSs());
+        var key = new MeasureKey(block.text(), font, lineWidth.sizePx());
         var cached = memo;
 
         if (cached != null && key.equals(cached.key())) {
@@ -197,7 +196,7 @@ final class TitleText {
         }
 
         var metrics = TextMeasurement.fontMetrics(font);
-        var wrapped = BalancedWrap.wrap(block.text(), metrics, lineWidthViewPx);
+        var wrapped = BalancedWrap.wrap(block.text(), metrics, lineWidth);
         var renderedCount = Math.min(wrapped.size(), kind.maxRenderedLines());
         var lines = wrapped
             .subList(0, renderedCount)

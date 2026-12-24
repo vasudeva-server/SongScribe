@@ -52,7 +52,6 @@ import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.UserOffset;
-import songscribe.util.StringUtils;
 
 public final class LineIO {
 
@@ -83,7 +82,7 @@ public final class LineIO {
         var begin = 0;
         var end = str.indexOf(';', begin);
 
-        while (end != StringUtils.INDEX_NOT_FOUND) {
+        while (end != -1) {
             consumer.accept(begin, end);
             begin = end + 1;
             end = str.indexOf(';', begin);
@@ -162,7 +161,7 @@ public final class LineIO {
         private static SegmentParts parseSegmentAB(String str, int begin, int end) {
             var firstComma = str.indexOf(',', begin);
             var secondComma = str.indexOf(',', firstComma + 1);
-            var hasData = secondComma != StringUtils.INDEX_NOT_FOUND && secondComma < end;
+            var hasData = secondComma != -1 && secondComma < end;
             var bEnd = hasData ? secondComma : end;
             var a = Integer.parseInt(str.substring(begin, firstComma));
             var b = Integer.parseInt(str.substring(firstComma + 1, bEnd));

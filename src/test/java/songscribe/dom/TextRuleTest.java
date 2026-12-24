@@ -56,14 +56,22 @@ class TextRuleTest extends UnitTest {
     @Test
     void testOnlyTheCharactersThatAnXmlDocumentCannotHoldAreRemoved() {
         var storable = List.of(
-            "\t", "\n", "\r", " ", "퟿", "", "�", "𐀀", "􏿿");
+            "\t", "\n", " ","퟿", "", "�", "𐀀", "􏿿");
         var unstorable = List.of(
-            "\0", "\b", "\u000B", "\f", "\u000E", "\u001F", "\uD800", "\uDFFF", "￾", "￿");
+            "\0", "\b", "\u000E", "\u001F", "\uD800", "\uDFFF", "￾", "￿");
 
         assertThat(storable).allSatisfy(character ->
-            assertThat(TextRule.removeUnstorableCharacters("a" + character + "b")).isEqualTo("a" + character + "b"));
+            assertThat(TextRule.PLAIN.clean("a" + character + "b")).isEqualTo("a" + character + "b"));
         assertThat(unstorable).allSatisfy(character ->
-            assertThat(TextRule.removeUnstorableCharacters("a" + character + "b")).isEqualTo("ab"));
+            assertThat(TextRule.PLAIN.clean("a" + character + "b")).isEqualTo("ab"));
+    }
+
+    @Test
+    void testEachLineBreakOfATextBecomesALineFeed() {
+        var lineBreaks = List.of("\r\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029");
+
+        assertThat(lineBreaks).allSatisfy(lineBreak ->
+            assertThat(TextRule.PLAIN.clean("a" + lineBreak + "b")).isEqualTo("a\nb"));
     }
 
     private record VisibleTextCase(String description, String text, boolean visible) {

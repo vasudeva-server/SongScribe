@@ -35,7 +35,7 @@ public class PreferencesOpenAction
         // to another index, so the mouse interaction grace mode is in keeps going underneath it.
         super(
             mainFrame,
-            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_SETTINGS)),
+            ActionPresentation.named(Strings.get(Strings.ACTION_SETTINGS)).withCommand("settings"),
             PreferencesDialog::new,
             Flag.ENABLED_IN_GRACE_MODE
         );

@@ -24,7 +24,7 @@ package songscribe.dom;
  *
  * <p>A {@link Metronome} always draws a glyph and a {@link TextOnly} always draws text, so every
  * tempo draws something. A marking's description never has leading or trailing whitespace, or a
- * character that {@link TextRule#removeUnstorableCharacters} removes.
+ * character that an XML 1.0 document cannot hold.
  */
 public sealed interface TempoMarking {
 

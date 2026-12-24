@@ -4,14 +4,19 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: `src/main/java/songscribe/util/StringUtils.java`. Tests:
-`src/test/java/songscribe/util/StringUtilsTest.java`.
+**Target.** The row named `src/main/java/songscribe/util/StringUtils.java` and
+`src/test/java/songscribe/util/StringUtilsTest.java`. Steps 2 and 3 dissolved both. Production now:
+`src/main/java/songscribe/dom/TextRule.java`, `src/main/java/songscribe/dom/LineBudget.java`,
+`src/main/java/songscribe/ui/component/score/BalancedWrap.java`, and
+`suggestedFileName()` of `src/main/java/songscribe/dom/SongMetadata.java`. Tests now:
+`src/test/java/songscribe/dom/TextRuleTest.java`, `src/test/java/songscribe/dom/LineBudgetTest.java`,
+`src/test/java/songscribe/ui/component/score/BalancedWrapTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system: the class `StringUtils`. `findings-1.md` holds the member sets. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | 🔄 | ⏳ | — | `StringUtils` still holds `INDEX_NOT_FOUND`, `capitalizeSentence`, `toKebabCase`, `stripDiacritics` and `stripLinefeeds`; this step places each and deletes the class. `BalancedWrap` is in `util` until this step decides its package. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -45,7 +50,9 @@ Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
 - `util/StringUtilsTest` was changed by pass 12b and is untriaged. Pass 18g changed it too, for
-  `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`. **→ Step 5.**
+  `StringUtils.hasVisibleText`, `visibleLines` and `cleanText`. Steps 2 and 3 split the class into
+  `dom/TextRuleTest`, `dom/LineBudgetTest` and `ui/component/score/BalancedWrapTest`, and the cases for
+  those three members are in `TextRuleTest`. **→ Step 5.**
 
 ## Findings raised
 
@@ -54,47 +61,36 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-All in `src/main/java/songscribe/util/StringUtils.java`, from the map of step 1:
+Paths are under `src/main/java/songscribe/` unless stated.
 
-- **→ Step 3.** `DIACRITICS_PATTERN`, `MULTIPLE_SPACES_PATTERN`, `LINE_BREAK_PATTERN` and `LF_PATTERN`
-  are public `Pattern`s. The map saw no outside user of the first two. The other two let a caller
-  apply the rule itself (`dom/Annotation.java:86`, `dom/SongTitle.java:61`).
-- **→ Step 3.** Placement: `wrapText` serves only `ui/component/score/TitleText.java:200`.
-  `INDEX_NOT_FOUND` is a JDK sentinel that `util/FileUtils.java:47,61` and `io/LineIO.java:86,165`
-  read. `capitalizeSentence` (`StatusBar`), `toKebabCase` (`ActionPresentation`), `stripDiacritics`
-  and `stripLinefeeds` (`ScoreView`), and `normalizeLineEndings` (`InputUtils`) each have one caller.
-  The map saw no outside caller of `toTypographic`, `collapseMultipleSpaces` and
-  `removeUnstorableCharacters`.
-- **→ Step 3.** `ui/component/ScoreView.java:662-663` uses `stripLinefeeds` and `stripDiacritics` to
-  build a suggested file name, which is the subject of row `28c`.
-- **→ Step 3.** `dom/SongTitle.java:64` `.filter(line -> !line.isEmpty())` looks unreachable: the
-  fold yields only visible lines, and the split drops the trailing empty one.
-- **→ Step 3.** Redundant guards in `util/StringUtils.java`: `toKebabCase` `:129`, `toTypographic`
-  `:210` (its one caller returns first at `:490`), the `SHORT_A_PATTERN.find()` pre-check `:496`.
-- **→ Step 3.** `util/StringUtils.java:134`: the `PLUS_MINUS_PATTERN` pass (`:44`, misnamed) can match
-  nothing, since `:133` already turns each run that holds a hyphen into one `-`.
-- **→ Step 3.** Not fixed: `capitalizeSentence` `:123-124` and `toKebabCase` `:134` change case in the
-  default locale; `toKebabCase` builds an action command (`ui/action/ActionPresentation.java:59`).
-- **→ Step 3.** `wrapText` takes `int maxWidth`; `ui/component/score/TitleText.java:191,200` unwraps
-  a `ViewPx`.
-- **→ Step 3.** Check-then-convert pairs on raw text: `Annotation.hasText` then `of`
-  (`ui/dialog/AnnotationDialog.java:121`), `TempoMarking.TextOnly.accepts` (`dom/TempoMarking.java:79`).
-- **→ Step 4.** `util/StringUtils.java:208` Javadoc "Does not trim. Idempotent."; label comments on
-  constants `:87-92`.
-- **→ Step 5.** `StringUtilsTest.java:88-89` uses production `collapseMultipleSpaces` and
-  `stripLinefeeds` as the oracle of a `wrapText` test.
-- **→ Step 3.** `TextRule.removeUnstorableCharacters` is package-private, and its callers outside
-  `TextRule` are `TextRuleTest` and Javadoc links in `dom/Annotation.java` and `dom/TempoMarking.java`.
-- **→ Step 3.** `SongTitle` and `SongSubtitle` each hold `MAX_LINES` (an `int`, for `{@value}` and for
-  `ui/component/score/TitleKind.java:42,52` and `ui/dialog/SongSettingsTitleTab.java:83`) beside a
-  `LineBudget` built from it.
-- **→ Step 5.** `BalancedWrapTest` has no case table check that the lines hold every word in order;
-  the test that did it used production code as its oracle and step 2 removed it.
+- **→ Step 4.** `TextRule.holdsLineBreak` and `TextRule.withLineFeeds` need a check of their Javadoc.
+  The Javadocs of `TextRule`, `LineBudget` and `SongMetadata.suggestedFileName` were written or moved
+  in steps 2 and 3 and are not checked against `.claude/rules/contracts.md`. The Javadoc of
+  `ui/component/score/BalancedWrap` came with the code from `StringUtils.wrapText` and needs the same
+  check after its move and its `ViewPx` parameter. `dom/TextRule.java` holds label comments on its
+  typographic constants.
+- **→ Step 5.** `SongMetadata.suggestedFileName` has no test. `StatusBar.getDurationText` and the three
+  literal action commands have none.
+- **→ Step 5.** `src/test/java/songscribe/dom/AnnotationTest.java:150-157` tests
+  `Annotation.holdsLineBreak`, which only delegates to `TextRule`.
+- **→ Step 5.** `BalancedWrapTest` has no check that the lines hold every word in order. The test that
+  did it used production code as its oracle, and step 2 removed it.
+- **→ Step 5.** `TextRuleTest` has no case for `TextRule.TYPOGRAPHIC` or `TYPOGRAPHIC_PLAIN_A` on quotes
+  beyond those of `processTextCases`, and `ProcessTextCase.expectedUnder` selects by one rule.
 - **→ Step 7.** `e2e/SongSettingsDialogTest.testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabsAndTheScoreShowsTheTitle`
   changed in step 2 (`Attribution.PLACE_RULE`), and no run covers it yet.
-- **→ Step 4.** `capitalizeSentence`, `toKebabCase`, `stripDiacritics`, `stripLinefeeds`,
-  `normalizeLineEndings` and `collapseMultipleSpaces` have no Javadoc.
-- **→ Step 5.** None of those six has a test, and `toTypographic` has none.
+- **→ Step 7.** Step 3 changed what these do, and no e2e run covers them yet: the file name that Save
+  suggests (`SongMetadata.suggestedFileName`, read at `ui/component/MainFrame.java:1046`); the action
+  commands `"about"`, `"settings"` and `"song-settings"`; the duration text of the status bar
+  (`ui/component/StatusBar.getDurationText`); the title field filter
+  (`ui/component/InputUtils.MaxLinesDocumentFilter`), which now takes each Unicode line terminator as a
+  line break.
+- **→ Step 9.** Behavior that changed, for the report: a line terminator other than `\n`, `\r\n` and
+  `\r` in a song text (U+0085, U+2028, U+2029, a form feed, a vertical tab) is now a line break in every
+  text; a form feed and a vertical tab were removed before. The suggested file name of a numbered song
+  with an empty title is the number alone, with no space at its end. The suggested name has one space
+  for each run of white space and of `/ \ : * ? " < > |`. The action commands of About, Settings and
+  Song Settings no longer change with the language of the interface.
 
 ## Domain promises decided
 

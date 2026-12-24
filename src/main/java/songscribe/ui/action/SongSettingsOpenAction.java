@@ -44,7 +44,8 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
     private SongSettingsOpenAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_SONG_SETTINGS))
+            ActionPresentation.named(Strings.get(Strings.ACTION_SONG_SETTINGS))
+                .withCommand("song-settings")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, MENU_SHORTCUT_MASK)),
             frame -> new SongSettingsDialog(frame, new SongSettingsController(frame).ops()),
             Flag.DISABLE_WHEN_PLAYING

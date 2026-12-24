@@ -43,7 +43,7 @@ public final class AboutOpenAction extends UIAction implements UIAction.AppMenuA
         // going underneath it.
         super(
             mainFrame,
-            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_ABOUT)),
+            ActionPresentation.named(Strings.get(Strings.ACTION_ABOUT)).withCommand("about"),
             Flag.OPENS_DIALOG,
             Flag.ENABLED_IN_GRACE_MODE
         );

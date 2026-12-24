@@ -41,6 +41,6 @@ public record SongSubtitle(String text) {
      * @invariant idempotent: {@code new SongSubtitle(subtitle.text())} equals {@code subtitle}
      */
     public SongSubtitle {
-        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join("\n", LINE_BUDGET.fold(text)));
+        text = TextRule.TYPOGRAPHIC_PLAIN_A.clean(String.join(TextRule.LINE_FEED,LINE_BUDGET.fold(text)));
     }
 }

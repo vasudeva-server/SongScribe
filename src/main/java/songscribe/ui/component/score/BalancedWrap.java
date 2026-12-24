@@ -18,13 +18,15 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.util;
+package songscribe.ui.component.score;
 
 import java.awt.FontMetrics;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
+
+import songscribe.dom.ViewPx;
 
 /**
  * The wrap of a text into balanced lines.
@@ -40,9 +42,7 @@ import java.util.regex.Pattern;
  * makes it a balance rather than a total: one line left far short costs more than
  * several left slightly short, so the minimum is the even split.
  */
-public final class BalancedWrap {
-
-    private static final Pattern LINE_FEED_PATTERN = Pattern.compile("\n");
+final class BalancedWrap {
 
     // Separates words when wrapping. Any whitespace run breaks a line, and the wrapped
     // result rejoins with single spaces, so how the words were spaced does not survive.
@@ -68,7 +68,7 @@ public final class BalancedWrap {
      *                 while a line feed ends the line it falls on
      * @param metrics  the metrics of the font the text will be drawn in, which decide
      *                 where the breaks fall
-     * @param maxWidth the width in pixels a line may occupy
+     * @param maxWidth the width a line may occupy
      * @return the wrapped lines, in order, top to bottom
      * @invariant the result is never empty; text with no words yields one empty line
      * @invariant no line in the result is empty, except the single empty line yielded by
@@ -85,12 +85,11 @@ public final class BalancedWrap {
      * feed replaced by a space, stripped, with its whitespace runs collapsed — no word is
      * dropped, duplicated or reordered
      */
-    public static List<String> wrap(String text, FontMetrics metrics, int maxWidth) {
+    static List<String> wrap(String text, FontMetrics metrics, ViewPx maxWidth) {
+        var maxWidthViewPx = maxWidth.sizePx();
         var lines = new ArrayList<String>();
 
-        for (var segment : LINE_FEED_PATTERN.split(text, -1)) {
-            lines.addAll(wrapSegment(segment, metrics, maxWidth));
-        }
+        text.lines().forEach(segment -> lines.addAll(wrapSegment(segment, metrics, maxWidthViewPx)));
 
         if (lines.isEmpty()) {
             return List.of("");

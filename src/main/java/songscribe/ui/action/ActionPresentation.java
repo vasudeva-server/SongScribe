@@ -24,8 +24,6 @@ import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
-import static songscribe.util.StringUtils.toKebabCase;
-
 /**
  * What an action shows in a menu and on a toolbar button, and the key that fires it. A
  * {@code null} part is one the action does not have. Build one with {@link #named} or
@@ -50,13 +48,6 @@ public record ActionPresentation(
 
     public static ActionPresentation named(String name) {
         return new ActionPresentation(name, null, null, null, null);
-    }
-
-    /**
-     * The action command is the name in kebab case, so it follows the language of the name.
-     */
-    public static ActionPresentation namedWithKebabCommand(String name) {
-        return named(name).withCommand(toKebabCase(name));
     }
 
     /**
