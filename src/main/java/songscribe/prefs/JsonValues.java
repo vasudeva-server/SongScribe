@@ -38,11 +38,10 @@ public final class JsonValues {
     }
 
     /**
-     * A JSON number always becomes a {@link Long}, so a stored value round-trips through both
-     * {@code Prefs.getInt} and {@code Prefs.getLong}.
+     * A JSON number always becomes a {@link Long}, which is how {@code Prefs} stores a number.
      *
-     * @param element no element of a JSON array is itself an object or an array
-     * @return the Java value, or {@code null} only for {@link com.google.gson.JsonNull}
+     * @return {@code null} when the element holds no value that a preference can have: JSON
+     *     {@code null}, or a list with an item that is not text, a number or a yes/no value
      */
     public static @Nullable Object toJavaValue(JsonElement element) {
         if (element.isJsonPrimitive()) {
@@ -67,6 +66,10 @@ public final class JsonValues {
             var list = new ArrayList<String>();
 
             for (var item : element.getAsJsonArray()) {
+                if (!item.isJsonPrimitive()) {
+                    return null;
+                }
+
                 list.add(item.getAsString());
             }
 

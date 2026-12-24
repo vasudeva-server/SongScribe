@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * An {@link ObservableValue} that views storage owned by something else, never a second copy of
- * it. {@link ViewProperty} is the view that can also write the storage.
+ * it.
  *
  * <p>Whoever constructs a view calls {@link #notifyObservers} at each change of the storage, and
  * releases whatever registration does that. Storage that outlives the bindings made on it has one

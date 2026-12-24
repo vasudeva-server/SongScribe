@@ -25,6 +25,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.util.Arrays;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.InputVerifier;
@@ -53,12 +54,10 @@ import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 import songscribe.dom.Ss;
-import songscribe.dom.ViewPx;
 import songscribe.font.AttributionFonts;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
-import songscribe.font.TextMeasurement;
 import songscribe.layout.TextBlock;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -119,8 +118,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         Controls.text(composerField, Timing.ON_COMMIT, text -> new CreditedName(text).text());
     private final Property<String> lyricist =
         Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).text());
-    private final Property<LyricsSource> lyricsSource = Controls.item(lyricsSourceCombo);
-    private final Property<MusicSource> musicSource = Controls.item(musicSourceCombo);
+    private final Property<LyricsSource> lyricsSource = Controls.selectedItem(lyricsSourceCombo);
+    private final Property<MusicSource> musicSource = Controls.selectedItem(musicSourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
     private final Property<Boolean> arrangement = Controls.selected(arrangementCheck);
@@ -416,27 +415,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     private static void alignLabelWidths(JLabel... labels) {
-        // Measure the text width with the shared screen render context, whose
-        // antialiasing and fractional metrics match how FlatLaf actually
-        // paints it. This runs at build time, before the labels are in a
-        // realized window, where the default getPreferredSize() measures
-        // without those hints and rounds down — leaving the widest label ~1px
-        // short of its locked width and triggering an ellipsis ("Place:" ->
-        // "Pla...").
-        var widthViewPx = 0;
+        var texts = Arrays.stream(labels).map(JLabel::getText).toList();
 
         for (var label : labels) {
-            var insets = label.getInsets();
-            var textWidthViewPx = new ViewPx(
-                TextMeasurement.textAdvance(label.getFont(), label.getText())
-            ).sizePx();
-            widthViewPx = Math.max(widthViewPx, textWidthViewPx + insets.left + insets.right);
-        }
-
-        for (var label : labels) {
-            var fixed = new Dimension(widthViewPx, label.getPreferredSize().height);
-            label.setPreferredSize(fixed);
-            label.setMinimumSize(fixed);
+            UIUtils.fixWidthToWidest(label, texts);
         }
     }
 

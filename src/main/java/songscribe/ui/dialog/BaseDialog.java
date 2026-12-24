@@ -594,6 +594,10 @@ public abstract class BaseDialog implements Disposable {
                     @Override
                     public void windowLostFocus(WindowEvent e) {
                         savedFocusOwner = dialog.getFocusOwner();
+
+                        for (var tab : tabs) {
+                            tab.windowDidLoseFocus();
+                        }
                     }
 
                     @Override
@@ -971,6 +975,8 @@ public abstract class BaseDialog implements Disposable {
         }
 
         protected void tabWillHide() {}
+
+        protected void windowDidLoseFocus() {}
 
         @Override
         public Component add(Component comp) {

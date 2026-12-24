@@ -9,8 +9,8 @@ Run by `/design-pass 29` — register row `29`, *Bindings*.
 Production:
 
 - `src/main/java/songscribe/binding/`: `Binding.java`, `Bindings.java`, `Computed.java`,
-  `ConvertedProperty.java`, `DependencyTracker.java`, `ObservableValue.java`, `ObservableView.java`,
-  `Observers.java`, `Property.java`, `StoredProperty.java`, `Subscription.java`, `TrackedValue.java`,
+  `DependencyTracker.java`, `ObservableValue.java`, `ObservableView.java`, `Observers.java`,
+  `Property.java`, `StoredProperty.java`, `StoredView.java`, `Subscription.java`, `TrackedValue.java`,
   `Transform.java`, `ValueProperty.java`, `ViewProperty.java`, `WritableValue.java`, `WriteGuard.java`,
   `package-info.java`
 - `src/main/java/songscribe/ui/binding/`: `BoundText.java`, `Controls.java`, `RoutesTextWrites.java`,

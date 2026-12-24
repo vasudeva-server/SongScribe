@@ -393,6 +393,20 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
+    void testOneClickOnOkClosesTheDialogWhenLeavingTheTitleNormalizesIt() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("the title is not normalized before the click")
+            .isEqualTo(TYPED_TITLE);
+        ok(dialog);
+
+        dialog.requireNotVisible();
+    }
+
+    @Test
     void testCancelDiscardsTheEditsOnBothTabsAndAReopeningShowsTheSongsValues() {
         score.newSong();
         var before = metadata();

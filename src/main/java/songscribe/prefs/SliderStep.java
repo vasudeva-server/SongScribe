@@ -33,16 +33,6 @@ public interface SliderStep extends PrefsValue {
     /** @return the text under this step's notch, or {@code null} for a notch left unmarked */
     @Nullable String label();
 
-    static <E extends Enum<E> & SliderStep> int[] positions(Class<E> type) {
-        var positions = new int[type.getEnumConstants().length];
-
-        for (var i = 0; i < positions.length; i++) {
-            positions[i] = i;
-        }
-
-        return positions;
-    }
-
     /** A {@code null} element is a step left unmarked. */
     static <E extends Enum<E> & SliderStep> @Nullable String[] labels(Class<E> type) {
         var steps = type.getEnumConstants();

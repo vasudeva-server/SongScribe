@@ -25,22 +25,43 @@ import java.util.List;
 /** The observers of one value, or of several values that notify as one. */
 final class Observers {
 
-    private final List<Runnable> observers = new ArrayList<>();
+    private final List<Registration> registrations = new ArrayList<>();
 
     /** The same {@code Runnable} may be registered more than once, and each registration is cancelled on its own. */
     Subscription add(Runnable onNotify) {
-        observers.add(onNotify);
+        var registration = new Registration(onNotify);
+        registrations.add(registration);
 
-        return () -> observers.remove(onNotify);
+        return registration;
     }
 
     /**
-     * An action registered during a pass is not run by that pass; one cancelled during a pass
-     * may still be run by it.
+     * An action registered during a pass is not run by that pass, and one cancelled during a
+     * pass is not run after its cancellation.
      */
     void notifyObservers() {
-        for (var observer : List.copyOf(observers)) {
-            observer.run();
+        for (var registration : List.copyOf(registrations)) {
+            if (!registration.cancelled) {
+                registration.onNotify.run();
+            }
+        }
+    }
+
+    /** One registration of an action. Not a record, because two of the same action must not be equal. */
+    private final class Registration implements Subscription {
+
+        private final Runnable onNotify;
+
+        private boolean cancelled = false;
+
+        Registration(Runnable onNotify) {
+            this.onNotify = onNotify;
+        }
+
+        @Override
+        public void cancel() {
+            cancelled = true;
+            registrations.remove(this);
         }
     }
 }

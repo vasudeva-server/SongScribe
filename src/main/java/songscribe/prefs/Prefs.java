@@ -37,6 +37,7 @@ import java.util.Set;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -48,14 +49,14 @@ import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PrefsDidChangeNotification;
+import songscribe.util.FileUtils;
 
 /**
  * The user's preferences: the store, the file behind it, and the observable views of it.
  *
- * <p>The views are notified before the {@code PrefsDidChangeNotification} is posted, so code
- * reacting to both sees bound controls already settled. A view is not a resource: one per key,
- * kept for the life of the store; the observations a caller takes on it are the caller's to
- * cancel.
+ * <p>The {@code PrefsDidChangeNotification} is posted before the views are notified, so an
+ * observer of a view finds the application already changed. A {@code put} or {@code reset} of
+ * one key notifies the views of that key and no other. A view needs no release.
  *
  * <p>Reading and writing are EDT-only: every {@code put}, {@code reset} and {@code resetAll}
  * notifies the views, {@code songscribe.binding} is unsynchronized, and so is the store.
@@ -138,47 +139,20 @@ public final class Prefs {
         return ((Number) getOrDefault(key)).intValue();
     }
 
-    public static long getLong(PrefsKey key) {
-        return ((Number) getOrDefault(key)).longValue();
-    }
-
     public static boolean getBoolean(PrefsKey key) {
         return (Boolean) getOrDefault(key);
     }
 
-    /**
-     * Returns the observable, writable view of {@code key} as an int.
-     *
-     * @param key the preference to view
-     * @return the view
-     */
     public static StoredProperty<Integer> intProperty(PrefsKey key) {
         return storedView(key).converted(new Transform<>(stored -> ((Number) stored).intValue(), Integer::longValue));
     }
 
-    /**
-     * Returns the observable, writable view of {@code key} as a boolean.
-     *
-     * @param key the preference to view
-     * @return the view
-     */
     public static StoredProperty<Boolean> booleanProperty(PrefsKey key) {
         return storedView(key).converted(new Transform<>(stored -> (Boolean) stored, value -> value));
     }
 
     /**
-     * Returns the observable, writable view of {@code key} as a constant of {@code type}.
-     *
-     * <p>The typed view a control binds to directly: a radio group answers its enum, this
-     * answers the same enum, and the two are bound with nothing in between. Reading
-     * converts through {@link PrefsValue#storedValue} case-insensitively, and writing
-     * stores the chosen constant's stored value.
-     *
-     * @param <E> the enum the preference holds
-     * @param key the preference to view
-     * @param type the enum class, needed to enumerate the constants a stored value is
-     *     matched against
-     * @return the view, whose {@code get} follows {@link #getChoice}
+     * @return a view whose {@code get} follows {@link #getChoice}
      * @throws IllegalStateException from {@code get}, if the default for {@code key}
      *     names no constant either
      */
@@ -190,23 +164,10 @@ public final class Prefs {
     }
 
     /**
-     * Reads {@code key} as a constant of {@code type}.
+     * A stored value is matched without regard to case. A stored value that names no
+     * constant reads as the default, because a file from an older version can hold one.
      *
-     * <p>The typed read beside {@link #getString} and {@link #getInt}, and the one place
-     * an enum preference is decoded.
-     *
-     * <p><b>A stored value naming no constant reads as the default</b> — the one
-     * {@code defaults.json} gives for this key — rather than throwing or answering null.
-     * A file written by an older version may hold a value this one no longer knows, so an
-     * unreadable value is an expected input, and falling back to the default is what
-     * every caller wanted anyway.
-     *
-     * @param <E> the enum the preference holds
-     * @param key the preference to read
-     * @param type the enum class whose constants the stored value is matched against
-     * @return the constant the stored value names, or the one the default names
-     * @throws IllegalStateException if the default names no constant either, which is a
-     *     broken {@code defaults.json} rather than a bad stored value
+     * @throws IllegalStateException if the default names no constant either
      */
     public static <E extends Enum<E> & PrefsValue> E getChoice(PrefsKey key, Class<E> type) {
         return constantFor(key, type, getString(key));
@@ -241,16 +202,16 @@ public final class Prefs {
     }
 
     /**
-     * One per key, or only the view this class notified would report a change. It is untyped,
-     * because the type a caller wants is not a property of the preference. A write through
-     * the view reaches {@link #save}, which notifies it, hence
-     * {@link WriteNotification#FROM_SOURCE}.
+     * Every result for a key comes from one {@link ViewProperty}, or only the results of the
+     * one this class notified would report a change. It is untyped, because the type a caller
+     * wants is not a property of the preference. A write through a result reaches
+     * {@link #save}, which notifies them all, hence {@link WriteNotification#FROM_SOURCE}.
      */
-    private static ViewProperty<Object> storedView(PrefsKey key) {
+    private static StoredProperty<Object> storedView(PrefsKey key) {
         return INSTANCE.properties.computeIfAbsent(
             key,
             _ -> new ViewProperty<>(() -> getOrDefault(key), value -> putValue(key, value), WriteNotification.FROM_SOURCE)
-        );
+        ).stored();
     }
 
     public static String getDefaultString(SystemPrefsKey key) {
@@ -325,10 +286,6 @@ public final class Prefs {
         putValue(key, (long) value);
     }
 
-    public static void put(PrefsKey key, long value) {
-        putValue(key, value);
-    }
-
     public static void put(PrefsKey key, boolean value) {
         putValue(key, value);
     }
@@ -394,7 +351,8 @@ public final class Prefs {
             var result = parseJsonObject(JsonParser.parseReader(reader).getAsJsonObject());
             LOG.info("Preferences loaded from: {}", prefsFile);
             return result;
-        } catch (IOException e) {
+        } catch (IOException | JsonParseException | IllegalStateException e) {
+            // Gson throws IllegalStateException for an empty file and for JSON that is not an object.
             LOG.warn("Failed to load preferences from {}", prefsFile, e);
             return new HashMap<>();
         }
@@ -404,10 +362,13 @@ public final class Prefs {
         var result = new HashMap<String, Object>();
 
         for (var entry : json.entrySet()) {
+            var key = entry.getKey();
             var value = JsonValues.toJavaValue(entry.getValue());
 
             if (value != null) {
-                result.put(entry.getKey(), value);
+                result.put(key, value);
+            } else {
+                LOG.warn("Ignored the preference '{}', because its value cannot be used", key);
             }
         }
 
@@ -416,8 +377,8 @@ public final class Prefs {
 
     private void save(PrefsKey changedKey) {
         writeToFile();
-        notifyProperties(changedKey);
         MessageCenter.post(new PrefsDidChangeNotification(changedKey));
+        notifyProperties(changedKey);
     }
 
     private void notifyProperties(PrefsKey changedKey) {
@@ -441,7 +402,7 @@ public final class Prefs {
             var merged = new HashMap<>(defaults);
             merged.putAll(store);
             merged.keySet().removeAll(systemDefaultKeys);
-            Files.writeString(prefsFile, GSON.toJson(merged), StandardCharsets.UTF_8);
+            FileUtils.replaceContent(prefsFile, GSON.toJson(merged).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             LOG.warn("Failed to save preferences to {}", prefsFile, e);
         }

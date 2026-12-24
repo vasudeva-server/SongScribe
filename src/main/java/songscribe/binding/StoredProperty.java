@@ -26,4 +26,7 @@ import org.jspecify.annotations.Nullable;
  * A two-way binding starts from its value, so that binding a control to it cannot overwrite what
  * is stored.
  */
-public sealed interface StoredProperty<T extends @Nullable Object> extends Property<T> permits ConvertedProperty {}
+public sealed interface StoredProperty<T extends @Nullable Object> extends Property<T> permits StoredView {
+
+    <S extends @Nullable Object> StoredProperty<S> converted(Transform<T, S> transform);
+}

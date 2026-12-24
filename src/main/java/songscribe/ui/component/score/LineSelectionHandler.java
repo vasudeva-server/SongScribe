@@ -49,6 +49,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
+import songscribe.ui.playback.PlaybackController;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
@@ -337,14 +338,12 @@ class LineSelectionHandler {
      * anyway: {@code mouseMoved} clears the insertion preview over a lyric box. The
      * {@link LineComponent#hasPreviewElement()} guard is only for a layout that changes with no
      * song change, which can put lyric text under the preview; insertion wins there.
+     * <p>
+     * The score does not play when this is called.
      *
      * @param target {@code null} when the press landed on nothing
      */
     boolean handleEditModePress(@Nullable HitTarget target) {
-        if (MidiController.isPlaying()) {
-            return false;
-        }
-
         if (lc.hasPreviewElement()) {
             return false;
         }
@@ -418,7 +417,9 @@ class LineSelectionHandler {
     }
 
     boolean isSelectionActive(MouseEvent e) {
-        return !MidiController.isPlaying()
+        // A press is refused while the score plays, but playback can start between a press and the
+        // drag that follows it.
+        return !PlaybackController.isPlaying()
             && (lc.getScoreView().getMode() == Mode.SELECT || e.isAltDown());
     }
 

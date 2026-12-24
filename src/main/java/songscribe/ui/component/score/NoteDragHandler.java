@@ -93,15 +93,13 @@ class NoteDragHandler {
     /**
      * Takes the already-resolved hit target. A lyric outranks an element, so a press on lyric
      * text is declined and text drawn over an element's rectangle cannot start a pitch drag.
+     * <p>
+     * The score does not play when this is called.
      */
     boolean handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
         var scoreView = lc.getScoreView();
 
         if (scoreView.getMode() != Mode.SELECT) {
-            return false;
-        }
-
-        if (MidiController.isPlaying()) {
             return false;
         }
 

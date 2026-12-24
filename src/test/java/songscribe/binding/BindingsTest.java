@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -39,13 +40,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the order in which bindings and effects run, and what {@link Bindings#dispose} releases.
  *
  * <p>Everything is arranged through {@link ValueProperty}, {@link ViewProperty},
- * {@link ViewProperty#converted} and {@code computed}, which are real implementations, so
+ * {@link ViewProperty#stored} and {@code computed}, which are real implementations, so
  * nothing here mocks anything.
  */
 class BindingsTest extends UnitTest {
 
     private static final String SERIF = "Serif";
     private static final String SANS = "Sans";
+    private static final String MONO = "Mono";
 
     /** What the transforming binding of the disposal case appends, so a write is visible. */
     private static final String BOLD_SUFFIX = " Bold";
@@ -157,6 +159,21 @@ class BindingsTest extends UnitTest {
     }
 
     @Test
+    void testBindingWritesAChangeThatItsOwnWriteMakesToTheSource() {
+        var source = new ValueProperty<>(SERIF);
+        var target = new ValueProperty<>("");
+        var bindings = new Bindings();
+
+        bindings.bind(target, source);
+        bindings.onNotify(target, () -> source.set(target.get().toUpperCase()));
+
+        source.set(SANS);
+
+        assertThat(source.get()).isEqualTo(SANS.toUpperCase());
+        assertThat(target.get()).isEqualTo(source.get());
+    }
+
+    @Test
     void testBidirectionalNeverWritesBackToTheSideAChangeCameFrom() {
         var spelling = new AtomicReference<>(ZERO_PADDING + REGISTERED_NUMBER);
         var spellingWrites = new AtomicInteger();
@@ -178,7 +195,7 @@ class BindingsTest extends UnitTest {
             },
             ViewProperty.WriteNotification.FROM_WRITE
         );
-        var stored = spelled.converted(new Transform<>(Function.<String>identity(), Function.identity()));
+        var stored = spelled.stored();
         var bindings = new Bindings();
 
         bindings.bindBidirectional(stored, number, new Transform<>(Integer::parseInt, String::valueOf));
@@ -201,17 +218,41 @@ class BindingsTest extends UnitTest {
         assertThat(spellingWrites).hasValue(1);
         assertThat(numberWrites).hasValue(1);
 
-        // The first side goes back to what this binding last gave the second, which holds
-        // another value by now.
-        spelling.set(ZERO_PADDING + OUTSIDE_NUMBER);
-        spelled.notifyObservers();
-
-        assertThat(number.get()).isEqualTo(OUTSIDE_NUMBER);
-
         stored.set(ZERO_PADDING + STORED_NUMBER);
 
         assertThat(number.get()).isEqualTo(STORED_NUMBER);
         assertThat(spelling).hasValue(ZERO_PADDING + STORED_NUMBER);
+    }
+
+    private enum ReturningSide {
+        STORED,
+        SHOWN
+    }
+
+    @ParameterizedTest
+    @EnumSource(ReturningSide.class)
+    void testBidirectionalSideFollowsTheOtherWhenItReturnsToAnEarlierValue(ReturningSide returningSide) {
+        var storage = new AtomicReference<>(SERIF);
+        var stored = storedViewOf(storage);
+        var shown = new ValueProperty<>("");
+        var bindings = new Bindings();
+        bindings.bindBidirectional(stored, shown);
+
+        Property<String> returning = stored;
+        Property<String> other = shown;
+
+        if (returningSide == ReturningSide.SHOWN) {
+            returning = shown;
+            other = stored;
+        }
+
+        returning.set(SANS);
+        other.set(MONO);
+        assertThat(returning.get()).isEqualTo(MONO);
+
+        returning.set(SANS);
+
+        assertThat(other.get()).isEqualTo(SANS);
     }
 
     @Test
@@ -238,6 +279,8 @@ class BindingsTest extends UnitTest {
         var source = new ValueProperty<>(SERIF);
         var plain = new ValueProperty<>("");
         var transformed = new ValueProperty<>("");
+        var stored = storedViewOf(new AtomicReference<>(SERIF));
+        var shown = new ValueProperty<>("");
         var effectRuns = new AtomicInteger();
         var derivedNotifications = new AtomicInteger();
         var bindings = new Bindings();
@@ -246,6 +289,7 @@ class BindingsTest extends UnitTest {
 
         bindings.bind(plain, source);
         bindings.bind(transformed, source, family -> family + BOLD_SUFFIX);
+        bindings.bindBidirectional(stored, shown);
         bindings.onNotify(source, effectRuns::incrementAndGet);
         observerOfDerived.onNotify(derived, derivedNotifications::incrementAndGet);
         assertThat(derived.get()).isEqualTo(SERIF);
@@ -259,5 +303,34 @@ class BindingsTest extends UnitTest {
         assertThat(transformed.get()).isEqualTo(SERIF + BOLD_SUFFIX);
         assertThat(effectRuns).hasValue(0);
         assertThat(derivedNotifications).hasValue(0);
+
+        stored.set(SANS);
+        assertThat(shown.get()).isEqualTo(SERIF);
+
+        shown.set(MONO);
+        assertThat(stored.get()).isEqualTo(SANS);
     }
+
+    @Test
+    void testDisposeDuringANotificationStopsTheBindingsThatHaveNotRunYet() {
+        var source = new ValueProperty<>(SERIF);
+        var target = new ValueProperty<>("");
+        var bindings = new Bindings();
+
+        bindings.onNotify(source, bindings::dispose);
+        bindings.bind(target, source);
+
+        source.set(SANS);
+
+        assertThat(target.get()).isEqualTo(SERIF);
+    }
+
+    private static StoredProperty<String> storedViewOf(AtomicReference<String> storage) {
+        return new ViewProperty<String>(
+            storage::get,
+            storage::set,
+            ViewProperty.WriteNotification.FROM_WRITE
+        ).stored();
+    }
+
 }

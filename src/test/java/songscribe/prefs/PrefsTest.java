@@ -20,30 +20,32 @@
 
 package songscribe.prefs;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import net.engio.mbassy.listener.Handler;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
 import songscribe.binding.Property;
 import songscribe.layout.PageModel;
+import songscribe.message.MessageSubscription;
+import songscribe.message.notification.PrefsDidChangeNotification;
 import songscribe.ui.Appearance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What {@link Prefs}'s observable views of a key promise.
- *
- * <p>A view is the store's own face, so the store is what notifies it: a change made by
- * anything — a direct {@code put} here, a {@code resetAll} anywhere — reaches whoever is
- * observing that key, and reaches nobody observing a different one. That inward
- * direction is what lets a two-way binding over a preference be live rather than
- * write-only, and it is the half no test of the {@code put} API alone would catch.
+ * Tests of {@link Prefs} and its observable views of a key.
  *
  * <p>These share one process-wide store, so every test writes the value it expects
  * before asserting on a change rather than relying on what the store happens to hold.
@@ -58,16 +60,16 @@ class PrefsTest extends UnitTest {
     private static final int FIRST_INSTRUMENT = 60;
     private static final int SECOND_INSTRUMENT = 90;
 
-    /**
-     * A stored page size in a case no constant is spelled in, and deliberately not the
-     * default: a value that falls back would answer the default and look like a match.
-     */
-    private static final String SHOUTED_A4 = "A4";
+    private static final String MESSAGE_POSTED = "message posted";
+    private static final String VIEW_NOTIFIED = "view notified";
 
     /** A stored value naming no constant, as a hand-edited or older file may hold. */
     private static final String UNREADABLE = "quarto";
 
-    /** What one view factory writes and reads back; there is a case for each of them. */
+    /**
+     * The values written through one kind of view: the number view, the yes/no view or
+     * the choice view.
+     */
     private record RoundTripCase(
         String description,
         Supplier<Property<Object>> view,
@@ -76,23 +78,27 @@ class PrefsTest extends UnitTest {
         Supplier<Object> stored
     ) {}
 
-    @Test
-    void testViewIsNotifiedWhenItsKeyIsChangedByAnythingElse() {
-        var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        Prefs.put(PrefsKey.PAGE_SIZE, LETTER);
+    private static final class MessageRecorder {
 
-        var notifications = new AtomicInteger();
-        var bindings = new Bindings();
-        bindings.onNotify(pageSize, notifications::incrementAndGet);
+        private final List<? super String> events;
+        private final MessageSubscription subscription = new MessageSubscription(this);
 
-        try {
-            Prefs.put(PrefsKey.PAGE_SIZE, A4);
-
-            assertThat(notifications).hasValue(1);
-            assertThat(pageSize.get()).isEqualTo(PageModel.Size.A4);
-        } finally {
-            bindings.dispose();
+        MessageRecorder(List<? super String> events) {
+            this.events = events;
         }
+
+        @Handler
+        void prefsDidChange(PrefsDidChangeNotification notification) {
+            events.add(MESSAGE_POSTED);
+        }
+    }
+
+    @AfterEach
+    void restoreWrittenPreferences() {
+        Prefs.reset(PrefsKey.APPEARANCE);
+        Prefs.reset(PrefsKey.INSTRUMENT);
+        Prefs.reset(PrefsKey.PAGE_SIZE);
+        Prefs.reset(PrefsKey.PLAY_SELECTED_NOTE);
     }
 
     @Test
@@ -136,24 +142,27 @@ class PrefsTest extends UnitTest {
         }
     }
 
-    @Test
-    void testStoredKeyReadsBackAsItsConstantWhateverItsCase() {
-        // Two of these enums have a key() that differs from name(), and existing prefs.json
-        // files hold the name() form, so a stored value in the wrong case is what they hold.
-        Prefs.put(PrefsKey.PAGE_SIZE, SHOUTED_A4);
+    @ParameterizedTest
+    @EnumSource(PageModel.Size.class)
+    void testStoredKeyReadsBackAsItsConstantWhateverItsCase(PageModel.Size size) {
+        // A prefs.json file can hold the name() form of a constant, so a stored value in
+        // the wrong case is an expected input.
+        Prefs.put(PrefsKey.PAGE_SIZE, size.storedValue().toUpperCase(Locale.ROOT));
 
         assertThat(Prefs.getChoice(PrefsKey.PAGE_SIZE, PageModel.Size.class))
-            .isEqualTo(PageModel.Size.A4);
+            .isEqualTo(size);
     }
 
     @Test
     void testStoredValueNamingNoConstantReadsAsTheDefault() {
+        Prefs.reset(PrefsKey.PAGE_SIZE);
+        var defaultSize = Prefs.getChoice(PrefsKey.PAGE_SIZE, PageModel.Size.class);
         Prefs.put(PrefsKey.PAGE_SIZE, UNREADABLE);
 
         // A preference is a file a user can edit, so this is an expected input rather
         // than a fault, handled by one rule in one place.
         assertThat(Prefs.getChoice(PrefsKey.PAGE_SIZE, PageModel.Size.class))
-            .isEqualTo(PageModel.Size.LETTER);
+            .isEqualTo(defaultSize);
     }
 
     @Test
@@ -186,6 +195,26 @@ class PrefsTest extends UnitTest {
     }
 
     @Test
+    void testTheApplicationIsToldOfAChangeBeforeTheViewsOfItsKey() {
+        var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
+        Prefs.put(PrefsKey.PAGE_SIZE, LETTER);
+
+        var events = new ArrayList<String>();
+        var bindings = new Bindings();
+        bindings.onNotify(pageSize, () -> events.add(VIEW_NOTIFIED));
+        var recorder = new MessageRecorder(events);
+
+        try {
+            Prefs.put(PrefsKey.PAGE_SIZE, A4);
+
+            assertThat(events).containsExactly(MESSAGE_POSTED, VIEW_NOTIFIED);
+        } finally {
+            recorder.subscription.dispose();
+            bindings.dispose();
+        }
+    }
+
+    @Test
     void testWritingAConstantStoresItsStoredValueRatherThanItsName() {
         // From the other constant, so the assertion cannot pass on what the shared store
         // happened to hold when the test began.
@@ -201,18 +230,20 @@ class PrefsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("roundTripCases")
-    void testWriteThroughTheViewReachesTheStore(RoundTripCase testCase) {
+    void testWriteThroughTheViewReachesTheStoreAndTheView(RoundTripCase testCase) {
         var view = testCase.view().get();
 
         view.set(testCase.firstValue());
 
         assertThat(testCase.stored().get()).isEqualTo(testCase.firstValue());
+        assertThat(view.get()).isEqualTo(testCase.firstValue());
 
-        // Twice, from two different starting values, so the assertion cannot pass on
+        // Twice, from two different starting values, so the assertions cannot pass on
         // whatever the shared store happened to hold when the test began.
         view.set(testCase.secondValue());
 
         assertThat(testCase.stored().get()).isEqualTo(testCase.secondValue());
+        assertThat(view.get()).isEqualTo(testCase.secondValue());
     }
 
     static Stream<RoundTripCase> roundTripCases() {

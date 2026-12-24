@@ -156,10 +156,9 @@ public final class StringUtils {
      * the last one with single spaces.
      *
      * <p><strong>A trailing blank line is the exception, and is kept while the budget has
-     * room for it.</strong> Pressing Enter at the end of a line leaves the text ending in a
-     * break, and that empty last row is the one the caret is now sitting on. Dropping it
-     * would delete the break the instant it was typed and make the next line unreachable.
-     * Committing that text is what drops it; see {@link songscribe.dom.SongTitle}.
+     * room for it.</strong> After a paste of text that ends in a break, that empty last row is
+     * the one the caret is sitting on. Dropping it would move the caret off the line that the
+     * user is about to type. Committing that text is what drops it; see {@link songscribe.dom.SongTitle}.
      *
      * @param text     the text to fold
      * @param maxLines the number of lines the result may occupy; at least 1

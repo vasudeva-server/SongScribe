@@ -364,11 +364,25 @@ the reason for it is still in hand.
   producer of `PrefsKey.ALL`; delete both, and the `key == PrefsKey.ALL`
   branches in `BaseDialog.GeometryResetSubscriber.prefsDidChange` and
   `ScoreViewController.prefsDidChange` that exist only to catch it.
+  `Prefs.reset` has no production caller either. It goes when tests can build
+  their own `PrefsStore`, together with the word `reset` in the class Javadoc of
+  `Prefs` and in the Javadoc of `putMap`. Until then the clean-up of tests calls
+  it.
   `removeObsoleteKeysForTest`/`removeSystemDefaultKeysFromStoreForTest`/
   `writeTypedForTest`/`migrateForTest` and the unflagged `getRawStored`/
   `putRawStored` are visibility relaxations over a load pipeline welded to
   `Prefs`'s constructor — extract a `PrefsStore`, constructed from a path, that
-  the pipeline runs against, so a test can build one directly.
+  the pipeline runs against, so a test can build one directly. The store then
+  needs a test of an empty file, of text that is not JSON, and of JSON that is
+  not an object: each starts with no stored values.
+- **→ Pass 28a.** A value of the wrong kind in a `prefs.json` that was edited by hand, such as text
+  where a number belongs, loads. The first read of it through `Prefs.getInt`, `getBoolean`,
+  `intProperty` or `booleanProperty` then throws `ClassCastException`, which can be at the start of
+  the application. `Prefs.loadStore` must leave such a value out, so that the preference reads as its
+  default, as it does for a damaged list. It waits because the load cannot tell the right kind: a
+  `PrefsKey` does not carry the type of its value, and whether it does is this row's decision. The
+  kind of the default does not give it either: the default of `playbackVolume` is a number, while
+  `Prefs.choiceProperty` stores the choice as text.
 - **→ Pass 28a.** `RecentDocumentsManager.resetForTest`/`reloadForTest` are
   deleted — both had zero callers once the test vault was retired. What remains
   is the shaping: `loadFromPrefs`'s logic (stored strings in, existing paths

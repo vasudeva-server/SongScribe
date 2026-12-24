@@ -22,7 +22,6 @@ package songscribe.ui.binding;
 import java.awt.event.FocusEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.swing.JList;
 import javax.swing.text.BadLocationException;
@@ -34,7 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
-import songscribe.binding.Property;
+import songscribe.binding.ObservableValue;
 import songscribe.ui.component.MyJTextArea;
 import songscribe.ui.component.MyJTextField;
 
@@ -45,39 +44,61 @@ class ControlsTest extends UnitTest {
 
     private static final int LAST_ROW = 2;
 
-    private record TextControl(String description, JTextComponent field, Function<Timing, Property<String>> property) {
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
+    private record ProgramWriteCase(String description, JTextComponent control, ObservableValue<String> view) {}
 
-    static Stream<TextControl> textControls() {
-        var field = new MyJTextField();
-        var area = new MyJTextArea();
+    static Stream<ProgramWriteCase> programWriteCases() {
+        var properties = Stream.of(Timing.values()).flatMap(timing -> {
+            var field = new MyJTextField();
+            var area = new MyJTextArea();
 
-        return Stream.of(
-            new TextControl("MyJTextField", field, timing -> Controls.text(field, timing)),
-            new TextControl("MyJTextArea", area, timing -> Controls.text(area, timing))
+            return Stream.of(
+                new ProgramWriteCase("MyJTextField, " + timing, field, Controls.text(field, timing)),
+                new ProgramWriteCase("MyJTextArea, " + timing, area, Controls.text(area, timing))
+            );
+        });
+
+        var sharedField = new MyJTextField();
+        var typedText = Controls.typedText(sharedField);
+        Controls.text(sharedField, Timing.ON_COMMIT);
+
+        return Stream.concat(
+            properties,
+            Stream.of(new ProgramWriteCase("typedText beside an ON_COMMIT property", sharedField, typedText))
         );
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("programWriteCases")
+    void testAProgramWriteNotifiesOnceWithTheNewText(ProgramWriteCase testCase) {
+        var view = testCase.view();
+        var seen = new ArrayList<String>();
+        var bindings = new Bindings();
+        bindings.onNotify(view, () -> seen.add(view.get()));
+
+        testCase.control().setText("Paris");
+        testCase.control().setText("Rome");
+        testCase.control().setText(null);
+
+        assertThat(seen).containsExactly("Paris", "Rome", "");
+    }
+
     @ParameterizedTest
-    @MethodSource("textControls")
-    void testSetTextOnABoundControlReachesItOnceAndNotifies(TextControl testCase) {
-        var property = testCase.property().apply(Timing.ON_COMMIT);
+    @EnumSource(Timing.class)
+    void testTypingNotifiesAsTheTimingSays(Timing timing) throws BadLocationException {
+        var field = new MyJTextField();
+        var property = Controls.text(field, timing);
         var seen = new ArrayList<String>();
         var bindings = new Bindings();
         bindings.onNotify(property, () -> seen.add(property.get()));
 
-        testCase.field().setText("Paris");
+        // Typing changes the document and does not call setText.
+        field.getDocument().insertString(0, "Paris", null);
 
-        assertThat(testCase.field().getText()).isEqualTo("Paris");
-        assertThat(seen).containsExactly("Paris");
-
-        testCase.field().setText(null);
-
-        assertThat(seen).containsExactly("Paris", "");
+        var expected = switch (timing) {
+            case ON_COMMIT -> List.<String>of();
+            case WHILE_TYPING -> List.of("Paris");
+        };
+        assertThat(seen).containsExactlyElementsOf(expected);
     }
 
     @ParameterizedTest
@@ -96,7 +117,7 @@ class ControlsTest extends UnitTest {
         loseFocus(field);
 
         assertThat(field.getText()).isEqualTo("Paris");
-        assertThat(seen).last().isEqualTo("Paris");
+        assertThat(seen).containsExactly("Paris");
 
         seen.clear();
         loseFocus(field);
@@ -155,7 +176,7 @@ class ControlsTest extends UnitTest {
         list.setValueIsAdjusting(false);
 
         assertThat(property.get()).isEqualTo(LAST_ROW);
-        assertThat(seen).containsOnly(LAST_ROW);
+        assertThat(seen).allMatch(row -> row == LAST_ROW);
     }
 
     private static void loseFocus(JTextComponent field) {

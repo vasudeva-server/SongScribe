@@ -19,12 +19,8 @@
  */
 package songscribe.binding;
 
-/**
- * What a {@link Bindings} releases when its owner is disposed: one observation, or everything a
- * binding or a derivation observes.
- */
+/** A registration that can be cancelled. */
 interface Subscription {
 
-    /** Call at most once: a second call can cancel another registration of the same action. */
     void cancel();
 }

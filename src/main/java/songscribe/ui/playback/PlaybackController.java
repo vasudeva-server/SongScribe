@@ -152,10 +152,6 @@ public final class PlaybackController {
         registeredScore = score;
     }
 
-    public static PlaybackState getState() {
-        return state;
-    }
-
     public static boolean isPlaying() {
         return state == PlaybackState.PLAYING;
     }
@@ -230,7 +226,9 @@ public final class PlaybackController {
         }
     }
 
-    /** Drops the music selection, so the next {@link #play} starts at the beginning of the song. */
+    /**
+     * Drops the music selection, so the next {@link #play} starts at the beginning of the song.
+     */
     public static void rewindToBeginning() {
         // Already at the top with nothing selected, so there is nothing left to rewind.
         // This also absorbs the auto-repeat of the keyboard shortcut, which would
@@ -328,9 +326,10 @@ public final class PlaybackController {
 
     /**
      * Leaves the music selection alone so the next {@link #play} resumes at the beginning of
-     * it.
+     * it. Also stops the instrument scale.
      */
     public static void stop() {
+        ScalePlayer.stop();
         endPlayback(PlaybackState.STOPPED);
     }
 

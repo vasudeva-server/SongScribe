@@ -1,0 +1,102 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+package songscribe.ui.component;
+
+import java.util.stream.Stream;
+import javax.swing.JTextArea;
+import javax.swing.text.BadLocationException;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.UnitTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class InputUtilsTest extends UnitTest {
+
+    private static final int MAX_LINES = 2;
+
+    /** @param selected the part of {@code before} that the insertion replaces, or where it goes in when empty */
+    private record InsertionCase(String description, String before, Selected selected, String inserted, String expected) {}
+
+    private record Selected(int start, int end) {
+
+        static Selected none(int caret) {
+            return new Selected(caret, caret);
+        }
+    }
+
+    static Stream<InsertionCase> insertionCases() {
+        var atStart = Selected.none(0);
+
+        return Stream.of(
+            new InsertionCase("a space in an empty field stays", "", atStart, " ", " "),
+            new InsertionCase("a break after the first line stays", "One", Selected.none("One".length()), "\n", "One\n"),
+            new InsertionCase(
+                "a space on the empty last line stays", "One\n", Selected.none("One\n".length()), " ", "One\n "),
+            new InsertionCase("a break ahead of the only line is refused", "One", atStart, "\n", "One"),
+            new InsertionCase("a break in an empty field is refused", "", atStart, "\n", ""),
+            new InsertionCase("a blank line ahead of the only line is refused", "One", atStart, " \n", "One"),
+            new InsertionCase("a break past the limit is refused", "One\nTwo", Selected.none("One".length()), "\n", "One\nTwo"),
+            new InsertionCase(
+                "a space in place of the first line is refused",
+                "One\nTwo",
+                new Selected(0, "One".length()),
+                " ",
+                "One\nTwo"
+            ),
+            new InsertionCase("text loses its blank first line", "", atStart, "\nOne", "One"),
+            new InsertionCase("text loses its blank line in the middle", "", atStart, "One\n\nTwo", "One\nTwo"),
+            new InsertionCase("text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("insertionCases")
+    void testAnInsertionKeepsTheLineLimitAndLeavesOnlyTheLastLineBlank(InsertionCase testCase) {
+        var area = limitedArea(testCase.before());
+        area.select(testCase.selected().start(), testCase.selected().end());
+
+        area.replaceSelection(testCase.inserted());
+
+        assertThat(area.getText()).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testADeletionCanEmptyTheFirstLineAndTextOnTheOtherLineTakesItOut() throws BadLocationException {
+        var area = limitedArea("One\nTwo");
+
+        area.getDocument().remove(0, "One".length());
+        assertThat(area.getText()).as("after the deletion").isEqualTo("\nTwo");
+
+        area.append("s");
+        assertThat(area.getText()).as("after text on the other line").isEqualTo("Twos");
+    }
+
+    private static JTextArea limitedArea(String text) {
+        var area = new JTextArea();
+        InputUtils.addMaxLinesFilter(area, MAX_LINES);
+        area.setText(text);
+
+        return area;
+    }
+}

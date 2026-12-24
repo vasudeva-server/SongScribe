@@ -49,7 +49,7 @@ public class NumericSpinner extends JSpinner {
 
     private static final int STEP = 1;
 
-    private final ViewProperty<Integer> intValue;
+    private final ViewProperty<Integer> committedValue;
 
     /**
      * The spinner rejects blank text, because it always holds a value.
@@ -63,12 +63,12 @@ public class NumericSpinner extends JSpinner {
     private NumericSpinner(NumericRange.Bounds bounds, SpinnerNumberModel model) {
         super(model);
 
-        intValue = new ViewProperty<>(
+        committedValue = new ViewProperty<>(
             () -> model.getNumber().intValue(),
             model::setValue,
             WriteNotification.FROM_SOURCE
         );
-        model.addChangeListener(_ -> intValue.notifyObservers());
+        model.addChangeListener(_ -> committedValue.notifyObservers());
 
         var range = new NumericRange(bounds, NumericRange.Blank.REJECTED);
         var textField = ((DefaultEditor) getEditor()).getTextField();
@@ -77,8 +77,8 @@ public class NumericSpinner extends JSpinner {
     }
 
     /** Notifies when a value commits, not while the user types one. */
-    public Property<Integer> intValue() {
-        return intValue;
+    public Property<Integer> committedValue() {
+        return committedValue;
     }
 
     // JFormattedTextField binds Enter to a commit that is enabled while the text is edited and

@@ -20,28 +20,34 @@
 
 package songscribe.binding;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * The re-entrancy flag a {@link Binding} raises during its own write, so the echo of that
- * write is dropped.
+ * Which {@link Binding} is writing, so that the other half of a two-way binding does not write
+ * the same change back.
  *
  * <p>The scope is one binding, or the two halves of one two-way binding, never a whole
- * {@link Bindings}: a wider flag swallows legitimate propagation through other bindings.
+ * {@link Bindings}: a wider guard swallows legitimate propagation through other bindings.
  * A two-way pair shares one guard, or a change from outside the pair is pushed straight
  * back out by the far half.
  */
 final class WriteGuard {
 
-    private boolean raised = false;
+    private @Nullable Binding<?> writer = null;
 
-    boolean isRaised() {
-        return raised;
+    /** False while {@code binding} itself writes, so that it can write a change its write causes. */
+    boolean isOtherWriting(Binding<?> binding) {
+        return writer != null && writer != binding;
     }
 
-    void raise() {
-        raised = true;
-    }
+    void writeAs(Binding<?> binding, Runnable write) {
+        var outerWriter = writer;
+        writer = binding;
 
-    void lower() {
-        raised = false;
+        try {
+            write.run();
+        } finally {
+            writer = outerWriter;
+        }
     }
 }

@@ -58,10 +58,10 @@ public final class ViewProperty<T extends @Nullable Object> extends ObservableVi
      * Call this only on a view of storage that outlives the bindings made on it, as
      * {@link StoredProperty} states.
      *
-     * <p>A notification of this view is a notification of the result, and the reverse. Any number
-     * of results can be made, and none needs a release.
+     * <p>A notification of this view is a notification of the result and of everything converted
+     * from it, and the reverse. Any number of results can be made, and none needs a release.
      */
-    public <S extends @Nullable Object> StoredProperty<S> converted(Transform<T, S> transform) {
-        return new ConvertedProperty<>(this, transform);
+    public StoredProperty<T> stored() {
+        return new StoredView<>(this, this::read, this::set);
     }
 }

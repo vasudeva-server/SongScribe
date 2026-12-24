@@ -62,6 +62,7 @@ import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
+import songscribe.ui.selection.ElementSelection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -205,6 +206,11 @@ final class ScoreDriver {
     void selectNote(ElementLocation location) {
         enterSelectMode();
         app.clickAt(elementScreenPoint(location));
+    }
+
+    /** Null when no element is selected. */
+    @Nullable ElementSelection selection() {
+        return GuiActionRunner.execute(() -> scoreView().getSelection());
     }
 
     void deselectAll() {

@@ -19,6 +19,7 @@
  */
 package songscribe.ui.binding;
 
+import java.awt.Color;
 import java.awt.Font;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -40,6 +41,10 @@ public final class Widgets {
 
     public static WritableValue<Boolean> visible(JComponent component) {
         return component::setVisible;
+    }
+
+    public static WritableValue<Color> background(JComponent component) {
+        return component::setBackground;
     }
 
     public static WritableValue<Font> font(JComponent component) {

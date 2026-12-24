@@ -102,8 +102,8 @@ final class SongSettingsDateInputRow {
     private final JComboBox<DayChoice> dayCombo = uneditableCombo(DayChoice.upTo(DAYS_IN_LONGEST_MONTH));
     private final ObservableValue<String> typedYear = Controls.typedText(yearField);
     private final Property<String> year = Controls.text(yearField, Timing.ON_COMMIT);
-    private final Property<MonthChoice> month = Controls.item(monthCombo);
-    private final Property<DayChoice> day = Controls.item(dayCombo);
+    private final Property<MonthChoice> month = Controls.selectedItem(monthCombo);
+    private final Property<DayChoice> day = Controls.selectedItem(dayCombo);
 
     /**
      * The component names of a row's three controls, each unique within its dialog.
@@ -182,7 +182,7 @@ final class SongSettingsDateInputRow {
     }
 
     /**
-     * Not editable, which makes it a legal subject for {@link Controls#item}.
+     * Not editable, which makes it a legal subject for {@link Controls#selectedItem}.
      */
     private static <E> JComboBox<E> uneditableCombo(List<E> items) {
         var combo = new JComboBox<E>();

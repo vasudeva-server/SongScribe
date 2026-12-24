@@ -22,9 +22,7 @@
  * A property graph: values that can be read and observed, values that can be
  * written, and declarative bindings between them.
  *
- * <p>Nothing here knows about Swing. The views over Swing's own controls are in
- * {@code songscribe.ui.binding}. The owner of any other storage constructs an
- * {@link ObservableView} or a {@link ViewProperty} over it.
+ * <p>The owner of storage constructs an {@link ObservableView} or a {@link ViewProperty} over it.
  *
  * <h2>Package invariants</h2>
  *

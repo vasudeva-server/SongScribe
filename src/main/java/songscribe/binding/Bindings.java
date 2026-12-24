@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.binding.Binding.InitialWrite;
+import songscribe.binding.Binding.Source;
 import songscribe.lifecycle.Disposable;
 
 /**
@@ -39,6 +40,9 @@ import songscribe.lifecycle.Disposable;
  *
  * <p>The owner disposes this when the owner is disposed, because the observations keep its
  * controls and actions reachable.
+ *
+ * <p>After {@link #dispose}, register nothing here and read no value that {@link #computed}
+ * returned: either takes observations that nothing releases.
  */
 public final class Bindings implements Disposable {
 
@@ -72,7 +76,7 @@ public final class Bindings implements Disposable {
      *     changes.
      */
     public <T extends @Nullable Object> void bind(WritableValue<T> target, ObservableValue<? extends T> source) {
-        register(new Binding<>(target, source, source::get, InitialWrite.WRITE, new WriteGuard()));
+        bind(target, source, Function.identity());
     }
 
     /**
@@ -85,16 +89,18 @@ public final class Bindings implements Disposable {
      */
     public <S extends @Nullable Object, T extends @Nullable Object> void bind(
         WritableValue<T> target,
-        ObservableValue<S> source,
-        Function<S, T> transform
+        ObservableValue<? extends S> source,
+        Function<? super S, ? extends T> transform
     ) {
-        register(new Binding<>(target, source, () -> transform.apply(source.get()), InitialWrite.WRITE, new WriteGuard()));
+        var from = new Source<T>(source, () -> transform.apply(source.get()));
+        register(new Binding<>(target, from, InitialWrite.WRITE, new WriteGuard()));
     }
 
     /**
      * @effects writes the value of {@code stored} to {@code shown} before returning, and leaves
      *     {@code stored} as it was. Afterwards, at each notification of one side, writes its value
-     *     to the other, until {@link #dispose}.
+     *     to the other when it differs from the value that this binding last passed between the
+     *     two sides, in either direction, until {@link #dispose}.
      * @invariant a write that this binding makes to one side is never written back to the side
      *     that the value came from
      */
@@ -106,8 +112,6 @@ public final class Bindings implements Disposable {
      * @effects as {@link #bindBidirectional(StoredProperty, Property)}, where {@code shown}
      *     receives {@code transform.forward()} of the value of {@code stored}, and {@code stored}
      *     receives {@code transform.backward()} of the value of {@code shown}
-     * @invariant a write that this binding makes to one side is never written back to the side
-     *     that the value came from
      */
     public <A extends @Nullable Object, B extends @Nullable Object> void bindBidirectional(
         StoredProperty<A> stored,
@@ -115,8 +119,10 @@ public final class Bindings implements Disposable {
         Transform<A, B> transform
     ) {
         var guard = new WriteGuard();
-        register(new Binding<>(shown, stored, () -> transform.forward().apply(stored.get()), InitialWrite.WRITE, guard));
-        register(new Binding<>(stored, shown, () -> transform.backward().apply(shown.get()), InitialWrite.SKIP, guard));
+        var fromStored = new Source<>(stored, () -> transform.forward().apply(stored.get()));
+        var fromShown = new Source<>(shown, () -> transform.backward().apply(shown.get()));
+        register(new Binding<>(shown, fromStored, InitialWrite.WRITE, guard));
+        register(new Binding<>(stored, fromShown, InitialWrite.SKIP, guard));
     }
 
     public void onNotify(ObservableValue<?> source, Runnable action) {

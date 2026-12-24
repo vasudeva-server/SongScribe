@@ -21,8 +21,8 @@ package songscribe.ui.binding;
 
 /**
  * A text control whose {@code setText} override is {@link BoundText#setText}. Only such a control
- * can have a text property: a property that notifies on commit observes focus loss, which a
- * {@code setText} does not cause, so on any other control that write would leave every value
- * derived from the property stale.
+ * can have a view of its text. Swing reports a {@code setText} as a removal and an insertion and
+ * never as a commit, so on any other control a view would notify with the field empty, or not at
+ * all.
  */
 public interface RoutesTextWrites {}

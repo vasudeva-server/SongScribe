@@ -20,16 +20,20 @@
 package songscribe.ui.binding;
 
 import java.util.function.Consumer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ObservableView;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 
 /**
- * The one property over a text control, and the route that a stray {@code setText} on that
- * control takes into it.
+ * The views of one text control, and the route that a stray {@code setText} on that control
+ * takes to them.
  *
  * <p>It is kept as a client property of the control, not in a field:
  * {@code JTextField}'s own constructor calls {@code setText}, which reaches the override before
@@ -41,29 +45,77 @@ public final class BoundText {
     private static final String BOUND_TEXT_KEY = "songscribe.ui.binding.BoundText";
 
     private final JTextComponent field;
+    private final ObservableView<String> typedText;
     private final ViewProperty<String> property;
 
     private boolean applying = false;
 
-    private BoundText(JTextComponent field, WriteNotification writeNotification) {
+    private BoundText(JTextComponent field) {
         this.field = field;
-        property = new ViewProperty<>(field::getText, this::write, writeNotification);
+        typedText = new ObservableView<>(field::getText);
+        property = new ViewProperty<>(field::getText, this::write, WriteNotification.FROM_WRITE);
+        notifyAtUserEdits(typedText);
     }
 
-    /** Called once for a field: a field has at most one property, because a stray write is routed into one only. */
-    static BoundText associate(JTextComponent field, WriteNotification writeNotification) {
-        var boundText = new BoundText(field, writeNotification);
+    /** Every call for one field answers the same object. */
+    static BoundText of(JTextComponent field) {
+        var existing = existing(field);
+
+        if (existing != null) {
+            return existing;
+        }
+
+        var boundText = new BoundText(field);
         field.putClientProperty(BOUND_TEXT_KEY, boundText);
 
         return boundText;
     }
 
-    ViewProperty<String> property() {
+    private static @Nullable BoundText existing(JTextComponent field) {
+        return (@Nullable BoundText) field.getClientProperty(BOUND_TEXT_KEY);
+    }
+
+    ObservableValue<String> typedText() {
+        return typedText;
+    }
+
+    ViewProperty<String> property(Timing timing) {
+        if (timing == Timing.WHILE_TYPING) {
+            notifyAtUserEdits(property);
+        }
+
         return property;
     }
 
-    /** Writes the control without writing the property, so only the document of the control reports it. */
-    void write(String text) {
+    private void notifyAtUserEdits(ObservableView<String> view) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                notifyOfUserEdit();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                notifyOfUserEdit();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                notifyOfUserEdit();
+            }
+
+            private void notifyOfUserEdit() {
+                // Swing reports a setText as a removal and an insertion, and at the first of the
+                // two the field is empty.
+                if (!applying) {
+                    view.notifyObservers();
+                }
+            }
+        });
+    }
+
+    private void write(String text) {
         applying = true;
 
         try {
@@ -71,19 +123,20 @@ public final class BoundText {
         } finally {
             applying = false;
         }
+
+        typedText.notifyObservers();
     }
 
     /**
      * The {@code setText} override of a {@link RoutesTextWrites} control calls this and nothing
-     * else. The text reaches the document exactly once, and through the property when the control
-     * has one, so that the property notifies.
+     * else. The text reaches the control once, and each view of the control notifies once.
      *
      * @param text {@code null} to empty the control
      * @param documentWrite the {@code super.setText} of the control
      */
     public static void setText(JTextComponent field, @Nullable String text, Consumer<String> documentWrite) {
         var written = text == null ? "" : text;
-        var boundText = (@Nullable BoundText) field.getClientProperty(BOUND_TEXT_KEY);
+        var boundText = existing(field);
 
         if (boundText == null || boundText.applying) {
             documentWrite.accept(written);

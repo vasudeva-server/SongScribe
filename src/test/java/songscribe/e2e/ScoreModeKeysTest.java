@@ -23,15 +23,12 @@ package songscribe.e2e;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
-import org.assertj.swing.edt.GuiActionRunner;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Mode;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
-import songscribe.ui.selection.ElementSelection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,16 +64,12 @@ class ScoreModeKeysTest extends E2ETest {
         score.loadFixture(fixture);
         score.selectNote(fixture.at(Place.FIRST_NOTE));
         app.shiftClickAt(score.elementScreenPoint(fixture.at(Place.THIRD_NOTE)));
-        assertThat(selection()).as("the notes are selected").isNotNull();
+        assertThat(score.selection()).as("the notes are selected").isNotNull();
 
         app.pressKey(ESCAPE);
 
-        assertThat(selection()).as("Escape clears the selection").isNull();
+        assertThat(score.selection()).as("Escape clears the selection").isNull();
         assertThat(mode()).as("Escape leaves select mode on").isEqualTo(Mode.SELECT);
-    }
-
-    private @Nullable ElementSelection selection() {
-        return GuiActionRunner.execute(() -> score.scoreView().getSelection());
     }
 
     private Mode mode() {

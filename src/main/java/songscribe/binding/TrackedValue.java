@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * visible to {@link Bindings#computed}.
  */
 abstract sealed class TrackedValue<T extends @Nullable Object> implements ObservableValue<T>
-    permits Computed, ConvertedProperty, ObservableView, ValueProperty {
+    permits Computed, ObservableView, StoredView, ValueProperty {
 
     private final Observers observers;
 
@@ -34,7 +34,7 @@ abstract sealed class TrackedValue<T extends @Nullable Object> implements Observ
         observers = new Observers();
     }
 
-    /** Shares the observers of {@code source}, so whatever notifies either one notifies both. */
+    /** A notification of either value is a notification of both. */
     TrackedValue(TrackedValue<?> source) {
         observers = source.observers;
     }

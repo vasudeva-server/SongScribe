@@ -65,8 +65,8 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
         var durationCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
         durationCombo.setName(DURATION_COMBO);
         var beatCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
-        duration = Controls.item(durationCombo);
-        beat = Controls.item(beatCombo);
+        duration = Controls.selectedItem(durationCombo);
+        beat = Controls.selectedItem(beatCombo);
 
         var row = new JPanel();
         row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));

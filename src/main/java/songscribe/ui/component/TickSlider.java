@@ -20,9 +20,7 @@
 
 package songscribe.ui.component;
 
-import java.util.HashSet;
 import java.util.Hashtable;
-import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.JSlider;
 
@@ -33,45 +31,30 @@ import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 
 /**
- * A {@link JSlider} that reports a change only when its value lands on a tick stop, during drag
- * too, since {@code mouseReleased} is not delivered when the mouse is released outside the
- * parent window.
+ * A {@link JSlider} with labeled, evenly spaced stops, whose value is the index of a stop.
  *
- * <p>The reporting route is {@link #tickValue}. A {@link #setValue} made straight to the slider
- * notifies that property only when the value is a stop.
+ * <p>{@link #tickValue} notifies at each stop that a drag reaches, not only at the end of the drag.
  */
 public class TickSlider extends JSlider {
 
-    private final Set<Integer> stopSet;
-    private final int[] stops;
-    private int lastCommittedValue;
+    private static final int TICK_SPACING = 1;
 
-    // FROM_WRITE, because setSnappedValue suppresses the report of the change listener.
+    private int lastReportedValue;
+
     private final ViewProperty<Integer> tickValue = new ViewProperty<>(
         this::getValue,
-        this::setSnappedValue,
-        WriteNotification.FROM_WRITE
+        this::setValue,
+        WriteNotification.FROM_SOURCE
     );
 
     /**
-     * @param stops valid tick positions: at least two, ascending, and evenly spaced.
-     *     None of that is checked, and a violation misdraws the slider rather than
-     *     failing. A domain with unevenly spaced values is bound through the stop
-     *     <i>positions</i> and a conversion.
-     * @param labels null entries have no label
+     * @param labels one element for each stop, at least two. A {@code null} element is a stop with
+     *     no label.
      */
-    public TickSlider(int[] stops, @Nullable String[] labels) {
-        super(stops[0], stops[stops.length - 1]);
+    public TickSlider(@Nullable String[] labels) {
+        super(0, labels.length - 1);
 
-        this.stops = stops;
-        stopSet = new HashSet<>();
-
-        for (var stop : stops) {
-            stopSet.add(stop);
-        }
-
-        var tickSpacing = stops[1] - stops[0];
-        setMajorTickSpacing(tickSpacing);
+        setMajorTickSpacing(TICK_SPACING);
         setSnapToTicks(true);
         setPaintTicks(true);
         setPaintLabels(true);
@@ -79,66 +62,27 @@ public class TickSlider extends JSlider {
         //noinspection UseOfObsoleteCollectionType -- Swing's setLabelTable uses Hashtable, so we have to use it too.
         var labelTable = new Hashtable<Integer, JLabel>();
 
-        for (var i = 0; i < stops.length; i++) {
+        for (var i = 0; i < labels.length; i++) {
             if (labels[i] != null) {
-                labelTable.put(stops[i], new JLabel(labels[i]));
+                labelTable.put(i, new JLabel(labels[i]));
             }
         }
 
         setLabelTable(labelTable);
-        lastCommittedValue = getValue();
+        lastReportedValue = getValue();
 
         addChangeListener(_ -> {
             var value = getValue();
 
-            if (stopSet.contains(value) && value != lastCommittedValue) {
-                lastCommittedValue = value;
+            // Swing also reports the end of a drag, when the value is unchanged.
+            if (value != lastReportedValue) {
+                lastReportedValue = value;
                 tickValue.notifyObservers();
             }
         });
     }
 
-    /**
-     * Notifies on a landing on a stop, not on every pixel of a drag. A value that is not a stop
-     * lands on the nearest one, by {@link #nearestStopIndex}.
-     */
     public Property<Integer> tickValue() {
         return tickValue;
-    }
-
-    private void setSnappedValue(int value) {
-        var closest = stops[nearestStopIndex(stops, value)];
-
-        // Suppresses the report the change listener would otherwise make when setValue
-        // moves the slider.
-        lastCommittedValue = closest;
-        setValue(closest);
-    }
-
-    /**
-     * Static because a stored preference on a different scale is mapped to a stop index without
-     * a slider; {@link #tickValue} uses the same snap.
-     *
-     * <p>A value below the first stop or above the last answers that end's position, so the
-     * result is always a real index.
-     *
-     * <p><strong>A tie goes to the lower position.</strong>
-     *
-     * @param stops ascending and non-empty
-     */
-    public static int nearestStopIndex(int[] stops, int value) {
-        var closestIndex = 0;
-        var minDist = Math.abs(value - stops[0]);
-
-        for (var i = 1; i < stops.length; i++) {
-            var dist = Math.abs(value - stops[i]);
-
-            if (dist < minDist) {
-                minDist = dist;
-                closestIndex = i;
-            }
-        }
-
-        return closestIndex;
     }
 }

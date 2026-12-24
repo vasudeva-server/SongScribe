@@ -482,21 +482,9 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        // A click does nothing at all while the song is playing, mirroring the guard in
-        // pressed: everything below opens an editor, opens a modal dialog or inserts an
-        // element, and DISABLE_WHEN_PLAYING does not reach a mouse handler.
-        //
-        // Read from PlaybackController rather than the sequencer, for the reason pressed
-        // gives. The only playback check below is the selection handler's, which asks whether
-        // the sequencer object is currently running — a different question during the window
-        // between a playback transition and the sequencer following it, and one that gates
-        // a modal dialog rather than just a selection change.
-        //
-        // This guard is the one that protects the lyric branch, handleClick and
-        // PreviewElementManager.handleClick — none of which go near the double-click
-        // gesture. isSelectionActive's own playback test, which gates the three notation
-        // gestures below, asks the sequencer a different question, as that method's Javadoc
-        // explains; the two reads look like duplicates, but this is the load-bearing one.
+        // DISABLE_WHEN_PLAYING does not stop what a click does below: an action that the program
+        // invokes does not consult its enabled state, and the editors, the dialogs and the
+        // insertion do not all go through an action.
         if (PlaybackController.isPlaying()) {
             return;
         }
@@ -529,8 +517,8 @@ public class LineComponent extends ScoreComponent
         // isSelectionActive gates only the three that act on notation. It requires SELECT mode —
         // a plain double-click in SELECT mode, or one in EDIT mode only once pressed has
         // already switched permanently to SELECT, which Alt does anywhere and a plain click does
-        // on the staff lines in the clef/key signature column — and it additionally rules out
-        // playback. The attribution and the song's tempo run outside it on purpose; see their method.
+        // on the staff lines in the clef/key signature column. The attribution and the song's tempo
+        // run outside it on purpose; see their method.
         if (UIUtils.isLeftDoubleClick(e)) {
             if (editDoubleClickedSongMark(clickHit)) {
                 return;
@@ -697,22 +685,11 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        // A press does nothing at all while the song is playing.
-        //
-        // This is a guard, not only an optimization: invoking an action programmatically does not
-        // consult its enabled state, so DISABLE_WHEN_PLAYING on the mode actions — which stops the
-        // menu item, the keyboard shortcut and the toolbar button — does not stop the mode
-        // switch below. Without this guard a staff-line press in the header, or any alt+click,
-        // would flip EDIT to SELECT mid-playback.
-        //
-        // Everything else below already refuses: the EDIT-mode selection path, the pitch-drag
-        // handler and the selection handler each check playback themselves. Returning here also
-        // keeps the cascade — which walks every element in the line — from running for an answer
-        // none of them will read.
-        //
-        // Read from PlaybackController rather than the sequencer, since this stands in for
-        // DISABLE_WHEN_PLAYING and that flag resolves against this same state. The grace-mode and
-        // paste-mode guards stay above it so their behavior is untouched.
+        // An action that the program invokes does not consult its enabled state, so
+        // DISABLE_WHEN_PLAYING on the mode actions — which stops the menu item, the keyboard
+        // shortcut and the toolbar button — does not stop the mode switch below. Without this
+        // guard a staff-line press in the header, or any alt+click, would flip EDIT to SELECT
+        // while the score plays, and a press could select or start a drag.
         if (PlaybackController.isPlaying()) {
             return;
         }
@@ -956,10 +933,6 @@ public class LineComponent extends ScoreComponent
 
     public void clearSelectionBand() {
         selectionHandler.handleRelease();
-    }
-
-    NoteDragHandler getNoteDragHandler() {
-        return noteDragHandler;
     }
 
     LineSelectionHandler getSelectionHandler() {

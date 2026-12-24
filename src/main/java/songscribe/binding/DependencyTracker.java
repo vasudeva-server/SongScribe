@@ -25,8 +25,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Collects the {@link ObservableValue}s read while a derivation body runs, so a
- * {@code computed} can discover its dependencies rather than declare them.
+ * Collects the {@link ObservableValue}s read while a derivation body runs.
  */
 final class DependencyTracker {
 

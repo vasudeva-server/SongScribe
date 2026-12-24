@@ -34,6 +34,15 @@ final class Binding<T extends @Nullable Object> implements Subscription {
         SKIP
     }
 
+    /**
+     * Where a binding gets what it writes: the value that it watches, and the supplier of what
+     * to write at each notification of that value.
+     *
+     * <p>{@code value} is run on every notification, including part-way through the other half's
+     * write, so it must be cheap, free of side effects, and correct at that moment.
+     */
+    record Source<T extends @Nullable Object>(ObservableValue<?> watched, Supplier<T> value) {}
+
     private final WritableValue<T> target;
     private final Supplier<T> value;
     private final Subscription observation;
@@ -41,40 +50,28 @@ final class Binding<T extends @Nullable Object> implements Subscription {
 
     private T lastWritten;
 
-    /**
-     * {@code value} is run on every notification, including part-way through the other half's
-     * write, so it must be cheap, free of side effects, and correct at that moment.
-     */
-    Binding(
-        WritableValue<T> target,
-        ObservableValue<?> source,
-        Supplier<T> value,
-        InitialWrite initial,
-        WriteGuard guard
-    ) {
+    Binding(WritableValue<T> target, Source<T> source, InitialWrite initial, WriteGuard guard) {
         this.target = target;
-        this.value = value;
+        value = source.value();
         this.guard = guard;
         lastWritten = value.get();
-        observation = TrackedValue.of(source).observe(this::apply);
+        observation = TrackedValue.of(source.watched()).observe(this::apply);
 
         if (initial == InitialWrite.WRITE) {
             write(lastWritten);
         }
     }
 
-    /**
-     * A declined write is still recorded as written, or the unchanged-value stop would later
-     * decline a write that was needed.
-     */
     private void apply() {
-        if (guard.isRaised()) {
-            lastWritten = value.get();
+        var next = value.get();
+
+        if (guard.isOtherWriting(this)) {
+            // Without this record, a later return to the value that this half last wrote would
+            // look unchanged and would not be written.
+            lastWritten = next;
 
             return;
         }
-
-        var next = value.get();
 
         if (!Objects.equals(lastWritten, next)) {
             write(next);
@@ -82,15 +79,10 @@ final class Binding<T extends @Nullable Object> implements Subscription {
     }
 
     private void write(T next) {
-        guard.raise();
-
-        try {
-            target.set(next);
-        } finally {
-            guard.lower();
-        }
-
+        // The write can change the source and so run apply() again before it returns. Recorded
+        // after the write, this value would replace the newer one that the nested write recorded.
         lastWritten = next;
+        guard.writeAs(this, () -> target.set(next));
     }
 
     @Override

@@ -22,11 +22,11 @@ package songscribe.ui.dialog;
 import javax.swing.JComboBox;
 
 import songscribe.Strings;
+import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.dom.Key;
 import songscribe.ui.KeyCellRenderer;
 import songscribe.ui.binding.Controls;
-import songscribe.binding.Property;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -58,7 +58,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
         // is fixed here and populate() only chooses within it.
         var keysCombo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
         keysCombo.setName(KEYS_COMBO);
-        selectedKey = Controls.item(keysCombo);
+        selectedKey = Controls.selectedItem(keysCombo);
 
         addLabeledField(contentPanel, Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo, LabelPosition.TOP);
         keysCombo.setRenderer(new KeyCellRenderer());

@@ -42,7 +42,7 @@ class SelectAllElementsTest extends E2ETest {
 
         app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
 
-        var selection = AppDriver.readOnEventThread(() -> score.scoreView().getSelection());
+        var selection = score.selection();
         var line = AppDriver.readOnEventThread(() -> score.song().getLine(secondLineNote.lineIndex()));
         var lastNote = fixture.at(Place.SECOND_NOTE_OF_SECOND_LINE);
         assertThat(selection).as("the command leaves a selection").isNotNull();
@@ -60,7 +60,7 @@ class SelectAllElementsTest extends E2ETest {
 
         app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
 
-        var selection = AppDriver.readOnEventThread(() -> score.scoreView().getSelection());
+        var selection = score.selection();
         var line = AppDriver.readOnEventThread(() -> score.song().getLine(SECOND_LINE));
         var lastNote = fixture.at(Place.SECOND_NOTE_OF_SECOND_LINE);
         assertThat(selection).as("the command leaves a selection").isNotNull();

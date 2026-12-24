@@ -88,10 +88,8 @@ class TempoSection extends JPanel {
 
     /**
      * @param promptOpener opens the prompt of the {@code Other…} row for the combo it is given
-     * @param bindings     the owning dialog's bindings, which the two rule bindings belong to and
-     *                     which the dialog's close disposes
+     * @param bindings     disposed with the dialog that shows this section
      * @param fileNames    resource file names from which to load description values
-     * @effects the controls are consistent with one another on return
      */
     TempoSection(Consumer<OtherValueComboBox> promptOpener, Bindings bindings, List<String> fileNames) {
         tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
@@ -110,9 +108,9 @@ class TempoSection extends JPanel {
         );
         tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
-        beat = Controls.item(tempoTypeCombo);
-        beatsPerMinute = tempoSpinner.intValue();
-        tempoDescription = Controls.item(tempoDescriptionCombo);
+        beat = Controls.selectedItem(tempoTypeCombo);
+        beatsPerMinute = tempoSpinner.committedValue();
+        tempoDescription = Controls.selectedItem(tempoDescriptionCombo);
         showOnlyDescription = Controls.selected(showOnlyDescriptionCheckBox);
 
         setLayout(new GridBagLayout());

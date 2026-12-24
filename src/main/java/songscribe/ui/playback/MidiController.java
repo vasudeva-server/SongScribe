@@ -464,8 +464,4 @@ public final class MidiController {
             openedSynthesizer.close();
         }
     }
-
-    public static boolean isPlaying() {
-        return ((sequencer != null) && sequencer.isRunning());
-    }
 }

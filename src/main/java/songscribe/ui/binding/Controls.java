@@ -31,14 +31,11 @@ import javax.swing.ButtonGroup;
 import javax.swing.ButtonModel;
 import javax.swing.JComboBox;
 import javax.swing.JList;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.text.JTextComponent;
 
 import songscribe.binding.ObservableValue;
-import songscribe.binding.ObservableView;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
@@ -46,6 +43,9 @@ import songscribe.binding.ViewProperty.WriteNotification;
 /**
  * Views over the Swing controls that a user edits. A view is not a copy: the control is the
  * storage, so a read is correct even after a change that did not notify.
+ *
+ * <p>A combo box, a list or a radio group must have a selection before the first read. A read
+ * without one throws {@code IllegalStateException}.
  *
  * <p>Make at most one {@code text} property for a control, because a {@code setText} is routed
  * into one only. Code that needs the text at other times than that property notifies reads
@@ -73,18 +73,7 @@ public final class Controls {
         Timing timing,
         UnaryOperator<String> normalizer
     ) {
-        // ON_COMMIT observes focusLost, which no write reaches, so for that timing the
-        // write itself is the only notification there is.
-        var writeNotification = timing == Timing.ON_COMMIT
-            ? WriteNotification.FROM_WRITE
-            : WriteNotification.FROM_SOURCE;
-
-        var boundText = BoundText.associate(field, writeNotification);
-        var property = boundText.property();
-
-        if (timing == Timing.WHILE_TYPING) {
-            notifyOnDocumentChange(field, property);
-        }
+        var property = BoundText.of(field).property(timing);
 
         // One listener normalizes and then notifies, because with two the notified value would
         // depend on the order of their registration.
@@ -95,18 +84,9 @@ public final class Controls {
                 var typed = field.getText();
                 var normalized = normalizer.apply(typed);
 
-                // Writing text the field already holds would churn the document and notify
-                // for nothing.
                 if (!normalized.equals(typed)) {
-                    // Not through the property, which would notify a second time for one
-                    // focus loss.
-                    boundText.write(normalized);
-                }
-
-                // The write above is its own notification for WHILE_TYPING, whose document
-                // route carries it. For ON_COMMIT this is the only notification there is, and
-                // it is still owed when the normalizer changed nothing.
-                if (timing == Timing.ON_COMMIT) {
+                    property.set(normalized);
+                } else if (timing == Timing.ON_COMMIT) {
                     property.notifyObservers();
                 }
             }
@@ -115,24 +95,18 @@ public final class Controls {
         return property;
     }
 
-    /**
-     * Notifies at each change of the text, by the user or the program. One replacement of the text
-     * can notify twice, the first time with the field empty.
-     */
-    public static ObservableValue<String> typedText(JTextComponent field) {
-        var view = new ObservableView<String>(field::getText);
-        notifyOnDocumentChange(field, view);
-
-        return view;
+    /** Notifies as {@link Timing#WHILE_TYPING} does. */
+    public static <F extends JTextComponent & RoutesTextWrites> ObservableValue<String> typedText(F field) {
+        return BoundText.of(field).typedText();
     }
 
     /**
      * @param combo must be uneditable, because an editable combo's editor text can diverge
-     *     from the selection, and must always have a selection
+     *     from the selection
      */
-    public static <E> Property<E> item(JComboBox<E> combo) {
+    public static <E> Property<E> selectedItem(JComboBox<E> combo) {
         var property = new ViewProperty<E>(
-            () -> selectedItem(combo),
+            () -> requireSelectedItem(combo),
             combo::setSelectedItem,
             WriteNotification.FROM_SOURCE
         );
@@ -141,7 +115,7 @@ public final class Controls {
         return property;
     }
 
-    /** Observes items, not actions: an {@code ActionListener} would lose every programmatic write. */
+    /** Notifies at a change that the program makes as well as at one that the user makes. */
     public static Property<Boolean> selected(AbstractButton button) {
         var property = new ViewProperty<Boolean>(
             button::isSelected,
@@ -154,8 +128,7 @@ public final class Controls {
     }
 
     /**
-     * The value is an index into the current data of the list, so put the data in place first,
-     * and write a selection before the first read.
+     * The value is an index into the current data of the list, so put the data in place first.
      *
      * @invariant once the list has a selection it always has one: a change that removes it, such
      *     as a Cmd-click on the selected row, selects the same row again
@@ -168,8 +141,7 @@ public final class Controls {
         );
         list.addListSelectionListener(new ListSelectionListener() {
 
-            // An empty selection answers -1, and then the first row is the one to restore.
-            private int lastSelected = Math.max(list.getSelectedIndex(), 0);
+            private int lastSelected = list.getSelectedIndex();
 
             @Override
             public void valueChanged(ListSelectionEvent event) {
@@ -193,8 +165,6 @@ public final class Controls {
     }
 
     /**
-     * A group with no selection has no value, so select a button before the first read.
-     *
      * @param buttonFor answers the same button each time for one constant, and a different button
      *     for each constant
      */
@@ -221,31 +191,11 @@ public final class Controls {
         return property;
     }
 
-    private static void notifyOnDocumentChange(JTextComponent field, ObservableView<String> view) {
-        field.getDocument().addDocumentListener(new DocumentListener() {
-
-            @Override
-            public void insertUpdate(DocumentEvent event) {
-                view.notifyObservers();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent event) {
-                view.notifyObservers();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent event) {
-                view.notifyObservers();
-            }
-        });
-    }
-
-    private static <E> E selectedItem(JComboBox<E> combo) {
+    private static <E> E requireSelectedItem(JComboBox<E> combo) {
         var index = combo.getSelectedIndex();
 
         if (index < 0) {
-            throw new IllegalStateException("A combo box viewed as a property must always have a selection, and this one has none");
+            throw noSelection("combo box");
         }
 
         return combo.getItemAt(index);
@@ -259,7 +209,7 @@ public final class Controls {
         var constant = selection == null ? null : constants.get(selection);
 
         if (constant == null) {
-            throw new IllegalStateException("A radio group viewed as a property must always have a selection, and this one has none");
+            throw noSelection("radio group");
         }
 
         return constant;
@@ -267,9 +217,15 @@ public final class Controls {
 
     private static int selectedRow(JList<?> list) {
         if (list.isSelectionEmpty()) {
-            throw new IllegalStateException("A list viewed as a property must always have a selection, and this one has none");
+            throw noSelection("list");
         }
 
         return list.getSelectedIndex();
+    }
+
+    private static IllegalStateException noSelection(String control) {
+        return new IllegalStateException(
+            "A " + control + " viewed as a property must always have a selection, and this one has none"
+        );
     }
 }

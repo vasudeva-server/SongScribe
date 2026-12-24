@@ -34,7 +34,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
-import javax.sound.midi.Sequence;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.Box;
@@ -54,23 +53,14 @@ import javax.swing.ListSelectionModel;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Transform;
 import songscribe.checks.TestName;
-import songscribe.dom.BeatUnit;
-import songscribe.dom.BeatsPerMinute;
-import songscribe.dom.NoteValue;
-import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
-import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
-import songscribe.midi.PlaybackTrack;
-import songscribe.midi.Tick;
-import songscribe.midi.Velocity;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.SliderStep;
@@ -82,6 +72,7 @@ import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.binding.Controls;
+import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.TickSlider;
 import songscribe.ui.playback.MidiController;
@@ -90,7 +81,7 @@ import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.ui.playback.NotePreview;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackVolume;
-import songscribe.ui.playback.SequencePlayer;
+import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.LengthUnit;
 import songscribe.util.UIUtils;
@@ -120,6 +111,7 @@ public class PreferencesDialog extends BaseDialog {
     public static final String TEMPO_SLIDER = "tempo-slider";
     public static final String INSTRUMENT_LIST = "instrument-list";
     public static final String SCALE_BUTTON = "scale-button";
+    public static final String SCALE_LABEL = "scale-label";
 
     public PreferencesDialog(MainFrame mainFrame) {
         super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE), Modality.MODELESS);
@@ -325,12 +317,9 @@ public class PreferencesDialog extends BaseDialog {
             Strings.get(Strings.LABEL_PREFS_PLAY_SELECTED_NOTE)
         );
 
-        private final TickSlider durationSlider = new TickSlider(
-            SliderStep.positions(PlaybackNoteDuration.class), SliderStep.labels(PlaybackNoteDuration.class));
-        private final TickSlider volumeSlider = new TickSlider(
-            SliderStep.positions(PlaybackVolume.class), SliderStep.labels(PlaybackVolume.class));
-        private final TickSlider tempoSlider = new TickSlider(
-            SliderStep.positions(PlaybackTempo.class), SliderStep.labels(PlaybackTempo.class));
+        private final TickSlider durationSlider = new TickSlider(SliderStep.labels(PlaybackNoteDuration.class));
+        private final TickSlider volumeSlider = new TickSlider(SliderStep.labels(PlaybackVolume.class));
+        private final TickSlider tempoSlider = new TickSlider(SliderStep.labels(PlaybackTempo.class));
 
         PlayTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_PLAY));
@@ -373,10 +362,6 @@ public class PreferencesDialog extends BaseDialog {
                 new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
             );
 
-            // The sliders run over step positions rather than percentages, because TickSlider
-            // draws evenly spaced ticks and the volume steps are not evenly spaced. The
-            // transform is that mapping, and it round-trips because the steps and the
-            // positions are the same closed set counted two ways.
             bindings().bindBidirectional(
                 Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class),
                 volumeSlider.tickValue(),
@@ -431,16 +416,9 @@ public class PreferencesDialog extends BaseDialog {
         private final ScaleAction scaleAction = new ScaleAction();
         private final JButton scaleButton = new JButton(scaleAction);
 
-        // Set by the selection listener on a real selection change, so the click
-        // listener below knows the bound INSTRUMENT preference already previewed
-        // this click and does not preview it again.
-        private boolean previewedOnSelectionChange = false;
-
         InstrumentsTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_INSTRUMENTS));
             build();
-
-            addClickListener();
         }
 
         @Override
@@ -473,10 +451,32 @@ public class PreferencesDialog extends BaseDialog {
             panel.add(new JScrollPane(instrumentList), gc);
 
             scaleButton.setName(SCALE_BUTTON);
+
+            // Before the icon is set, because Swing clears the text here, and otherwise replaces it
+            // at each change of the action's name.
+            scaleButton.setHideActionText(true);
             scaleButton.setText("\uEF4E");
             scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafProps.getFloat(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE)));
             scaleButton.setMargin(FlatLafProps.getInsets(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING));
-            UIUtils.setToolTipText(scaleButton, scaleAction);
+            bindings().bind(this::describeScaleAction, ScalePlayer.playing());
+            bindings().bind(
+                Widgets.background(scaleButton),
+                ScalePlayer.playing(),
+                InstrumentsTab::scaleButtonBackground
+            );
+
+            var scaleLabel = new JLabel();
+            scaleLabel.setName(SCALE_LABEL);
+            bindings().bind(
+                Widgets.labelText(scaleLabel),
+                ScalePlayer.playing(),
+                InstrumentsTab::scaleLabelText
+            );
+            UIUtils.fixWidthToWidest(scaleLabel, List.of(scaleLabelText(true), scaleLabelText(false)));
+
+            // BoxLayout gives a component no more than its maximum width, which follows the text
+            // shown until it is set.
+            scaleLabel.setMaximumSize(scaleLabel.getPreferredSize());
 
             var spaceKey = (KeyStroke) scaleAction.getValue(Action.ACCELERATOR_KEY);
             scaleButton.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(spaceKey, "playScale");
@@ -487,7 +487,7 @@ public class PreferencesDialog extends BaseDialog {
             scaleButtonRow.add(scaleButton);
             var extraGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP);
             scaleButtonRow.add(Box.createHorizontalStrut(extraGap));
-            scaleButtonRow.add(new JLabel(Strings.get(Strings.LABEL_PREFS_PLAY_SCALE)));
+            scaleButtonRow.add(scaleLabel);
 
             gc.gridx = 1;
             gc.weightx = 0.5;
@@ -539,20 +539,13 @@ public class PreferencesDialog extends BaseDialog {
             // Previewing the instrument is a consequence of the change. Bound to the preference
             // rather than to the selection so it runs after the store has it.
             bindings().onNotify(instrument, this::previewInstrument);
+            previewOnClickOfStoredInstrument(loaded);
         }
 
         private void instrumentsDidLoad() {
             showInstruments();
             repackToContent();
             instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
-        }
-
-        private void playSingleNoteIfNotScalePlaying() {
-            if (scaleAction.isPlaying()) {
-                return;
-            }
-
-            new NotePreview(ScaleAction.SINGLE_NOTE_PITCH, MidiController.chosenProgram()).start();
         }
 
         @Override
@@ -576,128 +569,95 @@ public class PreferencesDialog extends BaseDialog {
 
         @Override
         protected void tabWillHide() {
-            scaleAction.stop();
+            ScalePlayer.stop();
+        }
+
+        @Override
+        protected void windowDidLoseFocus() {
+            ScalePlayer.stop();
         }
 
         /**
-         * Handles only a click on the already-selected row, which fires no
-         * {@code ListSelectionListener}; a changed-selection click already plays through
-         * {@link #previewInstrument}, and would play twice.
+         * A click that chooses another instrument is left to the binding of the preference, which
+         * previews it, because it would otherwise play twice.
          */
-        private void addClickListener() {
-            instrumentList.addListSelectionListener(event -> previewedOnSelectionChange = true);
-
+        private void previewOnClickOfStoredInstrument(List<Instrument> loaded) {
             instrumentList.addMouseListener(new MouseAdapter() {
+
+                private boolean pressedStoredInstrument = false;
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    var pressed = loaded.get(instrumentList.locationToIndex(e.getPoint()));
+
+                    // Compared with the preference and not with the selection of the list: Swing's
+                    // own listener has already selected the pressed row, but Controls.selectedIndex
+                    // stores nothing until the mouse button is released.
+                    pressedStoredInstrument = pressed.program().equals(MidiController.chosenProgram());
+                }
+
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    var index = instrumentList.locationToIndex(e.getPoint());
-
-                    if (index >= 0 && index == instrumentList.getSelectedIndex() && !previewedOnSelectionChange) {
+                    if (pressedStoredInstrument) {
                         previewInstrument();
                     }
-
-                    previewedOnSelectionChange = false;
                 }
             });
         }
 
         private void previewInstrument() {
-            if (scaleAction.isPlaying()) {
+            if (ScalePlayer.playing().get()) {
                 // Restart the scale so it is heard on the newly chosen instrument.
-                scaleAction.play();
+                startScale();
             } else {
-                playSingleNoteIfNotScalePlaying();
+                new NotePreview(ScalePlayer.FIRST_PITCH, MidiController.chosenProgram()).start();
             }
         }
 
-        private class ScaleAction extends AbstractAction implements SequencePlayer.Use {
+        private void startScale() {
+            try {
+                ScalePlayer.start(MidiController.chosenProgram());
+            } catch (InvalidMidiDataException e) {
+                OptionDialogs.showErrorMessage(
+                    getMainFrame(),
+                    Strings.ALERT_TITLE_PLAYBACK_ERROR,
+                    new LocalizedMessage(Strings.ERROR_SCALE_PLAY)
+                );
+            }
+        }
 
-            private static final Velocity SCALE_VELOCITY = new Velocity(70);
-            private static final int SCALE_BEATS_PER_MINUTE = 120;
-            private static final QuarterNotesPerMinute SCALE_TEMPO =
-                QuarterNotesPerMinute.of(new BeatsPerMinute(SCALE_BEATS_PER_MINUTE), BeatUnit.CROTCHET);
+        private static Color scaleButtonBackground(boolean scalePlaying) {
+            return UIManager.getColor(
+                scalePlaying ? "ToggleButton.toolbar.selectedBackground" : "Button.background");
+        }
 
-            static final int SINGLE_NOTE_PITCH = 61;
+        private static String scaleLabelText(boolean scalePlaying) {
+            return Strings.get(scalePlaying ? Strings.LABEL_PREFS_STOP_SCALE : Strings.LABEL_PREFS_PLAY_SCALE);
+        }
 
-            // Db major scale: Db4, Eb4, F4, Gb4, Ab4, Bb4, C5, Db5
-            private static final int[] SCALE = new int[] {
-                SINGLE_NOTE_PITCH, 63, 65, 66, 68, 70, 72, 73,
-            };
+        private void describeScaleAction(boolean scalePlaying) {
+            scaleAction.putValue(Action.NAME, Strings.get(
+                scalePlaying ? Strings.TOOLTIP_STOP_INSTRUMENT_TITLE : Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE));
+            scaleAction.putValue(Action.SHORT_DESCRIPTION, Strings.get(
+                scalePlaying ? Strings.TOOLTIP_STOP_INSTRUMENT : Strings.TOOLTIP_PLAY_INSTRUMENT));
 
-            private @Nullable Color defaultButtonBackground;
+            // Last, because Swing puts the bare description in the tooltip when it changes.
+            UIUtils.setToolTipText(scaleButton, scaleAction);
+        }
+
+        private class ScaleAction extends AbstractAction {
 
             ScaleAction() {
-                putValue(NAME, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE));
-                putValue(SHORT_DESCRIPTION, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT));
                 putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0));
             }
 
-            boolean isPlaying() {
-                return SequencePlayer.isPlaying(this);
-            }
-
-            void stop() {
-                SequencePlayer.stop(this);
-            }
-
-            @Override
-            public void useDidEnd() {
-                showScalePlaying(false);
-            }
-
-            /** Runs only while the action is enabled, which is only when an instrument is loaded. */
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (isPlaying()) {
-                    stop();
+                if (ScalePlayer.playing().get()) {
+                    ScalePlayer.stop();
                 } else {
-                    play();
+                    startScale();
                 }
-            }
-
-            void play() {
-                try {
-                    SequencePlayer.start(
-                        this,
-                        buildScaleSequence(MidiController.chosenProgram()),
-                        SequencePlayer.Passes.ENDLESS
-                    );
-                    showScalePlaying(true);
-                } catch (InvalidMidiDataException ex) {
-                    OptionDialogs.showErrorMessage(
-                        getMainFrame(),
-                        Strings.ALERT_TITLE_PLAYBACK_ERROR,
-                        new LocalizedMessage(Strings.ERROR_SCALE_PLAY)
-                    );
-                }
-            }
-
-            private static Sequence buildScaleSequence(MidiProgram program) throws InvalidMidiDataException {
-                var track = new PlaybackTrack(program);
-                track.setTempo(Tick.START, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
-
-                var tick = Tick.START;
-
-                for (var pitch : SCALE) {
-                    track.strike(tick, pitch, SCALE_VELOCITY);
-                    tick = tick.plus(NoteValue.EIGHTH.ticks());
-                    track.release(tick, pitch);
-                }
-
-                return track.end(tick);
-            }
-
-            private void showScalePlaying(boolean scalePlaying) {
-                if (defaultButtonBackground == null) {
-                    defaultButtonBackground = scaleButton.getBackground();
-                }
-
-                scaleButton.setBackground(
-                    scalePlaying
-                        ? UIManager.getColor("ToggleButton.toolbar.selectedBackground")
-                        : defaultButtonBackground
-                );
-                scaleButton.repaint();
             }
         }
     }

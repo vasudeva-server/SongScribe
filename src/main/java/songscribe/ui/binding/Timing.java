@@ -22,8 +22,9 @@ package songscribe.ui.binding;
 /** When a text control's property notifies. */
 public enum Timing {
     /**
-     * At each change of the text. One replacement of the text can notify twice, the first time
-     * with the field empty.
+     * At each change of the text. One replacement that the user makes, such as typing over a
+     * selection, can notify twice, the first time with the field empty. A {@code setText} notifies
+     * once.
      */
     WHILE_TYPING,
 
