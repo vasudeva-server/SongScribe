@@ -24,6 +24,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.JLabel;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
@@ -43,8 +44,8 @@ import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
 
 /**
  * In note input, the preview note follows the pointer up and down the staff with the dot and the
- * accidental that are chosen, and the status bar names each new pitch once, without being cleared
- * between two pitches.
+ * accidental that are chosen, and the status bar names the duration and each new pitch once,
+ * without being cleared between two pitches.
  */
 class PreviewHoverTest extends E2ETest {
 
@@ -93,6 +94,9 @@ class PreviewHoverTest extends E2ETest {
                     .isEqualTo(Accidental.SHARP);
                 assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
                 assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
+                assertThat(shownTextsOf(statusBar))
+                    .as("the status bar names the dot and the duration, with a capital")
+                    .anySatisfy(text -> assertThat(text).endsWith("Dotted " + preview.getType().label()));
             }
         } finally {
             GuiActionRunner.execute(() -> statusBar.removePitchTextListener(listener));
@@ -102,6 +106,12 @@ class PreviewHoverTest extends E2ETest {
             .as("the status bar names each new pitch once and is never cleared between two")
             .hasSize(HOVERED.size())
             .allSatisfy(name -> assertThat(name).isNotBlank());
+    }
+
+    private List<String> shownTextsOf(StatusBar statusBar) {
+        var labels = app.robot().finder().findAll(statusBar, label -> label instanceof JLabel && label.isShowing());
+
+        return AppDriver.readOnEventThread(() -> labels.stream().map(label -> ((JLabel) label).getText()).toList());
     }
 
     private void hoverAt(StaffPosition staffPosition) {

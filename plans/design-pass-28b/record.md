@@ -24,7 +24,7 @@ Run by `/design-pass 28b` — register row `28b`, *Text*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | The e2e tests pass. One check by the user is open: a title too long for one line, on the score and in the Song Settings preview, wraps into centered lines of nearly equal length, and no line holds a single word under a full one. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -63,16 +63,6 @@ register at step 9, before this file is deleted.
 
 Paths are under `src/main/java/songscribe/` unless stated.
 
-- **→ Step 7.** `e2e/SongSettingsDialogTest.testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabsAndTheScoreShowsTheTitle`
-  changed in step 2 (`Attribution.PLACE_RULE`), and no run covers it yet.
-- **→ Step 7.** Step 3 changed what these do, and no e2e run covers them yet: the file name that Save
-  suggests (`SongMetadata.suggestedFileName`, read at `ui/component/MainFrame.java:1046`); the action
-  commands `"about"`, `"settings"` and `"song-settings"`; the duration text of the status bar
-  (`ui/component/StatusBar.getDurationText`); the title field filter
-  (`ui/component/InputUtils.MaxLinesDocumentFilter`), which now takes each Unicode line terminator as a
-  line break.
-- **→ Step 7.** `e2e/SaveBlockedByLintTest.testSaveOfASongWithNoTitleWarnsBeforeAnyQuestionAndWritesNothing`
-  is new and has not run.
 - **→ Step 9.** The line on the suggested file name in *Settled promises* of the register says "a space
   in place of each character"; the decision in `findings-3.md` and the code give one space for each run.
 - **→ Step 9.** Behavior that changed, for the report: a line terminator other than `\n`, `\r\n` and

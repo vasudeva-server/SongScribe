@@ -235,6 +235,26 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
+    void testEnterStartsTheSecondTitleLineWhichKeepsATypedSpaceAndAThirdLineIsRefused() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        var titleField = dialog.textBox(SongSettingsDialog.TITLE_FIELD).target();
+        var enter = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
+
+        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, "One");
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(titleField, enter));
+        dialogs.typeKey(titleField, ' ');
+        dialogs.typeKey(titleField, 'T');
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(titleField, enter));
+
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("the title field holds two lines and every character typed")
+            .isEqualTo("One\n T");
+
+        cancel(dialog);
+    }
+
+    @Test
     void testLeavingTheSubtitleFieldNormalizesIt() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();

@@ -159,6 +159,46 @@ final class AppDriver {
         end run
         """;
 
+    /**
+     * The argument is the process id. The panel is the front window, and its name field is in the
+     * window or in its split view. The script does not search the whole panel, because a list of
+     * the files of a folder takes it longer than {@link #SCRIPT_TIMEOUT_SECONDS}. It closes the
+     * panel with Escape (key code 53) also when it finds no name, because an open panel blocks the
+     * event thread.
+     */
+    private static final String CANCEL_SAVE_PANEL_SCRIPT = """
+        on run argv
+            tell application "System Events"
+                set theProcess to first process whose unix id is ((item 1 of argv) as integer)
+                set frontmost of theProcess to true
+                set lastSeen to "none"
+                set deadline to (current date) + 15
+                repeat while (current date) < deadline
+                    try
+                        with timeout of 3 seconds
+                            set thePanel to window 1 of theProcess
+                            set theFields to text fields of thePanel
+                            if theFields is {} then set theFields to text fields of splitter group 1 of thePanel
+                            repeat with theField in theFields
+                                if value of attribute "AXIdentifier" of theField is "saveAsNameTextField" then
+                                    set theName to value of theField
+                                    key code 53
+                                    return theName
+                                end if
+                            end repeat
+                            set lastSeen to (name of thePanel as text) & ", " & (count of theFields) & " text fields"
+                        end timeout
+                    on error theMessage
+                        set lastSeen to theMessage
+                    end try
+                    delay 0.5
+                end repeat
+                key code 53
+                error "No save panel with a name field. Last: " & lastSeen
+            end tell
+        end run
+        """;
+
     private static final int WINDOW_RESTORE_TIMEOUT_MS = 5_000;
 
     private static boolean frameInitialized = false;
@@ -587,6 +627,20 @@ final class AppDriver {
     }
 
     /**
+     * Waits for the native save panel, then cancels it. Do not call it on the event thread, which
+     * the panel holds.
+     *
+     * @return the file name that the panel showed
+     */
+    String cancelSavePanel() {
+        var name = runOsascript(CANCEL_SAVE_PANEL_SCRIPT, PROCESS_ID);
+        robot.waitForIdle();
+        pause();
+
+        return name;
+    }
+
+    /**
      * Takes the focus from this application for about one second. This application must be in front.
      * When this returns, it is in front again, the next click acts on what it hits, and one of its
      * components has the focus, which can be a component of an alert that the loss of the focus
@@ -667,9 +721,9 @@ final class AppDriver {
                 process.destroyForcibly();
             }
 
-            var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(finished).as("osascript finishes in %d s", SCRIPT_TIMEOUT_SECONDS).isTrue();
 
-            assertThat(finished).as("osascript finishes: %s", output).isTrue();
+            var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(process.exitValue()).as("osascript exit code: %s", output).isZero();
 
             return output.strip();
