@@ -4,7 +4,7 @@ GitHub repo: `vasudeva-server/SongScribe`
 
 ### Non-obvious Packages
 
-`hit/package-info.java` describes its package's role and is worth reading before working in it. Every other `package-info.java` carries only the `@NullMarked` annotation — do not go looking there for a package's purpose. The list below and the files in `guides/` are the documentation.
+A `package-info.java` that has a Javadoc describes its package, and is worth reading before working in it. The others carry only the `@NullMarked` annotation. The list below and the files in `guides/` are the rest of the documentation.
 
 - smufl/ — SMuFL glyph registry: codepoints, names, and font-metric lookups
 - io/ — `io/musicxml/` (`MusicXmlWriter`/`MusicXmlReader`) is the **current** storage mechanism; MusicXML I/O goes through a schema-bound `org.audiveris:proxymusic` object graph (`ScorePartwise`) rather than streaming SAX/XMLStreamWriter events — see `guides/subsystems/musicxml.md`. `SongIO` and the other legacy-format classes in `io/` are **legacy read-only** (migration of old files). Never add new persisted fields to the legacy path — they go in the MusicXML writer/reader.
