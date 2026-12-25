@@ -211,7 +211,6 @@ table, never up the numbers.
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | It takes every system of row 18, so it is reviewed after all of them. |
 | 26b | View scale | `ui`: `ViewScale` | ⏳ | UI base | *Independent.* Above row 19 because `LineInvariants` holds one. |
-| 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | 🔄 | Renderers | *Independent.* |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 18m, 18n and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, and `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`. |
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
@@ -275,7 +274,7 @@ table, never up the numbers.
 | 25o | Messages panel | `ui/component`: `ReportPanel`; `message/notification`: `LintMarkSelectionDidChangeNotification` | ⏳ | Score view | After 29 and 25n: `ReportPanel` reads `ObservableValue` and `ValueProperty`, and it handles `LintCalloutWasDismissedNotification`. |
 | 25p | Lyric editor | `ui/component`: `LyricEditor` | ⏳ | Score view | After 25a, 26c and 26e: it extends `MyJTextField` and reads `OptionDialogs` and `FitRefusals`. *Up the table:* `LineComponent` (25s). |
 | 25q | Pitch moves | `ui/component/score`: `NoteDragHandler`, `PitchShifter` | ⏳ | Score view | After 22, 26d and 28a: `NoteDragHandler` reads `EditModeManager` and `Mode`, and both types read `Prefs`. *Up the table:* `PreviewElementManager` (25r), `LineComponent` (25s) and `MidiController` (26f10). |
-| 25r | Preview element | `ui/component/score`: `PreviewElementManager`, `PreviewElementInserter`, `AcceptedInsertion`, `PreviewOverlayRegistry`, `PreviewCursorHider`, `RecordedInkOverlay`, `PreviewElementOverlay`, `GraceGlissandoPreviewOverlay` | ⏳ | Score view | After 19b, 19e, 22, 23a, 24b, 25g, 25l, 25m, 26e, 26f2 and 26f8: the overlays extend `LineOverlayComponent` and record `StaffElementRenderer` into a `DisplayList`, `PreviewElementInserter` reads `EditModeManager`, `StartingMarkPrompt` and `FitRefusals`, and `PreviewElementManager` handles the notifications of rows 22, 23a, 24b, 25g and 26f8. `PreviewCursorHider` reads `MacCursor` (26f2). *Up the table:* `LineComponent` (25s), and `PlaybackController` and `PlaybackStateDidChangeNotification` (26f11). |
+| 25r | Preview element | `ui/component/score`: `PreviewElementManager`, `PreviewElementInserter`, `AcceptedInsertion`, `PreviewOverlayRegistry`, `PreviewCursorHider`, `RecordedInkOverlay`, `PreviewElementOverlay`, `GraceGlissandoPreviewOverlay` | ⏳ | Score view | After 19e, 22, 23a, 24b, 25g, 25l, 25m, 26e, 26f2 and 26f8: the overlays extend `LineOverlayComponent` and record `StaffElementRenderer` into a `DisplayList`, `PreviewElementInserter` reads `EditModeManager`, `StartingMarkPrompt` and `FitRefusals`, and `PreviewElementManager` handles the notifications of rows 22, 23a, 24b, 25g and 26f8. `PreviewCursorHider` reads `MacCursor` (26f2). *Up the table:* `LineComponent` (25s), and `PlaybackController` and `PlaybackStateDidChangeNotification` (26f11). |
 | 25s | Line component | `ui/component/score`: `LineComponent`, `LineRenderer`, `LineSelectionHandler` | ⏳ | Score view | After 19c, 19e to 19j, 22, 23d, 23e, 23g, 24j, 25k, 25n, 25p, 25q, 25r and 28a: `LineComponent` extends `ScoreComponent`, `LineRenderer` calls the renderers of rows 19e to 19j, and a double-click opens the dialogs of rows 23d, 23e and 23g. *Up the table:* `ComponentNames` (25z), `MidiController` (26f10) and `PlaybackController` (26f11). |
 | 25t | Text blocks | `ui/component/score`: `LyricsComponent`, `UnderLyricsComponent`, `BanglaLyricsComponent`, `TranslationComponent`, `FootnotesComponent`, `TitleComponent` | ⏳ | Score view | After 25k, 25f and 24j: each component extends `ScoreComponent`, and `TitleComponent` draws a `TitleText` and reads `Actions`. |
 | 25u | Score panels | `ui/component/score`: `ScorePanel`, `MainPanel`, `StaffPanel`, `LinePanel`, `TextPanel`, `StaffLinesLayout` | ⏳ | Score view | After 25s, 25t, 25f and 26b: the panels hold the components of rows 25s and 25t, and `MainPanel` reads `TitleKind`. |
@@ -313,7 +312,7 @@ reviewed.
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`, `WidestTextLabel`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`
-- `ui/renderer`: `SlideRenderer`
+- `ui/renderer`: `DisplayList`, `RecordingGraphics2D`, `SlideRenderer`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
@@ -461,7 +460,7 @@ the reason for it is still in hand.
   instance and drops it, since the bus holds it strongly. A headless conversion
   never calls `buildMainWindow`, so it subscribes no preview handler. The
   instance exists only to be subscribed: all of its state — `hover`,
-  `currentMouseLine`, `currentMouseXSs` — is `private static`, and 33 static
+  `currentMouseLine`, `currentMouseXSs` — is `private static`, and 31 static
   methods, which 11 other files call, read and write it. That is the state of a
   singleton with no singleton to own it. Make it instance state of one owned
   instance, per `guides/conventions/singletons.md`, or move it to the owner the
@@ -632,7 +631,7 @@ the reason for it is still in hand.
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:733`, `ui/edit/EditModeManager.java:245`), and
+    `ui/component/score/PreviewElementManager.java:721`, `ui/edit/EditModeManager.java:245`), and
     `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
@@ -648,7 +647,7 @@ the reason for it is still in hand.
   `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
   `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:88`), which commits or aborts it, and
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
-  (`:607-623`). The edit-mode pass keeps the three routes: an element setter is package-private in
+  (`:612-628`). The edit-mode pass keeps the three routes: an element setter is package-private in
   `dom`, so no other one compiles.
 - **→ Pass 28e.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
@@ -694,9 +693,9 @@ the reason for it is still in hand.
   `testToggleBeamOverTwoEighthNotesBeamsThemAndOneUndoRemovesTheBeam` and
   `testToggleTieOnTwoNotesOfOnePitchTiesThemAndOneUndoRemovesTheTie`) are untriaged: their subjects are the mode keys of the score, and the span and tie
   edits that the score's actions request.
-- **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:161-162`)
-  runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:88`), and
-  its Javadoc (`:84-87`) needs only "after `ScoreViewController`'s handler", which runs at
+- **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:168-169`)
+  runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:95`), and
+  its Javadoc (`:91-94`) needs only "after `ScoreViewController`'s handler", which runs at
   `ABOVE_HIGH` (`ui/component/ScoreViewController.java:123`, `:305`, `:310`). Pass 14a checked
   `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
   written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
@@ -735,7 +734,7 @@ the reason for it is still in hand.
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/component/score/LintCalloutController.java:75` (25n),
-  `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:93` (25r),
+  `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:100` (25r),
   `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:224` (25v),
   `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:48` (25x),
   `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
@@ -852,7 +851,7 @@ the reason for it is still in hand.
   `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:228-232`. No production path reaches the
   null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:168`), `calculateBeams`
   puts a layout for every beam in the line's registry (`:408`), and `LineComponent` lays the line out
-  before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
+  before it paints (`ui/component/score/LineComponent.java:283-285`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
   `getStemLayout` (`:212`), which has the same form, at step 3.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
@@ -976,13 +975,13 @@ the reason for it is still in hand.
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:117,140`, seven
   delegates at `:342-413`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:649,656,663`, `PreviewElementOverlay.java:145`, `InsertionMarkerOverlay.java:94`,
-  `PreviewElementManager.java:466,467`, `InsertionPointMode.java:338`. The tester reads the line from the
+  `LineComponent.java:645,652,659`, `PreviewElementOverlay.java:81`, `InsertionMarkerOverlay.java:82`,
+  `PreviewElementManager.java:454,455`, `InsertionPointMode.java:338`. The tester reads the line from the
   result; give no method a line of its own again. Hit resolution (18p) comes after
   Layout result. `LayoutResult.elementHitRectSs` (`:197-199`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
-  `ScoreDriver.java:616`, `MessagesPanelTest.java:533` and `MessagesPanelDriver.java:309`.
+  `ScoreDriver.java:649`, `MessagesPanelTest.java:533` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:613-641`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
@@ -1042,7 +1041,7 @@ the reason for it is still in hand.
 - **→ Pass 18o, 18p, 19e, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:215`;
-  `ui/component/score/GraceGlissandoPreviewOverlay.java:78`; `StaffElementRenderer.noteBeaming`,
+  `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; `StaffElementRenderer.noteBeaming`,
   `ui/renderer/StaffElementRenderer.java:323`), so a pair would have to accept any `Beaming` for any note, and a
   wrong pairing would still compile.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
@@ -1071,6 +1070,38 @@ the reason for it is still in hand.
   `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
   restores rendering hints or the composite. A block that must hand those back paints on a copy of the
   graphics, as `LineOverlayComponent.paintComponent` does.
+- **→ Pass 19c, Pass 19e.** The preview element is drawn by running the real renderers under
+  `DisplayList.record` (`ui/renderer/DisplayList.java:162`), by decision of pass 19b: `StaffElementRenderer`
+  and `ArticulationRenderer`, with the renderers and helpers that they call for a note, a rest, a barline or
+  a breath mark (`ui/component/score/PreviewElementOverlay.java:101`). Code on that path must not set a clip,
+  so it cannot use `ClipScope.narrow`, and it must not use an image, `clearRect`, `copyArea` or attributed
+  text: each throws `UnsupportedOperationException` while the pointer moves over the score
+  (`ui/renderer/RecordingGraphics2D.java:470-488` for the clip). The replay paints all ink in the preview
+  color, whatever color the renderer set. A SMuFL glyph is recorded as glyph ink only when it is drawn as a
+  string of that one glyph in the music font, at any size. Any other string or glyph vector is replayed as
+  a filled outline, and its bounds are those of the outline.
+- **→ Pass 22, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
+  component of an overlay covers every pixel that the overlay paints, which is the contract of
+  `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (25l) and for the preview element and
+  the preview glissando (25r). The pass also changed `e2e/PixelCapture` (it paints a component into an image
+  with a margin) and `e2e/ScoreDriver`: `awaitHostCanBePlaced` waits until a grace note can take its host,
+  and `e2e/GraceEntryTest` and `e2e/ClickGestureTest` now call it (22). Those two are untriaged.
+  `LineOverlayTest.testTheGlissandoRunsFromTheGraceNoteToTheHost` failed one time before that wait existed
+  (seed -1016183275521521532): no glissando overlay showed. The cause is not confirmed. One state fits it:
+  the release of the mouse button had not reached the application, and no glissando shows while the button
+  is down. `ScoreDriver.isGraceEntryInProgress` is true also while the button is down. If the method fails
+  again at the overlay, its message says whether a host can be placed, whether the preview is visible, and
+  where it is.
+- **→ Pass 25r.** `PreviewElementManager.trackMouse` clears the preview when a grace entry is in progress and
+  no host can be placed (`ui/component/score/PreviewElementManager.java:436`). No test reaches that exit:
+  pass 19b found no sequence of user actions that arrives there with a visible preview.
+- **→ Pass 25g.** `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
+  (`src/test/java/songscribe/e2e/ClickGestureTest.java:108`) failed one time during pass 19b (seed
+  -3666209204793921821) and passed on the next run. The click reached the application and brought it to
+  the front, and then for 10 seconds no component had the focus or the glass pane still blocked clicks:
+  the run did not say which. The cause is not known. The timeout message of `AppDriver.awaitReturn`
+  (`src/test/java/songscribe/e2e/AppDriver.java:695`) now names the focus owner, the focused window, the
+  active window and the state of the glass pane, so read it at the next failure.
 - **→ Pass 19c.** `ElementRenderer` (`ui/renderer/ElementRenderer.java`) has five implementers
   (`LyricTextRenderer`, `ArticulationRenderer`, `RestRenderer`, `BarRenderer`, `StaffElementRenderer`), and no
   code uses it as a type. Each caller names the renderer that it calls.
