@@ -267,6 +267,18 @@ enum SongFixture {
         Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
         Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
 
+    /**
+     * Five lines, the last with one note. The first holds four triplets: quarter notes, beamed eighth notes, one that starts
+     * on a rest and one with a rest in the middle. The second holds a trill over one note and a trill
+     * over three. The third holds a note and an ending with a closed second bracket, and the fourth a
+     * left repeat, a note and an ending with an open second bracket.
+     */
+    SPAN_MARKS("span-marks", Map.of(
+        Place.BRACKETED_TUPLET_NOTE, onFirstLine(0),
+        Place.BEAMED_TUPLET_NOTE, onFirstLine(3),
+        Place.TRILL_NOTE, onSecondLine(2),
+        Place.ENDING_NOTE, onThirdLine(1))),
+
     /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
     TITLE_AND_SUBTITLE("title-and-subtitle", Map.of()),
 
@@ -305,9 +317,12 @@ enum SongFixture {
         BARE_NOTE,
 
         BARLINE,
+        BEAMED_TUPLET_NOTE,
         BEAT_CHANGE_NOTE,
+        BRACKETED_TUPLET_NOTE,
         BREATH_MARK,
         DYNAMIC_NOTE,
+        ENDING_NOTE,
         FALL_NOTE,
         FAST_NOTE,
         FERMATA_NOTE,
@@ -332,7 +347,8 @@ enum SongFixture {
         SECOND_NOTE_OF_SECOND_LINE,
         SECOND_NOTE_OF_THIRD_LINE,
         TEMPO_CHANGE_NOTE,
-        THIRD_NOTE
+        THIRD_NOTE,
+        TRILL_NOTE
     }
 
     private final String fileName;

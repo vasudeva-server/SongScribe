@@ -51,6 +51,7 @@ import static songscribe.e2e.PixelCapture.containsColor;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
 import static songscribe.e2e.ScoreDriver.SECOND_LINE;
+import static songscribe.e2e.ScoreDriver.THIRD_LINE;
 
 /**
  * What selecting a decoration or another mark of the score does.
@@ -203,6 +204,62 @@ class ScoreMarkSelectionTest extends E2ETest {
             case HitTarget.Slide slideTarget -> slideTarget.note().getSlide();
             default -> throw new AssertionError("not a decoration: " + target);
         });
+    }
+
+    /**
+     * One mark that spans notes.
+     *
+     * @param description names the parameterized case
+     * @param lineIndex   the line of {@link SongFixture#SPAN_MARKS} that draws the mark
+     * @param target      answers the target of the mark in the loaded fixture
+     */
+    private record SpanMarkCase(
+        String description,
+        int lineIndex,
+        Function<HitRegionDriver, HitTarget.Selectable> target
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<SpanMarkCase> spanMarkCases() {
+        var fixture = SongFixture.SPAN_MARKS;
+
+        return Stream.of(
+            new SpanMarkCase(
+                "beam",
+                FIRST_LINE,
+                regions -> regions.beamTarget(fixture.at(Place.BEAMED_TUPLET_NOTE))),
+            new SpanMarkCase(
+                "tuplet bracket",
+                FIRST_LINE,
+                regions -> regions.tupletTarget(fixture.at(Place.BRACKETED_TUPLET_NOTE))),
+            new SpanMarkCase(
+                "tuplet number without a bracket",
+                FIRST_LINE,
+                regions -> regions.tupletTarget(fixture.at(Place.BEAMED_TUPLET_NOTE))),
+            new SpanMarkCase(
+                "trill",
+                SECOND_LINE,
+                regions -> regions.trillTarget(fixture.at(Place.TRILL_NOTE))),
+            new SpanMarkCase(
+                "ending",
+                THIRD_LINE,
+                regions -> regions.endingTarget(fixture.at(Place.ENDING_NOTE)))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("spanMarkCases")
+    void testAClickOnAMarkThatSpansNotesSelectsIt(SpanMarkCase testCase) {
+        score.loadFixture(SongFixture.SPAN_MARKS);
+
+        var target = hitRegions.selectDecoration(testCase.lineIndex(), testCase.target().apply(hitRegions));
+
+        assertThat(hitRegions.selectedTarget()).as("the click selects the mark").isEqualTo(target);
     }
 
     @Test

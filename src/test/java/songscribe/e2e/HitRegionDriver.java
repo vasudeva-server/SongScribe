@@ -35,6 +35,7 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
+import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
 import songscribe.layout.SlideLayout;
 import songscribe.ui.component.score.LineComponent;
@@ -43,8 +44,8 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * Drives the marks of a line through their hit regions: finds the region of an attachment, an
- * articulation, a slide, a tie, a lyric or a song mark, and selects the mark with a click. A song mark, such as the
- * song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
+ * articulation, a slide, a tie, a beam, a tuplet, a trill, an ending, a lyric or a song mark, and selects the mark
+ * with a click. A song mark, such as the song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
 
@@ -91,6 +92,54 @@ final class HitRegionDriver {
             var anchor = (NoteElement) score.song().elementAt(anchorLocation);
 
             return new HitTarget.Tie(requireNonNull(anchor.tie(), "the note is not tied"));
+        });
+    }
+
+    /** @param noteLocation a beamed note */
+    HitTarget.Beam beamTarget(ElementLocation noteLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var line = score.song().getLine(noteLocation.lineIndex());
+            var beam = line.spanRegistry().findBeamAt(noteLocation.elementIndex());
+
+            return new HitTarget.Beam(requireNonNull(beam, "the note is not beamed"));
+        });
+    }
+
+    /** @param noteLocation a note of a tuplet */
+    HitTarget.Tuplet tupletTarget(ElementLocation noteLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var line = score.song().getLine(noteLocation.lineIndex());
+            var tuplet = line.spanRegistry().findTupletAt(noteLocation.elementIndex());
+
+            return new HitTarget.Tuplet(requireNonNull(tuplet, "the note is in no tuplet"));
+        });
+    }
+
+    /** @param anchorLocation the first note of a trill */
+    HitTarget.Trill trillTarget(ElementLocation anchorLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var anchor = score.song().elementAt(anchorLocation);
+            var trill = score.song().getLine(anchorLocation.lineIndex()).spanRegistry().findSpans(Trill.class)
+                .stream()
+                .filter(candidate -> candidate.getAnchorElement() == anchor)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no trill starts on the note"));
+
+            return new HitTarget.Trill(trill);
+        });
+    }
+
+    /** @param anchorLocation the element that an ending opens on */
+    HitTarget.Ending endingTarget(ElementLocation anchorLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var anchor = score.song().elementAt(anchorLocation);
+            var ending = score.song().getLine(anchorLocation.lineIndex()).spanRegistry().findEndings()
+                .stream()
+                .filter(candidate -> candidate.getAnchorElement() == anchor)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no ending opens on the element"));
+
+            return new HitTarget.Ending(ending);
         });
     }
 

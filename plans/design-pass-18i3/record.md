@@ -31,8 +31,8 @@ No unit test names `TrillGeometry` or `StructuralStacker`.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ✅ | n/a | — | Changes on the page or for a click: a beam's clickable area is where the beam is drawn; the room of a tuplet bracket holds its arms (`BracketExtent.inkFootprint`); the clickable box of a bracketed number is on the number; a trill is drawn 0.04 staff space higher, in its box. Design: `layout/BeamEnds`, and one outline of an ending for the reservation and the drawing (`BracketRange`). Declined by the advisor: a record for the two ends of a `Trill` or a `Tuplet`, because each site would build it in place and a swap still compiles. No workaround is left. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | the user keeps the two changes of the page: the gap from a tuplet bracket, and the height of a trill |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
