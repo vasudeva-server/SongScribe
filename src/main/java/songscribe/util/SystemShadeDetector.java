@@ -146,7 +146,7 @@ public final class SystemShadeDetector {
         try {
             return readMacInterfaceStyle();
         } catch (RuntimeException e) {
-            LOG.warn("System shade detection failed,keeping the last known shade", e);
+            LOG.warn("System shade detection failed, keeping the last known shade", e);
 
             // Only the poll writes lastShade: a write here would hide the change from the poll.
             return lastShade;
