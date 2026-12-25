@@ -33,7 +33,8 @@ reviewed.
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
   `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`, `BeamEnds`, `BracketRange`,
-  `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`
+  `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
+  `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`
 - `shape`: `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`

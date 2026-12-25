@@ -236,13 +236,12 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | 🔄 | Layout | *Independent.* |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | Layout | *Independent.* |
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | Layout | *Independent.* |
 | 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | Layout | *Independent.* |
 | 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | *Independent.* |
 | 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. `InsertionSpacingCalculator.calculateInsertion` reads a `LayoutResult` (18m). |
-| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18j to 18p: it takes every system of row 18. |
+| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18k to 18p: it takes every system of row 18. |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | *Independent.* `LineInvariants` reads `LayoutResult` (18m), and `ElementFrame` reads `DecorationLayouts` (18m) and `NoteAttachedStacker` (18n). |
 | 19e + 19f | Element and staff end renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`, `StaffHeaderRenderer`, `KeySignatureRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c: the four element renderers implement `ElementRenderer`. `StaffHeaderRenderer` and `KeySignatureRenderer` read the render context (19c), and they draw a `StaffHeader` and a `CautionaryKeySignature`. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
 | 19d + 19g | Glyph run and span renderers | `ui/renderer`: `GlyphRun`, `ScaledGlyph`, `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | *Independent.* `GlyphRun` reads `RenderingUtils.MUSIC_FONT` (19c). |
