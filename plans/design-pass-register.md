@@ -94,8 +94,9 @@ upper row, so the two passes change the same files.
 The UI rows read their types throughout, as *Dependencies up the table* states,
 so a change to one of those types reaches the files of every lane.
 
-**Before step 9, bring the branch of the pass up to date with `develop`, and merge
-the pass before the close out of another lane starts.** Each close out changes
+**Before step 9, bring the branch of the pass up to date with `develop`.** The user
+merges the pass after its report, before the close out of another lane starts, and
+the pass does not ask for the merge. Each close out changes
 the same lists of this file: the *Register* table, *Reviewed* and *Carry-forward
 findings*.
 

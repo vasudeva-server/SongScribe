@@ -1,7 +1,7 @@
 ---
 name: design-pass
 description: Run the design pass over one system by register row
-argument-hint: "[row] [check-passed]"
+argument-hint: "[row | next] [check-passed]"
 model: opus
 effort: medium
 disable-model-invocation: true

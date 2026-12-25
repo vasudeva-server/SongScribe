@@ -50,3 +50,7 @@ two counts as they actually landed — what the contracts turned out to promise,
 what the advisor and the review changed about what you proposed, and anything you
 carried forward. Report no fixed defect, as *Messages to the user* in `SKILL.md`
 states.
+
+**The report ends the pass.** Do not merge the branch of the pass, and do not ask
+the user whether to merge it, push it or open a pull request. The user merges the
+pass.

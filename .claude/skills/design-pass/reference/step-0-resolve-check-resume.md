@@ -1,6 +1,9 @@
 ## Step 0: Resolve, check, resume
 
-`$ARGUMENTS` is `[<row>] [check-passed]`. Both parts are optional.
+`$ARGUMENTS` is `[<row> | next] [check-passed]`. Both parts are optional.
+
+**`next` only shows a row, and runs no pass.** *The `next` argument* below states
+what it does. Read that section first, and nothing else of the skill applies.
 
 `<row>` is a **row number in the register**, `plans/design-pass-register.md`
 — `0`, `7`, `18`, or a suffixed row a split produced, `14a`. Nothing else is a
@@ -67,6 +70,25 @@ passes.** Apply each rule of that section:
 **A row number does not override this.** A ⏳ row that the user names and that is
 not free does not start: name the rule and the open pass that holds it back, and
 stop.
+
+### The `next` argument
+
+**`next` shows the row that an invocation with no row number takes, and stops.**
+Find the row as *With no row number* above states, with the open passes listed as
+*Open passes* states. Then show:
+
+- the row as the register's table holds it: its number, *System*, *Where*, *Lane*
+  and *Notes*;
+- whether an invocation resumes it or starts it;
+- each row above it that is not free, with the open pass or the rule that holds
+  that row back.
+
+Where no row is free, or no ⏳ row is left, say what items 3 and 4 of that list
+state.
+
+**Change nothing.** Make no record, no worktree and no session, claim nothing from
+the register, and do not ask whether to start the row. `next` with `check-passed`
+ignores `check-passed`.
 
 ### The `check-passed` argument
 
