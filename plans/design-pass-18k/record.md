@@ -15,10 +15,10 @@ Run by `/design-pass 18k` — register row `18k`, *Lyric placement*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | the user answered the two entries of *Domain promises decided* |
 | 8a Suite gate | ⏳ | n/a | — | `e2e/LyricEditorTest.testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore` changed (its helper), and `e2e/LyricEditorTest.testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable` changed (`getLyricBox`), neither run |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -92,51 +92,29 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-Line numbers are those of the tree before step 2 is built. In that tree, the body of the loop of `build` is now
-`LyricLayoutBuilder.placeColumn`, and the extender operations are members of `LyricLayoutBuilder`.
-
-- **→ Step 3.** `Result.boxes` is `Map<StaffElement, List<LyricBoxLayout>>`
-  (`layout/LyricLayoutBuilder.java:88`), and an element has at most one box: `build` visits each column once
-  and adds one box there (`:207-208`), and `LayoutResult.getLyricBoxes` states "At most one"
-  (`layout/LayoutResult.java:295`). Its readers take `getFirst()` or loop over the one
-  (`LayoutResult.java:346-350`, `HitRegionBuilder.java:101`, `LyricTextRenderer.java:66,98`).
-- **→ Step 3.** `firstBoxLeftXSsAfter` (`LyricLayoutBuilder.java:319-336`) returns `Double.NaN` for
-  "none", a sentinel, and searches every box of the line for each extender. The clamp runs after the walk
-  only because the next syllable is not known when a `MELISMA_END` closes the extender (`:285-286`); the
-  walk reaches that syllable later (`:206-225`) and can clamp the extender there.
-- **→ Step 3.** `ActiveExtender.syllableSpansGraceHostUnion` (`LyricLayoutBuilder.java:431`) is state that
-  the host's column can derive. `closeGraceHostExtender` (`:482-497`) drops the extender when the flag is
-  set and the extender started on the column before the host. That holds exactly when the pair's melisma is
-  `PairMelisma.CARRIED` and the syllable spans the union, because a grace note's syllable that sustains a
-  melisma closes every earlier extender and opens its own (`:225`, `:234-239`).
-  `LyricPlace.GraceSyllable.rightInkSs` (`layout/LyricPlace.java:258-266`) already states the same
-  condition, `pairMelisma == NONE || spansUnion()`, for "the pair draws no melisma". One operation on
-  `GraceSyllable` can answer both.
-- **→ Step 3.** `ActiveExtender.sourceColumnIndex` (`LyricLayoutBuilder.java:430`) and
-  `LyricConnectorLayout.sourceElementIndex` (`layout/LyricConnectorLayout.java:40`) are `@Nullable Integer`:
-  null is "a melisma that continues from the line before".
-  `LineInvariants.getLyricConnectorColor` (`ui/renderer/LineInvariants.java:274-277`) branches on the null.
-- **→ Step 3.** `build` reads the lyric of a column through `ElementColumn.getLyric()`, which is
-  `@Nullable`, and then asks `instanceof` and `isLyricMissing` again (`LyricLayoutBuilder.java:149-150`,
-  `:174`, `:181-182`, `:194`). The column holds the sealed `ElementColumn.LyricSlot`
-  (`layout/ElementColumn.java:50,151-171`), which has no accessor, so no reader can switch over its four
-  cases.
-- **→ Step 3.** The branch for a rest in `build` (`LyricLayoutBuilder.java:161-167`) repeats what the
-  rest of the loop does for a rest: a rest cannot bear a syllable (`StaffElement.canBearSyllable`,
-  `ElementType.bearsSyllableText`), so no hyphen enters on it, it is never a missing lyric
-  (`StaffElementRun.isSyllableMissingAt`), and a `MELISMA_END` carrier on it reaches the same call at
-  `:195-197`.
-- **→ Step 3.** `columnCanBearSyllable(columns, index)` and `emptySlotAfter(columns, columnIndex)`
-  (`LyricLayoutBuilder.java:375-378`, `:400-410`) are questions about one place on the line that take the
-  list and an index, as `LyricPlace.startingAt` and `LyricPlace.endingAt` do
-  (`layout/LyricPlace.java:44-54`).
-- **→ Step 4.** The comment at `LyricLayoutBuilder.java:203-204` states what another class did and why
-  a call is cheap. The Javadoc of `LyricBoxLayout` (`layout/LyricBoxLayout.java:22-25`) says "after
-  centering against its note column", which is not true of a paired grace note's syllable
-  (`LyricPlace.GraceSyllable.leftOffsetSs`).
-
 ## Domain promises decided
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+`LyricLayoutBuilder.build`
+
+```
+  Proposing: a melisma line that continues from the line before is not drawn when the first
+  syllable of the line leaves no room for it.
+
+  Corrected by the user: "Extend the melisma into the header". The line is always drawn, and ends one
+  word space in front of the syllable. When it would be shorter than the minimum melisma length, its
+  start moves left into the staff header until it has that length.
+```
+
+```
+  Proposing: when a word continues from the line before and the first note that can bear a syllable
+  holds no lyric ("?" or no lyric text), one hyphen cell is drawn in front of the next syllable on
+  the line. With no syllable on the line, a dangling hyphen one cell wide ends at the left edge of
+  that empty note.
+
+  Rejected by the user: "No hyphen yet". No hyphen of that word is drawn on the line, with or without
+  a later syllable, as at the start commit `3d467e13c`.
+```

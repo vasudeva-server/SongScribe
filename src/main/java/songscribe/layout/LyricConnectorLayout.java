@@ -29,7 +29,12 @@ package songscribe.layout;
 public record LyricConnectorLayout(Footprint extent, Kind kind, AnchorSyllable anchor) {
 
     public enum Kind {
+        /** Hyphens spread from the start to the end: to the next syllable, or off the line. */
         HYPHEN,
+        /**
+         * One hyphen for a word whose next syllable is not on the line yet, although a note on the
+         * line waits for it.
+         */
         DANGLING_HYPHEN,
         EXTENDER
     }

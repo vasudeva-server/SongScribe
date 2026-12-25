@@ -67,6 +67,10 @@ when the user changes the decision.
   syllables are on the line before or on the line after. This holds in every script.
 - The insertion of a line into a melisma stops the melisma on the last note before the line, and
   asks nothing.
+- A melisma line that continues from the line before is always drawn on the new line. Where the first
+  syllable leaves too little room for it, it extends to the left into the staff header.
+- A word that continues from the line before draws no hyphen on the new line while the first note that can
+  bear a syllable has no lyric.
 - A syllable stays clear of the "?" of a missing lyric: the spacing reserves room for the "?".
 - A grace note that a glissando joins to the next note shares one syllable with that note. A grace note with
   no glissando and the note after it each center their own syllable.

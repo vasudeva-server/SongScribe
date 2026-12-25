@@ -82,6 +82,13 @@ no lyric.
 
 ### C3. An extender is closed at its final end, during the walk
 
+**Decision:** as below, except for the second bound. An extender always ends at the smaller of its own
+end and the box's left edge less `LyricWidths.spaceWidthSs`, with no exception for a box that starts
+left of the extender's start. The extender that entered the line is always drawn. By the user: "Extend
+the melisma into the header". When it would be shorter than `LyricWidths.MIN_MELISMA_LENGTH_SS`, its
+start moves left of `entryXSs`, until it has that length. This departs on purpose from the sentence
+`the second bound applies, as today, only to a box that starts right of the extender's start` below.
+
 **Structure:** the builder holds the one extender since the last syllable as a sealed value: open
 (start, source), or ended by a `MELISMA_END` (start, end, source). It becomes a connector at the
 next syllable box, or at the end of the line. At a syllable box it ends at the smaller of its own end

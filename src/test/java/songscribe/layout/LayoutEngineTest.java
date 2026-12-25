@@ -55,12 +55,11 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * A word that continues from the line before onto a first note that holds the word's carrier is
- * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
- * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
- * ended. A glissando is hidden while a grace note waits for its host between its two notes. The bar
- * that ends the song, and a bar in front of a cautionary key signature, is pinned at the end of the
- * staff on a line that fits, and no bar is on a line that does not. A bar that a note follows is not
- * pinned.
+ * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds
+ * the word's next syllable as one hyphen cell in front of it. A glissando is hidden while a grace
+ * note waits for its host between its two notes. The bar that ends the song, and a bar in front of a
+ * cautionary key signature, is pinned at the end of the staff on a line that fits, and no bar is on a
+ * line that does not. A bar that a note follows is not pinned.
  */
 class LayoutEngineTest extends UnitTest {
 
@@ -146,17 +145,6 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the next syllable")
             .isCloseTo(box.xSs(), within(TOLERANCE_SS));
-    }
-
-    @Test
-    void testAWordThatEndedOnTheLineBeforeDrawsNoHyphenIntoTheLine() {
-        var song = songOfLines(
-            List.of(syllable("je", SyllableEnd.WORD_END)),
-            List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)));
-
-        var result = layOutSecondLine(song);
-
-        assertThat(hyphensOf(result)).as("no hyphen enters the line").isEmpty();
     }
 
     @Test

@@ -31,39 +31,9 @@ import songscribe.dom.Lyric;
 import songscribe.dom.StaffElement;
 
 /**
- * Places the syllables of a line, and the hyphens and extenders that connect them.
- * <ul>
- *   <li>A syllable that continues its word ({@link songscribe.dom.SyllableEnd#continuesWord}) opens a
- *       hyphen to the next syllable.</li>
- *   <li>A word that enters the line ({@link EnteringMark#HYPHEN}) draws a hyphen from the notehead of
- *       the first note that can bear a syllable to the next syllable, when that note holds the word's
- *       carrier. When it holds a syllable, one hyphen cell ({@link LyricWidths#hyphenCellWidthSs})
- *       stands in front of that syllable.</li>
- *   <li>A syllable that ends in {@link songscribe.dom.SyllableEnd#MELISMA} opens an extender at the
- *       syllable's end.</li>
- *   <li>A {@link Lyric.Carrier.Kind#MELISMA_END} carrier, on a note or a rest, ends the extender at the
- *       later of two places: {@value LyricWidths#MIN_MELISMA_LENGTH_SS} after its start, or the right
- *       edge of the notehead or rest. This is the minimum-length rule of LilyPond's
- *       {@code LyricExtender}.</li>
- *   <li>A syllable that follows an open extender ends it, and an extender keeps one word space
- *       ({@link LyricWidths#spaceWidthSs}) clear of the syllable after it.</li>
- *   <li>An extender runs through every other element: a {@link Lyric.Carrier.Kind#MELISMA} carrier, a
- *       note with no lyric, a rest, a barline, a breath mark and a key change.</li>
- *   <li>Only a syllable has a lyric box. A carrier has none.</li>
- *   <li>A missing lyric ({@link ElementColumn#isLyricMissing}) has a "?" where a syllable of its
- *       width would stand. It opens no connector, and a connector runs past it to the next
- *       syllable. Only a hyphen with no syllable after it on the line ends at the note, as
- *       {@link #build(List, LyricWidths, LineEdges)} states.</li>
- *   <li>The host of a paired grace note has no lyric box, because the syllable is the grace note's. A
- *       {@link Lyric.Carrier.Kind#MELISMA_END} on it ends the extender as on any note, but the extender
- *       that its own grace note opened is not drawn when the syllable already spans the pair, although
- *       the melisma stays in the song. Any other connector passes through the host.</li>
- * </ul>
- * <p>
- * An extender that runs off the line ends at {@link LineCrossingLimits#exitXSs}. The caller threads
- * {@link Result#markIntoNextLine()} into the next line's {@link LineEdges#enteringMark}, so that line
- * emits a matching leading extender from {@link LineCrossingLimits#entryXSs}, or the hyphen of a word
- * that continues onto it.
+ * Places the syllables of a line, and the hyphens and extenders that connect them. A word or a
+ * melisma can cross a line break, so the lines of a song are laid out in order, each with the
+ * {@link Result#markIntoNextLine} of the line before as its {@link LineEdges#enteringMark}.
  */
 public final class LyricLayoutBuilder {
 
@@ -90,19 +60,9 @@ public final class LyricLayoutBuilder {
     }
 
     /**
-     * @param boxes                   the syllable boxes, by the element that carries each
-     * @param placeholders            for every column whose lyric is missing, a box of
-     *                                {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of
-     *                                its width would stand
-     * @param connectors              the hyphens and extenders
-     * @param markIntoNextLine        the next line's {@link LineEdges#enteringMark}:
-     *                                {@link EnteringMark#EXTENDER} when a melisma runs off the
-     *                                line, {@link EnteringMark#HYPHEN} when a word does, and
-     *                                {@link EnteringMark#NONE} otherwise. A word runs off the line
-     *                                when no note after its last syllable on the line is empty,
-     *                                and when it enters a line with no note that can bear a
-     *                                syllable. A word left open before an empty note waits for its
-     *                                next syllable on this line, so it does not run off
+     * @param boxes            the syllable boxes, by the element that carries each
+     * @param placeholders     the boxes of the "?" of each missing lyric, by element
+     * @param markIntoNextLine the next line's {@link LineEdges#enteringMark}
      */
     public record Result(
         Map<StaffElement, LyricBoxLayout> boxes,
@@ -123,15 +83,9 @@ public final class LyricLayoutBuilder {
      */
     public enum EnteringMark {
         NONE,
-        /** The previous line ended with an active extender that continues on this line. */
+        /** A melisma continues from the line before. */
         EXTENDER,
-        /**
-         * A word continues from before the line onto the line's first note that can bear a
-         * syllable. When that note holds the word's carrier, the hyphen runs from its notehead to the next
-         * syllable; when it holds the word's next syllable, one hyphen cell
-         * ({@link LyricWidths#hyphenCellWidthSs}) stands in front of that syllable, whatever the room
-         * between the syllable and the staff header.
-         */
+        /** A word continues from the line before. */
         HYPHEN
     }
 
@@ -143,21 +97,51 @@ public final class LyricLayoutBuilder {
     public record LineEdges(EnteringMark enteringMark, LineCrossingLimits limits) {}
 
     /**
-     * Builds lyric boxes and connectors for a single line.
-     * <p>
      * Only the script that {@code columns} were built for is laid out. A song's other scripts are
      * the same lyrics in other languages, held in the document but never shown alongside the one
      * the user picked, so they produce no boxes, no connectors and no second row to make space for.
      * <p>
-     * A hyphen that reaches no syllable on the line ends in one of two ways. When an empty note
-     * after it on the line waits for the word's next syllable, it is a
-     * {@link LyricConnectorLayout.Kind#DANGLING_HYPHEN} that ends at the left edge of that note.
-     * Otherwise the word continues onto the next line, and the hyphen is a
-     * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineCrossingLimits#exitXSs}, word
-     * carriers on the line included.
+     * <b>Boxes.</b> Only a syllable has a box; a carrier has none. A syllable is centered under its
+     * notehead, and the syllable of a paired grace note is placed as
+     * {@link LyricPlace.GraceSyllable#leftOffsetSs} states. The host of the pair has no box, because
+     * the syllable is the grace note's. A missing lyric ({@link ElementColumn#isLyricMissing}) has a
+     * box of {@link LyricFontMetrics#PLACEHOLDER_TEXT} where a syllable of its width would stand. It
+     * opens no connector, and a connector runs past it to the next syllable.
+     * <p>
+     * <b>Hyphens.</b> A syllable that continues its word
+     * ({@link songscribe.dom.SyllableEnd#continuesWord}) opens a hyphen, which ends at the next
+     * syllable on the line. A hyphen that reaches no syllable on the line ends in one of two ways.
+     * When a note after it that can bear a syllable holds no lyric, it is a
+     * {@link LyricConnectorLayout.Kind#DANGLING_HYPHEN} that ends at the left edge of the first such
+     * note. Otherwise the word runs off the line, and the hyphen is a
+     * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineCrossingLimits#exitXSs}.
+     * <p>
+     * A word that enters the line draws a hyphen from the notehead of the first note that can bear a
+     * syllable to the next syllable, when that note holds the word's carrier. When that note holds a
+     * syllable, one hyphen cell ({@link LyricWidths#hyphenCellWidthSs}) stands in front of that
+     * syllable, whatever the room between the syllable and the staff header. When that note holds no
+     * lyric, no hyphen of that word is drawn on the line, and the word does not run off it. On a line
+     * with no note that can bear a syllable, the word runs off the line.
+     * <p>
+     * <b>Extenders.</b> A syllable that ends in {@link songscribe.dom.SyllableEnd#MELISMA} opens an
+     * extender at the syllable's end, and a melisma that enters the line opens one at
+     * {@link LineCrossingLimits#entryXSs}. A {@link Lyric.Carrier.Kind#MELISMA_END} carrier, on a
+     * note or a rest, ends it at the later of two places:
+     * {@value LyricWidths#MIN_MELISMA_LENGTH_SS} after its start, or the right edge of the notehead
+     * or rest. The next syllable also ends it, and it stops one word space
+     * ({@link LyricWidths#spaceWidthSs}) short of that syllable. It runs through every column that
+     * holds neither. An extender that nothing ends runs off the line, and ends at
+     * {@link LineCrossingLimits#exitXSs}. The extender of a melisma that enters the line is always
+     * drawn: when it would be shorter than {@value LyricWidths#MIN_MELISMA_LENGTH_SS}, it starts left
+     * of {@link LineCrossingLimits#entryXSs}, in the staff header, so that it has that length.
+     * <p>
+     * A paired grace note whose syllable is at least as wide as the pair draws no extender to its
+     * host, although the melisma stays in the song. Any other connector passes through a host.
      *
-     * @param columns per-element columns in line order (X positions already finalized)
-     * @return the boxes and connectors for that script, and the mark that enters the next line
+     * @param columns the line's columns in line order, at their spaced X positions
+     * @return the mark into the next line is {@link EnteringMark#EXTENDER} when a melisma runs off
+     *         the line, otherwise {@link EnteringMark#HYPHEN} when a word does, and otherwise
+     *         {@link EnteringMark#NONE}
      */
     public static Result build(
         List<ElementColumn> columns,
@@ -189,39 +173,39 @@ public final class LyricLayoutBuilder {
             return;
         }
 
-        var hyphenEntersHere = takeEnteringHyphen(columnIndex);
         var place = LyricPlace.startingAt(columns, columnIndex);
 
         switch (slot) {
-            case ElementColumn.MeasuredSyllable measured ->
-                placeSyllable(columnIndex, measured, place, hyphenEntersHere);
-            case ElementColumn.MissingLyric missing -> placeholders.put(
-                column.getElement(),
-                new LyricBoxLayout(place.textLeftXSs(), missing.widthSs(), LyricFontMetrics.PLACEHOLDER_TEXT));
-            case ElementColumn.CarriedLyric carried -> passCarrier(carried, column);
-            case ElementColumn.NoLyric _ -> {}
+            case ElementColumn.MeasuredSyllable measured -> placeSyllable(columnIndex, measured, place);
+            case ElementColumn.MissingLyric missing -> {
+                placeholders.put(
+                    column.getElement(),
+                    new LyricBoxLayout(place.textLeftXSs(), missing.widthSs(), LyricFontMetrics.PLACEHOLDER_TEXT));
+                passEmptyNote(columnIndex);
+            }
+            case ElementColumn.CarriedLyric carried -> {
+                openEnteringHyphenAtCarrier(columnIndex);
+                passCarrier(carried, column);
+            }
+            case ElementColumn.NoLyric _ -> passEmptyNote(columnIndex);
         }
     }
 
-    private void placeSyllable(
-        int columnIndex,
-        ElementColumn.MeasuredSyllable measured,
-        LyricPlace place,
-        boolean hyphenEntersHere
-    ) {
+    private void placeSyllable(int columnIndex, ElementColumn.MeasuredSyllable measured, LyricPlace place) {
         var syllable = measured.syllable();
         var widthSs = measured.widthSs();
         var boxXSs = place.textLeftXSs();
         var box = new LyricBoxLayout(boxXSs, widthSs, syllable.text().value());
         boxes.put(columns.get(columnIndex).getElement(), box);
 
-        if (hyphenEntersHere) {
-            var cellStartXSs = boxXSs - widths.hyphenCellWidthSs();
-            openWord = PendingHyphen.entering(cellStartXSs, columnIndex);
-        }
+        var hyphenIntoSyllable = switch (openWord) {
+            case EnteringWord _ -> PendingHyphen.entering(boxXSs - widths.hyphenCellWidthSs(), columnIndex);
+            case PendingHyphen pending -> pending;
+            case null -> null;
+        };
 
-        if (openWord instanceof PendingHyphen hyphen) {
-            connectors.add(hyphen.endingAt(boxXSs, LyricConnectorLayout.Kind.HYPHEN));
+        if (hyphenIntoSyllable != null) {
+            connectors.add(hyphenIntoSyllable.endingAt(boxXSs, LyricConnectorLayout.Kind.HYPHEN));
         }
 
         closeExtenderAtSyllable(boxXSs);
@@ -234,21 +218,20 @@ public final class LyricLayoutBuilder {
         }
     }
 
-    /**
-     * @return whether the hyphen of a word that enters the line reaches the word's first note on the
-     *     line at this column
-     */
-    private boolean takeEnteringHyphen(int columnIndex) {
-        if (!(openWord instanceof EnteringWord) || !columnCanBearSyllable(columnIndex)) {
-            return false;
+    private void openEnteringHyphenAtCarrier(int columnIndex) {
+        if (enteringWordReachesFirstNote(columnIndex)) {
+            openWord = PendingHyphen.entering(columns.get(columnIndex).getNoteheadLeftEdgeXSs(), columnIndex);
         }
+    }
 
-        var column = columns.get(columnIndex);
-        openWord = column.lyricSlot() instanceof ElementColumn.CarriedLyric
-            ? PendingHyphen.entering(column.getNoteheadLeftEdgeXSs(), columnIndex)
-            : null;
+    private void passEmptyNote(int columnIndex) {
+        if (enteringWordReachesFirstNote(columnIndex)) {
+            openWord = null;
+        }
+    }
 
-        return true;
+    private boolean enteringWordReachesFirstNote(int columnIndex) {
+        return openWord instanceof EnteringWord && columnCanBearSyllable(columnIndex);
     }
 
     /** @return the mark that enters the next line */
@@ -262,7 +245,6 @@ public final class LyricLayoutBuilder {
         }
 
         var wordRunsOffLine = switch (openWord) {
-            // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
             case EnteringWord _ -> true;
             case PendingHyphen hyphen -> endHyphen(hyphen);
             case null -> false;
@@ -291,7 +273,6 @@ public final class LyricLayoutBuilder {
         return true;
     }
 
-    /** An extender ends at a {@link Lyric.Carrier.Kind#MELISMA_END} and runs past any other carrier. */
     private void passCarrier(ElementColumn.CarriedLyric carried, ElementColumn column) {
         if (carried.carrier().kind() != Lyric.Carrier.Kind.MELISMA_END
             || !(extender instanceof OpenExtender open)) {
@@ -312,27 +293,32 @@ public final class LyricLayoutBuilder {
             return;
         }
 
+        // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
+        // so the gap before the following word is a word space, never a hyphen cell.
+        var limitXSs = boxLeftXSs - widths.spaceWidthSs();
         var endXSs = switch (extender) {
-            case OpenExtender _ -> boxLeftXSs;
-            case EndedExtender ended -> ended.endXSs();
+            case OpenExtender _ -> limitXSs;
+            case EndedExtender ended -> Math.min(ended.endXSs(), limitXSs);
         };
 
-        if (boxLeftXSs > extender.startXSs()) {
-            // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
-            // so the gap before the following word is a word space, never a hyphen cell.
-            endXSs = Math.min(endXSs, boxLeftXSs - widths.spaceWidthSs());
-        }
-
         addExtender(extender, endXSs);
+        extender = null;
     }
 
     private void addExtender(Extender closed, double endXSs) {
+        var startXSs = closed.startXSs();
+
+        // A syllable near the staff header can leave the melisma that entered the line no room at
+        // all, and it must still be seen, so it takes its minimum length from the header.
+        if (closed.anchor() instanceof LyricConnectorLayout.OnEarlierLine) {
+            startXSs = Math.min(startXSs, endXSs - LyricWidths.MIN_MELISMA_LENGTH_SS);
+        }
+
         connectors.add(LyricConnectorLayout.between(
-            closed.startXSs(),
+            startXSs,
             endXSs,
             LyricConnectorLayout.Kind.EXTENDER,
             closed.anchor()));
-        extender = null;
     }
 
     private boolean columnCanBearSyllable(int index) {

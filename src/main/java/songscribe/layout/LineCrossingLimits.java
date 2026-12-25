@@ -32,7 +32,9 @@ import org.jspecify.annotations.Nullable;
  * keeps the gap that it keeps to a notehead, and a hyphen and a melisma line keep none.
  *
  * @param entryXSs   where a tie or a melisma line that enters through the line's left edge begins,
- *                   {@value #HEADER_GAP_SS} staff spaces right of the staff header
+ *                   {@value #HEADER_GAP_SS} staff spaces right of the staff header; a melisma line
+ *                   that would be shorter than {@link LyricWidths#MIN_MELISMA_LENGTH_SS} from there
+ *                   begins left of it
  * @param exitXSs    where a mark that exits through the line's right edge stops, its gap to the barline
  *                   or the margin included
  * @param exitAnchor what {@code exitXSs} is positioned from. When it is {@link LineEndAnchor#MUSIC},

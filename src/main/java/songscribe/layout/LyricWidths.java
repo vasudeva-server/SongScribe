@@ -34,8 +34,8 @@ import songscribe.font.TextMeasurement;
 public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
 
     /**
-     * The least length of a melisma's extender, measured from the end of its syllable, so a melisma
-     * over few or close notes still reads as a line. It is the minimum length of LilyPond's
+     * The least length of a melisma's extender, so a melisma over few or close notes still reads as
+     * a line. It is the minimum length of LilyPond's
      * {@code LyricExtender} ({@code scm/define-grobs.scm}).
      */
     public static final double MIN_MELISMA_LENGTH_SS = 1.5;
