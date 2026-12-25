@@ -66,12 +66,14 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * through a change is unit-tested.
  * <p>
  * The marks that differ from an ordinary decoration: a tie is drawn by two lines, a grace note's
- * glissando refuses a selection, and a lyric takes a click in note input.
+ * glissando refuses a selection, and a lyric takes a click in note input. Delete erases a selected
+ * lyric's syllable and keeps its note.
  */
 class ScoreMarkSelectionTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
 
     /**
@@ -329,6 +331,26 @@ class ScoreMarkSelectionTest extends E2ETest {
         app.clickAt(lyricPoint);
         assertThat(hitRegions.selectedTarget()).as("the click selects the lyric").isEqualTo(lyric);
         assertThat(score.elementCount(FIRST_LINE)).as("the click enters no note").isEqualTo(elementsBefore);
+    }
+
+    @Test
+    void testDeleteErasesASelectedLyricAndUndoPutsItBack() {
+        score.loadFixture(SongFixture.BELOW_STAFF_ANNOTATION);
+        score.enterSelectMode();
+        var note = SongFixture.BELOW_STAFF_ANNOTATION.at(Place.FIRST_NOTE);
+        var elementsBefore = score.elementCount(FIRST_LINE);
+        var before = lyrics.lyricNotationOfElement(note);
+        var lyric = hitRegions.lyricTarget(note, Script.LATIN);
+        app.clickAt(hitRegions.screenPointOf(FIRST_LINE, lyric));
+        assertThat(hitRegions.selectedTarget()).as("the click selects the lyric").isEqualTo(lyric);
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
+        assertThat(lyrics.lyricNotationOfElement(note)).as("Delete erases the syllable").isNotEqualTo(before);
+        assertThat(score.elementCount(FIRST_LINE)).as("the note stays").isEqualTo(elementsBefore);
+        assertThat(hitRegions.selectedTarget()).as("nothing is selected").isNull();
+
+        undo.undo();
+        assertThat(lyrics.lyricNotationOfElement(note)).as("Undo puts the syllable back").isEqualTo(before);
     }
 
     private boolean hasSelectionColor(int lineIndex) {
