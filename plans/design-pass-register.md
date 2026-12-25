@@ -211,7 +211,7 @@ table, never up the numbers.
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | It takes every system of row 18, so it is reviewed after all of them. |
 | 26b | View scale | `ui`: `ViewScale` | ⏳ | UI base | *Independent.* Above row 19 because `LineInvariants` holds one. |
-| 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | ⏳ | Renderers | *Independent.* |
+| 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | 🔄 | Renderers | *Independent.* |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 18m, 18n and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, and `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`. |
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
@@ -1063,7 +1063,7 @@ the reason for it is still in hand.
 - **→ Pass 18o.** An insertion reads the line's cautionary and the X of a bar before it from
   `MeasuredLine.solution()`. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 19b, Pass 19c, Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
+- **→ Pass 19c, Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
   state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
   (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
   properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
@@ -1071,11 +1071,6 @@ the reason for it is still in hand.
   `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
   restores rendering hints or the composite. A block that must hand those back paints on a copy of the
   graphics, as `LineOverlayComponent.paintComponent` does.
-- **→ Pass 19b.** `RecordingGraphics2D` passes a clip to its delegate
-  (`ui/renderer/RecordingGraphics2D.java:666-681`) but records the unclipped shape (`recordFill`,
-  `:161-163`). No caller clips a recorder: `ClipScope.narrow` has one caller,
-  `ui/renderer/BeamGroupRenderer.java:278`, on the graphics of the line. Decide whether a recorder refuses a
-  clip or records the clipped ink.
 - **→ Pass 19c.** `ElementRenderer` (`ui/renderer/ElementRenderer.java`) has five implementers
   (`LyricTextRenderer`, `ArticulationRenderer`, `RestRenderer`, `BarRenderer`, `StaffElementRenderer`), and no
   code uses it as a type. Each caller names the renderer that it calls.

@@ -48,7 +48,6 @@ import java.awt.image.ImageObserver;
 import java.awt.image.RenderedImage;
 import java.awt.image.renderable.RenderableImage;
 import java.text.AttributedCharacterIterator;
-import java.text.CharacterIterator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -70,23 +69,23 @@ import songscribe.util.GraphicUtils;
  * A {@link Graphics2D} that records what a renderer draws instead of painting it, producing a
  * {@link DisplayList} whose union is the renderer's exact ink bounds.
  * <p>
- * <b>State is not shadowed.</b> Every state method goes straight to a delegate, and every drawing
- * method reads {@link #getTransform()} back from it at draw time. Caching the transform would
+ * <b>State is not shadowed.</b> The state lives only in a delegate, and every drawing method reads {@link #getTransform()} back from it at draw time. Caching the transform would
  * misplace ledger lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine}
  * rotates the transform around a single {@code fill} call.
  * <p>
  * <b>No drawing method may delegate.</b> A drawing method wired to the delegate would contribute
- * nothing to the display list and clip the artwork with no error. Every drawing method funnels
- * through {@link #record}.
+ * nothing to the display list and clip the artwork with no error. Every drawing method records
+ * through {@link #record} or throws.
  * <p>
  * <b>Record and replay are only equivalent while renderers are transform-independent.</b> A
  * renderer may use the transform to position ink, but must never branch on
  * {@code getTransform()}; otherwise the recorded ink differs from the replayed ink.
  * <p>
- * Instances are reusable: {@link #reset()} clears the accumulated ink and restores the identity
- * transform.
+ * <b>An operation that is not ink throws.</b> An image, an erasure, an area copy, attributed text and
+ * a clip have no form in the display list, and a replay that approximates one paints a wrong picture
+ * with no error.
  */
-public final class RecordingGraphics2D extends Graphics2D {
+final class RecordingGraphics2D extends Graphics2D {
 
     private static final Logger LOG = LoggerFactory.getLogger(RecordingGraphics2D.class);
 
@@ -106,26 +105,20 @@ public final class RecordingGraphics2D extends Graphics2D {
 
     private static final Set<String> LOGGED_UNMEASURABLE = ConcurrentHashMap.newKeySet();
 
-    private final BufferedImage scratchImage;
     private final Graphics2D delegate;
     private final List<DisplayList.Drawable> drawables;
 
-    public RecordingGraphics2D() {
-        scratchImage = new BufferedImage(SCRATCH_SIZE, SCRATCH_SIZE, BufferedImage.TYPE_INT_ARGB);
-        delegate = scratchImage.createGraphics();
-        drawables = new ArrayList<>();
+    RecordingGraphics2D() {
+        this(
+            new BufferedImage(SCRATCH_SIZE, SCRATCH_SIZE, BufferedImage.TYPE_INT_ARGB).createGraphics(),
+            new ArrayList<>());
     }
 
     /**
      * Shares the accumulator with its parent, so ink drawn through a {@code create()} child is not
      * discarded.
      */
-    private RecordingGraphics2D(
-        BufferedImage scratchImage,
-        Graphics2D delegate,
-        List<DisplayList.Drawable> drawables
-    ) {
-        this.scratchImage = scratchImage;
+    private RecordingGraphics2D(Graphics2D delegate, List<DisplayList.Drawable> drawables) {
         this.delegate = delegate;
         this.drawables = drawables;
     }
@@ -143,15 +136,12 @@ public final class RecordingGraphics2D extends Graphics2D {
         return Map.copyOf(byString);
     }
 
-    public void reset() {
-        drawables.clear();
-        delegate.setTransform(new AffineTransform());
-        delegate.setClip(null);
+    DisplayList displayList() {
+        return new DisplayList(List.copyOf(drawables));
     }
 
-    /** The ink recorded so far, detached from this instance so a later {@link #reset()} cannot alter it. */
-    public DisplayList displayList() {
-        return new DisplayList(List.copyOf(drawables));
+    private static UnsupportedOperationException notRecordable(String operation) {
+        return new UnsupportedOperationException(operation + " has no form in a display list");
     }
 
     private void record(DisplayList.Drawable drawable) {
@@ -248,22 +238,12 @@ public final class RecordingGraphics2D extends Graphics2D {
 
     @Override
     public void drawString(AttributedCharacterIterator iterator, float x, float y) {
-        drawString(iteratorText(iterator), x, y);
+        throw notRecordable("drawString(AttributedCharacterIterator)");
     }
 
     @Override
     public void drawString(AttributedCharacterIterator iterator, int x, int y) {
-        drawString(iteratorText(iterator), (float) x, (float) y);
-    }
-
-    private static String iteratorText(AttributedCharacterIterator iterator) {
-        var text = new StringBuilder();
-
-        for (var c = iterator.first(); c != CharacterIterator.DONE; c = iterator.next()) {
-            text.append(c);
-        }
-
-        return text.toString();
+        throw notRecordable("drawString(AttributedCharacterIterator)");
     }
 
     @Override
@@ -298,8 +278,7 @@ public final class RecordingGraphics2D extends Graphics2D {
 
     @Override
     public void clearRect(int x, int y, int width, int height) {
-        // Recorded rather than ignored: a display list may only over-report, never under-report.
-        recordFill(new Rectangle2D.Double(x, y, width, height));
+        throw notRecordable("clearRect");
     }
 
     @Override
@@ -367,22 +346,21 @@ public final class RecordingGraphics2D extends Graphics2D {
 
     @Override
     public boolean drawImage(@Nullable Image image, int x, int y, @Nullable ImageObserver observer) {
-        return recordImage(image, x, y, observer);
+        throw notRecordable("drawImage");
     }
 
     @Override
     public boolean drawImage(
         @Nullable Image image, int x, int y, @Nullable Color background, @Nullable ImageObserver observer
     ) {
-        return recordImage(image, x, y, observer);
+        throw notRecordable("drawImage");
     }
 
     @Override
     public boolean drawImage(
         @Nullable Image image, int x, int y, int width, int height, @Nullable ImageObserver observer
     ) {
-        recordFill(new Rectangle2D.Double(x, y, width, height));
-        return true;
+        throw notRecordable("drawImage");
     }
 
     @Override
@@ -395,8 +373,7 @@ public final class RecordingGraphics2D extends Graphics2D {
         @Nullable Color background,
         @Nullable ImageObserver observer
     ) {
-        recordFill(new Rectangle2D.Double(x, y, width, height));
-        return true;
+        throw notRecordable("drawImage");
     }
 
     @Override
@@ -412,8 +389,7 @@ public final class RecordingGraphics2D extends Graphics2D {
         int sy2,
         @Nullable ImageObserver observer
     ) {
-        recordFill(destinationRect(dx1, dy1, dx2, dy2));
-        return true;
+        throw notRecordable("drawImage");
     }
 
     @Override
@@ -430,89 +406,29 @@ public final class RecordingGraphics2D extends Graphics2D {
         @Nullable Color background,
         @Nullable ImageObserver observer
     ) {
-        recordFill(destinationRect(dx1, dy1, dx2, dy2));
-        return true;
+        throw notRecordable("drawImage");
     }
 
     @Override
     public boolean drawImage(
         @Nullable Image image, @Nullable AffineTransform transform, @Nullable ImageObserver observer
     ) {
-        var imageRect = imageRect(image, observer);
-
-        if (imageRect == null) {
-            return true;
-        }
-
-        recordFill(transform == null ? imageRect : transform.createTransformedShape(imageRect));
-
-        return true;
+        throw notRecordable("drawImage");
     }
 
     @Override
     public void drawImage(@Nullable BufferedImage image, @Nullable BufferedImageOp op, int x, int y) {
-        recordImage(image, x, y, null);
+        throw notRecordable("drawImage");
     }
 
     @Override
     public void drawRenderedImage(@Nullable RenderedImage image, @Nullable AffineTransform transform) {
-        if (image == null) {
-            return;
-        }
-
-        var imageRect = new Rectangle2D.Double(0, 0, image.getWidth(), image.getHeight());
-        recordFill(transform == null ? imageRect : transform.createTransformedShape(imageRect));
+        throw notRecordable("drawRenderedImage");
     }
 
     @Override
     public void drawRenderableImage(@Nullable RenderableImage image, @Nullable AffineTransform transform) {
-        if (image == null) {
-            return;
-        }
-
-        var imageRect = new Rectangle2D.Double(0, 0, image.getWidth(), image.getHeight());
-        recordFill(transform == null ? imageRect : transform.createTransformedShape(imageRect));
-    }
-
-    /**
-     * True means the image was rendered completely, as the {@link Graphics} contract requires of
-     * the {@code drawImage} overrides.
-     */
-    @SuppressWarnings("SameReturnValue")
-    private boolean recordImage(@Nullable Image image, int x, int y, @Nullable ImageObserver observer) {
-        var imageRect = imageRect(image, observer);
-
-        if (imageRect == null) {
-            return true;
-        }
-
-        recordFill(new Rectangle2D.Double(x, y, imageRect.getWidth(), imageRect.getHeight()));
-
-        return true;
-    }
-
-    @Nullable
-    private static Rectangle2D imageRect(@Nullable Image image, @Nullable ImageObserver observer) {
-        if (image == null) {
-            return null;
-        }
-
-        var width = image.getWidth(observer);
-        var height = image.getHeight(observer);
-
-        // A not-yet-loaded image reports -1 and has no measurable ink.
-        if (width <= 0 || height <= 0) {
-            return null;
-        }
-
-        return new Rectangle2D.Double(0, 0, width, height);
-    }
-
-    private static Rectangle2D destinationRect(int dx1, int dy1, int dx2, int dy2) {
-        var x = Math.min(dx1, dx2);
-        var y = Math.min(dy1, dy2);
-
-        return new Rectangle2D.Double(x, y, Math.abs(dx2 - dx1), Math.abs(dy2 - dy1));
+        throw notRecordable("drawRenderableImage");
     }
 
     /**
@@ -520,15 +436,12 @@ public final class RecordingGraphics2D extends Graphics2D {
      */
     @Override
     public Graphics create() {
-        return new RecordingGraphics2D(scratchImage, (Graphics2D) delegate.create(), drawables);
+        return new RecordingGraphics2D((Graphics2D) delegate.create(), drawables);
     }
 
-    /**
-     * Records nothing: the copy cannot cover ink outside what is already in the list.
-     */
     @Override
     public void copyArea(int x, int y, int width, int height, int dx, int dy) {
-        // Intentionally records nothing — see the Javadoc above.
+        throw notRecordable("copyArea");
     }
 
     @Override
@@ -662,23 +575,23 @@ public final class RecordingGraphics2D extends Graphics2D {
     }
 
     @Override
-    public void setClip(Shape clip) {
-        delegate.setClip(clip);
+    public void setClip(@Nullable Shape clip) {
+        throw notRecordable("setClip");
     }
 
     @Override
     public void setClip(int x, int y, int width, int height) {
-        delegate.setClip(x, y, width, height);
+        throw notRecordable("setClip");
     }
 
     @Override
     public void clipRect(int x, int y, int width, int height) {
-        delegate.clipRect(x, y, width, height);
+        throw notRecordable("clipRect");
     }
 
     @Override
-    public void clip(Shape shape) {
-        delegate.clip(shape);
+    public void clip(@Nullable Shape shape) {
+        throw notRecordable("clip");
     }
 
     @Override

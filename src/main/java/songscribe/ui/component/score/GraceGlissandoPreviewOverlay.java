@@ -27,8 +27,8 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
+import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.SlideRenderer;
-import songscribe.util.GraphicUtils;
 
 /**
  * The preview of the glissando from a grace note that waits for its host to the host note that the
@@ -71,14 +71,10 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
                 return null;
             }
 
-            recorder.reset();
-            GraphicUtils.setRenderingHints(recorder);
-
             // A preview element is not on the line, so no beam can span it.
             var hostAnchors = SlideLayout.NoteAnchors.of(previewElement, lockedXSs, Beaming.UNBEAMED);
-            SlideRenderer.getInstance().renderPreviewGlissandoTo(
-                recorder, graceIndex, hostAnchors, invariants);
-            setDisplayList(recorder.displayList());
+            setDisplayList(DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
+                g2, graceIndex, hostAnchors, invariants)));
         }
 
         return getDisplayListInkSs();

@@ -21,7 +21,6 @@
 package songscribe.ui.component.score;
 
 import java.awt.Graphics2D;
-import java.awt.font.FontRenderContext;
 import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
@@ -33,7 +32,6 @@ import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
@@ -152,9 +150,6 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
      * The X override is zero but still <em>set</em>: sub-renderers detect preview rendering
      * through {@code hasOverrideElementX()} and would otherwise look the preview element up in
      * the layout, where it does not exist.
-     * <p>
-     * The rendering hints must match those {@code paintComponent} replays under: a glyph vector
-     * is bound to the {@link FontRenderContext} it was created with.
      */
     private DisplayList recordPreviewElement(LineComponent line, StaffElement previewElement) {
         var invariants = line.previewInvariants();
@@ -172,17 +167,14 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         var lineFrame = line.gracePreviewLineFrame();
         var frame = lineFrame.withElement(null, 0);
 
-        recorder.reset();
-        GraphicUtils.setRenderingHints(recorder);
+        return DisplayList.record(g2 -> {
+            StaffElementRenderer.getInstance().render(invariants, frame, positioned, g2);
 
-        StaffElementRenderer.getInstance().render(invariants, frame, positioned, recorder);
-
-        // The override X remains set, so the articulation renderer places itself against the
-        // same origin as the note head.
-        if (positioned instanceof NoteElement note && !note.getArticulations().isEmpty()) {
-            ArticulationRenderer.getInstance().render(invariants, frame, note, recorder);
-        }
-
-        return recorder.displayList();
+            // The override X remains set, so the articulation renderer places itself against the
+            // same origin as the note head.
+            if (positioned instanceof NoteElement note && !note.getArticulations().isEmpty()) {
+                ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
+            }
+        });
     }
 }

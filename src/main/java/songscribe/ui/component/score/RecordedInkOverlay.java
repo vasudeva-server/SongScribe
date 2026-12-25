@@ -26,7 +26,6 @@ import java.awt.geom.Rectangle2D;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.renderer.DisplayList;
-import songscribe.ui.renderer.RecordingGraphics2D;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
@@ -43,12 +42,7 @@ import songscribe.util.GraphicsState;
  */
 public abstract class RecordedInkOverlay extends LineOverlayComponent {
 
-    protected final RecordingGraphics2D recorder = new RecordingGraphics2D();
-
     private DisplayList displayList = DisplayList.EMPTY;
-
-    @Nullable
-    private Rectangle2D displayListInkSs;
 
     private boolean displayListIsStale = true;
 
@@ -89,13 +83,12 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
 
     protected final void setDisplayList(DisplayList newDisplayList) {
         displayList = newDisplayList;
-        displayListInkSs = newDisplayList.inkBoundsSs();
         displayListIsStale = false;
     }
 
     /** Null when nothing was recorded — which for an overlay means there is nothing to show. */
     protected final @Nullable Rectangle2D getDisplayListInkSs() {
-        return displayListInkSs;
+        return displayList.inkBoundsSs();
     }
 
     protected final void replayInk(Graphics2D g2) {

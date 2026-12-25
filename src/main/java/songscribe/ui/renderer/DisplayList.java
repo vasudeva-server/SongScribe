@@ -26,9 +26,11 @@ import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
@@ -86,6 +88,26 @@ public record DisplayList(List<Drawable> drawables) {
         @Override
         public void paint(Graphics2D g2) {
             g2.fill(shapeSs);
+        }
+    }
+
+    /**
+     * The graphics that {@code painter} receives is valid only during the call. It throws
+     * {@link UnsupportedOperationException} for a clip and for an operation that is not ink, such as an
+     * image.
+     */
+    public static DisplayList record(Consumer<? super Graphics2D> painter) {
+        var recorder = new RecordingGraphics2D();
+
+        try {
+            // A glyph vector is bound to the FontRenderContext it was created with, so the hints must
+            // match those that LineOverlayComponent.paintComponent replays under.
+            GraphicUtils.setRenderingHints(recorder);
+            painter.accept(recorder);
+
+            return recorder.displayList();
+        } finally {
+            recorder.dispose();
         }
     }
 
