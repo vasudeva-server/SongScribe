@@ -89,10 +89,6 @@ public abstract class ScoreComponent extends JComponent {
         }
     };
 
-    /**
-     * Read on demand through {@link #getViewScale()} so a rebuilt tree never renders at a stale
-     * zoom.
-     */
     protected final ScoreView scoreView;
 
     protected ScoreComponent(ScoreView scoreView) {

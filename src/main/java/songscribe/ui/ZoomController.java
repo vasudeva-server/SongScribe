@@ -96,7 +96,8 @@ public final class ZoomController {
     }
 
     /**
-     * {@code viewAnchorPoint} is the viewport center when null.
+     * {@code viewAnchorPoint} is in {@code scoreView}'s local coordinate space; null anchors at
+     * the viewport's horizontal center and top edge.
      */
     public static void zoomByMagnification(
         ScoreView scoreView,
@@ -127,9 +128,6 @@ public final class ZoomController {
         return percent;
     }
 
-    /**
-     * {@code viewAnchorPoint} is the viewport center when null.
-     */
     private static void applyZoom(ScoreView scoreView, ZoomPercent newZoomPercent, @Nullable Point viewAnchorPoint) {
         if (newZoomPercent.equals(getZoomPercent(scoreView))) {
             return;

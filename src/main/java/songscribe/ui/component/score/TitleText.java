@@ -48,7 +48,7 @@ import songscribe.util.GraphicsState;
 final class TitleText {
 
     /**
-     * Everything one block is drawn from. {@code font} is the unzoomed font; the block applies
+     * Everything one block is drawn from. {@code font} is in document pixels; the block applies
      * {@code scale} to it and to {@code wrapWidthSs}.
      */
     record Block(String text, Ss wrapWidthSs, Font font, ViewScale scale) {}

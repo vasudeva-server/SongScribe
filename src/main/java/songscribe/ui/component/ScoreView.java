@@ -123,14 +123,8 @@ public final class ScoreView
 
     private static final String DISABLED_KEY_BINDING = "none";
 
-    // Per-view zoom state — the sole source of truth for this view's zoom.
-    // On-score components read it on demand via getViewScale(). ViewScale is a value,
-    // so a zoom change replaces this instance rather than mutating it.
     private ViewScale viewScale = ViewScale.NATURAL.withZoomPercent(ZoomController.DEFAULT_ZOOM_PERCENT);
 
-    // The zoom percentage as an observable, for what has to react to a zoom change
-    // rather than read the zoom when it happens to paint. Kept equal to
-    // viewScale.getZoomPercent() by applyZoomPercent, which is the only writer.
     private final ValueProperty<ViewScale.ZoomPercent> zoomPercent = new ValueProperty<>(viewScale.getZoomPercent());
 
     // Effects this view declares on its own state. Never disposed: every ScoreView lives

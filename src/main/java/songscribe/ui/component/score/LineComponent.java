@@ -282,20 +282,18 @@ public class LineComponent extends ScoreComponent
         middleLineYSs = calculateMiddleLineYSs();
         middleLineYSsValid = true;
 
-        // Paint pipeline: the zoom factor is applied EXACTLY ONCE, by the g2.scale(pxPerSs ×
-        // factor) below.
+        // Paint pipeline: the zoom is applied EXACTLY ONCE, by the g2.scale below.
         //
-        //   LineRenderer and all element renderers draw in Ss; they NEVER re-multiply by pxPerSs
-        //   or factor (a ssToDocPx inside a renderer is a bug). The one exception is
-        //   LyricTextRenderer, which strips this transform and re-derives its own integer-pixel
-        //   coords from ViewScale.viewPxPerSs() (= pxPerSs × factor) — the only reader of the
-        //   zoomed scale inside a render pass.
+        //   LineRenderer and all element renderers draw in Ss; they NEVER re-multiply by
+        //   viewPxPerSs (a ssToDocPx inside a renderer is a bug). The one exception is
+        //   LyricTextRenderer, which strips this transform and derives its own integer-pixel
+        //   coords from viewPxPerSs.
         //
         //   "EXACTLY ONCE" is per paint pass, not per process. LineOverlayComponent is a
         //   sibling component that paints the line's overlays into its OWN graphics, so it
         //   legitimately establishes a second, parallel scale-and-translate of the same
-        //   factor — see LineOverlayComponent.paintComponent. The rule still holds within each
-        //   pass: no renderer applies the factor a second time.
+        //   scale — see LineOverlayComponent.paintComponent. The rule still holds within each
+        //   pass: no renderer applies the zoom a second time.
         var scale = getViewScale().viewPxPerSs();
 
         // Layout always produces a result — an over-full line is placed on its collision floors

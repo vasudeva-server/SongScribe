@@ -75,8 +75,6 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         }
 
         var lyricFontMetrics = invariants.getLyricFontMetrics();
-        // The zoomed scale: the outer transform (which we strip below) is pxPerSs × factor,
-        // so we re-derive integer pixel coordinates from the same zoomed value.
         var viewScale = invariants.getViewScale();
         var viewPxPerSs = viewScale.viewPxPerSs();
         var yViewPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
@@ -86,8 +84,8 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             // zoom factor) so this renderer goes through the same rasterization path
             // JTextField uses: a font drawn at integer logical-pixel coordinates rather
             // than through an arbitrary affine scale. Drawing through the SS scale instead
-            // (with scaledLyricsFont) takes a different float-ascent rounding path that
-            // shifts the baseline by up to one device pixel relative to the editor.
+            // takes a different float-ascent rounding path that shifts the baseline by up to
+            // one device pixel relative to the editor.
             // Since the transform's zoom is stripped along with it, re-derive the font at
             // the current zoom so glyph size still tracks zoom like everything else drawn
             // inside the transform.

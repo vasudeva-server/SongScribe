@@ -46,7 +46,7 @@ That ordering shrinks the work here rather than adding to it:
   
 - Hit-testing is `MainPanel.getLinePanelAt(Point)` → `StaffPanel.getLinePanelAt` (linear bounds scan). `ScoreView` performs no mouse→model mapping of its own.
   
-- `PageModel` (all-static, `layout/PageModel.java`) is the page-geometry authority: `Size` enum from `PrefsKey.PAGE_SIZE`, `VERTICAL_MARGIN_INCHES = 0.5`, and `getHorizontalMarginPx(lineWidthPx)` which centers the line width. `getPageWidthPx()`/`getPageHeightPx()` are documented as fixed document scale, independent of view zoom.
+- `PageModel` (all-static, `layout/PageModel.java`) is the page-geometry authority: `Size` enum from `PrefsKey.PAGE_SIZE`, `VERTICAL_MARGIN_INCHES = 0.5`, and `getHorizontalMargin(lineWidth)` which centers the line width. `getSize().pageWidth()`/`pageHeight()` are `DocPx`, at the fixed document scale and independent of view zoom.
   
 - Zoom is per-view via `ViewScale` (`Ss` / `DocPx` / `ViewPx`); `ViewScale.NATURAL` serves a consumer that draws on the screen and has no view.
   
@@ -302,7 +302,7 @@ Frequency is already bounded: `Song.endModification()` posts exactly one notific
 
 Do **not** allow-list "mutation types that affect content heights". Such a list rots silently the day a new mutation type is added, and the symptom is stale pagination with no error.
 
-**Zoom does not trigger repagination.** Page content height and block heights are both document-space quantities — `PageModel.getPageWidthPx()/getPageHeightPx()` are documented as independent of view zoom — so zoom scales content and page uniformly and the page assignment is mathematically invariant under it. Repaginating on zoom would additionally fire on every tick of `ZoomStatusBarPanel`'s slider, which drives `ZoomController.setZoomPercent` continuously during drag. Zoom re-lays-out and re-sizes the existing page stack; it never repaginates.
+**Zoom does not trigger repagination.** Page content height and block heights are both document-space quantities — `PageModel.getSize().pageWidth()` and `pageHeight()` are `DocPx`, independent of view zoom — so zoom scales content and page uniformly and the page assignment is mathematically invariant under it. Repaginating on zoom would additionally fire on every tick of `ZoomStatusBarPanel`'s slider, which drives `ZoomController.setZoomPercent` continuously during drag. Zoom re-lays-out and re-sizes the existing page stack; it never repaginates.
 ### 9. What is not changed
 Explicitly out of scope for this issue, to keep the diff bounded:
 
@@ -312,7 +312,7 @@ Explicitly out of scope for this issue, to keep the diff bounded:
   
 - `LayoutField`, `LayoutChange`, `MutationReplayer`.
   
-- `PageModel.Size`, `MIN_LINE_WIDTH_INCHES`, `MAX_LINE_WIDTH_INCHES`, `getHorizontalMarginPx`.
+- `PageModel.Size`, `MAX_LINE_WIDTH_INCHES`, `getHorizontalMargin`.
   
 
 * * *

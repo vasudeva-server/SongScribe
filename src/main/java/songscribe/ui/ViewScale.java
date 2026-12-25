@@ -29,13 +29,15 @@ import songscribe.dom.ViewPx;
 import songscribe.util.GraphicUtils;
 
 /**
- * A zoom level and the typed conversions across the view boundary it defines.
+ * The scale at which a document is drawn on the screen at one zoom, with the typed conversions
+ * to and from view pixels.
  * <p>
- * Immutable: a zoom change produces a new instance through {@link #withZoomPercent}, so a
- * stored reference is a snapshot — code that must follow a view's zoom fetches the view's
- * current instance at use.
+ * At 100 percent zoom the document is life-size on the main display, so every conversion holds the
+ * dpi of that display as well as the zoom. With no display, a view pixel at 100 percent is a
+ * document pixel.
  * <p>
- * EDT-only by contract; no locking.
+ * Immutable: a stored reference keeps its zoom, so code that must follow a view's zoom fetches
+ * the view's current instance at use.
  */
 public final class ViewScale {
 
@@ -44,14 +46,17 @@ public final class ViewScale {
     private static final double DISPLAY_FACTOR = displayFactor();
 
     /**
-     * The scale of a consumer that has no view, such as a dialog preview: it renders at natural
-     * size whatever zoom any live view shows.
+     * The scale of what is drawn on the screen outside a view, such as a dialog preview: natural
+     * size, whatever zoom any view shows.
      */
     public static final ViewScale NATURAL = new ViewScale(new ZoomPercent(NATURAL_ZOOM_PERCENT));
 
     private final ZoomPercent zoomPercent;
 
-    /** A zoom that a view can show, from {@link #MIN} to {@link #MAX}. */
+    /**
+     * A zoom that a view can show: any whole percent of natural size from {@link #MIN} to
+     * {@link #MAX}, not only a discrete zoom stop.
+     */
     public record ZoomPercent(int value) {
 
         private static final int MIN_VALUE = 50;
@@ -81,27 +86,16 @@ public final class ViewScale {
         return zoomPercent;
     }
 
-    /**
-     * Returns the scale that converts at {@code zoomPercent}, leaving this one
-     * unchanged.
-     *
-     * @return a scale at {@code zoomPercent}; never this instance
-     */
     public ViewScale withZoomPercent(ZoomPercent zoomPercent) {
         return new ViewScale(zoomPercent);
     }
 
-    /**
-     * @return view pixels per document pixel. At 100% zoom a document is life-size on the main
-     *     display; with no display, a view pixel is a document pixel.
-     */
-    private double factor() {
+    private double viewPxPerDocPx() {
         return zoomPercent.value() / (double) NATURAL_ZOOM_PERCENT * DISPLAY_FACTOR;
     }
 
-    /** The factor of a paint transform under which a renderer draws in staff spaces. */
     public double viewPxPerSs() {
-        return DocumentScale.PIXELS_PER_STAFF_SPACE * factor();
+        return DocumentScale.PIXELS_PER_STAFF_SPACE * viewPxPerDocPx();
     }
 
     private static double displayFactor() {
@@ -109,27 +103,23 @@ public final class ViewScale {
         return physicalDpi.isPresent() ? physicalDpi.getAsInt() / DocumentScale.PIXELS_PER_INCH : 1;
     }
 
-    /** Converts a staff-space distance to view pixels at the current zoom. */
     public ViewPx toViewPx(Ss ss) {
         return new ViewPx(ss.value() * viewPxPerSs());
     }
 
-    /** Converts a view-pixel distance back to staff spaces at the current zoom. */
     public Ss toSs(ViewPx viewPx) {
         return new Ss(viewPx.value() / viewPxPerSs());
     }
 
-    /** Converts a document-pixel distance to view pixels at the current zoom. */
     public ViewPx toViewPx(DocPx docPx) {
-        return new ViewPx(docPx.value() * factor());
+        return new ViewPx(docPx.value() * viewPxPerDocPx());
     }
 
-    /** Converts a view-pixel distance back to document pixels at the current zoom. */
     public DocPx toDocPx(ViewPx viewPx) {
-        return new DocPx(viewPx.value() / factor());
+        return new DocPx(viewPx.value() / viewPxPerDocPx());
     }
 
     public Font toViewFont(Font documentFont) {
-        return documentFont.deriveFont((float) (documentFont.getSize2D() * factor()));
+        return documentFont.deriveFont((float) (documentFont.getSize2D() * viewPxPerDocPx()));
     }
 }
