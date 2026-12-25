@@ -29,6 +29,19 @@ public final class TupletMetrics {
 
     public static final double BRACKET_ARM_HEIGHT_SS = 0.7;
 
+    /** The tuplet bracket stroke width as a multiple of the LilyPond base thickness. */
+    private static final double BRACKET_STROKE_MULTIPLIER = 1.61;
+
+    public static final double BRACKET_STROKE_SS =
+        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * BRACKET_STROKE_MULTIPLIER;
+
+    /**
+     * How far below the bracket line's path the ink of an arm ends. LilyPond's arm runs
+     * {@link #BRACKET_ARM_HEIGHT_SS} from that path, and its round cap bulges half a stroke past
+     * the end ({@code bracket.cc}, {@code make_bracket}).
+     */
+    public static final double BRACKET_ARM_INK_DEPTH_SS = BRACKET_ARM_HEIGHT_SS + BRACKET_STROKE_SS / 2;
+
     /**
      * The gap from the worst note tip to the bracket <em>line</em>, from LilyPond's
      * {@code TupletBracket.padding}. The arms hang {@link #BRACKET_ARM_HEIGHT_SS} into this gap;
@@ -37,6 +50,12 @@ public final class TupletMetrics {
     public static final double BRACKET_PADDING_SS = 1.1;
 
     public static final double MAX_SLOPE_FACTOR = 0.5;
+
+    /**
+     * LilyPond {@code TupletBracket.staff-padding}: the top of every spanned column that is not a
+     * rest is raised to the staff-line centerline widened by this.
+     */
+    public static final double STAFF_PADDING_SS = 0.25;
 
     private TupletMetrics() {}
 }

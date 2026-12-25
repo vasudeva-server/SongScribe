@@ -21,9 +21,6 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.awt.geom.Rectangle2D;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Function;
 
 import songscribe.dom.BarElement;
@@ -32,7 +29,7 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.font.LocalFonts;
-import songscribe.font.TextMeasurement;
+import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -57,12 +54,6 @@ public final class EndingBracketGeometry {
 
     public static final Font ENDING_FONT = LocalFonts.load(
         "emmentaler-16.otf", MUSIC_FONT_SIZE_SS * LABEL_FONT_SCALE);
-
-    private static final Rectangle2D LABEL_1_BOUNDS_SS =
-        TextMeasurement.requireVisualBounds("1.", ENDING_FONT);
-
-    private static final Rectangle2D LABEL_2_BOUNDS_SS =
-        TextMeasurement.requireVisualBounds("2.", ENDING_FONT);
 
     private EndingBracketGeometry() {
     }
@@ -94,7 +85,7 @@ public final class EndingBracketGeometry {
      * @param columnFn returns the {@link ElementColumn} of an element of {@code line}, from which
      *                 its X position and horizontal extents are read
      * @return the ending's two brackets
-     * @invariant the first bracket always has a closing stroke; the second has one exactly when
+     * @invariant the first bracket is always closed; the second is closed exactly when
      *            {@link Ending#isSecondBracketClosed()}
      */
     public static BracketRange.Pair computeBracketRanges(
@@ -135,7 +126,7 @@ public final class EndingBracketGeometry {
 
         var x2 = columnFn.apply(split).getXSs() + split.bar().closingAnchorSs();
 
-        return new BracketRange(x1, x2, true);
+        return new BracketRange(x1, x2, EndingBracketShape.Closure.CLOSED);
     }
 
     private static BracketRange secondBracketRange(
@@ -156,94 +147,11 @@ public final class EndingBracketGeometry {
             x2 = columnFn.apply(endBar).getXSs() + endBar.bar().closingAnchorSs();
         }
 
-        return new BracketRange(x1, x2, ending.isSecondBracketClosed());
+        var closure = ending.isSecondBracketClosed()
+            ? EndingBracketShape.Closure.CLOSED
+            : EndingBracketShape.Closure.OPEN;
+
+        return new BracketRange(x1, x2, closure);
     }
 
-    /**
-     * Every region describes ink, so that higher stacking layers can nestle into the open space
-     * between each bracket's arm, its legs and its label. The path is stroked
-     * {@link EngravingConstants#VOLTA_BRACKET_SS} wide and centered on itself, so each stroke's
-     * ink reaches half that width past the path on both sides, horizontally as well as
-     * vertically. The mark's left edge is {@link #inkLeftXSs}, and its top edge is the top of the
-     * arms' ink.
-     * <p>
-     * Each bracket contributes:
-     * <ol>
-     *   <li>the top arm: from half a stroke left of {@link BracketRange#x1Ss} to half a stroke
-     *       right of {@link BracketRange#x2Ss}, one stroke high — an open arm's capped end and a
-     *       closed bracket's right leg reach the same X;</li>
-     *   <li>the left leg: one stroke wide around {@link BracketRange#x1Ss}, from the arm's ink top
-     *       down to {@value #VOLTA_TICK_HEIGHT_SS} staff spaces below the arm's path, where the
-     *       leg's capped end stops;</li>
-     *   <li>the right leg, only when {@link BracketRange#hasClosingStroke()}: the same, around
-     *       {@link BracketRange#x2Ss};</li>
-     *   <li>the label's ink box, drawn {@value #LABEL_X_INSET_SS} staff spaces right of the left
-     *       leg's path and {@value #LABEL_Y_OFFSET_SS} below the arm's.</li>
-     * </ol>
-     */
-    public static MarkRegions computeCollisionRegions(BracketRange.Pair brackets) {
-        var firstX1Ss = brackets.first().x1Ss();
-        var regions = new ArrayList<CollisionRegion>();
-
-        for (var slot : BracketRange.Bracket.values()) {
-            var bracket = brackets.get(slot);
-            regions.addAll(computeBracketRegions(bracket, slot, bracket.x1Ss() - firstX1Ss));
-        }
-
-        return new MarkRegions(regions);
-    }
-
-    /**
-     * @return the X of the left edge of the ending's ink on the line: the left ink edge of the
-     *         first bracket's arm
-     */
-    public static double inkLeftXSs(BracketRange.Pair brackets) {
-        return brackets.first().x1Ss() - HALF_STROKE_SS;
-    }
-
-    /**
-     * @param xBaseSs offset of {@code bracket}'s left ink edge from the ending's left edge
-     */
-    private static List<CollisionRegion> computeBracketRegions(
-        BracketRange bracket,
-        BracketRange.Bracket slot,
-        double xBaseSs
-    ) {
-        var bracketThicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
-        var rightLegInkXSs = xBaseSs + bracket.x2Ss() - bracket.x1Ss();
-        var regions = new ArrayList<CollisionRegion>(4);
-
-        regions.add(new CollisionRegion(
-            xBaseSs, 0,
-            rightLegInkXSs + bracketThicknessSs - xBaseSs, bracketThicknessSs));
-
-        // The legs hang from the arm. Their lower ends are the stroked path's caps, which
-        // drawPath insets so that the ink stops on the endpoint rather than bulging past it.
-        var legHeightSs = VOLTA_TICK_HEIGHT_SS + HALF_STROKE_SS;
-
-        regions.add(new CollisionRegion(
-            xBaseSs, 0, bracketThicknessSs, legHeightSs));
-
-        if (bracket.hasClosingStroke()) {
-            regions.add(new CollisionRegion(
-                rightLegInkXSs, 0, bracketThicknessSs, legHeightSs));
-        }
-
-        // Label (e.g. "1." or "2."), drawn from its glyph origin, so its ink starts at the
-        // bounds' own X past that origin.
-        var labelBounds = labelBoundsSs(slot);
-        regions.add(new CollisionRegion(
-            xBaseSs + HALF_STROKE_SS + LABEL_X_INSET_SS + labelBounds.getX(),
-            HALF_STROKE_SS + LABEL_Y_OFFSET_SS,
-            labelBounds.getWidth(), TextMeasurement.inkHeight(labelBounds)));
-
-        return regions;
-    }
-
-    static Rectangle2D labelBoundsSs(BracketRange.Bracket slot) {
-        return switch (slot) {
-            case FIRST -> LABEL_1_BOUNDS_SS;
-            case SECOND -> LABEL_2_BOUNDS_SS;
-        };
-    }
 }

@@ -39,14 +39,10 @@ public final class TrillGeometry {
         return column.getXSs() + NoteGeometry.centeredOffsetSs(column.getElement(), GLYPH_WIDTH_SS);
     }
 
-    public static boolean isSingleNote(Trill trill) {
-        return trill.getAnchorElement() == trill.getEndElement();
-    }
-
-    public static Footprint inkExtentSs(Trill trill, LineColumns.SpanColumns columns) {
+    public static Footprint footprint(Trill trill, LineColumns.SpanColumns columns) {
         var leftXSs = glyphLeftXSs(columns.anchorColumn());
 
-        if (isSingleNote(trill)) {
+        if (trill.isSingleNote()) {
             return new Footprint(leftXSs, GLYPH_WIDTH_SS);
         }
 

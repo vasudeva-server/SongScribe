@@ -39,6 +39,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.Staff;
+import songscribe.error.RuntimeError;
 import songscribe.hit.HitRegistry;
 
 /**
@@ -582,7 +583,7 @@ public final class LayoutResult {
 
             /** The slope holds past both ends, so an X outside the run extrapolates it. */
             public double topYAtSs(double xSs) {
-                // widthSs is always positive: the stacker floors it at TupletGeometry.MIN_SPAN_WIDTH_SS.
+                // widthSs is always positive: it comes from TupletGeometry.BracketExtent.of, which floors it.
                 return ySs + dySs / widthSs * (xSs - this.xSs);
             }
 
@@ -626,12 +627,12 @@ public final class LayoutResult {
 
             @Override
             public double xSs() {
-                return EndingBracketGeometry.inkLeftXSs(brackets);
+                return brackets.inkFootprint().xSs();
             }
 
             @Override
             public double widthSs() {
-                return brackets.second().x2Ss() + EndingBracketGeometry.HALF_STROKE_SS - xSs();
+                return brackets.inkFootprint().widthSs();
             }
 
             @Override
@@ -783,6 +784,19 @@ public final class LayoutResult {
             }
 
             return stemLayouts.get(element);
+        }
+
+        /**
+         * @param element a stemmed note of the line, after the stems are computed
+         */
+        public StemLayout requireStemLayout(StaffElement element) {
+            var stemLayout = getStemLayout(element);
+
+            if (stemLayout == null) {
+                throw RuntimeError.exit("No stem layout is computed for " + element);
+            }
+
+            return stemLayout;
         }
 
         public LayoutResult build() {

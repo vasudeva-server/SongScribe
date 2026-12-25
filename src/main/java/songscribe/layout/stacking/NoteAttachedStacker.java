@@ -484,7 +484,7 @@ public class NoteAttachedStacker {
 
     /**
      * The trill is one horizontal reservation over its ink extent
-     * ({@link TrillGeometry#inkExtentSs}), but each note in the range demands its own vertical
+     * ({@link TrillGeometry#footprint}), but each note in the range demands its own vertical
      * clearance; the span seats at the most-outward inner edge any note requires. Trills are above
      * only.
      */
@@ -541,7 +541,7 @@ public class NoteAttachedStacker {
 
         // Reserve the full span at the computed inner edge; the per-note padding is already folded
         // in, so the placement adds no further margin.
-        var footprint = TrillGeometry.inkExtentSs(trill, spanColumns);
+        var footprint = TrillGeometry.footprint(trill, spanColumns);
 
         outerLayer.placeAtInnerEdge(trill, Outline.flat(footprint),
             new InnerEdge(Direction.UP, innerEdgeYSs, TRILL_LAYOUT_MARGIN_SS));

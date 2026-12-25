@@ -38,6 +38,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.EngravingConstants;
 import songscribe.font.TextMeasurement;
+import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -171,10 +172,16 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     /**
-     * What the bracket may close on, the rule for it, and whether the bracket is struck through
-     * there.
+     * What the bracket may close on, the rule for it, and the closure of the bracket there.
      */
-    private record ClosingEnd(ElementType type, EndRule rule, boolean struckThrough) {
+    private record ClosingEnd(ElementType type, EndRule rule, EndingBracketShape.Closure closure) {
+    }
+
+    /** A bar strikes the bracket through unless it is a single barline. */
+    private static EndingBracketShape.Closure closureOnBar(ElementType type) {
+        return type == ElementType.SINGLE_BARLINE
+            ? EndingBracketShape.Closure.OPEN
+            : EndingBracketShape.Closure.CLOSED;
     }
 
     /** One way a bracket can be aligned: what it opens on and what it closes on. */
@@ -187,7 +194,7 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     /** One way a bracket can be collided with: whether it has a closing stroke. */
-    private record RegionCase(String description, boolean closed, int expectedRegionCount) {
+    private record RegionCase(String description, EndingBracketShape.Closure closure, int expectedRegionCount) {
 
         @Override
         public String toString() {
@@ -230,14 +237,14 @@ class EndingBracketGeometryTest extends UnitTest {
         OPENS_ON_BAR.verify(secondBracket.x1Ss(), columns.get(StandardLine.SPLIT_INDEX), SPLIT_TYPE);
         closing.rule().verify(secondBracket.x2Ss(), columns.get(StandardLine.END_INDEX), closing.type());
 
-        assertThat(secondBracket.hasClosingStroke())
+        assertThat(secondBracket.closure())
             .as("a bracket ending on a bar other than a single barline is struck through there; "
                 + "one ending on a single barline, or on a note or a rest with no bar after it, stays open")
-            .isEqualTo(closing.struckThrough());
+            .isEqualTo(closing.closure());
 
-        assertThat(firstBracket.hasClosingStroke())
+        assertThat(firstBracket.closure())
             .as("the first bracket is always struck through, since the repeat loops back there")
-            .isTrue();
+            .isEqualTo(EndingBracketShape.Closure.CLOSED);
     }
 
     /**
@@ -265,24 +272,24 @@ class EndingBracketGeometryTest extends UnitTest {
             .isNotCloseTo(SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT), within(TOLERANCE_SS));
         CLOSES_ON_BAR.verify(secondBracket.x2Ss(), columns.get(RunOnLine.BAR_INDEX), following);
 
-        assertThat(secondBracket.hasClosingStroke())
+        assertThat(secondBracket.closure())
             .as("the bar run on to closes the bracket unless it is a single barline")
-            .isEqualTo(following != ElementType.SINGLE_BARLINE);
+            .isEqualTo(closureOnBar(following));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("regionCases")
     void testEachBracketReservesItsArmLegsAndLabel(RegionCase regionCase) {
-        var first = new BracketRange(REGION_FIRST_X1_SS, REGION_SPLIT_X_SS, true);
-        var second = new BracketRange(REGION_SPLIT_X_SS, REGION_SECOND_X2_SS, regionCase.closed());
+        var first = new BracketRange(REGION_FIRST_X1_SS, REGION_SPLIT_X_SS, EndingBracketShape.Closure.CLOSED);
+        var second = new BracketRange(REGION_SPLIT_X_SS, REGION_SECOND_X2_SS, regionCase.closure());
         var brackets = new BracketRange.Pair(first, second);
-        var originXSs = EndingBracketGeometry.inkLeftXSs(brackets);
+        var originXSs = brackets.inkFootprint().xSs();
 
-        var regions = EndingBracketGeometry.computeCollisionRegions(brackets).all();
+        var regions = brackets.collisionRegions().all();
 
         assertThat(regions).hasSize(CLOSED_REGION_COUNT + regionCase.expectedRegionCount());
 
-        for (var slot : BracketRange.Bracket.values()) {
+        for (var slot : BracketRange.Slot.values()) {
             var bracket = brackets.get(slot);
 
             assertArm(regions, slot, bracket, originXSs);
@@ -294,7 +301,7 @@ class EndingBracketGeometryTest extends UnitTest {
 
         var secondRightLegXSs = second.x2Ss() - originXSs - HALF_STROKE_SS;
 
-        if (regionCase.closed()) {
+        if (regionCase.closure() == EndingBracketShape.Closure.CLOSED) {
             assertLeg(regions, "second bracket's right leg", secondRightLegXSs);
         }
         else {
@@ -306,7 +313,7 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /** The arm reaches half a stroke past both of the bracket's paths and is one stroke high. */
     private static void assertArm(
-        List<CollisionRegion> regions, BracketRange.Bracket slot, BracketRange bracket, double originXSs
+        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
     ) {
         assertThat(regions).as("%s arm", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge")
@@ -331,9 +338,9 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /** The label's ink box sits at its inset right of the left leg's path and its offset below the arm's. */
     private static void assertLabel(
-        List<CollisionRegion> regions, BracketRange.Bracket slot, BracketRange bracket, double originXSs
+        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
     ) {
-        var labelBounds = EndingBracketGeometry.labelBoundsSs(slot);
+        var labelBounds = TextMeasurement.requireVisualBounds(slot.label(), EndingBracketGeometry.ENDING_FONT);
 
         assertThat(regions).as("%s label", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge").isCloseTo(
@@ -350,8 +357,8 @@ class EndingBracketGeometryTest extends UnitTest {
     /** An open bracket has no right leg; a closed one does. */
     static Stream<RegionCase> regionCases() {
         return Stream.of(
-            new RegionCase("open bracket", false, OPEN_REGION_COUNT),
-            new RegionCase("closed bracket", true, CLOSED_REGION_COUNT));
+            new RegionCase("open bracket", EndingBracketShape.Closure.OPEN, OPEN_REGION_COUNT),
+            new RegionCase("closed bracket", EndingBracketShape.Closure.CLOSED, CLOSED_REGION_COUNT));
     }
 
     /** Every opening paired with every closing: the cross product of the two axes. */
@@ -362,9 +369,9 @@ class EndingBracketGeometryTest extends UnitTest {
             new OpeningEnd(ElementType.CROTCHET_REST, StandardLine.ANCHOR_INDEX, OPENS_ON_NOTE_OR_REST));
         var barClosings = Stream.of(ElementType.values())
             .filter(ElementType::isEndingTerminal)
-            .map(type -> new ClosingEnd(type, CLOSES_ON_BAR, type != ElementType.SINGLE_BARLINE));
+            .map(type -> new ClosingEnd(type, CLOSES_ON_BAR, closureOnBar(type)));
         var durationClosings = Stream.of(ElementType.CROTCHET, ElementType.CROTCHET_REST)
-            .map(type -> new ClosingEnd(type, CLOSES_ON_NOTE_OR_REST, false));
+            .map(type -> new ClosingEnd(type, CLOSES_ON_NOTE_OR_REST, EndingBracketShape.Closure.OPEN));
         var closings = Stream.concat(barClosings, durationClosings).toList();
 
         return openings.stream().flatMap(opening ->

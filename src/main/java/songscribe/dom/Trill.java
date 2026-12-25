@@ -147,6 +147,10 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
         return new Trill(newAnchor, newEnd);
     }
 
+    public boolean isSingleNote() {
+        return getAnchorElement() == getEndElement();
+    }
+
     @Override
     public double intrinsicHeightSs() {
         return TRILL_GLYPH_HEIGHT_SS;

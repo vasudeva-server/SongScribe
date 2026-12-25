@@ -190,7 +190,7 @@ public final class HitRegionBuilder {
         }
     }
 
-    /** The layout's bounds are the drawn ink ({@link TrillGeometry#inkExtentSs}). */
+    /** The layout's bounds are the drawn ink ({@link TrillGeometry#footprint}). */
     private static void addTrills(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().<Trill>getDecorationLayoutsByType(Trill.class)) {
             addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Trill(entry.getKey()));
@@ -280,8 +280,8 @@ public final class HitRegionBuilder {
     }
 
     /**
-     * A number-only tuplet is its number's ink box. A bracketed one adds the quad through the four
-     * arm ends, so a tilted bracket takes in no empty corners. The two pieces are subpaths of one
+     * A number-only tuplet is its number's ink box. A bracketed one adds the quad around the ink of
+     * the bracket line and arms, so a tilted bracket takes in no empty corners. The two pieces are subpaths of one
      * shape, so a click resolves against a single area and a drag reports the tuplet once.
      */
     private static Shape tupletHitShapeSs(
@@ -296,22 +296,25 @@ public final class HitRegionBuilder {
         var rightEdgeXSs = frame.rightEdgeXSs();
         var numberRectSs = tupletNumberRectSs(tuplet, frame);
 
-        if (tuplet.isNumberOnly()) {
+        if (TupletGeometry.Style.from(tuplet) == TupletGeometry.Style.NUMBER_ONLY) {
             return numberRectSs;
         }
 
-        var leftArmTopYSs = frame.bracketLineYAtSs(leftEdgeXSs);
-        var rightArmTopYSs = frame.bracketLineYAtSs(rightEdgeXSs);
+        var leftArmYSs = frame.bracketLineYAtSs(leftEdgeXSs);
+        var rightArmYSs = frame.bracketLineYAtSs(rightEdgeXSs);
+        var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
+        var leftInkXSs = leftEdgeXSs - halfStrokeSs;
+        var rightInkXSs = rightEdgeXSs + halfStrokeSs;
 
         // Wound left to right along the top and back along the bottom — the same direction the
         // appended number rect is wound in. The two subpaths overlap where the number hangs below
         // the bracket line, and opposite windings would cancel each other out there under the
         // non-zero rule, punching a hole through the middle of the tuplet.
         var shapeSs = new Path2D.Double();
-        shapeSs.moveTo(leftEdgeXSs, leftArmTopYSs);
-        shapeSs.lineTo(rightEdgeXSs, rightArmTopYSs);
-        shapeSs.lineTo(rightEdgeXSs, rightArmTopYSs + TupletMetrics.BRACKET_ARM_HEIGHT_SS);
-        shapeSs.lineTo(leftEdgeXSs, leftArmTopYSs + TupletMetrics.BRACKET_ARM_HEIGHT_SS);
+        shapeSs.moveTo(leftInkXSs, leftArmYSs - halfStrokeSs);
+        shapeSs.lineTo(rightInkXSs, rightArmYSs - halfStrokeSs);
+        shapeSs.lineTo(rightInkXSs, rightArmYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS);
+        shapeSs.lineTo(leftInkXSs, leftArmYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS);
         shapeSs.closePath();
         shapeSs.append(numberRectSs, false);
 

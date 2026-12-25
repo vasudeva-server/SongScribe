@@ -58,7 +58,7 @@ public final class EndingRenderer {
 
             var drawing = new EndingDrawing(g2, armPathYSs, color);
 
-            for (var slot : BracketRange.Bracket.values()) {
+            for (var slot : BracketRange.Slot.values()) {
                 drawing.drawBracket(volta.brackets().get(slot), slot);
             }
         }
@@ -66,7 +66,7 @@ public final class EndingRenderer {
 
     private record EndingDrawing(Graphics2D g2, double armPathYSs, Color color) {
 
-        void drawBracket(BracketRange bracket, BracketRange.Bracket slot) {
+        void drawBracket(BracketRange bracket, BracketRange.Slot slot) {
             var yBottomSs = armPathYSs + EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
 
             var thicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
@@ -79,11 +79,8 @@ public final class EndingRenderer {
                 // the top arm ends, which for a closed bracket is x2Ss, the right leg's own X.
                 var outlineSs = new Rectangle2D.Double(
                     bracket.x1Ss(), armPathYSs, bracket.armEndXSs() - bracket.x1Ss(), yBottomSs - armPathYSs);
-                var closure = bracket.hasClosingStroke()
-                    ? EndingBracketShape.Closure.CLOSED
-                    : EndingBracketShape.Closure.OPEN;
 
-                GraphicUtils.drawPath(g2, EndingBracketShape.points(outlineSs, closure), thicknessSs);
+                GraphicUtils.drawPath(g2, EndingBracketShape.points(outlineSs, bracket.closure()), thicknessSs);
 
                 g2.setFont(EndingBracketGeometry.ENDING_FONT);
                 var label = slot.label();

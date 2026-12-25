@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.shape.EndingBracketShape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -46,7 +47,7 @@ class EndingInkRectTest extends UnitTest {
     private static final Offset<Double> TOLERANCE = within(0.0001);
 
     /** @param notation a line that the ending covers from its first element to its last */
-    private record EndingCase(String description, String notation, boolean secondBracketClosed) {
+    private record EndingCase(String description, String notation, EndingBracketShape.Closure secondBracketClosure) {
 
         @Override
         public String toString() {
@@ -56,15 +57,17 @@ class EndingInkRectTest extends UnitTest {
 
     private static Stream<EndingCase> endingCases() {
         return Stream.of(
-            new EndingCase("the second bracket has a closing stroke", "N :| N F", true),
-            new EndingCase("the second bracket has no closing stroke", "N :| N N", false));
+            new EndingCase(
+                "the second bracket has a closing stroke", "N :| N F", EndingBracketShape.Closure.CLOSED),
+            new EndingCase(
+                "the second bracket has no closing stroke", "N :| N N", EndingBracketShape.Closure.OPEN));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("endingCases")
     void testTheBoxOfAPlacedEndingIsExactlyTheInkOfItsTwoBrackets(EndingCase testCase) {
         var volta = placedEnding(testCase.notation());
-        assertThat(volta.brackets().second().hasClosingStroke()).isEqualTo(testCase.secondBracketClosed());
+        assertThat(volta.brackets().second().closure()).isEqualTo(testCase.secondBracketClosure());
 
         var boxSs = volta.inkRectSs();
         var inkSs = inkOfBothBracketsSs(volta);
@@ -89,9 +92,9 @@ class EndingInkRectTest extends UnitTest {
 
     private static Rectangle2D inkOfBothBracketsSs(LayoutResult.DecorationLayout.Volta volta) {
         var brackets = volta.brackets();
-        var inkLeftXSs = EndingBracketGeometry.inkLeftXSs(brackets);
+        var inkLeftXSs = brackets.inkFootprint().xSs();
 
-        return EndingBracketGeometry.computeCollisionRegions(brackets).all().stream()
+        return brackets.collisionRegions().all().stream()
             .<Rectangle2D>map(region -> new Rectangle2D.Double(
                 inkLeftXSs + region.xOffsetSs(), volta.ySs() + region.yOffsetSs(),
                 region.widthSs(), region.heightSs()))

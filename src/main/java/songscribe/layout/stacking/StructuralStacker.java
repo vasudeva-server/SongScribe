@@ -22,8 +22,6 @@ package songscribe.layout.stacking;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.ToDoubleFunction;
 
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Direction;
@@ -33,10 +31,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OffsetMark;
-import songscribe.dom.Span;
 import songscribe.dom.Tuplet;
-import songscribe.engraving.StemMetrics;
-import songscribe.engraving.TupletMetrics;
 import songscribe.layout.Beaming;
 import songscribe.layout.Chord;
 import songscribe.layout.DynamicGeometry;
@@ -46,7 +41,6 @@ import songscribe.layout.Footprint;
 import songscribe.layout.HairpinEndpoints;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineColumns;
-import songscribe.layout.SpanEnd;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.TupletGeometry;
 
@@ -58,12 +52,6 @@ public class StructuralStacker {
 
     public static final double HAIRPIN_MARGIN_SS = 1.0;
     public static final double ENDING_MARGIN_SS = 1.0;
-
-    /**
-     * LilyPond {@code TupletBracket.staff-padding}: outer endpoints floor to the staff-line
-     * centerline widened by this.
-     */
-    public static final double TUPLET_STAFF_PADDING_SS = 0.25;
 
     /**
      * How far below a dynamics group's shared reference line a text dynamic's glyph baseline sits,
@@ -118,116 +106,36 @@ public class StructuralStacker {
             var style = TupletGeometry.Style.from(tuplet);
             var heightSs = style.heightSs();
             var marginSs = style.marginSs();
-            var anchorXSs = anchorColumn.getXSs();
-            var widthSs = TupletGeometry.getSpanWidthSs(anchorXSs, endColumn.getXSs());
+            var elementRun = Footprint.spanning(anchorColumn.getXSs(), endColumn.getXSs());
+            var extent = TupletGeometry.BracketExtent.of(elementRun, spanColumns);
 
-            var nonRestColumns = collectNonRestSpannedColumns(tuplet, lineColumns);
-            var dySs = computeTupletSlopeDySs(nonRestColumns, widthSs, this::rawObstacleTopSs);
+            var obstacles = collectNonRestSpannedColumns(tuplet, lineColumns).stream()
+                .map(column -> new TupletGeometry.ColumnObstacle(
+                    column, rawObstacleTopSs(column), scriptObstacles(column)))
+                .toList();
 
-            // The visual bracket arms extend past the outer note columns; the clearance folds each
-            // outer obstacle in again at its arm's X so the extended, sloped arm — not just the line
-            // over the note — stays clear. Compute the arm X positions the same way the renderer does
-            // (shared TupletGeometry helpers) so reserved and drawn geometry match.
-            var endXSs = anchorXSs + widthSs;
-            var leftArmXSs = TupletGeometry.bracketLeftEdgeXSs(tuplet, anchorXSs, anchorColumn);
-            var rightArmXSs = TupletGeometry.bracketRightEdgeXSs(endXSs, endColumn);
-
-            // Sloped clearance: find the left-endpoint ceiling that keeps the tilted bracket clear of
-            // every non-rest tip. The clearance has already folded in every spanned tip along the
-            // slope, so the box is placed against that ceiling verbatim — re-combining with the flat
-            // note skyline (the expanded extents query) would re-flatten an ascending bracket up to
-            // its peak, defeating the slope. The box geometry is inlined: the box bottom
-            // (bracketed: the arm bottom; number-only: the number's ink bottom) sits marginSs above
-            // the tip, so the box top is a further heightSs out. Either way the box top lands at
+            // The clearance has already folded in every spanned tip along the slope, so the box is
+            // placed against that ceiling verbatim — re-combining with the flat note skyline (the
+            // expanded extents query) would re-flatten an ascending bracket up to its peak,
+            // defeating the slope. The box geometry is inlined: the box bottom (bracketed: the bottom
+            // of the arms' ink; number-only: the number's ink bottom) sits marginSs above the tip, so the box
+            // top is a further heightSs out. Either way the box top lands at
             // TupletMetrics.BRACKET_PADDING_SS plus half an ink height above the tip — the number's
             // ink top.
-            var bracketLine = new BracketLine(anchorXSs, widthSs, dySs, leftArmXSs, rightArmXSs);
-            var leftYSs = computeTupletClearanceLeftYSs(
-                nonRestColumns, bracketLine, this::rawObstacleTopSs, this::scriptObstacles);
-            var finalLeftYSs = leftYSs - marginSs - heightSs;
+            var clearance = extent.clearanceChord(obstacles);
+            var dySs = clearance.yEndSs() - clearance.yStartSs();
+            var finalLeftYSs = clearance.yStartSs() - marginSs - heightSs;
 
             // Reserve the bracket's true sloped outer edge so later structural elements and line
             // sizing see the tilted silhouette rather than a flat approximation of it.
-            structuralLayer.extents().ySetSloped(
-                Direction.UP, new Chord(anchorXSs, endXSs, finalLeftYSs, finalLeftYSs + dySs));
+            structuralLayer.extents().ySetSloped(Direction.UP, new Chord(
+                clearance.xStartSs(), clearance.xEndSs(), finalLeftYSs, finalLeftYSs + dySs));
 
+            var run = extent.run();
             builder.decorationLayouts().putTuplet(tuplet,
                 new LayoutResult.DecorationLayout.Sloped(
-                    anchorXSs, finalLeftYSs, dySs, widthSs, heightSs, marginSs));
+                    run.xSs(), finalLeftYSs, dySs, run.widthSs(), heightSs, marginSs));
         }
-    }
-
-    /**
-     * The bracket floats above the real tips and never shortens a stem to meet the line. A raw
-     * ceiling with no margin baked in — the caller applies the single margin gap. With an empty tip
-     * list (all-rest span) the ceiling collapses to {@link Double#POSITIVE_INFINITY}.
-     * <p>
-     * The vertical arms extend beyond the outer columns, so the anchor and end notehead tips are
-     * folded a second time from the arm X positions. Scripts are folded only at their own center X,
-     * never from the arm edge.
-     *
-     * @param nonRestColumns ordered spanned columns with rests already excluded
-     */
-    static double computeTupletClearanceLeftYSs(
-        List<ElementColumn> nonRestColumns,
-        BracketLine bracketLine,
-        ToDoubleFunction<? super ElementColumn> obstacleTopSs,
-        Function<? super ElementColumn, ? extends List<ScriptObstacle>> scriptObstacles) {
-
-        var anchorXSs = bracketLine.anchorXSs();
-        var slope = bracketLine.dySs() / bracketLine.widthSs();
-        var leftYSs = Double.POSITIVE_INFINITY;
-        var anchorTipTopYSs = 0.0;
-        var endTipTopYSs = 0.0;
-
-        for (var i = 0; i < nonRestColumns.size(); i++) {
-            var column = nonRestColumns.get(i);
-
-            // The notehead/stem/beam tip folds at the column's own X (its note-column bounds).
-            var tipTopYSs = columnTipTopSs(column, obstacleTopSs);
-            leftYSs = Math.min(leftYSs, tipTopYSs - slope * (column.getXSs() - anchorXSs));
-
-            if (i == 0) {
-                anchorTipTopYSs = tipTopYSs;
-            }
-
-            if (i == nonRestColumns.size() - 1) {
-                endTipTopYSs = tipTopYSs;
-            }
-
-            // Each script folds at its own center X, mirroring LilyPond's script_x.center().
-            for (var script : scriptObstacles.apply(column)) {
-                leftYSs = Math.min(leftYSs, script.topYSs() - slope * (script.centerXSs() - anchorXSs));
-            }
-        }
-
-        if (!nonRestColumns.isEmpty()) {
-            leftYSs = Math.min(
-                leftYSs, anchorTipTopYSs - slope * (bracketLine.leftArmXSs() - anchorXSs));
-            leftYSs = Math.min(
-                leftYSs, endTipTopYSs - slope * (bracketLine.rightArmXSs() - anchorXSs));
-        }
-
-        return leftYSs;
-    }
-
-    /**
-     * @param widthSs anchor→end element run the slope is expressed over
-     * @param dySs    bracket-line rise over {@code widthSs} (0 when flat/vetoed)
-     */
-    record BracketLine(
-        double anchorXSs, double widthSs, double dySs, double leftArmXSs, double rightArmXSs) {
-    }
-
-    /**
-     * The obstacle top a column presents to the bracket, staff-top-clamped, WITHOUT any articulation,
-     * so a script is never projected from the arm edge. The staff-top ceiling is the staff-line
-     * centerline widened by {@link #TUPLET_STAFF_PADDING_SS}.
-     */
-    private static double columnTipTopSs(
-        ElementColumn column, ToDoubleFunction<? super ElementColumn> obstacleTopSs) {
-        var staffTopCeilingYSs = StackingUtils.STAFF_TOP_Y_SS - TUPLET_STAFF_PADDING_SS;
-        return Math.min(obstacleTopSs.applyAsDouble(column), staffTopCeilingYSs);
     }
 
     /** A beamed up-stem's natural stem tip sits below the beam; the beam's outer edge is the real ceiling. */
@@ -237,16 +145,16 @@ public class StructuralStacker {
 
         if (column.beaming() == Beaming.BEAMED
             && element instanceof NoteElement note
-            && note.direction().isUp()) {
-            return StackingUtils.resolvedStemTopYSs(context.getBuilder(), note, naturalTopYSs);
+            && note.isStemUp()) {
+            return context.getBuilder().requireStemLayout(note).topYSs();
         }
 
         return naturalTopYSs;
     }
 
     /** Only staccato and accent count; the outer scripts (trill, fermata) float outside the bracket. */
-    private List<ScriptObstacle> scriptObstacles(ElementColumn column) {
-        var obstacles = new ArrayList<ScriptObstacle>();
+    private List<TupletGeometry.ScriptObstacle> scriptObstacles(ElementColumn column) {
+        var obstacles = new ArrayList<TupletGeometry.ScriptObstacle>();
 
         if (!(column.getElement() instanceof NoteElement note)) {
             return obstacles;
@@ -261,25 +169,20 @@ public class StructuralStacker {
                 continue;
             }
 
-            var layout = builder.decorationLayouts().getDecorationLayout(articulation);
+            var layout = builder.decorationLayouts().requireDecorationLayout(articulation);
 
-            if (layout == null) {
-                continue;
-            }
-
-            obstacles.add(new ScriptObstacle(layout.ySs(), layout.xSs() + layout.widthSs() / 2.0));
+            obstacles.add(
+                new TupletGeometry.ScriptObstacle(layout.ySs(), layout.xSs() + layout.widthSs() / 2.0));
         }
 
         return obstacles;
     }
 
-    record ScriptObstacle(double topYSs, double centerXSs) {}
-
     /** Leading, trailing, and interior rests are all excluded. */
-    static List<ElementColumn> collectNonRestSpannedColumns(Span<?> element, LineColumns lineColumns) {
+    static List<ElementColumn> collectNonRestSpannedColumns(Tuplet tuplet, LineColumns lineColumns) {
         var line = lineColumns.line();
         var columns = new ArrayList<ElementColumn>();
-        var range = element.range();
+        var range = tuplet.range();
 
         for (var i = range.begin(); i <= range.end(); i++) {
             var column = lineColumns.require(line.getElement(i));
@@ -292,85 +195,6 @@ public class StructuralStacker {
         }
 
         return columns;
-    }
-
-    /**
-     * Layout Y is up-negative while {@code getStaffPosition()} increases downward. The slope is kept
-     * only when the tip rise and the staff rise agree in sign; a disagreement (or a flat staff or
-     * contour) collapses it to 0. The result is expressed over {@code widthSs} so the clearance and
-     * render stages share one run basis.
-     *
-     * @param nonRestColumns ordered spanned columns with rests already excluded
-     */
-    static double computeTupletSlopeDySs(
-        List<ElementColumn> nonRestColumns,
-        double widthSs,
-        ToDoubleFunction<? super ElementColumn> obstacleTopSs) {
-
-        // Defensive early-out: an all-rest span or a single non-rest column has no contour and a
-        // zero tip run (which would divide to NaN). Such tuplets are also rejected on load.
-        if (nonRestColumns.size() < 2) {
-            return 0.0;
-        }
-
-        var leftEnd = nonRestColumns.getFirst();
-        var rightEnd = nonRestColumns.getLast();
-
-        // Step 1: contour slope = outer-tip rise spread over LilyPond's head/stem-edge run
-        // (x0 = left endpoint's left edge, x1 = right endpoint's right edge). This run is wider
-        // than the note-center span, so the slope is proportionally shallower than the raw tips.
-        // Each outer endpoint floors to the staff-top ceiling first, mirroring LilyPond's
-        // rv.unite(staff) / lv.unite(staff): an endpoint whose own tip sits inside the staff
-        // contributes the staff edge, not its tip. Layout Y is up-negative, so "higher of tip /
-        // staff edge" is Math.min. Shares columnTipTopSs's ceiling with the clearance path so the
-        // two never drift apart.
-        var leftTopYSs = columnTipTopSs(leftEnd, obstacleTopSs);
-        var rightTopYSs = columnTipTopSs(rightEnd, obstacleTopSs);
-        var tipRise = rightTopYSs - leftTopYSs;
-        var edgeRunSs =
-            boundEdgeXSs(rightEnd, SpanEnd.RIGHT) - boundEdgeXSs(leftEnd, SpanEnd.LEFT);
-        var slope = tipRise / edgeRunSs;
-
-        // Step 2: contour veto (chord-free). A valid ascending/descending contour has tipRise and
-        // staffRise pointing the same way; if they disagree — or either is flat — force flat.
-        var staffRise = rightEnd.getElement().seatSp().value()
-            - leftEnd.getElement().seatSp().value();
-
-        if (Math.signum(tipRise) != Math.signum((double) staffRise)) {
-            slope = 0.0;
-        }
-
-        // Step 3: slope clamp.
-        if (Math.abs(slope) > TupletMetrics.MAX_SLOPE_FACTOR) {
-            slope = Math.copySign(TupletMetrics.MAX_SLOPE_FACTOR, slope);
-        }
-
-        return slope * widthSs;
-    }
-
-    /**
-     * Mirrors LilyPond's {@code get_x_bound_item}: an up-stem is bounded by its stem edge, any other
-     * column by its note-head outer edge; ledger lines, dots, accidentals and flags are excluded.
-     *
-     * @param column the outer non-rest column
-     */
-    private static double boundEdgeXSs(ElementColumn column, SpanEnd end) {
-        var headLeftXSs = column.getXSs();
-        var headRightXSs = headLeftXSs + column.getNoteheadWidthSs();
-
-        // Right endpoint contributes its RIGHT edge. An up-stem's right edge coincides with the
-        // head's right edge, so the stem-bound and head-bound cases both resolve to headRight.
-        if (end == SpanEnd.RIGHT) {
-            return headRightXSs;
-        }
-
-        // Left endpoint contributes its LEFT edge. An up-stem is bounded by the stem, whose left
-        // edge sits one stem thickness inside the head's right edge; any other column (down-stem
-        // or stemless) by the head's outer (left) edge.
-        var isUpStem = column.getElement() instanceof NoteElement note
-            && note.getType().isNoteWithStem()
-            && note.direction().isUp();
-        return isUpStem ? headRightXSs - StemMetrics.thicknessSs() : headLeftXSs;
     }
 
     /**
@@ -469,11 +293,11 @@ public class StructuralStacker {
                 line,
                 element -> lineColumns.require(element));
 
-            var regions = EndingBracketGeometry.computeCollisionRegions(brackets);
+            var regions = brackets.collisionRegions();
             var staffPosition = ending.getAnchorElement().seatSp().value();
 
             var placed = structuralLayer.reserveAbove(
-                regions, EndingBracketGeometry.inkLeftXSs(brackets), staffPosition, ENDING_MARGIN_SS);
+                regions, brackets.inkFootprint().xSs(), staffPosition, ENDING_MARGIN_SS);
 
             builder.decorationLayouts().putEnding(
                 ending, LayoutResult.DecorationLayout.Volta.of(placed, brackets));

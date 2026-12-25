@@ -35,6 +35,7 @@ import songscribe.dom.OffsetMark;
 import songscribe.dom.Ss;
 import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
+import songscribe.error.RuntimeError;
 import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.layout.LayoutResult.DecorationLayout.Plain;
 import songscribe.layout.LayoutResult.DecorationLayout.Sloped;
@@ -205,6 +206,19 @@ public final class DecorationLayouts {
             }
 
             return null;
+        }
+
+        /**
+         * @param element an element whose layout is already recorded
+         */
+        public DecorationLayout requireDecorationLayout(OffsetMark element) {
+            var layout = getDecorationLayout(element);
+
+            if (layout == null) {
+                throw RuntimeError.exit("No decoration layout is recorded for " + element);
+            }
+
+            return layout;
         }
 
         /**

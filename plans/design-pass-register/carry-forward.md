@@ -444,14 +444,14 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18i3, 18i4, 18i5, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+- **→ Pass 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
   not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
-- **→ Pass 18i3, 18i4, 18i5, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+- **→ Pass 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
@@ -469,46 +469,16 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
-- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:204`) is `@Nullable`, and its
+- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:205`) is `@Nullable`, and its
   readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:74-84,141-147,179-183`,
   `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:228-232`. No production path reaches the
   null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:168`), `calculateBeams`
   puts a layout for every beam in the line's registry (`:408`), and `LineComponent` lays the line out
   before it paints (`ui/component/score/LineComponent.java:278-280`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
-  `getStemLayout` (`:212`), which has the same form, at step 3.
+  `getStemLayout` (`:213`), which has the same form, at step 3.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i5).
-- **→ Pass 18i5.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
-  returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
-  `inkLeftXSs`; every region of an ending describes ink. A producer of a mark's regions keeps two facts,
-  which `MarkRegions` rejects when broken: its highest region starts at vertical offset 0 and its leftmost
-  at horizontal offset 0.
-- **→ Pass 18i5.** The ending system owns the whole horizontal ink of an ending, as one `Footprint` of the
-  `BracketRange.Pair`: `HairpinEndpoints.footprint` and `TrillGeometry.inkExtentSs` return a `Footprint`
-  too. Today `EndingBracketGeometry.inkLeftXSs` gives the left edge, and
-  `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:632-635`) computes the right edge
-  from the second bracket and `HALF_STROKE_SS`. `Volta` reads the footprint. Settled at the map of row 18i.
-- **→ Pass 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
-  `HairpinEndpoints`, the tuplet's `StructuralStacker.boundEdgeXSs` and `TieLayout.attachedXSs`.
-  `HairpinEndpoints` and `TieLayout.attachedXSs` also call its `inwardSign()`. Settled at the map of row 18i.
-  `SpanEnd` holds only what its three readers share; the predicate for a hairpin that meets another stays in
-  `HairpinEndpoints`.
-- **→ Pass 18i4.** The tuplet system owns the slope and the clearance of the bracket: `computeTupletSlopeDySs`
-  (`layout/stacking/StructuralStacker.java:302`), `boundEdgeXSs`, `computeTupletClearanceLeftYSs` (`:172`),
-  and the records `BracketLine` (`:218`) and `ScriptObstacle` (`:276`) move to `layout`. The stacker keeps
-  `rawObstacleTopSs` and `scriptObstacles`, and passes the obstacles in. `columnTipTopSs` (`:230-232`) reads
-  `StackingUtils.STAFF_TOP_Y_SS` and `TUPLET_STAFF_PADDING_SS`; step 2 of that pass places the two. Settled
-  at the map of row 18i.
-- **→ Pass 18i4.** One rule gives the bound edge of one column for a `SpanEnd`: at the left, the notehead
-  width less the stem thickness for an up-stem, and otherwise 0; at the right, the notehead width.
-  `StructuralStacker.boundEdgeXSs` (`:357-374`) is that rule. `TupletGeometry.bracketLeftEdgeXSs`
-  (`TupletGeometry.java:109-113`) states it again and then subtracts `ARM_EXTENSION_SS`. The two are not
-  equal: the first reads the first column that is not a rest, and the second reads the tuplet's anchor, so
-  they differ where the tuplet starts on a rest. The up-stem test goes on the note element, and
-  `Tuplet.anchorStemUp` (`dom/Tuplet.java:134`) delegates to it. Settled at the map of row 18i.
-- **→ Pass 18i4.** `StructuralStacker.computeTupletSlopeDySs` has a `size() < 2` guard that its own comment
-  says the load already rejects. Decide it at step 3.
 - **→ Pass 18m.** `SlideLayout` and `TieLayout` (`layout/TieLayout.java`) are top-level types, and each is
   both the computed geometry of its mark and the result that `LayoutResult` stores. Do not nest either in
   `LayoutResult`: the two would then depend on each other. Do not move the computation of either to a class
@@ -596,20 +566,21 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `LayoutResult` holds the `StaffHeader`, the placed cautionary and the `HorizontalPlacement`
   (the nudges, the `StaffFit` and the pinned element). A reader that holds a layout asks it (`staffHeader()`,
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:117,140`, seven
-  delegates at `:342-413`). Remove the delegation, so that its callers hold a tester:
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:118,141`, seven
+  delegates at `:343-414`). Remove the delegation, so that its callers hold a tester:
   `LineComponent.java:637,644,651`, `PreviewElementOverlay.java:81`, `InsertionMarkerOverlay.java:82`,
   `PreviewElementManager.java:456,457`, `InsertionPointMode.java:338`. The tester reads the line from the
   result; give no method a line of its own again. Hit resolution (18p) comes after
-  Layout result. `LayoutResult.elementHitRectSs` (`:197-199`)
+  Layout result. `LayoutResult.elementHitRectSs` (`:198-200`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:650`, `MessagesPanelTest.java:523` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:613-641`), and
-  `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
-  statics of `TupletGeometry` stay in Tuplet geometry (18i4). The stacker (18n) writes the edges when it
-  places the tuplet, and the renderer and the hit region read them.
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:614-642`), and
+  `TupletGeometry.BracketFrame.from(…, LayoutResult)` goes.
+  `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (18i4) and is the type
+  that the layout entry stores. The stacker (18n) writes the edges when it places the tuplet, and the
+  renderer and the hit region read them.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of 13
   constants and 6 static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.
@@ -637,7 +608,7 @@ the reason for it is still in hand.
   regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
   returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
   `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
-  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:475`,
+  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:299`,
   `SystemStacker.java:106,119,204`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
   `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
   not reorder.
@@ -765,12 +736,12 @@ the reason for it is still in hand.
   engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionSpacingCalculatorTest`,
   `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
-- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:116`)
-  as a placeholder until `withHitRegistry` (`:147`) attaches the registry of the line. A built line always
+- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:117`)
+  as a placeholder until `withHitRegistry` (`:148`) attaches the registry of the line. A built line always
   has the region of its staff line, so nothing else needs an empty registry. Without the placeholder,
   `HitRegistry.EMPTY` has no reader: delete it.
 - **→ Pass 18p.** Until pass 18m removes it, the delegate `LayoutResult.elementHitRectSs`
-  (`layout/LayoutResult.java:197-199`) is the one caller of `ElementHitGeometry.elementHitRectSs`
+  (`layout/LayoutResult.java:198-200`) is the one caller of `ElementHitGeometry.elementHitRectSs`
   (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
@@ -808,12 +779,12 @@ the reason for it is still in hand.
   it passes its two columns to (`rightExtentFacingSs`, `GapKind.from`, `isBeamInternalGap`, `isTightBeamGap`,
   `bothShorterThanEighth`): `HorizontalNudges.Link` calls it with two columns that need not be neighbors, and
   a `ColumnGap` is always two neighbors.
-- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:529`) and `Sloped` (`:575`)
+- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:530`) and `Sloped` (`:576`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
   must not give `Typeset` stored dimensions.
 - **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
-  box of every annotation (`LayoutResult.java:93-94`). That is an upper bound: the squiggle hangs from the
+  box of every annotation (`LayoutResult.java:94-95`). That is an upper bound: the squiggle hangs from the
   last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
   and it sets the spacing between staff lines (`ui/component/score/StaffLinesLayout.java:100`), so a change
   alters how songs are laid out and is a question for the user.
@@ -824,8 +795,6 @@ the reason for it is still in hand.
   last baseline (`TextBlock.lastBaselineOffsetSs`), which `AnnotationSquiggle.centerline(TextBlock)` reads.
   `AnnotationRenderer` builds the path of the squiggle on each paint, and only for an annotation with a lint
   finding; add no cache.
-- **→ Pass 18i4.** `StructuralStacker.BracketLine` (`layout/stacking/StructuralStacker.java:218`) has five
-  adjacent `double`s.
 - **→ Pass 26f3.** Pass 26a rewrote `ui/AppearanceManager` and `util/SystemShadeDetector` in its check,
   without a review of them as a system. It refused a recovery when a theme change fails
   (`AppearanceManager.applyShade`, `:92`): a write of the old preference left the preference and the windows

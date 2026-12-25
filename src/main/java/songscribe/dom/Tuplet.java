@@ -123,18 +123,10 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * Whether this tuplet's anchor draws an upward stem: a stemmed note whose stem points up.
-     * An anchor with no stem to draw — a whole note, a rest — never does, whatever direction it
-     * would answer. The one statement of the test every bracket edge and the number-only rule
-     * read, so the drawn bracket, its reserved room and its hit region agree on which side of
-     * the anchor the arm sits.
-     *
-     * @return {@code true} when the anchor is a stemmed note whose stem points up
+     * @return {@code true} when the anchor is a note that draws an upward stem
      */
     public boolean anchorStemUp() {
-        return getAnchorElement() instanceof NoteElement note
-            && note.getType().isNoteWithStem()
-            && note.direction().isUp();
+        return getAnchorElement() instanceof NoteElement note && note.isStemUp();
     }
 
     /**

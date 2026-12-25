@@ -20,11 +20,9 @@
 
 package songscribe.layout.stacking;
 
-import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
-import songscribe.layout.LayoutResult;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -96,17 +94,6 @@ public final class StackingUtils {
 
     public static double staffTopClampSs(double obstacleTopYSs) {
         return Math.min(obstacleTopYSs, STAFF_TOP_Y_SS);
-    }
-
-    /**
-     * The beam-resolved top Y of {@code element}'s stem, or {@code fallbackTopSs} when
-     * {@code builder} has not yet resolved a {@link LayoutResult.StemLayout} for it.
-     */
-    static double resolvedStemTopYSs(
-        LayoutResult.Builder builder, StaffElement element, double fallbackTopSs) {
-
-        var stemLayout = builder.getStemLayout(element);
-        return stemLayout != null ? stemLayout.topYSs() : fallbackTopSs;
     }
 
     public static double anchorFloorSs(int staffPosition) {

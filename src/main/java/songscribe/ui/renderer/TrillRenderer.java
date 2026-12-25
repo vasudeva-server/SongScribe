@@ -67,7 +67,7 @@ public final class TrillRenderer {
     /**
      * @param g2     graphics context, with the scale transform applied
      * @param layout the trill's layout, with offsets applied; its bounds are the trill's ink extent
-     *               ({@link TrillGeometry#inkExtentSs})
+     *               ({@link TrillGeometry#footprint})
      */
     private record TrillDrawing(
         Graphics2D g2,
@@ -88,7 +88,7 @@ public final class TrillRenderer {
                 g2.setColor(color);
                 RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, new Point2D.Double(xSs, ySs));
 
-                if (!TrillGeometry.isSingleNote(trill)) {
+                if (!trill.isSingleNote()) {
                     GlyphRun.startingAt(
                         ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
                         new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, xSs + layout.widthSs()),

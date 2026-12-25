@@ -131,6 +131,21 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
+     * The <em>drawn</em> stem direction, so a grace note answers {@code UP}. Needs no layout pass
+     * to have run.
+     *
+     * @return {@code null} when this note draws no stem
+     */
+    public @Nullable Direction stemDirection() {
+        return getType().isNoteWithStem() ? direction() : null;
+    }
+
+    /** A note that draws no stem answers {@code false}, whatever its {@link #direction}. */
+    public boolean isStemUp() {
+        return stemDirection() == Direction.UP;
+    }
+
+    /**
      * The stem opposes the direction its head alone would give it: up for a head below the middle
      * line, down for a head on or above it. A middle-line head that points up opposes it. A grace
      * stem never opposes it. LilyPond shortens such a stem ({@code lily/stem.cc}, "Stems in

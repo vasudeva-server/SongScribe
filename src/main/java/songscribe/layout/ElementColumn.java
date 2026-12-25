@@ -197,9 +197,7 @@ public final class ElementColumn {
      * @return {@code null} when this column's element renders no stem
      */
     public @Nullable Direction stemDirection() {
-        return element.getType().isNoteWithStem() && element instanceof NoteElement note
-            ? note.direction()
-            : null;
+        return element instanceof NoteElement note ? note.stemDirection() : null;
     }
 
     /**

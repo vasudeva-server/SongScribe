@@ -25,7 +25,6 @@ import java.awt.geom.Line2D;
 import java.util.function.DoubleUnaryOperator;
 
 import songscribe.dom.Tuplet;
-import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.TupletMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.TupletGeometry;
@@ -38,12 +37,6 @@ public final class TupletRenderer {
     private static final double TUPLET_NUMBER_GAP_SS = 0.5;
 
     private static final double TUPLET_GAP_ITALIC_CORRECTION_SS = 0.1;
-
-    /** The tuplet bracket stroke width as a multiple of the LilyPond base thickness. */
-    private static final double TUPLET_BRACKET_MULTIPLIER = 1.61;
-
-    private static final double TUPLET_BRACKET_SS =
-        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * TUPLET_BRACKET_MULTIPLIER;
 
     private static final TupletRenderer INSTANCE = new TupletRenderer();
 
@@ -100,7 +93,7 @@ public final class TupletRenderer {
                 case BRACKETED -> centerXSs + TUPLET_GAP_ITALIC_CORRECTION_SS / 2.0;
             };
 
-            var thicknessSs = TUPLET_BRACKET_SS;
+            var thicknessSs = TupletMetrics.BRACKET_STROKE_SS;
 
             try (var _ = GraphicsState.save(g2)) {
                 // A tuplet spans notes rather than hanging off one, so it has no owner whose color
@@ -120,13 +113,6 @@ public final class TupletRenderer {
                 } else {
                     // Bracketed: the bracket line sits inside the box at inkH/2 from the top, then
                     // tilts by the slope. Evaluate the line at each corner X.
-                    // LilyPond's arm is a line of BRACKET_ARM_HEIGHT_SS from the bracket line's
-                    // centerline whose round cap bulges a further half line-width past that end
-                    // (bracket.cc, make_bracket). drawPath instead lands ink exactly on the
-                    // endpoint it is given, so ask it for the cap-inclusive tip to reach the same
-                    // ink extent.
-                    var armHeightSs = TupletMetrics.BRACKET_ARM_HEIGHT_SS + thicknessSs / 2.0;
-
                     var gapLeftXSs = gapCenterXSs - halfGapSs;
                     var gapRightXSs = gapCenterXSs + halfGapSs;
 
@@ -140,9 +126,10 @@ public final class TupletRenderer {
                     var gapLeftYSs = lineYAtSs.applyAsDouble(gapLeftXSs);
                     var gapRightYSs = lineYAtSs.applyAsDouble(gapRightXSs);
 
-                    // Each vertical arm hangs straight down from its own sloped corner.
-                    var leftArmBottomYSs = leftBracketYSs + armHeightSs;
-                    var rightArmBottomYSs = rightBracketYSs + armHeightSs;
+                    // Each vertical arm hangs straight down from its own sloped corner. drawPath lands
+                    // ink exactly on the endpoint it is given, so it gets the bottom of the arm's ink.
+                    var leftArmBottomYSs = leftBracketYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS;
+                    var rightArmBottomYSs = rightBracketYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS;
 
                     // Each side is a single path so its arm corner joins cleanly: down the vertical
                     // arm, up to the corner, then across to the number gap. The number gap splits
