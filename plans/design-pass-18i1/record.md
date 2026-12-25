@@ -4,18 +4,19 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 
 **Status:** ⏳ not started · 🔄 in progress · ✅ complete
 
-**Target.** Production: the tie computation and the `TIE_*` constants of
-`src/main/java/songscribe/layout/LayoutEngine.java`, `TieLayout` in
-`src/main/java/songscribe/layout/LayoutResult.java`, the Bezier evaluation of
-`src/main/java/songscribe/layout/stacking/NoteAttachedStacker.java`, and
-`src/main/java/songscribe/shape/BezierBow.java`. Tests: the tie cases of
+**Target.** Production: `src/main/java/songscribe/layout/TieLayout.java`,
+`src/main/java/songscribe/shape/BezierBow.java`, and the readers of a tie layout:
+`seedTieBounds` and `seedTieArcIntoExtents` in
+`src/main/java/songscribe/layout/stacking/NoteAttachedStacker.java`, `addTies` in
+`src/main/java/songscribe/layout/HitRegionBuilder.java`, and
+`src/main/java/songscribe/ui/renderer/TieRenderer.java`. Tests: the tie cases of
 `src/test/java/songscribe/layout/LayoutEngineTest.java` (`TiedPair`, `tieSeatSs` and the three
 `testATie…` methods).
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
-| 2 Class design | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -58,5 +59,20 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
   `tieHeightForOuterEdgeDistSs` (`:774`).
 
 ## Findings raised
+
+- **→ Step 3.** `NoteAttachedStacker.seedTieBounds` skips a tie with `spanWidthSs <= 0`. It is not known whether
+  a line can produce such a tie (the entering half starts at the header plus 1.0 and ends at the edge of the
+  first note less 0.2). If it can, what the app shows is a question for the user.
+- **→ Step 3.** `int dir` of 1 or -1 (`TieLayout.attachedXSs`) and `int arcSign` (`TieLayout.seatRowHasDot`,
+  `lineAvoidedHeightSs`) select a mode. `NoteAttachedStacker.seedTieBounds` converts `Tie.arcSign()` to a
+  `Direction`.
+- **→ Step 3.** `BezierBow` takes five adjacent `double`s, and `outerEdgeDistSs` and `heightForOuterEdgeDistSs`
+  of `TieLayout` take two.
+- **→ Step 4.** The private methods of `TieLayout` carry Javadocs and body comments that moved from
+  `LayoutEngine` unchanged.
+- **→ Step 5.** `shape` and `layout/stacking` have no test directory. `LineCrossingLimitsTest` and the e2e test
+  `LyricEditorTest.java:222` read `startXSs` and `endXSs` of a tie.
+- **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
+  `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it.
 
 ## Domain promises decided

@@ -62,7 +62,7 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
         CautionaryKeySignature.@Nullable Placement cautionaryPlacement
     ) {
 
-        return of(header, columns, cautionaryPlacement, LayoutEngine.NOTE_HEAD_GAP_SS);
+        return of(header, columns, cautionaryPlacement, TieLayout.NOTE_HEAD_GAP_SS);
     }
 
     /**

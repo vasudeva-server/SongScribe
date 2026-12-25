@@ -42,6 +42,7 @@ import songscribe.layout.StaffExtents;
 import songscribe.layout.SupportPadding;
 import songscribe.layout.TrillGeometry;
 import songscribe.shape.AccentShape;
+import songscribe.shape.BezierBow;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -323,29 +324,24 @@ public class NoteAttachedStacker {
             // keeps a conflicting-stem tie from reserving the opposite side from its bulge.
             var arcSide = tie.arcSign() > 0 ? Direction.DOWN : Direction.UP;
 
-            seedTieArcIntoExtents(tieLayout, spanWidthSs, arcSide);
+            seedTieArcIntoExtents(tieLayout.outerCurve(), spanWidthSs, arcSide);
         }
     }
 
     /**
-     * The reservation spans exactly {@code [startXSs, endXSs]} — where the arc physically is — and
-     * never the noteheads it joins. The chord endpoints are evaluated at the same {@code t}, since
-     * {@code x} is not linear in {@code t}.
+     * The reservation spans exactly the X range of the arc, and never the noteheads it joins. The chord
+     * endpoints are evaluated at the same {@code t}, since {@code x} is not linear in {@code t}.
      */
-    private void seedTieArcIntoExtents(
-        LayoutResult.TieLayout tieLayout,
-        double spanWidthSs,
-        Direction arcSide) {
-
+    private void seedTieArcIntoExtents(BezierBow arc, double spanWidthSs, Direction arcSide) {
         var sampleCount = Math.max(TIE_BOUND_MIN_SAMPLES, (int) Math.ceil(spanWidthSs));
         var extents = noteAttachedLayer.extents();
-        var startXSs = evaluateBezierXSs(0.0, tieLayout);
-        var startYSs = evaluateBezierYSs(0.0, tieLayout);
+        var startXSs = arc.xAtSs(0.0);
+        var startYSs = arc.yAtSs(0.0);
 
         for (var i = 0; i < sampleCount; i++) {
             var tEnd = (double) (i + 1) / sampleCount;
-            var endXSs = evaluateBezierXSs(tEnd, tieLayout);
-            var endYSs = evaluateBezierYSs(tEnd, tieLayout);
+            var endXSs = arc.xAtSs(tEnd);
+            var endYSs = arc.yAtSs(tEnd);
 
             extents.ySetSloped(arcSide, new Chord(startXSs, endXSs, startYSs, endYSs));
 
@@ -355,34 +351,6 @@ public class NoteAttachedStacker {
 
             startXSs = endXSs;
             startYSs = endYSs;
-        }
-    }
-
-    static double evaluateBezierYSs(double t, LayoutResult.TieLayout tieLayout) {
-        var axis = new CubicAxis(tieLayout.startYSs(), tieLayout.cp1YSs(), tieLayout.cp2YSs(),
-            tieLayout.endYSs());
-
-        return axis.at(t);
-    }
-
-    static double evaluateBezierXSs(double t, LayoutResult.TieLayout tieLayout) {
-        var axis = new CubicAxis(tieLayout.startXSs(), tieLayout.cp1XSs(), tieLayout.cp2XSs(),
-            tieLayout.endXSs());
-
-        return axis.at(t);
-    }
-
-    private record CubicAxis(double p0, double p1, double p2, double p3) {
-
-        // The Bernstein coefficient of the two interior control points.
-        private static final int INTERIOR_COEFFICIENT = 3;
-
-        double at(double t) {
-            var mt = 1.0 - t;
-            return mt * mt * mt * p0
-                + INTERIOR_COEFFICIENT * mt * mt * t * p1
-                + INTERIOR_COEFFICIENT * mt * t * t * p2
-                + t * t * t * p3;
         }
     }
 

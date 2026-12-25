@@ -240,7 +240,7 @@ class LineCrossingLimitsTest extends UnitTest {
             .isCloseTo(stopXSs, within(TOLERANCE_SS));
         assertThat(LineCrossingLimits.forTies(header, columns, null).exitXSs())
             .as("a tie")
-            .isCloseTo(stopXSs - LayoutEngine.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
+            .isCloseTo(stopXSs - TieLayout.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
     }
 
     private static double barLineXSs(LineEnd lineEnd, Song song, LayoutResult layout) {

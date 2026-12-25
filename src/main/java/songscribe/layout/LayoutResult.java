@@ -23,7 +23,6 @@ package songscribe.layout;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +88,7 @@ public final class LayoutResult {
         }
 
         allStemLayouts = Map.copyOf(mergedStems);
-        tieLayouts = builder.tieLayouts.stream().sorted(TieLayout.LINE_ORDER).toList();
+        tieLayouts = List.copyOf(builder.tieLayouts);
         decorationLayouts = builder.decorationLayouts.build();
         lowestSquiggleYSs = decorationLayouts.getDecorationLayoutsByType(AnnotationAttachment.class).stream()
             .mapToDouble(entry -> entry.getValue().lowestYSs() + AnnotationSquiggle.depthBelowBaselineSs())
@@ -215,7 +214,7 @@ public final class LayoutResult {
     }
 
     /**
-     * @return the tie layouts, in {@link TieLayout#LINE_ORDER}; unmodifiable
+     * @return in the order of {@link Line#ownedTies}; unmodifiable
      */
     public List<TieLayout> tieLayouts() {
         return tieLayouts;
@@ -483,26 +482,6 @@ public final class LayoutResult {
         public double yAtSs(double xSs) {
             return originYSs + slope * (xSs - originXSs);
         }
-    }
-
-    /**
-     * The outer and inner curves form a filled lens when rendered as a closed path: the outer cubic
-     * from start to end, then the inner in reverse. A half running off an edge of the line is a
-     * complete arc over its own width that returns to the baseline at the edge.
-     */
-    public record TieLayout(
-        Line.TiePlacement placement,
-        double startXSs, double startYSs,
-        double endXSs, double endYSs,
-        double cp1XSs, double cp1YSs,
-        double cp2XSs, double cp2YSs,
-        double innerCp1XSs, double innerCp1YSs,
-        double innerCp2XSs, double innerCp2YSs) {
-
-        /** The order {@link Line#ownedTies} lists them. */
-        public static final Comparator<TieLayout> LINE_ORDER = Comparator
-            .<TieLayout>comparingInt(layout -> layout.placement().range().begin())
-            .thenComparing(layout -> layout.placement().holdsAnchor());
     }
 
     /**

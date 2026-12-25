@@ -213,10 +213,12 @@ public final class HitRegionBuilder {
         }
     }
 
-    /** The box is the hull of the outer curve's four points; the inner curve lies inside it. */
     private static void addTies(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var tieLayout : layoutResult.tieLayouts()) {
-            addRegion(builder, tieBoundsSs(tieLayout), new HitTarget.Tie(tieLayout.placement().tie()));
+            addRegion(
+                builder,
+                tieLayout.outerCurve().controlHullSs(),
+                new HitTarget.Tie(tieLayout.placement().tie()));
         }
     }
 
@@ -325,14 +327,6 @@ public final class HitRegionBuilder {
             frame.boxTopYAtSs(centerXSs),
             inkWidthSs,
             TupletGeometry.TUPLET_NUMBER_INK_HEIGHT_SS);
-    }
-
-    private static Rectangle2D.Double tieBoundsSs(LayoutResult.TieLayout tieLayout) {
-        return boundingBoxSs(
-            tieLayout.startXSs(), tieLayout.startYSs(),
-            tieLayout.cp1XSs(), tieLayout.cp1YSs(),
-            tieLayout.cp2XSs(), tieLayout.cp2YSs(),
-            tieLayout.endXSs(), tieLayout.endYSs());
     }
 
     /**

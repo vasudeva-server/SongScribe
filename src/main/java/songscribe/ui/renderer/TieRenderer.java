@@ -27,12 +27,8 @@ import java.awt.Graphics2D;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
-import songscribe.dom.Tie;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutEngine;
-import songscribe.layout.LayoutResult;
-import songscribe.shape.BezierBow;
+import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
 /**
@@ -44,7 +40,7 @@ public final class TieRenderer {
     private static final TieRenderer INSTANCE = new TieRenderer();
 
     private static final BasicStroke TIE_OUTLINE_STROKE = new BasicStroke(
-        (float) LayoutEngine.TIE_OUTLINE_THICKNESS_SS,
+        (float) TieLayout.OUTLINE_THICKNESS_SS,
         BasicStroke.CAP_ROUND,
         BasicStroke.JOIN_ROUND
     );
@@ -59,20 +55,12 @@ public final class TieRenderer {
     /**
      * @param g2 Graphics context (staff-space coordinate system)
      */
-    public void renderTie(Graphics2D g2, LayoutResult.TieLayout layout, LineInvariants invariants) {
+    public void renderTie(Graphics2D g2, TieLayout layout, LineInvariants invariants) {
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(0, invariants.getMiddleLineYSs());
             g2.setColor(determineTieColor(layout.placement(), invariants));
 
-            var tiePath = BezierBow.lens(
-                layout.startXSs(), layout.startYSs(),
-                layout.cp1XSs(), layout.cp1YSs(),
-                layout.cp2XSs(), layout.cp2YSs(),
-                layout.endXSs(), layout.endYSs(),
-                layout.innerCp1XSs(), layout.innerCp1YSs(),
-                layout.innerCp2XSs(), layout.innerCp2YSs()
-            );
-
+            var tiePath = layout.lensSs();
             g2.fill(tiePath);
 
             // Round the tapered ends: LilyPond outlines the bezier sandwich with a round pen of

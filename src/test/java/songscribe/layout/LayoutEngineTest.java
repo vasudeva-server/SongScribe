@@ -326,7 +326,7 @@ class LayoutEngineTest extends UnitTest {
 
         var tieLayout = tieLayouts.getFirst();
 
-        return tieLayout.placement().tie().arcSign() * (tieLayout.startYSs() - position.toSs());
+        return tieLayout.placement().tie().arcSign() * (tieLayout.outerCurve().baseYSs() - position.toSs());
     }
 
     /** Lays out the first line too, because its layout gives the second line its entering mark. */
