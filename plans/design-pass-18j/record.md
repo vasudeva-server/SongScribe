@@ -33,8 +33,8 @@ The other production types have no test class of their own. *Findings claimed* g
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ✅ | n/a | — | All 56 confirmed findings are fixed, and none is a workaround. The app acts differently in one place: after an unbeamed note with a flag, the next stem no longer changes the gap (the user's decision). The adjustment before an accidental stays (the user's decision). Advisor: `raiseYieldingRoom` gets a corrected contract and no guard (58). Declined, by the advisor: 57 (a tied and beamed note loses no link), 59 (no note has two stems), 60 (pass 18m removes the seven hit-testing methods). |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | The comparison shows only the new gaps after an unbeamed flagged note, on the first staff of the new fixture `spacing-marks`, and the user accepted them. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
