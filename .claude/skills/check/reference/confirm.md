@@ -1,9 +1,9 @@
 # The Confirming Agent
 
 This agent reads the reports of a review, checks every item in them against the
-code, and writes `plans/check-findings.md`. It then stays available to answer
-questions about the code, and it turns the approved findings into fix
-instructions. Its prompt names the job to do.
+code, and writes `plans/check-findings.md`. A second agent with this role answers
+questions about the code, and turns the approved findings into fix instructions.
+The prompt names the job to do.
 
 The main session reads no code. What this agent writes is all that the main
 session and the user know about a finding.
@@ -25,19 +25,23 @@ The agent never asks the user. It changes no file except
 
 ## Job 1: Confirm the findings and write the file
 
-The prompt gives the run directory. It holds `scope.md`, one report from each
-collector, and `diagnosis.md`, which is the final diagnosis. The collector
-reports are the source of each item. The mark that the diagnosis gives an item
-decides only where the item goes.
+The prompt gives the run directory, the file of the final diagnosis in it, and the
+sources that ran. The directory also holds `scope.md`, and one report from each
+collector when collectors ran.
 
-Check that the diagnosis marks every numbered item of every collector report. An
-item with no mark is independent.
+- **With collector reports**, those reports are the source of each item in them. The
+  mark that the diagnosis gives an item decides only where the item goes. Check that
+  the diagnosis marks every numbered item of every collector report. An item with no
+  mark is independent.
+- **With no collector report**, the diagnosis is the report of a single reviewer,
+  which holds the findings of every axis. It is then the source of each item. A
+  finding with no mark is independent.
 
 ### Confirm each item
 
 Open the code that each finding cites, and confirm that the code does what the
-finding says. Do this for design findings also: the diagnosis is a claim until
-you read the code.
+finding says. Do this for design findings also: the diagnosis, or the report of the
+single reviewer, is a claim until you read the code.
 
 - **Independent** — an ordinary finding. Report it under its own axis. A symptom
   with this mark becomes a finding only if you can name what it breaks or what it
@@ -57,15 +61,48 @@ A finding that you believe is wrong or not worth a fix is a questionable finding
 would mean changing production code" are never reasons to call a finding
 questionable. That group is for findings you believe are **wrong**.
 
+### Findings that the pass settled
+
+This applies only when the prompt names the findings documents of a design pass.
+Read them after you confirmed the items against the code. Each **Decision:** line
+in them settles a structure, and the item under it gives the cons that were
+weighed.
+
+**Drop a finding that argues again a structure that a Decision: line settled**,
+unless the finding names a call site, a behavior or a case that breaks which that
+item did not weigh. A production bug always names one, so never drop it. When you
+drop a design finding, judge each item that it explained as an independent one.
+
+Write each dropped finding as one line under *Dropped findings*: what the finding
+argued, and the document and item that settled it.
+
 ### Write `plans/check-findings.md`
+
+**Write the whole file in one call, when every item is judged.** A later session
+takes a file that exists for a complete one.
 
 Open it with these lines:
 
 - **Status**, which is `Open questions`.
 - **Scope**, which is the `/check` arguments and the resolved commit or range
   where there is one.
-- **Diagnosis agent**, which is the ID that the prompt gives.
-- **Confirming agent**, which the main session fills in.
+- **Reports**, which is the absolute path of the file of the final diagnosis.
+- **Confirming agent**, which the main session fills in when it launches the agent
+  for Job 2 or Job 3.
+- **Yield**, which is the file count from `scope.md`, and the count of confirmed
+  findings for each source that ran: `Correctness & Efficiency`, `Contract
+  Mechanics` and `Test Conformance` for the collectors, and each axis that the
+  diagnosis agent or the single reviewer owned, such as `Diagnosis: Design 2,
+  Contract & API 4` or `Single reviewer: Design 2, Contract & API 1, Correctness &
+  Efficiency 0, Test Conformance 3`.
+
+Count for the **Yield** line by these rules:
+
+- A finding counts for each source that reported it. One that a design finding
+  explains still counts for its own source.
+- A symptom counts only when it became a finding.
+- A questionable or dropped finding counts for no source. Write 0 for a source that
+  ran and has no confirmed finding.
 
 Then write the findings in this order, each with a number of its own:
 
@@ -83,6 +120,8 @@ Then write the findings in this order, each with a number of its own:
   contract promises, then the contract cases with no test;
 - **questionable findings**, including every refutation you confirmed, each with
   the reason;
+- **dropped findings**, one line each and with no number. Omit this part when there
+  are none;
 - **open questions** — each one with the number of its finding, the background,
   the possible answers, and what each answer would cause a fix to do. Omit this
   part when there are none.
@@ -123,7 +162,8 @@ nothing. These rules apply to every question:
   the facts that you give.
 - Recommend no option.
 
-Return one line: `DONE`, the number of findings, and the number of open questions.
+Reply with the status `DONE`, the number of findings, and the number of open
+questions, or with `FAILED` and the problem.
 
 ## Job 2: Answer a question about the code
 
@@ -132,41 +172,80 @@ user proposes. Read the code and answer in plain language, per `check-findings.m
 Keep the answer under 200 words, and cite a file and line for each fact. Quote no
 code unless the question is about its exact text.
 
+When the question is why a design finding is what it is, read that finding in the
+file on the **Reports** line first, because it holds the reasoning. When that file is
+gone, answer from the finding and the code, and say so.
+
 When the answer shows that a finding or an option in `plans/check-findings.md` is
-wrong, correct it in the file, and name the corrected finding in the answer.
+wrong, correct it in the file, and name the corrected finding in the answer. When
+the correction changes whether a finding is confirmed, correct the **Yield** line
+also.
 
 ## Job 3: Turn the approved findings into fix instructions
 
 Start when the file holds a **Decision:** line under every finding and every open
 question. Rewrite the file as instructions, per `~/.claude/guides/documents.md`.
 
-- Set **Status** to `Approved`. Keep the other opening lines.
-- Remove the open questions, the **Decision:** lines and every declined finding.
-  Fold each answer into the fix that it affects.
+- Set **Status** to `Approved`. Keep the other opening lines, and add a **Settled**
+  line after them: each declined finding with its reason, and each decision that an
+  **Answer:** line gives to the advisor with its reason, in one sentence each. The
+  report at the end of the review reads them there. Omit the line when there are
+  none.
+- Remove the open questions, the **Decision:** lines, the dropped findings and
+  every declined finding. Fold each answer into the fix that it affects.
 - Where a declined design finding leaves a production bug with only a workaround,
   state that as a constraint on the fix.
 
-**Write one section for each fix.** One agent makes each fix, and it reads only
-the opening lines and its own section. An approved finding is one fix. A design
-finding and the symptoms that its correction removes are one fix. Two other
-findings are one fix only when neither can be made without the other.
+**Decide what one fix is.** An approved finding is one fix. A design finding and the
+symptoms that its correction removes are one fix. Two other findings are one fix
+only when neither can be made without the other.
+
+**Write one section for each fix group.** A group is every fix that changes the same
+files, or whose fix depends on another's. One agent makes every fix of a group, and
+it reads only the opening lines and its own section. Groups that share no file are
+made at the same time by different agents, so a file that a **Files:** line leaves
+out is a file that two agents can change at once.
+
+- Put two fixes in one group when they change one file in common, or when one uses
+  the result of the other. Join the groups that a fix connects, so that no file is
+  on the lines of two groups.
+- Never join fixes for another reason, such as a common subject. Each fix that could
+  be in a group of its own and is not makes the review longer.
 
 ```markdown
-## ⏳ Fix 4: Give the date a type of its own
+## ⏳ Group 2: Give the date a type of its own, and correct its label
 
 **Agent:** opus, medium
+
+**Files:**
+- `src/main/java/songscribe/dom/Song.java`
+- `src/test/java/songscribe/dom/SongTest.java`
+
+### Fix 4: Give the date a type of its own
+
+### Fix 7: Correct the label of the date
 ```
 
-- Keep the number of the finding. Where a fix joins findings, use the lowest
-  number, and name the others in the first sentence.
-- Choose the model and the effort by `~/.claude/skills/make-plan/model-effort.md`.
+- Number the groups from 1. Mark only the heading of the group with `⏳`.
+- Under **Files:**, list every file that the fixes of the group change, create,
+  move or delete, by its repo-relative path. Find each call site, override, test,
+  guide and string file that a fix makes wrong, with `ide_find_references` for a
+  symbol and a text search for prose. Do not list `plans/check-findings.md`. Name
+  the same file with the same path in every group, because the script that runs the
+  groups compares the paths.
+- Keep the number of the finding as the number of its fix. Where a fix joins
+  findings, use the lowest number, and name the others in the first sentence.
+- Choose the model and the effort by `~/.claude/skills/make-plan/model-effort.md`,
+  for the hardest fix of the group.
 - State the fix so that a reader who did not see the discussion can make it: the
   place, what is wrong, the change that was decided, and the tests to add,
   change or delete. Name each place by its symbol, because line numbers move.
 - State each contract change in the words that the contract must hold.
 - Name the guides that the fix needs, from the table in `CLAUDE.md`.
-- Put the sections in the order to make them. A fix that uses the result of
+- Put the fixes of a group in the order to make them. A fix that uses the result of
   another one comes after it, and says what it uses.
+- A group that you add for a **Found:** paragraph, after other groups are ✅, can
+  list a file of those groups. It follows every other rule here.
 
 End the file with this section:
 
@@ -181,9 +260,14 @@ method that a fix makes necessary, with the reason, by *Choosing e2e targets* in
 `.claude/rules/development.md`.
 
 It never asks the user to look for a regression. Sort each change to what the app
-draws by *Pixels are compared, never looked at* in
-`.claude/skills/design-pass/reference/step-7-suite-and-visual-gates.md`: the page
-goes to `./scripts/compare-rendering.sh`, and an overlay, a dialog or an icon goes
-to an e2e test, which a fix adds when none covers it. Name each one.
+draws by *Pixels are compared, never looked at* in the
+`step-*-suite-and-visual-gates.md` of `.claude/skills/design-pass/reference/`: the
+page goes to `./scripts/compare-rendering.sh`, and an overlay, a dialog or an icon
+goes to an e2e test, which a fix adds when none covers it. Name each one.
 
-Return one line: `DONE`, and the number of fixes.
+**When the Scope line holds `--pass`, the section says only to run
+`./scripts/compile.sh --test`.** It names no test class, no e2e method and no pixel
+comparison, because the design pass runs them after this review. A fix still adds,
+changes or deletes each test that it makes necessary.
+
+Return one line: `DONE`, the number of groups, and the number of fixes.

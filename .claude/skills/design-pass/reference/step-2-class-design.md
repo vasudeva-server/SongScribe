@@ -1,7 +1,7 @@
 ## Step 2: Class design
 
 **The findings agent writes the class design**, as *The findings agent* in
-`SKILL.md` states, with `model: "fable"`.
+`agents.md` states. `workflows/gate.js` runs it on `fable`.
 
 The agent reads every type of the system, and answers three questions:
 
@@ -32,7 +32,33 @@ one. Never invent a fork. Each item is decided on its own, and every step below 
 derived from the answer — so a change here is made before step 3 begins, not
 alongside it.
 
-**Then the gate**, as *Running the gate* in `SKILL.md` states. No type is created,
+### Go on to step 3 in the same run
+
+**When no item creates, splits, dissolves or renames a type, the agent goes on and
+answers the questions of step 3**, as
+[step-3-unrepresentable-states-and-placement.md](step-3-unrepresentable-states-and-placement.md)
+states. A decision or a question for the user counts by each structure that it
+offers: where one of them changes a type in that way, the agent stops after
+step 2.
+
+- The answers go into the same file, `findings-2.md`. The document has two
+  headings, *Class design* and *Unrepresentable states and placement*, and each
+  one holds the parts that *What a findings document holds* in `agents.md` names.
+- The limit of eight decisions covers the whole document.
+- There is no `findings-3.md`. The document has one gate and one build, as
+  *Run a gated step* in `SKILL.md` states, and steps 2 and 3 are marked ✅ together.
+
+**When the gate settles an item with a structure that changes a type after all**, the
+second heading rests on a type set that no longer holds. This can come from the advisor
+or from an answer of the user, so the building agent looks for it before it builds. It
+deletes that heading and what it holds from the document, sets the *Gate* of step 3 back
+to ⏳, and builds step 2 alone. Step 3 then runs on its own.
+
+### The gate
+
+**Then the gate**, as *Run a gated step* in `SKILL.md` states. No type is created,
 split, dissolved or renamed until it is through.
 
-**When the step is committed, go on to step 3** with no stop and no message.
+**When the step is built, the building agent snapshots.** The pass goes on with no stop
+and no message: to step 3, or, where the document holds both steps, to the commit of step
+3.

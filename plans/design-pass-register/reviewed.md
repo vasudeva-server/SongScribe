@@ -1,0 +1,87 @@
+# Reviewed
+
+What completed passes covered, and each type that a pass created, which counts as
+reviewed. A type that is neither here nor in a row's *Where* column is not
+reviewed.
+
+- Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `report`,
+  `smufl`, `ui/binding`
+- `font`: `AttributionFonts`, `DocumentFont`, `FontDescription`, `FontSize`, `InstalledFonts`,
+  `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
+- `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
+  `ScoreFocusedEditAction`, `ToggleUIAction`
+- `ui`: `FlatLafKey`, `PinchZoom`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
+- `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
+- `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
+  `InvalidPropertiesException`
+- `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`, `WidestTextLabel`,
+  `ZoomAnchor`
+- `ui/playback`: `NotePreview`, `SequencePlayer`
+- `ui/component/score`: `BalancedWrap`
+- `ui/renderer`: `DisplayList`, `RecordingGraphics2D`, `SlideRenderer`
+- `util`: `ClipScope`, `GraphicsState`
+- `ui/playback`: `ScalePlayer`
+- `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
+- `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
+  `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
+  `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
+  `HairpinEndpoints.RequiredRoom`, `HorizontalNudges`, `HorizontalPlacement`,
+  `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
+  `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
+  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StemGeometry`,
+  `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`
+- `shape`: `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
+- `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
+- `undo`: `OpNames`, `UndoHistory`
+- `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
+  `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
+  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`,
+  `ZoomWillChangeNotification`
+- `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
+  `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
+  `OriginalBodyReader`, `SongFileLoader`, `SongFileWriter`, `SongFormat`, `SongLoadResult`, `StoredLyric`,
+  `TagName`
+- `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `ArticulationMapping`, `BarlineStyleMapping`,
+  `BeatUnitMapping`, `BuildContext`, `CreatorType`, `CreditType`, `DirectionBuilder`, `DirectionContent`,
+  `DirectionMarks`, `DroppedMarks`, `DynamicMapping`, `EndingNumber`, `FontFields`,
+  `ForeignSoftwareException`, `HeaderBuilder`, `HeaderMapper`, `LyricBuilder`, `LyricsSourceMapping`,
+  `MeasureBuilder`, `MeasureMapper`, `MiscellaneousField`, `MusicSourceMapping`, `MusicXmlBinding`,
+  `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlReader`, `MusicXmlSerializer`,
+  `MusicXmlTags`, `MusicXmlUnits`, `MusicXmlWriter`, `NewerMajorVersionException`, `NoteBuilder`,
+  `NoteMapper`, `NoteSite`, `NoteSpanBuilder`, `NoteTypeMapping`, `PitchSpelling`, `ProxyMusicAccess`,
+  `RelativeTenths`, `ScoreHeader`, `ScorePartwiseBuilder`, `SongMapper`, `SoftwareProvenance`,
+  `SpanPairing`, `StemMapping`, `SupportedFeature`, `SyllabicMapping`, `Ticks`, `Unbound`,
+  `UnsupportedVersionException`, `WalkedChild`, `WedgeTypeMapping`, `WrittenNotes`, `XmlToken`
+- `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
+  `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
+  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
+  `Attribution.Lines`, `Attribution.WordedLines`,
+  `BarAppearance`,
+  `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
+  `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
+  `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
+  `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `DocumentScale.SsFont`, `Dots`, `Dottable`,
+  `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditAnswer`, `EditOutcome`, `EditRecorder`, `EditSession`,
+  `ElementAppearance`, `ElementBounds`,
+  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
+  `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
+  `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
+  `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
+  `Line`, `LineBudget`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
+  `LyricEdit`, `LyricLoadPass`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
+  `MarkEnds`,
+  `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
+  `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
+  `NestingCounter`, `NotatableValue`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `OpName`, `PartialDate`, `PendingBeam`, `PendingEnding`,
+  `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
+  `PlayOrder`, `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`, `ProvisionalStamps`,
+  `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
+  `ReportedChange`, `RestElement`, `SamePitchGracePairException`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
+  `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
+  `SpeedOutOfRangeException`, `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StrandedKeyChangeException`, `StructuralElement`,
+  `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
+  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalLoadPass`, `TerminalMaintainer`, `TerminalType`, `TextRule`, `Tie`, `TieLoadPass`, `TieReach`,
+  `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
+  `TupletValidator`, `UserOffset`, `ViewPx`

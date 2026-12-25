@@ -23,33 +23,60 @@ test against whether the design could have enforced it instead. Nothing in this
 skill is judged by how many lines or branches ran.
 
 Once the review is done and fixes are applied, commit the work, per *Close the
-review*, and stop: the user decides what runs next.
+review*, and stop: the user decides what runs next. In pass mode, the design pass
+goes on after the commit.
 
 ### The main session directs, and the agents read
 
 **The main session opens no source file, no test, no diff and no agent report.**
 Agents do that work, write the result to a file, and return a short status. The
-main session resolves the scope, launches agents, reads `plans/check-findings.md`,
+main session resolves the scope, runs the workflows, reads `plans/check-findings.md`,
 talks with the user, and runs e2e tests.
+
+**The review and the fixes run in two workflows.** These instructions are the user's
+request to run them: call the `Workflow` tool, and do not ask first.
+
+| Script | Does | Called in |
+|---|---|---|
+| `workflows/review.js` | collects, diagnoses and confirms, and writes `plans/check-findings.md` | Phase 2 |
+| `workflows/fix.js` | makes the fixes, then does the final check | Phase 4 |
+
+- **Pass the absolute path of the script as `scriptPath`**, in the working tree of
+  the review, and `args` as a JSON object, never as a string. Load a deferred tool
+  with `ToolSearch`. Where the session has no `Workflow` tool, say so and stop.
+- **A script asks nobody.** It returns what the user, the advisor or you must settle,
+  and you run it again with the answer in `plans/check-findings.md`.
+- **Wait for the completion notification.** Never poll.
+- **When an agent of a script ended with no reply, or the script threw**, call the
+  script once more in this session, with the same `scriptPath` and `args` and with
+  `resumeFromRunId`, which keeps the agents that finished. When that fails too, or
+  when an agent itself reports a problem, tell the user which agent failed and why,
+  and stop. Never substitute another model.
+
+**Three agents start outside a workflow**, with the `Agent` tool: the advisor, the
+confirming agent of Phase 3, and the agent that commits.
 
 - **When you need a fact about the code**, get it from the confirming agent, per
   *Questions about the code*. Never look it up yourself, however small the read.
 - **Give an agent the path of a file, never a copy of its content.** This holds
   for rules, reports and findings alike.
-- **Launch every agent fresh**, with `subagent_type: "general-purpose"`, and give
+- **Launch each one fresh**, with `subagent_type: "general-purpose"`, and give
   it the absolute working directory. Never use a fork: a fork ignores `model` and
   carries this whole conversation.
-- **Wait for the completion notification.** Never poll.
-- **If an agent cannot start on its model**, tell the user and stop. Never
-  substitute another model. The advisor is the exception: without it, decide as
-  *The advisor* in `~/.claude/rules/base.md` states.
+- **If the advisor cannot start**, decide as *The advisor* in
+  `~/.claude/rules/base.md` states. If another one cannot start on its model, tell the
+  user and stop.
+- **The agent that commits** has `model: "sonnet"` and `effort: "low"`. Its prompt
+  gives the absolute working directory and *"Invoke the `commit` skill with the
+  argument …, and return the commit hash, or what prevented the commit."* The
+  `commit` skill prints the whole diff, so never invoke it in this session.
 
 These files hold the rules. Read one only when this file tells you to. Paths here
 are relative to `.claude/skills/check/`.
 
 | File | Who reads it |
 |---|---|
-| `reference/axes.md` | collectors, the diagnosis agent and the confirming agent |
+| `reference/axes.md` | the collectors, the diagnosis agent, the single reviewer and the confirming agent |
 | `reference/confirm.md` | the confirming agent |
 | `reference/fix.md` | the fix agents |
 | `reference/check-findings.md` | all of them, and you before Phase 3 |
@@ -62,12 +89,14 @@ Before anything else, check whether `$ARGUMENTS` is `continue`, and whether
 
 **`/check continue`** picks up the review that the file holds. If the file does
 not exist, say so and stop. Otherwise skip Phases 1 and 2, read the file, and go
-on by its **Status** line:
+on by its **Status** line. A **Scope** line that holds `--pass <row>` puts this
+session in pass mode, and the working tree does not have to be clean.
 
 - **Open questions** — start at Step 1 of Phase 3. A finding that has an
   **Answer:** or a **Decision:** line is settled already.
 - **Approved** — start at Phase 4. Every fix in the file is settled.
-- **Fixed** — tell the user that every fix in the file is made, and stop.
+- **Fixed** — in pass mode, do what is left of *Close the review*. Otherwise tell
+  the user that every fix in the file is made, and stop.
 
 If the file has no Status line, take the status from its sections: `Open
 questions` when no heading is marked ⏳ or ✅, `Fixed` when every one is marked ✅,
@@ -95,6 +124,19 @@ This phase lists files. It never prints a diff and never opens a file.
   production counterparts; skip Contract & API and Correctness & Efficiency.
   Design still runs because a test that strains is evidence about the production
   design, and that diagnosis is the whole reason to audit tests separately.
+- **`--pass <row>`** — **pass mode**: the review of the design pass that took
+  `<row>` of the register, in the worktree of that pass. The session of the pass runs
+  it as step 7. The user can also start it alone.
+  - It needs a clean working tree (`git status --porcelain` prints nothing), a
+    branch other than `develop`, and `plans/design-pass-<row>/record.md`. If one is
+    missing, say so and stop.
+  - It takes no scope token, no path filter and no other flag, because the review
+    covers the whole pass. If one is given, say so and stop.
+  - The scope is what the branch added since it left `develop`, as the fallback of
+    Mode A resolves it. If the branch has no commit of its own, say so and stop.
+  - *Partition the scope*, *Run the review*, *Step 1* of Phase 3, *The final check*
+    and *Close the review* each state what differs in pass mode. Everything else runs
+    as in any review, and the questions for the user are asked in this session.
 
 ### Path filter
 
@@ -162,8 +204,9 @@ The token can be:
 Convert the token to a path. If the path is a directory, collect all `.java`
 files in it recursively. If it is a file, use just that file.
 
-If there are more than 8 files, split them into batches of 5 to 8 for the
-collectors in Phase 2, one agent per collector per batch. The diagnosis agent is
+If the production scope or the test scope has more than 8 files, split it into two
+equal batches for the collectors in Phase 2, one agent per collector per batch. Two is
+the most that keeps the workflow under ten agents. The diagnosis agent is
 never batched: a flaw that crosses two batches is visible only to an agent that
 holds the whole scope.
 
@@ -191,10 +234,10 @@ Split the resolved files into three subsets:
   the counterpart by its file name. Where the name finds none, write that, and
   the agents find it from the test.
 - **Doc scope** — every changed `guides/**/*.md` and `plans/*.md` except
-  `plans/check-findings.md`, which is this skill's own output, plus every
-  file in `guides/subsystems/` or `guides/concepts/` that names a type in the
-  production scope. Mode B resolves no changed files, so there the scope is the
-  guides that name a type alone.
+  `plans/check-findings.md` and `plans/check-yield.md`, which are this skill's own
+  output, plus every file in `guides/subsystems/` or `guides/concepts/` that names
+  a type in the production scope. Mode B resolves no changed files, so there the
+  scope is the guides that name a type alone.
 
 The doc scope is collected because a contract can be duplicated into prose, and
 prose is where that copy survives: nothing compiles it, no reference lookup finds
@@ -202,84 +245,98 @@ it, and a changed method leaves it standing and wrong.
 
 Any scope may be empty. If all three are empty, say so and stop.
 
+**The file count** is the number of files in the production scope and the test
+scope together. A production counterpart that is in neither is not counted. The
+count decides the form of Phase 2.
+
+**In pass mode, the reviewers get no path of the pass's documents**, so that their
+diagnosis is their own. The documents are everything in
+`plans/design-pass-<row>/`, and `plans/design-pass-register.md`, which holds what
+the pass settled. Leave them out of the doc scope, and append
+`-- . ':!plans/design-pass-*'` to the diff command, which excludes both.
+
 Make a new, empty **run directory** in the session's scratchpad. It stays outside
 the repository, because a report inside `plans/` would enter the doc scope of the
-next review. Write `scope.md` into it: the mode, the diff command, the three
-subsets with repo-relative paths, the batches where there are any, and, in Mode C,
-the rule that the working tree is judged.
+next review. Write `scope.md` into it: the mode, the diff command, the file count,
+the three subsets with repo-relative paths, the batches where there are any, and,
+in Mode C, the rule that the working tree is judged. In pass mode, write the mode
+as Mode A, and name neither the flag nor the row.
 
 ## Phase 2: Collect, Diagnose, Confirm
 
-Three **collectors** look for defects and symptoms. One **diagnosis agent** looks
-for the structural cause behind them. It reads the code and diagnoses it before
-it sees what the collectors found, so that its diagnosis is its own and not an
-arrangement of theirs. One **confirming agent** then checks every item against
-the code and writes the findings file.
+**The file count decides who reviews.** `workflows/review.js` takes the count and
+launches the agents.
+
+- **Above 8 files**, three **collectors** look for defects and symptoms, and one
+  **diagnosis agent** looks for the structural cause behind them. It reads the
+  code and diagnoses it before it sees what the collectors found, so that its
+  diagnosis is its own and not an arrangement of theirs.
+- **At 8 files or fewer**, one **single reviewer** owns every rule of the four
+  axes and holds the whole scope. No collector and no diagnosis agent runs.
+
+In both forms, one **confirming agent** then checks every item against the code
+and writes the findings file.
 
 | Agent | Model | Rules it owns in `axes.md` | Material | Prefix | Runs when |
 |---|---|---|---|---|---|
-| Correctness & Efficiency | `opus` | Axis 3 | production scope | C | production scope non-empty, and no `--tests-only` |
-| Contract Mechanics | `sonnet` | Axis 2, rules 1–2 and 15–21 | production scope | M | production scope non-empty, and no `--tests-only` |
-| Test Conformance | `opus` | Axis 4 | test scope and its production counterparts | T | test scope non-empty |
-| Diagnosis | `fable` | Axis 1, and Axis 2 rules 3–14 | production, test and doc scopes, and the production counterparts | — | always |
-| Confirming | `opus` | — | the reports, and the code they cite | — | after the final diagnosis |
+| Correctness & Efficiency | `opus` | Axis 3 | production scope | C | above 8 files, production scope non-empty, and no `--tests-only` |
+| Contract Mechanics | `sonnet` | Axis 2, rules 1–2 and 15–21 | production scope | M | above 8 files, production scope non-empty, and no `--tests-only` |
+| Test Conformance | `opus` | Axis 4 | test scope and its production counterparts | T | above 8 files, and test scope non-empty |
+| Diagnosis | `fable` | Axis 1, and Axis 2 rules 3–14 | production, test and doc scopes, and the production counterparts | — | above 8 files |
+| Single reviewer | `fable` | Axes 1 to 4 | production, test and doc scopes, and the production counterparts | — | 8 files or fewer |
+| Confirming | `opus` | — | the reports, and the code they cite | — | after the final diagnosis, or the report of the single reviewer |
 
-With `--tests-only`, the diagnosis agent owns Axis 1 alone and gets no doc scope.
+With `--tests-only`, the diagnosis agent owns Axis 1 alone, the single reviewer
+owns Axes 1 and 4 alone, and neither gets a doc scope.
 
-**Launch each of these agents with its `model` from the table and `effort:
-"medium"`.** Both are fixed so that the session's model and settings do not change
+**The constants of the script are what runs.** The table shows them, so a change to
+one is a change to both.
+
+**Each of these agents runs with its `model` from the table and the effort
+`medium`.** Both are fixed so that the session's model and settings do not change
 what a review finds. The confirming agent removes false findings, but it does not
 search for missed ones, so a collector whose rules need judgment does not run on
 a smaller model. Root-cause analysis and contract judgment are where a smaller model
 returns a plausible-sounding workaround instead of the actual cause, or a
 contract paraphrased out of the method body instead of a promise the domain
 requires. The confirming agent runs on a different model from the diagnosis
-agent, so that the check does not repeat the mistake it looks for.
+agent and the single reviewer, so that the check does not repeat the mistake it
+looks for.
 
-The doc scope goes to the diagnosis agent alone. A promise stated in two places
-is one finding, and only an agent that holds both copies can see it — see rule
-12 in `reference/axes.md`.
+The doc scope goes to the diagnosis agent or the single reviewer, never to a
+collector. A promise stated in two places is one finding, and only an agent that
+holds both copies can see it — see rule 12 in `reference/axes.md`.
 
-### Step 1: Launch the collectors and the diagnosis agent in one message
+**The diagnosis agent is one reader in two runs.** The first run writes
+`first-diagnosis.md` while the collectors work. The second run, on the same model,
+reads that file and the code it cites before it opens a report, and writes the final
+`diagnosis.md`. The file takes the place of a message to an agent that waits, because
+a script cannot send one. When no collector counted a finding or a symptom, the first
+diagnosis is the final one.
 
-Each prompt gives, in this order:
+### Run the review
 
-1. the absolute working directory;
-2. *"Read the section What every agent reads first in
-   `.claude/skills/check/reference/axes.md`, and follow it."*;
-3. the role of the agent, and the sections and rule numbers it owns in the same
-   file;
-4. the absolute path of `scope.md`, and which subsets, and which batch, are its
-   material;
-5. the absolute path of its report file in the run directory, and the prefix for
-   its item numbers. A collector that runs in batches gets one file and one
-   prefix for each batch, such as `C1-` and `C2-`;
-6. an instruction to report and stop, not to widen the search, when something is
-   not in the named places.
+Call `Workflow` with the absolute path of `workflows/review.js` and these `args`:
 
-The report file of the diagnosis agent is `diagnosis.md`. Tell the agent that the
-collectors are running and that a message with the paths of their reports will
-follow. Tell it nothing about what they might contain.
+| Key | Value |
+|---|---|
+| `root` | the absolute path of the working tree |
+| `runDirectory` | the absolute path of the run directory |
+| `checkArguments` | the `/check` arguments |
+| `fileCount` | the file count |
+| `hasProduction`, `hasTests` | whether that scope holds a file |
+| `productionBatches`, `testBatches` | 2 where `scope.md` splits that scope, and otherwise 1 |
+| `testsOnly` | whether the flag is given |
+| `passFindings` | in pass mode, the absolute path of each `plans/design-pass-<row>/findings-*.md`, for *Findings that the pass settled* in `confirm.md`. Otherwise an empty list |
 
-### Step 2: Send the reports to the diagnosis agent
+It returns a `status`, the `sources` that ran, and the number of `findings` and of
+open `questions`:
 
-Once the diagnosis agent has returned `READY` **and** every collector has returned
-`DONE`, send the agent the paths of the reports with `SendMessage`, and ask for
-the final diagnosis described in `reference/axes.md`.
-
-When no collector ran, or none counted a finding or a symptom, skip this step:
-the first diagnosis is the final one.
-
-If no agent counted anything, say that the review found nothing, and stop.
-
-### Step 3: Launch the confirming agent
-
-Its prompt gives the absolute working directory, the absolute path of the run
-directory, the `/check` arguments, the ID of the diagnosis agent, and *"Read
-`.claude/skills/check/reference/confirm.md` and do Job 1."*
-
-When it returns `DONE`, write its ID into the **Confirming agent** line of
-`plans/check-findings.md`.
+- **`DONE` with 0 findings** — the review found nothing. No confirming agent ran, or
+  it left none, and `plans/check-findings.md` can be missing. Go to *Close the
+  review*.
+- **`DONE` with findings** — go to Phase 3.
+- **`FAILED`** — *The main session directs, and the agents read* states what to do.
 
 ### What does not run here
 
@@ -289,7 +346,7 @@ Java style rules.
 
 **Coverage and mutation testing do not run as part of this skill.** That is a
 statement about *this skill*, not a ranking of the two tools. Coverage is a
-required step of a design pass (`/design-pass`, step 6), where the whole
+required step of a design pass (`/design-pass`), where the whole
 package's contracts have just been written and a claim of completeness can be
 checked against what actually ran. In the review of a diff, a ranked list of
 uncovered regions is a to-do list, and it produces the green-chasing that the
@@ -329,15 +386,21 @@ what a contract promises:
 - each questionable finding: whether the finding is right. A finding that the
   advisor calls right is fixed, and one that it calls wrong is declined.
 
-Launch a fresh advisor. Never use the diagnosis agent for this, because it would
-judge its own findings. Keep the same advisor for the rest of the review.
+Launch a fresh advisor, and keep the same one for the rest of the review.
 
 **Record each answer when you get it**, as an **Answer:** line under its finding
-or question, with `Edit`. An answer that exists only in the conversation is lost
-to a new session and to the agent that writes the fixes.
+or question, with `Edit`. Say in it whether the user, the advisor or you gave it. An
+answer that exists only in the conversation is lost to a new session and to the agent
+that writes the fixes.
+
+**In pass mode, write each answer of the user about how the app acts also into
+*Settled promises*** in `plans/design-pass-register/settled-promises.md`, one line for
+each, as soon as you have it. The findings file is deleted at the end of the review,
+and a later pass asks again for a decision that is not in that list. This holds for an
+answer in Phase 4 too.
 
 Then write a **Decision:** line under every finding: approved, or declined with
-the reason. A confirmed finding is declined only when the user's answer makes it
+the reason. A line under *Dropped findings* is settled and needs none. A confirmed finding is declined only when the user's answer makes it
 pointless. Size, age, and a place outside the review target are never reasons.
 
 ### When you ask the user
@@ -351,103 +414,179 @@ would see or hear with each answer.
 ### Questions about the code
 
 The user can ask about a finding, or propose a better structure. When the findings
-file does not hold the answer, send the question with `SendMessage` to the
-confirming agent, for Job 2 in `reference/confirm.md`. Send a question about why a
-design finding is what it is to the diagnosis agent, so the answer comes from the
-reasoning that produced the finding. The file holds both IDs.
+file does not hold the answer, ask the **confirming agent of this phase**, for Job 2 in
+`reference/confirm.md`. It also answers why a design finding is what it is, from the
+report that the **Reports** line of the file names.
 
-If an agent does not answer, for example because an earlier session launched it,
-launch a new confirming agent, with the model and effort that Phase 2 sets. Its
-prompt gives the absolute working directory,
-*"Read `.claude/skills/check/reference/confirm.md` and do Job 2"*, and the
-question. Write its ID into the **Confirming agent** line, and use it for every
-later question and for step 2.
+**Launch it once, when you first need it**, with the `Agent` tool, `model: "opus"` and
+`effort: "medium"`. Its prompt gives the absolute working directory, *"Read
+`.claude/skills/check/reference/confirm.md` and do Job 2"*, and the question. Write its
+ID into the **Confirming agent** line. Send it every later question, and Job 3 of step
+2, with `SendMessage`. Launch a new one the same way when it does not answer, for
+example because an earlier session launched it.
 
 Give the answer to the user yourself. The agent can correct the findings file, so
 read the finding again before you edit it.
 
 ### Step 2: Write the fixes
 
-If every finding is declined, say why in one sentence for each, and end here.
+If every finding is declined or dropped, write no fix, and go to *Close the
+review*.
 
-Otherwise send the confirming agent *"Do Job 3 in
-`.claude/skills/check/reference/confirm.md`."*, or launch a new one per *Questions
-about the code* if it does not answer. Before that, keep the list of approved
-findings and answers in view, because the agent removes those lines from the file.
+Otherwise have the confirming agent of this phase *"do Job 3 in
+`.claude/skills/check/reference/confirm.md`"*, by `SendMessage`, or in the prompt of a
+new one where none is there, as *Questions about the code* states. Before that, keep
+the list of approved findings and answers in view, because the agent removes those
+lines from the file.
 
 When it returns, read the file and check it against that list: every approved
-finding has a fix, every answer is in the fix it affects, and no declined finding
-is there. Send a fault back to the agent. Then go on to Phase 4.
+finding has a fix, every answer is in the fix it affects, a declined finding is
+only on the **Settled** line, every group has a **Files:** line, and no file is on the lines of two
+groups. Send a fault back to the agent. Then go on to Phase 4.
 
 ## Phase 4: Fix
 
-One fresh agent makes each fix, in the order of the file, one at a time. Each fix
-can use what an earlier one left in the tree, so two agents never run together.
+**One fresh agent makes every fix of one fix group**, which is one section of the
+file. `workflows/fix.js` launches the agents, and it orders them by their **Files:**
+lines: groups that share no file run together, and a group that shares one with an
+earlier group starts when that group is done.
 
-### For each section that is marked ⏳
+### Run the fixes
 
-1. **Launch one agent** with the model and effort of the section's **Agent:**
-   line. The prompt gives the absolute working directory, the heading of the
-   section in `plans/check-findings.md`, and *"Read
-   `.claude/skills/check/reference/fix.md` and follow it."*
-2. **Act on the first word of its reply:**
-   - **`DONE`** — confirm that the heading of the section is marked ✅ and that
-     the section has a **Result:**. If not, send the agent back to finish it.
-     Then snapshot the work with the command in *Safety* in
-     `~/.claude/rules/development.md`, say nothing to the user, and launch the
-     next agent.
-   - **`DECISION`** — settle it by the rules of Phase 3. Write the
-     answer into the section, and send it to the same agent with `SendMessage`.
-     If the agent does not answer, launch a fresh one for the same section.
-   - **`FAILED`**, or anything else — stop the run. Leave the section ⏳, and tell
-     the user what prevents the fix.
+**Read `plans/check-findings.md`, and call `Workflow`** with the absolute path of
+`workflows/fix.js` and these `args`:
 
-Before the final check, read the file, and settle the **Found:** paragraphs that
-the fix agents wrote into their sections. Each one is a defect that its section
-did not name. Skip one that another fix already corrected. Have the confirming agent
-check each of the others against the code, per Job 2, and write a section for each
-confirmed one, before *Final check* and in the form of Job 3. Settle its open
-questions by the rules of Phase 3. Then have the agent delete the **Found:**
-paragraphs that are settled. Then run the new sections the same way.
-Do the same for a **Found:** paragraph that the final check leaves.
+| Key | Value |
+|---|---|
+| `root` | the absolute path of the working tree |
+| `groups` | each group marked ⏳, in the order of the file: its `heading` without the ⏳, the `model` and the `effort` of its **Agent:** line, and in `files` the paths of its **Files:** line |
+| `finalCheck` | the same `heading`, `model` and `effort` for the section *Final check* |
+
+One run makes at most eight groups, so that a workflow stays under ten agents. It does
+the final check only when every group is done, no group is left, and no agent wrote a
+**Found:** paragraph. It returns the result of each group, the headings that are
+`left`, and the result of the final check, or `null`.
+
+**When it returns, read the file, snapshot, and act.** No fix agent is at work then, so
+take the snapshot with the command in *Safety* in `~/.claude/rules/development.md`. Say
+nothing to the user. Then settle each result:
+
+- **`DONE`** — confirm that the heading of the section is marked ✅ and that the
+  section has a **Result:**. If not, mark it ⏳, and the next run finishes it.
+- **`DECISION`** — settle it by the rules of Phase 3, and write the answer into the
+  section as an **Answer:** line. The next run gives the section to a fresh agent,
+  which finds the work that is on disk. When the agent needs a file that another group
+  lists, there is nothing to settle: add the file to the **Files:** line of the group
+  that needs it, and the next run puts the two groups in order.
+- **`FAILED`** — the script started no more agents. Leave the section ⏳. Tell the user
+  what prevents the fix, and stop. An agent that ended with no reply is not a failure of
+  the fix: the next run starts it again, once.
+- **`NOT_RUN`** — the group waited for one that is not done. The next run takes it.
+- **A Found: paragraph** — a defect that no section named. Settle it as below, before
+  the next run.
+
+**Run the script again until the final check has run**, each time with the groups that
+are ⏳ in the file. With no group left, `groups` is empty, and only the final check runs.
+
+**Settle the Found: paragraphs together.** Skip one that another fix already corrected.
+Have the confirming agent check each of the others against the code, per Job 2, and
+write the confirmed ones as new fix groups, before *Final check* and in the form of Job
+3. Settle their open questions by the rules of Phase 3. Then have the agent delete the
+**Found:** paragraphs that are settled. Do the same for a **Found:** paragraph that the
+final check leaves: set the heading of *Final check* back to ⏳ then, because the new
+groups need it again.
 
 ### The final check
 
-*Final check* is the last section, and it runs like a fix. Its agent compiles both
-trees and runs the unit tests.
+*Final check* is the last section. Its agent compiles both trees and runs the unit
+tests.
+
+**In pass mode, the final check only compiles**, with `./scripts/compile.sh
+--test`. Run no unit test, no e2e test and no pixel comparison, because the design
+pass runs them after this review. When the agent returns `DONE`, go to *Close the
+review*. The rest of this section does not apply.
 
 After it returns `DONE`, run the e2e methods that the section names, by the rules
-for e2e runs in `.claude/rules/development.md`. Only the main session runs them.
-Write each result into the section. A `/check continue` that finds every section
-✅ and no e2e result starts here.
-Send a failure to the agent of the final check with `SendMessage`: the name of the
-test and the path of its result file, not the output. When it returns, run again
+for e2e runs in `.claude/rules/development.md`. Only the main session runs them, never
+an agent. Write each result into the section. A `/check continue` that finds every
+section ✅ and no e2e result starts here.
+
+**A failure goes back through the script.** Add a **Failure:** paragraph to the
+section, with the name of the test and the path of its result file, not the output. Set
+its heading to ⏳, and run `workflows/fix.js` with no groups. When it returns, run again
 only what those rules allow. Each correction is a revision under *Stop on an e2e
 test after two failed revisions* in the same file. Write the count for each test
 into the section, and stop as that rule states.
 
 When a fix changes what the app draws on the page, run
 `./scripts/compare-rendering.sh` with the commit that the review started from, and
-judge its report by *Pixels are compared, never looked at* in
-`.claude/skills/design-pass/reference/step-7-suite-and-visual-gates.md`. Send a
-regression to the agent of the final check, as you do for an e2e failure. Only an
+judge its report by *Pixels are compared, never looked at* in the
+`step-*-suite-and-visual-gates.md` of `.claude/skills/design-pass/reference/`. A
+regression goes back through the script, as an e2e failure does. Only an
 intended change goes to the user, with its two images.
 
 ### Close the review
 
-Set the Status line to `Fixed`.
+Every review ends here, one that found nothing or declined every finding included.
 
-Commit every change in the working tree except `plans/check-findings.md`: invoke
-the `commit` skill with the argument *"Commit every changed and untracked file
+1. **Set the Status line to `Fixed`**, when `plans/check-findings.md` exists.
+2. **Append the yield line**, as *The yield line* states.
+3. **Commit, and report**, as *Outside pass mode* or *In pass mode* states. Each
+   commit that they name is the user's standing request, so do not ask before it.
+
+#### The yield line
+
+Append one line to `plans/check-yield.md`. When the file does not exist, create it
+with the heading `# Findings confirmed in each review`. The line holds the date,
+the `/check` arguments (`none` when there are none), the file count, and the count
+of confirmed findings for each source that ran:
+
+```markdown
+- 2026-03-14 | `HEAD~3..HEAD` | 14 files | Correctness & Efficiency 3 | Contract Mechanics 1 | Test Conformance 2 | Diagnosis: Design 2, Contract & API 4
+- 2026-03-15 | `--pass 31` | 6 files | Single reviewer: Design 2, Contract & API 1, Correctness & Efficiency 0, Test Conformance 3
+```
+
+Copy the file count and the counts from the **Yield** line of
+`plans/check-findings.md`. When the review found nothing, that file does not exist:
+take the file count from `scope.md`, and write 0 for each source that ran. When
+`/check continue` resumes a review whose line is already there, do not add it again.
+
+#### Outside pass mode
+
+Commit every change in the working tree except `plans/check-findings.md`: start the
+agent that commits, with the argument *"Commit every changed and untracked file
 except `plans/check-findings.md`."* The findings file stays uncommitted, because
 it is this skill's working state and a new review refuses to start while it
-exists. This instruction is the user's standing request for that commit, so do
-not ask before it.
+exists.
 
-Read the **Result:** paragraphs, and summarize what
+When the review made no fix, commit only the yield line, with the argument
+*"Commit only `plans/check-yield.md`."* The other changes in the tree are the
+user's own work, which the review did not touch. Then say that the review found
+nothing, or say in one sentence for each finding why it was declined, and stop.
+
+Otherwise read the **Settled** line and the **Result:** paragraphs, and summarize what
 changed, design and contract changes first. For each fix, say what the code or
 test did before, what it does now, and what that means in practice, in the plain
 language that `reference/check-findings.md` asks for. Name each decision that the
 advisor made, with its reason in one sentence, and each declined finding. Where a
 fix is a workaround, say that the flaw remains. This report is needed, because the
 user has not seen the findings.
+
+#### In pass mode
+
+1. Read the **Settled** line and the **Result:** paragraphs, or the **Decision:**
+   lines when no fix was made, and write the summary into the *Notes* of
+   step 7, the review, in `plans/design-pass-<row>/record.md`: what changed, each
+   decision that the advisor made, and each declined finding, in five lines or
+   fewer. Where a fix is a workaround, say that the flaw remains. When the review
+   found nothing, write that.
+2. Delete `plans/check-findings.md`, when it exists. The design pass has no use for
+   it, and it would block the next review in this worktree.
+3. Start the agent that commits, with the argument *"Commit every changed and untracked
+   file."*
+4. **When the session of the pass runs the review**, give no summary, and go on with
+   *When the review is complete* in
+   `.claude/skills/design-pass/reference/step-7-review.md`. **When the user started this
+   review alone**, give the summary as the final message, and end it with the command
+   `design-pass <row>`, which goes on with the pass, alone in a code block tagged
+   `text`.

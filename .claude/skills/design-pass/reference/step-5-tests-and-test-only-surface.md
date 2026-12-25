@@ -5,9 +5,10 @@ test is judged against the contract case it derives from, and a fix to test-only
 surface can write a contract: for a renamed internal API, or for a setter's
 restore obligation.
 
-**Runs in one fresh agent**, as *Delegated steps* in `SKILL.md` states. **No
-gate and no findings document**, for the triage and for the surface
-alike. Each *Findings raised* item tagged `**→ Step 5.**` is part of this step's
+**Runs in the agent of step 4**, as *The building agent* in `agents.md` states. That
+section also states when the triage has no work, and only *Fix test-only surface*
+below is left. **No gate and no findings document**, for the triage and for the
+surface alike. Each *Findings raised* item tagged `**→ Step 5.**` is part of this step's
 work.
 
 ### Triage the tests

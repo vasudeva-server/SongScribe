@@ -2,7 +2,7 @@
 
 The contracts step writes every clause that `.claude/rules/contracts.md` allows
 and the target needs, and every full contract a caller relies on. Most can be
-written straight through; some are judgments the pass makes and the review must see. This file is how to tell them apart and what to do with the
+written straight through; some are judgments the pass makes and the user must confirm. This file is how to tell them apart and what to do with the
 second kind.
 
 The rule this implements is *Writing order* in `.claude/rules/contracts.md`:
@@ -13,7 +13,7 @@ The rule this implements is *Writing order* in `.claude/rules/contracts.md`:
 > is worse than none, because everything downstream derives from it.
 
 That section makes a design pass the exception: the Javadoc you write is the
-proposal, and the review is the confirmation. A domain promise that never reaches the list below
+proposal, and the user's answer at step 7 is the confirmation. A domain promise that never reaches the list below
 is therefore one that nobody confirms.
 
 ---
@@ -58,7 +58,7 @@ which is the failure mode, not the shortcut.
 
 ---
 
-## Domain — decide it, and list it for the review
+## Domain — decide it, and list it for the user
 
 The promise encodes a music-notation judgment. Typical territory:
 
@@ -89,7 +89,7 @@ wastes their time and reopens a decision that the code, the tests and other
 passes build on. Before you list a domain promise, search for its decision in all
 of these places:
 
-1. *Settled promises* in `plans/design-pass-register.md`;
+1. *Settled promises* in `plans/design-pass-register/settled-promises.md`;
 2. the Javadoc, the guides and the test descriptions **at the commit the pass
    started from**. A domain promise that one of them stated there is settled,
    whoever wrote it, because earlier reviews passed over it. A sentence this pass
@@ -115,13 +115,14 @@ earlier decision and its source, and says what is different now.
 ## The list
 
 Write each domain promise into the Javadoc as your best reading, and in the same
-edit add each one that is not settled to the record's *Domain promises decided*, grouped by class. The
-contracts step has no review of its own, so that list is what the review reads to find every promise nobody confirmed. An
-unsettled domain promise that is in the Javadoc and not on the list is a guess the
-reviewer cannot tell from a fact.
+edit add each one that is not settled to the record's *Domain promises decided*,
+grouped by class. The contracts step has no gate, so that list is what step 7 puts
+to the user to confirm every promise nobody confirmed. An unsettled domain promise
+that is in the Javadoc and not on the list is a guess that nobody can tell from a
+fact.
 
 State each entry as five lines, in plain English rather than Javadoc, so the
-reviewer judges the promise and not its wording.
+user judges the promise and not its wording.
 
 ```
 `Line.deleteElement(StaffElement)`
@@ -146,7 +147,7 @@ The five parts and why each is there:
 
 1. **Proposing** — the promise, stated so a caller could rely on it.
 2. **Today** — what the implementation actually does. When the proposal and the
-   implementation agree, say so explicitly; that is a fact the reviewer needs, and
+   implementation agree, say so explicitly; that is a fact the user needs, and
    it is also your own check that the implementation could in principle violate
    the promise, since a contract the code cannot violate is describing the code.
 3. **Also defensible** — the readings you rejected. Omitting these is what makes
@@ -157,11 +158,11 @@ The five parts and why each is there:
    came from reading the method body rather than from the domain. That is not
    disqualifying, and hiding it is.
 
-At the review the user accepts, corrects or rejects each entry.
-Where one is corrected, write what the reviewer said rather than a paraphrase of
+At step 7, before the review starts, the user accepts, corrects or rejects each
+entry. Where one is corrected, write what the user said rather than a paraphrase of
 it, then amend every test that derived from the old form.
 
 **A promise you cannot state is a finding, not a dead end**, and so is one the
-review rejects. The API is probably wrong — surface that in the record's
+user rejects. The API is probably wrong — surface that in the record's
 *Findings raised* rather than writing a weaker contract to have something to
 write.

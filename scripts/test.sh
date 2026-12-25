@@ -34,6 +34,9 @@
 # There is deliberately no form that runs both suites. e2e tests drive a real GUI,
 # are slow, and take over the mouse and keyboard, so nothing reaches them by
 # default — `e2e` has to be typed. Run the two in sequence when you want both.
+#
+# One e2e run goes at a time across all worktrees of the repository. While another run holds
+# the lock, a run waits, and prints one line that names the lock directory.
 
 set -euo pipefail
 
@@ -317,6 +320,108 @@ require_unlocked_screen() {
   done
 }
 
+readonly E2E_LOCK_POLL_SECONDS=5
+
+# Echo the lock directory, which every worktree shares.
+e2e_lock_dir() {
+  echo "$(git -C "$PROJECT_DIR" rev-parse --path-format=absolute --git-common-dir)/e2e-test.lock"
+}
+
+# Echo the process id that the lock holds, or nothing.
+e2e_lock_owner() {
+  cat "$1/pid" 2>/dev/null || true
+}
+
+# Succeed when the lock names no run of this script that is still alive. The command is checked,
+# because macOS gives the id of a process that ended to a new one.
+is_e2e_lock_abandoned() {
+  local lock="$1"
+  local owner
+
+  owner="$(e2e_lock_owner "$lock")"
+
+  # A run that just made the directory has not written its id yet.
+  if [[ -z "$owner" ]]; then
+    sleep 1
+    owner="$(e2e_lock_owner "$lock")"
+  fi
+
+  if [[ -z "$owner" ]]; then
+    return 0
+  fi
+
+  [[ "$(ps -p "$owner" -o command= 2>/dev/null || true)" != *test.sh* ]]
+}
+
+# Make an abandoned lock this run's own. Fail when it is not abandoned, or when another waiting run
+# takes it over. The inner directory lets one waiting run at a time check the lock and rewrite it:
+# without it, a second run could replace the id of the first.
+take_over_e2e_lock() {
+  local lock="$1"
+  local taken=1
+
+  if ! mkdir "$lock/takeover" 2>/dev/null; then
+    return 1
+  fi
+
+  if is_e2e_lock_abandoned "$lock" && echo "$$" >"$lock/pid"; then
+    taken=0
+  fi
+
+  rmdir "$lock/takeover" 2>/dev/null || true
+  return "$taken"
+}
+
+# Return when this run holds the lock.
+acquire_e2e_lock() {
+  local lock="$1"
+  local announced=false
+
+  while true; do
+    if mkdir "$lock" 2>/dev/null; then
+      echo "$$" >"$lock/pid"
+      return
+    fi
+
+    if [[ ! -d "$lock" ]]; then
+      # The other run released the lock after the mkdir above, unless its parent is not writable.
+      if [[ ! -w "$(dirname "$lock")" ]]; then
+        die "Cannot make the e2e lock $lock."
+      fi
+
+      continue
+    fi
+
+    if is_e2e_lock_abandoned "$lock" && take_over_e2e_lock "$lock"; then
+      return
+    fi
+
+    if [[ "$announced" == false ]]; then
+      echo "Waiting for another e2e run to end (process $(e2e_lock_owner "$lock"), lock $lock)..."
+      announced=true
+    fi
+
+    sleep "$E2E_LOCK_POLL_SECONDS"
+  done
+}
+
+# Release the lock when this run holds it. A run that stops while it waits releases nothing.
+release_e2e_lock() {
+  local lock="$1"
+
+  if [[ "$(e2e_lock_owner "$lock")" == "$$" ]]; then
+    rm -rf "$lock"
+  fi
+}
+
+finish_e2e_run() {
+  release_e2e_lock "$E2E_LOCK"
+
+  if [[ "$STARTED_UNATTENDED" == true ]]; then
+    record_unattended_run_end
+  fi
+}
+
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --debug)     GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
@@ -427,11 +532,20 @@ if ! "$PROJECT_DIR/gradlew" -q testClasses --project-dir "$PROJECT_DIR"; then
   exit 1
 fi
 
-# The check comes before caffeinate, which wakes the display and so makes the user seem present.
-if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
-  if user_is_away || no_input_since_unattended_run; then
-    trap record_unattended_run_end EXIT
+# The check comes before the lock, because the clicks of the run that holds it count as input, and
+# before caffeinate, which wakes the display. Both make the user seem present.
+if [[ "$EXPLICIT_TASK" == "e2e" ]]; then
+  STARTED_UNATTENDED=false
+
+  if command -v osascript >/dev/null; then
+    if user_is_away || no_input_since_unattended_run; then
+      STARTED_UNATTENDED=true
+    fi
   fi
+
+  E2E_LOCK="$(e2e_lock_dir)"
+  trap finish_e2e_run EXIT
+  acquire_e2e_lock "$E2E_LOCK"
 fi
 
 # The e2e tests click in real windows, and a click does not land while the display is asleep.

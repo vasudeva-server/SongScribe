@@ -1,10 +1,11 @@
 # The Four Review Axes
 
-An axis is a set of rules. The table in `.claude/skills/check/SKILL.md` assigns
-the rules to agents: three **collectors**, which look for defects and symptoms,
-and one **diagnosis agent**, which looks for their cause. Rule numbers are unique
-within an axis, and an agent applies only the rules it owns. The confirming agent
-owns no rules; `confirm.md` states its work.
+An axis is a set of rules. The script `.claude/skills/check/workflows/review.js`
+assigns the rules to agents. In a review of more than 8 files, these are three
+**collectors**, which look for defects and symptoms, and one **diagnosis agent**,
+which looks for their cause. In a smaller review, one **single reviewer** does both.
+Rule numbers are unique within an axis, and an agent applies only the rules it
+owns. The confirming agent owns no rules; `confirm.md` states its work.
 
 | Axis | Covers |
 |---|---|
@@ -50,9 +51,11 @@ caller, a neighboring method, a bug in production code a test exercises, a
 misleading shared helper, a stale comment or guide. Do not filter those out
 for being out of scope.
 
-**Your report goes into the file that your prompt names, and your reply is one
-line.** The main session does not read the report, so do not repeat or summarize
-it in the reply. Change no other file.
+**Your report goes into the file that your prompt names, and your reply holds only a
+status and counts.** The script that launched you acts on the counts, and nobody
+reads the report in the reply, so do not repeat or summarize it there. The status is
+`DONE`, or `FAILED` with the problem when you cannot do the work. Change no other
+file.
 
 The scope file that your prompt names holds the diff command, where there is one.
 Run it for the files of your own material.
@@ -68,20 +71,26 @@ Run it for the files of your own material.
 Number every finding and symptom in one sequence, with the prefix that the prompt
 gives: C1, C2, C3. The other agents name an item by that number.
 
-Reply with `DONE`, the number of findings, and the number of symptoms. When you
-found nothing, write that in the file, and reply `DONE 0 0`.
+Reply with the number of findings and the number of symptoms. When you found
+nothing, write that in the file, and reply with 0 for each.
 
-## What the diagnosis agent writes
+## What the first diagnosis holds
 
-It writes its report file twice.
+The diagnosis is made in two runs, so that the first one is written before any
+report of a collector is read. This run works from the code alone. Write the
+findings under the rules that you own, and name the axis of each one. Start from
+structure with `jet_brains_get_symbols_overview`, and open the bodies the diagnosis
+depends on.
 
-**First diagnosis**, from the code alone: the findings under the rules it owns.
-Start from structure with `jet_brains_get_symbols_overview`, and open the bodies
-the diagnosis depends on. Write it, then reply with `READY` and the number of
-findings.
+Write it for the run that continues it: with each finding, give the files and lines
+that show it, and what you ruled out. Reply with the number of findings.
 
-**Final diagnosis**, after a message gives the paths of the collector reports.
-Read them in full, then replace the first diagnosis in the file:
+## What the final diagnosis holds
+
+**You continue the first diagnosis as its author.** Your prompt gives its file and
+the reports of the collectors. Read the first diagnosis in full, and open the code
+that it cites, before you open a report. Then read the reports in full, and write
+your own report file:
 
 1. Test the first diagnosis against the reports. Keep, correct or withdraw each
    finding, and add any that the reports expose. A diagnosis that explains few
@@ -93,9 +102,30 @@ Read them in full, then replace the first diagnosis in the file:
    - **refuted** — with the file and line that show it is wrong. Doubt is not a
      refutation; mark a doubtful item independent and state the doubt.
 3. Write the complete set of findings, not the changes since the first diagnosis.
+   Name the axis of each one, and give the reasoning that produced a design finding,
+   because a later agent answers questions about it from this file.
 
-Reply with `DONE` and the number of findings. A later message can ask why a
-finding is what it is. Answer that one in the reply, in under 200 words.
+Reply with the number of findings.
+
+## What the single reviewer writes
+
+It writes its report file once, and no other agent reports beside it.
+
+1. Read the whole of your material before you write a finding, and diagnose the
+   structure first, from `jet_brains_get_symbols_overview` and the bodies that the
+   diagnosis depends on.
+2. Then apply every rule that you own, axis by axis, and write the findings per
+   `check-findings.md`. Number them in one sequence, and name the axis of each one.
+3. Test the diagnosis against the other findings, and correct it. Mark each finding
+   that a design finding accounts for as **explained by** that finding, and say
+   whether its own fix would stand or would be a workaround.
+
+Where a rule says to report a symptom, or to hand an item to another axis, write the
+finding under that axis yourself.
+
+Give the reasoning that produced a design finding, because a later agent answers
+questions about it from this file. Reply with the number of findings. When you found
+nothing, write that in the file, and reply with 0.
 
 ---
 

@@ -1,7 +1,13 @@
 ## Step 3: Make illegal states unrepresentable, and place every operation
 
-**The findings agent writes the findings**, as *The findings agent* in `SKILL.md`
-states. The main session runs the gate and builds what it settled.
+**The findings agent writes the findings**, as *The findings agent* in `agents.md`
+states, and the building agent builds what the gate settled. **Where step 2
+changes no type, the agent of step 2 does this step in the same run**, as *Go on to
+step 3 in the same run* in
+[step-2-class-design.md](step-2-class-design.md) states, and its answers are in
+`findings-2.md`. The tree and the **Decision:** lines of step 2 that this document
+names are then the tree that the agent reads and the items that it wrote. A member
+that an item of step 2 deletes counts as deleted.
 
 **This comes before any contract is written**, because every invariant a type
 carries is a contract clause that never has to be written and a test that never
@@ -50,8 +56,8 @@ type the concept wants, rather than a move you invent an owner for.
 
 ### The findings document
 
-`plans/design-pass-<pass>/findings-3.md`, in the form *What a findings document
-holds* in `SKILL.md` states. Each type change and each move is a design change,
+`plans/design-pass-<pass>/findings-3.md`, or the second heading of `findings-2.md`,
+in the form *What a findings document holds* in `agents.md` states. Each type change and each move is a design change,
 so every one of them is **its own item**: a decision where every sound structure
 has a real con, and a confirmation otherwise.
 A type change states file and line and the correct structure concretely. A move
@@ -68,22 +74,23 @@ move is then decidable only together with the type, and the item says where the
 operation goes if the type is refused. A move with no such answer is the
 ownerless case above.
 
-**The document leads with two counts.** How many guards the proposal retires —
+**The findings of this step lead with two counts.** How many guards the proposal retires —
 `@Nullable` among them — and how many types it introduces to carry an invariant
 the code currently checks at runtime. That pair is the yield of the proposal:
 every guard retired is a runtime check the compiler now makes instead, and a
 proposal that introduces types without retiring guards has added structure
 without moving anything. Each count names the items it comes from.
 
-**Then the gate**, as *Running the gate* in `SKILL.md` states. Nothing is created
+**Then the gate**, as *Run a gated step* in `SKILL.md` states. Nothing is created
 and nothing moves before it. Only what survives it is built, **types first, then
 moves** — and then the guards the types retired are deleted, with the tests that
 were pinned to them.
 
-**This is the last check until the review of step 8.** Steps 4
-through 7 decide and execute on their own, so a type or placement question left
+**This is the last check until the review of step 7.** Steps 4
+through 6 decide and execute on their own, so a type or placement question left
 open here is not asked again before the whole tree is reviewed.
 
 **Snapshot per change or per coherent group.**
 
-**Stop when the step is committed**, as *The two stops* in `SKILL.md` states.
+**When the step is built and checked, the main session has steps 1 to 3 committed
+together**, and goes on to step 4 in the same turn.

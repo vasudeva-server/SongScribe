@@ -11,12 +11,17 @@ target: the register decides what a pass covers and in what order, so work that
 is not on it gets a row before it gets a pass. `check-passed` is not a target:
 *The `check-passed` argument* below states what it does.
 
+**A # cell can hold several numbers**, joined with ` + `, as in
+`18i3 + 18i4 + 18i5`. Any number of the cell resolves to that row. The first number
+names the pass: it is the `<row>` and the `<pass>` of everything below, of the branch and
+of the directory.
+
 **A number whose row has been split is not a target.** If `14` now reads `14a`,
 `14b`, `14c`, take the first of them in table order that is 🔄, or otherwise the
 first that is ⏳. The table order is a dependency fact, so it decides.
 
-**A number below the register's next free number that has no row is a completed
-pass.** Say so and stop.
+**A number below the register's next free number that is in no # cell, and that no row
+splits, is a completed pass.** Say so and stop.
 
 **With no row number, take the work already open, or otherwise the next row**, in
 this order:
@@ -26,10 +31,11 @@ this order:
    in table order.
 2. **Otherwise the first ⏳ row in table order that is free, starts.** List the
    open passes first, as *Open passes* below states. Then go down the table, and
-   pass over each row that is not free. Suffixed rows sort inside their number —
-   `14a`, `14b`, then `15`.
+   pass over each row that is not free. The place in the table is the order, and the
+   numbers are not.
 3. **⏳ rows are left, and none is free.** Name each open pass with its lane, and
-   the first row that each lane holds back, and stop.
+   the first row that each lane holds back, with the rule or the row that it waits for,
+   and stop.
 4. **No ⏳ row left means the regime is done.** Say so; do not invent a target.
 
 ### Open passes
@@ -60,12 +66,14 @@ row that is left.
 **A ⏳ row is free when the register's *Lanes* lets it start beside the open
 passes.** Apply each rule of that section:
 
-- the row carries the *Independent* mark;
+- its *Notes* cell starts with *Independent*. A cell that starts with *After* names the
+  rows that it waits for;
 - no open pass is in its lane;
-- no open pass is on a row that its *Notes* cell names *Up the table*, and no open
-  pass names it so;
-- it is not one of the rows that run alone while a pass is open, and no open pass
-  is on such a row.
+- where it is one of the rows that run while no pass of another lane is open, no pass is
+  open. Where it is not, no open pass is on such a row.
+
+A row that its *Notes* cell names under *Up the table*, or that it only reads, does not
+hold it back, as the register states under *When a row waits*.
 
 **A row number does not override this.** A ⏳ row that the user names and that is
 not free does not start: name the rule and the open pass that holds it back, and
@@ -99,29 +107,28 @@ ignores `check-passed`.
 
 ### The `check-passed` argument
 
-**`check-passed` is the user's statement that the review of step 8 passed.** Do
-not ask the user to confirm it, and do not ask for the review again.
+**`check-passed` is the user's statement that the review of step 7 passed.** Do
+not ask the user to confirm it, and do not start the review again.
 
 With no row number, it applies to the first 🔄 row in table order whose first
-step not marked ✅ is step 8 or step 9. With no such row, say so and stop: it never
+step not marked ✅ is step 7 or later. With no such row, say so and stop: it never
 starts a ⏳ row.
 
 Do the numbered items at the end of this document first, as on any resume. Then
 read the record:
 
-- **A step from 1 through 7b is not ✅.** Name the step, change nothing, and
+- **A step from 1 through 6 is not ✅.** Name the step, change nothing, and
   stop. The review read a tree that the pass had not finished.
-- **Step 8 is not ✅.** Where an entry of *Domain promises decided* has no answer
-  from the user, do what step 8 states for that list first, because step 9 deletes
-  it. Then mark step 8 ✅, delete each of its notes that step 9 does not act on,
-  and commit, as step 8 does for a round that needs no fix. Continue with step 9.
-- **Step 8 is ✅ already.** Continue with step 9, from where its row stands.
+- **Step 7 is not ✅.** Where an entry of *Domain promises decided* has no answer
+  from the user, do what step 7 states for that list first, because step 9 deletes
+  it. Then do what `step-7-review.md` states under *When the review is complete*.
+- **Step 7 is ✅ already.** Continue at the first step not marked ✅.
 
 ### The worktree of the pass
 
 **A pass runs in its own worktree, on the branch `design-pass-<row>`, off
-`develop`.** A pass commits at every step, and on a base branch those commits land
-in the history every other branch builds on. Run
+`develop`.** On a base branch, the commits of a pass land in the history that every
+other branch builds on. Run
 `git rev-parse --abbrev-ref HEAD`.
 
 - **Another branch than `develop` or `main`.** This session runs the pass. Go on
@@ -154,10 +161,13 @@ in the history every other branch builds on. Run
      "Read `.claude/skills/design-pass/SKILL.md` and run the design pass that it
      states, with `<row>` as `$ARGUMENTS`." The `background` names the register,
      the row, its *System* and its *Lane*.
-  4. **Stop.** Name the session that runs the pass.
+  4. **Stop.** Name the session that runs the pass. That session owns the whole pass.
+     When a `<side-sessions-event>` message continues this one, change nothing, and end
+     the turn with one line.
 
   A tool that is deferred is loaded with `ToolSearch` first. **In a session that
-  has none of these tools**, give the user the command above, tell them to start a
+  has none of these tools, or where the app refuses the start**, give the user the
+  command above when the worktree is not made, tell them to start a
   session in the new directory with `/design-pass <row>`, and stop.
 
 ### Read the row
@@ -181,13 +191,14 @@ names a whole package, each list is that one directory.
 | `ui/selection` | `src/main/java/songscribe/ui/selection/` | `src/test/java/songscribe/ui/selection/` |
 | `dom`: `Key`, `KeySignature` | `…/songscribe/dom/Key.java`, `…/dom/KeySignature.java` | `…/test/…/dom/KeyTest.java`, `…/dom/KeySignatureTest.java` |
 
-**Step 1 maps every row, and splits one that holds more than one system.** A
-row marked *(undecomposed)* is a directory nobody has read yet, and any other row
-can still turn out to be several systems. Split on the read, never before: step
-1 names the systems the row actually holds, rewrites the register's single row
-into those systems, and the pass goes on as the first of them. Splitting from a
-directory listing predicts boundaries instead of finding them, which is the
-error the register exists to avoid.
+**Step 1 maps only a row whose *Notes* cell says *(undecomposed)*.** Such a row is a
+directory nobody has read yet. Split on the read, never before: step 1 names the
+systems the row actually holds, rewrites the register's single row into those
+systems, and the pass goes on as the first of them. Splitting from a directory
+listing predicts boundaries instead of finding them, which is the error the
+register exists to avoid. **Every other row is one target by an earlier read**: when
+you make its record, mark step 1 and its *Gate* ✅, start no agent, and go on to
+step 2. Step 1 then runs only when step 2 or 3 sends the pass back to it.
 
 Everything below calls the resolved target `<target>`, and everything the pass
 writes lives in `plans/design-pass-<pass>/` — the record and the findings
@@ -199,35 +210,48 @@ to be translated into a filename to be found again.
    context clear. If not, create the directory and the record from the template
    at [record-template.md](record-template.md).
 
-   **The *Gate* column decides where a resume lands.** A step marked 📝 has a
-   document that the advisor did not finish checking: do the rest of this step,
-   then start with *The advisor check* in `SKILL.md`, at the first item the
-   step's *Notes* does not name as checked. A step marked 📖 waits for an answer
-   of the user: read `plans/design-pass-<pass>/findings-<step>.md`, and ask each
-   item of *Questions for the user* that has no **Decision:** line. The step has changed nothing in the
-   tree, so there is nothing there to infer its state from.
+   Do the rest of this step first, whatever the state of the record.
 
-   **Otherwise resume inside the step, not at the top of it.** A step's row
-   carries a *Plan* link once the step has one (see *Steps decompose; the record links
-   where*). Open that plan and take the first phase its dashboard does not mark
-   ✅; with no plan, the row's *Notes* states where the step stands. Restarting
-   a step whose first three phases are already done redoes work the tree
-   already holds, and the redo is invisible until it conflicts.
+   **The *Gate* column decides where a resume of step 1, 2 or 3 lands.** *Run a gated
+   step* in `SKILL.md` states each script:
 
-   **A delegated step resumes in a fresh agent** (see *Delegated steps*), and
-   the prompt names where the step stands.
-2. **Claim what the register holds for this pass.** Open
-   `plans/design-pass-register.md` and read *Carry-forward findings*. Every item
+   - ⏳ — the document is not written or not complete. Run `gate.js`.
+   - 📝 — the advisor did not finish the check. Run `gate.js` with `from` `advisor`. It
+     checks the items that have no **Decision:** line.
+   - 📖 — an answer of the user is missing. Ask each item of *Questions for the user* in
+     `plans/design-pass-<pass>/findings-<step>.md` that has no **Decision:** line.
+   - ✅, and the step is not ✅ — run `build.js`.
+
+   Where steps 2 and 3 carry the same mark, both are in `findings-2.md`. A step whose
+   *Gate* is not ✅ has changed nothing in the tree, so there is nothing there to infer
+   its state from.
+
+   **Otherwise resume inside the step, not at the top of it.** The step's *Notes*, or
+   its *Plan* link where it has one (see *Steps decompose; the record links where*),
+   state where it stands. The agent that `build.js` starts reads them and goes on from
+   there. An entry *built, not checked* takes `from` `check`. Steps 4 to 6 always resume
+   as `"4 to 6"`, and the agent takes the first one that is not ✅.
+2. **Claim what the register holds for this pass.** Read *Carry-forward findings*
+   in `plans/design-pass-register/carry-forward.md`. Every item
    tagged for this pass **is this pass's work**, established by an earlier pass
    that could not act on it: copy each into the record's *Findings claimed*, and
-   **delete the line from the register**. One list owns a finding at a time, so
+   **delete the line from that file**. One list owns a finding at a time, so
    neither copy can drift from the other.
+
+   **Which tags are this pass's:**
+
+   - **Any number of the row's # cell.** A pass on `18i3 + 18i4 + 18i5` claims what is
+     tagged with any of the three.
+   - **The number of a row that was split belongs to its parts.** A pass on `20a` reads
+     also what is tagged `20`, and a pass on `14b1` what is tagged `14b` or `14`. It
+     claims each finding about its own types, and leaves the others in the file for the
+     other parts.
 
    Do this on a resume too, because a pass that closed after the record was made
    can have tagged an item for this row.
 
-   An item you conclude this pass should not act on goes **back** to the register
-   with what you learned, retagged to whatever will actually reach the code. It is
+   An item you conclude this pass should not act on goes **back** to that file with
+   what you learned, retagged to whatever will actually reach the code. It is
    never dropped.
 3. **Confirm the tree holds nothing that is not the pass's.** Between its
    commits, the pass's work is uncommitted, so anything else in the tree
@@ -242,8 +266,13 @@ to be translated into a filename to be found again.
      `git diff <sha> -- <each file git status lists>`. A difference is either
      the pass's own work past that snapshot or someone else's, and only the
      user can say which. With no such snapshot, nothing explains the
-     uncommitted files, and only the user can say whose they are.
+     uncommitted files, and only the user can say whose they are. What item 2 just
+     moved is the pass's own.
+   - **A resume at step 7 where `plans/check-findings.md` exists** finds the work of
+     a review that is open. Do what *Run the review* in
+     [step-7-review.md](step-7-review.md) states for that case.
 4. **Write the target into the record's *Target*** before touching anything.
    Skip this on a resume. *Target* lists every resolved production and test
-   path, because a new session and every delegated agent read the target from
-   there.
+   path, because a new session and every agent read the target from there. Then mark
+   the row 🔄 in the register.
+5. **Snapshot**, and go on with the first step not marked ✅.

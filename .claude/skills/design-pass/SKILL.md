@@ -7,38 +7,41 @@ effort: medium
 disable-model-invocation: true
 ---
 
-**When to use:** Run the design pass over one system, named by its row number in the design pass register — fix what types can carry, state in Javadoc only what the code cannot, keep only the tests the design cannot enforce
+**When to use:** Run the design pass over one target, named by its row number in the design pass register — fix what types can carry, state in Javadoc only what the code cannot, keep only the tests the design cannot enforce
 
 ## Design Pass
 
 Take one target from *whatever it is now* to *illegal states unrepresentable,
 Javadoc only where the code cannot say it, tests only where the design cannot
-enforce the promise*. Committed step by step, resumable across context clears.
+enforce the promise*. Resumable at any point, across sessions.
 
-**A pass covers one system.** Step 1 maps the row, and a row that holds more
-than one system is split there, before any design work. *One system per pass*
-states the rule.
+**A pass covers one target: one system, or several small systems of one family.**
+A row that holds more is split at step 1, before any design work. *One system per
+pass* states the rule.
 
-**A pass commits at the end of every step from 2 through 9**, and at the end of
-step 1 when step 1 splits the row, on the pass's branch. Inside a step, it
-snapshots to the stash. *Things that stay true throughout* states both rules.
+**A pass commits four times**, on the pass's branch: at the end of steps 3, 6, 8
+and 9. Between two commits, it snapshots to the stash. *Things that stay true
+throughout* states both rules.
 
-**Four steps are checked before they are executed**: the map (step 1), class
-design (step 2), unrepresentable states and placement (step 3), and close out
-(step 9). A fresh agent writes the findings document of each, and the advisor
-checks it — see *The gate*. Steps 4 through 7 decide and execute with no check, and the review of step 8 reads everything the pass made.
+**Three steps are checked before they are executed**: the map (step 1), class
+design (step 2), and unrepresentable states and placement (step 3). A fresh agent
+writes the findings document of each, and the advisor checks it — see *The gate*.
+Steps 4 through 6 decide and execute with no such check, and the review of step 7
+reads everything that steps 1 through 6 made.
 
 **The user is asked only how the app must act or look, or a musical question**, as *Who
 Decides* in `~/.claude/rules/base.md` states. **No question goes to the user twice**: in every
 step, make the searches of *Settled* in `reference/classification.md` before you ask one, and
-write each answer into *Settled promises* in `plans/design-pass-register.md`. Every question of structure is
-settled in the pass. *The advisor* in this skill is the one that file defines.
+write each answer into *Settled promises* in
+`plans/design-pass-register/settled-promises.md` as soon as you have it. Every question of
+structure is settled in the pass. *The advisor* in this skill is the one that `base.md`
+defines.
 
 **Between steps, tell the user only what they must act on**, as *Messages to the
 user* states.
 
-**The pass stops twice, at the end of step 3 and at the end of step 7**, as *The
-two stops* states. After each stop, it runs on when the user continues.
+**The pass runs in one session, and agents in workflows do its work.** *One session*
+states what the main session does itself.
 
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
@@ -56,25 +59,29 @@ at the test step in volume means the earlier steps were skipped.**
 
 ### One system per pass
 
-**The work of one gate is one system**: a set of types that only make sense
-together, as `plans/design-pass-register.md` states under *The unit is a system,
-not a package*. The advisor check of a findings document over several systems
-reads more code than one agent can hold.
+**The work of one gate is one target.** A target is one system: a set of types that
+only make sense together, as `plans/design-pass-register.md` states under *The unit
+is a system, not a package*. It can also be several small systems of one family,
+which an earlier read grouped in one register row. Everywhere in this skill, *the
+system* of a pass is the whole of that group. The advisor check of a findings
+document over a larger target reads more code than one agent can hold.
 
-- **Step 1 maps every row**, marked *(undecomposed)* or not. A map that names
-  one system changes nothing. A map that names more than one splits the register
-  row at step 1, and the pass goes on as the first system in the map's order.
-- **A findings document holds at most eight decisions.** A step that finds more
-  has a target that is still more than one system. Stop before you write the
-  document, say so, and go back to step 1 to split the row again. Never write
-  the longer document.
+- **Step 1 maps a row whose *Notes* cell says *(undecomposed)***, because nobody
+  has read what it holds. A map that names more than one system splits the
+  register row, and the pass goes on as the first system in the map's order. Every
+  other row is one target by an earlier read, and step 0 marks step 1 ✅ with no
+  agent.
+- **A findings document holds at most eight decisions.** This limit splits a row
+  that is too large, whether it holds one system or a group. A step that finds more
+  stops before it writes the document, and the pass goes back to step 1 to split
+  the row. Never write the longer document.
 - **An item that spans two systems belongs to the later one** in the map's
   order. The later pass reads the tree the earlier one left, on the same terms
   as a later step reads the tree of an earlier step.
 
 ### The gate
 
-**A gated step — 1, 2, 3 or 9 — writes its findings, and changes nothing in the
+**A gated step — 1, 2 or 3 — writes its findings, and changes nothing in the
 tree until the advisor has checked them and every question is settled.** A gated
 step that edits first has spent the decision that the gate exists to test.
 
@@ -86,22 +93,30 @@ ask it, and go on when it is answered.
 than one system, or it holds a question about which system owns a piece of
 state. A map that names one system and asks nothing has no document.
 
-**Steps 4 through 7 have no gate.** The types and the placement they build on
+**Steps 2 and 3 share one document and one gate when step 2 changes no type.** The
+document is `findings-2.md`. *Go on to step 3 in the same run* in
+`reference/step-2-class-design.md` states when they share, and what the document
+then holds.
+
+**Steps 4 through 6 have no gate.** The types and the placement they build on
 passed the gate of step 3, and what they decide past that — the contracts, the
-tests, the fixes to test-only surface — is reviewed whole at step 8. The one
+tests, the fixes to test-only surface — is reviewed whole at step 7. The one
 thing they record for that review is every domain promise the contracts step
 decided and no earlier decision settles, in the record's *Domain promises decided*.
 
 The documents live in one directory per pass, `plans/design-pass-<pass>/`, where
 `<pass>` is the register row the pass took — the number with its suffix, so a
-split row `14b` gets `plans/design-pass-14b/`. Inside it, one file per gated
-step: `findings-1.md`, `findings-2.md`, `findings-3.md` and `findings-9.md`. The
-record lives there too, as `record.md`; step 0 creates the directory.
+split row `14b` gets `plans/design-pass-14b/`, and the first number of a row that holds
+several. Inside it, one file per gate:
+`findings-1.md`, `findings-2.md` and `findings-3.md`, each only where the pass has
+that gate. The record lives there too, as `record.md`; step 0 creates the
+directory.
 
-**Steps 4 through 8 have no findings document.** Steps 4 and 5 write contracts
-and tests against the types step 3 settled. Steps 6 and 7 run something and
-report what it says. Step 8 is itself a review, and its marks come back on the
-code rather than on a document.
+**Steps 4 through 9 have no findings document.** Steps 4 and 5 write contracts
+and tests against the types step 3 settled. Steps 6 and 8 run something and
+report what it says. Step 7 is itself a review, which keeps its findings in
+`plans/check-findings.md`. Step 9 harvests what the other files of the pass
+already hold.
 
 **A findings document covers its own step's axis and nothing else.** Step 2 asks
 what types exist; step 3 asks what they can carry and which of them owns each
@@ -109,170 +124,80 @@ operation. A finding that belongs to a later step's axis — what the Javadoc mu
 state, what surface exists only for tests — is recorded in the record's
 *Findings raised* and picked up by that step — never argued early, because the
 earlier step's answer changes what the later question even is. This is also why
-the gate is per step and not one document up front: the tree step 3 reads is the
-tree step 2 left.
+step 3 has a gate of its own when step 2 changes a type: the tree step 3 reads is
+the tree step 2 left. A step 2 that changes no type leaves step 3 the type set that
+both read, so one document then covers the two axes, each under its own heading.
 
 **Each step takes its facts from the tree it reads, and no document carries
 them to a later step.** There is no inventory. A list of guards written before
 step 2 names lines that step 2 then moves, so step 3 finds its own guards in the
 tree step 2 left.
 
-#### What a findings document holds
+**One agent writes a document, and only the advisor check and the user's answers correct
+it.** `reference/agents.md` states what a document holds, and the work of each agent.
 
-**Only what someone must settle or check, in three parts and no other:**
+#### Run a gated step
 
-1. **Decisions** — each fork where two or more structures are sound and each has
-   a real con. The advisor settles them. Each item is separately decidable and
-   states each structure concretely, with its pros and cons.
-2. **Confirmations** — everything else the step will do, and everything it
-   found and will leave. Each entry is separately refusable and holds three
-   things: the structure, stated concretely; the evidence; and, where another
-   structure was possible, the con that rules it out. The kinds are:
-   - **a defect**, with its fix;
-   - **a dead member or a guard no caller can reach**, with its deletion;
-   - **a structure with one sound form**;
-   - **what stays** — a guard or a `@Nullable` the step keeps, a thing it
-     deliberately did not abstract — with the reason. An absence cannot be
-     checked unless it is named.
-3. **Questions for the user** — each question that the code and the guides cannot
-   settle about how the app must act or look, or about music: a domain promise you would
-   be guessing at. Each states what the user of the app sees or hears with each
-   answer, and what structure each answer makes correct. Omit this part when
-   there are none.
+1. **Run `workflows/gate.js`.** It writes the document, has a fresh advisor check it,
+   corrects it to what the advisor stated, and marks the *Gate*. Act on its `status`:
+   - **`SETTLED`** — go to item 3.
+   - **`QUESTIONS`** — do item 2 first.
+   - **`NO_DOCUMENT`** — the map named one system and asks nothing. The record holds it.
+     Go on to step 2.
+   - **`TOO_LARGE`** — the record sends the pass back to step 1. Run the gate of step 1.
+   - **`STOPPED`** — see *When a script stops*.
+2. **Ask the questions for the user inline**, all in one round, with
+   AskUserQuestion. Read only the part *Questions for the user* of the document. The user
+   does not read it, so each question is complete in itself, per *When you do ask the
+   user* in `~/.claude/rules/base.md`: never name the document or an item number. When
+   the part does not hold what a question needs, send one fresh agent to the code for it.
+   Write each answer at the head of its item as a **Decision:** line that states the
+   answer and the structure that the item gives for it, and write it into *Settled
+   promises*. Then mark the *Gate* ✅, and snapshot.
+3. **Run `workflows/build.js`** with the steps that the document covers, which `covers`
+   holds. It builds them, and a fresh agent checks that the diff is that work and nothing
+   else, and marks the record. *Run a build* states how to act on its `status`.
+4. **Commit where *Things that stay true throughout* says so**: after step 3, and after a
+   split of step 1. Then take the next step from the record.
 
-**A fact appears only inside the item it supports.** The document has no
-account of the current structure, no *What it found* and no summary. The build
-reads an item and its **Decision:** line, and nothing uses a fact that no item
-holds.
+**A run of a script covers one findings document**, so that a workflow stays under ten
+agents. A document that steps 2 and 3 share has one gate and one build, and both rows of
+the record are marked together.
 
-**Evidence is a file and line, or a query.** A claim that nothing reads, writes
-or reaches a member states the Serena query that shows it and what the query
-answered. That is its proof, and the advisor is not asked about it.
+**The user can ask to review a document.** Then open it after the gate script returns, as
+`~/.claude/skills/roughdraft/SKILL.md` states, and do not run the build until the review
+returns. Answer each mark that asks or suggests something in the terminal, never in the
+document. Write what the review changed into the **Decision:** lines. For a question about
+the reason for an item, launch one fresh agent with the path of the document and the
+question.
 
-**A proposal and the question it turns on are one item.** The question is stated
-inside the decision it settles, never in a second list that a reader has to carry
-back to the proposal. What you decided but are not certain of belongs in
-*Decisions*: a doubt you did not state is one that nobody tests.
-
-**A defect is a confirmation, and its fix waits for the gate.** This is the one
-exception to the rule that a defect is fixed in the pass that finds it: the fix
-is still not weighed — it is stated, and it is built with everything else when
-the gate opens — but nothing changes ahead of the gate, so the tree the document
-describes is the tree the advisor reads.
-
-#### The findings agent
-
-**One fresh agent reads the code and writes the findings document of a gated
-step.** The main session reads none of the target, so the conversation that builds
-the result stays short. Start the agent with the `Agent` tool,
-`subagent_type: "general-purpose"`, never as a fork. Set `model` only where the
-step's document names one. The prompt gives:
-
-- the absolute working directory;
-- `plans/design-pass-<pass>/record.md`, whose *Target* holds every production and
-  test path, whose *Findings claimed* is work this pass already owns, and whose
-  *Findings raised* holds the facts tagged for this step;
-- each earlier findings document of the pass, whose **Decision:** lines are
-  settled;
-- what to read first: `~/.claude/guides/design.md`,
-  `.claude/skills/design-pass/SKILL.md` from *One system per pass* through *What a
-  findings document holds*, *Settled* in
-  `.claude/skills/design-pass/reference/classification.md`, the step's document under
-  `.claude/skills/design-pass/reference/`, and each `guides/` file that covers the
-  subsystem;
-- *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
-  refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
-- the output: `plans/design-pass-<pass>/findings-<step>.md`, with the parts that
-  *What a findings document holds* names and nothing else — and no other file
-  changed, staged or committed;
-- that the agent does not run the gate, starts no agent and asks nobody: a question
-  for the user goes into the document;
-- that a finding on a later step's axis goes into its report, not into the
-  document;
-- that more than eight decisions means the target is still more than one system:
-  the agent then writes no document, and reports the systems it sees;
-- an instruction to report and stop, not to widen the search, when something is
-  not in the named places.
-
-**Exactly one agent writes the document, and only the advisor check corrects it.**
-When it returns, write its ID into the step's *Notes*, write each later-axis
-finding of its report into the record's *Findings raised*, and run the gate.
-
-**The main session builds what the gate settled**, and reads the code that the
-build needs. A question about why an item is what it is goes to the agent that wrote
-it, with `SendMessage`, by the ID in the step's *Notes*, so the answer comes from the
-reasoning that produced the item. Where the agent does not answer, take the answer
-from the item and the code, and tell the user that it comes from there.
-
-#### Running the gate
-
-1. **Have the findings agent write the document**, as *The findings agent* states.
-   Mark the step's *Gate* 📝 in the record, and snapshot.
-2. **Run the advisor check**, in the same session, as *The advisor check* states.
-3. **Ask the questions for the user inline**, all in one round, with
-   AskUserQuestion. The user does not read the findings document, so each question
-   is complete in itself, per *When you do ask the user* in
-   `~/.claude/rules/base.md`: never name the document or an item number. Mark the
-   *Gate* 📖 while they are open. With no question, skip this.
-4. **Write each result into the document.** Each item of *Decisions* and of
-   *Questions for the user*, and each confirmation that the check changed, gets
-   one line at its head, **Decision:**, that states the structure. *Confirmations*
-   gets one such line at its head: confirmed as written, except the entries that
-   carry their own line. A decision is in no file until this line holds it, and a
-   later step or a new session reads the document, not the conversation.
-5. **Mark the *Gate* ✅, execute the step, and commit.**
-
-**The user can ask to review a document.** Then open it after the check, as
-`~/.claude/skills/roughdraft/SKILL.md` states, and change nothing in the tree
-until the review returns. Answer each mark that asks or suggests something in the
-terminal, never in the document. Write what the review changed into the
-**Decision:** lines.
+**If the advisor is not available**, the correcting agent settles the items by *How to
+decide* in `~/.claude/rules/base.md`, and writes that into the step's *Notes* for the
+report of step 9.
 
 The findings documents are working memory on the same terms as the record, and
 step 9 deletes them with it.
 
-### The advisor check
+### Run a build
 
-**One fresh advisor, with `model: "fable"`, checks the document of every gated
-step.** It is never the agent that wrote the
-document, because a fault that survived the writing survives a second read by the
-same reader. Do not read the target to prepare the check: the advisor reads the
-code itself.
+`workflows/build.js` builds steps 1, 2 and 3, each after its gate, and steps 4 to 6
+together, with no gate. Act on its `status`:
 
-**The advisor checks judgments, not facts.** These go to it:
+- **`DONE`** — the record holds the marks. Commit where a commit is due, and go on.
+- **`SPLIT`** — step 1 split the row. `pass` is the row that the pass goes on as. Commit,
+  and go on as that pass at the first step that its record does not mark ✅.
+- **`QUESTIONS`** — settle each one by *Who Decides* in `~/.claude/rules/base.md`: the
+  user or the advisor answers, or you do. Write each answer where the next agent reads it:
+  into the **Decision:** line that it changes, or into *Findings raised* of the record,
+  tagged for the step. Then run the script again with the same steps, and with
+  `corrections` that name each place.
+- **`FAULTS`** — the check still finds faults after one correction. Run the script once
+  more with the faults as `corrections`. When it returns faults again, tell the user, and
+  stop.
+- **`UNFINISHED`** — run it again with the same `args`.
+- **`STOPPED`** — see *When a script stops*.
 
-- every item of *Decisions*;
-- every confirmation that rules out another structure.
-
-Every other confirmation rests on its evidence, and is not sent.
-
-The prompt gives what *The advisor* in `~/.claude/rules/base.md` lists, the path
-of the document, the items to check, and *"Read `.claude/rules/ide.md` and follow
-it for all Java exploration and refactoring."* Ask for these, for each item:
-
-- whether each claim and each con holds in the code, with file and line;
-- whether each con names a call site, a behavior or a case that breaks. Size,
-  follow-up work, and a change to a test or to a plan are not cons;
-- for a decision, which structure is right, and why. The answer can be a
-  structure that the item does not state;
-- for a confirmation, whether it leaves out a sound alternative, and which of the
-  two is right;
-- whether the answer depends on how the app must act or on music. Such an item
-  moves to *Questions for the user*.
-
-Where you disagree with the design of an item, state your structure in the prompt
-beside the document's, so that the advisor tests both.
-
-Then correct the document. **An item is checked when the advisor agrees with it,
-or when you corrected it to exactly what the advisor stated.** Where you have
-primary evidence that contradicts the advisor, send it once with `SendMessage`,
-and then decide. Write into the step's *Notes* which items are checked while some
-are not, so that a session that stops here resumes at the next one. Delete the
-note when all are checked.
-
-**If the advisor is not available**, settle the items yourself by *How to decide*
-in `~/.claude/rules/base.md`, and write that into the step's *Notes* for the
-report of step 9.
+**Judge what a script returns, and never relay it to the user.**
 
 ### Every step leaves the pass resumable
 
@@ -280,7 +205,7 @@ report of step 9.
 next step from the files alone.** Nothing the next step acts on lives only in
 the conversation. It is in one of four places:
 
-- **the tree**, committed, or snapshotted inside a step;
+- **the tree**, committed or snapshotted;
 - **a findings document**, with its **Decision:** lines written;
 - **the record** — the step's row marked ✅, *Findings raised* tagged
   `**→ Step N.**` for each fact a later step acts on, *Domain promises decided*,
@@ -292,26 +217,74 @@ the conversation. It is in one of four places:
 stands: the first phase its plan does not mark ✅, or, with no plan, a *Notes*
 entry that names what is done and what is left. A resume starts there.
 
-### The two stops
+**A step whose work is done and not checked is 🔄, with the *Notes* entry *built, not
+checked*.** Resume it with `workflows/build.js` and `from` `check`. For steps 4 to 6, step
+6 carries the entry.
 
-**Stop at the end of step 3, and again at the end of step 7.** The step ends
-when its work is built and committed and its row is ✅. Then end the turn. Do not
-read the next step's document, and do not start its agent.
+**Uncommitted work under a ✅ of step 3, 6 or 8 is checked, and only its commit is
+missing.** A resume makes that commit first.
 
-The message names the step that is complete and the next step, and says that the
-user can continue here or run `/design-pass <pass>` in a new session. It also
-holds each item that *Messages to the user* permits, and nothing else.
+### One session
 
-**Only the user starts the next step**, with a reply that says to continue or
-with `/design-pass <pass>`. A notification from an agent or a command does not
-start it. An invocation that resumes before step 4 stops at the end of step 3.
-An invocation that resumes at step 4, 5, 6 or 7 stops at the end of step 7.
+**One session runs the pass, from step 0 to the report of step 9, and its context stays
+small because it reads none of the target.** It opens no source file, no test and no
+diff. When its context is cleared or compacted, or the session ends, `/design-pass <row>`
+goes on from the record.
 
-**Between the stops, run with no stop.** When a step is committed, start the
-next one in the same turn. When a delegated agent returns, check its work,
-commit, and go on. The other stops are the ones that other text requires: a
-question for the user, a failure that only the user can settle, and the user's
-own review in step 8.
+| The main session does | Agents do |
+|---|---|
+| step 0 | steps 1 to 3, in `workflows/gate.js` and `workflows/build.js` |
+| the questions for the user, and each question that a script returns | steps 4 to 6, in `workflows/build.js` |
+| the settling of the review | the reading and the fixes of the review, in the workflows of `/check` |
+| the test runs of step 8 | the fixes, the caller walk and the new tests of step 8, in one agent |
+| step 9, the snapshots after its own edits, and the start of each commit | each commit, in an agent of its own |
+
+**These instructions are the user's request to run the workflows**: call the `Workflow`
+tool, and do not ask first. Pass the absolute path of the script in this worktree as
+`scriptPath`, and `args` as a JSON object, never as a string. Load a deferred tool with
+`ToolSearch`. Where the session has no `Workflow` tool, say so and stop.
+
+| Key of `args` | Value |
+|---|---|
+| `root` | the absolute path of the worktree |
+| `pass` | the pass, as the name of its directory holds it |
+| `step`, of `gate.js` | `"1"`, `"2"` or `"3"` |
+| `from`, of `gate.js` | `"findings"`, or `"advisor"` to resume a step whose *Gate* is 📝 |
+| `steps`, of `build.js` | `"1"`, `"2"`, `"3"`, `"2 and 3"` or `"4 to 6"`, or `"7"` for what an answer or an open finding of step 7 changes |
+| `from`, of `build.js` | `"build"`, or `"check"` to resume a step whose work is not checked |
+| `corrections`, of `build.js` | a list of what to correct, each complete in itself or with the place that holds it. With none, leave it out |
+
+**Wait for the completion notification**, and never poll. Change nothing in the tree while
+a script runs.
+
+**Agents outside a workflow** start with the `Agent` tool and `subagent_type:
+"general-purpose"`, never as a fork. These are the agent that commits, the step 8 agent, an
+advisor for a question that a script returned, and an agent that answers one question
+about the code.
+
+**Inside the session, run with no stop.** When a step is complete, start the next one
+in the same turn. The only stops are the ones that other text requires: a question for the
+user, and a failure that only the user can settle.
+
+#### When a script stops
+
+`agent` names the agent, and `problem` says why. A script that throws stops too.
+
+- **The agent ended with no reply, or the script threw.** Run the script once more in this
+  session, with the same `scriptPath` and `args` and with `resumeFromRunId`, which keeps
+  the agents that finished. In a new session, start from the record.
+- **The agent reported a problem, or the second run stopped too.** Settle it where the
+  rules let you, and run the script again. Otherwise tell the user what prevents the work,
+  and stop. Never substitute another model.
+
+#### The agent that commits
+
+**Never invoke the `commit` skill in the main session**, because it prints the whole diff.
+Launch a fresh agent with `model: "sonnet"` and `effort: "low"`. Its prompt gives the
+absolute worktree path, the pass and the steps, that every changed and untracked file
+belongs to the commit, and *"Invoke the `commit` skill with these instructions, and return
+the commit hash, or what prevented the commit."* Then confirm with `git status
+--porcelain` that the tree is clean.
 
 ### Messages to the user
 
@@ -325,88 +298,29 @@ report of step 9 gives what the user needs from the whole pass.
 - a question about how the app must act or look, or about music;
 - a decision about the UI or the design that you made and are not completely sure
   of, stated so that the user can confirm it or change it;
-- a run, a check or a review that only the user can start;
-- a failure or a state of the tree that only the user can settle;
-- the message of *The two stops*, at the end of steps 3 and 7.
+- a run that only the user can start, because the app refused it;
+- a failure or a state of the tree that only the user can settle.
 
 **When there is none, go on to the next step without a message.** When a turn must
-end because an agent or a command is still at work, the message is one line that
-names the step in progress. A recap that a tool requires is the same line.
+end because a workflow, an agent or a command is at work, the message is one
+line that names the step in progress. A recap that a tool requires
+is the same line.
+
+**A question outside a gate leaves a mark in the record.** Before you ask it, write
+*waits for the user* and the question into the step's *Notes*, and snapshot. Delete
+the note when the answer is written down.
 
 **A fixed defect is not reported.** This overrides every rule elsewhere that asks
 for a report of each defect found or fixed. Write no fixed defect into the record,
 into a message to the user, or into the report of step 9. The commits hold the
 fixes. A defect that is not fixed is still reported.
 
-### Delegated steps
-
-**Steps 4, 5 and 6 each run in one fresh agent**, in that order, one at a time.
-Each step reads the tree the one before it left, so two of them never run
-together, and the next one starts only when the one before it has returned.
-Steps 7 and 8 stay in the main session, because they wait on the user. A gated step
-delegates only its findings document, as *The findings agent* states.
-
-Start the agent with the `Agent` tool, `subagent_type: "general-purpose"`, never
-as a fork: what the step acts on is in the files that *Every step leaves the
-pass resumable* names, and an agent that works from them alone proves that a new
-session can too. The prompt gives:
-
-- the absolute working directory;
-- `plans/design-pass-<pass>/record.md`, whose *Target* holds every production
-  and test path, and the step's document under `reference/`, by its path from
-  the working directory;
-- the findings documents of steps 1 to 3, where the pass has them, whose
-  **Decision:** lines are the design the step builds on;
-- the doctrine below, which the agent reads itself rather than receiving a
-  summary of;
-- *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
-  refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
-- the snapshot command, and that the agent never commits, never stages outside
-  the snapshot command, and never opens a review — the main session commits
-  the step after its check;
-- that the agent decides how the work is done, by *How to decide* in
-  `~/.claude/rules/base.md`, and asks nobody. A question that it cannot settle
-  goes to the record — *Domain promises decided* for a promise about music,
-  *Findings raised* for anything else — and into the agent's report;
-- that before it returns, the agent leaves the record as *Every step leaves the
-  pass resumable* states, with no fixed defect in the record, and reports what it
-  changed and what it recorded;
-- an instruction to report and stop, not to widen the search, when something is
-  not in the named places.
-
-**When the agent returns, check its work before you start the next one.** Its
-report is a claim, not proof. Confirm that the record's row and lists hold what
-the report says, and that the diff since the last commit — `git status` and
-`git diff HEAD` — is the step's work and nothing else. Judge each reason the
-agent gives for something it left alone. Do not relay the report to the user. A
-fault you find is fixed by sending the same agent the correction with
-`SendMessage`, so the fix is made with the step's own context. Settle each
-question that the agent raised, by *Who Decides* in `~/.claude/rules/base.md`, and send the answer to the same agent. A promise about
-music waits for step 8. When the check finds nothing left to fix, commit the step.
-
-### Doctrine — read before step 2, do not paraphrase
-
-- **`~/.claude/guides/design.md`** — the architecture gate and the order of
-  attack, class design, types over tests, boundaries, guards, `@Nullable`,
-  scoped globals, extraction, what Javadoc states, and the testing floor.
-  Everything here serves it.
-- **`.claude/rules/contracts.md`** — what a Javadoc may state, and the form of
-  a full contract.
-- **`guides/conventions/testing-common.md`** — where cases come from, triage,
-  diagnostics.
-- **`guides/conventions/testing-unit.md`** — parameterized case tables and the
-  exhaustiveness assertion.
-- **`.claude/rules/java.md`** — Javadoc syntax and the signature rules.
-- **`reference/classification.md`** — which promises are mechanical and which
-  are domain judgments, and the form in which a domain promise is listed for
-  the review.
-
 ### Reading the steps
 
-**Read step documents one at a time.** Read the step 0 document at invocation.
-Read any other step's document only when the record names that step as the next
-step to run. Never read ahead: each step reads the tree that the step before it
-left.
+**The main session reads the documents of steps 0, 7, 8 and 9 only**, one at a time.
+Read the step 0 document at invocation, and each other one when the record names that
+step as the next step to run. The agents read the documents of steps 1 to 6, where the
+work of those steps is stated. Never read ahead.
 
 ## Step 0: Resolve, check, resume
 
@@ -436,13 +350,13 @@ See [reference/step-5-tests-and-test-only-surface.md](reference/step-5-tests-and
 
 See [reference/step-6-coverage-and-mutation.md](reference/step-6-coverage-and-mutation.md).
 
-## Step 7: The suite gate and the visual gate
+## Step 7: Review
 
-See [reference/step-7-suite-and-visual-gates.md](reference/step-7-suite-and-visual-gates.md).
+See [reference/step-7-review.md](reference/step-7-review.md).
 
-## Step 8: Review
+## Step 8: The suite gate and the visual gate
 
-See [reference/step-8-review.md](reference/step-8-review.md).
+See [reference/step-8-suite-and-visual-gates.md](reference/step-8-suite-and-visual-gates.md).
 
 ## Step 9: Close out
 
@@ -471,21 +385,28 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   widened field, no relaxed visibility, no reflection.
 - **Serena's `jet_brains_*` tools for all Java exploration and refactoring**, per
   `.claude/rules/ide.md`.
-- **Commit at the end of every step from 2 through 9**, with the record's
-  status change in the same commit. Invoke `/commit`, and name the pass and the
-  step in its instructions. The commit takes every file the step changed, the
-  pass's documents under `plans/design-pass-<pass>/` included. A gated step
-  commits once, when its work after the gate is done — never at the gate, where
-  it has changed only its findings document. Step 0 does not commit. Step 1
-  commits only when it splits the row, and that commit takes the register and
-  the record. Otherwise step 2's commit takes the record, the register lines
-  step 0 claimed, and the map. Step 7 commits after each gate, and step 8
-  after each round of fixes; a gate or a review round that needs no fix
-  commits the record's status change alone. Never amend, and never push.
-- **Snapshot inside a step**: when a findings document is written, at the end of each phase of
-  a step's plan, after each change or coherent group in steps 3 through 5, and
-  at the end of a delegated agent's work. One Bash call, which leaves the
-  working tree untouched:
+- **Commit four times**, with the record's status changes in the same commit:
+  - at the end of **step 3**: the work of steps 1 to 3, the record, the findings
+    documents, and the register lines that step 0 claimed;
+  - at the end of **step 6**: the work of steps 4 to 6, because the review reads
+    commits;
+  - at the end of **step 8**: the marks of steps 7 and 8, and each fix and each
+    test of the gates;
+  - at the end of **step 9**: the harvest and the deletion.
+
+  Two other commits exist. **A step 1 that splits the row commits**, as
+  `reference/step-1-map.md` states. **An answer of the user in step 7 that changes
+  a file is committed before the review starts**, because the review needs a clean
+  tree. The review commits its own fixes. The main session starts each commit, and *The
+  agent that commits* makes it. No agent of a script commits. The commit takes every file that the
+  steps changed, the pass's documents under `plans/design-pass-<pass>/` included.
+  Never commit at a gate, where the step has changed only its findings document.
+  Never amend, and never push.
+- **Snapshot between commits**: when a findings document is written, at the end of
+  each step that does not commit, at the end of each phase of a step's plan, after
+  each change or coherent group in steps 3 through 5, and after the main session edits
+  the record or a document. An agent snapshots its own work before it replies. One Bash
+  call, which leaves the working tree untouched:
 
   ```bash
   git add -A && git stash store -m "design pass <pass>: step N" "$(git stash create)"
@@ -497,10 +418,11 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   apply <sha>`, never `pop`: the stash stack is shared with every worktree and
   another session may be using it. Work past the last commit with no snapshot
   is lost work.
-- **Steps decompose; the record links where.** A step whose approved work spans
-  more than one sitting gets an execution plan in `plans/` via
-  `/make-plan`, and the record's row for that step links it. A step that turns
-  out to touch tens of files is the usual case.
+- **Steps decompose; the record links where.** When the work of a step
+  is more than one building agent can complete, the first one writes an execution plan
+  in `plans/`, in the form that the `make-plan` skill gives, and links it in the
+  record's row for that step. A step that turns out to touch tens of files is the usual
+  case. The next building agent goes on from the plan.
 
   The step's findings document holds *what was decided*; the plan holds *what is
   left to do*, one phase at a time, with a dashboard the implementer ticks; the

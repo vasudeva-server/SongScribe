@@ -1,16 +1,16 @@
 ## Step 4: Write the contracts
 
-**Runs in one fresh agent**, as *Delegated steps* in `SKILL.md` states. A
-promise about music that the agent guessed reads exactly like one it knew, and
+**The building agent runs this step with steps 5 and 6**, as *The building agent* in
+`agents.md` states. A promise about music that the agent guessed reads exactly like one it knew, and
 everything downstream then tests against it. *Domain promises decided* is what
 tells the two apart, so the agent lists there every such promise that no earlier
 decision settles.
 
 **No gate and no findings document.** The step decides and writes, and
-the review of step 8 reads the result. That puts the whole weight on
+the review of step 7 reads the result. That puts the whole weight on
 the rules: **read `.claude/rules/contracts.md` in full, carefully, before
-the first Javadoc line, and hold every clause to it scrupulously.** No reviewer
-stands between a clause that breaks a rule there and the tests step 5 derives
+the first Javadoc line, and hold every clause to it scrupulously.** Nobody
+checks a clause that breaks a rule there before step 5 derives tests
 from it.
 
 **A Javadoc states only what a caller must know.** `.claude/rules/contracts.md`
@@ -41,7 +41,7 @@ they find no decision, add the promise to the record's *Domain promises decided*
 in the five-line form that file specifies, in the same edit as the Javadoc. When
 they find one, the Javadoc states that decision and the promise is not listed. A promise
 about notation you guessed at reads exactly like one you knew, and that list is
-the only thing that tells the reviewer of step 8 which is which. Nothing
+the only thing that tells the user, at step 7, which is which. Nothing
 mechanical goes on it.
 
 Then write, in this order: the method clauses and full contracts, the class

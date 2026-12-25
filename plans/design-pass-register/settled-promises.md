@@ -1,0 +1,314 @@
+# Settled promises
+
+How the app acts, as the user decided or accepted it. **No pass asks the user about one of these
+again, under any name.** `reference/classification.md` of the `/design-pass` skill states the search
+that each pass makes here. A pass adds each promise that the user decides, and replaces a line only
+when the user changes the decision.
+
+**Ties**
+
+- A tie between two notes on ledger lines, above or below the staff, is drawn as a tie that curves out of the
+  staff from the top or bottom staff line, when the two stems have the same direction. A tie between two notes
+  in a space beyond a ledger line attaches at the sides of the noteheads, also where its ends are level with
+  the next ledger line.
+- A tie between two notes with stems in opposite directions is above the noteheads when the notes are
+  above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
+  and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
+  exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
+- Neither the middle of a tie nor either end touches one of the five staff lines. The curve can cross a staff
+  line between an end and the middle. A ledger line is not a staff line here: the other lines of this list
+  say where an end may be level with one.
+- A tie above a dotted note on a line passes over the dot, and its ends are never on a staff line or on a ledger
+  line: they are just past the line above the dot, or 1.0 staff space above the note where no line is there.
+- A tie that meets no staff line is as high as a LilyPond tie of its width, which approaches 1.0 staff space.
+- A tie between undotted notes on the top or bottom staff line that curves into the staff, because the stems are
+  flipped, is drawn as on an inner staff line: beside the noteheads, and completely in the space next to the line.
+- A tie, a hyphen and a melisma line that continue on the next line all stop 0.25 staff space before the
+  barline in front of the accidentals, when the line ends in a cautionary key signature.
+- A tie and a melisma line that continue from the line before start 1.0 staff space right of the staff
+  header.
+- A barline or a repeat that ends a line before a cautionary key signature stands with the accidentals at
+  the end of the staff, on a line that fits. The pointer inserts nothing behind it: a note, a paste or
+  another element goes in front of it.
+- A click with a double barline, or any other bar, on the barline that a cautionary draws replaces it, and
+  a click with a single barline changes it back.
+
+**Hairpins**
+
+- A hairpin keeps its minimum length, 2 staff spaces, while the line has room. On a line that would otherwise
+  run past the margin it gets shorter, down to almost a stroke. This holds for every hairpin, over any number
+  of notes. A hairpin never makes a line too long and never causes an edit to be refused.
+- A hairpin between notes that were moved together by hand keeps its minimum length, or the length that
+  spacing gave it on a full line. Its right end can then pass its last note and cross the next hairpin. A
+  right end beside a dynamic stays in its place, so such a hairpin gets shorter.
+
+**Lines and the end of a song**
+
+- A new first line takes the key of the old first line, and the old first line keeps its key.
+- A line that becomes the first one keeps the key that it ran in.
+- A new last line takes the final barline, with its annotation and its hand-placed position. A change
+  of the kind of final barline keeps both too.
+- When the last line is deleted, a closing repeat that ends the new last line stays a closing
+  repeat, so `:|:` becomes `:|`. Any other ending becomes a final double barline.
+- The deletion of the sole line leaves a new line in the key of the sole line, with a final double
+  barline.
+- A key edit that gives a key change the key in front of it deletes that key change.
+
+**Lyrics**
+
+- The insertion of a line between two syllables of a word asks first, and then deletes the word.
+  The deletion of a line that holds some syllables of a word asks in the same way, whether the other
+  syllables are on the line before or on the line after. This holds in every script.
+- The insertion of a line into a melisma stops the melisma on the last note before the line, and
+  asks nothing.
+- A syllable stays clear of the "?" of a missing lyric: the spacing reserves room for the "?".
+- A grace note that a glissando joins to the next note shares one syllable with that note. A grace note with
+  no glissando and the note after it each center their own syllable.
+- A file is refused as damaged when the note after a paired grace note holds a syllable, and the grace
+  note holds a syllable or a melisma that does not stop there. SongScribe never writes such a file.
+- A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
+  ends on the same note as before. This holds for an edit and for a load.
+- The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,
+  except between the parts of a compound word or where the text of a syllable has one. A melisma
+  ends its word.
+- A title from lyric words capitalizes each word after the first, and each part of a hyphenated word
+  after its first part. It drops a comma, semicolon, colon, hyphen, dash, period or ellipsis from its
+  end, and keeps a question mark, an exclamation mark and a closing quotation mark or bracket.
+
+**Page and display**
+
+- At 100% zoom, the whole score, the page and the notes together, is life-size on every display.
+  A song holds the same number of staff spaces across its page on every display, so the main display
+  never decides whether a file opens or where its margins fall.
+- A staff space is 1.75 mm. The app keeps no rule for a file made before this scale: every such file
+  was made during development and is converted outside the app.
+- A file whose line is too wide for the narrowest page size at its least margin is refused with a
+  message of its own, not as damaged. The app never narrows the line and never opens the file at
+  another width.
+- The gap around the equals sign of a metronome mark is the same on both sides, and it is the same in
+  every tempo mark and beat change.
+- The attribution block stands as low as its lines permit. Each of its lines keeps its own clearance
+  from the marks below it, so a mark beside a short line does not push the block up.
+- The insertion preview draws a note's stem as the note gets it on insertion.
+- On a line with room, the insertion preview after the last element stands where the element lands. The
+  preview of a grace note's host stands where the host lands, so its glissando has the length that it has
+  after placement.
+- While a grace note waits for its host between the two notes of a glissando, that glissando is hidden. It
+  comes back when the user cancels.
+- When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
+  Messages panel reports it with the reason "Its two notes sound the same pitch."
+- A fall starts 0.4 staff space right of its note's head, or of its last dot. LilyPond's 0.5 is too wide.
+
+**Spacing**
+
+- When an edit is refused because it leaves another line too long, one text serves every cause, an
+  accidental or the "?" of a missing lyric: "This change would make another line too long."
+- The space between two neighboring elements is at least one staff space. A file with a smaller value
+  is refused as damaged.
+- A file whose line width is not positive, or that holds a number that is not finite, is refused as
+  damaged.
+- A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on
+  screen uses it, and it gets an effect only when a UI edits it. Do not ask again before that UI exists.
+
+**Marks SongScribe never writes**
+
+- A file is refused when it holds a mark that SongScribe never writes: an unknown note type, beat
+  unit, accidental glyph, barline style, dynamic or stem direction, a hairpin of type `continue`, or a volta ending numbered
+  other than 1 or 2, or a word that is not on the MusicXML list for its element, or an absent value
+  that SongScribe always writes (a note's type or pitch letter, the type of an ending or a hairpin, the
+  style of a barline, the beat unit and speed of a tempo mark, the two notes of a beat change, a lyric's
+  number, an annotation's `halign`, a key's `<fifths>`, the `<part>`; in the header, `<defaults>`, `<page-layout>`, `<page-width>`, `<miscellaneous>`, `<word-font>`,
+  `<lyric-font>`, a credit's `<credit-type>` or `<credit-words>`, and a font element's `font-family` or
+  `font-size`). The app does not open it with the mark dropped.
+- Before its first line a file may hold only attributes that state no key and one direction that
+  states the song's tempo. Anything else there — a note, a barline, a key, a second direction, or a
+  hairpin or an annotation in that direction — refuses the file.
+
+**Files that cannot open**
+
+- A MusicXML file that SongScribe refuses for its content shows one alert, "Invalid format": a file that
+  is not well formed, holds a damaged value, or holds a mark SongScribe never writes. "Damaged" is shown
+  only for an old `.mssw` file. Every "refused as damaged" line above holds, for a MusicXML file, as this
+  alert. A file of other software, of an unsupported version, or with a stranded key change keeps its own
+  alert. A file of other software or of an unsupported version shows its own alert whatever the file
+  holds after its header.
+- A `.musicxml` file written by a SongScribe of a newer major version than the running app's shows the
+  newer-version alert, the same as a newer `.mssw` file, whatever the file holds after its header. A
+  newer minor or patch version opens.
+- A file that no longer exists when the open reads it shows "The file … could not be opened because it
+  no longer exists". Every other file that cannot be read shows the permission alert.
+- Every alert for a file that cannot open has the title "File Error", a file of an unsupported SongScribe
+  version included.
+- A missing file chosen from Open Recent asks to save first when the open song has unsaved changes, as every
+  other open does, and then shows the missing-file alert; the file leaves the Open Recent menu.
+- At start-up, a most recent file that is missing shows the same missing-file alert as any other open, and
+  the file leaves the Open Recent menu at once.
+
+**Fonts**
+
+- A new song starts with the built-in fonts. The user has no preference for them.
+- A font size below 6 or above 128 refuses the file as damaged. No old song holds such a size.
+- A decimal font size, such as 12.5, is rounded to the nearest whole size wherever the file states it:
+  in `<defaults>`, a credit or a font field. A half rounds up, so 12.5 gives 13. The range check
+  applies to the rounded size, so 5.6 opens as 6. The file opens.
+- A role whose font fields state the name without the size, or the reverse, refuses the file as
+  damaged. A role that states neither takes the font of `<defaults>`, of its credit, or the default.
+- A song keeps the font name its file states when no installed font has that name, and a save writes
+  that name back.
+
+**Credits and dates**
+
+- Roles that one person holds in one form share a credit, in the order Words, Music, Arrangement,
+  Translation. The Javadoc of `Attribution` and `CreditForm` states the layout of the credits.
+- Words and music by Sri Chinmoy alone are always credited "by".
+- A blank composer is Sri Chinmoy, and a blank lyricist is the composer.
+- No edit moves the credits. Only a file gives them an offset, up or down and never sideways, and no
+  drag of the credits is planned.
+- A song by Sri Chinmoy alone is from 1940 to 2007. A song by any other name, one that holds him and
+  another person included, is from 1000 to 9999.
+- When a composer or a lyricist becomes Sri Chinmoy, and the year of that person's date is then out of
+  range, Song Settings warns the user and clears the date. The dialog stays open. The same holds when
+  a blank lyricist takes the composer. A words date that the dialog hides is cleared with no warning.
+- A load drops a date whose year is out of the range of its person, and the change report names it. An
+  old `.mssw` file names no person, so the range is that of Sri Chinmoy.
+- The score shows "1975", "May 1975" and "May 4, 1975".
+- A damaged date in a file keeps each part that is valid, and the change report names the change. A day
+  past the end of the month becomes the last day. A year that is not four digits gives no date.
+
+**Grace notes**
+
+- The head of a grace note is the ordinary black notehead, `noteheadBlack`, drawn at the size that the
+  head share of `NotePartScales.GRACE` owns. Do not use the font's `noteheadBlackSmall`: it is wider than
+  the ordinary head.
+- The stem of a grace note is 2.8 staff spaces long, as in LilyPond.
+- The flag of a grace note is the ordinary flag drawn at 67%, the proportion in LilyPond.
+- The gap between a grace note and its accidental is the same as for an ordinary note.
+- A file is refused as damaged when a glissando joins a grace note to a host of the same pitch, whatever
+  its lyrics.
+- A grace note with no glissando may sound the pitch of the note after it, and the app keeps it, on a load
+  and after an edit. The app will later support grace notes that are not paired with a host.
+- Toggle Glissando on the host of a grace note removes the glissando and keeps the grace note.
+- When an edit deletes a paired grace note at the pitch of its host, the Messages panel gives the reason "A
+  glissando cannot join a grace note to a note of the same pitch."
+
+**Dots**
+
+- The dots of a rest are centered in the space above the middle line, wherever the rest stands.
+- The gap between a rest and its first dot is measured from the rest's ink at the height of the dot, not
+  from its bounding box, so the gap is the same for every rest.
+
+**Song text**
+
+- Text with nothing visible is no text, as text of ordinary spaces is, for every song text: an
+  annotation, a text-only tempo mark, a credited name, a place, a title, a subtitle, a syllable, the
+  lyrics text below the score, the Bangla lyrics, the translation and the footnotes. Text has nothing
+  visible when it holds only spaces of any kind, no-break spaces included, and characters that draw
+  nothing, such as zero-width characters. Beside visible text such characters stay, at the ends of the
+  text too.
+- No empty line stands ahead of the text of a title. Enter in front of a one-line title, Enter in an
+  empty title, or a space typed in place of the first line beeps and changes nothing. The line that the
+  user is about to type may be empty, and a space typed into an empty title stays. A deletion is never
+  refused: an empty first line that it leaves goes when the user types on the second line or leaves the
+  field.
+- The file name that Save suggests for a song that was never saved holds one space in place of each
+  run of white space, line breaks included, and of the characters of the title that a file name cannot
+  hold (`/ \ : * ? < > |`): "AC/DC" and "AC / DC" both suggest "AC DC".
+- A song always has a title. A file with no title, or with one that shows nothing, opens with the title
+  "Untitled", and the Messages panel says that the title was added.
+
+**Attachments and playback**
+
+- An annotation above the staff keeps only the first of its lines.
+- A fermata plays its note for half again its written length.
+- Each dynamic sounds at a fixed share of the master velocity of the song.
+- After a repeat, each note plays at the speed written at its own place in the score.
+- Playback ends where the written length of the last note or rest ends.
+- When a note has a grace note that slides into it and also its own glissando or fall, the slide from the
+  grace note keeps its full length. The note's own slide gives up the time.
+- When a note is tied into a first ending that playback skips, the note stops at the end of its own
+  time, and the first note of the second ending is struck, also at the same pitch.
+- A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
+- How a grace note with no glissando sounds in playback is not decided. It waits for the support of
+  unpaired grace notes (GitHub issue #877).
+- In Preferences, a click on the instrument that is already selected plays one note on it. While the
+  instrument scale plays, that click does nothing, and the scale goes on without a restart.
+- In Preferences, the label and the tooltip of the scale button name what the next click does, to play
+  the scale or to stop it. They follow the scale however it started or stopped. The words are in
+  `strings.properties`, and the user approved them.
+- The instrument scale of Preferences and the playback of the score never sound together: the scale
+  button stops the score, and Play stops the scale. The scale also stops at Stop, at a new or opened
+  song, at a change of tab, and when the Preferences window loses the focus. It stays silent when the
+  user comes back.
+- While the instrument scale plays, the mouse selects and drags in the score as it does in silence. Only
+  playback of the score refuses the mouse.
+
+**Preferences**
+
+- A preferences file that is empty, is not JSON or does not hold a JSON object does not stop the app: it
+  starts with the default settings. A preference that holds a damaged list reads as its default, and the
+  other preferences keep their values.
+
+**Endings**
+
+- A breath mark on the last note of a second ending does not change its bracket: the bracket runs to the bar
+  after the breath mark, and closes there with a stroke down. At a single barline it stays open, as it does
+  with no breath mark.
+- A first and second ending made over a selection ignores the breath marks, grace notes and key changes at
+  the two ends of the selection.
+
+**Marks moved by hand**
+
+- The user will move marks by hand again. Nothing in the app moves one today.
+- A mark that stands on a note or spans several notes moves sideways, and up or down.
+- A line is less high when the user moves its highest articulation toward the staff.
+- A note, a rest, a key change inside a line and a breath mark move sideways only.
+- The tempo at the start of the song cannot be moved.
+- A mark that an old `.mssw` file holds moved up or down appears in its normal place.
+- A mark that a MusicXML file holds moved up or down is read as MusicXML defines it, upward for a
+  positive value, whatever version wrote the file. Versions before pass 33 wrote the opposite sign; the
+  user confirmed that no file of theirs holds a moved mark, so nothing converts an old file.
+- A file whose sideways offset would carry a beamed note closer to a neighbor of its beam than the
+  smallest gap between two adjacent notes opens with the offset limited to that gap. The Messages panel
+  shows "A note's position was changed" with the reason "The file moved a beamed note too close to the
+  next note of its beam, so it was moved back to the smallest gap.", and the song opens modified. The app
+  does not end.
+- After the song is open, a lyric script switch or an edit that brings such a note within the gap again
+  only limits where the note is drawn, silently; the stored offset does not change.
+- A file whose sideways offset would leave the tie of a note no room, to the other note or to the place
+  where the tie crosses a line break, is treated in the same two ways. Two tied notes on a line keep at
+  least the smallest gap between two adjacent notes. On a line that fits, the part of a tie at a line break
+  keeps at least 0.5 staff space. The reason is "A tied note was moved to make room for the tie."
+- When the app lets the user move a note sideways, the UI prevents a move that leaves a tie of the note no
+  room.
+- On a line that a file makes too full, a tie that has no room because its note stands past the end of the
+  staff is not drawn. It stays in the song.
+
+**Dragging notes**
+
+- While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
+  The song decides them once, at the release.
+
+**Tuplets**
+
+- A tuplet is never offered on a selection that holds a bar or a breath mark, at its end or inside it. A
+  tuplet therefore never begins or ends on one, and a saved tuplet always has both brackets on notes.
+- A tuplet holds at least one note, and a rest may stand at any place in it: "rest, rest, note" is offered
+  as a triplet, and three rests are not. A note changed into a rest of the same value keeps the tuplet
+  while one note remains. A loaded or pasted tuplet of rests only is dropped with the reason "The tuplet
+  held no notes, only rests."
+- A loaded or pasted tuplet that begins or ends on anything but a note or a rest is dropped with the
+  reason "A tuplet must consist of only notes and/or rests." A grace note at either end is refused in
+  the same way, so a tuplet's bracket always starts and stops on a main note or a rest.
+- A loaded tuplet whose number is not a tuplet grade, or whose ratio cannot be read, is dropped and
+  reported; its notes stay and the file opens.
+
+**Undo names**
+
+- When an edit has no name of its own, its changes of the highest rank name it. Changes of one kind
+  name it together, so two notes taken out are "Remove Notes". Note changes of mixed kinds are
+  "Edit Notes", and line changes of mixed kinds "Edit Lines". Of changes to different kinds of thing,
+  such as a beam and a tuplet, or the tempo and the fonts, the first change names the edit.
+- A step that takes something out of the song is named "Remove …", whatever it takes: "Remove
+  Note", "Remove Beam", "Remove Lyric", "Remove Ending".
+- In the lyric editor, clearing a melisma line from a note is "Remove Lyric". Emptying a syllable and
+  typing `_`, so that the note gets a melisma line, is "Edit Lyric".
