@@ -70,8 +70,8 @@ Step 3 also changed these members, and they belong to the target. Production, un
 
 - **→ Step 7.** The unit test classes of the target are `TieLayoutTest`, `BezierBowTest`, `HorizontalNudgesTest`,
   `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`.
-- **→ Step 9.** For pass 18n, which owns `NoteAttachedStacker`: no contract or settled promise states that a
-  mark stacked over a tie clears its curve, and no test asserts it (`NoteAttachedStacker.seedTieArcIntoExtents`).
+- **→ Step 9.** For pass 18n, which owns `NoteAttachedStacker`: `TieLayoutTest` asserts that a fermata and an
+  accent clear the tie of their note by their padding (`NoteAttachedStacker.seedTieArcIntoExtents`).
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
   `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
   *Reviewed* list of the register does not name `TieLayout`.

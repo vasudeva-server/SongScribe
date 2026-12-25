@@ -289,6 +289,11 @@ public final class TieLayout {
         }
 
         var lineDistSs = side.ySign() * (nearestLineYSs - baseYSs);
+        var isBehindTheArc = lineDistSs < 0;
+
+        if (isBehindTheArc) {
+            return naturalHeightSs;
+        }
 
         if (apexOutwardSs <= lineDistSs) {
             return Math.min(

@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.util.Arrays;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -30,15 +32,22 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Stem;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.stacking.NoteAttachedStacker;
+import songscribe.shape.AccentShape;
 import songscribe.shape.BezierBow;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +59,8 @@ import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * Where {@link TieLayout} puts the two ends of a tie, and how high the tie rises from them.
+ * Where {@link TieLayout} puts the two ends of a tie, how high the tie rises from them, and how the marks
+ * of its first note clear it.
  *
  * <p>The seats come from engraving rules: the distance from the notes to the ends, and whether the
  * ends attach at the sides of the noteheads or at their centers.
@@ -71,6 +81,14 @@ class TieLayoutTest extends UnitTest {
 
     /** Far enough below the staff that a tie under the notes meets no staff line. */
     private static final StaffPosition FAR_BELOW_STAFF = new StaffPosition(9);
+
+    /** Halves up to this many times the least width: the widest is close to its height limit. */
+    private static final int WIDTH_STEPS = 50;
+
+    private static final int CURVE_SAMPLES = 1000;
+
+    /** Stacking reserves a tie as chords, and a mark as a flattened outline, which lie this close to the curves. */
+    private static final double STACKING_TOLERANCE_SS = 0.02;
 
     /** A staff too narrow to hold one note past its header. */
     private static final double OVERFULL_LINE_WIDTH_SS = 1.0;
@@ -293,24 +311,140 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lilyPondHeightCases")
     void testATieThatMeetsNoStaffLineIsAsHighAsInLilyPond(HeightCase testCase) {
-        var line = songTiedAcrossALineBreak(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP)).getLine(0);
+        var outerCurve = halfOfWidth(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP), testCase.widthSs());
+
+        assertThat(outerInkRiseSs(outerCurve))
+            .isCloseTo(
+                BezierBow.APEX_RISE_FRACTION * testCase.heightSs() + LILYPOND_APEX_THICKNESS_SS / 2,
+                within(TOLERANCE_SS));
+    }
+
+    private record WidthCase(TiedPair pair, double widthSs) {}
+
+    static Stream<WidthCase> widthsOnAndNearTheStaff() {
+        return tiedPairs(position -> !isLedgerLine(position), StemPair.BOTH_UP, StemPair.BOTH_DOWN)
+            .flatMap(pair -> IntStream.rangeClosed(1, WIDTH_STEPS)
+                .mapToObj(step -> new WidthCase(pair, step * TieLayout.MIN_HALF_WIDTH_SS)));
+    }
+
+    /** An invariant of every seat and width: a tie that lies along a staff line cannot be read. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("widthsOnAndNearTheStaff")
+    void testTheMiddleAndTheEndsOfATieTouchNoStaffLine(WidthCase testCase) {
+        var outerCurve = halfOfWidth(testCase.pair(), testCase.widthSs());
+        var ySign = Math.signum(outerCurve.riseSs());
+        var outerInkYSs = outerCurve.baseYSs() + ySign * outerInkRiseSs(outerCurve);
+        var innerInkYSs = outerInkYSs - ySign * LILYPOND_APEX_THICKNESS_SS;
+
+        assertThat(ySign).as("side of the tie")
+            .isEqualTo(testCase.pair().stems() == StemPair.BOTH_UP ? 1 : -1);
+
+        for (var lineYSs = -Staff.STAFF_HALF_SS; lineYSs <= Staff.STAFF_HALF_SS; lineYSs++) {
+            assertThat(Math.abs((outerInkYSs + innerInkYSs) / 2 - lineYSs))
+                .as("the middle from the staff line at %s", lineYSs)
+                .isGreaterThan((LILYPOND_APEX_THICKNESS_SS + EngravingConstants.LILYPOND_BASE_THICKNESS_SS) / 2);
+            assertThat(Math.abs(outerCurve.baseYSs() - lineYSs))
+                .as("the ends from the staff line at %s", lineYSs)
+                .isGreaterThan(
+                    (TieLayout.OUTLINE_THICKNESS_SS + EngravingConstants.LILYPOND_BASE_THICKNESS_SS) / 2);
+        }
+    }
+
+    private static double outerInkRiseSs(BezierBow outerCurve) {
+        return BezierBow.APEX_RISE_FRACTION * Math.abs(outerCurve.riseSs()) + TieLayout.OUTLINE_THICKNESS_SS / 2;
+    }
+
+    /** @return the outer curve of the half that leaves the line, drawn {@code widthSs} wide */
+    private static BezierBow halfOfWidth(TiedPair pair, double widthSs) {
+        var line = songTiedAcrossALineBreak(pair).getLine(0);
         var placement = onlyTieOf(line);
         var columns = LineLayouts.columnsOf(line);
         var column = columns.columns().getFirst();
         var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS);
         var leastWidthXSs = TieLayout.maxAnchorXSs(placement, column, limits);
-        column.setXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - testCase.widthSs());
+        column.setXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - widthSs);
 
-        var tie = TieLayout.of(placement, columns, limits);
+        var half = TieLayout.of(placement, columns, limits);
 
-        assertThat(tie).isNotNull();
-        var outerCurve = tie.outerCurve();
-        assertThat(outerCurve.widthSs()).as("width").isCloseTo(testCase.widthSs(), within(TOLERANCE_SS));
-        assertThat(BezierBow.APEX_RISE_FRACTION * outerCurve.riseSs() + TieLayout.OUTLINE_THICKNESS_SS / 2)
-            .as("outer edge of the ink at the middle")
-            .isCloseTo(
-                BezierBow.APEX_RISE_FRACTION * testCase.heightSs() + LILYPOND_APEX_THICKNESS_SS / 2,
-                within(TOLERANCE_SS));
+        assertThat(half).isNotNull();
+        var outerCurve = half.outerCurve();
+        assertThat(outerCurve.widthSs()).as("width").isCloseTo(widthSs, within(TOLERANCE_SS));
+
+        return outerCurve;
+    }
+
+    /** The ends of a tie on these lines are at the centers of the noteheads, so it passes the marks of its notes. */
+    static Stream<TiedPair> pairsOnOuterLines() {
+        return Stream.of(
+            tiedPairs(position -> position.value() <= -StaffPosition.OUTERMOST_STAFF_LINE_SP && position.isOnLine(),
+                StemPair.BOTH_DOWN),
+            tiedPairs(position -> position.value() >= StaffPosition.OUTERMOST_STAFF_LINE_SP && position.isOnLine(),
+                StemPair.BOTH_UP)
+        ).flatMap(pairs -> pairs);
+    }
+
+    static Stream<TiedPair> pairsAboveOrOnTheTopLine() {
+        return tiedPairs(position -> position.value() <= -StaffPosition.OUTERMOST_STAFF_LINE_SP, StemPair.BOTH_DOWN);
+    }
+
+    /** An invariant of stacking a mark after the tie of its note: it clears the tie by its padding, and no more. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsAboveOrOnTheTopLine")
+    void testAFermataRestsOnTheTieOfItsNote(TiedPair pair) {
+        var fermata = new FermataAttachment();
+        var result = layOutTieWithMark(pair, new ElementWrite.PutAttachment(fermata));
+        var fermataRectSs = result.decorationLayouts().requireDecorationLayout(fermata).inkRectSs();
+        var curve = result.tieLayouts().getFirst().outerCurve();
+
+        var highestYSs = IntStream.rangeClosed(0, CURVE_SAMPLES)
+            .mapToDouble(i -> (double) i / CURVE_SAMPLES)
+            .filter(t -> curve.xAtSs(t) <= fermataRectSs.getMaxX())
+            .map(curve::yAtSs)
+            .min();
+
+        assertThat(highestYSs.orElseThrow() - fermataRectSs.getMaxY())
+            .isCloseTo(NoteAttachedStacker.FERMATA_PADDING_SS, within(STACKING_TOLERANCE_SS));
+    }
+
+    /**
+     * An invariant of stacking a mark after the tie of its note. The accent is a wedge, so its ink clears the
+     * tie and its box does not.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnOuterLines")
+    void testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
+        var accent = new Articulation(ArticulationType.ACCENT);
+        var result = layOutTieWithMark(pair, new ElementWrite.PutArticulation(accent));
+        var accentRectSs = result.decorationLayouts().requireDecorationLayout(accent).inkRectSs();
+        var tie = result.tieLayouts().getFirst();
+        var towardNoteYSign = -tie.placement().tie().arcDirection().ySign();
+        var wedge = AccentShape.accent();
+        var wedgeBoundsSs = wedge.getBounds2D();
+
+        var tieInk = new Area(tie.lensSs());
+        assertThat(tieInk.intersects(accentRectSs)).as("the tie enters the box of the accent").isTrue();
+
+        tieInk.intersect(new Area(AffineTransform.getTranslateInstance(
+            accentRectSs.getMinX() - wedgeBoundsSs.getMinX(),
+            accentRectSs.getMinY() - wedgeBoundsSs.getMinY()
+                + towardNoteYSign * (NoteAttachedStacker.ACCENT_PADDING_SS - STACKING_TOLERANCE_SS)
+        ).createTransformedShape(wedge)));
+
+        assertThat(tieInk.isEmpty()).as("an accent moved by its padding toward the tie still clears it").isTrue();
+    }
+
+    private static LayoutResult layOutTieWithMark(TiedPair pair, ElementWrite<? super NoteElement> addMark) {
+        var position = pair.position().value();
+        var anchor = note(position, pair.stems().first);
+        var song = buildSong(line -> {
+            line.append(anchor);
+            line.append(note(position, pair.stems().second));
+            line.line().addTie(anchor);
+        });
+        var line = song.getLine(0);
+        song.withModification(() -> line.write(anchor, addMark));
+
+        return LineLayouts.layOut(line);
     }
 
     private static Line.TiePlacement onlyTieOf(Line line) {
