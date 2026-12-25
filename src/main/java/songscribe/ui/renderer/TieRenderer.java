@@ -31,10 +31,7 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
-/**
- * A tie across a line break is drawn as one half per line by the same path as a whole tie, so
- * drawing never branches on which edge is open; only layout knows where the edges are.
- */
+/** Draws a tie, or the half of a broken tie that is on one line. */
 public final class TieRenderer {
 
     private static final TieRenderer INSTANCE = new TieRenderer();
@@ -52,9 +49,7 @@ public final class TieRenderer {
         return INSTANCE;
     }
 
-    /**
-     * @param g2 Graphics context (staff-space coordinate system)
-     */
+    /** @param g2 scaled to staff spaces */
     public void renderTie(Graphics2D g2, TieLayout layout, LineInvariants invariants) {
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(0, invariants.getMiddleLineYSs());
@@ -71,9 +66,8 @@ public final class TieRenderer {
     }
 
     /**
-     * A tie is colored if either note is playing or selected, which carries an index-range
-     * selection onto the ties inside it, or if the tie is itself the selected target. A tie
-     * crossing a line boundary takes color only from its endpoint in the line being painted.
+     * A tie takes the color of a note that it joins, so that a selected range of notes colors the ties
+     * inside it.
      */
     private static Color determineTieColor(Line.TiePlacement placement, LineInvariants invariants) {
         var range = placement.range();

@@ -59,7 +59,7 @@ public final class BezierBow {
     }
 
     /**
-     * The law by which LilyPond's {@code slur_shape} grows a bow with its width.
+     * The law by which LilyPond's {@code slur_shape} grows a bow with its width. Each value is more than zero.
      *
      * @param heightLimitSs     {@code h_inf}, the height that a wide bow approaches
      * @param heightRatio       {@code r_0}, the height of a narrow bow as a part of its width
@@ -80,7 +80,7 @@ public final class BezierBow {
         }
     }
 
-    /** @return a bow that hangs below its baseline, as high as {@code shape} makes a bow of its width */
+    /** @return a bow that hangs below its baseline, with the rise and the indent that {@code shape} gives its width */
     public static BezierBow slur(Baseline baseline, SlurShape shape) {
         var widthSs = baseline.widthSs();
 
@@ -157,10 +157,7 @@ public final class BezierBow {
         return hullSs;
     }
 
-    /**
-     * The closed path between this bow with its rise shifted by {@code riseDeltaSs} and by its negative. The two
-     * curves share their ends, so the lens tapers to a point at each.
-     */
+    /** The closed path between this bow with its rise shifted by {@code riseDeltaSs} and by its negative. */
     public Shape lensSs(double riseDeltaSs) {
         var path = new GeneralPath(Path2D.WIND_NON_ZERO);
         path.moveTo(startXSs(), baseYSs());

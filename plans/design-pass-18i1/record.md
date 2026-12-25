@@ -13,12 +13,21 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 `src/test/java/songscribe/layout/LayoutEngineTest.java` (`TiedPair`, `tieSeatSs` and the three
 `testATie…` methods).
 
+Step 3 also changed these members, and they belong to the target. Production, under
+`src/main/java/songscribe/`: `dom/NoteOffsetLimits.java`, `layout/OpeningNoteOffsetLimits.java`,
+`layout/HorizontalNudges.java`, `dom/Tie.java`, and the members that commits `482752e6d`, `bea0a7ab6` and
+`6af4409a6` changed in `dom/Direction.java`, `dom/ChangeReason.java`, `dom/RecordedChange.java`,
+`dom/SongLoad.java`, `layout/LayoutEngine.java`, `layout/LayoutResult.java` and
+`layout/LineCrossingLimits.java`. Tests, under `src/test/java/songscribe/`:
+`io/musicxml/TiedNoteOffsetReadTest.java`, `io/musicxml/BeamedNoteOffsetReadTest.java`, `dom/TieTest.java`,
+and the tie cases of `layout/LineCrossingLimitsTest.java`.
+
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -60,9 +69,9 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 
 ## Findings raised
 
-- **→ Step 4.** The private methods of `TieLayout` carry Javadocs and body comments that moved from
-  `LayoutEngine` unchanged.
-- **→ Step 4.** The Javadoc of `layout/SpanEnd` names only a hairpin and a tuplet, and `TieLayout` reads it too.
+- **→ Step 5.** `TieLayout.maxAnchorXSs` and `minEndXSs` have a full contract: the room that `of` then gives a
+  half, with `MIN_HALF_WIDTH_SS`, now package-private. The seats and attachments of `TieLayout.of` have no clause:
+  they are engraving rules, so each of their tests is a corpus test.
 - **→ Step 5.** `shape` and `layout/stacking` have no test directory. `LineCrossingLimitsTest` and the e2e test
   `LyricEditorTest.java:222` read `startXSs` and `endXSs` of a tie.
 - **→ Step 5.** Step 3 added `io/musicxml/TiedNoteOffsetReadTest`. No test covers a note that ends one beam and is

@@ -313,10 +313,7 @@ public class NoteAttachedStacker {
         }
     }
 
-    /**
-     * The reservation spans exactly the X range of the arc, and never the noteheads it joins. The chord
-     * endpoints are evaluated at the same {@code t}, since {@code x} is not linear in {@code t}.
-     */
+    /** The reservation spans exactly the X range of the arc, and never the noteheads it joins. */
     private void seedTieArcIntoExtents(BezierBow arc, Direction arcSide) {
         var spanWidthSs = arc.widthSs();
         var sampleCount = Math.max(TIE_BOUND_MIN_SAMPLES, (int) Math.ceil(spanWidthSs));

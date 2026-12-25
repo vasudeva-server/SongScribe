@@ -53,7 +53,8 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
     private static final double FLUSH_RIGHT_TOLERANCE_SS = 0.01;
 
     /**
-     * @param columns             at their final X
+     * @param columns             the limits are those of the columns as they stand, which can be before the
+     *                            sideways offsets of their elements are applied
      * @param cautionaryPlacement {@code null} when the line draws none
      */
     static LineCrossingLimits forTies(

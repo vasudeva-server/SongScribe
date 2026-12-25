@@ -214,7 +214,8 @@ public final class LayoutResult {
     }
 
     /**
-     * @return in the order of {@link Line#ownedTies}; unmodifiable
+     * @return in the order of {@link Line#ownedTies}, without each tie that has no room on the line;
+     *     unmodifiable
      */
     public List<TieLayout> tieLayouts() {
         return tieLayouts;

@@ -49,8 +49,9 @@ import songscribe.dom.StaffElement;
  * pushed by another's nudge. When the nudges of two such neighbors move them toward each other, both
  * are limited, each in proportion to its nudge, so the pair ends at that gap.
  *
- * <p>A note whose tie crosses a line break is limited in the same way, by the place where the tie enters
- * or leaves the line.
+ * <p>A note whose tie crosses a line break is limited by the place where the tie enters or leaves the
+ * line, so that the half keeps at least {@value TieLayout#MIN_HALF_WIDTH_SS} staff space. No nudge is
+ * limited to the far side of where spacing put the note.
  *
  * <p>The limit holds whenever a line is laid out, not only when a file opens, because a script
  * switch or an edit that tightens the line can bring a stored offset within the gap again.
@@ -74,7 +75,7 @@ final class HorizontalNudges {
 
     /**
      * @param lineColumns each at the X that spacing solved, with no nudge applied
-     * @param tieLimits   the limits of {@code lineColumns} as they stand
+     * @param tieLimits   what {@link LineCrossingLimits#forTies} gives for {@code lineColumns} as they stand
      */
     static HorizontalNudges of(LineColumns lineColumns, LineCrossingLimits tieLimits) {
         var nudges = new HorizontalNudges(lineColumns);
@@ -219,35 +220,35 @@ final class HorizontalNudges {
     }
 
     /**
-     * A rightward nudge is limited by the member after it and a leftward one by the member before
-     * it, so the facing pairs are settled first; after that, each member a rightward pass limits
-     * depends only on members to its right, and each one a leftward pass limits only on members to
-     * its left. A rightward member never faces a leftward member to its left, since those move
+     * A rightward nudge is limited by the column after it and a leftward one by the column before
+     * it, so the facing pairs are settled first; after that, each column a rightward pass limits
+     * depends only on columns to its right, and each one a leftward pass limits only on columns to
+     * its left. A rightward column never faces a leftward column to its left, since those move
      * apart, which no gap can close.
      *
-     * @param memberColumns a chain of linked columns in line order
+     * @param chain linked columns in line order
      */
-    private void keepApart(List<ElementColumn> memberColumns) {
-        for (var i = 1; i < memberColumns.size(); i++) {
-            limitFacingPair(memberColumns.get(i - 1), memberColumns.get(i));
+    private void keepApart(List<ElementColumn> chain) {
+        for (var i = 1; i < chain.size(); i++) {
+            limitFacingPair(chain.get(i - 1), chain.get(i));
         }
 
-        for (var i = memberColumns.size() - 2; i >= 0; i--) {
-            var column = memberColumns.get(i);
+        for (var i = chain.size() - 2; i >= 0; i--) {
+            var column = chain.get(i);
 
             if (storedNudgeSs(column) > 0) {
-                var nextColumn = memberColumns.get(i + 1);
+                var nextColumn = chain.get(i + 1);
                 var maxXSs = nudgedXSs(nextColumn)
                     - HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(column, nextColumn);
                 placeAt(column, Math.min(nudgedXSs(column), maxXSs));
             }
         }
 
-        for (var i = 1; i < memberColumns.size(); i++) {
-            var column = memberColumns.get(i);
+        for (var i = 1; i < chain.size(); i++) {
+            var column = chain.get(i);
 
             if (storedNudgeSs(column) < 0) {
-                var prevColumn = memberColumns.get(i - 1);
+                var prevColumn = chain.get(i - 1);
                 var minXSs = nudgedXSs(prevColumn)
                     + HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(prevColumn, column);
                 placeAt(column, Math.max(nudgedXSs(column), minXSs));
@@ -256,7 +257,7 @@ final class HorizontalNudges {
     }
 
     /**
-     * Each member gives back a share of the shortfall in proportion to its nudge, so neither is
+     * Each column gives back a share of the shortfall in proportion to its nudge, so neither is
      * carried back past where spacing put it: the pair stood at least the gap apart there, so the
      * shortfall is never more than the two nudges together.
      */

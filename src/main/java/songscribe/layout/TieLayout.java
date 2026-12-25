@@ -48,27 +48,25 @@ public final class TieLayout {
     // spaces by ×0.5 (Tie_configuration::get_transformed_bezier translates by
     // delta_y_ + staff_space·0.5·position_). Its geometric gaps are already in staff spaces.
 
+    // The values that LilyPond's slur_shape takes for a tie.
     private static final BezierBow.SlurShape SHAPE = new BezierBow.SlurShape(1.1, 0.333, 1.0 / 3.1);
 
-    /** LilyPond Tie note-head-gap: pulls both endpoints toward the span center, not a per-edge offset. */
-    static final double NOTE_HEAD_GAP_SS = 0.2;
     /**
-     * Extra outward push of both endpoints when the tie's seat row coincides with the left note's
-     * displaced augmentation-dot row, so the tie clears the dot (LilyPond {@code generate_configuration}).
+     * The gap that an end of a tie keeps to its notehead, and to the end of a line that draws no
+     * cautionary key signature (LilyPond note-head-gap).
      */
+    static final double NOTE_HEAD_GAP_SS = 0.2;
+
+    /** Added to the seat of a tie that passes over an augmentation dot (LilyPond generate_configuration). */
     private static final double DOT_ROW_NUDGE_SS = 0.25;
 
-    /** Distance a tie endpoint clears a staff line by, in the arc direction (LilyPond tip-staff-line-clearance). */
+    /** From a staff line to an end of a tie, on the side of the arc (LilyPond tip-staff-line-clearance). */
     private static final double STAFF_LINE_CLEARANCE_SS = 0.225;
-    /**
-     * Tie seat for a note on an <em>outer</em> staff line, in the arc direction: LilyPond seats
-     * these a full 1.5 staff-positions out. Inner-line notes stay at
-     * {@link #STAFF_LINE_CLEARANCE_SS}.
-     */
+    /** The seat of a tie on an outer staff line or a ledger line, 1.5 staff positions in LilyPond. */
     private static final double OUTER_STAFF_LINE_SEAT_SS = 0.75;
-    /** An arc fitting below a line keeps its natural height while its outer edge stays this far below it. */
+    /** The least gap between a staff line and the outer edge of an arc that stays short of the line. */
     private static final double OUTER_EDGE_LINE_CLEARANCE_SS = 0.125;
-    /** Fixed ink height of a tie heightened over a staff line. */
+    /** The ink height of a tie that is heightened over a staff line, whatever its width. */
     private static final double HEIGHTENED_INK_HEIGHT_SS = 0.88;
 
     /** Tie apex thickness measured in LilyPond, as a multiple of staff line thickness. */
@@ -80,10 +78,10 @@ public final class TieLayout {
      * The least width that a sideways offset of a note leaves the half of its broken tie. It must stay
      * below the width that spacing alone leaves on a line that fits, or no offset toward the open end is allowed.
      */
-    private static final double MIN_HALF_WIDTH_SS = 0.5;
+    static final double MIN_HALF_WIDTH_SS = 0.5;
     /**
-     * Tie lens midpoint half-thickness, solved so the rendered apex thickness equals LilyPond's
-     * measured {@link #APEX_THICKNESS_RATIO} × staff line thickness.
+     * How far the rise of each edge of the lens is from the rise of its center curve, solved so that the
+     * painted apex, outline included, is {@link #APEX_THICKNESS_RATIO} staff line thicknesses.
      */
     private static final double MID_THICKNESS_SS =
         (APEX_THICKNESS_RATIO * EngravingConstants.LILYPOND_BASE_THICKNESS_SS - OUTLINE_THICKNESS_SS)
@@ -149,7 +147,9 @@ public final class TieLayout {
     /**
      * @param placement    a half that leaves the line
      * @param anchorColumn the column of the note that the half starts on
-     * @return the farthest right that the column can stand with enough room for the half
+     * @return the farthest right that the column can stand for {@link #of}, given the same limits, to draw the
+     *     half at least {@value #MIN_HALF_WIDTH_SS} staff space wide; it is left of where the column stands when
+     *     the half has less room there
      */
     static double maxAnchorXSs(
         Line.TiePlacement placement, ElementColumn anchorColumn, LineCrossingLimits crossingLimits) {
@@ -161,7 +161,9 @@ public final class TieLayout {
     /**
      * @param placement a half that enters the line
      * @param endColumn the column of the note that the half ends on
-     * @return the farthest left that the column can stand with enough room for the half
+     * @return the farthest left that the column can stand for {@link #of}, given the same limits, to draw the
+     *     half at least {@value #MIN_HALF_WIDTH_SS} staff space wide; it is right of where the column stands
+     *     when the half has less room there
      */
     static double minEndXSs(
         Line.TiePlacement placement, ElementColumn endColumn, LineCrossingLimits crossingLimits) {
@@ -223,14 +225,7 @@ public final class TieLayout {
         };
     }
 
-    /**
-     * LilyPond leaves the endpoints on the outer staff line for a note in the space just inside
-     * it. That is a defect there; do not reproduce it. Ties in chords, and collisions with other
-     * ties, accidentals or stems, are not modeled.
-     *
-     * @return the distance from the tied notes' shared center to the tie endpoints, in the arc
-     *     direction
-     */
+    /** @return the distance from the center of the tied notes to the ends of the tie, on the side of the arc */
     private static double seatSs(Line.TiePlacement placement) {
         var tie = placement.tie();
         var anchorNote = tie.anchor();
@@ -248,16 +243,14 @@ public final class TieLayout {
         }
 
         if (notePosition.isOnLine()) {
-            // Outer staff lines and ledger lines seat outside the staff (centered outside the
-            // notehead); inner lines tuck into the adjacent space.
             var seatsOutside = notePosition.isOuterStaffLine() || notePosition.isBeyondStaff();
 
             return seatsOutside ? OUTER_STAFF_LINE_SEAT_SS : STAFF_LINE_CLEARANCE_SS;
         }
 
-        // A space note seats at the head-box edge; push past the edge row when it is a staff line.
-        // notePosition is off-line, so it is never MIN or MAX (both are on-line), and the
-        // adjacent row stays on the grid.
+        // A note in a space is never at StaffPosition.MIN or MAX, which are lines, so the next row exists.
+        // LilyPond leaves the ends on the outer staff line for a note in the space just inside it. That is a
+        // defect there, so do not copy it.
         var edgeRow = new StaffPosition(notePosition.value() + side.ySign());
 
         if (edgeRow.isStaffLine()) {
@@ -267,42 +260,31 @@ public final class TieLayout {
         return Staff.HALF_SPACE_SS;
     }
 
-    /**
-     * Only a dotted note sitting on a staff line qualifies: its dot is displaced one half-space up
-     * into the space an upward arc seats in.
-     *
-     * @param note the left (anchor) note of the tie
-     */
-    private static boolean seatRowHasDot(NoteElement note, Direction side) {
-        if (note.dots() == Dots.NONE) {
+    private static boolean seatRowHasDot(NoteElement anchorNote, Direction side) {
+        if (anchorNote.dots() == Dots.NONE) {
             return false;
         }
 
-        var notePosition = note.getStaffPosition();
+        var notePosition = anchorNote.getStaffPosition();
 
-        // Seat row = note row + one half-space in the arc direction (LilyPond position_ += dir).
-        // It meets the dot row only for an upward arc into the space the dot of a note on a line
-        // moves to.
+        // LilyPond's position_ += dir. The two rows meet only for an upward arc from a note on a line, whose
+        // dot moves up into the space.
         var seatRowSp = notePosition.value() + side.ySign();
 
         return DotGeometry.dotRowSp(notePosition) == seatRowSp;
     }
 
     /**
-     * Adjusts the arc height so its body clears the nearest staff line; the endpoints are fixed.
-     * An arc whose apex sits below the line stays under it, flattened only if its outer edge would
-     * come within {@link #OUTER_EDGE_LINE_CLEARANCE_SS} of the line. An arc whose apex pokes
-     * through is heightened up and over it, to a fixed {@link #HEIGHTENED_INK_HEIGHT_SS}
-     * independent of tie width.
-     *
      * @param natural a bow with a positive rise
      * @param side    the side of its baseline that the arc is drawn on
+     * @return how far from the baseline the control points of the center curve go for the arc to clear the
+     *     nearest staff line
      */
     private static double lineAvoidedHeightSs(BezierBow natural, Direction side) {
         var baseYSs = natural.baseYSs();
         var naturalHeightSs = natural.riseSs();
 
-        // The staff line nearest the natural apex centerline; only a real (in-staff) line constrains.
+        // Staff lines stand at whole staff spaces from the middle line.
         var apexOutwardSs = BezierBow.APEX_RISE_FRACTION * naturalHeightSs;
         var apexMidYSs = baseYSs + side.ySign() * apexOutwardSs;
         var nearestLineYSs = (double) Math.round(apexMidYSs);
@@ -313,9 +295,6 @@ public final class TieLayout {
 
         var lineDistSs = side.ySign() * (nearestLineYSs - baseYSs);
 
-        // Natural apex sits below the line: keep the arc under it, flattening only when its outer edge
-        // would intrude on the small edge trigger. If even a flat arc cannot clear below, fall through
-        // and lift it over.
         if (apexOutwardSs <= lineDistSs) {
             var maxOuterEdgeDistSs = lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS;
 
@@ -330,10 +309,8 @@ public final class TieLayout {
             }
         }
 
-        // Natural apex pokes through the line (or cannot clear below): heighten so the stroked arc stands
-        // a fixed ink height tall — from the endpoint stroke cap (half the outline below the anchor) to the
-        // top of the apex stroke — a stable height independent of tie width; never shrink an already-taller
-        // natural arc. The outer edge above the anchor must therefore reach the ink height less that cap.
+        // The ink height runs from the round cap of an end, half the outline on the note side of the baseline,
+        // to the outline at the apex. So the outer edge reaches the ink height less that half.
         return Math.max(
             naturalHeightSs, heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS));
     }

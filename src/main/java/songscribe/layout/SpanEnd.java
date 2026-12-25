@@ -21,8 +21,7 @@
 package songscribe.layout;
 
 /**
- * One horizontal end of a drawn span — a hairpin's wedge, a tuplet bracket: LilyPond's {@code d}
- * in {@code x_points[d]}.
+ * One horizontal end of a drawn span: LilyPond's {@code d} in {@code x_points[d]}.
  */
 public enum SpanEnd {
 
