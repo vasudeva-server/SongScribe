@@ -34,7 +34,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.NoteOffsetLimits.Cause;
 import songscribe.dom.NoteOffsetLimits.LimitedOffset;
 import songscribe.dom.Ss;
-import songscribe.dom.StaffElement;
 
 /**
  * The notator's horizontal nudges of a line's columns, each the element's stored offset, with the
@@ -99,7 +98,7 @@ final class HorizontalNudges {
     private record Nudge(double offsetSs, @Nullable Cause heldBackBy) {}
 
     /**
-     * @param lineColumns each at the X that spacing solved, with no nudge applied
+     * @param lineColumns their spacing is solved
      * @param tieLimits   what {@link LineCrossingLimits#forTies} gives for {@code lineColumns} as they stand
      */
     static HorizontalNudges of(LineColumns lineColumns, LineCrossingLimits tieLimits) {
@@ -177,11 +176,11 @@ final class HorizontalNudges {
                 }
 
                 var column = lineColumns.require(placement.tie().anchor());
-                var maxXSs = Math.max(column.getXSs(), TieLayout.maxAnchorXSs(placement, column, tieLimits));
+                var maxXSs = Math.max(column.getSpacedXSs(),TieLayout.maxAnchorXSs(placement, column, tieLimits));
                 limitRightwardNudge(column, maxXSs, Cause.TIE);
             } else if (!placement.holdsAnchor()) {
                 var column = lineColumns.require(placement.tie().end());
-                var minXSs = Math.min(column.getXSs(), TieLayout.minEndXSs(placement, column, tieLimits));
+                var minXSs = Math.min(column.getSpacedXSs(),TieLayout.minEndXSs(placement, column, tieLimits));
                 limitLeftwardNudge(column, minXSs, Cause.TIE);
             }
         }
@@ -210,21 +209,9 @@ final class HorizontalNudges {
         return lineColumns;
     }
 
-    /**
-     * @param element an element of the line these nudges were computed for
-     * @return how far the element's column stands right of the X that spacing solved for it,
-     *     negative for a column left of it
-     */
-    double limitedNudgeSs(StaffElement element) {
-        return limitedNudgeSs(lineColumns.require(element));
-    }
-
-    /**
-     * Call it once, on columns that still stand at the X that spacing solved.
-     */
     void apply() {
         for (var column : lineColumns.columns()) {
-            column.setXSs(column.getXSs() + limitedNudgeSs(column));
+            column.setNudgeSs(limitedNudgeSs(column));
         }
     }
 
@@ -247,11 +234,11 @@ final class HorizontalNudges {
     }
 
     private double nudgedXSs(ElementColumn column) {
-        return column.getXSs() + limitedNudgeSs(column);
+        return column.getSpacedXSs() + limitedNudgeSs(column);
     }
 
     private void holdBackAt(ElementColumn column, double xSs, Cause cause) {
-        nudges.put(column, new Nudge(xSs - column.getXSs(), cause));
+        nudges.put(column, new Nudge(xSs - column.getSpacedXSs(), cause));
     }
 
     private void limitRightwardNudge(ElementColumn column, double maxXSs, Cause cause) {

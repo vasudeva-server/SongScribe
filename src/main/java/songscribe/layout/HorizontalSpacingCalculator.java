@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -32,8 +33,7 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
-import songscribe.dom.Span;
-import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.HairpinMetrics;
 import songscribe.util.LogUtils;
@@ -66,6 +66,8 @@ public final class HorizontalSpacingCalculator {
      * the full line rest. Beam groups still widen if lyrics require it.
      */
     public static final double BEAM_GROUP_INTERNAL_REST_FACTOR = 0.8;
+
+    private static final int NO_COLUMN = -1;
 
     private HorizontalSpacingCalculator() {
     }
@@ -191,10 +193,10 @@ public final class HorizontalSpacingCalculator {
      * paired grace note, the syllable of that grace note is not counted.
      */
     static double calculateMinimumPairDistanceSs(ElementColumn prev, ElementColumn curr) {
-        return strutBeforeHairpinSs(ColumnGap.at(List.of(prev, curr), 0));
+        return strutLengthSs(ColumnGap.at(List.of(prev, curr), 0));
     }
 
-    private static double strutBeforeHairpinSs(ColumnGap gap) {
+    private static double strutLengthSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
 
@@ -213,14 +215,13 @@ public final class HorizontalSpacingCalculator {
         var gapKind = GapKind.from(prev, curr);
         var leftInkSs = leftInkSs(prev, curr);
         var restSs = leftInkSs + gapKind.restSs(line.getSong().getLineRest());
-        var strutSs = Math.max(strutBeforeHairpinSs(gap), hairpinReservationFloorSs(line, prev, curr));
 
         // The gap's glyph-ink component becomes the spring's level offset, so the whitespace-aware
         // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. The
         // weight matches the reducing factor applied to the line rest in the base rest, so
         // levelOffset + weight × lineRest reproduces the base rest exactly — whitespace levelling is
         // a strict generalisation of the rest model, not a second spacing scheme.
-        return Spring.of(restSs, strutSs, gapKind.weight(), gapKind.isLiftExempt(), leftInkSs);
+        return Spring.of(restSs, strutLengthSs(gap), gapKind.weight(), gapKind.isLiftExempt(), leftInkSs);
     }
 
     /**
@@ -243,8 +244,7 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * From origin to origin on a line with room to spare, which is the farthest apart that a solve
-     * leaves a paired grace note and its host. A hairpin never spans only these two, so none widens
-     * the gap.
+     * leaves a paired grace note and its host. A hairpin never widens the gap.
      */
     static double naturalGraceHostDistanceSs(ElementColumn grace, ElementColumn host) {
         return Math.max(
@@ -296,7 +296,85 @@ public final class HorizontalSpacingCalculator {
     static List<Spring> buildIdealSprings(
         List<ElementColumn> columns, Line line, @Nullable CautionaryKeySignature cautionary) {
 
-        return OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, cautionary), columns);
+        var corrected = OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, cautionary), columns);
+
+        return withHairpinRoom(corrected, columns, line);
+    }
+
+    private static List<Spring> withHairpinRoom(List<Spring> springs, List<ElementColumn> columns, Line line) {
+        var roomySprings = new ArrayList<>(springs);
+        var hairpins = line.spanRegistry().findSpans(Hairpin.class).stream()
+            .sorted(Comparator.comparingInt(hairpin -> hairpin.range().begin()))
+            .toList();
+
+        for (var hairpin : hairpins) {
+            var required = HairpinEndpoints.requiredRoom(hairpin, line);
+            var leftIndex = columnIndexOf(columns, required.leftElement());
+            var rightIndex = columnIndexOf(columns, required.rightElement());
+
+            // The columns of a projected line can hold a stand-in for an element of the line, or lack it.
+            if (leftIndex == NO_COLUMN || rightIndex == NO_COLUMN) {
+                continue;
+            }
+
+            raiseYieldingRoom(roomySprings.subList(leftIndex, rightIndex), required.distanceSs());
+        }
+
+        return roomySprings;
+    }
+
+    private static int columnIndexOf(List<ElementColumn> columns, StaffElement element) {
+        for (var i = 0; i < columns.size(); i++) {
+            if (columns.get(i).getElement() == element) {
+                return i;
+            }
+        }
+
+        return NO_COLUMN;
+    }
+
+    /**
+     * Changes nothing when the springs already hold {@code distanceSs} at their narrowest with room.
+     *
+     * @param springs    replaced in place; at least one is not {@link Spring#liftExempt}
+     * @param distanceSs from the first column of {@code springs} to the last
+     */
+    private static void raiseYieldingRoom(List<Spring> springs, double distanceSs) {
+        if (SpringSpacer.sumSs(springs, Spring::floorWithRoomSs) >= distanceSs) {
+            return;
+        }
+
+        var naturalSumSs = SpringSpacer.sumSs(springs, Spring::naturalLengthSs);
+        var roomsSs = naturalSumSs >= distanceSs
+            ? SpringSpacer.solve(springs, distanceSs).gapLengthsSs()
+            : widenedLengthsSs(springs, distanceSs - naturalSumSs);
+
+        if (roomsSs == null) {
+            throw new IllegalStateException("the gaps of a hairpin do not fit in more than their narrowest lengths");
+        }
+
+        for (var i = 0; i < springs.size(); i++) {
+            springs.set(i, springs.get(i).withYieldingRoomAtLeastSs(roomsSs[i]));
+        }
+    }
+
+    /**
+     * A paired grace note's gap takes no share, because {@link #naturalGraceHostDistanceSs} promises
+     * the farthest that the pair stands apart.
+     */
+    private static double[] widenedLengthsSs(List<Spring> springs, double missingSs) {
+        var sharedWeight = springs.stream()
+            .filter(spring -> !spring.liftExempt())
+            .mapToDouble(Spring::weight)
+            .sum();
+
+        return springs.stream()
+            .mapToDouble(spring -> {
+                var shareSs = spring.liftExempt() ? 0.0 : missingSs * spring.weight() / sharedWeight;
+
+                return spring.naturalLengthSs() + shareSs;
+            })
+            .toArray();
     }
 
     /**
@@ -410,6 +488,11 @@ public final class HorizontalSpacingCalculator {
      * {@link CautionaryKeySignature}, that hyphen or melisma has its room in front of the barline before
      * the accidentals.
      *
+     * <p>A solve that fits gives each hairpin of {@code line} the room for a wedge of
+     * {@link HairpinMetrics#MINIMUM_LENGTH_SS}. When the line has no such room with every other gap at
+     * its narrowest, the wedges get shorter, and only as much as the line needs. A hairpin is never the
+     * reason that a line does not fit.
+     *
      * @param columns never empty
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line) {
@@ -461,11 +544,7 @@ public final class HorizontalSpacingCalculator {
         var availableSpanSs = solveLog.availableSpanSs();
         var corrected = solveLog.solution().springs();
         var solvedSs = solveLog.solution().result().gapLengthsSs();
-        var naturalSpanSs = 0.0;
-
-        for (var spring : corrected) {
-            naturalSpanSs += spring.naturalLengthSs();
-        }
+        var naturalSpanSs = SpringSpacer.sumSs(corrected, Spring::naturalLengthSs);
 
         String verdict;
 
@@ -489,7 +568,7 @@ public final class HorizontalSpacingCalculator {
             var curr = columns.get(i + 1);
             var placedSs = solvedSs == null ? null : solvedSs[i];
             sb.append(String.format(
-                "%n  gap %2d %-34s -> %-34s rest=%5.2f corr=%+5.2f off=%5.2f strut=%5.2f natural=%5.2f solved=%s white=%s%s",
+                "%n  gap %2d %-34s -> %-34s rest=%5.2f corr=%+5.2f off=%5.2f strut=%5.2f room=%5.2f natural=%5.2f solved=%s white=%s%s",
                 i,
                 describeForLog(prev),
                 describeForLog(curr),
@@ -497,6 +576,7 @@ public final class HorizontalSpacingCalculator {
                 after.restSs() - before.restSs(),
                 after.levelOffsetSs(),
                 after.strutSs(),
+                after.yieldingRoomSs(),
                 after.naturalLengthSs(),
                 placedSs == null ? "    -" : String.format("%5.2f", placedSs),
                 placedSs == null ? "    -" : String.format("%5.2f", whitespaceSs(placedSs, prev, curr)),
@@ -622,38 +702,6 @@ public final class HorizontalSpacingCalculator {
         return rightExtentFacingSs(prev, curr)
             - curr.getLeftExtentSs()
             + SlideLayout.Glissando.MIN_RESERVATION_SS;
-    }
-
-    /**
-     * Reserving for a text dynamic on a bound, which moves that bound's tip inward, is what stops an
-     * {@code f<} from being squashed on a compressed line (see {@link HairpinMetrics#MINIMUM_LENGTH_SS}).
-     * <p>
-     * The question is asked about the two <em>elements</em> being spaced, not their position in
-     * the column list, since an insertion preview splices a not-yet-added column between a
-     * hairpin's anchor and end.
-     * <p>
-     * This only constrains a hairpin whose anchor and end are adjacent columns. A dynamic on the
-     * element <em>outside</em> the span, and the back-to-back rule, also move a tip inward and are
-     * not reserved for.
-     */
-    private static double hairpinReservationFloorSs(Line line, ElementColumn prev, ElementColumn curr) {
-        var anchorElement = prev.getElement();
-        var endElement = curr.getElement();
-
-        if (!line.contains(anchorElement) || !line.contains(endElement)) {
-            return 0;
-        }
-
-        var anchorIndex = line.getElementIndex(anchorElement);
-        var endIndex = line.getElementIndex(endElement);
-
-        if (!line.spanRegistry().hasSpan(Hairpin.class, Span.exactly(new ElementRange(anchorIndex, endIndex)))) {
-            return 0;
-        }
-
-        return HairpinMetrics.MINIMUM_LENGTH_SS
-            + HairpinEndpoints.ownTipOffsetSs(anchorElement, SpanEnd.LEFT)
-            - HairpinEndpoints.ownTipOffsetSs(endElement, SpanEnd.RIGHT);
     }
 
     private static boolean bothShorterThanEighth(ElementColumn prev, ElementColumn curr) {

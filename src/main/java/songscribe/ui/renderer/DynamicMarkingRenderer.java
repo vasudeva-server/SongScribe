@@ -47,8 +47,8 @@ public final class DynamicMarkingRenderer {
         var glyph = placed.attachment().getType().getGlyph();
         var decorationLayout = placed.layout();
         var dynamicTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(decorationLayout.xSs(), glyph);
-        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(dynamicTopYSs, glyph);
+        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(decorationLayout.xSs(), glyph);
+        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(dynamicTopYSs, glyph);
 
         try (var _ = GraphicsState.save(g2)) {
             // The dynamic is selectable on its own, so the color is keyed on the attachment

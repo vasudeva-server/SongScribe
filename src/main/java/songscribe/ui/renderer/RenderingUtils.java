@@ -184,7 +184,7 @@ public final class RenderingUtils {
      * Layout positions are the top edge of the bounding box, but SMuFL glyphs are drawn from their
      * origin; {@code topY + height} would place a glyph that extends below its origin too low.
      */
-    static double glyphOriginYFromLayoutTop(double layoutTopYSs, SMuFLGlyph glyph) {
+    static double glyphOriginYSsFromLayoutTop(double layoutTopYSs, SMuFLGlyph glyph) {
         var bbox = SMuFLMetadata.bboxSs(glyph);
         return layoutTopYSs - bbox.topSs();
     }
@@ -193,7 +193,7 @@ public final class RenderingUtils {
      * Layout positions are the left edge of the bounding box, but SMuFL glyphs are drawn from their
      * origin, and the ink of a glyph can start to the left or to the right of it.
      */
-    static double glyphOriginXFromLayoutLeft(double layoutLeftXSs, SMuFLGlyph glyph) {
+    static double glyphOriginXSsFromLayoutLeft(double layoutLeftXSs, SMuFLGlyph glyph) {
         return layoutLeftXSs - SMuFLMetadata.bboxSs(glyph).leftSs();
     }
 

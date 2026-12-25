@@ -30,13 +30,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
@@ -46,12 +49,15 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamedSong;
+import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
@@ -65,8 +71,8 @@ import static songscribe.layout.LineLayouts.songWithTiedNotes;
 
 /**
  * {@link InsertionSpacingCalculator} places an inserted note as the committed layout will: a note
- * inserted first, after a beamed note whose offset the layout limits, or as the host of a grace note,
- * lands where the committed layout puts it, the host as far from its grace note. An insertion is
+ * inserted first, after a beamed note whose offset the layout limits, inside a hairpin, or as the host
+ * of a grace note, lands where the committed layout puts it, the host as far from its grace note. An insertion is
  * accepted exactly where the line that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
@@ -104,6 +110,20 @@ class InsertionSpacingCalculatorTest extends UnitTest {
             .isGreaterThan(layoutBefore.getElementXSs(first));
 
         assertInsertedLandsWhereCommitted(line, line.effectiveElementCount(), crotchet());
+    }
+
+    /** The wedge needs more room between the two dynamics than three notes take at rest. */
+    @Test
+    void testANoteInsertedInsideACrescendoBetweenDynamicsLandsWhereTheCommittedLayoutPutsIt() {
+        var song = buildSong(draft -> {
+            draft.append(marked(crotchet(), new DynamicAttachment(DynamicAttachment.DynamicType.MEZZO_FORTE)));
+            draft.append(marked(crotchet(), new DynamicAttachment(DynamicAttachment.DynamicType.FORTISSIMO)));
+        });
+        var line = song.getLine(0);
+        var bothNotes = new ElementRange(0, SECOND_NOTE_INDEX);
+        addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, bothNotes));
+
+        assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, crotchet());
     }
 
     /** Leaves {@code inserted} in {@code line}. */

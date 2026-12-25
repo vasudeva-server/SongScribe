@@ -451,7 +451,7 @@ class EndingBracketGeometryTest extends UnitTest {
     private static ElementColumn column(int index, StaffElement element) {
         var column = LineLayouts.bareColumn(element);
 
-        column.setXSs(columnXSs(index));
+        column.setSpacedXSs(columnXSs(index));
 
         return column;
     }

@@ -26,6 +26,8 @@ package songscribe.layout;
  * <ul>
  *   <li>{@code restSs} — the ideal gap when there is no compression pressure.</li>
  *   <li>{@code strutSs} — the hard collision floor; it wins over every other term.</li>
+ *   <li>{@code yieldingRoomSs} — the room that the gap keeps only while the line has it, measured
+ *       from origin to origin like the strut, and 0 for none. It never makes a line too long.</li>
  *   <li>{@code weight} — the solver's reduction factor: under compression the gap levels to
  *       {@code weight × U} for a line-wide unit level {@code U}.</li>
  *   <li>{@code liftExempt} — takes no share of the lyric lift and imposes no lyric requirement
@@ -35,9 +37,17 @@ package songscribe.layout;
  * </ul>
  */
 public record Spring(
-    double restSs, double strutSs, double weight, boolean liftExempt, double levelOffsetSs) {
+    double restSs,
+    double strutSs,
+    double yieldingRoomSs,
+    double weight,
+    boolean liftExempt,
+    double levelOffsetSs
+) {
 
     public static final double NORMAL_WEIGHT = 1.0;
+
+    private static final double NO_YIELDING_ROOM_SS = 0.0;
 
     public static Spring of(double restSs, double strutSs) {
         return of(restSs, strutSs, NORMAL_WEIGHT, false);
@@ -48,25 +58,37 @@ public record Spring(
     }
 
     public static Spring of(double restSs, double strutSs, double weight, boolean liftExempt, double levelOffsetSs) {
-        return new Spring(restSs, strutSs, weight, liftExempt, levelOffsetSs);
+        return new Spring(restSs, strutSs, NO_YIELDING_ROOM_SS, weight, liftExempt, levelOffsetSs);
     }
 
     public double naturalLengthSs() {
-        return Math.max(restSs, strutSs);
+        return Math.max(restSs, floorWithRoomSs());
+    }
+
+    /** The narrowest that the gap gets while the line has its yielding room. */
+    double floorWithRoomSs() {
+        return Math.max(strutSs, yieldingRoomSs);
     }
 
     public Spring withRestSs(double newRestSs) {
-        return of(newRestSs, strutSs, weight, liftExempt, levelOffsetSs);
+        return new Spring(newRestSs, strutSs, yieldingRoomSs, weight, liftExempt, levelOffsetSs);
     }
 
     public Spring withStrutAtLeastSs(double floorSs) {
-        return of(restSs, Math.max(strutSs, floorSs), weight, liftExempt, levelOffsetSs);
+        return new Spring(
+            restSs, Math.max(strutSs, floorSs), yieldingRoomSs, weight, liftExempt, levelOffsetSs);
+    }
+
+    Spring withYieldingRoomAtLeastSs(double roomSs) {
+        return new Spring(
+            restSs, strutSs, Math.max(yieldingRoomSs, roomSs), weight, liftExempt, levelOffsetSs);
     }
 
     /**
-     * The correction survives compression as an offset; the strut is untouched.
+     * The correction survives compression as an offset; the strut and the yielding room are untouched.
      */
     public Spring withCorrectionSs(double correctionSs) {
-        return of(restSs + correctionSs, strutSs, weight, liftExempt, levelOffsetSs + correctionSs);
+        return new Spring(
+            restSs + correctionSs, strutSs, yieldingRoomSs, weight, liftExempt, levelOffsetSs + correctionSs);
     }
 }

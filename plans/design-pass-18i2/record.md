@@ -50,18 +50,20 @@ acts on. A finding for a later step goes in *Findings raised*, not here.
   `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`, `bottomYSs`, `rightXSs` and `translateYSs`.
   The sites that remain construct from named locals or constants (for example `DynamicGeometry.java:54`). A
   role type for each component was refused. Do not reopen it for a call site that transposes two arguments.
-- `SpanEnd` stays one type, in the hairpin system. Its three readers are `HairpinEndpoints.dynamicTipXSs`
-  (`HairpinEndpoints.java:118`), the tuplet's `StructuralStacker.boundEdgeXSs`
-  (`layout/stacking/StructuralStacker.java:331,357`) and `TieLayout.attachedXSs`
-  (`layout/TieLayout.java:221`). Settled at the map of row 18i.
-- `HairpinEndpoints` owns the offset of a wedge tip from its own element: the origin of the anchor column,
-  the right edge of the end notehead, and the tip beside a text dynamic.
-  `HorizontalSpacingCalculator.hairpinLeftTipOffsetSs` and `hairpinRightTipOffsetSs`
-  (`layout/HorizontalSpacingCalculator.java:660-681`) state the same rules again, with equal values, and read
-  `HairpinEndpoints` instead. A tip that a meeting hairpin or the dynamic of a neighbor column decides
-  (`HairpinEndpoints.java:159,181`) is not an offset from one element, so it stays apart. Settled at the map
-  of row 18i.
+- `SpanEnd` stays one type, in the hairpin system. Its three readers are `HairpinEndpoints`, the tuplet's
+  `StructuralStacker.boundEdgeXSs` and `TieLayout.attachedXSs`. `HairpinEndpoints` and
+  `TieLayout.attachedXSs` also call its `inwardSign()`. Settled at the map of row 18i.
+- `HairpinEndpoints` owns the reference element and the offset of a wedge tip for all four tip rules. Spacing
+  asks it for the least distance between the origins of the two reference columns
+  (`HairpinEndpoints.requiredRoom`) and states no tip rule of its own. Settled at the map of row 18i.
 
 ## Findings raised
 
 ## Domain promises decided
+
+- A wedge keeps its minimum length while the line has room, and gets shorter on a line that would otherwise
+  run past the margin. This applies to every hairpin. A hairpin never makes a line too long and never causes
+  an edit to be refused.
+- A wedge between notes that the notator moved together keeps its minimum length, or the length that spacing
+  gave it on a full line, even when it then passes its last note and crosses the next hairpin. Only a right
+  tip that a text dynamic placed stays in its place there.

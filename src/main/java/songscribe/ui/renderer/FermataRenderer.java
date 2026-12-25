@@ -47,8 +47,8 @@ public final class FermataRenderer {
     ) {
         var decorationLayout = placed.layout();
         var fermataTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(decorationLayout.xSs(), SMuFLGlyph.FERMATA_ABOVE);
-        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
+        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(decorationLayout.xSs(), SMuFLGlyph.FERMATA_ABOVE);
+        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(RenderingUtils.decorationColor(

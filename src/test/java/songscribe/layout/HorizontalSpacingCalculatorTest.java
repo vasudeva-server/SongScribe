@@ -23,9 +23,11 @@ package songscribe.layout;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -36,7 +38,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Direction;
+import songscribe.dom.DynamicAttachment;
+import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -45,7 +50,9 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.HairpinMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -58,10 +65,13 @@ import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
@@ -75,7 +85,9 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
  * line's first note keeps the first-note gap before its ink, its accidental included, and its syllable
  * keeps its clearance from the header; removing the accidental or the syllable never moves the note
  * right. The "?" of a missing lyric keeps the usual gap from a syllable beside
- * it, and a note that a tie reaches has no "?" and gets no room for one.
+ * it, and a note that a tie reaches has no "?" and gets no room for one. A hairpin has room for its
+ * minimum length while the line has it, gets shorter only when every other gap is at its narrowest, and
+ * never makes a line too long.
  */
 class HorizontalSpacingCalculatorTest extends UnitTest {
 
@@ -341,7 +353,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var gapEndXSs = header.firstInkXSs();
         var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
 
-        column.setXSs(anchorXSs);
+        column.setSpacedXSs(anchorXSs);
 
         assertThat(inkLeftXSs)
             .as("the note's ink, its accidental included, keeps the first-note gap")
@@ -559,6 +571,234 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         return columns.get(2).getXSs() - columns.get(1).getXSs();
     }
 
+    /** The place of the notes of a hairpin on a line that has notes on both sides of them. */
+    private static final class HairpinLine {
+        static final int FIRST_INDEX = 2;
+        static final int SECOND_INDEX = 3;
+        static final int THIRD_INDEX = 4;
+        static final int LENGTH = 7;
+    }
+
+    /** A hairpin still to be added to a line. */
+    private record HairpinSpec(Hairpin.Kind kind, ElementRange range) {}
+
+    /**
+     * A line of {@link HairpinLine#LENGTH} crotchets with one hairpin, or two that meet.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param dynamics    the text dynamic on each note that has one, by the index of the note
+     * @param hairpins    in line order
+     */
+    private record HairpinCase(
+        String description, Map<Integer, DynamicType> dynamics, List<HairpinSpec> hairpins) {
+
+        HairpinCase withoutHairpins() {
+            return new HairpinCase(description, dynamics, List.of());
+        }
+
+        WedgedLine laidOutAt(double lineWidthSs) {
+            return atLineWidth(lineWidthSs, this::laidOut);
+        }
+
+        WedgedLine laidOutOverfull() {
+            return LineLayouts.atOverfullWidth(this::laidOut);
+        }
+
+        private WedgedLine laidOut() {
+            var song = buildSong(
+                draft -> IntStream.range(0, HairpinLine.LENGTH).forEach(index -> draft.append(noteAt(index))),
+                draft -> draft.append(crotchet()));
+            var line = song.getLine(0);
+            var added = hairpins.stream()
+                .map(spec -> addInEdit(song, () -> hairpinOver(line, spec.kind(), spec.range())))
+                .toList();
+
+            return new WedgedLine(line, added, LineLayouts.layOut(line));
+        }
+
+        private StaffElement noteAt(int index) {
+            var dynamicType = dynamics.get(index);
+
+            return dynamicType == null ? crotchet() : marked(crotchet(), new DynamicAttachment(dynamicType));
+        }
+
+        /** Whether the room of a hairpin can widen the gap after the note at {@code index}. */
+        boolean reachesGapAfter(int index) {
+            var reached = Stream.concat(
+                dynamics.keySet().stream(),
+                hairpins.stream().flatMap(spec -> Stream.of(spec.range().begin(), spec.range().end())))
+                .mapToInt(Integer::intValue)
+                .summaryStatistics();
+
+            return index >= reached.getMin() && index < reached.getMax();
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record WedgedLine(Line line, List<Hairpin> hairpins, LayoutResult layout) {
+
+        boolean fits() {
+            return !layout.overflowsStaffWidth();
+        }
+
+        List<LayoutResult.DecorationLayout> wedges() {
+            return hairpins.stream()
+                .map(hairpin -> layout.decorationLayouts().requireDecorationLayout(hairpin))
+                .toList();
+        }
+
+        boolean hasShortWedge() {
+            return wedges().stream()
+                .anyMatch(wedge -> wedge.widthSs() < HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS);
+        }
+
+        double noteXSs(int index) {
+            return layout.getElementXSs(line.getElement(index));
+        }
+
+        double gapAfterSs(int index) {
+            return noteXSs(index + 1) - noteXSs(index);
+        }
+    }
+
+    static Stream<HairpinCase> hairpinCases() {
+        var overTwoNotes = new HairpinSpec(
+            Hairpin.Kind.CRESCENDO, new ElementRange(HairpinLine.FIRST_INDEX, HairpinLine.SECOND_INDEX));
+        var overThreeNotes = new HairpinSpec(
+            Hairpin.Kind.CRESCENDO, new ElementRange(HairpinLine.FIRST_INDEX, HairpinLine.THIRD_INDEX));
+        var fromSecondNote = new HairpinSpec(
+            Hairpin.Kind.DIMINUENDO, new ElementRange(HairpinLine.SECOND_INDEX, HairpinLine.THIRD_INDEX));
+
+        return Stream.of(
+            new HairpinCase("two notes with no dynamic", Map.of(), List.of(overTwoNotes)),
+            new HairpinCase("two notes with a dynamic on the first",
+                Map.of(HairpinLine.FIRST_INDEX, DynamicType.FORTE), List.of(overTwoNotes)),
+            new HairpinCase("two notes with a dynamic on the last",
+                Map.of(HairpinLine.SECOND_INDEX, DynamicType.FORTE), List.of(overTwoNotes)),
+            new HairpinCase("two notes with a dynamic on each",
+                Map.of(HairpinLine.FIRST_INDEX, DynamicType.MEZZO_FORTE,
+                    HairpinLine.SECOND_INDEX, DynamicType.FORTISSIMO),
+                List.of(overTwoNotes)),
+            new HairpinCase("three notes with a dynamic on the first and on the third",
+                Map.of(HairpinLine.FIRST_INDEX, DynamicType.MEZZO_FORTE,
+                    HairpinLine.THIRD_INDEX, DynamicType.FORTISSIMO),
+                List.of(overThreeNotes)),
+            new HairpinCase("two notes with a dynamic on the first, and a diminuendo from the second",
+                Map.of(HairpinLine.FIRST_INDEX, DynamicType.FORTE), List.of(overTwoNotes, fromSecondNote)),
+            new HairpinCase("two notes with a dynamic on the first and on the note after the second",
+                Map.of(HairpinLine.FIRST_INDEX, DynamicType.FORTE,
+                    HairpinLine.THIRD_INDEX, DynamicType.MEZZO_FORTE),
+                List.of(overTwoNotes))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hairpinCases")
+    void testEveryWedgeHasItsMinimumLengthOnALineWithRoomToSpare(HairpinCase testCase) {
+        var wedges = testCase.laidOutAt(WIDEST_MARGIN_SS).wedges();
+
+        assertThat(wedges).allSatisfy(wedge ->
+            assertThat(wedge.widthSs()).isGreaterThanOrEqualTo(HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS));
+
+        for (var i = 1; i < wedges.size(); i++) {
+            var before = wedges.get(i - 1);
+
+            assertThat(wedges.get(i).xSs())
+                .as("the start of a wedge that meets the one before it")
+                .isGreaterThanOrEqualTo(before.xSs() + before.widthSs() - TOLERANCE_SS);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hairpinCases")
+    void testAWedgeGetsShorterOnlyWhenEveryOtherGapIsAtItsNarrowest(HairpinCase testCase) {
+        var overfull = testCase.laidOutOverfull();
+        var lengthsBeforeSs = testCase.hairpins().stream().map(_ -> 0.0).toList();
+        var linesWithAShortWedge = 0;
+
+        for (var lineWidthSs : hairpinLineWidths()) {
+            var wedged = testCase.laidOutAt(lineWidthSs);
+
+            if (!wedged.fits()) {
+                continue;
+            }
+
+            var lengthsSs = wedged.wedges().stream().map(LayoutResult.DecorationLayout::widthSs).toList();
+
+            for (var i = 0; i < lengthsSs.size(); i++) {
+                assertThat(lengthsSs.get(i))
+                    .as("the length of wedge %d at a line width of %s, against a narrower line", i, lineWidthSs)
+                    .isGreaterThanOrEqualTo(lengthsBeforeSs.get(i) - TOLERANCE_SS);
+            }
+
+            lengthsBeforeSs = lengthsSs;
+
+            if (!wedged.hasShortWedge()) {
+                continue;
+            }
+
+            linesWithAShortWedge++;
+
+            for (var i = 0; i < HairpinLine.LENGTH - 1; i++) {
+                if (!testCase.reachesGapAfter(i)) {
+                    assertThat(wedged.gapAfterSs(i))
+                        .as("the gap after note %d at a line width of %s", i, lineWidthSs)
+                        .isCloseTo(overfull.gapAfterSs(i), within(TOLERANCE_SS));
+                }
+            }
+        }
+
+        if (!testCase.dynamics().isEmpty()) {
+            assertThat(linesWithAShortWedge).as("the lines with a short wedge").isPositive();
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hairpinCases")
+    void testALineFitsWithItsHairpinsExactlyWhenItFitsWithoutThem(HairpinCase testCase) {
+        var bare = testCase.withoutHairpins();
+        var fittingLines = 0;
+        var lineWidthsSs = hairpinLineWidths();
+
+        for (var lineWidthSs : lineWidthsSs) {
+            var fitsWithout = bare.laidOutAt(lineWidthSs).fits();
+
+            assertThat(testCase.laidOutAt(lineWidthSs).fits())
+                .as("whether the line fits at a line width of %s", lineWidthSs)
+                .isEqualTo(fitsWithout);
+
+            if (fitsWithout) {
+                fittingLines++;
+            }
+        }
+
+        assertThat(fittingLines)
+            .as("the range holds widths that fit and widths that do not")
+            .isPositive()
+            .isLessThan(lineWidthsSs.length);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hairpinCases")
+    void testHairpinsMoveNoNoteOnALineThatIsFarTooFull(HairpinCase testCase) {
+        var wedged = testCase.laidOutOverfull();
+        var bare = testCase.withoutHairpins().laidOutOverfull();
+
+        assertThat(wedged.fits()).isFalse();
+
+        for (var i = 0; i < HairpinLine.LENGTH; i++) {
+            assertThat(wedged.noteXSs(i)).as("note %d", i).isCloseTo(bare.noteXSs(i), within(TOLERANCE_SS));
+        }
+    }
+
+    private static double[] hairpinLineWidths() {
+        return lineWidths(NARROWEST_MARGIN_SS, WIDEST_MARGIN_SS, MARGIN_STEP_SS).toArray();
+    }
+
     /**
      * @return the columns of {@code line} where the solve puts them, or {@code null} when the line
      *     does not fit
@@ -573,10 +813,10 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             return null;
         }
 
-        columns.getFirst().setXSs(solution.firstXSs());
+        columns.getFirst().setSpacedXSs(solution.firstXSs());
 
         for (var i = 1; i < columns.size(); i++) {
-            columns.get(i).setXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
+            columns.get(i).setSpacedXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
         }
 
         return lineColumns;

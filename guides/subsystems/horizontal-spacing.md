@@ -17,3 +17,9 @@ Read `HorizontalSpacingCalculator` first.
 - `SpringSpacer`
 - `SpringSolveResult`
 - `OpticalSpacing`
+
+## Rules
+
+- Take the place of a hairpin's tip only from `HairpinEndpoints`.
+- Give a hairpin its room as yielding room, never as a strut, because a hairpin must never make a
+  line too long or cause an edit to be refused.

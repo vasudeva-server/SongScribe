@@ -217,7 +217,7 @@ class LineCrossingLimitsTest extends UnitTest {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
         var lastColumn = columns.columns().getLast();
         var shortfallSs = testCase.lastElementAt() == LastElementAt.STAFF_END ? 0.0 : SHORTFALL_SS;
-        lastColumn.setXSs(lineWidthSs - lastColumn.getRightExtentSs() - shortfallSs);
+        lastColumn.setSpacedXSs(lineWidthSs - lastColumn.getRightExtentSs() - shortfallSs);
         var stopXSs = testCase.stop() == ExpectedStop.LAST_BAR ? lastColumn.getXSs() : lineWidthSs;
 
         assertOnlyATieKeepsAGap(new StaffHeader(line.getRunningKey()), columns, stopXSs);

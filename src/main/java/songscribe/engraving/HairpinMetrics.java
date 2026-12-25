@@ -26,8 +26,7 @@ package songscribe.engraving;
 public final class HairpinMetrics {
 
     /**
-     * From LilyPond's {@code Hairpin.minimum-length}. Spacing pushes the notes apart rather than
-     * squashing the wedge.
+     * LilyPond's {@code Hairpin.minimum-length}.
      */
     public static final double MINIMUM_LENGTH_SS = 2.0;
 

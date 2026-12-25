@@ -20,8 +20,6 @@
 
 package songscribe.layout;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.Span;
@@ -55,36 +53,67 @@ public final class HairpinEndpoints {
      * No tip is held within the hairpin's own columns: a tip beside a text dynamic before the
      * anchor lies left of the anchor column.
      * <p>
-     * <b>Minimum length.</b> When a wedge comes out shorter than
-     * {@link HairpinMetrics#MINIMUM_LENGTH_SS}, its right tip moves right until it is that long,
-     * unless a dynamic placed the right tip.
+     * <b>Notes moved by hand.</b> When the notator's nudges make a wedge shorter, its right tip
+     * moves right until the wedge has {@link HairpinMetrics#MINIMUM_LENGTH_SS}, or the length that
+     * spacing gave it when that is less. It can then pass the end note and cross a hairpin that
+     * starts there. A wedge that spacing itself left short stays short. A right tip that a text
+     * dynamic placed does not move for this, because it would go back under the glyph that it
+     * clears.
      * <p>
-     * <b>A dynamic-placed right tip.</b> A right tip a text dynamic placed (rule 1 or 3) is not
-     * lengthened, since lengthening would drive it back under the glyph it clears. It moves only
-     * when it falls left of the left tip, and then only onto it: the wedge has zero width.
+     * <b>Zero width.</b> A right tip left of the left tip moves onto it.
      *
      * @param lineColumns the columns of the line that has {@code hairpin} as a span
      * @return the extent of the wedge, from its left (anchor-side) tip to its right (end-side) tip
      * @invariant the footprint's width is not negative
      */
-    public static Footprint compute(Hairpin hairpin, LineColumns lineColumns) {
-        var x1Ss = tip(hairpin, lineColumns, SpanEnd.LEFT).xSs();
-        var rightTip = tip(hairpin, lineColumns, SpanEnd.RIGHT);
-        var x2Ss = rightTip.xSs();
+    public static Footprint footprint(Hairpin hairpin, LineColumns lineColumns) {
+        var line = lineColumns.line();
+        var leftTip = tip(hairpin, line, SpanEnd.LEFT);
+        var rightTip = tip(hairpin, line, SpanEnd.RIGHT);
+        var leftColumn = lineColumns.require(leftTip.element());
+        var rightColumn = lineColumns.require(rightTip.element());
 
-        if (rightTip.placedBy() == Placer.DYNAMIC) {
-            // LilyPond does not widen at all: it warns and collapses a negative width
-            // (hairpin.cc:292-298).
-            x2Ss = Math.max(x2Ss, x1Ss);
-        } else if (x2Ss - x1Ss < HairpinMetrics.MINIMUM_LENGTH_SS) {
-            // LilyPond warns "crescendo too small" and collapses to 0; extending rightward keeps
-            // the wedge visible. Safe even when a dynamic placed the *left* tip: widening moves
-            // the right tip away from that glyph, and a dynamic anywhere on the right would have
-            // placed the right tip instead, taking the branch above.
-            x2Ss = x1Ss + HairpinMetrics.MINIMUM_LENGTH_SS;
-        }
+        var leftXSs = leftColumn.getXSs() + leftTip.offsetSs();
+        var rightXSs = rightColumn.getXSs() + rightTip.offsetSs();
 
-        return Footprint.spanning(x1Ss, x2Ss);
+        // LilyPond's Hairpin::print collapses a wedge that is too short to nothing. The least length
+        // keeps a wedge visible between notes that were moved together by hand.
+        var leastLengthSs = switch (rightTip.placedBy()) {
+            case DYNAMIC -> 0.0;
+            case NOTE -> {
+                var spacedLengthSs = rightColumn.getSpacedXSs() + rightTip.offsetSs()
+                    - (leftColumn.getSpacedXSs() + leftTip.offsetSs());
+
+                yield Math.clamp(spacedLengthSs, 0.0, HairpinMetrics.MINIMUM_LENGTH_SS);
+            }
+        };
+
+        return Footprint.spanning(leftXSs, Math.max(rightXSs, leftXSs + leastLengthSs));
+    }
+
+    /**
+     * The room that the wedge of one hairpin needs between two columns.
+     *
+     * @param leftElement  the element whose column the left tip is measured from; it can stand before
+     *                     the hairpin
+     * @param rightElement the element whose column the right tip is measured from; it can stand after
+     *                     the hairpin
+     * @param distanceSs   the least distance between the origins of the two columns at which the
+     *                     wedge has {@link HairpinMetrics#MINIMUM_LENGTH_SS}
+     */
+    record RequiredRoom(StaffElement leftElement, StaffElement rightElement, double distanceSs) {}
+
+    /**
+     * @param line the line that has {@code hairpin} as a span
+     */
+    static RequiredRoom requiredRoom(Hairpin hairpin, Line line) {
+        var leftTip = tip(hairpin, line, SpanEnd.LEFT);
+        var rightTip = tip(hairpin, line, SpanEnd.RIGHT);
+
+        return new RequiredRoom(
+            leftTip.element(),
+            rightTip.element(),
+            HairpinMetrics.MINIMUM_LENGTH_SS + leftTip.offsetSs() - rightTip.offsetSs());
     }
 
     /** What a tip is placed against. */
@@ -93,97 +122,63 @@ public final class HairpinEndpoints {
         NOTE
     }
 
-    /** One tip of the wedge. */
-    private record Tip(double xSs, Placer placedBy) {
-    }
-
     /**
-     * The end of the hairpin that a tip is placed on, with what around it can move the tip.
+     * One tip of the wedge, as an offset, so that it can be read before the columns have positions.
      *
-     * @param outsideDynamic the dynamic on the element just outside the bound; null when the line
-     *                       has no such element, or that element has no dynamic
-     * @param meetsHere      matches a hairpin whose opposite end is on this bound
+     * @param element  the element whose column the tip is measured from
+     * @param offsetSs from the origin of that column
      */
-    private record Bound(
-        ElementColumn column,
-        @Nullable DynamicGeometry outsideDynamic,
-        Span.RangePredicate meetsHere
-    ) {
+    private record Tip(StaffElement element, double offsetSs, Placer placedBy) {
 
-        static Bound of(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
-            var range = hairpin.range();
-            var spanColumns = lineColumns.spanColumns(hairpin);
-            var line = lineColumns.line();
-
-            return switch (end) {
-                case LEFT -> new Bound(
-                    spanColumns.anchorColumn(),
-                    dynamicAt(line, range.begin() - 1),
-                    Span.endingAt(range.begin()));
-                case RIGHT -> new Bound(
-                    spanColumns.endColumn(),
-                    dynamicAt(line, range.end() + 1),
-                    Span.anchoredAt(range.end()));
-            };
-        }
-
-        private static @Nullable DynamicGeometry dynamicAt(Line line, int index) {
-            return line.hasIndex(index) ? DynamicGeometry.on(line.getElement(index)) : null;
+        static Tip clearOf(DynamicGeometry dynamic, SpanEnd end) {
+            return new Tip(dynamic.element(), dynamicTipOffsetSs(dynamic, end), Placer.DYNAMIC);
         }
     }
 
-    private static Tip tip(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
-        var bound = Bound.of(hairpin, lineColumns, end);
-        var column = bound.column();
-        var element = column.getElement();
+    private static Tip tip(Hairpin hairpin, Line line, SpanEnd end) {
+        var boundElement = switch (end) {
+            case LEFT -> hairpin.getAnchorElement();
+            case RIGHT -> hairpin.getEndElement();
+        };
 
-        // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond checks
-        // the bound's text interface (hairpin.cc:216) before the adjacent-spanners scan (:222), so
+        // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond's
+        // Hairpin::print tests the bound for Text_interface before it scans adjacent-spanners, so
         // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-        var ownDynamic = DynamicGeometry.on(element);
+        var ownDynamic = DynamicGeometry.on(boundElement);
 
         if (ownDynamic != null) {
-            return new Tip(dynamicTipXSs(lineColumns, ownDynamic, end), Placer.DYNAMIC);
+            return Tip.clearOf(ownDynamic, end);
         }
 
-        if (lineColumns.line().spanRegistry().hasSpan(Hairpin.class, bound.meetsHere())) {
-            // hairpin.cc:257 — x_points[d] = e.center() - d * padding / 3, with d == LEFT == -1.
+        var range = hairpin.range();
+        var meetsHere = switch (end) {
+            case LEFT -> Span.endingAt(range.begin());
+            case RIGHT -> Span.anchoredAt(range.end());
+        };
+
+        if (line.spanRegistry().hasSpan(Hairpin.class, meetsHere)) {
+            // The back-to-back case of Hairpin::print: x_points[d] = e.center() - d * padding / 3,
+            // with d == LEFT == -1.
             return new Tip(
-                column.getNoteheadCenterXSs()
+                boundElement,
+                NoteGeometry.getNoteheadCenterXSs(boundElement)
                     + end.inwardSign() * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
                 Placer.NOTE);
         }
 
-        var outsideDynamic = bound.outsideDynamic();
+        var outsideIndex = switch (end) {
+            case LEFT -> range.begin() - 1;
+            case RIGHT -> range.end() + 1;
+        };
+        var outsideDynamic = line.hasIndex(outsideIndex)
+            ? DynamicGeometry.on(line.getElement(outsideIndex))
+            : null;
 
         if (outsideDynamic != null) {
-            return new Tip(dynamicTipXSs(lineColumns, outsideDynamic, end), Placer.DYNAMIC);
+            return Tip.clearOf(outsideDynamic, end);
         }
 
-        return new Tip(column.getXSs() + bareTipOffsetSs(element, end), Placer.NOTE);
-    }
-
-    private static double dynamicTipXSs(LineColumns lineColumns, DynamicGeometry dynamic, SpanEnd end) {
-        return lineColumns.require(dynamic.element()).getXSs() + dynamicTipOffsetSs(dynamic, end);
-    }
-
-    /**
-     * This is an offset and not an X on the line, so that it can be read before the columns have
-     * positions.
-     *
-     * @param element the element on the hairpin's bound at {@code end}
-     * @return the offset, from the origin of the column of {@code element}, of the tip that this
-     *     element alone decides: by rule 1 of {@link #compute} when it has a text dynamic, and by
-     *     rule 4 otherwise
-     */
-    static double ownTipOffsetSs(StaffElement element, SpanEnd end) {
-        var dynamic = DynamicGeometry.on(element);
-
-        if (dynamic == null) {
-            return bareTipOffsetSs(element, end);
-        }
-
-        return dynamicTipOffsetSs(dynamic, end);
+        return new Tip(boundElement, bareTipOffsetSs(boundElement, end), Placer.NOTE);
     }
 
     private static double bareTipOffsetSs(StaffElement element, SpanEnd end) {

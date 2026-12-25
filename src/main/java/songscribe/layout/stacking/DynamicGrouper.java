@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -33,9 +35,6 @@ import songscribe.layout.DynamicGeometry;
  * Partitions a line's hairpins and text dynamics into the groups that must share one vertical
  * reference line, a port of LilyPond's {@code DynamicLineSpanner}
  * ({@code lily/dynamic-align-engraver.cc}).
- * <p>
- * This class only decides <em>which</em> marks belong together; {@link StructuralStacker}
- * computes the shared Y and places them.
  * <p>
  * The rule:
  * <ul>
@@ -83,7 +82,28 @@ public final class DynamicGrouper {
         }
 
         /** A text dynamic of a group. */
-        record OfDynamic(DynamicGeometry geometry, int elementIndex) implements Member {
+        final class OfDynamic implements Member {
+
+            private final DynamicGeometry geometry;
+            private final int elementIndex;
+
+            private OfDynamic(DynamicGeometry geometry, int elementIndex) {
+                this.geometry = geometry;
+                this.elementIndex = elementIndex;
+            }
+
+            /**
+             * @return null when the element at {@code elementIndex} has no text dynamic
+             */
+            static @Nullable OfDynamic on(Line line, int elementIndex) {
+                var geometry = DynamicGeometry.on(line.getElement(elementIndex));
+
+                return geometry == null ? null : new OfDynamic(geometry, elementIndex);
+            }
+
+            public DynamicGeometry geometry() {
+                return geometry;
+            }
 
             @Override
             public int leftIndex() {
@@ -152,13 +172,12 @@ public final class DynamicGrouper {
 
     private static void addDynamics(Line line, List<Cluster> clusters) {
         for (var i = 0; i < line.elementCount(); i++) {
-            var geometry = DynamicGeometry.on(line.getElement(i));
+            var member = Member.OfDynamic.on(line, i);
 
-            if (geometry == null) {
+            if (member == null) {
                 continue;
             }
 
-            var member = new Member.OfDynamic(geometry, i);
             Cluster target = null;
 
             for (var iterator = clusters.iterator(); iterator.hasNext(); ) {

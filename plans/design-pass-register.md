@@ -863,17 +863,13 @@ the reason for it is still in hand.
   which `MarkRegions` rejects when broken: its highest region starts at vertical offset 0 and its leftmost
   at horizontal offset 0.
 - **→ Pass 18i5.** The ending system owns the whole horizontal ink of an ending, as one `Footprint` of the
-  `BracketRange.Pair`: `HairpinEndpoints.compute` and `TrillGeometry.inkExtentSs` return a `Footprint`
+  `BracketRange.Pair`: `HairpinEndpoints.footprint` and `TrillGeometry.inkExtentSs` return a `Footprint`
   too. Today `EndingBracketGeometry.inkLeftXSs` gives the left edge, and
   `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:632-635`) computes the right edge
   from the second bracket and `HALF_STROKE_SS`. `Volta` reads the footprint. Settled at the map of row 18i.
 - **→ Pass 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
-  `HairpinEndpoints.dynamicTipXSs` (`HairpinEndpoints.java:118`), the tuplet's
-  `StructuralStacker.boundEdgeXSs` (`layout/stacking/StructuralStacker.java:331,357`) and
-  `TieLayout.attachedXSs` (`layout/TieLayout.java:221`). Settled at the map of row 18i.
-- **→ Pass 18j.** `HorizontalSpacingCalculator.hairpinReservationFloorSs` (`:641`) ignores a hairpin that
-  meets another hairpin and the dynamic of a neighbor column, which `HairpinEndpoints` obeys, so the floor
-  reserves too little there. A correction changes the spacing of a line.
+  `HairpinEndpoints`, the tuplet's `StructuralStacker.boundEdgeXSs` and `TieLayout.attachedXSs`.
+  `HairpinEndpoints` and `TieLayout.attachedXSs` also call its `inwardSign()`. Settled at the map of row 18i.
 - **→ Pass 18i4.** The tuplet system owns the slope and the clearance of the bracket: `computeTupletSlopeDySs`
   (`layout/stacking/StructuralStacker.java:302`), `boundEdgeXSs`, `computeTupletClearanceLeftYSs` (`:172`),
   and the records `BracketLine` (`:218`) and `ScriptObstacle` (`:276`) move to `layout`. The stacker keeps
@@ -899,37 +895,38 @@ the reason for it is still in hand.
   `LayoutResult.tieLayouts()` therefore holds no layout for a tie that `of` refused.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   pins at the staff end the terminal of the last line or the bar before a cautionary, and applies the
-  notator's nudges, which `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:211`),
-  `positionTerminalFlushRight` (`:281`) and `HorizontalNudges.apply` (`HorizontalNudges.java:225`, called at
-  `LayoutEngine.java:160`) do today through the package-private `ElementColumn.setXSs`
-  (`ElementColumn.java:383`). It answers the element that it pinned, which `HorizontalPlacement` records.
+  notator's nudges. It answers the element that it pinned, which `HorizontalPlacement` records.
+  `ElementColumn` holds the X that spacing solved and the nudge apart. `LayoutEngine.placeColumnsHorizontally`
+  and `positionTerminalFlushRight` write the first with `setSpacedXSs`, and `HorizontalNudges.apply` writes the
+  second with `setNudgeSs`. `HairpinEndpoints` and `LayoutResult.spacedXSs` read the first, so the placing
+  operation must keep the two apart.
   The operation computes the place of the cautionary and the `LineCrossingLimits` of the ties once. The limit
   of the offsets and `TieLayout.of` read the same values, so the result of a layout step no longer depends on
   whether it runs before or after `HorizontalNudges.apply`.
-  `LineCrossingLimits.exitAnchor` (`LineEndAnchor`, `layout/LineCrossingLimits.java:41`) says whether the
+  `LineCrossingLimits.exitAnchor` (`LineEndAnchor`) says whether the
   exit of a line stands against the staff or after the music. `CautionaryKeySignature.placeIn` records it,
   and the offsets hold a note back to the right for its broken tie only where the exit stands against the
   staff.
   The nudges limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
-  (`HorizontalSpacingCalculator.java:85`) right of the member before it
+  right of the member before it
   (`HorizontalNudges.keepApart`, `limitFacingPair`), because `BeamScoring.solve`
-  (`LayoutEngine.java:353`) requires stems strictly increasing in X and otherwise ends the app
-  (`BeamScoring.java:693`). They limit the two notes of a tie by the same rule, and a note of a tie that
+  requires stems strictly increasing in X and otherwise ends the app. They limit the two notes of a tie by the same rule, and a note of a tie that
   crosses a line break by the `LineCrossingLimits` of the line before the nudges, because a tie needs room
   (see *Settled promises → Marks moved by hand*). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
-  through `LayoutEngine.horizontalNudges` (`:92`) and `OpeningNoteOffsetLimits`. `solveLine` stays the
-  read-only solve. `MeasuredLine.solution` (`MeasuredLine.java:58`) hands it out, and
+  through `LayoutEngine.horizontalNudges` and `OpeningNoteOffsetLimits`. `solveLine` stays the
+  read-only solve. `MeasuredLine.solution` hands it out, and
   `InsertionSpacingCalculator` reads the cautionary and the X of the bar before it from that, and builds its
-  own springs (`buildIdealSprings`, `InsertionSpacingCalculator.java:72`) over the columns without the song's
-  final bar. Seven test classes write `setXSs` too (`CautionaryKeySignatureTest`, `EndingBracketGeometryTest`,
+  own springs (`buildIdealSprings`) over the columns without the song's
+  final bar. Seven test classes write `setSpacedXSs` too (`CautionaryKeySignatureTest`, `EndingBracketGeometryTest`,
   `HairpinEndpointsTest`, `HorizontalSpacingCalculatorTest`, `LineCrossingLimitsTest`,
   `LyricLayoutBuilderTest`, `TieLayoutTest`).
 - **→ Pass 18j.** `HorizontalSpacingCalculator.solveLine` decides a line's cautionary once, and its
   `LineSolution` hands out the cautionary, the `StaffFit` and the X of a bar pinned before the cautionary. Do
   not derive any of the three again from a solved line.
-- **→ Pass 18j.** `HorizontalSpacingCalculator` holds the solve and the hairpin and glissando floors
-  together. `LyricPlace` sizes the room for a pair's
+- **→ Pass 18j.** `HorizontalSpacingCalculator` holds the solve, the room for hairpins and the glissando
+  floor together. A hairpin's room yields and is not a strut, and it never widens the gap of a paired grace
+  note past its natural length. `LyricPlace` sizes the room for a pair's
   syllable over every distance from `calculateMinimumPairDistanceSs` to `naturalGraceHostDistanceSs`,
   which adds `OpticalSpacing.correctionSs` to the ideal distance and no hairpin. A change to how the solve
   spaces that gap changes this method with it, or a compressed or justified line cuts a melisma short.
@@ -1140,17 +1137,17 @@ the reason for it is still in hand.
 - **→ Pass 18j.** These take adjacent values of one type that a call can swap without a compile error. The
   methods that take a left and a right `ElementColumn` take a `ColumnGap` (`layout/ColumnGap.java`), which
   is that pair; add no second type for it. They are in `HorizontalSpacingCalculator`
-  (`calculateMinimumColumnSpacingSs` `:85`, `GapKind.from` `:122`, `rightExtentFacingSs` `:182`,
-  `calculateMinimumPairDistanceSs` `:195`, `graceCompressionFloorSs` `:233`, `idealGraceHostDistanceSs`
-  `:242`, `naturalGraceHostDistanceSs` `:251`, `whitespaceSs` `:512`, `appendCorrectionBreakdown` `:516`,
-  `leftInkSs` `:561`, `restFactorFor` `:572`, `isBeamInternalGap` `:576`, `isTightBeamGap` `:580`,
-  `glissandoReservationFloorSs` `:617`, `hairpinReservationFloorSs` `:641`, `bothShorterThanEighth`
-  `:683`), in `OpticalSpacing` (`correctionSs` `:87`, `verticalOverlapSs` `:93`,
-  `oppositeStemCorrectionSs` `:102`, `sameDirectionCorrectionSs` `:129`,
-  `downstemAfterBarlineCorrectionSs` `:159`). Also `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
-  `HorizontalNudges.limitFacingPair` (`HorizontalNudges.java:297`) is not one of them: it takes a `Link`
-  (`:88`), two columns that a beam or a tie keeps in line order. Do not make it a `ColumnGap`, which is two
-  neighboring columns with their lyric places.
+  (`calculateMinimumPairDistanceSs`, `graceCompressionFloorSs`, `idealGraceHostDistanceSs`,
+  `naturalGraceHostDistanceSs`, `whitespaceSs`, `appendCorrectionBreakdown`, `leftInkSs`, `restFactorFor`,
+  `glissandoReservationFloorSs`), in `OpticalSpacing` (`correctionSs`, `verticalOverlapSs`,
+  `oppositeStemCorrectionSs`, `sameDirectionCorrectionSs`, `downstemAfterBarlineCorrectionSs`). Also
+  `OpticalSpacing.saturatedMagnitudeSs`.
+  `HorizontalNudges.limitFacingPair` is not one of them: it takes a `Link`, two columns that a beam or a tie
+  keeps in line order. Do not make it a `ColumnGap`, which is two neighboring columns with their lyric places.
+  `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs` is not one of them either, and neither is what
+  it passes its two columns to (`rightExtentFacingSs`, `GapKind.from`, `isBeamInternalGap`, `isTightBeamGap`,
+  `bothShorterThanEighth`): `HorizontalNudges.Link` calls it with two columns that need not be neighbors, and
+  a `ColumnGap` is always two neighbors.
 - **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:529`) and `Sloped` (`:575`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type

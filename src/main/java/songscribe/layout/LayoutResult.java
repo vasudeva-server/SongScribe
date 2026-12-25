@@ -178,7 +178,7 @@ public final class LayoutResult {
      * @return the X that spacing solved for the element, before its stored offset moved it
      */
     double spacedXSs(StaffElement element) {
-        return getElementXSs(element) - placement.nudges().limitedNudgeSs(element);
+        return requireElementColumn(element).getSpacedXSs();
     }
 
     /**

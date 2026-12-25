@@ -380,8 +380,6 @@ public class StructuralStacker {
     private void stackDynamicsGroup(DynamicGrouper.Group group, LineColumns lineColumns) {
         var members = group.members();
 
-        // Pass 1: resolve each member's footprint and the reference line it would demand alone,
-        // reserving nothing.
         var placements = new ArrayList<DynamicPlacement<?>>(members.size());
         var groupReferenceYSs = Double.POSITIVE_INFINITY;
 
@@ -389,17 +387,12 @@ public class StructuralStacker {
             var placement = resolvePlacement(member, lineColumns);
             placements.add(placement);
             // All dynamics sit above the staff, so the most outward demand is the smallest Y.
-            groupReferenceYSs = Math.min(groupReferenceYSs, placement.referenceYSs());
+            groupReferenceYSs = Math.min(groupReferenceYSs, placement.demandedReferenceYSs());
         }
 
-        // Pass 2: place and reserve left to right, each member's inner edge derived from the
-        // shared line by inverting the relation that pass 1 computes for its demand.
         for (var placement : placements) {
-            var edge = new InnerEdge(Direction.UP,
-                groupReferenceYSs + placement.innerEdgeOffsetSs(), placement.marginSs());
-
-            structuralLayer.placeAtInnerEdge(
-                placement.element(), Outline.flat(placement.footprint()), edge);
+            structuralLayer.placeAtInnerEdge(placement.element(),
+                Outline.flat(placement.footprint()), placement.innerEdgeFor(groupReferenceYSs));
         }
     }
 
@@ -414,13 +407,13 @@ public class StructuralStacker {
     }
 
     private DynamicPlacement<Hairpin> resolveHairpinPlacement(Hairpin hairpin, LineColumns lineColumns) {
-        var footprint = HairpinEndpoints.compute(hairpin, lineColumns);
-        var innerEdgeOffsetSs = hairpin.intrinsicHeightSs() / 2;
-        var innerEdgeYSs =
-            structuralLayer.anchoredInnerEdgeYSs(footprint, hairpinAnchor(hairpin));
+        var footprint = HairpinEndpoints.footprint(hairpin, lineColumns);
+        var anchor = hairpinAnchor(hairpin);
+        var aloneEdge = new InnerEdge(anchor.direction(),
+            structuralLayer.anchoredInnerEdgeYSs(footprint, anchor), HAIRPIN_MARGIN_SS);
 
-        return new DynamicPlacement<>(hairpin, footprint, HAIRPIN_MARGIN_SS,
-            innerEdgeOffsetSs, innerEdgeYSs - innerEdgeOffsetSs);
+        return new DynamicPlacement<>(
+            hairpin, footprint, aloneEdge, hairpin.intrinsicHeightSs() / 2);
     }
 
     private static StaffAnchor hairpinAnchor(Hairpin hairpin) {
@@ -438,25 +431,33 @@ public class StructuralStacker {
         // that reads level across p, f and mf. The ink's bottom is positive because a descender
         // drops below the baseline.
         var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + geometry.inkSs().bottomSs();
-        var innerEdgeYSs =
-            structuralLayer.clampedInnerEdgeYSs(Outline.flat(footprint), DYNAMIC_SIDE);
+        var aloneEdge = new InnerEdge(DYNAMIC_SIDE.direction(),
+            structuralLayer.clampedInnerEdgeYSs(Outline.flat(footprint), DYNAMIC_SIDE),
+            DYNAMIC_SIDE.paddingSs());
 
-        return new DynamicPlacement<>(geometry.dynamic(), footprint, DYNAMIC_SIDE.paddingSs(),
-            innerEdgeOffsetSs, innerEdgeYSs - innerEdgeOffsetSs);
+        return new DynamicPlacement<>(geometry.dynamic(), footprint, aloneEdge, innerEdgeOffsetSs);
     }
 
     /**
      * The demand of one member of a dynamics group, before the shared line is known.
      *
+     * @param aloneEdge         the inner edge the member would have if it were alone
      * @param innerEdgeOffsetSs how far the member's inner edge sits below the group's reference line
-     * @param referenceYSs      the reference line the member would demand if it were alone
      */
     private record DynamicPlacement<E extends OffsetMark & IntrinsicHeight>(
         E element,
         Footprint footprint,
-        double marginSs,
-        double innerEdgeOffsetSs,
-        double referenceYSs) {
+        InnerEdge aloneEdge,
+        double innerEdgeOffsetSs) {
+
+        double demandedReferenceYSs() {
+            return aloneEdge.ySs() - innerEdgeOffsetSs;
+        }
+
+        InnerEdge innerEdgeFor(double groupReferenceYSs) {
+            return new InnerEdge(aloneEdge.direction(),
+                groupReferenceYSs + innerEdgeOffsetSs, aloneEdge.marginSs());
+        }
     }
 
     private void stackEndings(LineColumns lineColumns, LayoutResult.Builder builder) {

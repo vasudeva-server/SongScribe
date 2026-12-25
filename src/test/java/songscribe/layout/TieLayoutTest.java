@@ -348,7 +348,7 @@ class TieLayoutTest extends UnitTest {
             case LEAVING -> TieLayout.maxAnchorXSs(placement, column, limits);
             case ENTERING -> TieLayout.minEndXSs(placement, column, limits);
         };
-        column.setXSs(farthestXSs);
+        column.setSpacedXSs(farthestXSs);
         var half = TieLayout.of(placement, columns, limits);
 
         assertThat(half).isNotNull();
@@ -430,7 +430,7 @@ class TieLayoutTest extends UnitTest {
         var column = columns.columns().getFirst();
         var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS, LineEndAnchor.STAFF);
         var leastWidthXSs = TieLayout.maxAnchorXSs(placement, column, limits);
-        column.setXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - widthSs);
+        column.setSpacedXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - widthSs);
 
         var half = TieLayout.of(placement, columns, limits);
 

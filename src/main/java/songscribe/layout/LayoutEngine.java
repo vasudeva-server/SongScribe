@@ -215,7 +215,7 @@ public class LayoutEngine {
         var line = lineColumns.line();
         var staffFit = solution.staffFit();
 
-        columns.getFirst().setXSs(solution.firstXSs());
+        columns.getFirst().setSpacedXSs(solution.firstXSs());
 
         // An infeasible solve carries no lengths — the struts it could not fit are the placement.
         var gapLengthsSs = switch (staffFit) {
@@ -228,7 +228,7 @@ public class LayoutEngine {
         }
 
         for (var i = 1; i < columns.size(); i++) {
-            columns.get(i).setXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
+            columns.get(i).setSpacedXSs(columns.get(i - 1).getSpacedXSs() + gapLengthsSs[i - 1]);
         }
 
         var lastColumn = columns.getLast();
@@ -256,7 +256,7 @@ public class LayoutEngine {
         if (barBeforeCautionaryXSs != null) {
             // The solve kept the room of the cautionary clear, so this moves the bar only to the
             // right, and never onto the content in front of it.
-            lastColumn.setXSs(barBeforeCautionaryXSs);
+            lastColumn.setSpacedXSs(barBeforeCautionaryXSs);
 
             return lastElement;
         }
@@ -287,12 +287,12 @@ public class LayoutEngine {
         // the preceding column.
         if (columns.size() > 1) {
             var prevColumn = columns.get(columns.size() - 2);
-            var leftmostXSs = prevColumn.getXSs()
+            var leftmostXSs = prevColumn.getSpacedXSs()
                 + HorizontalSpacingCalculator.calculateMinimumPairDistanceSs(prevColumn, lastColumn);
             flushRightXSs = Math.max(flushRightXSs, leftmostXSs);
         }
 
-        lastColumn.setXSs(flushRightXSs);
+        lastColumn.setSpacedXSs(flushRightXSs);
     }
 
     /**

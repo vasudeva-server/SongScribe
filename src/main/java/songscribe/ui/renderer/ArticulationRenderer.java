@@ -32,7 +32,6 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 public final class ArticulationRenderer implements ElementRenderer<StaffElement> {
@@ -85,24 +84,15 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         }
     }
 
-    /**
-     * The box is sized from the above-staff glyph's bbox, so centering, not drawing flush left,
-     * keeps a glyph whose own bbox differs on the note's axis.
-     */
-    private static double centeredInkLeftXSs(LayoutResult.DecorationLayout layout, double inkWidthSs) {
-        return layout.xSs() + (layout.widthSs() - inkWidthSs) / 2.0;
-    }
-
     private static void drawArticulationGlyph(
         Graphics2D g2,
         LayoutResult.DecorationLayout layout,
         LineInvariants invariants,
         SMuFLGlyph glyph) {
 
-        var inkLeftXSs = centeredInkLeftXSs(layout, SMuFLMetadata.bboxSs(glyph).widthSs());
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(inkLeftXSs, glyph);
-        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(componentTopYSs, glyph);
+        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(layout.xSs(), glyph);
+        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(componentTopYSs, glyph);
         RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
     }
 
@@ -115,7 +105,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         var bounds = outline.getBounds2D();
 
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var xSs = centeredInkLeftXSs(layout, bounds.getWidth()) - bounds.getMinX();
+        var xSs = layout.xSs() - bounds.getMinX();
         var ySs = componentTopYSs - bounds.getMinY();
 
         g2.fill(AffineTransform.getTranslateInstance(xSs, ySs).createTransformedShape(outline));

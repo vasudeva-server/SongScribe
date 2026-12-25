@@ -748,7 +748,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var column = new ElementColumn(
             element, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
 
-        column.setXSs(index * COLUMN_PITCH_SS);
+        column.setSpacedXSs(index * COLUMN_PITCH_SS);
 
         return column;
     }

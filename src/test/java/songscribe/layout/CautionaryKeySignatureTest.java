@@ -196,7 +196,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         var line = testCase.line();
         var columns = LineLayouts.columnsOf(line);
         var lastColumn = columns.columns().getLast();
-        lastColumn.setXSs(OVERFLOWING_COLUMN_X_SS);
+        lastColumn.setSpacedXSs(OVERFLOWING_COLUMN_X_SS);
 
         var placement = cautionaryOf(line).placeIn(columns, StaffFit.OVERFLOWS);
 

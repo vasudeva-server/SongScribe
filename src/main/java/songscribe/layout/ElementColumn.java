@@ -34,8 +34,9 @@ import songscribe.dom.StaffElement;
  * The fundamental horizontal spacing unit in the engraving system: what the ink and the lyric of
  * one element take up.
  * <p>
- * A column is immutable except for its X, the X of the element's origin. The X is 0 until the line
- * is spaced, and every edge and center derived from it means nothing until then. Horizontal
+ * A column is immutable except for its X, the X of the element's origin: the X that spacing solved,
+ * moved by the notator's nudge. The X is 0 until the line is spaced, and every edge and center
+ * derived from it means nothing until then. Horizontal
  * extents are offsets from the origin. Vertical positions are screen-down, so a smaller value is
  * higher on the staff. An absolute vertical position is in staff spaces from the middle staff line.
  * <p>
@@ -49,7 +50,8 @@ public final class ElementColumn {
     private final LyricSlot lyricSlot;
     private final @Nullable Beam beam;
     private final double minGapToNextSyllableSs;
-    private double xSs = 0;
+    private double spacedXSs = 0;
+    private double nudgeSs = 0;
 
     /**
      * @param beam null when the element is unbeamed
@@ -256,11 +258,11 @@ public final class ElementColumn {
     }
 
     public double getLeftEdgeXSs() {
-        return xSs + getLeftExtentSs();
+        return getXSs() + getLeftExtentSs();
     }
 
     public double getRightEdgeXSs() {
-        return xSs + getRightExtentSs();
+        return getXSs() + getRightExtentSs();
     }
 
     /**
@@ -272,21 +274,21 @@ public final class ElementColumn {
     }
 
     public double getNoteheadCenterXSs() {
-        return xSs + NoteGeometry.getNoteheadCenterXSs(element);
+        return getXSs() + NoteGeometry.getNoteheadCenterXSs(element);
     }
 
     /**
      * Excludes any flag and dot, so that neither shifts where a melisma extender ends.
      */
     public double getNoteheadRightEdgeXSs() {
-        return xSs + getNoteheadWidthSs();
+        return getXSs() + getNoteheadWidthSs();
     }
 
     /**
      * Excludes the accidental, so that it never shifts where a hyphen that enters a line starts.
      */
     public double getNoteheadLeftEdgeXSs() {
-        return xSs;
+        return getXSs();
     }
 
     public double getPositionSs() {
@@ -376,12 +378,23 @@ public final class ElementColumn {
         return element instanceof NoteElement note && note.hasGlissando();
     }
 
+    /** Where the column is drawn. */
     public double getXSs() {
-        return xSs;
+        return spacedXSs + nudgeSs;
     }
 
-    void setXSs(double xSs) {
-        this.xSs = xSs;
+    /** The X that spacing solved, before the notator's nudge. */
+    double getSpacedXSs() {
+        return spacedXSs;
+    }
+
+    void setSpacedXSs(double spacedXSs) {
+        this.spacedXSs = spacedXSs;
+    }
+
+    /** @param nudgeSs how far right of the X that spacing solved the column is drawn, negative for left */
+    void setNudgeSs(double nudgeSs) {
+        this.nudgeSs = nudgeSs;
     }
 
     @Override
@@ -405,7 +418,7 @@ public final class ElementColumn {
             sb.append(", beamed");
         }
 
-        sb.append(", x=").append(xSs);
+        sb.append(", x=").append(getXSs());
         sb.append('}');
 
         return sb.toString();
