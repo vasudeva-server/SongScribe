@@ -416,9 +416,6 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
             return this == CRESCENDO ? DIMINUENDO : CRESCENDO;
         }
 
-        /**
-         * @return the end at which the two lines of the wedge meet
-         */
         public HairpinShape.Tip closedTip() {
             return switch (this) {
                 case CRESCENDO -> HairpinShape.Tip.LEFT;

@@ -32,6 +32,7 @@ import songscribe.layout.LayoutResult;
 import songscribe.shape.HairpinShape;
 import songscribe.util.GraphicsState;
 
+/** Draws the hairpins of a staff line. */
 public final class HairpinRenderer {
 
     /** The hairpin stroke width as a multiple of the LilyPond base thickness. */
@@ -48,9 +49,6 @@ public final class HairpinRenderer {
         return INSTANCE;
     }
 
-    /**
-     * @param layout The pre-computed layout (with offsets already applied)
-     */
     static Line2D.Double[] computeHairpinLines(
         LayoutResult.DecorationLayout layout,
         Hairpin.Kind kind,
@@ -65,10 +63,6 @@ public final class HairpinRenderer {
         return HairpinShape.lines(boundsSs, kind.closedTip());
     }
 
-    /**
-     * @param layout The pre-computed layout (with offsets already applied)
-     * @param g2     Graphics context with scale transform
-     */
     private void renderSingleHairpin(
         Hairpin hairpin,
         LayoutResult.DecorationLayout layout,

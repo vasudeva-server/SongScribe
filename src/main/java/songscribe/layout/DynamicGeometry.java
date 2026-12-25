@@ -31,6 +31,8 @@ import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Where the glyph of the text dynamic on one element sits on that element.
+ * <p>
+ * Every offset is from the origin of the element's column.
  */
 public final class DynamicGeometry {
 
@@ -64,24 +66,21 @@ public final class DynamicGeometry {
     }
 
     /**
-     * The ink box of the dynamic's glyph, not its advance box: for the italic dynamic glyphs the
-     * advance box is narrower than the ink.
+     * A dynamic is seated and reserved by this box and not by its advance box, which for the italic
+     * dynamic glyphs is narrower than the ink.
      */
     public BBox inkSs() {
         return SMuFLMetadata.bboxSs(glyph());
     }
 
-    /** The left edge of the ink, as an offset from the column origin. */
     private double inkLeftOffsetSs() {
         return NoteGeometry.centeredOffsetSs(element, inkSs().widthSs());
     }
 
-    /** The left edge of the advance box, which is the glyph origin, as an offset from the column origin. */
     double advanceLeftOffsetSs() {
         return inkLeftOffsetSs() - inkSs().leftSs();
     }
 
-    /** The right edge of the advance box, as an offset from the column origin. */
     double advanceRightOffsetSs() {
         return advanceLeftOffsetSs() + SMuFLMetadata.advanceWidthSs(glyph());
     }

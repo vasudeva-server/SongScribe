@@ -630,7 +630,7 @@ public final class HorizontalSpacingCalculator {
      * <p>
      * The question is asked about the two <em>elements</em> being spaced, not their position in
      * the column list, since an insertion preview splices a not-yet-added column between a
-     * hairpin's anchor and end. A pair with an element the line does not contain reserves nothing.
+     * hairpin's anchor and end.
      * <p>
      * This only constrains a hairpin whose anchor and end are adjacent columns. A dynamic on the
      * element <em>outside</em> the span, and the back-to-back rule, also move a tip inward and are

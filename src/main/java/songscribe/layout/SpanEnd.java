@@ -21,7 +21,7 @@
 package songscribe.layout;
 
 /**
- * One horizontal end of a drawn span: LilyPond's {@code d} in {@code x_points[d]}.
+ * One horizontal end of a drawn span.
  */
 public enum SpanEnd {
 

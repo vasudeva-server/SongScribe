@@ -374,13 +374,8 @@ public class StructuralStacker {
     }
 
     /**
-     * A group is placed in two passes: every member's own demand first, then all
-     * placed against the most outward. A member that reserved before its neighbours were measured
-     * would push them off the shared line.
-     *
-     * <p>A hairpin is centered on the shared line by its full height, while a text dynamic's glyph
-     * sits low enough that its x-height center lands on it; centering the glyph's box instead would
-     * leave differently shaped dynamics at visibly different heights.
+     * No member may reserve its space before the demand of every member is measured: a member that
+     * did would push its neighbors off the shared line.
      */
     private void stackDynamicsGroup(DynamicGrouper.Group group, LineColumns lineColumns) {
         var members = group.members();
@@ -418,7 +413,6 @@ public class StructuralStacker {
         };
     }
 
-    /** The wedge is centered on the group's line, so its inner edge sits half its height below it. */
     private DynamicPlacement<Hairpin> resolveHairpinPlacement(Hairpin hairpin, LineColumns lineColumns) {
         var footprint = HairpinEndpoints.compute(hairpin, lineColumns);
         var innerEdgeOffsetSs = hairpin.intrinsicHeightSs() / 2;
@@ -452,8 +446,10 @@ public class StructuralStacker {
     }
 
     /**
-     * {@code innerEdgeOffsetSs} is how far the member's inner edge sits below the group's reference
-     * line. The member's height is always the element's own, never a component.
+     * The demand of one member of a dynamics group, before the shared line is known.
+     *
+     * @param innerEdgeOffsetSs how far the member's inner edge sits below the group's reference line
+     * @param referenceYSs      the reference line the member would demand if it were alone
      */
     private record DynamicPlacement<E extends OffsetMark & IntrinsicHeight>(
         E element,

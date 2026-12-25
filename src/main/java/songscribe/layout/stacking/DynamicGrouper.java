@@ -52,10 +52,12 @@ public final class DynamicGrouper {
     private DynamicGrouper() {
     }
 
+    /** One mark of a group. */
     public sealed interface Member {
 
         int leftIndex();
 
+        /** A hairpin of a group. */
         final class OfHairpin implements Member {
 
             private final Hairpin hairpin;
@@ -80,6 +82,7 @@ public final class DynamicGrouper {
             }
         }
 
+        /** A text dynamic of a group. */
         record OfDynamic(DynamicGeometry geometry, int elementIndex) implements Member {
 
             @Override

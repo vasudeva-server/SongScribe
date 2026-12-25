@@ -29,16 +29,8 @@ import songscribe.dom.StaffElement;
 import songscribe.engraving.HairpinMetrics;
 
 /**
- * Resolves the drawn horizontal endpoints of a {@link Hairpin}, a port of the left/right loop in
- * LilyPond's {@code Hairpin::print}. {@code Hairpin} is a DOM type and may not depend on
- * {@code songscribe.layout}, so the endpoint rules live here.
- * <p>
- * Each tip is <em>assigned</em> from the first rule that applies, never clamped back to its note
- * column, so a wedge preceded by a text dynamic legitimately starts left of its anchor column's
- * origin. The one clamp is between the two tips, stated on {@link #compute}.
- * <p>
- * LilyPond's non-musical-bound padding rule is not ported: a SongScribe bound is always a note.
- * Do not add it speculatively.
+ * Where the two tips of a {@link Hairpin}'s wedge fall horizontally, by the rules of LilyPond's
+ * {@code Hairpin::print}.
  */
 public final class HairpinEndpoints {
 
@@ -46,8 +38,6 @@ public final class HairpinEndpoints {
     }
 
     /**
-     * Computes the drawn endpoints of {@code hairpin}, by three rules.
-     * <p>
      * <b>Tip precedence.</b> Each tip takes the first of these that applies, the right tip
      * mirroring the left:
      * <ol>
@@ -62,6 +52,8 @@ public final class HairpinEndpoints {
      *   <li>otherwise, the anchor column's origin for the left tip, and the end notehead's right
      *       edge for the right.</li>
      * </ol>
+     * No tip is held within the hairpin's own columns: a tip beside a text dynamic before the
+     * anchor lies left of the anchor column.
      * <p>
      * <b>Minimum length.</b> When a wedge comes out shorter than
      * {@link HairpinMetrics#MINIMUM_LENGTH_SS}, its right tip moves right until it is that long,
@@ -71,8 +63,8 @@ public final class HairpinEndpoints {
      * lengthened, since lengthening would drive it back under the glyph it clears. It moves only
      * when it falls left of the left tip, and then only onto it: the wedge has zero width.
      *
-     * @param hairpin the hairpin to place; its own bounds are read from {@link Hairpin#range()}
-     * @return from the left (anchor-side) tip to the right (end-side) tip, absolute, in staff spaces
+     * @param lineColumns the columns of the line that has {@code hairpin} as a span
+     * @return the extent of the wedge, from its left (anchor-side) tip to its right (end-side) tip
      * @invariant the footprint's width is not negative
      */
     public static Footprint compute(Hairpin hairpin, LineColumns lineColumns) {
@@ -81,32 +73,33 @@ public final class HairpinEndpoints {
         var x2Ss = rightTip.xSs();
 
         if (rightTip.placedBy() == Placer.DYNAMIC) {
-            // Widening moves the right tip and nothing else, so here it would drive the wedge
-            // straight back under the glyph the padding just cleared. LilyPond does not widen at
-            // all — it warns and collapses a negative width (hairpin.cc:292-298) — so do only that
-            // much. This does move a dynamic-placed tip, but only out of a negative width.
+            // LilyPond does not widen at all: it warns and collapses a negative width
+            // (hairpin.cc:292-298).
             x2Ss = Math.max(x2Ss, x1Ss);
         } else if (x2Ss - x1Ss < HairpinMetrics.MINIMUM_LENGTH_SS) {
             // LilyPond warns "crescendo too small" and collapses to 0; extending rightward keeps
             // the wedge visible. Safe even when a dynamic placed the *left* tip: widening moves
             // the right tip away from that glyph, and a dynamic anywhere on the right would have
-            // placed the right tip instead, taking the branch above. The spacing floor in
-            // HorizontalSpacingCalculator.hairpinReservationFloorSs makes this rare.
+            // placed the right tip instead, taking the branch above.
             x2Ss = x1Ss + HairpinMetrics.MINIMUM_LENGTH_SS;
         }
 
         return Footprint.spanning(x1Ss, x2Ss);
     }
 
+    /** What a tip is placed against. */
     private enum Placer {
         DYNAMIC,
         NOTE
     }
 
+    /** One tip of the wedge. */
     private record Tip(double xSs, Placer placedBy) {
     }
 
     /**
+     * The end of the hairpin that a tip is placed on, with what around it can move the tip.
+     *
      * @param outsideDynamic the dynamic on the element just outside the bound; null when the line
      *                       has no such element, or that element has no dynamic
      * @param meetsHere      matches a hairpin whose opposite end is on this bound
@@ -170,19 +163,18 @@ public final class HairpinEndpoints {
         return new Tip(column.getXSs() + bareTipOffsetSs(element, end), Placer.NOTE);
     }
 
-    /**
-     * Deliberately unclamped — the result may legitimately fall outside the hairpin's own columns.
-     */
     private static double dynamicTipXSs(LineColumns lineColumns, DynamicGeometry dynamic, SpanEnd end) {
         return lineColumns.require(dynamic.element()).getXSs() + dynamicTipOffsetSs(dynamic, end);
     }
 
     /**
-     * The offset of a tip from the origin of its own element's column, where that element alone
-     * decides the tip: beside its text dynamic, and otherwise at the element's own edge. An offset
-     * and not an absolute X, so that it can be read before the columns have positions.
+     * This is an offset and not an X on the line, so that it can be read before the columns have
+     * positions.
      *
-     * @param element the element on the bound at {@code end}
+     * @param element the element on the hairpin's bound at {@code end}
+     * @return the offset, from the origin of the column of {@code element}, of the tip that this
+     *     element alone decides: by rule 1 of {@link #compute} when it has a text dynamic, and by
+     *     rule 4 otherwise
      */
     static double ownTipOffsetSs(StaffElement element, SpanEnd end) {
         var dynamic = DynamicGeometry.on(element);
