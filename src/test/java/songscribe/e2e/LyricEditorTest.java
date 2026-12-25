@@ -219,7 +219,7 @@ class LyricEditorTest extends E2ETest {
         var secondLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
         var secondLineTies = secondLineLayout.tieLayouts();
         assertThat(secondLineTies).as("the tie continues on the second line").hasSize(1);
-        var tieStartXSs = secondLineTies.getFirst().startXSs();
+        var tieStartXSs = secondLineTies.getFirst().outerCurve().startXSs();
         assertThat(secondLineLayout.getLyricConnectors())
             .as("the melisma starts on the next line just past the staff header, where the continued tie starts")
             .filteredOn(connector -> connector.sourceElementIndex() == null)

@@ -131,6 +131,9 @@ class TiedNoteOffsetReadTest extends UnitTest {
         assertThat(tiedNote.drawnXSs(loadedSong))
             .as("the loaded note is drawn there")
             .isCloseTo(drawnXSs, within(TOLERANCE_SS));
+        assertThat(parseResult(writeToString(loadedSong)).report().changes())
+            .as("saving and opening again changes nothing more")
+            .isEmpty();
     }
 
     @ParameterizedTest

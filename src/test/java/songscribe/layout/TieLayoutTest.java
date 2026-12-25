@@ -1,0 +1,321 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.layout;
+
+import java.util.Arrays;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.UnitTest;
+import songscribe.dom.Direction;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
+import songscribe.dom.Line;
+import songscribe.dom.Song;
+import songscribe.dom.Stem;
+import songscribe.engraving.Staff;
+import songscribe.engraving.StaffPosition;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.atLineWidth;
+import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.noteOfType;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+
+/**
+ * Where {@link TieLayout} puts the two ends of a tie.
+ *
+ * <p>The seats come from engraving rules: the distance from the notes to the ends, and whether the
+ * ends attach at the sides of the noteheads or at their centers.
+ */
+class TieLayoutTest extends UnitTest {
+
+    /** LilyPond's {@code tip-staff-line-clearance}, 0.45 half staff spaces. */
+    private static final double LILYPOND_LINE_CLEARANCE_SS = 0.225;
+
+    /** The seat of a tie from a note in a space next to a staff line, toward that line. */
+    private static final double LILYPOND_SPACE_BY_LINE_SEAT_SS = Staff.HALF_SPACE_SS + LILYPOND_LINE_CLEARANCE_SS;
+
+    /** The seat of a tie on an outer staff line or a ledger line, 1.5 half staff spaces in LilyPond. */
+    private static final double LILYPOND_OUTER_LINE_SEAT_SS = 0.75;
+
+    /** A staff too narrow to hold one note past its header. */
+    private static final double OVERFULL_LINE_WIDTH_SS = 1.0;
+
+    private static final double FITTING_LINE_WIDTH_SS = 40.0;
+
+    private static final double ENTRY_XSS = 5.0;
+    private static final double EXIT_XSS = 30.0;
+
+    /** The stems of the two notes of a tie, in the order of the notes. */
+    private enum StemPair {
+        BOTH_UP(Direction.UP, Direction.UP),
+        BOTH_DOWN(Direction.DOWN, Direction.DOWN),
+        UP_THEN_DOWN(Direction.UP, Direction.DOWN),
+        DOWN_THEN_UP(Direction.DOWN, Direction.UP);
+
+        private final Stem first;
+        private final Stem second;
+
+        StemPair(Direction first, Direction second) {
+            this.first = new Stem.Forced(first);
+            this.second = new Stem.Forced(second);
+        }
+    }
+
+    /** Two tied notes at {@code position}. */
+    private record TiedPair(StaffPosition position, StemPair stems) {}
+
+    private static Stream<StaffPosition> staffPositions() {
+        return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value())
+            .mapToObj(StaffPosition::new);
+    }
+
+    private static Stream<TiedPair> tiedPairs(Predicate<? super StaffPosition> positions, StemPair... stemPairs) {
+        return staffPositions()
+            .filter(positions)
+            .flatMap(position -> Stream.of(stemPairs).map(stems -> new TiedPair(position, stems)));
+    }
+
+    /** The seat of an undotted tie, and the staff positions that have it with the tie on either side. */
+    private record SeatCase(int position, StemPair stems, double seatSs) {}
+
+    private static Stream<SeatCase> seatCases(double seatSs, StemPair stems, int... positions) {
+        return Arrays.stream(positions).mapToObj(position -> new SeatCase(position, stems, seatSs));
+    }
+
+    private static Stream<SeatCase> seatCases(double seatSs, int... positions) {
+        return Stream.of(StemPair.BOTH_UP, StemPair.BOTH_DOWN)
+            .flatMap(stems -> seatCases(seatSs, stems, positions));
+    }
+
+    /**
+     * Positions grow downward, so a tie between two stems that point up is below a note, toward
+     * positive positions.
+     */
+    static Stream<SeatCase> lilyPondSeatCases() {
+        return Stream.of(
+            // In a space beyond the staff, and in the space just outside it with the tie away from the staff.
+            seatCases(Staff.HALF_SPACE_SS, -9, -7, 7, 9, 11),
+            seatCases(Staff.HALF_SPACE_SS, StemPair.BOTH_DOWN, -5),
+            seatCases(Staff.HALF_SPACE_SS, StemPair.BOTH_UP, 5),
+            // In a space next to a staff line, toward it.
+            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, -3, -1, 1, 3),
+            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, StemPair.BOTH_UP, -5),
+            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, StemPair.BOTH_DOWN, 5),
+            // On an inner staff line.
+            seatCases(LILYPOND_LINE_CLEARANCE_SS, -2, 0, 2),
+            // On an outer staff line, with the tie away from the staff.
+            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, StemPair.BOTH_DOWN, -4),
+            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, StemPair.BOTH_UP, 4)
+        ).flatMap(cases -> cases);
+    }
+
+    /**
+     * The corpus is LilyPond 2.26, {@code Tie.control-points} of two undotted quarter notes with both
+     * stems forced one way. Three rules differ from its raw output. LilyPond moves a short tie by up to
+     * 0.04 staff space to center it in a space, and the corpus holds the seat before that move. A tie
+     * from the space just inside an outer staff line, toward that line, ends on the line in LilyPond;
+     * the corpus holds the seat of every other space next to a line. The attachment is the side of the
+     * notehead up to a seat of half a staff space, and its center beyond, as LilyPond's ends are.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lilyPondSeatCases")
+    void testAnUndottedTieSeatsAndAttachesAsLilyPondDoes(SeatCase testCase) {
+        var position = new StaffPosition(testCase.position());
+        var tie = layOutTie(new TiedPair(position, testCase.stems()), Dots.NONE);
+        var headWidthSs = tie.layout().placement().tie().anchor().getType().getElementWidthSs();
+        var atSides = testCase.seatSs() <= Staff.HALF_SPACE_SS;
+        var insetSs = (atSides ? headWidthSs : headWidthSs / 2) + TieLayout.NOTE_HEAD_GAP_SS;
+
+        assertThat(tie.seatSs()).as("seat").isCloseTo(testCase.seatSs(), within(TOLERANCE_SS));
+        var curve = tie.layout().outerCurve();
+
+        assertThat(curve.startXSs())
+            .as("start")
+            .isCloseTo(tie.anchorXSs() + insetSs, within(TOLERANCE_SS));
+        assertThat(curve.endXSs())
+            .as("end")
+            .isCloseTo(tie.endXSs() + headWidthSs - insetSs, within(TOLERANCE_SS));
+    }
+
+    private static boolean isLedgerLine(StaffPosition position) {
+        return position.isOnLine() && position.isBeyondStaff();
+    }
+
+    static Stream<TiedPair> pairsOnLedgerLinesWithStemsAlike() {
+        return tiedPairs(TieLayoutTest::isLedgerLine, StemPair.BOTH_UP, StemPair.BOTH_DOWN);
+    }
+
+    static Stream<TiedPair> pairsBeyondTheStaffWithOpposedStems() {
+        return tiedPairs(StaffPosition::isBeyondStaff, StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
+    }
+
+    static Stream<TiedPair> pairsOnLedgerLinesAboveTheStaffWithOpposedStems() {
+        return tiedPairs(
+            position -> isLedgerLine(position) && !position.isBelowMiddleLine(),
+            StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
+    }
+
+    /** The corpus is the engraving rule: a tie on a ledger line sits as on the outer staff line when the stems are not opposed. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnLedgerLinesWithStemsAlike")
+    void testATieOnALedgerLineSeatsAsOneOnTheOuterStaffLineWhenItsStemsAreNotOpposed(TiedPair pair) {
+        var outerStaffLine = new StaffPosition(
+            Integer.signum(pair.position().value()) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
+
+        assertThat(layOutTie(pair, Dots.NONE).seatSs())
+            .isCloseTo(
+                layOutTie(new TiedPair(outerStaffLine, pair.stems()), Dots.NONE).seatSs(), within(TOLERANCE_SS));
+    }
+
+    /** The corpus is the engraving rule: with opposed stems, a tie beyond the staff attaches at the sides of the noteheads. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsBeyondTheStaffWithOpposedStems")
+    void testATieWithOpposedStemsSeatsAtTheSidesOfTheNoteheadsBeyondTheStaff(TiedPair pair) {
+        assertThat(layOutTie(pair, Dots.NONE).seatSs()).isCloseTo(Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
+    }
+
+    /**
+     * The corpus is the engraving rule: a tie goes over the dot of its first note, and this comes
+     * before the rule for opposed stems.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnLedgerLinesAboveTheStaffWithOpposedStems")
+    void testATieWithOpposedStemsGoesOverTheDotOfItsFirstNoteOnALedgerLineAboveTheStaff(TiedPair pair) {
+        var seatSs = layOutTie(pair, Dots.ONE).seatSs();
+
+        assertThat(seatSs)
+            .isCloseTo(
+                layOutTie(new TiedPair(pair.position(), StemPair.BOTH_DOWN), Dots.ONE).seatSs(),
+                within(TOLERANCE_SS))
+            .isGreaterThan(Staff.HALF_SPACE_SS + TOLERANCE_SS);
+    }
+
+    @Test
+    void testAHalfWithNoRoomOnAnOverfullLineIsNotDrawn() {
+        var fitting = atLineWidth(FITTING_LINE_WIDTH_SS, TieLayoutTest::songTiedAcrossALineBreak);
+        var overfull = atLineWidth(OVERFULL_LINE_WIDTH_SS, TieLayoutTest::songTiedAcrossALineBreak);
+        var overfullLayout = LineLayouts.layOut(overfull.getLine(0));
+
+        assertThat(LineLayouts.layOut(fitting.getLine(0)).tieLayouts()).as("on a line that fits").hasSize(1);
+        assertThat(overfullLayout.overflowsStaffWidth()).as("the line is overfull").isTrue();
+        assertThat(overfullLayout.tieLayouts()).as("on the overfull line").isEmpty();
+    }
+
+    /** Which note of a tie across a line break a half is drawn on. */
+    private enum Half {
+        LEAVING,
+        ENTERING
+    }
+
+    private record HalfCase(Half half, TiedPair pair) {}
+
+    static Stream<HalfCase> halfCases() {
+        return Stream.of(Half.values())
+            .flatMap(half -> tiedPairs(_ -> true, StemPair.BOTH_UP, StemPair.BOTH_DOWN)
+                .map(pair -> new HalfCase(half, pair)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("halfCases")
+    void testAHalfWhoseNoteStandsAtItsFarthestXIsTheLeastWidthWide(HalfCase testCase) {
+        var position = testCase.pair().position().value();
+        var stems = testCase.pair().stems();
+        var anchor = note(position, stems.first);
+        var song = buildSong(
+            line -> line.append(anchor),
+            line -> line.append(note(position, stems.second)));
+        song.withModification(() -> song.getLine(0).addTie(anchor));
+        var line = song.getLine(testCase.half() == Half.LEAVING ? 0 : 1);
+        var placement = onlyTieOf(line);
+        var columns = LineLayouts.columnsOf(line);
+        var column = columns.columns().getFirst();
+        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS);
+
+        var farthestXSs = switch (testCase.half()) {
+            case LEAVING -> TieLayout.maxAnchorXSs(placement, column, limits);
+            case ENTERING -> TieLayout.minEndXSs(placement, column, limits);
+        };
+        column.setXSs(farthestXSs);
+        var half = TieLayout.of(placement, columns, limits);
+
+        assertThat(half).isNotNull();
+        assertThat(half.outerCurve().widthSs()).isCloseTo(TieLayout.MIN_HALF_WIDTH_SS, within(TOLERANCE_SS));
+    }
+
+    private static Line.TiePlacement onlyTieOf(Line line) {
+        var placements = line.ownedTies();
+
+        assertThat(placements).hasSize(1);
+
+        return placements.getFirst();
+    }
+
+    private static Song songTiedAcrossALineBreak() {
+        var anchor = crotchet();
+        var song = buildSong(line -> line.append(anchor), line -> line.append(crotchet()));
+        song.withModification(() -> song.getLine(0).addTie(anchor));
+
+        return song;
+    }
+
+    /**
+     * A laid-out tie between two notes of one line.
+     *
+     * @param seatSs the distance from the notes to the ends, positive on the side the tie is drawn on
+     */
+    private record LaidOutTie(TieLayout layout, double anchorXSs, double endXSs, double seatSs) {}
+
+    private static LaidOutTie layOutTie(TiedPair pair, Dots firstNoteDots) {
+        var position = pair.position();
+        var stems = pair.stems();
+        var first = noteOfType(ElementType.CROTCHET, position.value(), stems.first, firstNoteDots);
+        var second = note(position.value(), stems.second);
+        var song = buildSong(line -> {
+            line.append(first);
+            line.append(second);
+            line.line().addTie(first);
+        });
+
+        var result = LineLayouts.layOut(song.getLine(0));
+        var tieLayouts = result.tieLayouts();
+
+        assertThat(tieLayouts).as("the two notes are tied").hasSize(1);
+
+        var layout = tieLayouts.getFirst();
+        var ySign = layout.placement().tie().arcDirection().ySign();
+
+        return new LaidOutTie(
+            layout,
+            result.getElementXSs(first),
+            result.getElementXSs(second),
+            ySign * (layout.outerCurve().baseYSs() - position.toSs()));
+    }
+}

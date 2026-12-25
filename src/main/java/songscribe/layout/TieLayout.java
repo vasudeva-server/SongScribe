@@ -176,14 +176,6 @@ public final class TieLayout {
         return placement;
     }
 
-    public double startXSs() {
-        return center.startXSs();
-    }
-
-    public double endXSs() {
-        return center.endXSs();
-    }
-
     /** The edge of {@link #lensSs()} on the side away from the notes, without the outline. */
     public BezierBow outerCurve() {
         return center.withRiseShiftedBy(outwardThicknessSs());

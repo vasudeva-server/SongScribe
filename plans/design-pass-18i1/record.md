@@ -9,9 +9,8 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 `seedTieBounds` and `seedTieArcIntoExtents` in
 `src/main/java/songscribe/layout/stacking/NoteAttachedStacker.java`, `addTies` in
 `src/main/java/songscribe/layout/HitRegionBuilder.java`, and
-`src/main/java/songscribe/ui/renderer/TieRenderer.java`. Tests: the tie cases of
-`src/test/java/songscribe/layout/LayoutEngineTest.java` (`TiedPair`, `tieSeatSs` and the three
-`testATie…` methods).
+`src/main/java/songscribe/ui/renderer/TieRenderer.java`. Tests, under `src/test/java/songscribe/`:
+`layout/TieLayoutTest.java` and `shape/BezierBowTest.java`.
 
 Step 3 also changed these members, and they belong to the target. Production, under
 `src/main/java/songscribe/`: `dom/NoteOffsetLimits.java`, `layout/OpeningNoteOffsetLimits.java`,
@@ -20,7 +19,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 `dom/SongLoad.java`, `layout/LayoutEngine.java`, `layout/LayoutResult.java` and
 `layout/LineCrossingLimits.java`. Tests, under `src/test/java/songscribe/`:
 `io/musicxml/TiedNoteOffsetReadTest.java`, `io/musicxml/BeamedNoteOffsetReadTest.java`, `dom/TieTest.java`,
-and the tie cases of `layout/LineCrossingLimitsTest.java`.
+`layout/HorizontalNudgesTest.java`, and the tie cases of `layout/LineCrossingLimitsTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -28,7 +27,7 @@ and the tie cases of `layout/LineCrossingLimitsTest.java`.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -69,14 +68,19 @@ and the tie cases of `layout/LineCrossingLimitsTest.java`.
 
 ## Findings raised
 
-- **→ Step 5.** `TieLayout.maxAnchorXSs` and `minEndXSs` have a full contract: the room that `of` then gives a
-  half, with `MIN_HALF_WIDTH_SS`, now package-private. The seats and attachments of `TieLayout.of` have no clause:
-  they are engraving rules, so each of their tests is a corpus test.
-- **→ Step 5.** `shape` and `layout/stacking` have no test directory. `LineCrossingLimitsTest` and the e2e test
-  `LyricEditorTest.java:222` read `startXSs` and `endXSs` of a tie.
-- **→ Step 5.** Step 3 added `io/musicxml/TiedNoteOffsetReadTest`. No test covers a note that ends one beam and is
-  tied to the first note of the next, which `HorizontalNudges` limits as one chain, or a tie that is not drawn on a
-  line that overflows (`TieLayout.of` returns null).
+- **→ Step 6.** The unit test classes of the target are `TieLayoutTest`, `BezierBowTest`, `HorizontalNudgesTest`,
+  `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`. No test asserts
+  that a mark stacked over a tie clears its curve (`NoteAttachedStacker.seedTieArcIntoExtents`).
+- **→ Step 7.** The e2e method that reads a tie is
+  `LyricEditorTest.testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts`. It
+  compiles and was not run.
+- **→ Step 7.** Question of how a tie looks: `TieLayout.SHAPE` has a height limit of 1.1 staff spaces, and
+  LilyPond's `Tie` has 1.0 (`scm/define-grobs.scm`), so a wide tie rises 5 to 10 percent more than LilyPond's.
+  No decision names the value (it came with `49d180e93`). No test asserts the height or the staff-line avoidance,
+  which have no corpus while the two differ.
+- **→ Step 7.** Question of how a tie looks: with a forced stem, a tie from an outer staff line that arcs into
+  the staff sits 0.75 staff space from the note. LilyPond 2.26 puts it at 0.225, as on an inner line. The corpus
+  of `TieLayoutTest` leaves this case out.
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
   `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
   *Reviewed* list of the register does not name `TieLayout`.

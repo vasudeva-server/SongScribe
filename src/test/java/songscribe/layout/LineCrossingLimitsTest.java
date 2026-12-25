@@ -121,7 +121,7 @@ class LineCrossingLimitsTest extends UnitTest {
 
             if (testCase.follower() == null) {
                 assertThat(layout.tieLayouts()).hasSize(1);
-                assertThat(layout.tieLayouts().getFirst().endXSs())
+                assertThat(layout.tieLayouts().getFirst().outerCurve().endXSs())
                     .as("the end of the tie at a staff width of %s", lineWidthSs)
                     .isCloseTo(exitXSs, within(TOLERANCE_SS));
             }
@@ -164,7 +164,8 @@ class LineCrossingLimitsTest extends UnitTest {
         var entryXSs = layout.staffHeader().rightEdgeXSs() + LineCrossingLimits.HEADER_GAP_SS;
 
         assertThat(layout.tieLayouts()).hasSize(1);
-        assertThat(layout.tieLayouts().getFirst().startXSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
+        assertThat(layout.tieLayouts().getFirst().outerCurve().startXSs())
+            .isCloseTo(entryXSs, within(TOLERANCE_SS));
         assertThat(layout.getLyricConnectors()).hasSize(1);
         assertThat(layout.getLyricConnectors().getFirst().startXSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
     }
