@@ -17,8 +17,8 @@ Tests: `src/test/java/songscribe/util/GraphicsStateTest.java`,
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | No e2e test is affected: the pass changed painting only. The user has the checklist: the stubs of partial beams (whole, and under an overlay), the centering of the texts below the score, and the color, font and line weight of all marks beside selected notes. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
