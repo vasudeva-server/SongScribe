@@ -460,6 +460,19 @@ final class AppDriver {
 
     /** @param action one of {@link songscribe.ui.action.Actions#BARLINE_ACTIONS} */
     void clickBarlineButton(UIAction action) {
+        var name = action.getActionCommand();
+        openPopup(
+            robot.finder().findByType(BarlinePopupButton.class),
+            descriptionOf(action),
+            button -> name.equals(button.getName()));
+        robot.click(requireButtonOf(action));
+        pause();
+    }
+
+    /**
+     * @param description names the expected item in the failure when the popup does not show it
+     */
+    void openPopup(AbstractButton opener, String description, Predicate<AbstractButton> isExpectedItem) {
         // While another application is in front, the glass pane can take the click, and a popup that
         // does open closes when the active window changes.
         if (!isInFront()) {
@@ -467,10 +480,8 @@ final class AppDriver {
             awaitReturn();
         }
 
-        robot.click(robot.finder().findByType(BarlinePopupButton.class));
-        awaitButtonInPopup(action);
-        robot.click(requireButtonOf(action));
-        pause();
+        robot.click(opener);
+        awaitItemInPopup(description, isExpectedItem);
     }
 
     private static boolean isInFront() {
@@ -478,14 +489,11 @@ final class AppDriver {
     }
 
     /** The robot can return from a click before the popup that the click opens is on the screen. */
-    private void awaitButtonInPopup(UIAction action) {
-        var name = action.getActionCommand();
-
-        Pause.pause(new Condition("the popup shows the button of " + descriptionOf(action)) {
+    private void awaitItemInPopup(String description, Predicate<AbstractButton> isExpectedItem) {
+        Pause.pause(new Condition("the popup shows the item of " + description) {
             @Override
             public boolean test() {
-                return showingComponentsOf(AbstractButton.class).stream()
-                    .anyMatch(button -> name.equals(button.getName()));
+                return showingComponentsOf(AbstractButton.class).stream().anyMatch(isExpectedItem);
             }
 
             @Override

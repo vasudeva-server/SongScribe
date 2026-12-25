@@ -49,6 +49,7 @@ import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.score.LineComponent;
@@ -194,7 +195,7 @@ class MessagesPanelTest extends E2ETest {
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        score.zoomToHighestLevel();
+        score.zoomTo(ZoomPercent.MAX);
 
         var line = score.lineBoundsInView(LINE);
         score.scrollViewTo(new Point(0, line.y));

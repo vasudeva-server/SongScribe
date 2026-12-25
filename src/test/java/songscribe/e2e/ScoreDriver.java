@@ -27,7 +27,6 @@ import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.File;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -56,12 +55,12 @@ import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.action.ZoomLevelAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
@@ -257,9 +256,11 @@ final class ScoreDriver {
         }
     }
 
-    void zoomToHighestLevel() {
+    /** @param percent a zoom stop that has a keyboard shortcut */
+    void zoomTo(ZoomPercent percent) {
         app.pressShortcut(Actions.ZOOM_LEVEL_ACTIONS.stream()
-            .max(Comparator.comparingInt((ZoomLevelAction action) -> action.getZoomPercent().value()))
+            .filter(action -> action.getZoomPercent().equals(percent))
+            .findFirst()
             .orElseThrow());
     }
 

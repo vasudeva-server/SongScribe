@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.lint.LintMark;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,7 +84,7 @@ class LintToolTipPositionTest extends E2ETest {
     void testAZoomedRowScrollsItsAnnotationClearOfTheViewsRightEdge() {
         load();
         var row = panel.lintRowOf(Kind.ANNOTATION.matches);
-        score.zoomToHighestLevel();
+        score.zoomTo(ZoomPercent.MAX);
         score.scrollViewTo(new Point(0, score.lineBoundsInView(LINE).y));
         assertThat(itemOnScreen(row).getMaxX()).as("the zoom puts the annotation right of the view")
             .isGreaterThan(viewportOnScreen().getMaxX());
