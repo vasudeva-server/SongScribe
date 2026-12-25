@@ -16,9 +16,9 @@ Run by `/design-pass 26c` — register row `26c + 26d + 26f7`, *Alerts, mode and
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `OutputTest` is kept as it is. `OptionDialogs.setSuppressDialogs` stays for pass 30, with no Javadoc. |
 | 6 Coverage and mutation | ✅ | n/a | — | Coverage of `OutputTest` ran once; no mutation run. |
-| 7 Review | ⏳ | n/a | — | Result: all 40 findings, and 4 that the fixes found, are fixed; none declined, no workaround. New behavior: a late startup error of the sound is shown, and a late fatal one quits (the user decided); a link of the About window that does not open shows an alert; the first click after a grace note always places its host. The advisor decided that one method sends a sound setting to every channel. To propose to the user in the report: a GitHub issue to try Alt-N in the lyric editor on Windows and Linux. For step 8, not run yet: unit `StartupErrorQueueTest`, `OutputTest`, `KeyChangeDialogControllerTest`, `StrandedKeyChangeRemovalTest`; e2e new or changed in `SaveFileTest`, `PasteBreathMarkPromptTest`, `SplitWordPromptTest`, `StartingMarkPromptTest`, `SongTempoDialogTest`, `SongSettingsDialogTest`, `GraceEntryTest`, and the helpers of `DialogDriver`. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result: all 40 findings, and 4 that the fixes found, are fixed; none declined, no workaround. New behavior: a late startup error of the sound is shown, and a late fatal one quits (the user decided); a link of the About window that does not open shows an alert; the first click after a grace note always places its host. The advisor decided that one method sends a sound setting to every channel. To propose to the user in the report: a GitHub issue to try Alt-N in the lyric editor on Windows and Linux. For step 8, not run yet: unit `StartupErrorQueueTest`, `OutputTest`, `KeyChangeDialogControllerTest`, `StrandedKeyChangeRemovalTest`; e2e new or changed in `SaveFileTest`, `PasteBreathMarkPromptTest`, `SplitWordPromptTest`, `StartingMarkPromptTest`, `SongTempoDialogTest`, `SongSettingsDialogTest`, `GraceEntryTest`, and the helpers of `DialogDriver`. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

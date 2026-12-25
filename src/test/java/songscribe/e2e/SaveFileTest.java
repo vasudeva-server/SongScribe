@@ -53,8 +53,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * A real click inserts a note with no lyric, the linter reports it, and Save, Save As and the close
  * of the window then ask first. Cancel at Save and at the close of the window writes nothing. Cancel
  * at Save and at Save As keeps the current file and the modified state. Cancel at each of the three
- * keeps the rows of the Messages panel. "Save" at Save writes the file. The lint checks are
- * unit-tested.
+ * keeps the rows of the Messages panel. "Save" at Save writes the file. Print warns that the song
+ * cannot be printed. The lint checks are unit-tested.
  * <p>
  * Cancel and Escape at Revert to Saved keep the edit made after the save, the modified mark and the
  * undo step. Cancel at the question that File > New asks about unsaved changes keeps the song open
@@ -104,6 +104,18 @@ class SaveFileTest extends E2ETest {
 
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
         requireUnsavedWithRows(file, rows);
+    }
+
+    @Test
+    void testPrintOfASongWithErrorsWarnsThatItCannotBePrinted(@TempDir Path directory) throws IOException {
+        openAFileWithANoteWithNoLyric(directory);
+
+        var alert = dialogs.awaitAlertFromMenu(Actions.PRINT_ACTION);
+
+        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_PRINT));
+        assertThat(dialogs.messageOf(alert))
+            .isEqualTo(Strings.get(Strings.ALERT_OUTPUT_WITH_ERRORS, Strings.get(Strings.ALERT_OUTPUT_PRINT)));
+        dialogs.dismissAlert(alert);
     }
 
     @Test

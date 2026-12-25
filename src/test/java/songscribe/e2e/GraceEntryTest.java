@@ -36,6 +36,7 @@ import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
@@ -73,6 +74,9 @@ class GraceEntryTest extends E2ETest {
     /** How far left of the press a drag ends, enough to leave the slot it pressed in. */
     private static final int DRAG_LEFT_VIEW_PX = 40;
 
+    /** How far right of the next note's center a drag ends, to connect to that note. */
+    private static final int DRAG_PAST_THE_NEXT_NOTE_VIEW_PX = 10;
+
     /** How far the mouse moves during a press that still counts as a click. */
     private static final int MOVE_WITHIN_A_CLICK_VIEW_PX = 1;
 
@@ -104,6 +108,34 @@ class GraceEntryTest extends E2ETest {
         assertThat(score.elementsOf(FIRST_LINE))
             .as("a grace note pressed and then dragged away is removed on release")
             .containsExactlyElementsOf(before);
+    }
+
+    @Test
+    void testAGraceNotePressedAndDraggedOntoTheNextNotePairsWithItOnRelease() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var firstNote = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var graceIndex = firstNote.elementIndex() + 1;
+        var expected = new ArrayList<>(lineNotes());
+        var elementCountBefore = score.elementsOf(FIRST_LINE).size();
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        var press = score.insertionPointAfter(firstNote, HOST_STAFF_POSITION);
+        app.robot().pressMouse(press, LEFT_BUTTON);
+        holdForADrag();
+        assertAGraceNoteWasPlaced(elementCountBefore);
+        var nextNote = score.elementScreenPoint(new ElementLocation(FIRST_LINE, graceIndex + 1));
+        app.robot().moveMouse(new Point(nextNote.x + DRAG_PAST_THE_NEXT_NOTE_VIEW_PX, press.y));
+        app.pause();
+        app.robot().releaseMouseButtons();
+        app.pause();
+
+        var notes = lineNotes();
+        var graceNote = (NoteElement) notes.get(graceIndex);
+        expected.add(graceIndex, graceNote);
+        assertThat(notes).as("the release adds the grace note alone").containsExactlyElementsOf(expected);
+        assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
+            .as("the grace note is paired with the next note")
+            .isEqualTo(Slide.GLISSANDO);
     }
 
     @Test

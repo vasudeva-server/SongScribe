@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Objects;
@@ -70,6 +71,10 @@ import static org.assertj.core.api.Assertions.fail;
  * hyphen shows after the syllable inside the staff. When it cannot, committing the syllable, with a
  * key or with a switch to another application, shows the alert one time, keeps the line as it was
  * and leaves the editor open.
+ * <p>
+ * Alt with A or N inserts an accented letter, and Shift makes it a capital. Tab moves the editor to
+ * the next note and Shift-Tab moves it back. A syllable stops growing at a length limit, where typing
+ * over a selected letter still works.
  */
 class LyricEditorTest extends E2ETest {
 
@@ -100,6 +105,9 @@ class LyricEditorTest extends E2ETest {
     private static final long PLAYBACK_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     private static final long PLAYBACK_POLL_MILLIS = 10;
+
+    /** More letters than any syllable may hold. */
+    private static final int MORE_LETTERS_THAN_A_SYLLABLE_HOLDS = 40;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
@@ -351,6 +359,56 @@ class LyricEditorTest extends E2ETest {
             () -> score.song().elementAt(note).getLyricForScript(Script.LATIN)))
             .as("a pasted no-break space committed with Enter erases the lyric")
             .isNull();
+    }
+
+    @Test
+    void testAltWithAOrNInsertsTheAccentedLetterAndShiftMakesItACapital() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC));
+
+        for (var keyCode : new int[]{KeyEvent.VK_A, KeyEvent.VK_N}) {
+            lyrics.pressEditorKey(KeyStroke.getKeyStroke(keyCode, InputEvent.ALT_DOWN_MASK));
+            lyrics.pressEditorKey(
+                KeyStroke.getKeyStroke(keyCode, InputEvent.ALT_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        }
+
+        assertThat(editorText()).isEqualTo("\u0101\u0100\u00F1\u00D1");
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testTabMovesTheEditorToTheNextNoteAndShiftTabMovesItBack() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var first = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
+        lyrics.openLyricEditorOn(first);
+
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
+        lyrics.assertEditorOn(
+            SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC), "Tab moves to the next note");
+
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK));
+        lyrics.assertEditorOn(first, "Shift-Tab moves back");
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testASyllableStopsGrowingAtItsLimitWhereASelectedLetterCanStillBeReplaced() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC));
+
+        lyrics.type("a".repeat(MORE_LETTERS_THAN_A_SYLLABLE_HOLDS));
+        var full = editorText();
+        assertThat(full.length()).as("the syllable stops growing").isLessThan(MORE_LETTERS_THAN_A_SYLLABLE_HOLDS);
+
+        GuiActionRunner.execute(() -> lyrics.activeEditor().select(0, 1));
+        lyrics.type("b");
+
+        assertThat(editorText()).as("a selected letter is replaced").isEqualTo('b' + full.substring(1));
+        lyrics.closeEditor();
+    }
+
+    private String editorText() {
+        return AppDriver.readOnEventThread(() -> lyrics.activeEditor().getText());
     }
 
     @Test

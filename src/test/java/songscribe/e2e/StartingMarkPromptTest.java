@@ -25,6 +25,7 @@ import java.util.function.BinaryOperator;
 import java.util.stream.Stream;
 
 import org.assertj.swing.fixture.JOptionPaneFixture;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -139,6 +140,28 @@ class StartingMarkPromptTest extends E2ETest {
         dialogs.pressCancel(deleteTheFirstNote(testCase));
 
         assertUnchanged(testCase, before, cleanTitle, "after Cancel");
+    }
+
+    /** macOS shows the buttons in the reverse of their stated order, with Cancel leftmost. */
+    @Test
+    void testThePromptShowsCancelThenRemoveThenUpdateFromTheLeft() {
+        var testCase = markCases().findFirst().orElseThrow();
+        score.loadFixture(testCase.fixture());
+
+        var prompt = deleteTheFirstNote(testCase);
+        var cancel = buttonLeft(prompt, Strings.BUTTON_CANCEL);
+        var remove = buttonLeft(prompt, Strings.LABEL_BUTTON_REMOVE);
+        var update = buttonLeft(prompt, Strings.BUTTON_UPDATE);
+        dialogs.pressCancel(prompt);
+
+        assertThat(cancel).as("Cancel is left of Remove").isLessThan(remove);
+        assertThat(remove).as("Remove is left of Update").isLessThan(update);
+    }
+
+    private static int buttonLeft(JOptionPaneFixture prompt, String buttonKey) {
+        var button = prompt.buttonWithText(Strings.get(buttonKey)).target();
+
+        return AppDriver.readOnEventThread(() -> button.getLocationOnScreen().x);
     }
 
     private record Before(Tempo songTempo, Object mark) {
