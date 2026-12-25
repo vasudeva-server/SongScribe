@@ -60,20 +60,16 @@ import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
- * A {@link Graphics2D} that records what a renderer draws instead of painting it, producing a
- * {@link DisplayList} whose union is the renderer's exact ink bounds.
+ * A {@link Graphics2D} that records what is drawn on it as the ink of a {@link DisplayList}.
  * <p>
  * <b>State is not shadowed.</b> The state lives only in a delegate, and every drawing method reads
- * {@link #getTransform()} back from it at draw time. Caching the transform would misplace ledger lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine}
- * rotates the transform around a single {@code fill} call.
+ * {@link #getTransform()} back from it at draw time. Caching the transform would misplace ledger
+ * lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine} rotates the
+ * transform around a single {@code fill} call.
  * <p>
  * <b>No drawing method may delegate.</b> A drawing method wired to the delegate would contribute
  * nothing to the display list and clip the artwork with no error. Every drawing method records
  * through {@link #record} or throws.
- * <p>
- * <b>Record and replay are only equivalent while renderers are transform-independent.</b> A
- * renderer may use the transform to position ink, but must never branch on
- * {@code getTransform()}; otherwise the recorded ink differs from the replayed ink.
  * <p>
  * <b>An operation that is not ink throws.</b> An image, an erasure, an area copy, attributed text and
  * a clip have no form in the display list, and a replay that approximates one paints a wrong picture
@@ -95,10 +91,6 @@ final class RecordingGraphics2D extends Graphics2D {
             new ArrayList<>());
     }
 
-    /**
-     * Shares the accumulator with its parent, so ink drawn through a {@code create()} child is not
-     * discarded.
-     */
     private RecordingGraphics2D(Graphics2D delegate, List<DisplayList.Drawable> drawables) {
         this.delegate = delegate;
         this.drawables = drawables;
@@ -333,7 +325,7 @@ final class RecordingGraphics2D extends Graphics2D {
     }
 
     /**
-     * The child shares this instance's accumulator; a bare delegate would discard every draw.
+     * The child must record into the same ink: a copy of the delegate alone would discard every draw.
      */
     @Override
     public Graphics create() {

@@ -31,11 +31,8 @@ import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
- * Shared base for the preview overlays that obtain their ink by <b>recording the real renderers</b>
- * rather than composing it by hand: the hover preview element and the two slide previews.
- * <p>
- * Bounds are the union of the recorded {@link DisplayList} and painting is a replay of it, so
- * the two can never disagree.
+ * Base class for the preview overlays whose ink is what the real renderers draw, recorded as a
+ * {@link DisplayList}.
  *
  * <h2>Staleness</h2>
  * The ink is recorded one time and replayed until {@link #markInkStale()}. Call that when something
@@ -46,10 +43,11 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     /** Null while the ink is stale. */
     private @Nullable DisplayList recording = null;
 
-    /** Where the current bounds are placed. */
     private double originXSs = 0;
 
     /**
+     * What an overlay shows, and where.
+     *
      * @param originXSs where the origin of the recording goes, from the origin of the line
      * @param recorder  runs only while the ink is stale
      */

@@ -100,10 +100,6 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
         return new BBox(xSs - halfThicknessSs, topYSs, xSs + halfThicknessSs, bottomYSs);
     }
 
-    /**
-     * Draws from the bounds this overlay was sized to, so the geometry can never disagree with
-     * them; the cached bounds are current here.
-     */
     @Override
     protected void renderOverlay(Graphics2D g2) {
         var boundsSs = getLastInkBoundsSs();

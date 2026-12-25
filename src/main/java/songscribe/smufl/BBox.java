@@ -23,12 +23,11 @@ package songscribe.smufl;
 import java.awt.geom.Rectangle2D;
 
 /**
- * Where a glyph's ink reaches, in staff spaces with Y-down (screen) convention, measured
- * from the pen origin the glyph draws from.
+ * The extent of ink, in staff spaces with Y-down (screen) convention. The origin is that of what
+ * the box measures: for a glyph, the pen origin it draws from.
  *
- * <p>This is the extent of the ink itself, not of the space the glyph occupies in a run —
- * for that see {@link SMuFLMetadata#advanceWidthSs}. Nothing here assumes the box contains the
- * origin.
+ * <p>This is the extent of the ink itself, not of the space that a glyph occupies in a run —
+ * for that see {@link SMuFLMetadata#advanceWidthSs}. The box need not contain the origin.
  */
 public record BBox(double leftSs, double topSs, double rightSs, double bottomSs) {
 
@@ -69,7 +68,7 @@ public record BBox(double leftSs, double topSs, double rightSs, double bottomSs)
     }
 
     /**
-     * @param factor scales about the pen origin; not negative
+     * @param factor scales about the origin; not negative
      */
     public BBox scale(double factor) {
         return new BBox(leftSs * factor, topSs * factor, rightSs * factor, bottomSs * factor);

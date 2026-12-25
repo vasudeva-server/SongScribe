@@ -35,11 +35,10 @@ import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
 
 /**
- * Base class for the overlays that belong to a line but cannot be drawn by it — the hover
- * preview element, the paste-mode insertion marker and the slide previews.
+ * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
+ * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
- * Each overlay is a child of an {@link OverlayHost}, sized to exactly the ink it draws, because
- * the overlays span a staff-position range wider than a {@link LineComponent}'s bounds.
+ * Each overlay is a child of an {@link OverlayHost}, sized to exactly the ink it draws.
  *
  * <h2>No mouse listeners</h2>
  * This class registers no mouse or mouse-motion listeners: a listener-free component is never

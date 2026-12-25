@@ -41,12 +41,12 @@ import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
- * The ink a renderer produced, captured by {@link #record} instead of painted.
+ * The ink that a painter drew, kept to be painted later. It is immutable and can be replayed any
+ * number of times.
  * <p>
- * Everything in the list is in staff spaces, relative to the origin the renderers drew from.
- * Position is not part of the list: a caller translates {@code g2} before {@link #replay} and
- * offsets {@link #inkBoundsSs} by the same amount. {@link #inkBoundsSs} and {@link #replay} read
- * the same list, so a component's bounds cannot disagree with what it paints.
+ * Everything is in staff spaces, relative to the origin that the painter drew from. Position is not
+ * part of the ink: to place it elsewhere, translate the graphics before {@link #replay} and move
+ * {@link #inkBoundsSs} by the same amount.
  */
 public final class DisplayList {
 
@@ -61,6 +61,7 @@ public final class DisplayList {
             .orElse(null);
     }
 
+    /** One piece of ink, which carries no paint. */
     sealed interface Drawable permits GlyphInk, ShapeInk {
 
         BBox boundsSs();
@@ -69,6 +70,7 @@ public final class DisplayList {
         void paint(Graphics2D g2);
     }
 
+    /** One SMuFL glyph of the music font. */
     static final class GlyphInk implements Drawable {
 
         /**
@@ -88,6 +90,7 @@ public final class DisplayList {
             this.placement = placement;
         }
 
+        /** What a glyph vector depends on. */
         private record GlyphKey(SMuFLGlyph glyph, float fontSize) {
         }
 
@@ -128,9 +131,7 @@ public final class DisplayList {
         }
     }
 
-    /**
-     * A stroked shape is recorded as its outline, so replay always fills.
-     */
+    /** Ink that is a filled shape. A stroke is held as its outline. */
     record ShapeInk(Shape shapeSs) implements Drawable {
 
         @Override
@@ -145,9 +146,18 @@ public final class DisplayList {
     }
 
     /**
-     * The graphics that {@code painter} receives is valid only during the call. It throws
-     * {@link UnsupportedOperationException} for a clip and for an operation that is not ink, such as an
-     * image.
+     * Records what {@code painter} draws on the graphics that it receives. That graphics is valid
+     * only during the call. A replay is under another transform, so {@code painter} must not choose
+     * what to draw by reading the transform.
+     *
+     * @throws UnsupportedOperationException if {@code painter} sets a clip, or uses an operation that
+     * is not ink: an image, {@code clearRect}, {@code copyArea} or attributed text
+     * @invariant A replay paints every shape, stroke, string and glyph vector that {@code painter}
+     * drew, on that graphics or on a copy made with {@code create()}, each with the transform and
+     * stroke that were current when it was drawn.
+     * @invariant The ink bounds cover everything that a replay paints, stroke widths included. A
+     * glyph in the music font counts as its SMuFL metadata box at the font size, the box that layout
+     * uses, and not as its outline.
      */
     public static DisplayList record(Consumer<? super Graphics2D> painter) {
         var recorder = new RecordingGraphics2D();
@@ -164,14 +174,16 @@ public final class DisplayList {
         }
     }
 
-    /**
-     * Null if nothing was recorded: no ink.
-     */
+    /** Null if the painter drew nothing. */
     public @Nullable BBox inkBoundsSs() {
         return inkBoundsSs;
     }
 
-    /** All the ink is painted in {@code color}, whatever colors the renderers set. */
+    /**
+     * All the ink is painted in {@code color}, whatever colors, paints or composites the painter set.
+     * {@code g2} must have the rendering hints of {@link GraphicUtils#setRenderingHints}, under which
+     * the ink was recorded: other hints shift glyph ink.
+     */
     public void replay(Graphics2D g2, Color color) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);

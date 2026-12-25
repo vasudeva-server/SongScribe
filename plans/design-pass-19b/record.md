@@ -13,7 +13,7 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 | 1 Map | ✅ | ✅ | — | One system, *Ink recording*: both types, no tests. Nothing to order. No unclear owner. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -38,10 +38,6 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 
 ## Findings raised
 
-- **→ Step 4.** The Javadoc of `RecordedInkOverlay` says "the two slide previews", and one subclass for a
-  slide exists. The Javadoc of `LineOverlayComponent` says "the slide previews".
-- **→ Step 4.** `smufl/BBox.java`: the Javadoc speaks only of glyph ink from a pen origin, and the box is now
-  also the type of recorded ink bounds and overlay bounds.
 - **→ Step 7.** The suite gate must run the e2e steps that show the preview element, the preview glissando of
   a grace note, the insertion marker and the hit region of a fall. Step 3 changed the code of each.
 

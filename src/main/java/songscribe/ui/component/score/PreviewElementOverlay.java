@@ -32,16 +32,8 @@ import songscribe.ui.renderer.StaffElementRenderer;
 /**
  * The hover preview element — the ghost note, rest, barline or breath mark that shows what a
  * click would place, drawn in {@link ScoreColors#getPreviewElementColor()}.
- *
- * <h2>Record once, replay many</h2>
- * The list is recorded with the element's X override set to <b>zero</b>; the actual X is applied
- * as a translate at bounds and paint time. A move must not rebuild the list: only a change of
- * the drawn glyphs does. {@link PreviewElementManager} drives the two cases through
- * {@link #previewDidMove} and {@link #previewDidChange}.
- *
- * <h2>Slide placeholders</h2>
- * A slide tool's placeholder has no note head; the slide preview components draw for it, so
- * {@link PreviewElementManager#shownPreviewOn} reports this overlay as hidden.
+ * <p>
+ * It is hidden for a slide tool, whose placeholder has no note head.
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
 
