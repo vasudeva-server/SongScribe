@@ -1237,6 +1237,15 @@ when the user changes the decision.
 - A click with a double barline, or any other bar, on the barline that a cautionary draws replaces it, and
   a click with a single barline changes it back.
 
+**Hairpins**
+
+- A hairpin keeps its minimum length, 2 staff spaces, while the line has room. On a line that would otherwise
+  run past the margin it gets shorter, down to almost a stroke. This holds for every hairpin, over any number
+  of notes. A hairpin never makes a line too long and never causes an edit to be refused.
+- A hairpin between notes that were moved together by hand keeps its minimum length, or the length that
+  spacing gave it on a full line. Its right end can then pass its last note and cross the next hairpin. A
+  right end beside a dynamic stays in its place, so such a hairpin gets shorter.
+
 **Lines and the end of a song**
 
 - A new first line takes the key of the old first line, and the old first line keeps its key.
