@@ -64,7 +64,7 @@ public final class StatusBar extends JPanel {
         setLayout(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
-            new ThemeAwareMatteBorder(Set.of(ThemeAwareMatteBorder.Side.TOP),FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
+            new ThemeAwareMatteBorder(Set.of(ThemeAwareMatteBorder.Side.TOP), FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
             UIUtils.spacingBorder(FlatLafKey.STATUS_BAR_PADDING)
         ));
 

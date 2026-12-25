@@ -27,8 +27,8 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | The e2e tests passed. The user has not yet done the visual check of the toolbar and status bar lines, the dialog sidebar line, the dialog padding (font dialog included) and the section titles, in light and dark. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -62,9 +62,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 7a.** `AppearanceDriver.current` and the listener state of `AppearanceManager` changed,
-  and no e2e run has covered them. `SystemAppearanceTest` and the appearance case of
-  `PreferencesDialogTest` reach both.
+None.
 
 ## Domain promises decided
 
