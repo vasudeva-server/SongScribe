@@ -29,15 +29,12 @@ import songscribe.Strings;
  * belongs to whoever displays the message, so code deciding <em>what</em> to tell the user
  * produces no text.
  *
- * <p>Instances are immutable: {@link #args()} answers an unmodifiable list unaffected by later
- * changes to the list the constructor was given.
- *
- * <p>An argument may itself be a {@code LocalizedMessage}, which the presenter resolves along
- * with the pattern.
+ * <p>An argument can itself be a {@code LocalizedMessage}, which stands for its own resolved
+ * text.
  *
  * @param key  a {@link songscribe.Strings} constant, never a raw string literal
- * @param args the pattern arguments, in the order {@code key}'s pattern indexes them; empty when
- *             the value is literal text
+ * @param args one argument for each placeholder of {@code key}'s pattern, in the order the
+ *             pattern indexes them; none for a pattern with no placeholder
  */
 public record LocalizedMessage(String key, List<Object> args) {
 
@@ -45,10 +42,6 @@ public record LocalizedMessage(String key, List<Object> args) {
         args = List.copyOf(args);
     }
 
-    /**
-     * @param key  a {@link songscribe.Strings} constant, never a raw string literal
-     * @param args the pattern arguments, in the order {@code key}'s pattern indexes them
-     */
     public static LocalizedMessage of(String key, Object... args) {
         return new LocalizedMessage(key, List.of(args));
     }

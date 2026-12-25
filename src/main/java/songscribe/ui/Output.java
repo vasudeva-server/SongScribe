@@ -57,7 +57,6 @@ public enum Output {
 
     /**
      * No lyric editor is open, because its text is not in the song that {@code lintReport} judges.
-     * {@link songscribe.ui.component.ScoreView#confirmOutput} meets this for the song in the score.
      * <p>
      * When this returns {@code false}, the user was already told why, so the caller shows
      * nothing more. Where dialogs are suppressed, a lint finding still allows a save and refuses

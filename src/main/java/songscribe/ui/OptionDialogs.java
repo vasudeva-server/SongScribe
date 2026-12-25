@@ -41,9 +41,13 @@ import songscribe.Strings;
 import songscribe.util.UIUtils;
 
 /**
- * Centralized dialog utility. All user-facing dialogs in the application
- * route through this class, which handles suppression in headless and
- * test contexts.
+ * The alerts of the application, which the user acknowledges, and its choice dialogs, which the
+ * user answers with one button.
+ *
+ * <p>A dialog is suppressed while the environment is headless, or after
+ * {@code setSuppressDialogs(true)}: no window is shown. A suppressed choice dialog answers its
+ * {@link Choice#suppressedAnswer()}, so code that runs with dialogs suppressed takes only the path
+ * of that answer.
  *
  * <p><strong>A title and a button label are {@code Strings} keys, not text.</strong> A key is a
  * {@code String}, so passing literal text compiles and then fails to resolve. The exception takes
@@ -51,9 +55,6 @@ import songscribe.util.UIUtils;
  *
  * <p>A {@code null} parent stands for the active window, or for the application's frame when no
  * window is active. Only when neither is on screen is a dialog centered on the screen.
- *
- * <p>A suppressed choice dialog answers its {@link Choice#suppressedAnswer()}, so code that runs
- * with dialogs suppressed takes only the path of that answer.
  */
 public final class OptionDialogs {
 
@@ -239,6 +240,9 @@ public final class OptionDialogs {
      * The content of a question that the user answers with one button. Every question has a Cancel
      * button besides its actions, so no action is one. Pressing Cancel and dismissing the window
      * both answer {@code cancelAnswer}.
+     *
+     * <p>Every question lists its actions, in their stated order, and then Cancel. The platform
+     * decides the direction of that list, so Cancel stands on the same side in every question.
      */
     public record Choice<A>(
         String titleKey,
@@ -299,6 +303,7 @@ public final class OptionDialogs {
         }
     }
 
+    /** The kind of a message that the user acknowledges. */
     private enum Alert {
         INFORMATION(JOptionPane.INFORMATION_MESSAGE, LOG::trace, false),
         WARNING(JOptionPane.WARNING_MESSAGE, LOG::warn, false),
@@ -315,8 +320,12 @@ public final class OptionDialogs {
         }
     }
 
-    // JOptionPane makes a button labeled with toString() for this, and reports the pressed button
-    // as the object itself. It is not a record, so that two equal labels stay two objects.
+    /**
+     * A button of a choice dialog's {@code JOptionPane}.
+     *
+     * <p>{@code JOptionPane} labels the button with {@code toString()}, and reports the pressed
+     * button as the object itself. It is not a record, so that two equal labels stay two objects.
+     */
     private static final class Option {
 
         private final String label;

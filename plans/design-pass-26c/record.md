@@ -13,9 +13,9 @@ Run by `/design-pass 26c` — register row `26c + 26d + 26f7`, *Alerts, mode and
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone: D1 dissolves `Confirm` into `Choice`, with the named buttons that the user decided. The user approved the edit of the *Required Reading* line of `CLAUDE.md`, and it is made. The `SaveFileTest` methods that press a button of the lint question or of Revert to Saved are affected at step 8. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | The split-word and starting-tempo questions have a new button order on screen (Q1 of `findings-3.md`), so the e2e methods that reach them are affected at step 8. |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `OutputTest` is kept as it is. `OptionDialogs.setSuppressDialogs` stays for pass 30, with no Javadoc. |
+| 6 Coverage and mutation | ✅ | n/a | — | Coverage of `OutputTest` ran once; no mutation run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -81,3 +81,5 @@ is built.
   depends on `ui` to show the alert of `withDesktop`.
 
 ## Domain promises decided
+
+None.

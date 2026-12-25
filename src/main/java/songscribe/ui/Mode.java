@@ -20,6 +20,7 @@
 
 package songscribe.ui;
 
+/** What the pointer does on the score: it selects what is there, or it enters new elements. */
 public enum Mode {
     SELECT,
     EDIT
