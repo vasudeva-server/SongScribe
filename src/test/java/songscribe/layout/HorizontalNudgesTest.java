@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -34,6 +35,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -47,6 +49,9 @@ class HorizontalNudgesTest extends UnitTest {
 
     /** Farther than the whole run is wide, so that every nudge crosses its neighbors. */
     private static final double CROSSING_NUDGE_SS = 100.0;
+
+    /** Small enough that two notes moved toward each other by it keep the gap that spacing left them. */
+    private static final double SMALL_NUDGE_SS = 0.05;
 
     private record NudgeCase(String description, List<Double> nudgesSs) {}
 
@@ -86,5 +91,31 @@ class HorizontalNudgesTest extends UnitTest {
                 .isGreaterThanOrEqualTo(
                     HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(previous, column) - TOLERANCE_SS);
         }
+    }
+
+    @Test
+    void testTwoNotesMovedTowardEachOtherThatKeepTheGapStandWhereTheirOffsetsPutThem() {
+        var spaced = layOutTiedQuavers(List.of(0.0, 0.0));
+        var nudged = layOutTiedQuavers(List.of(SMALL_NUDGE_SS, -SMALL_NUDGE_SS));
+
+        assertThat(nudged.getFirst().getXSs())
+            .as("the first note")
+            .isCloseTo(spaced.getFirst().getXSs() + SMALL_NUDGE_SS, within(TOLERANCE_SS));
+        assertThat(nudged.getLast().getXSs())
+            .as("the second note")
+            .isCloseTo(spaced.getLast().getXSs() - SMALL_NUDGE_SS, within(TOLERANCE_SS));
+    }
+
+    private static List<ElementColumn> layOutTiedQuavers(List<Double> nudgesSs) {
+        var notes = nudgesSs.stream()
+            .<NoteElement>map(nudgeSs -> movedSideways(quaver(0, Stem.AUTO), nudgeSs))
+            .toList();
+        var song = buildSong(line -> notes.forEach(line::append));
+        var line = song.getLine(0);
+        song.withModification(() -> line.addTie(notes.getFirst()));
+
+        var result = LineLayouts.layOut(line);
+
+        return notes.stream().map(result::requireElementColumn).toList();
     }
 }

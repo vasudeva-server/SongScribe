@@ -288,27 +288,14 @@ public final class TieLayout {
         var lineDistSs = side.ySign() * (nearestLineYSs - baseYSs);
 
         if (apexOutwardSs <= lineDistSs) {
-            var maxOuterEdgeDistSs = lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS;
-
-            if (outerEdgeDistSs(naturalHeightSs) <= maxOuterEdgeDistSs) {
-                return naturalHeightSs;
-            }
-
-            var flattenedHeightSs = heightForOuterEdgeDistSs(maxOuterEdgeDistSs);
-
-            if (flattenedHeightSs > 0) {
-                return flattenedHeightSs;
-            }
+            return Math.min(
+                naturalHeightSs, heightForOuterEdgeDistSs(lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS));
         }
 
         // The ink height runs from the round cap of an end, half the outline on the note side of the baseline,
         // to the outline at the apex. So the outer edge reaches the ink height less that half.
         return Math.max(
             naturalHeightSs, heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS));
-    }
-
-    private static double outerEdgeDistSs(double heightSs) {
-        return BezierBow.APEX_RISE_FRACTION * (heightSs + MID_THICKNESS_SS) + OUTLINE_HALF_WIDTH_SS;
     }
 
     private static double heightForOuterEdgeDistSs(double outerEdgeDistSs) {

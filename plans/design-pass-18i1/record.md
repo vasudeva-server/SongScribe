@@ -28,7 +28,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -68,9 +68,10 @@ Step 3 also changed these members, and they belong to the target. Production, un
 
 ## Findings raised
 
-- **→ Step 6.** The unit test classes of the target are `TieLayoutTest`, `BezierBowTest`, `HorizontalNudgesTest`,
-  `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`. No test asserts
-  that a mark stacked over a tie clears its curve (`NoteAttachedStacker.seedTieArcIntoExtents`).
+- **→ Step 7.** The unit test classes of the target are `TieLayoutTest`, `BezierBowTest`, `HorizontalNudgesTest`,
+  `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`.
+- **→ Step 9.** For pass 18n, which owns `NoteAttachedStacker`: no contract or settled promise states that a
+  mark stacked over a tie clears its curve, and no test asserts it (`NoteAttachedStacker.seedTieArcIntoExtents`).
 - **→ Step 7.** The e2e method that reads a tie is
   `LyricEditorTest.testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts`. It
   compiles and was not run.
