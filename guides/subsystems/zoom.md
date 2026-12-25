@@ -9,6 +9,7 @@ Read `ViewScale` first.
 - `ZoomStop`
 - `ZoomController`
 - `PinchZoom`
+- `PinchZoomGesture`
 - `ZoomAnchor`
 - `ZoomWillChangeNotification`
 - `ZoomAction`
@@ -32,3 +33,6 @@ Read `ViewScale` first.
 - Use `DocumentScale`, and no `ViewScale`, for output that is not on the screen, because a
   `ViewScale` depends on the main display.
 - Convert a view-scaled measurement back to document space before clamping, never after.
+- Follow a zoom by observing `ScoreView.zoomPercent()`, which notifies after the new layout, and
+  handle `ZoomWillChangeNotification` only for what must happen before the zoom, because one
+  message for both needs handler priorities.
