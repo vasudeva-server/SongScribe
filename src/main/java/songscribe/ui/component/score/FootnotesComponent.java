@@ -56,7 +56,7 @@ public class FootnotesComponent extends ScoreComponent {
         }
 
         try (var _ = GraphicsState.save(g2)) {
-            var font = zoomedFont(getFont());
+            var font = toViewFont(getFont());
             g2.setFont(font);
             g2.setColor(Color.BLACK);
 
@@ -90,7 +90,7 @@ public class FootnotesComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(footnotes, zoomedFont(getFont()));
+        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(footnotes, toViewFont(getFont()));
 
         return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), heightViewPx);
     }

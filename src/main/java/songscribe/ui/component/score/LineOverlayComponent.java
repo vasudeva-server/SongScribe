@@ -196,7 +196,7 @@ public abstract class LineOverlayComponent extends JComponent {
         }
 
         var lineOriginViewPx = SwingUtilities.convertPoint(line, 0, 0, hostComponent);
-        var viewPxPerSs = line.getViewPixelsPerStaffSpace();
+        var viewPxPerSs = line.getViewScale().viewPxPerSs();
 
         if (isVisible() && lineOriginViewPx.equals(lastLineOriginViewPx) && viewPxPerSs == lastViewPxPerSs) {
             return;
@@ -250,7 +250,7 @@ public abstract class LineOverlayComponent extends JComponent {
             // own top-left, so shift back to where the line's origin falls.
             g2.translate(lineOriginInComponentViewPx.x, lineOriginInComponentViewPx.y);
 
-            var scale = line.getViewPixelsPerStaffSpace();
+            var scale = line.getViewScale().viewPxPerSs();
             g2.scale(scale, scale);
 
             placedInk.paint(g2);

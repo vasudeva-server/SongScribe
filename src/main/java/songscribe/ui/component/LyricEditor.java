@@ -326,9 +326,9 @@ public final class LyricEditor extends MyJTextField {
     /** Re-derives the font and the padding from the score's current zoom. */
     void refreshForZoom() {
         var viewScale = score.getViewScale();
-        var zoomedFont = viewScale.zoomedFont(score.getSong().getFonts().getLyricsFont());
-        setFont(zoomedFont);
-        fontMetrics = getFontMetrics(zoomedFont);
+        var viewFont = viewScale.toViewFont(score.getSong().getFonts().getLyricsFont());
+        setFont(viewFont);
+        fontMetrics = getFontMetrics(viewFont);
 
         var topViewPx = viewScale.toViewPx(EDITOR_VERTICAL_PADDING_SS).positionPx();
         var leftViewPx = viewScale.toViewPx(EDITOR_HORIZONTAL_PADDING_SS).positionPx();

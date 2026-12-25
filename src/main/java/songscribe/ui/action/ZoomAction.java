@@ -23,13 +23,14 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.function.Consumer;
-import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.message.notification.ZoomDidChangeNotification;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -40,7 +41,7 @@ public final class ZoomAction extends UIAction {
     public static final int ZOOM_ICON_SIZE = 18;
 
     private final Consumer<ScoreView> zoomOperation;
-    private final IntPredicate enabledAtPercent;
+    private final Predicate<ZoomPercent> enabledAtPercent;
 
     public static ZoomAction createZoomInAction(MainFrame mainFrame) {
         return new ZoomAction(
@@ -50,7 +51,7 @@ public final class ZoomAction extends UIAction {
                 .withCommand("zoom-in")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomIn,
-            percent -> percent < ZoomController.MAX_ZOOM_PERCENT
+            percent -> percent.value() < ZoomPercent.MAX.value()
         );
     }
 
@@ -62,7 +63,7 @@ public final class ZoomAction extends UIAction {
                 .withCommand("zoom-out")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomOut,
-            percent -> percent > ZoomController.MIN_ZOOM_PERCENT
+            percent -> percent.value() > ZoomPercent.MIN.value()
         );
     }
 
@@ -70,7 +71,7 @@ public final class ZoomAction extends UIAction {
         MainFrame mainFrame,
         ActionPresentation presentation,
         Consumer<ScoreView> zoomOperation,
-        IntPredicate enabledAtPercent
+        Predicate<ZoomPercent> enabledAtPercent
     ) {
         super(
             mainFrame,

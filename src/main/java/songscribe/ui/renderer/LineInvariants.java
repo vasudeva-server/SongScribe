@@ -25,7 +25,6 @@ import java.util.EnumSet;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
@@ -151,14 +150,6 @@ public final class LineInvariants {
 
     public double getMiddleLineYSs() {
         return middleLineYSs;
-    }
-
-    /**
-     * Already carries the zoom, unlike the document-scale conversion. Used only by the
-     * stripped-transform lyric path.
-     */
-    public double getViewPixelsPerStaffSpace() {
-        return DocumentScale.PIXELS_PER_STAFF_SPACE * viewScale.factor();
     }
 
     public ViewScale getViewScale() {

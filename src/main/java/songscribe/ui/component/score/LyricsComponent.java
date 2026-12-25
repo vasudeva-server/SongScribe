@@ -56,7 +56,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             return 0;
         }
 
-        return TextMeasurement.widestLineAdvance(zoomedFont(getLyricsFont()), lyrics);
+        return TextMeasurement.widestLineAdvance(toViewFont(getLyricsFont()), lyrics);
     }
 
     @Override
@@ -68,7 +68,7 @@ public abstract class LyricsComponent extends ScoreComponent {
         }
 
         try (var _ = GraphicsState.save(g2)) {
-            var font = zoomedFont(getLyricsFont());
+            var font = toViewFont(getLyricsFont());
             g2.setFont(font);
             g2.setColor(Color.BLACK);
 
@@ -87,7 +87,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(lyrics, zoomedFont(getLyricsFont()));
+        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(lyrics, toViewFont(getLyricsFont()));
 
         return new Dimension(toViewPx(getSong().getLineWidthSs()).sizePx(), heightViewPx);
     }

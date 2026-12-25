@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.message.HandlerPriority;
 import songscribe.message.Message;
+import songscribe.ui.ViewScale.ZoomPercent;
 
 /**
  * Both requests and reports a zoom change.
@@ -44,23 +45,17 @@ public class ZoomDidChangeNotification extends Message {
 
     public static final int BEFORE_APPLY_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
-    private final int oldZoomPercent;
-    private final int newZoomPercent;
+    private final ZoomPercent newZoomPercent;
 
     @Nullable
     private final Point anchorPoint;
 
-    public ZoomDidChangeNotification(int oldZoomPercent, int newZoomPercent, @Nullable Point anchorPoint) {
-        this.oldZoomPercent = oldZoomPercent;
+    public ZoomDidChangeNotification(ZoomPercent newZoomPercent, @Nullable Point anchorPoint) {
         this.newZoomPercent = newZoomPercent;
         this.anchorPoint = anchorPoint;
     }
 
-    public int getOldZoomPercent() {
-        return oldZoomPercent;
-    }
-
-    public int getNewZoomPercent() {
+    public ZoomPercent getNewZoomPercent() {
         return newZoomPercent;
     }
 

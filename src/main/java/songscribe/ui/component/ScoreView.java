@@ -131,7 +131,7 @@ public final class ScoreView
     // The zoom percentage as an observable, for what has to react to a zoom change
     // rather than read the zoom when it happens to paint. Kept equal to
     // viewScale.getZoomPercent() by applyZoomPercent, which is the only writer.
-    private final ValueProperty<Integer> zoomPercent = new ValueProperty<>(viewScale.getZoomPercent());
+    private final ValueProperty<ViewScale.ZoomPercent> zoomPercent = new ValueProperty<>(viewScale.getZoomPercent());
 
     // Effects this view declares on its own state. Never disposed: every ScoreView lives
     // for the process, so there is no retirement to release them at.
@@ -784,7 +784,7 @@ public final class ScoreView
      * Notifies after the zoom is applied and the view re-laid out; its value equals
      * {@code getViewScale().getZoomPercent()} wherever an observer runs.
      */
-    public ObservableValue<Integer> zoomPercent() {
+    public ObservableValue<ViewScale.ZoomPercent> zoomPercent() {
         return zoomPercent;
     }
 
@@ -820,11 +820,8 @@ public final class ScoreView
     /**
      * {@code anchorPoint} is in this view's content coordinates; when null, anchors at the
      * viewport's horizontal center and top edge.
-     * <p>
-     * Called only from {@link #zoomDidChangeApplyZoom}. EDT-only, per the {@code ZoomController}
-     * contract.
      */
-    public void applyZoomPercent(int newPercent, @Nullable Point anchorPoint) {
+    private void applyZoomPercent(ViewScale.ZoomPercent newPercent, @Nullable Point anchorPoint) {
         runWithoutViewportBlit(pane -> applyZoomPercentAndReanchor(pane, newPercent, anchorPoint));
         repaint();
         zoomPercent.set(viewScale.getZoomPercent());
@@ -833,7 +830,7 @@ public final class ScoreView
     /**
      * Leaves the scroll position alone.
      */
-    private void applyZoomPercentAndRelayout(int newPercent) {
+    private void applyZoomPercentAndRelayout(ViewScale.ZoomPercent newPercent) {
         viewScale = viewScale.withZoomPercent(newPercent);
 
         // Drop every cached pixel size in the score tree first: layoutPage reads
@@ -873,7 +870,7 @@ public final class ScoreView
      */
     private void applyZoomPercentAndReanchor(
         JScrollPane scoreScrollPane,
-        int newPercent,
+        ViewScale.ZoomPercent newPercent,
         @Nullable Point anchorPoint
     ) {
         var viewport = scoreScrollPane.getViewport();
@@ -900,7 +897,7 @@ public final class ScoreView
 
         scoreScrollPane.validate();
 
-        var zoomRatio = newPercent / (double) oldPercent;
+        var zoomRatio = newPercent.value() / (double) oldPercent.value();
         var view = viewport.getView();
 
         var contentOrigin = SwingUtilities.convertPoint(this, 0, 0, view);

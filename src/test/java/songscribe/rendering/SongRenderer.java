@@ -45,13 +45,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import songscribe.UnitTest;
+import songscribe.ui.ZoomController;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 
 /**
  * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and a run
  * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles it
- * against older code, so it uses only the API of {@link ScoreView} and of the types that it returns.
+ * against older code, so it uses only the API of {@link ScoreView}, of the types that it returns, and
+ * the pinch gesture of {@link ZoomController}.
  */
 @EnabledIfEnvironmentVariable(named = SongRenderer.TARGET_VARIABLE, matches = ".+")
 class SongRenderer extends UnitTest {
@@ -61,7 +63,10 @@ class SongRenderer extends UnitTest {
     static final String TARGET_VARIABLE = "RENDER_SONGS_TO";
 
     private static final String SONG_EXTENSION = ".musicxml";
-    private static final int[] ZOOM_PERCENTS = {100, 173};
+
+    /** Gives a zoom percent that is not a zoom stop. */
+    private static final double MAGNIFICATION = 0.73;
+
     private static final Dimension VIEWPORT_SIZE = new Dimension(1800, 1400);
 
     /** Narrower than a beamed group, so a strip's edge cuts through every kind of mark. */
@@ -156,9 +161,9 @@ class SongRenderer extends UnitTest {
 
         for (var song : songs) {
             if (view.openFile(song.file())) {
-                for (var zoomPercent : ZOOM_PERCENTS) {
-                    render(view, song.name() + "-" + zoomPercent, zoomPercent, writer);
-                }
+                render(view, song.name() + "-default", writer);
+                ZoomController.zoomByMagnification(view, MAGNIFICATION, null);
+                render(view, song.name() + "-magnified", writer);
             } else {
                 refusedSongs.add(song.name());
             }
@@ -167,10 +172,9 @@ class SongRenderer extends UnitTest {
         frame.dispose();
     }
 
-    private void render(ScoreView view, String name, int zoomPercent, ImageWriter writer) {
+    private void render(ScoreView view, String name, ImageWriter writer) {
         var selection = view.getSelectionCoordinator();
         selection.clearSelection();
-        view.applyZoomPercent(zoomPercent, null);
         view.relayoutPage();
 
         var page = view.getMainPanel();

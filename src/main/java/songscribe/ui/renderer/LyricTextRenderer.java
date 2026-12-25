@@ -77,7 +77,8 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         var lyricFontMetrics = invariants.getLyricFontMetrics();
         // The zoomed scale: the outer transform (which we strip below) is pxPerSs × factor,
         // so we re-derive integer pixel coordinates from the same zoomed value.
-        var viewPxPerSs = invariants.getViewPixelsPerStaffSpace();
+        var viewScale = invariants.getViewScale();
+        var viewPxPerSs = viewScale.viewPxPerSs();
         var yViewPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
 
         try (var _ = GraphicsState.save(g2)) {
@@ -91,8 +92,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             // the current zoom so glyph size still tracks zoom like everything else drawn
             // inside the transform.
             g2.scale(1.0 / viewPxPerSs, 1.0 / viewPxPerSs);
-            var viewScale = invariants.getViewScale();
-            g2.setFont(viewScale.zoomedFont(lyricFontMetrics.lyricsFont()));
+            g2.setFont(viewScale.toViewFont(lyricFontMetrics.lyricsFont()));
 
             for (var box : boxes) {
                 g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
@@ -100,7 +100,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             }
 
             if (placeholder != null) {
-                g2.setFont(viewScale.zoomedFont(lyricFontMetrics.placeholderFont()));
+                g2.setFont(viewScale.toViewFont(lyricFontMetrics.placeholderFont()));
                 g2.setColor(ScoreColors.getLintColor());
                 drawBox(g2, placeholder, viewPxPerSs, yViewPx);
             }

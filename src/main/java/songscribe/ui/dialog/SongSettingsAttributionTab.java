@@ -47,7 +47,6 @@ import songscribe.binding.WritableValue;
 import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
@@ -590,13 +589,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             GraphicUtils.setRenderingHints(g2);
 
             // The renderer draws in staff spaces, as it does in the score. There is no ScoreView
-            // here to establish that transform, so the preview reads the shared identity scale
-            // — the same one an off-score component falls back to — and shows the block at
-            // natural size.
+            // here to establish that transform.
             try (var _ = GraphicsState.save(g2)) {
-                var pixelsPerStaffSpace =
-                    DocumentScale.PIXELS_PER_STAFF_SPACE * ViewScale.NATURAL.factor();
-                g2.scale(pixelsPerStaffSpace, pixelsPerStaffSpace);
+                var viewPxPerSs = ViewScale.NATURAL.viewPxPerSs();
+                g2.scale(viewPxPerSs, viewPxPerSs);
                 AttributionRenderer.getInstance().renderAtOrigin(g2, content);
             }
         }

@@ -48,7 +48,7 @@ That ordering shrinks the work here rather than adding to it:
   
 - `PageModel` (all-static, `layout/PageModel.java`) is the page-geometry authority: `Size` enum from `PrefsKey.PAGE_SIZE`, `VERTICAL_MARGIN_INCHES = 0.5`, and `getHorizontalMarginPx(lineWidthPx)` which centers the line width. `getPageWidthPx()`/`getPageHeightPx()` are documented as fixed document scale, independent of view zoom.
   
-- Zoom is per-view via `ViewScale` (`Ss` / `DocPx` / `ViewPx`); `ViewScale.NATURAL` serves off-screen consumers.
+- Zoom is per-view via `ViewScale` (`Ss` / `DocPx` / `ViewPx`); `ViewScale.NATURAL` serves a consumer that draws on the screen and has no view.
   
 ### Print
 - `MainFrame implements Printable`; `print(...)` is a stub hardcoded to one page (`pageIndex >= 1 → NO_SUCH_PAGE`) drawing `Strings.ERROR_PRINT_NOT_IMPLEMENTED` at fixed coordinates. `PRINT_EXTRA_MARGIN = 0.25 * 72` is a fudge inset.
@@ -253,7 +253,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
 
 **Neither font is persisted per document.** Neither is surfaced in any dialog, so there is no way for a document to differ from the system default — round-tripping them through `<miscellaneous-field>` would serialize a constant and add round-trip surface guarding nothing. `system-defaults.json` alone. Persistence is added when the fonts become editable (tracked separately).
 ### 6. Printing
-- New shared entry point, e.g. `ScoreView.paintPage(Graphics2D g2, int pageIndex)`: paints one page's full content — music, text blocks, footnotes, copyright, page number — at document scale (`ViewScale.NATURAL`).
+- New shared entry point, e.g. `ScoreView.paintPage(Graphics2D g2, int pageIndex)`: paints one page's full content — music, text blocks, footnotes, copyright, page number — at document scale: in document pixels, `DocumentScale.PIXELS_PER_INCH` to the inch. No `ViewScale` takes part in the mapping to paper, because its factor holds the dpi of the main display. The score components take their scale from their view, so this work must give them a way to paint at document scale.
   
   Edit-time decorations are suppressed by **painting the page's content children and skipping its overlay children**. Because the overlays are separate child components (see Prerequisite), no render-mode flag needs to reach inside them. Selection highlights and insertion cursors drawn by `drawEditElements` are suppressed by not invoking that path.
   

@@ -25,6 +25,8 @@ Read `ViewScale` first.
 - The factor of `ViewScale` holds the zoom and the main display's physical dpi together, so that a
   score at 100% is life-size. A document pixel is never a screen pixel: put a size on a Swing
   component only through a `ViewScale`.
-- Size anything rendered outside a live view from `ViewScale.NATURAL`, never by dividing a zoomed
-  measurement by the factor, because that loses information at the layout clamp.
+- Size anything drawn on the screen outside a live view from `ViewScale.NATURAL`, never by dividing a
+  zoomed measurement by the factor, because that loses information at the layout clamp.
+- Use `DocumentScale`, and no `ViewScale`, for output that is not on the screen, because the factor of
+  every `ViewScale` holds the dpi of the main display.
 - Convert a view-scaled measurement back to document space before clamping, never after.

@@ -35,7 +35,6 @@ import javax.swing.ToolTipManager;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
@@ -183,10 +182,6 @@ public class LineComponent extends ScoreComponent
         return new Ss(getMiddleLineYSs() + Staff.STAFF_HALF_SS);
     }
 
-    public double getViewPixelsPerStaffSpace() {
-        return DocumentScale.PIXELS_PER_STAFF_SPACE * getViewScale().factor();
-    }
-
     public void setPlaying(LineInvariants.@Nullable Playing playing) {
         if (!Objects.equals(this.playing, playing)) {
             this.playing = playing;
@@ -293,16 +288,15 @@ public class LineComponent extends ScoreComponent
         //   LineRenderer and all element renderers draw in Ss; they NEVER re-multiply by pxPerSs
         //   or factor (a ssToDocPx inside a renderer is a bug). The one exception is
         //   LyricTextRenderer, which strips this transform and re-derives its own integer-pixel
-        //   coords from LineInvariants.getViewPixelsPerStaffSpace() (= pxPerSs × factor) — the
-        //   only reader of the zoomed scale inside a render pass.
+        //   coords from ViewScale.viewPxPerSs() (= pxPerSs × factor) — the only reader of the
+        //   zoomed scale inside a render pass.
         //
         //   "EXACTLY ONCE" is per paint pass, not per process. LineOverlayComponent is a
         //   sibling component that paints the line's overlays into its OWN graphics, so it
         //   legitimately establishes a second, parallel scale-and-translate of the same
-        //   factor — see LineOverlayComponent.paintComponent. It reads the zoomed scale from
-        //   getViewPixelsPerStaffSpace() below rather than re-multiplying inline, and the rule
-        //   still holds within each pass: no renderer applies the factor a second time.
-        var scale = getViewPixelsPerStaffSpace();
+        //   factor — see LineOverlayComponent.paintComponent. The rule still holds within each
+        //   pass: no renderer applies the factor a second time.
+        var scale = getViewScale().viewPxPerSs();
 
         // Layout always produces a result — an over-full line is placed on its collision floors
         // and drawn clipped, not abandoned — so a null here is a broken invariant,

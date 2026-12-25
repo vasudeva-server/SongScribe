@@ -47,15 +47,37 @@ public final class ViewScale {
      * The scale of a consumer that has no view, such as a dialog preview: it renders at natural
      * size whatever zoom any live view shows.
      */
-    public static final ViewScale NATURAL = new ViewScale(NATURAL_ZOOM_PERCENT);
+    public static final ViewScale NATURAL = new ViewScale(new ZoomPercent(NATURAL_ZOOM_PERCENT));
 
-    private final int zoomPercent;
+    private final ZoomPercent zoomPercent;
 
-    private ViewScale(int zoomPercent) {
+    /** A zoom that a view can show, from {@link #MIN} to {@link #MAX}. */
+    public record ZoomPercent(int value) {
+
+        private static final int MIN_VALUE = 50;
+
+        private static final int MAX_VALUE = 800;
+
+        public static final ZoomPercent MIN = new ZoomPercent(MIN_VALUE);
+
+        public static final ZoomPercent MAX = new ZoomPercent(MAX_VALUE);
+
+        public ZoomPercent {
+            if (value < MIN_VALUE || value > MAX_VALUE) {
+                throw new IllegalArgumentException("Zoom percent out of range: " + value);
+            }
+        }
+
+        public static ZoomPercent nearest(int percent) {
+            return new ZoomPercent(Math.clamp(percent, MIN_VALUE, MAX_VALUE));
+        }
+    }
+
+    private ViewScale(ZoomPercent zoomPercent) {
         this.zoomPercent = zoomPercent;
     }
 
-    public int getZoomPercent() {
+    public ZoomPercent getZoomPercent() {
         return zoomPercent;
     }
 
@@ -63,10 +85,9 @@ public final class ViewScale {
      * Returns the scale that converts at {@code zoomPercent}, leaving this one
      * unchanged.
      *
-     * @param zoomPercent the zoom of the returned scale, as an integer percentage
      * @return a scale at {@code zoomPercent}; never this instance
      */
-    public ViewScale withZoomPercent(int zoomPercent) {
+    public ViewScale withZoomPercent(ZoomPercent zoomPercent) {
         return new ViewScale(zoomPercent);
     }
 
@@ -74,8 +95,13 @@ public final class ViewScale {
      * @return view pixels per document pixel. At 100% zoom a document is life-size on the main
      *     display; with no display, a view pixel is a document pixel.
      */
-    public double factor() {
-        return zoomPercent / (double) NATURAL_ZOOM_PERCENT * DISPLAY_FACTOR;
+    private double factor() {
+        return zoomPercent.value() / (double) NATURAL_ZOOM_PERCENT * DISPLAY_FACTOR;
+    }
+
+    /** The factor of a paint transform under which a renderer draws in staff spaces. */
+    public double viewPxPerSs() {
+        return DocumentScale.PIXELS_PER_STAFF_SPACE * factor();
     }
 
     private static double displayFactor() {
@@ -85,12 +111,12 @@ public final class ViewScale {
 
     /** Converts a staff-space distance to view pixels at the current zoom. */
     public ViewPx toViewPx(Ss ss) {
-        return new ViewPx(ss.value() * DocumentScale.PIXELS_PER_STAFF_SPACE * factor());
+        return new ViewPx(ss.value() * viewPxPerSs());
     }
 
     /** Converts a view-pixel distance back to staff spaces at the current zoom. */
     public Ss toSs(ViewPx viewPx) {
-        return new Ss(viewPx.value() / (DocumentScale.PIXELS_PER_STAFF_SPACE * factor()));
+        return new Ss(viewPx.value() / viewPxPerSs());
     }
 
     /** Converts a document-pixel distance to view pixels at the current zoom. */
@@ -103,7 +129,7 @@ public final class ViewScale {
         return new DocPx(viewPx.value() / factor());
     }
 
-    public Font zoomedFont(Font baseFont) {
-        return baseFont.deriveFont((float) (baseFont.getSize2D() * factor()));
+    public Font toViewFont(Font documentFont) {
+        return documentFont.deriveFont((float) (documentFont.getSize2D() * factor()));
     }
 }

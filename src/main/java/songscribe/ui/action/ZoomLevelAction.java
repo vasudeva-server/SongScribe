@@ -26,6 +26,7 @@ import java.util.List;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
@@ -39,11 +40,11 @@ public final class ZoomLevelAction extends UIAction {
      * Every percent listed here is a {@link ZoomController#ZOOM_LEVEL_PERCENTS} stop.
      */
     private static final List<ZoomLevelShortcut> ZOOM_LEVEL_SHORTCUTS = List.of(
-        new ZoomLevelShortcut(100, KeyEvent.VK_1),
-        new ZoomLevelShortcut(200, KeyEvent.VK_2),
-        new ZoomLevelShortcut(300, KeyEvent.VK_3),
-        new ZoomLevelShortcut(400, KeyEvent.VK_4),
-        new ZoomLevelShortcut(800, KeyEvent.VK_8)
+        new ZoomLevelShortcut(new ZoomPercent(100), KeyEvent.VK_1),
+        new ZoomLevelShortcut(new ZoomPercent(200), KeyEvent.VK_2),
+        new ZoomLevelShortcut(new ZoomPercent(300), KeyEvent.VK_3),
+        new ZoomLevelShortcut(new ZoomPercent(400), KeyEvent.VK_4),
+        new ZoomLevelShortcut(new ZoomPercent(800), KeyEvent.VK_8)
     );
 
     static {
@@ -59,7 +60,7 @@ public final class ZoomLevelAction extends UIAction {
         }
     }
 
-    private final int zoomPercent;
+    private final ZoomPercent zoomPercent;
 
     public static List<ZoomLevelAction> createActions(MainFrame mainFrame) {
         return ZOOM_LEVEL_SHORTCUTS.stream()
@@ -70,8 +71,8 @@ public final class ZoomLevelAction extends UIAction {
     private ZoomLevelAction(MainFrame mainFrame, ZoomLevelShortcut shortcut) {
         super(
             mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.zoomPercent()))
-                .withCommand("zoom-level-" + shortcut.zoomPercent())
+            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.zoomPercent().value()))
+                .withCommand("zoom-level-" + shortcut.zoomPercent().value())
                 .withAccelerator(KeyStroke.getKeyStroke(shortcut.virtualKey(), UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_EDITING_TEXT,
             // Changes the view only; the preview it retargets keeps grace mode's locked x.
@@ -81,7 +82,7 @@ public final class ZoomLevelAction extends UIAction {
         zoomPercent = shortcut.zoomPercent();
     }
 
-    public int getZoomPercent() {
+    public ZoomPercent getZoomPercent() {
         return zoomPercent;
     }
 
@@ -90,5 +91,5 @@ public final class ZoomLevelAction extends UIAction {
         ZoomController.setZoomPercent(getScoreView(), zoomPercent);
     }
 
-    private record ZoomLevelShortcut(int zoomPercent, int virtualKey) {}
+    private record ZoomLevelShortcut(ZoomPercent zoomPercent, int virtualKey) {}
 }

@@ -63,7 +63,7 @@ public class TranslationComponent extends ScoreComponent {
             return 0;
         }
 
-        var lyricsFont = zoomedFont(getFont());
+        var lyricsFont = toViewFont(getFont());
 
         return Math.max(
             TextMeasurement.widestLineAdvance(headerFont(lyricsFont), headerText(song)),
@@ -81,7 +81,7 @@ public class TranslationComponent extends ScoreComponent {
         var translation = song.getTranslatedLyrics();
 
         try (var _ = GraphicsState.save(g2)) {
-            var lyricsFont = zoomedFont(getFont());
+            var lyricsFont = toViewFont(getFont());
 
             var headerFont = headerFont(lyricsFont);
             g2.setFont(headerFont);
@@ -113,7 +113,7 @@ public class TranslationComponent extends ScoreComponent {
 
         var translation = song.getTranslatedLyrics();
 
-        var lyricsFont = zoomedFont(getFont());
+        var lyricsFont = toViewFont(getFont());
 
         var headerMetrics = TextMeasurement.fontMetrics(headerFont(lyricsFont));
         var heightViewPx = (float) marginTopViewPx() + headerMetrics.getHeight();

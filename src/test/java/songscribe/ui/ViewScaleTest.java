@@ -60,14 +60,14 @@ class ViewScaleTest extends UnitTest {
         }
     }
 
-    @ParameterizedTest(name = "{0} at {1}%")
+    @ParameterizedTest(name = "{0} at {1}")
     @MethodSource("roundTripsAtEveryZoomLevel")
-    void testDistanceIsRecoveredFromViewPixels(RoundTripCase testCase, int zoomPercent) {
+    void testDistanceIsRecoveredFromViewPixels(RoundTripCase testCase, ViewScale.ZoomPercent zoomPercent) {
         var viewScale = ViewScale.NATURAL.withZoomPercent(zoomPercent);
 
         for (var distance : SAMPLE_DISTANCES) {
             assertThat(testCase.roundTrip().apply(viewScale, distance))
-                .as("%s of %s at %d%%", testCase.description(), distance, zoomPercent)
+                .as("%s of %s at %d%%", testCase.description(), distance, zoomPercent.value())
                 .isCloseTo(distance, within(MAX_ROUND_TRIP_ERROR));
         }
     }

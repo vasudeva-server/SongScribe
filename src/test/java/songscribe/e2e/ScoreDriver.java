@@ -259,7 +259,7 @@ final class ScoreDriver {
 
     void zoomToHighestLevel() {
         app.pressShortcut(Actions.ZOOM_LEVEL_ACTIONS.stream()
-            .max(Comparator.comparingInt(ZoomLevelAction::getZoomPercent))
+            .max(Comparator.comparingInt((ZoomLevelAction action) -> action.getZoomPercent().value()))
             .orElseThrow());
     }
 

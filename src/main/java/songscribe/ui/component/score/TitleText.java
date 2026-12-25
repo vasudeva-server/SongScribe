@@ -181,7 +181,7 @@ final class TitleText {
      */
     private MeasuredText measure(Block block) {
         var scale = block.scale();
-        var font = scale.zoomedFont(block.font());
+        var font = scale.toViewFont(block.font());
         var lineWidth = scale.toViewPx(block.wrapWidthSs());
         var key = new MeasureKey(block.text(), font, lineWidth.sizePx());
         var cached = memo;

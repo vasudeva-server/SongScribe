@@ -35,6 +35,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -56,10 +57,13 @@ public final class ZoomStatusBarPanel extends JPanel {
     private final JButton percentButton = new JButton();
     private final JPopupMenu percentMenu = new JPopupMenu();
 
-    private final Map<Integer, JCheckBoxMenuItem> levelItems = new LinkedHashMap<>();
+    private final Map<ZoomPercent, JCheckBoxMenuItem> levelItems = new LinkedHashMap<>();
 
-    private final JSlider zoomSlider =
-        new JSlider(ZoomController.MIN_ZOOM_PERCENT, ZoomController.MAX_ZOOM_PERCENT, ZoomController.DEFAULT_ZOOM_PERCENT);
+    private final JSlider zoomSlider = new JSlider(
+        ZoomPercent.MIN.value(),
+        ZoomPercent.MAX.value(),
+        ZoomController.DEFAULT_ZOOM_PERCENT.value()
+    );
 
     // The effect that keeps this panel current. Never disposed: the status bar lives for
     // the process, so there is no retirement to release it at.
@@ -73,7 +77,9 @@ public final class ZoomStatusBarPanel extends JPanel {
 
         zoomSlider.setFocusable(false);
         zoomSlider.setOpaque(false);
-        zoomSlider.addChangeListener(_ -> ZoomController.setZoomPercent(scoreView, zoomSlider.getValue()));
+        zoomSlider.addChangeListener(_ ->
+            ZoomController.setZoomPercent(scoreView, new ZoomPercent(zoomSlider.getValue()))
+        );
         add(zoomSlider);
 
         add(new ZoomButton(Actions.ZOOM_IN_ACTION));
@@ -89,13 +95,13 @@ public final class ZoomStatusBarPanel extends JPanel {
 
     private void buildPercentMenu(ScoreView scoreView) {
         for (var levelPercent : ZoomController.ZOOM_LEVEL_PERCENTS) {
-            var item = new JCheckBoxMenuItem(Strings.get(Strings.STATUS_ZOOM_PERCENT, levelPercent));
+            var item = new JCheckBoxMenuItem(Strings.get(Strings.STATUS_ZOOM_PERCENT, levelPercent.value()));
             item.addActionListener(event -> ZoomController.setZoomPercent(scoreView, levelPercent));
 
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
             Actions.ZOOM_LEVEL_ACTIONS.stream()
-                .filter(action -> action.getZoomPercent() == levelPercent)
+                .filter(action -> action.getZoomPercent().equals(levelPercent))
                 .findFirst()
                 .ifPresent(action -> item.setAccelerator(action.getAccelerator()));
 
@@ -104,10 +110,10 @@ public final class ZoomStatusBarPanel extends JPanel {
         }
     }
 
-    private void updateState(int currentPercent) {
-        percentButton.setText(Strings.get(Strings.STATUS_ZOOM_PERCENT, currentPercent) + DROP_DOWN_ARROW);
-        zoomSlider.setValue(currentPercent);
-        levelItems.forEach((levelPercent, item) -> item.setSelected(levelPercent == currentPercent));
+    private void updateState(ZoomPercent currentPercent) {
+        percentButton.setText(Strings.get(Strings.STATUS_ZOOM_PERCENT, currentPercent.value()) + DROP_DOWN_ARROW);
+        zoomSlider.setValue(currentPercent.value());
+        levelItems.forEach((levelPercent, item) -> item.setSelected(levelPercent.equals(currentPercent)));
     }
 
     private static final class ZoomButton extends JButton {

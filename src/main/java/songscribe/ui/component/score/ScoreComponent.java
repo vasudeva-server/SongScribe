@@ -160,8 +160,8 @@ public abstract class ScoreComponent extends JComponent {
      * Score text is drawn with no zoom transform on the {@code Graphics2D}, so the zoom must be
      * baked into the font.
      */
-    protected Font zoomedFont(Font base) {
-        return getViewScale().zoomedFont(base);
+    protected Font toViewFont(Font documentFont) {
+        return getViewScale().toViewFont(documentFont);
     }
 
     /** Prevents BoxLayout from expanding components beyond their natural size. */
