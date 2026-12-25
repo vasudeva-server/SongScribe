@@ -19,7 +19,7 @@ Tests: `src/test/java/songscribe/util/GraphicsStateTest.java`,
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 ## Findings claimed
