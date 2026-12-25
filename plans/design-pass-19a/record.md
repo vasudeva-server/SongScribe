@@ -18,7 +18,7 @@ Tests: `src/test/java/songscribe/util/GraphicsStateTest.java`,
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | No e2e test is affected: the pass changed painting only. The user has the checklist: the stubs of partial beams (whole, and under an overlay), the centering of the texts below the score, and the color, font and line weight of all marks beside selected notes. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -31,8 +31,6 @@ None. *Carry-forward findings* held no item for row 19a.
 - **→ The score view rows.** Spatial locals and parameters in `ui/component/score` lack a unit suffix
   (`textWidth`, `maxWidth`, `unionWidth` among them). Waits for the pass that reads every member of
   the package.
-- **→ Step 7b.** The paint of the partial beams changed: `BeamGroupRenderer` narrows the clip for a stub
-  and does not replace it. Every renderer paints in the new scope.
 - **→ Pass 19b.** `RecordingGraphics2D.recordFill` (`:162-164`) ignores the clip, so a partial beam can
   record the whole beam shape as ink. Not verified.
 - **→ Pass 19c.** `SlideRenderer.java:159` passes `g2.getColor()` to `drawGlissando`, which saves and
