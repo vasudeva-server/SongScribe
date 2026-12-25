@@ -29,7 +29,6 @@ import org.assertj.swing.timing.Timeout;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
-import songscribe.ui.AppearanceManager;
 
 /**
  * Drives the application's appearance, and the operating system's dark mode that the System
@@ -68,7 +67,9 @@ final class AppearanceDriver {
     }
 
     void switchTo(Appearance appearance) {
-        GuiActionRunner.execute(() -> AppearanceManager.switchTheme(appearance));
+        GuiActionRunner.execute(
+            () -> Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class).set(appearance)
+        );
         awaitTransition();
     }
 

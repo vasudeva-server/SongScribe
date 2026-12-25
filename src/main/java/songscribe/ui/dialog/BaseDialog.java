@@ -108,6 +108,25 @@ public abstract class BaseDialog implements Disposable {
         TOP,
     }
 
+    private enum GapSize {
+        NORMAL(
+            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP,
+            FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP
+        ),
+        LARGE(
+            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP,
+            FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP
+        );
+
+        private final FlatLafKey<Integer> horizontalKey;
+        private final FlatLafKey<Integer> verticalKey;
+
+        GapSize(FlatLafKey<Integer> horizontalKey, FlatLafKey<Integer> verticalKey) {
+            this.horizontalKey = horizontalKey;
+            this.verticalKey = verticalKey;
+        }
+    }
+
     private static int visibleDialogCount = 0;
 
     private final MainFrame mainFrame;
@@ -227,10 +246,6 @@ public abstract class BaseDialog implements Disposable {
         if (visibleDialogCount == 0) {
             MessageCenter.post(new DialogVisibilityDidChangeNotification(false));
         }
-    }
-
-    protected List<Tab> getTabs() {
-        return tabs;
     }
 
     protected Container getButtonPanelContainer() {
@@ -517,44 +532,24 @@ public abstract class BaseDialog implements Disposable {
         return row;
     }
 
-    protected static void addLabelToBox(
-        JPanel box,
-        String text,
-        int gapHeight
-    ) {
-        var label = new JLabel(text);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        box.add(label);
-
-        if (gapHeight > 0) {
-            box.add(Box.createVerticalStrut(gapHeight));
-        }
-    }
-
     public static void addSeparator(JComponent container) {
-        addSeparator(container, false);
+        addSeparator(container, GapSize.NORMAL);
     }
 
     public static void addLargeSeparator(JComponent container) {
-        addSeparator(container, true);
+        addSeparator(container, GapSize.LARGE);
     }
 
     public static void addSectionSeparator(JComponent container) {
         container.add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
     }
 
-    private static void addSeparator(JComponent container, boolean isLarge) {
+    private static void addSeparator(JComponent container, GapSize size) {
         if (container.getLayout() instanceof BoxLayout boxLayout
                 && boxLayout.getAxis() == BoxLayout.X_AXIS) {
-            var gap = isLarge
-                ? FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP
-                : FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP;
-            container.add(Box.createHorizontalStrut(gap.get()));
+            container.add(Box.createHorizontalStrut(size.horizontalKey.get()));
         } else {
-            var gap = isLarge
-                ? FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP
-                : FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP;
-            container.add(Box.createVerticalStrut(gap.get()));
+            container.add(Box.createVerticalStrut(size.verticalKey.get()));
         }
     }
 
@@ -757,10 +752,6 @@ public abstract class BaseDialog implements Disposable {
         return dialog;
     }
 
-    protected void pack() {
-        dialog.pack();
-    }
-
     /**
      * Must be called immediately after {@link JDialog#pack()}.
      */
@@ -904,8 +895,6 @@ public abstract class BaseDialog implements Disposable {
 
         private final String title;
 
-        private boolean hasFillItem = false;
-
         protected Tab(String title) {
             this(title, getStandardPaddingKey());
         }
@@ -947,13 +936,11 @@ public abstract class BaseDialog implements Disposable {
         protected void build() {
             initContents();
 
-            if (!hasFillItem) {
-                constraints.gridx = 0;
-                constraints.weightx = 1.0;
-                constraints.weighty = 1.0;
-                constraints.fill = GridBagConstraints.BOTH;
-                add(Box.createGlue(), constraints);
-            }
+            constraints.gridx = 0;
+            constraints.weightx = 1.0;
+            constraints.weighty = 1.0;
+            constraints.fill = GridBagConstraints.BOTH;
+            add(Box.createGlue(), constraints);
         }
 
         protected abstract void initContents();
@@ -982,25 +969,6 @@ public abstract class BaseDialog implements Disposable {
         public Component add(Component comp) {
             add(comp, constraints);
             return comp;
-        }
-
-        /**
-         * At most one expanding component may be added per tab.
-         */
-        protected void addExpanding(
-            Component comp,
-            @MagicConstant(
-                intValues = { GridBagConstraints.HORIZONTAL, GridBagConstraints.VERTICAL, GridBagConstraints.BOTH }
-            ) int direction) {
-            var fillsHorizontally = direction == GridBagConstraints.HORIZONTAL
-                || direction == GridBagConstraints.BOTH;
-            var fillsVertically = direction == GridBagConstraints.VERTICAL
-                || direction == GridBagConstraints.BOTH;
-            constraints.fill = direction;
-            constraints.weightx = fillsHorizontally ? 1.0 : 0;
-            constraints.weighty = fillsVertically ? 1.0 : 0;
-            add(comp, constraints);
-            hasFillItem = true;
         }
     }
 
@@ -1037,23 +1005,9 @@ public abstract class BaseDialog implements Disposable {
         }
 
         @Override
-        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+        public Border getBorder() {
             var textInset = FlatLafKey.DIALOG_TITLED_BORDER_TEXT_INSET.get();
-
-            var originalBorder = getBorder();
-
-            // If the border came from UIManager (i.e. none was explicitly set), restore null
-            // so future calls to getBorder() continue to pick up the current UIManager value.
-            var uiManagerBorder = UIManager.getBorder("TitledBorder.border");
-            var restoreBorder = originalBorder == uiManagerBorder ? null : originalBorder;
-
-            setBorder(new LeftAdjustedBorder(originalBorder, textInset - labelIndent));
-
-            try {
-                super.paintBorder(c, g, x, y, width, height);
-            } finally {
-                setBorder(restoreBorder);
-            }
+            return new LeftAdjustedBorder(super.getBorder(), textInset - labelIndent);
         }
 
         @Override

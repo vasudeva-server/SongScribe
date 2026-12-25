@@ -105,7 +105,7 @@ public final class StatusBar extends JPanel {
         // setUI() (called by super) triggers updateUI() before our fields are initialized
         super.updateUI();
 
-        setBackground(FlatLafKey.STATUS_BAR_BACKGROUND.get());
+        setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());
     }
 
     @Handler

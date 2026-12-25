@@ -23,6 +23,7 @@ import java.awt.Color;
 import java.awt.Insets;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +38,9 @@ import songscribe.lookandfeel.AppLookAndFeel;
 /** The custom keys of {@code FlatLaf.properties}, and the type of the value that FlatLaf gives each. */
 final class FlatLafKeys {
 
-    private static final String PREFIX = "SongScribe.";
-    private static final Pattern CUSTOM_KEY = Pattern.compile("(?<selectors>(\\[[^]]*])*)(?<key>SongScribe\\..+)");
+    static final String PREFIX = "SongScribe.";
+    private static final Pattern CUSTOM_KEY =
+        Pattern.compile("(?<selectors>(\\[[^]]*])*)(?<key>" + Pattern.quote(PREFIX) + ".+)");
 
     /**
      * FlatLaf applies every other selector, such as {@code [mac]}, only on a matching computer, so the
@@ -46,6 +48,11 @@ final class FlatLafKeys {
      */
     private static final Set<String> CHECKED_SELECTORS = Set.of("", "[light]", "[dark]");
 
+    /**
+     * The {@code FlatLafKey} template must import each type, and its {@code get()} must convert each type
+     * whose values are mutable or are a {@code UIResource}. Otherwise a write to a returned value changes
+     * the theme, or a component loses the value when the look and feel changes.
+     */
     private static final List<Class<?>> VALUE_TYPES = List.of(Color.class, Insets.class, Integer.class, Float.class);
 
     private FlatLafKeys() {}
@@ -79,10 +86,9 @@ final class FlatLafKeys {
         return keys;
     }
 
-    static Map<String, Class<?>> valueTypes(Path propertiesFile) throws IOException {
+    static Map<String, Class<?>> valueTypes(Path propertiesFile, Collection<String> keys) {
         FlatLaf.registerCustomDefaultsSource(propertiesFile.getParent().toFile());
 
-        var keys = read(propertiesFile);
         var types = new HashMap<String, Class<?>>();
 
         for (var lookAndFeel : AppLookAndFeel.values()) {
@@ -93,7 +99,8 @@ final class FlatLafKeys {
 
                 if (value == null) {
                     throw new InvalidPropertiesException(
-                        "'%s' has no valid value in the look and feel %s".formatted(key, lookAndFeel)
+                        "'%s' in %s has no valid value in the look and feel %s"
+                            .formatted(key, propertiesFile, lookAndFeel)
                     );
                 }
 

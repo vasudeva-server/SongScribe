@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,11 +35,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import songscribe.dom.Annotation;
-import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.EditAnswer;
 import songscribe.dom.EditOutcome;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
@@ -62,7 +60,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * Base class for unit tests. Every subclass runs in this environment:
@@ -70,14 +67,13 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * <li>a message bus of the class's own, through {@link MessageCenterTestHelper}, and a test fails
  *     when a {@code @Handler} on it throws;</li>
  * <li>a fixed clock, {@link #FIXED_CLOCK}, for every path that stamps a date;</li>
- * <li>the shipped fonts and the FlatLaf defaults, installed before any test builds a song or a
+ * <li>the shipped fonts and the light look and feel, installed before any test builds a song or a
  *     control;</li>
  * <li>modal error dialogs suppressed, so a test that reaches an alert fails or continues
  *     instead of blocking on a dialog nobody can dismiss;</li>
  * <li>a failure when a background thread throws and nothing joins it.</li>
  * </ul>
  */
-@SuppressWarnings("OverlyBroadThrowsClause")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(MessageCenterTestHelper.class)
 public abstract class UnitTest {
@@ -93,7 +89,6 @@ public abstract class UnitTest {
     public static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse(FIXED_CLOCK_INSTANT), ZoneOffset.UTC);
 
     private static volatile boolean bannerShown = false;
-    private static volatile boolean flatLafInstalled = false;
 
     // A unit test that reaches an alert would otherwise block on a modal dialog
     // nobody can dismiss, which is a hung suite rather than a failing test. Do not move this into
@@ -107,16 +102,19 @@ public abstract class UnitTest {
         // shipped faces after that point changes nothing, and every font written to a document is
         // the platform's substitute. A field initializer of a subclass can build a song.
         SourceSans3Font.install();
+
+        // UIManager is process-global and work queued on the event thread outlives the test that
+        // queued it, so any class can meet a control that reads the theme. A field initializer of
+        // a subclass can read it too.
+        try {
+            UIManager.setLookAndFeel(AppLookAndFeel.LIGHT.create());
+        } catch (UnsupportedLookAndFeelException e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
 
     @BeforeAll
-    static void installErrorHandling() throws Exception {
-        // UIManager is process-global and queued EDT work outlives the test that queued it,
-        // so a control built on the event thread can be built during any test at all. The
-        // properties it reads have to be registered for every class, not only the classes
-        // that build a control themselves.
-        installFlatLafDefaults();
-
+    static void logBannerOnce() {
         if (!bannerShown) {
             bannerShown = true;
             SongScribe.logBanner("SongScribe (Unit Tests)");
@@ -138,19 +136,6 @@ public abstract class UnitTest {
         // Reinstalled every test: some tests (e.g. SongScribeTest's main() tests) call
         // Thread.setDefaultUncaughtExceptionHandler themselves, replacing this probe.
         UncaughtExceptionTestHelper.install();
-    }
-
-    /**
-     * A test that reads a {@link songscribe.ui.FlatLafKey}, itself or through the code under test,
-     * calls this first. Safe to call more than once.
-     */
-    protected static void installFlatLafDefaults() throws Exception {
-        if (flatLafInstalled) {
-            return;
-        }
-
-        UIManager.setLookAndFeel(AppLookAndFeel.LIGHT.create());
-        flatLafInstalled = true;
     }
 
     /**
@@ -296,12 +281,4 @@ public abstract class UnitTest {
         return new ElementRange(0, line.elementCount() - 1);
     }
 
-    /** Creates a line containing a single crotchet with the given annotation text. */
-    protected static Line lineWithAnnotation(String text) {
-        var draft = detachedDraft(minimalSongMock());
-        var note = crotchet();
-        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(new AnnotationAttachment(Annotation.of(text))));
-        draft.append(note);
-        return draft.line();
-    }
 }

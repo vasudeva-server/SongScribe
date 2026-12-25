@@ -306,8 +306,14 @@ public final class LyricEditor extends MyJTextField {
         return new MyPlainDocument();
     }
 
-    private void configureLAF() {
+    @Override
+    public void updateUI() {
+        // super.updateUI() installs the look and feel's text UI. The JTextComponent constructor
+        // calls this method before the fields of this class are assigned, so it reads none.
         setUI(new LyricTextFieldUI());
+    }
+
+    private void configureLAF() {
         refreshForZoom();
         setOpaque(true);
         setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());

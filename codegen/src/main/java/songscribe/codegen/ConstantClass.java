@@ -22,6 +22,7 @@ package songscribe.codegen;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
@@ -31,7 +32,7 @@ import java.util.TreeMap;
 /** A generated class that has one constant for each key of a properties file. */
 enum ConstantClass {
 
-    FLAT_LAF_KEY("FlatLafKey") {
+    FLAT_LAF_KEY {
         @Override
         Set<String> keys(Path propertiesFile) throws IOException {
             return FlatLafKeys.read(propertiesFile);
@@ -43,19 +44,17 @@ enum ConstantClass {
         }
 
         @Override
-        SortedMap<String, String> declarations(Path propertiesFile) throws IOException {
-            var types = FlatLafKeys.valueTypes(propertiesFile);
-            var declarations = constants(propertiesFile);
-            declarations.replaceAll((constant, key) -> {
+        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) {
+            var types = FlatLafKeys.valueTypes(propertiesFile, keys);
+            return (constant, key) -> {
                 var type = types.get(key).getSimpleName();
                 return "public static final FlatLafKey<%s> %s = new FlatLafKey<>(\"%s\", %s.class);"
                     .formatted(type, constant, key, type);
-            });
-            return declarations;
+            };
         }
     },
 
-    STRINGS("Strings") {
+    STRINGS {
         @Override
         Set<String> keys(Path propertiesFile) throws IOException {
             var keys = load(propertiesFile).stringPropertyNames();
@@ -72,31 +71,32 @@ enum ConstantClass {
         }
 
         @Override
-        SortedMap<String, String> declarations(Path propertiesFile) throws IOException {
-            var declarations = constants(propertiesFile);
-            declarations.replaceAll(
-                (constant, key) -> "public static final String %s = \"%s\";".formatted(constant, key)
-            );
-            return declarations;
+        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) {
+            return "public static final String %s = \"%s\";"::formatted;
         }
     };
 
+    /** Writes the declaration of one constant. */
+    @FunctionalInterface
+    interface DeclarationWriter {
+        String write(String constant, String key);
+    }
+
     private static final String STRING_KEY = "[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)*";
-
-    private final String className;
-
-    ConstantClass(String className) {
-        this.className = className;
-    }
-
-    String className() {
-        return className;
-    }
 
     abstract Set<String> keys(Path propertiesFile) throws IOException;
 
+    /** @param keys all the keys that the writer can get */
+    abstract DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys);
+
     /** @return the declaration of each constant, by the name of the constant */
-    abstract SortedMap<String, String> declarations(Path propertiesFile) throws IOException;
+    final SortedMap<String, String> declarations(Path propertiesFile) throws IOException {
+        var constants = constants(propertiesFile);
+        var writer = declarationWriter(propertiesFile, constants.values());
+        var declarations = new TreeMap<String, String>();
+        constants.forEach((constant, key) -> declarations.put(constant, writer.write(constant, key)));
+        return declarations;
+    }
 
     /** @return the key of each constant, by the name of the constant */
     SortedMap<String, String> constants(Path propertiesFile) throws IOException {

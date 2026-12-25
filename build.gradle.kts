@@ -45,7 +45,6 @@ sourceSets {
 
 repositories {
     mavenCentral()
-    maven("https://jitpack.io")
 }
 
 dependencies {
@@ -128,8 +127,16 @@ class ConstantClass(val id: String, val qualifiedName: String, propertiesName: S
 }
 
 val constantClasses = listOf(
-    ConstantClass("STRINGS", "songscribe.Strings", "strings.properties"),
-    ConstantClass("FLAT_LAF_KEY", "songscribe.ui.FlatLafKey", "FlatLaf.properties"),
+    ConstantClass(
+        id = "STRINGS",
+        qualifiedName = "songscribe.Strings",
+        propertiesName = "strings.properties",
+    ),
+    ConstantClass(
+        id = "FLAT_LAF_KEY",
+        qualifiedName = "songscribe.ui.FlatLafKey",
+        propertiesName = "FlatLaf.properties",
+    ),
 )
 
 fun JavaExec.runCodegen(program: String) {
@@ -159,7 +166,7 @@ val checkConstantClasses = constantClasses.map { constantClass ->
         inputs.dir(sources)
         // The task writes nothing, so Gradle needs this to skip it while its inputs are unchanged.
         outputs.upToDateWhen { true }
-        args(constantClass.id, constantClass.properties, sources)
+        args(constantClass.id, constantClass.simpleName, constantClass.properties, sources)
     }
 }
 

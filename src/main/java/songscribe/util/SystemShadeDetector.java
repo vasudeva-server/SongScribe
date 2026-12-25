@@ -22,7 +22,6 @@ package songscribe.util;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import com.formdev.flatlaf.util.SystemInfo;
@@ -37,40 +36,46 @@ import songscribe.ui.platform.mac.ObjC;
  * Detects the shade that the operating system uses, and notifies registered listeners when it
  * changes. Only macOS is implemented; elsewhere {@link #shade()} is always {@link Shade#LIGHT}.
  */
-public final class SystemThemeDetector {
+public final class SystemShadeDetector {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SystemThemeDetector.class);
+    private static final Logger LOG = LoggerFactory.getLogger(SystemShadeDetector.class);
 
     private static final String APPLE_INTERFACE_STYLE_KEY = "AppleInterfaceStyle";
     private static final Pattern DARK_PATTERN = Pattern.compile("dark", Pattern.CASE_INSENSITIVE);
-    private static final Duration THEME_POLL_INTERVAL = Duration.ofSeconds(2);
-    private static final String POLL_THREAD_NAME = "system-theme-detector";
+    private static final Duration SHADE_POLL_INTERVAL = Duration.ofSeconds(2);
+    private static final String POLL_THREAD_NAME = "system-shade-detector";
 
-    private static final SystemThemeDetector INSTANCE = new SystemThemeDetector();
+    private static final SystemShadeDetector INSTANCE = new SystemShadeDetector();
 
-    private final Set<Consumer<Shade>> listeners = new CopyOnWriteArraySet<>();
+    private final Set<Runnable> listeners = new CopyOnWriteArraySet<>();
 
     private volatile @Nullable Thread pollThread;
     private volatile Shade lastShade = Shade.LIGHT;
 
-    private SystemThemeDetector() {
+    private SystemShadeDetector() {
     }
 
-    /** Safe to call from any thread. */
+    /**
+     * Safe to call from any thread. When the system cannot be read, this is the last shade that
+     * the poll read, or {@link Shade#LIGHT} before the first one.
+     */
     public static Shade shade() {
         return INSTANCE.readShade();
     }
 
-    /** The listener runs on the polling thread; it must marshal to the EDT itself if it touches Swing. */
-    public static void registerListener(Consumer<Shade> listener) {
+    /**
+     * The listener runs on the polling thread; it must marshal to the EDT itself if it touches
+     * Swing. It calls {@link #shade()} for the present shade.
+     */
+    public static void registerListener(Runnable listener) {
         INSTANCE.addListener(listener);
     }
 
-    public static void removeListener(Consumer<Shade> listener) {
+    public static void removeListener(Runnable listener) {
         INSTANCE.dropListener(listener);
     }
 
-    private synchronized void addListener(Consumer<Shade> listener) {
+    private synchronized void addListener(Runnable listener) {
         listeners.add(listener);
 
         if (pollThread == null) {
@@ -78,7 +83,7 @@ public final class SystemThemeDetector {
         }
     }
 
-    private synchronized void dropListener(Consumer<Shade> listener) {
+    private synchronized void dropListener(Runnable listener) {
         listeners.remove(listener);
 
         if (listeners.isEmpty()) {
@@ -108,7 +113,7 @@ public final class SystemThemeDetector {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 //noinspection BusyWait
-                Thread.sleep(THEME_POLL_INTERVAL.toMillis());
+                Thread.sleep(SHADE_POLL_INTERVAL.toMillis());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -118,17 +123,17 @@ public final class SystemThemeDetector {
 
             if (shade != lastShade) {
                 lastShade = shade;
-                notifyListeners(shade);
+                notifyListeners();
             }
         }
     }
 
-    private void notifyListeners(Shade shade) {
+    private void notifyListeners() {
         for (var listener : listeners) {
             try {
-                listener.accept(shade);
+                listener.run();
             } catch (RuntimeException e) {
-                LOG.warn("System theme listener failed", e);
+                LOG.warn("System shade listener failed", e);
             }
         }
     }
@@ -141,8 +146,10 @@ public final class SystemThemeDetector {
         try {
             return readMacInterfaceStyle();
         } catch (RuntimeException e) {
-            LOG.warn("System theme detection unavailable, falling back to light: {}", e.getMessage());
-            return Shade.LIGHT;
+            LOG.warn("System shade detection failed,keeping the last known shade", e);
+
+            // Only the poll writes lastShade: a write here would hide the change from the poll.
+            return lastShade;
         }
     }
 

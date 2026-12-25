@@ -20,6 +20,9 @@
 package songscribe.ui;
 
 import java.awt.Insets;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,5 +44,33 @@ class FlatLafKeyTest extends UnitTest {
         returned.right++;
 
         assertThat(key.get()).isEqualTo(original);
+    }
+
+    @Test
+    void testComponentKeepsReturnedColorWhenLookAndFeelChanges() {
+        var background = FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get();
+        var panel = new JPanel();
+        panel.setBackground(background);
+
+        installStockValues(panel);
+
+        assertThat(panel.getBackground()).isEqualTo(background);
+    }
+
+    @Test
+    void testComponentKeepsReturnedInsetsWhenLookAndFeelChanges() {
+        var margin = FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING.get();
+        var button = new JButton();
+        button.setMargin(margin);
+
+        installStockValues(button);
+
+        assertThat(button.getMargin()).isEqualTo(margin);
+    }
+
+    private static void installStockValues(JComponent component) {
+        // Swing calls updateUI() on each component when the look and feel changes. It replaces the
+        // same values when the look and feel is still the same one.
+        component.updateUI();
     }
 }

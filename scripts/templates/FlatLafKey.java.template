@@ -12,7 +12,7 @@ import songscribe.error.RuntimeError;
  * A custom theme property of {@code FlatLaf.properties}, with the type of its value.
  *
  * <p>A key can be read only while a look and feel of {@link songscribe.lookandfeel.AppLookAndFeel}
- * is installed. A value belongs to that look and feel, so read it again after the look and feel
+ * is installed. Read a value that differs between light and dark again after the look and feel
  * changes.
  */
 public final class FlatLafKey<T> {
@@ -29,6 +29,8 @@ public final class FlatLafKey<T> {
 
     /**
      * @invariant writing to a returned value changes no later read
+     * @invariant a component that is given a returned color or insets keeps it when the look and
+     *     feel changes
      */
     public T get() {
         var value = UIManager.get(key);
@@ -37,8 +39,13 @@ public final class FlatLafKey<T> {
             throw RuntimeError.missingResource("Missing required UI property: " + key);
         }
 
-        // Insets are mutable, and this instance belongs to the look and feel, so a write to it would
-        // change the value for every later read.
-        return type.cast(value instanceof Insets insets ? insets.clone() : value);
+        // The look and feel holds its colors and insets as UIResource instances. Swing replaces a
+        // component's UIResource with the stock value when the look and feel changes, and insets are
+        // mutable, so a write to the shared instance would change the value for every later read.
+        return type.cast(switch (value) {
+            case Color color -> new Color(color.getRGB(), true);
+            case Insets insets -> new Insets(insets.top, insets.left, insets.bottom, insets.right);
+            default -> value;
+        });
     }
 }

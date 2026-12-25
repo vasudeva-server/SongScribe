@@ -33,14 +33,18 @@ final class CheckConstantUse {
 
     private CheckConstantUse() {}
 
-    /** @param args the {@link ConstantClass}, its properties file, and the root of the production sources */
+    /**
+     * @param args the {@link ConstantClass}, the simple name of the generated class, its properties file, and the root
+     *     of the production sources
+     */
     public static void main(String[] args) throws IOException {
         var constantClass = ConstantClass.valueOf(args[0]);
-        var propertiesFile = Path.of(args[1]);
-        var sourceRoot = Path.of(args[2]);
+        var className = args[1];
+        var propertiesFile = Path.of(args[2]);
+        var sourceRoot = Path.of(args[3]);
 
         var unread = constantClass.constants(propertiesFile);
-        var use = Pattern.compile("\\b" + constantClass.className() + "\\.([A-Z][A-Z0-9_]*)");
+        var use = Pattern.compile("\\b" + className + "\\.([A-Z][A-Z0-9_]*)");
 
         try (var files = Files.walk(sourceRoot)) {
             for (var file : (Iterable<Path>) files.filter(path -> path.toString().endsWith(".java"))::iterator) {

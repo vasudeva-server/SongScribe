@@ -83,6 +83,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
+import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
@@ -1092,7 +1093,7 @@ public class MainFrame extends JFrame {
         @Override
         public void updateUI() {
             super.updateUI();
-            setBackground(UIManager.getColor("ToolBar.background"));
+            setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());
         }
     }
 }

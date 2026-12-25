@@ -76,8 +76,3 @@ var pitched = StaffElementFactory.createNote(staffPosition, upper);
 
 - Use `assertThat(x).isNotNull()` to narrow `x` for NullAway in a new test, instead of a manual
   `throw new AssertionError` guard, because it reports "expected non-null but was null".
-
-## Reading FlatLaf properties from a test
-
-- Call `UnitTest.installFlatLafDefaults()` from `@BeforeAll` in a test that reads a FlatLaf
-  property, because without it the read fails as a missing key rather than as missing setup.

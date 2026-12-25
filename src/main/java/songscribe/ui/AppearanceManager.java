@@ -19,130 +19,97 @@
 */
 package songscribe.ui;
 
-import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.binding.Bindings;
+import songscribe.binding.StoredProperty;
 import songscribe.lookandfeel.AppLookAndFeel;
 import songscribe.lookandfeel.Shade;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.util.SystemThemeDetector;
+import songscribe.util.SystemShadeDetector;
 
 /**
- * Manages application appearance (light/dark theme) based on user preference
- * and OS theme changes.
+ * Makes the app show the appearance that the user chose.
+ *
+ * <p>Call it on the event thread. Call {@link #init} once, before anything reads a
+ * {@link FlatLafKey}. From then on, a write of {@link PrefsKey#APPEARANCE} changes the theme.
  */
 public final class AppearanceManager {
 
     private static final Logger LOG = LoggerFactory.getLogger(AppearanceManager.class);
 
-    /** Non-null exactly while the listener is registered with {@link SystemThemeDetector}. */
-    private static @Nullable Consumer<Shade> osThemeListener = null;
+    private static final StoredProperty<Appearance> PREFERENCE =
+        Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class);
+
+    private static final Bindings PROCESS_BINDINGS = new Bindings();
+
+    private static final Runnable SYSTEM_SHADE_LISTENER =
+        () -> SwingUtilities.invokeLater(AppearanceManager::followPreference);
 
     private AppearanceManager() {
     }
 
     public static void init() {
-        var preference = getPreference();
-        var lookAndFeel = AppLookAndFeel.forPlatform(resolveShade(preference));
+        install(trackPreferredShade());
+        PROCESS_BINDINGS.onNotify(PREFERENCE, AppearanceManager::followPreference);
+    }
 
-        try {
-            UIManager.setLookAndFeel(lookAndFeel.create());
-        } catch (UnsupportedLookAndFeelException | RuntimeException e) {
-            throw new IllegalStateException("Failed to install initial look and feel: " + e.getMessage(), e);
-        }
+    private static void followPreference() {
+        var shade = trackPreferredShade();
+        var installedShade = FlatLaf.isLafDark() ? Shade.DARK : Shade.LIGHT;
 
-        LOG.info("Theme: {}", lookAndFeel);
-
-        if (preference == Appearance.SYSTEM) {
-            registerOsListener();
+        if (shade != installedShade) {
+            applyShade(shade);
         }
     }
 
-    /** When the look and feel cannot be installed, the stored preference stays as it was. */
-    public static void switchTheme(Appearance preference) {
-        var currentPreference = getPreference();
+    private static Shade trackPreferredShade() {
+        var preference = PREFERENCE.get();
 
-        if (preference == currentPreference) {
-            return;
-        }
-
-        Prefs.put(PrefsKey.APPEARANCE, preference.storedValue());
-
-        if (!applyTheme(resolveShade(preference))) {
-            Prefs.put(PrefsKey.APPEARANCE, currentPreference.storedValue());
-            return;
-        }
-
-        LOG.info("Theme switched to: {}", preference.storedValue());
-
+        // Register before the read of the system's shade: a change between a read and a later
+        // registration is never reported.
         if (preference == Appearance.SYSTEM) {
-            registerOsListener();
+            SystemShadeDetector.registerListener(SYSTEM_SHADE_LISTENER);
         } else {
-            unregisterOsListener();
+            SystemShadeDetector.removeListener(SYSTEM_SHADE_LISTENER);
         }
-    }
 
-    private static Appearance getPreference() {
-        return Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class);
-    }
-
-    private static Shade resolveShade(Appearance preference) {
         return switch (preference) {
             case DARK -> Shade.DARK;
             case LIGHT -> Shade.LIGHT;
-            case SYSTEM -> SystemThemeDetector.shade();
+            case SYSTEM -> SystemShadeDetector.shade();
         };
     }
 
-    private static boolean applyTheme(Shade shade) {
-        var lookAndFeel = AppLookAndFeel.forPlatform(shade).create();
+    private static void applyShade(Shade shade) {
+        FlatAnimatedLafChange.showSnapshot();
+
+        // The snapshot covers each window until it is hidden, also when the change fails.
+        try {
+            install(shade);
+            FlatLaf.updateUI();
+        } finally {
+            FlatAnimatedLafChange.hideSnapshotWithAnimation();
+        }
+    }
+
+    private static void install(Shade shade) {
+        var lookAndFeel = AppLookAndFeel.forPlatform(shade);
 
         try {
-            FlatAnimatedLafChange.showSnapshot();
-
-            // The snapshot covers each window until it is hidden, also when the change fails.
-            try {
-                UIManager.setLookAndFeel(lookAndFeel);
-                FlatLaf.updateUI();
-            } finally {
-                FlatAnimatedLafChange.hideSnapshotWithAnimation();
-            }
-
-            return true;
-        } catch (UnsupportedLookAndFeelException | RuntimeException e) {
-            LOG.warn("Failed to switch theme: {}", e.getMessage());
-            return false;
-        }
-    }
-
-    private static void registerOsListener() {
-        Consumer<Shade> listener = shade -> SwingUtilities.invokeLater(() -> {
-            // The user can choose a fixed appearance while this event waits in the queue.
-            if (getPreference() == Appearance.SYSTEM) {
-                applyTheme(shade);
-            }
-        });
-        SystemThemeDetector.registerListener(listener);
-        osThemeListener = listener;
-    }
-
-    private static void unregisterOsListener() {
-        var listener = osThemeListener;
-
-        if (listener == null) {
-            return;
+            UIManager.setLookAndFeel(lookAndFeel.create());
+        } catch (UnsupportedLookAndFeelException e) {
+            throw new IllegalStateException("Cannot install the look and feel " + lookAndFeel, e);
         }
 
-        SystemThemeDetector.removeListener(listener);
-        osThemeListener = null;
+        LOG.info("Theme: {}", lookAndFeel);
     }
 }

@@ -56,8 +56,10 @@ class SystemAppearanceTest extends E2ETest {
 
     @Test
     void testTheSystemAppearanceFollowsTheOperatingSystemDarkMode() {
-        // Switching from another appearance is what makes the application watch the system.
-        appearance.switchTo(Appearance.LIGHT);
+        // Switching from another appearance is what makes the application watch the system. That
+        // appearance is the opposite of the machine's, so that the theme matches the system after
+        // System is chosen only if choosing System changed it.
+        appearance.switchTo(originalSystemDark ? Appearance.LIGHT : Appearance.DARK);
         appearance.switchTo(Appearance.SYSTEM);
         assertThat(AppearanceDriver.isThemeDark()).as("the theme matches the system when System is chosen")
             .isEqualTo(originalSystemDark);

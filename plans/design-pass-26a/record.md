@@ -14,7 +14,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 `lookandfeel/src/main/java/songscribe/lookandfeel/Shade.java`,
 `src/main/java/songscribe/ui/component/ThemeAwareMatteBorder.java`,
 `src/main/java/songscribe/ui/AppearanceManager.java`,
-`src/main/java/songscribe/util/SystemThemeDetector.java`, and the padding and the title border of
+`src/main/java/songscribe/util/SystemShadeDetector.java`, and the padding and the title border of
 `src/main/java/songscribe/ui/dialog/BaseDialog.java` and `FontDialog.java`. Guide:
 `guides/conventions/flatlaf-props.md`. Tests: `src/test/java/songscribe/ui/FlatLafKeyTest.java`;
 `src/test/java/songscribe/UnitTest.java` installs the defaults that `FlatLafKey` reads.

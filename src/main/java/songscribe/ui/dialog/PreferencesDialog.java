@@ -66,7 +66,6 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.SliderStep;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
-import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -211,18 +210,14 @@ public class PreferencesDialog extends BaseDialog {
                 })
             );
 
-            // Appearance is a command rather than an assignment: switchTheme applies the
-            // theme, writes the preference itself, and writes the old value back when
-            // applying fails. So the group drives the command and follows the preference,
-            // never writing it — which also makes a failed switch move the radio back on
-            // its own, because the preference it reverts to is what the group is bound to.
-            var appearance = Controls.radioGroup(Appearance.class, choice -> switch (choice) {
-                case SYSTEM -> systemRadio;
-                case LIGHT -> lightRadio;
-                case DARK -> darkRadio;
-            });
-            bindings().bind(appearance, Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class));
-            bindings().onNotify(appearance, () -> AppearanceManager.switchTheme(appearance.get()));
+            bindings().bindBidirectional(
+                Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class),
+                Controls.radioGroup(Appearance.class, appearance -> switch (appearance) {
+                    case SYSTEM -> systemRadio;
+                    case LIGHT -> lightRadio;
+                    case DARK -> darkRadio;
+                })
+            );
         }
 
         private JPanel createPageSizeAndUnitsRow() {
@@ -413,7 +408,16 @@ public class PreferencesDialog extends BaseDialog {
 
         private final JList<String> instrumentList = new JList<>();
         private final ScaleAction scaleAction = new ScaleAction();
-        private final JButton scaleButton = new JButton(scaleAction);
+        private final JButton scaleButton = new JButton(scaleAction) {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+
+                // Swing puts the stock background back at each change of the look and feel. The
+                // constructor of JButton calls this too, so read no instance field of the tab.
+                setBackground(scaleButtonBackground(ScalePlayer.playing().get()));
+            }
+        };
 
         InstrumentsTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_INSTRUMENTS));

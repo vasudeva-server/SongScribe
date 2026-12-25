@@ -229,7 +229,7 @@ table, never up the numbers.
 | 28c | File names and types | `songscribe`: `FileExtensions`; `util`: `FileUtils` | ⏳ | Platform | *Independent.* |
 | 28d | Document fonts | `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font` | ⏳ | Platform | After 28a: `DocumentFonts` reads `Prefs`, and `FontKey` reads `SystemPrefsKey`. |
 | 26f2 | macOS bridge | `ui/platform/mac`: `ObjC`, `MacCursor`, `MacWindowControls` | ⏳ | Platform | *Independent.* `MacCursor` and `MacWindowControls` read `ObjC` and no other type of the application. Above row 23a because the appearance, the menus, the preview element and the main window read these types. |
-| 26f3 | Appearance | `ui`: `Appearance`, `AppearanceManager`; `util`: `SystemThemeDetector` | ⏳ | Platform | After 26f2 and 28a: `SystemThemeDetector` reads `ObjC`, `Appearance` is a `PrefsValue`, and `AppearanceManager` reads `Prefs`. Above row 23a because `PreferencesDialog` reads the two `ui` types. |
+| 26f3 | Appearance | `ui`: `Appearance`, `AppearanceManager`; `util`: `SystemShadeDetector` | ⏳ | Platform | After 26f2 and 28a: `SystemShadeDetector` reads `ObjC`, `Appearance` is a `PrefsValue`, and `AppearanceManager` reads `Prefs`. Above row 23a because `PreferencesDialog` reads the two `ui` types. |
 | 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | After 26f3, 19c, 26a and 28d: it reads `AppearanceManager`, `RenderingUtils`, `FlatLafProps` and `SourceSans3Font`. Above row 23a because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | ⏳ | UI base | *Independent.* No type reads it: `FlatLaf.properties` (26a) installs it by name. |
 | 25a | Text inputs | `ui/component`: `MyJTextField`, `MyJTextArea`, `SelectionHidingCaret`, `TextFocusDelegate`; `message/notification`: `TextEditingDidChangeNotification` | ⏳ | Components | *Independent.* Above row 23a because the dialogs read the fields. `TextFocusDelegate` posts the notification, and so does `LyricEditor` (25p). |
@@ -431,7 +431,10 @@ the reason for it is still in hand.
   default, as it does for a damaged list. It waits because the load cannot tell the right kind: a
   `PrefsKey` does not carry the type of its value, and whether it does is this row's decision. The
   kind of the default does not give it either: the default of `playbackVolume` is a number, while
-  `Prefs.choiceProperty` stores the choice as text.
+  `Prefs.choiceProperty` stores the choice as text. A reader of a choice preference must also supply
+  the type of the value, as in `Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class)` and
+  `Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class)`. `AppearanceManager`, `PreferencesDialog`
+  and the e2e helper `AppearanceDriver` read `PrefsKey.APPEARANCE` in this way.
 - **→ Pass 28a.** `RecentDocumentsManager.resetForTest`/`reloadForTest` are
   deleted — both had zero callers once the test vault was retired. What remains
   is the shaping: `loadFromPrefs`'s logic (stored strings in, existing paths
