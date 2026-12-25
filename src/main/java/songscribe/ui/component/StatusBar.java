@@ -24,6 +24,7 @@ import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.beans.PropertyChangeListener;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -63,7 +64,7 @@ public final class StatusBar extends JPanel {
         setLayout(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
-            new ThemeAwareMatteBorder(1, 0, 0, 0, FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
+            new ThemeAwareMatteBorder(Set.of(ThemeAwareMatteBorder.Side.TOP),FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
             UIUtils.spacingBorder(FlatLafKey.STATUS_BAR_PADDING)
         ));
 

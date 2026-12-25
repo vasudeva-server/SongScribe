@@ -21,16 +21,13 @@ package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
 import java.awt.Font;
-import java.awt.Insets;
-
-import org.jspecify.annotations.Nullable;
+import javax.swing.JComponent;
 
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.fontchooser.FontChooser;
-import songscribe.util.UIUtils;
 
 @TestName("font")
 public class FontDialog extends StandardDialog<FontChoice, Font> {
@@ -45,15 +42,13 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
     FontDialog(MainFrame mainFrame, DialogOps<FontChoice, Font> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_FONT_CHOOSER_TITLE), ops);
 
-        // Padding applied here rather than via getContentPaddingKey() so the button
-        // panel isn't indented by contentPanel's border insets, preventing extra side padding.
-        chooser.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_STD_BUTTONS_PADDING));
         contentPanel.add(chooser, BorderLayout.CENTER);
     }
 
     @Override
-    protected @Nullable FlatLafKey<Insets> getContentPaddingKey() {
-        return null;
+    protected JComponent getPaddedComponent() {
+        // The insets of contentPanel would indent the button panel too.
+        return chooser;
     }
 
     @Override

@@ -11,8 +11,11 @@ from `scripts/templates/FlatLafKey.java.template`; the generator and the check o
 `CheckConstantUse`, `InvalidPropertiesException`), which also serve `Strings`;
 `lookandfeel/src/main/java/songscribe/lookandfeel/AppLookAndFeel.java`; the section *Code generation*
 of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
-`src/main/java/songscribe/ui/component/ThemeAwareMatteBorder.java` and
-`src/main/java/songscribe/ui/AppearanceManager.java` (`createLaf`). Guide:
+`lookandfeel/src/main/java/songscribe/lookandfeel/Shade.java`,
+`src/main/java/songscribe/ui/component/ThemeAwareMatteBorder.java`,
+`src/main/java/songscribe/ui/AppearanceManager.java`,
+`src/main/java/songscribe/util/SystemThemeDetector.java`, and the padding and the title border of
+`src/main/java/songscribe/ui/dialog/BaseDialog.java` and `FontDialog.java`. Guide:
 `guides/conventions/flatlaf-props.md`. Tests: none has a type of the target as its subject;
 `src/test/java/songscribe/UnitTest.java` installs the defaults that `FlatLafKey` reads.
 
@@ -20,7 +23,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Theme properties*: `FlatLafProps`, `FlatLafKey`, `FlatLaf.properties`, the generator script, its template and its Gradle task; no order; no unclear owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -59,13 +62,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** `BaseDialog.StandardTitledBorder.paintBorder` has a branch for `textInset <= 0`, but the
-  key `DIALOG_TITLED_BORDER_TEXT_INSET` always has a positive value.
-- **→ Step 3.** `BaseDialog.getContentPaddingKey()` is `@Nullable`, and `FontDialog` returns null.
-- **→ Step 3.** `UIUtils.java` and `UnitTest.java` each name the package of the properties file, in
-  `registerCustomDefaultsSource("songscribe")`.
-- **→ Step 3.** `FlatLafKey.get` throws on a missing value, and its cast throws on a wrong type. The
-  build proves both for each look and feel of `AppLookAndFeel`: decide the form of each guard.
+- **→ Step 4.** The Javadocs of `AppLookAndFeel`, `FlatLafKey` (in its template),
+  `ThemeAwareMatteBorder` and `UnitTest.installFlatLafDefaults` describe the tree of step 2: read each
+  against what step 3 builds.
 
 ## Domain promises decided
 

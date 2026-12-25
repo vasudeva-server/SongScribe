@@ -695,8 +695,6 @@ public final class UIUtils {
 
         FlatLaf.setPreferredFontFamily(SourceSans3Font.FAMILY);
 
-        FlatLaf.registerCustomDefaultsSource("songscribe");
-
         AppearanceManager.init();
 
         if (LogUtils.isDebugRun()) {

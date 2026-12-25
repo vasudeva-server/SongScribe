@@ -30,12 +30,12 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.lookandfeel.Shade;
 import songscribe.ui.platform.mac.ObjC;
 
 /**
- * Detects whether the operating system is using a dark appearance, and notifies registered
- * listeners when that changes. Only macOS is implemented; elsewhere {@link #isDark()} returns
- * {@code false}.
+ * Detects the shade that the operating system uses, and notifies registered listeners when it
+ * changes. Only macOS is implemented; elsewhere {@link #shade()} is always {@link Shade#LIGHT}.
  */
 public final class SystemThemeDetector {
 
@@ -48,29 +48,29 @@ public final class SystemThemeDetector {
 
     private static final SystemThemeDetector INSTANCE = new SystemThemeDetector();
 
-    private final Set<Consumer<Boolean>> listeners = new CopyOnWriteArraySet<>();
+    private final Set<Consumer<Shade>> listeners = new CopyOnWriteArraySet<>();
 
     private volatile @Nullable Thread pollThread;
-    private volatile boolean lastDark;
+    private volatile Shade lastShade = Shade.LIGHT;
 
     private SystemThemeDetector() {
     }
 
     /** Safe to call from any thread. */
-    public static boolean isDark() {
-        return INSTANCE.readIsDark();
+    public static Shade shade() {
+        return INSTANCE.readShade();
     }
 
     /** The listener runs on the polling thread; it must marshal to the EDT itself if it touches Swing. */
-    public static void registerListener(Consumer<Boolean> listener) {
+    public static void registerListener(Consumer<Shade> listener) {
         INSTANCE.addListener(listener);
     }
 
-    public static void removeListener(Consumer<Boolean> listener) {
+    public static void removeListener(Consumer<Shade> listener) {
         INSTANCE.dropListener(listener);
     }
 
-    private synchronized void addListener(Consumer<Boolean> listener) {
+    private synchronized void addListener(Consumer<Shade> listener) {
         listeners.add(listener);
 
         if (pollThread == null) {
@@ -78,7 +78,7 @@ public final class SystemThemeDetector {
         }
     }
 
-    private synchronized void dropListener(Consumer<Boolean> listener) {
+    private synchronized void dropListener(Consumer<Shade> listener) {
         listeners.remove(listener);
 
         if (listeners.isEmpty()) {
@@ -87,7 +87,7 @@ public final class SystemThemeDetector {
     }
 
     private void startPolling() {
-        lastDark = readIsDark();
+        lastShade = readShade();
 
         var thread = new Thread(this::pollLoop, POLL_THREAD_NAME);
         thread.setDaemon(true);
@@ -114,45 +114,45 @@ public final class SystemThemeDetector {
                 return;
             }
 
-            var dark = readIsDark();
+            var shade = readShade();
 
-            if (dark != lastDark) {
-                lastDark = dark;
-                notifyListeners(dark);
+            if (shade != lastShade) {
+                lastShade = shade;
+                notifyListeners(shade);
             }
         }
     }
 
-    private void notifyListeners(boolean dark) {
+    private void notifyListeners(Shade shade) {
         for (var listener : listeners) {
             try {
-                listener.accept(dark);
+                listener.accept(shade);
             } catch (RuntimeException e) {
                 LOG.warn("System theme listener failed", e);
             }
         }
     }
 
-    private boolean readIsDark() {
+    private Shade readShade() {
         if (!SystemInfo.isMacOS) {
-            return false;
+            return Shade.LIGHT;
         }
 
         try {
             return readMacInterfaceStyle();
         } catch (RuntimeException e) {
             LOG.warn("System theme detection unavailable, falling back to light: {}", e.getMessage());
-            return false;
+            return Shade.LIGHT;
         }
     }
 
-    private boolean readMacInterfaceStyle() {
+    private Shade readMacInterfaceStyle() {
         return ObjC.withAutoreleasePool(() -> {
             var userDefaults = ObjC.msgSend(ObjC.objcClass("NSUserDefaults"), ObjC.selector("standardUserDefaults"));
             var key = ObjC.javaToNsString(APPLE_INTERFACE_STYLE_KEY);
             var value = ObjC.msgSend(userDefaults, ObjC.selector("objectForKey:"), key);
             var style = ObjC.nsStringToJava(value);
-            return style != null && DARK_PATTERN.matcher(style).find();
+            return style != null && DARK_PATTERN.matcher(style).find() ? Shade.DARK : Shade.LIGHT;
         });
     }
 }

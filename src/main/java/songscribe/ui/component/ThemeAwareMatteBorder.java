@@ -24,6 +24,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Insets;
+import java.util.Set;
 import javax.swing.border.AbstractBorder;
 
 import org.jspecify.annotations.Nullable;
@@ -33,18 +34,26 @@ import songscribe.ui.FlatLafKey;
 /** A matte border whose color follows a change of the look and feel. */
 public class ThemeAwareMatteBorder extends AbstractBorder {
 
+    public enum Side { TOP, LEFT, BOTTOM, RIGHT }
+
+    private static final int LINE_WIDTH_VIEW_PX = 1;
+
     private final int top;
     private final int left;
     private final int bottom;
     private final int right;
     private final FlatLafKey<Color> colorKey;
 
-    public ThemeAwareMatteBorder(int top, int left, int bottom, int right, FlatLafKey<Color> colorKey) {
-        this.top = top;
-        this.left = left;
-        this.bottom = bottom;
-        this.right = right;
+    public ThemeAwareMatteBorder(Set<Side> sides, FlatLafKey<Color> colorKey) {
+        this.top = widthViewPx(sides, Side.TOP);
+        this.left = widthViewPx(sides, Side.LEFT);
+        this.bottom = widthViewPx(sides, Side.BOTTOM);
+        this.right = widthViewPx(sides, Side.RIGHT);
         this.colorKey = colorKey;
+    }
+
+    private static int widthViewPx(Set<Side> sides, Side side) {
+        return sides.contains(side) ? LINE_WIDTH_VIEW_PX : 0;
     }
 
     @Override

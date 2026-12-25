@@ -26,6 +26,7 @@ import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
+import com.formdev.flatlaf.util.SystemInfo;
 
 /**
  * The look and feels that the app installs.
@@ -40,10 +41,24 @@ public enum AppLookAndFeel {
     MAC_LIGHT(FlatMacLightLaf::new),
     MAC_DARK(FlatMacDarkLaf::new);
 
+    /** The package of the app that holds {@code FlatLaf.properties}. */
+    private static final String CUSTOM_PROPERTIES_PACKAGE = "songscribe";
+
+    static {
+        FlatLaf.registerCustomDefaultsSource(CUSTOM_PROPERTIES_PACKAGE);
+    }
+
     private final Supplier<FlatLaf> constructor;
 
     AppLookAndFeel(Supplier<FlatLaf> constructor) {
         this.constructor = constructor;
+    }
+
+    public static AppLookAndFeel forPlatform(Shade shade) {
+        return switch (shade) {
+            case LIGHT -> SystemInfo.isMacOS ? MAC_LIGHT : LIGHT;
+            case DARK -> SystemInfo.isMacOS ? MAC_DARK : DARK;
+        };
     }
 
     public FlatLaf create() {

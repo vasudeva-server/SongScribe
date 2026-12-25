@@ -23,6 +23,7 @@ package songscribe.ui.component.toolbar;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Insets;
+import java.util.Set;
 import javax.swing.Box;
 import javax.swing.JPanel;
 import javax.swing.JToolBar;
@@ -34,6 +35,7 @@ import songscribe.ui.component.ModeCycleButton;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.ThemeAwareMatteBorder;
+import songscribe.ui.component.ThemeAwareMatteBorder.Side;
 import songscribe.ui.component.ToolbarToggleButton;
 
 /**
@@ -43,17 +45,13 @@ public final class MainToolbarPanel extends JPanel {
 
     private static final int TOOLBAR_MARGIN = 40;
 
-    static final int NO_BORDER = 0;
-    static final int LEFT_BORDER = 1;
-    static final int RIGHT_BORDER = 1 << 1;
-
     private static final String BACKGROUND_KEY = "ToolBar.background";
 
     public MainToolbarPanel(ScoreViewController controller) {
         setLayout(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
-        setBorder(new ThemeAwareMatteBorder(1, 0, 1, 0, FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
+        setBorder(new ThemeAwareMatteBorder(Set.of(Side.TOP, Side.BOTTOM), FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
         var toolsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         toolsPanel.add(createModeToolbarPanel());
         toolsPanel.add(createDurationToolbarPanel());
@@ -76,19 +74,9 @@ public final class MainToolbarPanel extends JPanel {
         setBackground(UIManager.getColor(BACKGROUND_KEY));
     }
 
-    static JPanel createToolbarPanel(int borders) {
+    private static JPanel createToolbarPanel(Set<Side> separatedSides) {
         var panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-
-        panel.setBorder(
-            new ThemeAwareMatteBorder(
-                0,
-                ((borders & LEFT_BORDER) != 0) ? 1 : 0,
-                0,
-                ((borders & RIGHT_BORDER) != 0) ? 1 : 0,
-                FlatLafKey.TOOLBAR_SEPARATOR_COLOR
-            )
-        );
-
+        panel.setBorder(new ThemeAwareMatteBorder(separatedSides, FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
         return panel;
     }
 
@@ -101,7 +89,7 @@ public final class MainToolbarPanel extends JPanel {
     }
 
     private static JPanel createModeToolbarPanel() {
-        var panel = createToolbarPanel(NO_BORDER);
+        var panel = createToolbarPanel(Set.of());
         var toolbar = createToolbar();
         toolbar.add(new ModeCycleButton());
         panel.add(toolbar);
@@ -109,43 +97,43 @@ public final class MainToolbarPanel extends JPanel {
     }
 
     private static JPanel createDurationToolbarPanel() {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new DurationToolbar());
         return panel;
     }
 
     private static JPanel createDotRestToolbarPanel() {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new DotRestToolbar());
         return panel;
     }
 
     private static JPanel createAccidentalToolbarPanel() {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new AccidentalToolbar());
         return panel;
     }
 
     private static JPanel createBarlineToolbarPanel() {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new BarlineToolbar());
         return panel;
     }
 
     private static JPanel createConnectionToolbarPanel(ScoreViewController controller) {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new ModifyNoteToolbar(controller));
         return panel;
     }
 
     private static JPanel createArticulationToolbarPanel() {
-        var panel = createToolbarPanel(RIGHT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.RIGHT));
         panel.add(new ArticulationToolbar());
         return panel;
     }
 
     private static JPanel createStaffAnnotationToolbarPanel() {
-        var panel = createToolbarPanel(NO_BORDER);
+        var panel = createToolbarPanel(Set.of());
         var toolbar = new Toolbar();
         toolbar.add(new StaffAnnotationPopupButton());
         toolbar.add(new ToolbarToggleButton(Actions.TOGGLE_MESSAGES_ACTION));
@@ -154,7 +142,7 @@ public final class MainToolbarPanel extends JPanel {
     }
 
     private static JPanel createPlaybackToolbarPanel() {
-        var panel = createToolbarPanel(LEFT_BORDER);
+        var panel = createToolbarPanel(Set.of(Side.LEFT));
         panel.add(new PlaybackToolbar());
         return panel;
     }

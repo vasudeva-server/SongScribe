@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.FlatLaf;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -154,7 +153,6 @@ public abstract class UnitTest {
             return;
         }
 
-        FlatLaf.registerCustomDefaultsSource("songscribe");
         UIManager.setLookAndFeel(AppLookAndFeel.LIGHT.create());
         flatLafInstalled = true;
     }

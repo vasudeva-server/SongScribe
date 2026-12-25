@@ -33,6 +33,8 @@ public final class FlatLafKey<T> {
             throw RuntimeError.missingResource("Missing required UI property: " + key);
         }
 
-        return type.cast(value);
+        // Insets are mutable, and this instance belongs to the look and feel, so a write to it would
+        // change the value for every later read.
+        return type.cast(value instanceof Insets insets ? insets.clone() : value);
     }
 }

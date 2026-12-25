@@ -20,19 +20,18 @@
 package songscribe.ui;
 
 import java.util.function.Consumer;
-import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
-import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.lookandfeel.AppLookAndFeel;
+import songscribe.lookandfeel.Shade;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.util.SystemThemeDetector;
@@ -46,23 +45,22 @@ public final class AppearanceManager {
     private static final Logger LOG = LoggerFactory.getLogger(AppearanceManager.class);
 
     private static boolean listenerRegistered = false;
-    private static @Nullable Consumer<Boolean> osThemeListener = null;
+    private static @Nullable Consumer<Shade> osThemeListener = null;
 
     private AppearanceManager() {
     }
 
     public static void init() {
         var preference = getPreference();
-        var isDark = resolveIsDark(preference);
-        var laf = createLaf(isDark);
+        var lookAndFeel = AppLookAndFeel.forPlatform(resolveShade(preference));
 
         try {
-            UIManager.setLookAndFeel(laf);
+            UIManager.setLookAndFeel(lookAndFeel.create());
         } catch (UnsupportedLookAndFeelException | RuntimeException e) {
             throw new IllegalStateException("Failed to install initial look and feel: " + e.getMessage(), e);
         }
 
-        LOG.info("Theme: {} ({})", isDark ? "dark" : "light", laf.getClass().getSimpleName());
+        LOG.info("Theme: {}", lookAndFeel);
 
         if (preference == Appearance.SYSTEM) {
             registerOsListener();
@@ -78,7 +76,7 @@ public final class AppearanceManager {
 
         Prefs.put(PrefsKey.APPEARANCE, preference.storedValue());
 
-        if (!applyTheme(resolveIsDark(preference))) {
+        if (!applyTheme(resolveShade(preference))) {
             Prefs.put(PrefsKey.APPEARANCE, currentPreference.storedValue());
             return;
         }
@@ -96,32 +94,20 @@ public final class AppearanceManager {
         return Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class);
     }
 
-    static boolean resolveIsDark(Appearance preference) {
+    private static Shade resolveShade(Appearance preference) {
         return switch (preference) {
-            case DARK -> true;
-            case LIGHT -> false;
-            case SYSTEM -> detectSystemDark();
+            case DARK -> Shade.DARK;
+            case LIGHT -> Shade.LIGHT;
+            case SYSTEM -> SystemThemeDetector.shade();
         };
     }
 
-    private static boolean detectSystemDark() {
-        return SystemThemeDetector.isDark();
-    }
-
-    static LookAndFeel createLaf(boolean isDark) {
-        if (SystemInfo.isMacOS) {
-            return (isDark ? AppLookAndFeel.MAC_DARK : AppLookAndFeel.MAC_LIGHT).create();
-        }
-
-        return (isDark ? AppLookAndFeel.DARK : AppLookAndFeel.LIGHT).create();
-    }
-
-    private static boolean applyTheme(boolean isDark) {
-        var laf = createLaf(isDark);
+    private static boolean applyTheme(Shade shade) {
+        var lookAndFeel = AppLookAndFeel.forPlatform(shade).create();
 
         try {
             FlatAnimatedLafChange.showSnapshot();
-            UIManager.setLookAndFeel(laf);
+            UIManager.setLookAndFeel(lookAndFeel);
             FlatLaf.updateUI();
             FlatAnimatedLafChange.hideSnapshotWithAnimation();
             return true;
@@ -137,7 +123,7 @@ public final class AppearanceManager {
         }
 
         try {
-            osThemeListener = isDark -> SwingUtilities.invokeLater(() -> applyTheme(isDark));
+            osThemeListener = shade -> SwingUtilities.invokeLater(() -> applyTheme(shade));
             SystemThemeDetector.registerListener(osThemeListener);
             listenerRegistered = true;
         } catch (RuntimeException e) {

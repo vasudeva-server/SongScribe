@@ -39,6 +39,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -638,11 +639,7 @@ public abstract class BaseDialog implements Disposable {
                 : shownTabInitialFocus(showRequest.tabIndex());
 
             if (!hasSidebar) {
-                var paddingKey = getContentPaddingKey();
-
-                if (paddingKey != null) {
-                    contentPanel.setBorder(UIUtils.spacingBorder(paddingKey));
-                }
+                getPaddedComponent().setBorder(UIUtils.spacingBorder(getStandardPaddingKey()));
             }
 
             dialog.pack();
@@ -737,7 +734,12 @@ public abstract class BaseDialog implements Disposable {
         return true;
     }
 
-    protected @Nullable FlatLafKey<Insets> getContentPaddingKey() {
+    /** The component that gets the standard padding in a dialog with no sidebar. */
+    protected JComponent getPaddedComponent() {
+        return contentPanel;
+    }
+
+    private FlatLafKey<Insets> getStandardPaddingKey() {
         return hasButtons() ? FlatLafKey.DIALOG_STD_BUTTONS_PADDING : FlatLafKey.DIALOG_STD_PADDING;
     }
 
@@ -818,7 +820,7 @@ public abstract class BaseDialog implements Disposable {
             setOpaque(true);
 
             setBorder(new ThemeAwareMatteBorder(
-                0, 0, 0, 1, FlatLafKey.DIALOG_SIDEBAR_BORDER_COLOR
+                Set.of(ThemeAwareMatteBorder.Side.RIGHT), FlatLafKey.DIALOG_SIDEBAR_BORDER_COLOR
             ));
             add(tabList, BorderLayout.CENTER);
         }
@@ -902,7 +904,7 @@ public abstract class BaseDialog implements Disposable {
         private boolean hasFillItem = false;
 
         protected Tab(String title) {
-            this(title, hasButtons() ? FlatLafKey.DIALOG_STD_BUTTONS_PADDING : FlatLafKey.DIALOG_STD_PADDING);
+            this(title, getStandardPaddingKey());
         }
 
         protected Tab(String title, FlatLafKey<Insets> paddingKey) {
@@ -1034,11 +1036,6 @@ public abstract class BaseDialog implements Disposable {
         public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
             var textInset = FlatLafKey.DIALOG_TITLED_BORDER_TEXT_INSET.get();
 
-            if (textInset <= 0) {
-                super.paintBorder(c, g, x, y, width, height);
-                return;
-            }
-
             var originalBorder = getBorder();
 
             // If the border came from UIManager (i.e. none was explicitly set), restore null
@@ -1057,7 +1054,7 @@ public abstract class BaseDialog implements Disposable {
 
         @Override
         public Insets getBorderInsets(Component c) {
-            return insets;
+            return getBorderInsets(c, new Insets(0, 0, 0, 0));
         }
 
         @Override
@@ -1071,20 +1068,17 @@ public abstract class BaseDialog implements Disposable {
 
         private static class LeftAdjustedBorder extends AbstractBorder {
 
-            @Nullable
             private final Border delegate;
             private final int adjustedLeft;
 
-            LeftAdjustedBorder(@Nullable Border delegate, int adjustedLeft) {
+            LeftAdjustedBorder(Border delegate, int adjustedLeft) {
                 this.delegate = delegate;
                 this.adjustedLeft = adjustedLeft;
             }
 
             @Override
             public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-                if (delegate != null) {
-                    delegate.paintBorder(c, g, x, y, width, height);
-                }
+                delegate.paintBorder(c, g, x, y, width, height);
             }
 
             @Override
@@ -1094,14 +1088,8 @@ public abstract class BaseDialog implements Disposable {
 
             @Override
             public Insets getBorderInsets(Component c, Insets insets) {
-                if (delegate != null) {
-                    var delegateInsets = delegate.getBorderInsets(c);
-                    insets.top = delegateInsets.top;
-                    insets.bottom = delegateInsets.bottom;
-                    insets.right = delegateInsets.right;
-                }
-
-                insets.left = adjustedLeft;
+                var delegateInsets = delegate.getBorderInsets(c);
+                insets.set(delegateInsets.top, adjustedLeft, delegateInsets.bottom, delegateInsets.right);
                 return insets;
             }
         }
