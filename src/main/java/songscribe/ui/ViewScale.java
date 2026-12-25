@@ -47,13 +47,9 @@ public final class ViewScale {
      * The scale of a consumer that has no view, such as a dialog preview: it renders at natural
      * size whatever zoom any live view shows.
      */
-    public static final ViewScale IDENTITY = new ViewScale();
+    public static final ViewScale NATURAL = new ViewScale(NATURAL_ZOOM_PERCENT);
 
     private final int zoomPercent;
-
-    public ViewScale() {
-        this(NATURAL_ZOOM_PERCENT);
-    }
 
     private ViewScale(int zoomPercent) {
         this.zoomPercent = zoomPercent;
@@ -108,14 +104,6 @@ public final class ViewScale {
     }
 
     public Font zoomedFont(Font baseFont) {
-        var zoomFactor = factor();
-
-        // At a factor of 1 the derived font is size-identical to the base;
-        // skip the Font.deriveFont allocation on this common per-paint / per-layout path.
-        if (zoomFactor == 1.0) {
-            return baseFont;
-        }
-
-        return baseFont.deriveFont((float) (baseFont.getSize2D() * zoomFactor));
+        return baseFont.deriveFont((float) (baseFont.getSize2D() * factor()));
     }
 }

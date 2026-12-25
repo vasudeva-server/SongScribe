@@ -571,8 +571,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(
-                ViewScale.IDENTITY.toViewPx(new Ss(content.widthSs())).sizePx(),
-                ViewScale.IDENTITY.toViewPx(new Ss(content.heightSs())).sizePx());
+                ViewScale.NATURAL.toViewPx(new Ss(content.widthSs())).sizePx(),
+                ViewScale.NATURAL.toViewPx(new Ss(content.heightSs())).sizePx());
         }
 
         @Override
@@ -595,7 +595,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             // natural size.
             try (var _ = GraphicsState.save(g2)) {
                 var pixelsPerStaffSpace =
-                    DocumentScale.PIXELS_PER_STAFF_SPACE * ViewScale.IDENTITY.factor();
+                    DocumentScale.PIXELS_PER_STAFF_SPACE * ViewScale.NATURAL.factor();
                 g2.scale(pixelsPerStaffSpace, pixelsPerStaffSpace);
                 AttributionRenderer.getInstance().renderAtOrigin(g2, content);
             }

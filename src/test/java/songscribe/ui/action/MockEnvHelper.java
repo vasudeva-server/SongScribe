@@ -74,7 +74,7 @@ public final class MockEnvHelper {
         when(mockScore.getSelectionCoordinator()).thenReturn(mockCoordinator);
         // ZoomController (reached via Actions.initialize → ZoomAction) reads the active
         // view's zoom, so give the mock a real ViewScale rather than a null.
-        when(mockScore.getViewScale()).thenReturn(new ViewScale());
+        when(mockScore.getViewScale()).thenReturn(ViewScale.NATURAL);
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
         when(mockScore.getLyricMeasurement()).thenReturn(LineLayouts.LYRIC_MEASUREMENT);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);

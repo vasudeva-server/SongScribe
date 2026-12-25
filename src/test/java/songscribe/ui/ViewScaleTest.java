@@ -63,7 +63,7 @@ class ViewScaleTest extends UnitTest {
     @ParameterizedTest(name = "{0} at {1}%")
     @MethodSource("roundTripsAtEveryZoomLevel")
     void testDistanceIsRecoveredFromViewPixels(RoundTripCase testCase, int zoomPercent) {
-        var viewScale = ViewScale.IDENTITY.withZoomPercent(zoomPercent);
+        var viewScale = ViewScale.NATURAL.withZoomPercent(zoomPercent);
 
         for (var distance : SAMPLE_DISTANCES) {
             assertThat(testCase.roundTrip().apply(viewScale, distance))

@@ -56,7 +56,7 @@ public final class TitlePreview extends JComponent {
     }
 
     private TitleText.Block block() {
-        return new TitleText.Block(content.text(), content.wrapWidthSs(), getFont(), ViewScale.IDENTITY);
+        return new TitleText.Block(content.text(), content.wrapWidthSs(), getFont(), ViewScale.NATURAL);
     }
 
     @Override

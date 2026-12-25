@@ -126,7 +126,7 @@ public final class ScoreView
     // Per-view zoom state — the sole source of truth for this view's zoom.
     // On-score components read it on demand via getViewScale(). ViewScale is a value,
     // so a zoom change replaces this instance rather than mutating it.
-    private ViewScale viewScale = new ViewScale();
+    private ViewScale viewScale = ViewScale.NATURAL.withZoomPercent(ZoomController.DEFAULT_ZOOM_PERCENT);
 
     // The zoom percentage as an observable, for what has to react to a zoom change
     // rather than read the zoom when it happens to paint. Kept equal to
