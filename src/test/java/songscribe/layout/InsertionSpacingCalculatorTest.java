@@ -20,20 +20,25 @@
 
 package songscribe.layout;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
+import songscribe.dom.LineRest;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
@@ -41,18 +46,22 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.StoredLayout;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
@@ -71,9 +80,9 @@ import static songscribe.layout.LineLayouts.songWithTiedNotes;
 
 /**
  * {@link InsertionSpacingCalculator} places an inserted note as the committed layout will: a note
- * inserted first, after a beamed note whose offset the layout limits, inside a hairpin, or as the host
- * of a grace note, lands where the committed layout puts it, the host as far from its grace note. An insertion is
- * accepted exactly where the line that it leaves fits.
+ * inserted first, after a beamed note whose offset the layout limits, inside a hairpin, between a
+ * hairpin and the dynamic in front of it, or as the host of a grace note, lands where the committed layout
+ * puts it, the host as far from its grace note. An insertion is accepted exactly where the line that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
 
@@ -124,6 +133,36 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, bothNotes));
 
         assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, crotchet());
+    }
+
+    static Stream<Arguments> dynamicPairs() {
+        return Arrays.stream(DynamicType.values())
+            .flatMap(first -> Arrays.stream(DynamicType.values()).map(last -> Arguments.of(first, last)));
+    }
+
+    /**
+     * The dynamic in front of the crescendo places its left tip until a note stands between the two. The
+     * notes are the shortest ones and the line rest is the narrowest, so that the gaps hold the least room
+     * at rest.
+     */
+    @ParameterizedTest
+    @MethodSource("dynamicPairs")
+    void testANoteInsertedBetweenADynamicAndTheCrescendoAfterItLandsWhereTheCommittedLayoutPutsIt(
+        DynamicType first, DynamicType last) {
+
+        var layout = testLayout();
+        var narrowestRest = new StoredLayout(
+            layout.lineWidth(), new LineRest(LineRest.MIN_SS), layout.attributionUserYOffsetSs());
+        var song = atLayout(narrowestRest, () -> buildSong(draft -> {
+            draft.append(marked(demiSemiquaver(), new DynamicAttachment(first)));
+            draft.append(demiSemiquaver());
+            draft.append(marked(demiSemiquaver(), new DynamicAttachment(last)));
+        }));
+        var line = song.getLine(0);
+        var lastTwoNotes = new ElementRange(SECOND_NOTE_INDEX, SECOND_NOTE_INDEX + 1);
+        addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, lastTwoNotes));
+
+        assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, demiSemiquaver());
     }
 
     /** Leaves {@code inserted} in {@code line}. */

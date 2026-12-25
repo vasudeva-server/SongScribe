@@ -199,9 +199,8 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | 🔄 | Layout | *Independent.* Before 18i4, which reads `SpanEnd`. |
-| 18i3 | Trill geometry | `layout`: `TrillGeometry` | ⏳ | Layout | |
-| 18i4 | Tuplet geometry | `layout`: `TupletGeometry`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | ⏳ | Layout | After 18i2: the tuplet reads `SpanEnd`. |
+| 18i3 | Trill geometry | `layout`: `TrillGeometry` | ⏳ | Layout | *Independent.* |
+| 18i4 | Tuplet geometry | `layout`: `TupletGeometry`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | ⏳ | Layout | *Independent.* |
 | 18i5 | Ending geometry | `layout`: `EndingBracketGeometry`, `BracketRange` | ⏳ | Layout | |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | Layout | |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | Layout | |
@@ -217,7 +216,7 @@ table, never up the numbers.
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
 | 19f | Staff end renderers | `ui/renderer`: `StaffHeaderRenderer`, `KeySignatureRenderer` | ⏳ | Renderers | After 19c: they draw a `StaffHeader` and a `CautionaryKeySignature`. |
-| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d and 18i2 to 18i5: `TrillRenderer` draws a `GlyphRun`, and the renderers read the span geometry types. |
+| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d and 18i3 to 18i5: `TrillRenderer` draws a `GlyphRun`, and the renderers read the span geometry types. |
 | 19h | Attachment renderers | `ui/renderer`: `AttachmentRenderer`, `PlacedAttachment`, `DecorationContentRenderer`, `AnnotationRenderer`, `MetronomeRenderer`, `TempoChangeRenderer`, `BeatChangeRenderer`, `SongTempoMarkRenderer`, `DynamicMarkingRenderer`, `FermataRenderer` | ⏳ | Renderers | After 19c and 18m: each renderer draws a `DecorationLayout`. |
 | 19i | Lyric renderers | `ui/renderer`: `LyricTextRenderer`, `LyricConnectorRenderer` | ⏳ | Renderers | After 19c and 18k: they draw a `LyricBoxLayout` and a `LyricConnectorLayout`. |
 | 19j | Attribution renderer | `ui/renderer`: `AttributionRenderer` | ⏳ | Renderers | After 19h: it draws through `DecorationContentRenderer`. |
@@ -319,11 +318,12 @@ reviewed.
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
-  `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `ElementAtColumn`,
-  `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HorizontalNudges`, `HorizontalPlacement`,
+  `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
+  `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
+  `HairpinEndpoints.RequiredRoom`, `HorizontalNudges`, `HorizontalPlacement`,
   `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
-  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `StaffFit`, `StaffHeader`, `StemGeometry`,
+  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`
 - `shape`: `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
@@ -833,15 +833,15 @@ the reason for it is still in hand.
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
-  constants (for example `NoteAttachedStacker.java:230,301`, `StackingLayer.java:84`,
-  `VerticalStackingCalculator.java:100,149`, `DynamicGeometry.java:54`). A role type for each component
+  constants (for example `NoteAttachedStacker.java:230,301`, `StackingLayer.java:78`,
+  `VerticalStackingCalculator.java:100,149`, `DynamicGeometry.java:93`). A role type for each component
   was refused because each construction site would wrap a bare `double` in place (for example
-  `StackingLayer.java:84`), so a transposed argument still compiles: the role types prevent nothing.
+  `StackingLayer.java:78`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
   move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:388`, `:420`,
   `:470`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
-  `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
+  `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:77` and
   `TrillGeometry.java:39` call `centeredOffsetSs`. Settled at the map of pass 18c.
   `guides/subsystems/line-layout.md:29` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
@@ -870,6 +870,8 @@ the reason for it is still in hand.
 - **→ Pass 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
   `HairpinEndpoints`, the tuplet's `StructuralStacker.boundEdgeXSs` and `TieLayout.attachedXSs`.
   `HairpinEndpoints` and `TieLayout.attachedXSs` also call its `inwardSign()`. Settled at the map of row 18i.
+  `SpanEnd` holds only what its three readers share; the predicate for a hairpin that meets another stays in
+  `HairpinEndpoints`.
 - **→ Pass 18i4.** The tuplet system owns the slope and the clearance of the bracket: `computeTupletSlopeDySs`
   (`layout/stacking/StructuralStacker.java:302`), `boundEdgeXSs`, `computeTupletClearanceLeftYSs` (`:172`),
   and the records `BracketLine` (`:218`) and `ScriptObstacle` (`:276`) move to `layout`. The stacker keeps
@@ -898,8 +900,8 @@ the reason for it is still in hand.
   notator's nudges. It answers the element that it pinned, which `HorizontalPlacement` records.
   `ElementColumn` holds the X that spacing solved and the nudge apart. `LayoutEngine.placeColumnsHorizontally`
   and `positionTerminalFlushRight` write the first with `setSpacedXSs`, and `HorizontalNudges.apply` writes the
-  second with `setNudgeSs`. `HairpinEndpoints` and `LayoutResult.spacedXSs` read the first, so the placing
-  operation must keep the two apart.
+  second with `setNudgeSs`. `HairpinEndpoints.footprint` compares the first with the sum, `getXSs()`,
+  and `LayoutResult.spacedXSs` reads the first, so the placing operation must keep the two apart.
   The operation computes the place of the cautionary and the `LineCrossingLimits` of the ties once. The limit
   of the offsets and `TieLayout.of` read the same values, so the result of a layout step no longer depends on
   whether it runs before or after `HorizontalNudges.apply`.
@@ -937,7 +939,8 @@ the reason for it is still in hand.
 - **→ Pass 18j, 18k.** Pass 18h changed `HorizontalSpacingCalculatorTest`, `LayoutEngineTest` and
   `LyricLayoutBuilderTest` in `layout`; the changes are untriaged. The cases of `LayoutEngineTest` for a pinned
   bar (`testABarThatClosesALineIsPinnedOnlyWhenTheLineFits`, `testABarThatANoteFollowsIsNotPinned`) test the
-  placing of columns (18j).
+  placing of columns (18j). Pass 18i2 added four cases to `HorizontalSpacingCalculatorTest` for the hairpin
+  clause of `HorizontalSpacingCalculator.solveLine`, with the test helper `HairpinCase`; they are untriaged.
 - **→ Pass 18j, 18k.** `LyricPlace` (`layout/LyricPlace.java`) is the one answer to where a lyric stands:
   one column, or a paired grace note and its host. Its nested `GraceSyllable` holds the placement rules of
   a pair's syllable. Spacing asks it through `ColumnGap`, and `LyricLayoutBuilder` asks it. Never test
@@ -1005,14 +1008,14 @@ the reason for it is still in hand.
   change, a beat change and each articulation; they are untriaged.
 - **→ Pass 18n.** `StackingLayer` reserves the `MarkRegions` of a mark in two ways.
   `reserveAbove(MarkRegions regions, double xSs, int staffPosition, double marginSs)`
-  (`StackingLayer.java:190`) is the one way that reserves each region separately, so that the space
+  (`StackingLayer.java:184`) is the one way that reserves each region separately, so that the space
   beside a shorter region stays open to later marks. `reserveAtAnchor(MarkRegions regions, double xSs,
-  StaffAnchor anchor)` (`:81`) reserves one flat box that bounds the regions, above or below the staff;
+  StaffAnchor anchor)` (`:75`) reserves one flat box that bounds the regions, above or below the staff;
   its one caller places an annotation (`SystemStacker.java:178`), which has one region. Each takes the
   regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
   returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
   `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
-  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:510`,
+  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:475`,
   `SystemStacker.java:106,119,204`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
   `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
   not reorder.
@@ -1049,6 +1052,14 @@ the reason for it is still in hand.
   place of the insertion preview. Pass 18f added cases to it and to `layout/InsertionSpacingCalculatorTest`, for a
   note with a stored sideways offset, a missing lyric and a line with no room; they are untriaged too. Pass 18h
   changed both, for the preview and the appended element at the end of a line; the changes are untriaged.
+  Pass 18i2 added `testANoteInsertedInsideACrescendoBetweenDynamicsLandsWhereTheCommittedLayoutPutsIt` and
+  `testANoteInsertedBetweenADynamicAndTheCrescendoAfterItLandsWhereTheCommittedLayoutPutsIt` to
+  `InsertionSpacingCalculatorTest`; they are untriaged.
+- **→ Pass 18o.** `InsertionSpacingCalculator.calculateInsertion` measures from where the element in front of
+  the inserted one stands before the edit, and its contract promises nothing when that element moves. A
+  hairpin can move it. With *mf* on the first note of a two-note crescendo and *ff* on the note after the
+  crescendo, a crotchet inserted in front of the *ff* lands 0.73 staff space right of its preview, together
+  with the last note of the crescendo, because the wedge then needs its room between its own two notes.
 - **→ Pass 18o.** An insertion reads the line's cautionary and the X of a bar before it from
   `MeasuredLine.solution()`. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
@@ -1094,10 +1105,10 @@ the reason for it is still in hand.
 - **→ Pass 18q.** `LayoutEngine` (478 lines) holds beam, stem, slide and placement work together. 18j takes
   the placing work out of it. The computation of a tie is `TieLayout.of`, and `calculateTies` keeps only the
   loop.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for fourteen test
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for fifteen test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
-  `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `InsertionSpacingCalculatorTest`,
-  `LayoutEngineTest`, `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`,
+  `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `HorizontalSpacingCalculatorTest`,
+  `InsertionSpacingCalculatorTest`, `LayoutEngineTest`, `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`,
   `NoteOffsetReadTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
   added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test
   helpers; every list of bar types stays in `dom/StaffElementFactory`. Its
@@ -1201,6 +1212,21 @@ the reason for it is still in hand.
   (`src/test/java/songscribe/layout/TieLayoutTest.java:461,483`) to a new `NoteAttachedStackerTest`, measure
   them from the edge of the ink, and add rows for a staccato and for a trill, which clear a tie by the same
   rule and have no test.
+- **→ Pass 18n.** `DynamicGrouper.Member.OfDynamic` stays a class with a private constructor: a record's
+  public constructor would take a geometry and an index of different elements. `StructuralStacker` places a
+  dynamics group of any size by one path, `resolvePlacement` and `DynamicPlacement`; add no path for a group
+  of one, because a change of a wedge's anchor or of a dynamic's side would then move a lone mark and not a
+  grouped one.
+- **→ Pass 18n, Pass 19e.** `ArticulationRenderer` takes `layout.xSs()` as the left edge of the ink, which
+  is right only while the width of an articulation's layout is the width of `ArticulationInk.boundsSs`. No
+  type carries that: a change of the width that the stacker gives an articulation must change the renderer.
+- **→ Pass 19g.** `HairpinShape.Tip` stays in `shape`, apart from `layout`'s `SpanEnd`: `shape` imports no
+  project package. `Hairpin.Kind.closedTip()` returns it.
+- **→ Pass 18j, Pass 19g.** `src/test/resources/fixtures/hairpins.musicxml` is the only fixture with a
+  hairpin, so `scripts/compare-rendering.sh` sees a hairpin only there. It is written by hand. Its last two
+  lines show a wedge shorter than the minimum only while their notes fill a line of the fixture's page
+  width; a change of spacing that gives those lines room makes them show a full wedge, and nothing reports
+  it.
 
 ## Settled promises
 

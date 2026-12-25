@@ -33,7 +33,6 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
-import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.HairpinMetrics;
 import songscribe.util.LogUtils;
@@ -66,8 +65,6 @@ public final class HorizontalSpacingCalculator {
      * the full line rest. Beam groups still widen if lyrics require it.
      */
     public static final double BEAM_GROUP_INTERNAL_REST_FACTOR = 0.8;
-
-    private static final int NO_COLUMN = -1;
 
     private HorizontalSpacingCalculator() {
     }
@@ -308,29 +305,18 @@ public final class HorizontalSpacingCalculator {
             .toList();
 
         for (var hairpin : hairpins) {
-            var required = HairpinEndpoints.requiredRoom(hairpin, line);
-            var leftIndex = columnIndexOf(columns, required.leftElement());
-            var rightIndex = columnIndexOf(columns, required.rightElement());
+            var required = HairpinEndpoints.requiredRoom(hairpin, line, columns);
 
             // The columns of a projected line can hold a stand-in for an element of the line, or lack it.
-            if (leftIndex == NO_COLUMN || rightIndex == NO_COLUMN) {
+            if (required == null) {
                 continue;
             }
 
-            raiseYieldingRoom(roomySprings.subList(leftIndex, rightIndex), required.distanceSs());
+            raiseYieldingRoom(
+                roomySprings.subList(required.leftColumnIndex(), required.rightColumnIndex()), required.distanceSs());
         }
 
         return roomySprings;
-    }
-
-    private static int columnIndexOf(List<ElementColumn> columns, StaffElement element) {
-        for (var i = 0; i < columns.size(); i++) {
-            if (columns.get(i).getElement() == element) {
-                return i;
-            }
-        }
-
-        return NO_COLUMN;
     }
 
     /**

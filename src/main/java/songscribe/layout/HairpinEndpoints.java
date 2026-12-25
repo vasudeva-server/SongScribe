@@ -20,10 +20,15 @@
 
 package songscribe.layout;
 
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.HairpinMetrics;
 
 /**
@@ -67,11 +72,12 @@ public final class HairpinEndpoints {
      * @invariant the footprint's width is not negative
      */
     public static Footprint footprint(Hairpin hairpin, LineColumns lineColumns) {
-        var line = lineColumns.line();
-        var leftTip = tip(hairpin, line, SpanEnd.LEFT);
-        var rightTip = tip(hairpin, line, SpanEnd.RIGHT);
-        var leftColumn = lineColumns.require(leftTip.element());
-        var rightColumn = lineColumns.require(rightTip.element());
+        var columns = lineColumns.columns();
+        var wedge = new Wedge(hairpin, lineColumns.line(), columns, hairpin.range());
+        var leftTip = wedge.tip(SpanEnd.LEFT);
+        var rightTip = wedge.tip(SpanEnd.RIGHT);
+        var leftColumn = columns.get(leftTip.columnIndex());
+        var rightColumn = columns.get(rightTip.columnIndex());
 
         var leftXSs = leftColumn.getXSs() + leftTip.offsetSs();
         var rightXSs = rightColumn.getXSs() + rightTip.offsetSs();
@@ -94,25 +100,37 @@ public final class HairpinEndpoints {
     /**
      * The room that the wedge of one hairpin needs between two columns.
      *
-     * @param leftElement  the element whose column the left tip is measured from; it can stand before
-     *                     the hairpin
-     * @param rightElement the element whose column the right tip is measured from; it can stand after
-     *                     the hairpin
-     * @param distanceSs   the least distance between the origins of the two columns at which the
-     *                     wedge has {@link HairpinMetrics#MINIMUM_LENGTH_SS}
+     * @param leftColumnIndex  the column that the left tip is measured from; it can stand before the
+     *                         hairpin
+     * @param rightColumnIndex the column that the right tip is measured from; it can stand after the
+     *                         hairpin
+     * @param distanceSs       the least distance between the origins of the two columns at which the
+     *                         wedge has {@link HairpinMetrics#MINIMUM_LENGTH_SS}
      */
-    record RequiredRoom(StaffElement leftElement, StaffElement rightElement, double distanceSs) {}
+    record RequiredRoom(int leftColumnIndex, int rightColumnIndex, double distanceSs) {}
 
     /**
-     * @param line the line that has {@code hairpin} as a span
+     * @param line    the line that has {@code hairpin} as a span
+     * @param columns the columns to be spaced, which can be those of {@code line} as an edit will
+     *                leave it: a text dynamic just outside the hairpin is looked for here
+     * @return {@code null} when {@code columns} lacks the first or the last element of the hairpin
      */
-    static RequiredRoom requiredRoom(Hairpin hairpin, Line line) {
-        var leftTip = tip(hairpin, line, SpanEnd.LEFT);
-        var rightTip = tip(hairpin, line, SpanEnd.RIGHT);
+    static @Nullable RequiredRoom requiredRoom(Hairpin hairpin, Line line, List<ElementColumn> columns) {
+        var elements = columns.stream().map(ElementColumn::getElement).toList();
+        var anchorIndex = elements.indexOf(hairpin.getAnchorElement());
+        var endIndex = elements.indexOf(hairpin.getEndElement());
+
+        if (anchorIndex < 0 || endIndex < 0) {
+            return null;
+        }
+
+        var wedge = new Wedge(hairpin, line, columns, new ElementRange(anchorIndex, endIndex));
+        var leftTip = wedge.tip(SpanEnd.LEFT);
+        var rightTip = wedge.tip(SpanEnd.RIGHT);
 
         return new RequiredRoom(
-            leftTip.element(),
-            rightTip.element(),
+            leftTip.columnIndex(),
+            rightTip.columnIndex(),
             HairpinMetrics.MINIMUM_LENGTH_SS + leftTip.offsetSs() - rightTip.offsetSs());
     }
 
@@ -125,60 +143,63 @@ public final class HairpinEndpoints {
     /**
      * One tip of the wedge, as an offset, so that it can be read before the columns have positions.
      *
-     * @param element  the element whose column the tip is measured from
-     * @param offsetSs from the origin of that column
+     * @param columnIndex the column that the tip is measured from
+     * @param offsetSs    from the origin of that column
      */
-    private record Tip(StaffElement element, double offsetSs, Placer placedBy) {
+    private record Tip(int columnIndex, double offsetSs, Placer placedBy) {}
 
-        static Tip clearOf(DynamicGeometry dynamic, SpanEnd end) {
-            return new Tip(dynamic.element(), dynamicTipOffsetSs(dynamic, end), Placer.DYNAMIC);
+    /**
+     * @param columnRange where the hairpin stands in {@code columns}, which is not its range on
+     *                    {@code line} when the columns are those of an edit
+     */
+    private record Wedge(Hairpin hairpin, Line line, List<ElementColumn> columns, ElementRange columnRange) {
+
+        Tip tip(SpanEnd end) {
+            var boundIndex = switch (end) {
+                case LEFT -> columnRange.begin();
+                case RIGHT -> columnRange.end();
+            };
+            var boundElement = columns.get(boundIndex).getElement();
+
+            // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond's
+            // Hairpin::print tests the bound for Text_interface before it scans adjacent-spanners, so
+            // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
+            var ownDynamic = DynamicGeometry.on(boundElement);
+
+            if (ownDynamic != null) {
+                return new Tip(boundIndex, dynamicTipOffsetSs(ownDynamic, end), Placer.DYNAMIC);
+            }
+
+            var range = hairpin.range();
+            var meetsHere = switch (end) {
+                case LEFT -> Span.endingAt(range.begin());
+                case RIGHT -> Span.anchoredAt(range.end());
+            };
+
+            if (line.spanRegistry().hasSpan(Hairpin.class, meetsHere)) {
+                // The back-to-back case of Hairpin::print: x_points[d] = e.center() - d * padding / 3,
+                // with d == LEFT == -1.
+                return new Tip(
+                    boundIndex,
+                    NoteGeometry.getNoteheadCenterXSs(boundElement)
+                        + end.inwardSign() * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
+                    Placer.NOTE);
+            }
+
+            var outsideIndex = switch (end) {
+                case LEFT -> boundIndex - 1;
+                case RIGHT -> boundIndex + 1;
+            };
+            var outsideDynamic = outsideIndex >= 0 && outsideIndex < columns.size()
+                ? DynamicGeometry.on(columns.get(outsideIndex).getElement())
+                : null;
+
+            if (outsideDynamic != null) {
+                return new Tip(outsideIndex, dynamicTipOffsetSs(outsideDynamic, end), Placer.DYNAMIC);
+            }
+
+            return new Tip(boundIndex, bareTipOffsetSs(boundElement, end), Placer.NOTE);
         }
-    }
-
-    private static Tip tip(Hairpin hairpin, Line line, SpanEnd end) {
-        var boundElement = switch (end) {
-            case LEFT -> hairpin.getAnchorElement();
-            case RIGHT -> hairpin.getEndElement();
-        };
-
-        // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond's
-        // Hairpin::print tests the bound for Text_interface before it scans adjacent-spanners, so
-        // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-        var ownDynamic = DynamicGeometry.on(boundElement);
-
-        if (ownDynamic != null) {
-            return Tip.clearOf(ownDynamic, end);
-        }
-
-        var range = hairpin.range();
-        var meetsHere = switch (end) {
-            case LEFT -> Span.endingAt(range.begin());
-            case RIGHT -> Span.anchoredAt(range.end());
-        };
-
-        if (line.spanRegistry().hasSpan(Hairpin.class, meetsHere)) {
-            // The back-to-back case of Hairpin::print: x_points[d] = e.center() - d * padding / 3,
-            // with d == LEFT == -1.
-            return new Tip(
-                boundElement,
-                NoteGeometry.getNoteheadCenterXSs(boundElement)
-                    + end.inwardSign() * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
-                Placer.NOTE);
-        }
-
-        var outsideIndex = switch (end) {
-            case LEFT -> range.begin() - 1;
-            case RIGHT -> range.end() + 1;
-        };
-        var outsideDynamic = line.hasIndex(outsideIndex)
-            ? DynamicGeometry.on(line.getElement(outsideIndex))
-            : null;
-
-        if (outsideDynamic != null) {
-            return Tip.clearOf(outsideDynamic, end);
-        }
-
-        return new Tip(boundElement, bareTipOffsetSs(boundElement, end), Placer.NOTE);
     }
 
     private static double bareTipOffsetSs(StaffElement element, SpanEnd end) {
