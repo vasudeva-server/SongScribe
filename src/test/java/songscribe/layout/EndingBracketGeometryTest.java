@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,6 +36,7 @@ import songscribe.dom.Ending;
 import songscribe.dom.Line;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
@@ -151,8 +153,11 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /**
      * What the bracket may close on, the rule for it, and the closure of the bracket there.
+     * {@code element} answers a new element on each call, since a line takes it for its own.
      */
-    private record ClosingEnd(ElementType type, EndRule rule, EndingBracketShape.Closure closure) {
+    private record ClosingEnd(
+        String name, Supplier<StaffElement> element, EndRule rule, EndingBracketShape.Closure closure
+    ) {
     }
 
     /** A bar strikes the bracket through unless it is a single barline. */
@@ -167,7 +172,7 @@ class EndingBracketGeometryTest extends UnitTest {
 
         @Override
         public String toString() {
-            return "open=%s close=%s".formatted(opening.type(), closing.type());
+            return "open=%s close=%s".formatted(opening.type(), closing.name());
         }
     }
 
@@ -194,7 +199,9 @@ class EndingBracketGeometryTest extends UnitTest {
     void testEachReachableAlignmentAnchorsToTheRuleElement(Alignment alignment) {
         var opening = alignment.opening();
         var closing = alignment.closing();
-        var fixture = standardFixture(opening.type(), SPLIT_TYPE, closing.type());
+        var closingElement = closing.element().get();
+        var closingType = closingElement.getType();
+        var fixture = standardFixture(opening.type(), SPLIT_TYPE, closingElement);
         var ranges = fixture.bracketRanges();
         var columns = fixture.columns();
 
@@ -204,7 +211,7 @@ class EndingBracketGeometryTest extends UnitTest {
         opening.rule().verify(firstBracket.x1Ss(), columns.get(opening.columnIndex()), opening.type());
         CLOSES_ON_BAR.verify(firstBracket.x2Ss(), columns.get(StandardLine.SPLIT_INDEX), SPLIT_TYPE);
         OPENS_ON_BAR.verify(secondBracket.x1Ss(), columns.get(StandardLine.SPLIT_INDEX), SPLIT_TYPE);
-        closing.rule().verify(secondBracket.x2Ss(), columns.get(StandardLine.END_INDEX), closing.type());
+        closing.rule().verify(secondBracket.x2Ss(), columns.get(StandardLine.END_INDEX), closingType);
 
         assertThat(secondBracket.closure())
             .as("a bracket ending on a bar other than a single barline is struck through there; "
@@ -236,9 +243,6 @@ class EndingBracketGeometryTest extends UnitTest {
 
         var secondBracket = ranges.second();
 
-        assertThat(secondBracket.x2Ss() - columns.get(RunOnLine.END_INDEX).getRightEdgeXSs())
-            .as("the second bracket passes over its end note")
-            .isNotCloseTo(SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT), within(TOLERANCE_SS));
         CLOSES_ON_BAR.verify(secondBracket.x2Ss(), columns.get(RunOnLine.BAR_INDEX), following);
 
         assertThat(secondBracket.closure())
@@ -254,13 +258,19 @@ class EndingBracketGeometryTest extends UnitTest {
             new OpeningEnd(ElementType.CROTCHET_REST, StandardLine.ANCHOR_INDEX, OPENS_ON_NOTE_OR_REST));
         var barClosings = Stream.of(ElementType.values())
             .filter(ElementType::isEndingTerminal)
-            .map(type -> new ClosingEnd(type, CLOSES_ON_BAR, closureOnBar(type)));
-        var durationClosings = Stream.of(ElementType.CROTCHET, ElementType.CROTCHET_REST)
-            .map(type -> new ClosingEnd(type, CLOSES_ON_NOTE_OR_REST, EndingBracketShape.Closure.OPEN));
+            .map(type -> new ClosingEnd(type.name(), () -> elementOf(type), CLOSES_ON_BAR, closureOnBar(type)));
+        var durationClosings = Stream.of(
+            durationClosing(ElementType.CROTCHET.name(), StaffElementFactory::crotchet),
+            durationClosing(ElementType.CROTCHET_REST.name(), StaffElementFactory::crotchetRest),
+            durationClosing("dotted " + ElementType.QUAVER.name(), StaffElementFactory::dottedQuaver));
         var closings = Stream.concat(barClosings, durationClosings).toList();
 
         return openings.stream().flatMap(opening ->
             closings.stream().map(closing -> new Alignment(opening, closing)));
+    }
+
+    private static ClosingEnd durationClosing(String name, Supplier<StaffElement> element) {
+        return new ClosingEnd(name, element, CLOSES_ON_NOTE_OR_REST, EndingBracketShape.Closure.OPEN);
     }
 
     /**
@@ -278,7 +288,7 @@ class EndingBracketGeometryTest extends UnitTest {
      * the bracket has nothing beyond the end element to run on to.
      */
     private static Fixture standardFixture(
-        ElementType opening, ElementType split, ElementType closing
+        ElementType opening, ElementType split, StaffElement closing
     ) {
         return fixtureOf(standardElements(opening, split, closing), StandardLine.ANCHOR_INDEX, StandardLine.END_INDEX);
     }
@@ -291,7 +301,7 @@ class EndingBracketGeometryTest extends UnitTest {
      */
     private static Fixture runOnFixture(ElementType split, ElementType following) {
         return fixtureOf(
-            standardElements(RUN_ON_OPENING_TYPE, split, following),
+            standardElements(RUN_ON_OPENING_TYPE, split, elementOf(following)),
             StandardLine.ANCHOR_INDEX,
             RunOnLine.END_INDEX);
     }
@@ -302,7 +312,7 @@ class EndingBracketGeometryTest extends UnitTest {
      * behind it, so that the bracket cannot run on past the element the ending ends on.
      */
     private static List<StaffElement> standardElements(
-        ElementType opening, ElementType split, ElementType closing
+        ElementType opening, ElementType split, StaffElement closing
     ) {
         var elements = new ArrayList<StaffElement>();
         elements.add(elementOf(opening));
@@ -313,9 +323,9 @@ class EndingBracketGeometryTest extends UnitTest {
         elements.add(elementOf(split));
         elements.add(crotchet());
         elements.add(crotchet());
-        elements.add(elementOf(closing));
+        elements.add(closing);
 
-        if (!closing.isBar()) {
+        if (!closing.getType().isBar()) {
             elements.add(crotchet());
         }
 

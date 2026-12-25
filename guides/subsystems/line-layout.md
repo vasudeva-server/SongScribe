@@ -17,6 +17,7 @@ Read `LayoutEngine` first.
 - `NoteGeometry`
 - `AccidentalGeometry`
 - `StemGeometry`
+- `BeamEnds`
 - `DotGeometry`
 - `DotRow`
 - `SlideLayout`

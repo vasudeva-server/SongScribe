@@ -482,12 +482,7 @@ public class NoteAttachedStacker {
         }
     }
 
-    /**
-     * The trill is one horizontal reservation over its ink extent
-     * ({@link TrillGeometry#footprint}), but each note in the range demands its own vertical
-     * clearance; the span seats at the most-outward inner edge any note requires. Trills are above
-     * only.
-     */
+    /** A trill stands above the staff only, level, and clear of every note in its range. */
     private void stackSingleTrill(
         Trill trill,
         StackingLayer outerLayer,

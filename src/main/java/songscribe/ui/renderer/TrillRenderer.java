@@ -27,7 +27,6 @@ import java.awt.geom.Point2D;
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.TrillGeometry;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
@@ -66,8 +65,7 @@ public final class TrillRenderer {
 
     /**
      * @param g2     graphics context, with the scale transform applied
-     * @param layout the trill's layout, with offsets applied; its bounds are the trill's ink extent
-     *               ({@link TrillGeometry#footprint})
+     * @param layout the trill's layout, with offsets applied
      */
     private record TrillDrawing(
         Graphics2D g2,
@@ -78,11 +76,8 @@ public final class TrillRenderer {
     ) {
 
         void draw() {
-            // SMuFL ornamentTrill glyph origin is at the baseline (bottom of glyph).
-            // trillTopYSs is the top, so offset down by the glyph height.
-            var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL);
-            var ySs = trillTopYSs + bbox.heightSs();
-            var xSs = layout.xSs();
+            var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(layout.xSs(), SMuFLGlyph.ORNAMENT_TRILL);
+            var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(trillTopYSs, SMuFLGlyph.ORNAMENT_TRILL);
 
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(color);
@@ -91,7 +86,7 @@ public final class TrillRenderer {
                 if (!trill.isSingleNote()) {
                     GlyphRun.startingAt(
                         ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
-                        new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, xSs + layout.widthSs()),
+                        new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, layout.xSs() + layout.widthSs()),
                         ySs
                     ).draw(g2);
                 }

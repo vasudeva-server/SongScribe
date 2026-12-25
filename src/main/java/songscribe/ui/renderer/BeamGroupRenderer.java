@@ -36,8 +36,8 @@ import songscribe.dom.NoteElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitTarget;
+import songscribe.layout.BeamEnds;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.StemGeometry;
 import songscribe.util.ClipScope;
 import songscribe.util.GraphicsState;
 
@@ -170,10 +170,6 @@ public final class BeamGroupRenderer {
         Color color
     ) {
 
-        private double stemCenterXSs(NoteElement note) {
-            return StemGeometry.stemCenterXSs(note, layoutResult.getElementXSs(note), direction);
-        }
-
         /** The outer edge of the outermost beam at {@code xSs}, from the middle line. */
         private double outerEdgeYSs(NoteElement note, double xSs) {
             if (line != null) {
@@ -225,8 +221,7 @@ public final class BeamGroupRenderer {
         }
 
         private void drawBeam(BeamEnds ends, BeamType type, BeamLevel level) {
-            var firstNote = ends.first();
-            var lastNote = ends.last();
+            var footprint = ends.inkFootprint(direction, layoutResult);
             var isUpper = direction.isUp();
 
             var effectiveBeamDepthSs = BeamMetrics.BEAM_THICKNESS_SS + thickeningSs;
@@ -237,12 +232,12 @@ public final class BeamGroupRenderer {
             var innerBeamOffsetSs =
                 BeamMetrics.beamTranslationSs(thickeningSs) * translationsFromTip * (isUpper ? 1 : -1);
 
-            var firstXSs = stemCenterXSs(firstNote) - StemMetrics.halfWidthSs();
-            var firstOuterYSs = middleLineYSs + outerEdgeYSs(firstNote, firstXSs) + innerBeamOffsetSs;
+            var firstXSs = footprint.xSs();
+            var firstOuterYSs = middleLineYSs + outerEdgeYSs(ends.first(), firstXSs) + innerBeamOffsetSs;
             var firstInnerYSs = firstOuterYSs + beamDepthSs;
 
-            var lastXSs = stemCenterXSs(lastNote) + StemMetrics.halfWidthSs();
-            var lastOuterYSs = middleLineYSs + outerEdgeYSs(lastNote, lastXSs) + innerBeamOffsetSs;
+            var lastXSs = footprint.rightXSs();
+            var lastOuterYSs = middleLineYSs + outerEdgeYSs(ends.last(), lastXSs) + innerBeamOffsetSs;
             var lastInnerYSs = lastOuterYSs + beamDepthSs;
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward
@@ -288,10 +283,6 @@ public final class BeamGroupRenderer {
                 g2.draw(beamShape);
             }
         }
-    }
-
-    /** The notes at the two ends of one drawn beam. */
-    private record BeamEnds(NoteElement first, NoteElement last) {
     }
 
     private enum BeamType {

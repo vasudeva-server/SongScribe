@@ -54,8 +54,7 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * The map travels with the range because the beat at the anchor is read from it, and building it
-     * walks every element of the song. Sites that share a song share one map.
+     * Building a tempo map walks the whole song, so sites that share a song share one map.
      *
      * @param line     one of its song's lines
      * @param range    both of its indices are indices of {@code line}
@@ -88,8 +87,7 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * This is the form for a tuplet that already carries a ratio: one a file states, and one on
-     * the clipboard.
+     * For a tuplet that already states its ratio.
      * <p>
      * The tuplet is built, not added: the line's span registry is unchanged. Adding it replaces
      * every tuplet it overlaps ({@link Displacement#REPLACE_OVERLAPPING}), and reports each.
@@ -255,18 +253,6 @@ public final class Tuplet extends Span<StaffElement> {
      * Scales a written duration inside this tuplet to the time it is performed in:
      * {@code writtenTicks × normalNotes ÷ grade}, where {@code normalNotes} is
      * {@code getRatio().normalNotes()} and {@code grade} is {@code getGrade().number()}.
-     *
-     * <p>The two callers need different roundings, which is why the caller names one:
-     * <ul>
-     *   <li>MusicXML export passes {@link RoundingMode#UNNECESSARY}. Its tick base is chosen so
-     *       that every duration the validator accepts scales exactly, so an inexact result means
-     *       the tick base is wrong, and the exception surfaces that instead of writing a duration
-     *       that is off.</li>
-     *   <li>MIDI playback passes {@link RoundingMode#HALF_UP}. Its tick base cannot divide by
-     *       every grade, so it scales each offset measured from the tuplet's anchor and rounds it
-     *       to the nearest tick; rounding the offset rather than each note's duration keeps every
-     *       note within half a tick of its exact time, with no drift across the group.</li>
-     * </ul>
      *
      * @param writtenTicks the written duration or offset to scale, at least zero, in any tick base
      * @param rounding     how to round a result that is not a whole number of ticks

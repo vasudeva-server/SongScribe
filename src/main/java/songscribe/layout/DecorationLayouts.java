@@ -104,7 +104,7 @@ public final class DecorationLayouts {
         var layout = layouts.get(element);
 
         if (layout == null) {
-            throw new IllegalStateException("no decoration layout recorded for " + element);
+            throw RuntimeError.exit("No decoration layout is recorded for " + element);
         }
 
         return layout;
@@ -195,8 +195,10 @@ public final class DecorationLayouts {
             endings.put(ending, layout);
         }
 
-        /** Null if not yet recorded. */
-        public @Nullable DecorationLayout getDecorationLayout(OffsetMark element) {
+        /**
+         * @param element an element whose layout is already recorded
+         */
+        public DecorationLayout requireDecorationLayout(OffsetMark element) {
             for (var layoutsOfKind : List.of(plains, annotations, metronomes, tuplets, endings)) {
                 var layout = layoutsOfKind.get(element);
 
@@ -205,20 +207,7 @@ public final class DecorationLayouts {
                 }
             }
 
-            return null;
-        }
-
-        /**
-         * @param element an element whose layout is already recorded
-         */
-        public DecorationLayout requireDecorationLayout(OffsetMark element) {
-            var layout = getDecorationLayout(element);
-
-            if (layout == null) {
-                throw RuntimeError.exit("No decoration layout is recorded for " + element);
-            }
-
-            return layout;
+            throw RuntimeError.exit("No decoration layout is recorded for " + element);
         }
 
         /**

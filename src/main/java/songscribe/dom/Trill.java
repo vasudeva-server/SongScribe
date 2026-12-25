@@ -48,8 +48,7 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     /**
      * Returns a trill over {@code range} of {@code line} when the class invariant allows one
      * there, or the reason it does not. With {@link #createCopy}, this is the one way to make a
-     * trill: the editor, the paste and both file readers ask it, so a range holds a trill by the
-     * same rule whichever route it arrives by.
+     * trill.
      * <p>
      * The trill is built, not added: {@code line}'s span registry is unchanged. A trill that
      * overlaps it is not a refusal, because {@link #addTo} replaces it
@@ -61,8 +60,11 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
      * @return {@link Spanning.Spanned} with a new trill anchored on the element at
      *     {@code range.begin()} and ending on the element at {@code range.end()}, absorbing
      *     nothing; or {@link Spanning.Refused} with {@link Spanning.Cause#RANGE}, under
-     *     {@link ChangeHeading#TRILLS_REMOVED}, and the reason {@link #illFormedReason}
-     *     answers for {@code line}'s elements
+     *     {@link ChangeHeading#TRILLS_REMOVED}, and the reason
+     *     {@link ChangeReason.General#TRILL_ENDPOINT_UNUSABLE} when the element at either end
+     *     is not a pitched note or is a grace note, or otherwise
+     *     {@link ChangeReason.General#TRILL_REST_OR_BREATH_MARK} when {@code range} holds a
+     *     rest or a breath mark
      */
     public static Spanning<Trill> spanning(Line line, ElementRange range) {
         var illFormed = illFormedReason(line.getElements(), range);
@@ -75,8 +77,7 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     }
 
     /**
-     * The class invariant, judged over {@code elements}, so that {@link #spanning} can judge a
-     * line and {@link #outcomeFor} the projection of a pending change by the same rule.
+     * The class invariant, judged over {@code elements}.
      *
      * @param range indices of {@code elements}
      * @return {@code null} when a trill may cover {@code range};
@@ -105,18 +106,17 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     }
 
     /**
-     * Decides what happens to this trill when {@code change} lands. It removes the trill exactly
-     * when the class invariant fails in the projection: when an endpoint is not present after
-     * the change, or when {@link #illFormedReason} refuses the range from the anchor's projected
-     * position to the end's. A replaced endpoint is read as its replacement
-     * ({@link ElementChange#projectedEndpointIndexOf}). The rule is the same for every kind of
-     * change.
+     * Decides what happens to this trill when {@code change} lands. A replaced endpoint counts
+     * as its replacement ({@link ElementChange#projectedEndpointIndexOf}). The rule is the same
+     * for every kind of change.
      *
      * @param change the pending change, not yet applied to {@code change.line()}
-     * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link ChangeReason.General#ENDPOINT_DELETED} when an endpoint is not present after
-     *     the change, or the reason {@link #illFormedReason} answers for the projection;
-     *     otherwise {@link SpanOutcome.Keep#INSTANCE}
+     * @return a {@link SpanOutcome.Remove} with
+     *     {@link ChangeReason.General#ENDPOINT_DELETED} when an endpoint is gone after the
+     *     change, with {@link ChangeReason.General#TRILL_ENDPOINT_UNUSABLE} when an end is not
+     *     a pitched note or is a grace note, and with
+     *     {@link ChangeReason.General#TRILL_REST_OR_BREATH_MARK} when the range holds a rest or
+     *     a breath mark; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {

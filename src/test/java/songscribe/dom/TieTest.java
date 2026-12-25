@@ -46,7 +46,8 @@ import static songscribe.dom.StaffElementFactory.semibreve;
 /**
  * The three promises of {@link Tie}: where a tie from a note ends ({@link Tie#startingOn} and
  * {@link Tie#endingOn}), whether it holds ({@link Tie#judge}), and which side of the notes it is
- * drawn on ({@link Tie#arcDirection}).
+ * drawn on ({@link Tie#arcDirection}). Also that {@link NoteElement#tie} and
+ * {@link NoteElement#incomingTie} give one stored tie from its two notes.
  */
 class TieTest extends UnitTest {
 
@@ -180,6 +181,45 @@ class TieTest extends UnitTest {
         song.withModification(() -> line.removeRange(new ElementRange(FIRST_ELEMENT, FIRST_ELEMENT)));
 
         assertThat(Tie.startingOn(anchor)).isNull();
+    }
+
+    /**
+     * A song with a tie stored on its first note.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines in compact notation
+     * @param end         where the tie ends
+     * @param unreached   a note that no tie reaches, because the note before it is not tied
+     */
+    private record StoredTieCase(String description, String[] lines, Cursor end, Cursor unreached) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("storedTieCases")
+    void testAStoredTieIsTheSameFromBothOfItsNotes(StoredTieCase testCase) {
+        var song = compactSong(Key.NO_ACCIDENTALS, testCase.lines());
+        var anchor = noteAt(song, new Cursor(FIRST_LINE, FIRST_ELEMENT));
+        var end = noteAt(song, testCase.end());
+
+        song.withModification(() -> song.getLine(FIRST_LINE).addTie(anchor));
+
+        var tie = anchor.tie();
+
+        assertThat(tie).isNotNull();
+        assertThat(tie.anchor()).isSameAs(anchor);
+        assertThat(tie.end()).isSameAs(end);
+        assertThat(end.incomingTie()).isEqualTo(tie);
+        assertThat(noteAt(song, testCase.unreached()).incomingTie()).isNull();
+    }
+
+    static Stream<StoredTieCase> storedTieCases() {
+        return Stream.of(
+            new StoredTieCase("a tie inside a line",
+                new String[] {PITCH + " " + PITCH + " " + PITCH},
+                new Cursor(FIRST_LINE, SECOND_ELEMENT), new Cursor(FIRST_LINE, THIRD_ELEMENT)),
+            new StoredTieCase("a tie across a line break",
+                new String[] {"" + PITCH, PITCH + " " + PITCH},
+                new Cursor(SECOND_LINE, FIRST_ELEMENT), new Cursor(SECOND_LINE, SECOND_ELEMENT))
+        );
     }
 
     /** What {@link Tie#judge} must answer for one song's first note. */

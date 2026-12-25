@@ -190,18 +190,12 @@ public final class HitRegionBuilder {
         }
     }
 
-    /** The layout's bounds are the drawn ink ({@link TrillGeometry#footprint}). */
     private static void addTrills(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().<Trill>getDecorationLayoutsByType(Trill.class)) {
             addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Trill(entry.getKey()));
         }
     }
 
-    /**
-     * The X extent comes from the same {@link TupletGeometry} edge helpers the renderer and the
-     * stacker use, not from the anchor-to-end run the reservation records: a bare number is far
-     * narrower than that run.
-     */
     private static void addTuplets(
         LayoutResult layoutResult,
         HitRegistry.Builder builder) {
@@ -279,42 +273,35 @@ public final class HitRegionBuilder {
         return rectSs;
     }
 
-    /**
-     * A number-only tuplet is its number's ink box. A bracketed one adds the quad around the ink of
-     * the bracket line and arms, so a tilted bracket takes in no empty corners. The two pieces are subpaths of one
-     * shape, so a click resolves against a single area and a drag reports the tuplet once.
-     */
+    /** A tilted bracket takes in no empty corners, and the whole tuplet is one target. */
     private static Shape tupletHitShapeSs(
         Tuplet tuplet,
         LayoutResult layoutResult,
         LayoutResult.DecorationLayout.Sloped layout) {
 
-        // A bracket reaches past the notes it spans at both ends, so the edges come from the frame
-        // the renderer draws from, not from the anchor-to-end run.
         var frame = TupletGeometry.BracketFrame.from(tuplet, layout, layoutResult);
-        var leftEdgeXSs = frame.leftEdgeXSs();
-        var rightEdgeXSs = frame.rightEdgeXSs();
         var numberRectSs = tupletNumberRectSs(tuplet, frame);
 
         if (TupletGeometry.Style.from(tuplet) == TupletGeometry.Style.NUMBER_ONLY) {
             return numberRectSs;
         }
 
-        var leftArmYSs = frame.bracketLineYAtSs(leftEdgeXSs);
-        var rightArmYSs = frame.bracketLineYAtSs(rightEdgeXSs);
+        var leftArmXSs = frame.leftArmXSs();
+        var rightArmXSs = frame.rightArmXSs();
         var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
-        var leftInkXSs = leftEdgeXSs - halfStrokeSs;
-        var rightInkXSs = rightEdgeXSs + halfStrokeSs;
+        var inkFootprint = frame.inkFootprint();
+        var leftInkXSs = inkFootprint.xSs();
+        var rightInkXSs = inkFootprint.rightXSs();
 
         // Wound left to right along the top and back along the bottom — the same direction the
         // appended number rect is wound in. The two subpaths overlap where the number hangs below
         // the bracket line, and opposite windings would cancel each other out there under the
         // non-zero rule, punching a hole through the middle of the tuplet.
         var shapeSs = new Path2D.Double();
-        shapeSs.moveTo(leftInkXSs, leftArmYSs - halfStrokeSs);
-        shapeSs.lineTo(rightInkXSs, rightArmYSs - halfStrokeSs);
-        shapeSs.lineTo(rightInkXSs, rightArmYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS);
-        shapeSs.lineTo(leftInkXSs, leftArmYSs + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS);
+        shapeSs.moveTo(leftInkXSs, frame.bracketLineYAtSs(leftArmXSs) - halfStrokeSs);
+        shapeSs.lineTo(rightInkXSs, frame.bracketLineYAtSs(rightArmXSs) - halfStrokeSs);
+        shapeSs.lineTo(rightInkXSs, frame.armInkBottomYAtSs(rightArmXSs));
+        shapeSs.lineTo(leftInkXSs, frame.armInkBottomYAtSs(leftArmXSs));
         shapeSs.closePath();
         shapeSs.append(numberRectSs, false);
 
@@ -322,7 +309,7 @@ public final class HitRegionBuilder {
     }
 
     private static Rectangle2D.Double tupletNumberRectSs(Tuplet tuplet, TupletGeometry.BracketFrame frame) {
-        var centerXSs = frame.centerXSs();
+        var centerXSs = frame.numberCenterXSs(TupletGeometry.Style.from(tuplet));
         var inkWidthSs = TupletGeometry.numberInkWidthSs(tuplet.getGrade());
 
         return new Rectangle2D.Double(
@@ -369,37 +356,31 @@ public final class HitRegionBuilder {
         return boundsSs;
     }
 
-    /**
-     * The depth is what {@link BeamMetrics#beamStackHeightSs(int, double)} measures, so this region
-     * and the stack {@code BeamGroupRenderer.drawBeam} draws are read off one definition. It
-     * extends toward the noteheads: downward when {@code stemsUp}, upward otherwise.
-     */
+    /** The beams stack from the beam's line toward the note heads. */
     private static Rectangle2D.Double beamGroupRectSs(
         Beam beam,
         LayoutResult.BeamLayout beamLayout,
         LayoutResult layoutResult) {
 
-        var minXSs = Double.POSITIVE_INFINITY;
-        var maxXSs = Double.NEGATIVE_INFINITY;
-
-        for (var element : beamLayout.stems().keySet()) {
-            var elementXSs = layoutResult.getElementXSs(element);
-            minXSs = Math.min(minXSs, elementXSs);
-            maxXSs = Math.max(maxXSs, elementXSs);
-        }
+        var direction = beamLayout.direction();
+        var members = beam.members();
+        var ends = new BeamEnds(members.getFirst().note(), members.getLast().note());
+        var footprint = ends.inkFootprint(direction, layoutResult);
+        var leftXSs = footprint.xSs();
+        var rightXSs = footprint.rightXSs();
 
         var line = beamLayout.line();
-        var outerStartYSs = line.yAtSs(minXSs);
-        var outerEndYSs = line.yAtSs(maxXSs);
+        var outerLeftYSs = line.yAtSs(leftXSs);
+        var outerRightYSs = line.yAtSs(rightXSs);
 
         var totalDepthSs =
             BeamMetrics.beamStackHeightSs(beam.beamStackCount(), beamLayout.thickeningSs());
-        var innerOffsetSs = beamLayout.direction().isUp() ? totalDepthSs : -totalDepthSs;
+        var innerOffsetSs = direction.isUp() ? totalDepthSs : -totalDepthSs;
 
         return boundingBoxSs(
-            minXSs, outerStartYSs,
-            maxXSs, outerEndYSs,
-            minXSs, outerStartYSs + innerOffsetSs,
-            maxXSs, outerEndYSs + innerOffsetSs);
+            leftXSs, outerLeftYSs,
+            rightXSs, outerRightYSs,
+            leftXSs, outerLeftYSs + innerOffsetSs,
+            rightXSs, outerRightYSs + innerOffsetSs);
     }
 }

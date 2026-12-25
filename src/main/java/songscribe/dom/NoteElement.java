@@ -42,8 +42,8 @@ import songscribe.smufl.StemmedNotehead;
  * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a notehead
  * and for no other, which is what makes the narrowing to that arm sound.
  *
- * <p>A note stores whether it is tied to the next note, and nothing more: the note the tie ends
- * on is derived each time ({@link #tie()}, {@link #incomingTie()}). Only a note that passes
+ * <p>The note a tie ends on depends on what the line holds now, and is not stored
+ * ({@link #tie()}, {@link #incomingTie()}). Only a note that passes
  * {@link #canCarryTie} is ever tied. Apart from {@link #copyStateFrom} and conversion, only
  * {@link Line#addTie} and {@link Line#removeTie} write whether a note in a line is tied.
  */
@@ -148,8 +148,7 @@ public final class NoteElement extends StaffElement implements Dottable {
     /**
      * The stem opposes the direction its head alone would give it: up for a head below the middle
      * line, down for a head on or above it. A middle-line head that points up opposes it. A grace
-     * stem never opposes it. LilyPond shortens such a stem ({@code lily/stem.cc}, "Stems in
-     * unnatural (forced) direction should be shortened").
+     * stem never opposes it.
      */
     public boolean stemOpposesNaturalDirection() {
         return direction() != naturalDirection();
@@ -158,16 +157,12 @@ public final class NoteElement extends StaffElement implements Dottable {
     /**
      * The stem counts as forced in a beam group: its head is off the middle line and the stem
      * opposes its natural direction, as {@link #stemOpposesNaturalDirection()} defines it. A
-     * middle-line head never counts. LilyPond's {@code Beam::forced_stem_count}
-     * ({@code lily/beam.cc}) applies this rule.
+     * middle-line head never counts.
      */
     public boolean stemCountsAsForcedInBeam() {
         return staffPosition.value() != 0 && stemOpposesNaturalDirection();
     }
 
-    /**
-     * Up for a head below the middle line and for a grace note, down for any other head.
-     */
     private Direction naturalDirection() {
         return (staffPosition.value() > 0) || getType().isGraceNote() ? Direction.UP : Direction.DOWN;
     }
@@ -197,9 +192,6 @@ public final class NoteElement extends StaffElement implements Dottable {
         return Objects.requireNonNull(getType().noteValue());
     }
 
-    /**
-     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
-     */
     void setDots(Dots dots) {
         this.dots = dots;
     }
@@ -325,19 +317,13 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * @effects afterwards {@link #findArticulation findArticulation(articulation.getType())}
-     *     returns {@code articulation}
-     * @effects when this note held an articulation of that type, {@code articulation} takes its
-     *     {@link OffsetMark#getUserOffset()}, and this note no longer holds the replaced one
+     * When this note holds an articulation of that type, {@code articulation} replaces it and
+     * takes its hand-placed offset.
      */
     void putArticulation(Articulation articulation) {
         articulations.put(articulation);
     }
 
-    /**
-     * No effect when this note holds none of {@code type}. Afterwards
-     * {@link #findArticulation findArticulation(type)} returns {@code null}.
-     */
     void removeArticulation(ArticulationType type) {
         articulations.remove(type);
     }
@@ -436,8 +422,7 @@ public final class NoteElement extends StaffElement implements Dottable {
 
     /**
      * {@link #soundsSamePitchAs(NoteElement)} with {@code other} pitched under
-     * {@code otherState}, such as the state {@link ProjectedEdit#decidedFor} gives a note
-     * before it lands.
+     * {@code otherState}.
      *
      * @param otherState not {@link AccidentalState.Adopting}
      */
@@ -454,7 +439,7 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * Copies the whole of what a note holds beyond the base class. The tie is taken only when
+     * The tie is taken only when
      * this note passes {@link #canCarryTie}, so {@link #isTiedToNext()}'s invariant holds.
      */
     @Override

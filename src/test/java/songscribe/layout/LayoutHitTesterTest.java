@@ -20,12 +20,14 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Point2D;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -35,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -44,13 +47,17 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
+import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StaffPosition;
+import songscribe.engraving.StemMetrics;
 import songscribe.font.DocumentFonts;
+import songscribe.hit.HitTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -62,6 +69,7 @@ import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
+import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -76,6 +84,9 @@ import static songscribe.layout.LineLayouts.narrowestSongToFit;
  * the end of the staff on a line with no barline. Over the bar that closes a line that fits, the
  * preview of another bar is where the committed layout puts the bar that replaces it. Over the bar
  * that closes an overfull line, the preview of a bar is centered on that bar.
+ * <p>
+ * A click finds a beam from the outer edge of its first stem to the outer edge of its last stem, which
+ * is where the beam is drawn.
  */
 class LayoutHitTesterTest extends UnitTest {
 
@@ -87,6 +98,12 @@ class LayoutHitTesterTest extends UnitTest {
     private static final double STORED_OFFSET_SS = 1.5;
 
     private static final int FULL_LINE_NOTE_COUNT = 4;
+
+    /** Below the middle line, where a stem points up. */
+    private static final int UP_STEM_POSITION = 3;
+
+    /** Less than half the width of a stem. */
+    private static final double INSIDE_EDGE_SS = 0.01;
 
     /** Makes a "?" far wider than a notehead. */
     private static final float LARGE_LYRIC_FONT_SCALE = 4;
@@ -375,6 +392,47 @@ class LayoutHitTesterTest extends UnitTest {
                 .as("the center of a preview of %s", preview.getType())
                 .isCloseTo(closingBarCenterSs, within(TOLERANCE_SS));
         });
+    }
+
+    @Test
+    void testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast() {
+        var first = quaver(UP_STEM_POSITION, Stem.AUTO);
+        var last = quaver(UP_STEM_POSITION, Stem.AUTO);
+        var line = SpanFactory.beamedSong(List.of(first, last)).getLine(0);
+        var beam = line.spanRegistry().findBeamAt(0);
+
+        assertThat(beam).as("the notes are beamed").isNotNull();
+
+        var layout = LineLayouts.layOut(line);
+        var beamLayout = layout.getBeamLayout(beam);
+
+        assertThat(beamLayout).as("the beam is laid out").isNotNull();
+        assertThat(beamLayout.direction()).isEqualTo(Direction.UP);
+
+        var firstHeadLeftXSs = layout.getElementXSs(first);
+        var firstStemLeftXSs = stemCenterXSs(layout, first) - StemMetrics.halfWidthSs();
+        var lastStemRightXSs = stemCenterXSs(layout, last) + StemMetrics.halfWidthSs();
+        var target = new HitTarget.Beam(beam);
+
+        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - INSIDE_EDGE_SS))
+            .as("just inside the right edge of the last stem")
+            .isEqualTo(target);
+        assertThat(hitOnBeam(layout, beamLayout, (firstHeadLeftXSs + firstStemLeftXSs) / 2))
+            .as("over the first head, left of its stem")
+            .isNotEqualTo(target);
+    }
+
+    private static double stemCenterXSs(LayoutResult layout, NoteElement note) {
+        return StemGeometry.stemCenterXSs(note, layout.getElementXSs(note), Direction.UP);
+    }
+
+    /** What a click at {@code xSs} finds, halfway through the thickness of a beam over upward stems. */
+    private static @Nullable HitTarget hitOnBeam(
+        LayoutResult layout, LayoutResult.BeamLayout beamLayout, double xSs) {
+
+        var ySs = beamLayout.line().yAtSs(xSs) + BeamMetrics.BEAM_THICKNESS_SS / 2;
+
+        return layout.getHitRegistry().hitTest(new Point2D.Double(xSs, ySs));
     }
 
     /** A line with no final barline, which only the last line of a song ends with. */

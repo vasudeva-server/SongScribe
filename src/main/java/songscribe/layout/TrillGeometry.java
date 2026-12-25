@@ -25,8 +25,9 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * Layout geometry for {@link Trill} markings. The decoration layout of a trill is exactly the
- * trill's ink.
+ * Layout geometry for {@link Trill} markings. The layout of a trill over several notes runs from
+ * the left edge of its sign to the right edge of the last note head. The wavy line fills it with
+ * whole tiles, at least one, so its ink can end before or after that edge.
  */
 public final class TrillGeometry {
 

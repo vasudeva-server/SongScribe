@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,20 +88,16 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
 
         /**
          * Every region describes ink, so that higher stacking layers can nestle into the open space
-         * between each bracket's arm, its legs and its label. The path is stroked
-         * {@link EngravingConstants#VOLTA_BRACKET_SS} wide and centered on itself, so each stroke's
-         * ink reaches half that width past the path on both sides, horizontally as well as
-         * vertically. The mark's left edge is that of {@link #inkFootprint}, and its top edge is the
-         * top of the arms' ink.
+         * between each bracket's arm, its legs and its label. The mark's left edge is that of
+         * {@link #inkFootprint}, and its top edge is the top of the arms' ink.
          * <p>
          * Each bracket contributes:
          * <ul>
          *   <li>the top arm: from half a stroke left of {@link BracketRange#x1Ss} to half a stroke
-         *       right of {@link BracketRange#x2Ss}, one stroke high — an open arm's capped end and a
-         *       closed bracket's right leg reach the same X;</li>
+         *       right of {@link BracketRange#x2Ss}, one stroke high;</li>
          *   <li>the left leg: one stroke wide around {@link BracketRange#x1Ss}, from the arm's ink
          *       top down to {@value EndingBracketGeometry#VOLTA_TICK_HEIGHT_SS} staff spaces below
-         *       the arm's path, where the leg's capped end stops;</li>
+         *       the arm's path;</li>
          *   <li>the right leg, only when the bracket is closed: the same, around
          *       {@link BracketRange#x2Ss};</li>
          *   <li>the label's ink box, drawn {@value EndingBracketGeometry#LABEL_X_INSET_SS} staff
@@ -109,12 +106,11 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
          * </ul>
          */
         public MarkRegions collisionRegions() {
-            var firstX1Ss = first.x1Ss();
+            var markXSs = inkFootprint().xSs();
             var regions = new ArrayList<CollisionRegion>();
 
             for (var slot : Slot.values()) {
-                var bracket = get(slot);
-                regions.addAll(bracket.computeBracketRegions(slot, bracket.x1Ss() - firstX1Ss));
+                regions.addAll(get(slot).computeBracketRegions(slot, markXSs));
             }
 
             return new MarkRegions(regions);
@@ -126,14 +122,24 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     }
 
     /**
-     * @return the X where the path of the arm ends: {@link #x2Ss} on a closed bracket, where its
-     *         right leg is centered, and half a stroke past it on an open one, so that the ink of
-     *         either arm ends at the same X
+     * @return the outline of the bracket's path, with the Y of the arm's path as zero. Its right
+     *         edge is {@link #x2Ss} on a closed bracket, where the right leg is centered, and half
+     *         a stroke past it on an open one, so that the ink of either arm ends at the same X.
      */
-    public double armEndXSs() {
-        return closure == EndingBracketShape.Closure.CLOSED
+    public Rectangle2D outlineSs() {
+        var armEndXSs = closure == EndingBracketShape.Closure.CLOSED
             ? x2Ss
             : x2Ss + EndingBracketGeometry.HALF_STROKE_SS;
+
+        return new Rectangle2D.Double(
+            x1Ss, 0, armEndXSs - x1Ss, EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS);
+    }
+
+    /** @return the glyph origin of the label, with the Y of the arm's path as zero */
+    public Point2D labelOriginSs(Slot slot) {
+        return new Point2D.Double(
+            x1Ss + EndingBracketGeometry.LABEL_X_INSET_SS,
+            EndingBracketGeometry.LABEL_Y_OFFSET_SS + TextMeasurement.inkHeight(slot.labelBoundsSs()));
     }
 
     BracketRange shiftedBy(double dxSs) {
@@ -141,38 +147,41 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     }
 
     /**
-     * @param xBaseSs offset of this bracket's left ink edge from the ending's left edge
+     * @param markXSs X of the left edge of the ending's ink, which the regions are relative to
      */
-    private List<CollisionRegion> computeBracketRegions(Slot slot, double xBaseSs) {
-        var bracketThicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
-        var rightLegInkXSs = xBaseSs + x2Ss - x1Ss;
-        var regions = new ArrayList<CollisionRegion>(4);
+    private List<CollisionRegion> computeBracketRegions(Slot slot, double markXSs) {
+        var strokeSs = EngravingConstants.VOLTA_BRACKET_SS;
+        var halfStrokeSs = EndingBracketGeometry.HALF_STROKE_SS;
+        var isClosed = closure == EndingBracketShape.Closure.CLOSED;
+        var outlineSs = outlineSs();
+        var leftInkXSs = outlineSs.getMinX() - halfStrokeSs;
+        var topInkYSs = outlineSs.getMinY() - halfStrokeSs;
 
-        regions.add(new CollisionRegion(
-            xBaseSs, 0,
-            rightLegInkXSs + bracketThicknessSs - xBaseSs, bracketThicknessSs));
+        // GraphicUtils.drawPath ends the ink exactly on the end of the path, so neither the free
+        // end of an open arm nor the lower end of a leg reaches past the outline.
+        var rightInkXSs = isClosed ? outlineSs.getMaxX() + halfStrokeSs : outlineSs.getMaxX();
+        var legHeightSs = outlineSs.getMaxY() - topInkYSs;
 
-        // The legs hang from the arm. Their lower ends are the stroked path's caps, which
-        // drawPath insets so that the ink stops on the endpoint rather than bulging past it.
-        var legHeightSs = EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS + EndingBracketGeometry.HALF_STROKE_SS;
+        var inkAreasSs = new ArrayList<Rectangle2D>();
+        inkAreasSs.add(new Rectangle2D.Double(leftInkXSs, topInkYSs, rightInkXSs - leftInkXSs, strokeSs));
+        inkAreasSs.add(new Rectangle2D.Double(leftInkXSs, topInkYSs, strokeSs, legHeightSs));
 
-        regions.add(new CollisionRegion(
-            xBaseSs, 0, bracketThicknessSs, legHeightSs));
-
-        if (closure == EndingBracketShape.Closure.CLOSED) {
-            regions.add(new CollisionRegion(
-                rightLegInkXSs, 0, bracketThicknessSs, legHeightSs));
+        if (isClosed) {
+            inkAreasSs.add(new Rectangle2D.Double(
+                outlineSs.getMaxX() - halfStrokeSs, topInkYSs, strokeSs, legHeightSs));
         }
 
-        // Label (e.g. "1." or "2."), drawn from its glyph origin, so its ink starts at the
-        // bounds' own X past that origin.
-        var labelBounds = slot.labelBoundsSs();
-        regions.add(new CollisionRegion(
-            xBaseSs + EndingBracketGeometry.HALF_STROKE_SS + EndingBracketGeometry.LABEL_X_INSET_SS
-                + labelBounds.getX(),
-            EndingBracketGeometry.HALF_STROKE_SS + EndingBracketGeometry.LABEL_Y_OFFSET_SS,
-            labelBounds.getWidth(), TextMeasurement.inkHeight(labelBounds)));
+        var labelOriginSs = labelOriginSs(slot);
+        var labelBoundsSs = slot.labelBoundsSs();
+        inkAreasSs.add(new Rectangle2D.Double(
+            labelOriginSs.getX() + labelBoundsSs.getX(),
+            labelOriginSs.getY() + labelBoundsSs.getY(),
+            labelBoundsSs.getWidth(),
+            labelBoundsSs.getHeight()));
 
-        return regions;
+        return inkAreasSs.stream()
+            .map(areaSs -> new CollisionRegion(
+                areaSs.getX() - markXSs, areaSs.getY() - topInkYSs, areaSs.getWidth(), areaSs.getHeight()))
+            .toList();
     }
 }

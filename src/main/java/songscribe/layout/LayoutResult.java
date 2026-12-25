@@ -572,7 +572,10 @@ public final class LayoutResult {
             }
         }
 
-        /** {@code dySs} is the bracket line's rise over {@code widthSs}, from {@code xSs}; negative means an ascending contour. */
+        /**
+         * {@code dySs} is the bracket line's rise over {@code widthSs}, from {@code xSs}; negative
+         * means an ascending contour. {@code widthSs} is greater than 0.
+         */
         record Sloped(
             double xSs,
             double ySs,
@@ -583,7 +586,6 @@ public final class LayoutResult {
 
             /** The slope holds past both ends, so an X outside the run extrapolates it. */
             public double topYAtSs(double xSs) {
-                // widthSs is always positive: it comes from TupletGeometry.BracketExtent.of, which floors it.
                 return ySs + dySs / widthSs * (xSs - this.xSs);
             }
 
@@ -605,9 +607,7 @@ public final class LayoutResult {
         }
 
         /**
-         * The brackets are layout output, derived from the columns of the line they were laid out
-         * on, so they live here rather than on the ending. The horizontal bounds are the outer
-         * edges of the brackets' ink, so they are derived from the pair rather than stored beside it.
+         * The horizontal bounds are the outer edges of the brackets' ink.
          *
          * @param brackets the ending's two brackets, in the line's layout space
          */
@@ -617,10 +617,7 @@ public final class LayoutResult {
             double marginSs,
             BracketRange.Pair brackets) implements DecorationLayout {
 
-            /**
-             * @param placed only its Y, height and margin are carried, because the horizontal bounds
-             *               are the outer edges of the brackets' ink
-             */
+            /** @param placed supplies the Y, the height and the margin; its X and width are ignored */
             public static Volta of(Plain placed, BracketRange.Pair brackets) {
                 return new Volta(placed.ySs(), placed.heightSs(), placed.marginSs(), brackets);
             }

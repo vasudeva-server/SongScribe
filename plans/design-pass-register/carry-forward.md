@@ -581,6 +581,9 @@ the reason for it is still in hand.
   `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (18i4) and is the type
   that the layout entry stores. The stacker (18n) writes the edges when it places the tuplet, and the
   renderer and the hit region read them.
+  The entry takes its highest Y over the ink of the bracket (`BracketExtent.inkFootprint`).
+  `LayoutResult.DecorationLayout.Sloped.highestYSs` reads the height only over the run, so for a steep rising
+  bracket the height of the line's content misses the top of the right arm by about 0.25 staff spaces.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of 13
   constants and 6 static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.

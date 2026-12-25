@@ -26,7 +26,6 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.engraving.EngravingConstants;
-import songscribe.font.TextMeasurement;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BracketRange;
 import songscribe.layout.EndingBracketGeometry;
@@ -67,20 +66,17 @@ public final class EndingRenderer {
     private record EndingDrawing(Graphics2D g2, double armPathYSs, Color color) {
 
         void drawBracket(BracketRange bracket, BracketRange.Slot slot) {
-            var yBottomSs = armPathYSs + EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
-
-            var thicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
-
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(color);
 
-                // Bracket as a single path so the top corners join cleanly: up the left leg, across
-                // the top, and (when present) down the right leg. The outline's right edge is where
-                // the top arm ends, which for a closed bracket is x2Ss, the right leg's own X.
-                var outlineSs = new Rectangle2D.Double(
-                    bracket.x1Ss(), armPathYSs, bracket.armEndXSs() - bracket.x1Ss(), yBottomSs - armPathYSs);
+                var outlineSs = bracket.outlineSs();
+                var placedOutlineSs = new Rectangle2D.Double(
+                    outlineSs.getX(), armPathYSs + outlineSs.getY(), outlineSs.getWidth(), outlineSs.getHeight());
 
-                GraphicUtils.drawPath(g2, EndingBracketShape.points(outlineSs, bracket.closure()), thicknessSs);
+                GraphicUtils.drawPath(
+                    g2,
+                    EndingBracketShape.points(placedOutlineSs, bracket.closure()),
+                    EngravingConstants.VOLTA_BRACKET_SS);
 
                 g2.setFont(EndingBracketGeometry.ENDING_FONT);
                 var label = slot.label();
@@ -91,17 +87,17 @@ public final class EndingRenderer {
                 // which is the space only this context describes.
                 var glyphVector = EndingBracketGeometry.ENDING_FONT.createGlyphVector(
                     g2.getFontRenderContext(), label);
-                var glyphHeightSs = TextMeasurement.inkHeight(glyphVector.getVisualBounds());
 
                 var onePixelSs = 1.0 / g2.getTransform().getScaleX();
                 var periodPos = glyphVector.getGlyphPosition(1);
                 glyphVector.setGlyphPosition(1, new Point2D.Double(
                     periodPos.getX() + onePixelSs, periodPos.getY()));
 
+                var labelOriginSs = bracket.labelOriginSs(slot);
                 g2.drawGlyphVector(
                     glyphVector,
-                    (float) (bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS),
-                    (float) (armPathYSs + glyphHeightSs + EndingBracketGeometry.LABEL_Y_OFFSET_SS));
+                    (float) labelOriginSs.getX(),
+                    (float) (armPathYSs + labelOriginSs.getY()));
             }
         }
     }

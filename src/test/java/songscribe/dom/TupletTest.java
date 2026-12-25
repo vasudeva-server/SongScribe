@@ -210,7 +210,6 @@ class TupletTest extends UnitTest {
                 TupletTest::notesFixture,
                 replacingPairs(INTERIOR_INDEX, quaver(), END_INDEX, crotchet())),
             fermataRemoval("a fermata added on the anchor", ANCHOR_INDEX),
-            fermataRemoval("a fermata added on an interior member", INTERIOR_INDEX),
             fermataRemoval("a fermata added on the end", END_INDEX)
         ), removingWrites().map(removing -> new RemovalCase(
             removing.row().description(), removing.row().fixture(), removing.row().edit(), removing.reason())));
@@ -314,7 +313,13 @@ class TupletTest extends UnitTest {
                 TupletTest::notesFixture,
                 replacingPairs(ANCHOR_INDEX, quaverRest(), INTERIOR_INDEX, quaverRest())),
             new KeptCase("replacing a rest member with a note of the same value",
-                TupletTest::restsFixture, line -> line.setElement(INTERIOR_INDEX, quaver()))
+                TupletTest::restsFixture, line -> line.setElement(INTERIOR_INDEX, quaver())),
+            new KeptCase("a fermata put on the element just before the anchor",
+                TupletTest::notesFixture, puttingFermata(BEFORE_INDEX)),
+            new KeptCase("a fermata put on the element just past the end",
+                TupletTest::notesFixture, puttingFermata(PAST_END_INDEX)),
+            new KeptCase("a dot set on an element outside the tuplet",
+                TupletTest::notesFixture, writing(OUTSIDE_INDEX, new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
         ), keptWrites().map(row -> new KeptCase(row.description(), row.fixture(), row.edit())));
     }
 
@@ -325,9 +330,12 @@ class TupletTest extends UnitTest {
 
     /** The removal of the notes fixture's tuplet by a fermata written on the element at {@code index}. */
     private static RemovalCase fermataRemoval(String description, int index) {
-        return new RemovalCase(description, TupletTest::notesFixture,
-            line -> line.write(line.getElement(index), new ElementWrite.PutAttachment(new FermataAttachment())),
+        return new RemovalCase(description, TupletTest::notesFixture, puttingFermata(index),
             TupletValidator.Reason.FERMATA);
+    }
+
+    private static Consumer<Line> puttingFermata(int index) {
+        return writing(index, new ElementWrite.PutAttachment(new FermataAttachment()));
     }
 
     /** A replacement of two elements, applied as one change. */

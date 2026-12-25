@@ -31,13 +31,17 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Direction;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
+import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -74,6 +78,14 @@ class TupletGeometryTest extends UnitTest {
 
     private static final double VERY_HIGH_TOP_Y_SS = -30.0;
 
+    /** The Y that a top inside the staff counts as reaching. */
+    private static final double CEILING_Y_SS = -(Staff.STAFF_HALF_SS + TupletMetrics.STAFF_PADDING_SS);
+
+    /** Tops inside the staff. */
+    private static final double LOW_TOP_IN_STAFF_Y_SS = -0.5;
+
+    private static final double HIGH_TOP_IN_STAFF_Y_SS = -1.5;
+
     /** A down-stem note: its bound edges are the two edges of its head. */
     private static final Stem.Forced DOWN = new Stem.Forced(Direction.DOWN);
 
@@ -84,6 +96,7 @@ class TupletGeometryTest extends UnitTest {
     /**
      * @param anchor       makes the anchor element
      * @param leftInsetSs  how far right of the anchor's X the bound edge of the anchor lies
+     * @param end          makes the end element, whose glyph's right edge is its bound edge
      * @param elementRunSs from the anchor's X to the end element's X
      * @param expectedRunSs the width of the bracket's run
      */
@@ -91,6 +104,7 @@ class TupletGeometryTest extends UnitTest {
         String description,
         Supplier<StaffElement> anchor,
         double leftInsetSs,
+        Supplier<StaffElement> end,
         double elementRunSs,
         double expectedRunSs
     ) {
@@ -114,12 +128,61 @@ class TupletGeometryTest extends UnitTest {
         }
     }
 
-    /** @param expectedRiseSs the rise of the line over the run */
-    private record ClearanceCase(String description, List<Spanned> spanned, double expectedRiseSs) {
+    /** The first or the last element of a tuplet, which can be a rest. */
+    private record EndElement(Supplier<StaffElement> element, double xSs) {
+
+        private EndElement(Spanned spanned) {
+            this(spanned.element(), spanned.xSs());
+        }
+
+        private ElementColumn toColumn() {
+            return column(element.get(), xSs);
+        }
+    }
+
+    /**
+     * @param spanned        the spanned columns that are not rests
+     * @param expectedRiseSs the rise of the line over the run
+     */
+    private record ClearanceCase(
+        String description,
+        EndElement anchor,
+        List<Spanned> spanned,
+        EndElement end,
+        double expectedRiseSs
+    ) {
+
+        /** A tuplet that neither starts nor ends on a rest. */
+        private ClearanceCase(String description, List<Spanned> spanned, double expectedRiseSs) {
+            this(description, new EndElement(spanned.getFirst()), spanned, new EndElement(spanned.getLast()),
+                expectedRiseSs);
+        }
+
+        private List<TupletGeometry.ColumnObstacle> obstacles() {
+            return spanned.stream()
+                .map(note -> new TupletGeometry.ColumnObstacle(
+                    column(note.element().get(), note.xSs()), note.topYSs(), note.scripts()))
+                .toList();
+        }
+
+        private TupletGeometry.BracketExtent extent() {
+            return TupletGeometry.BracketExtent.of(
+                Footprint.spanning(anchor.xSs(), end.xSs()),
+                new LineColumns.SpanColumns(anchor.toColumn(), end.toColumn()));
+        }
 
         @Override
         public String toString() {
             return description;
+        }
+    }
+
+    /** @param touchedXSs an X at which the line is at {@code expectedYSs} */
+    private record CeilingCase(ClearanceCase clearance, double touchedXSs, double expectedYSs) {
+
+        @Override
+        public String toString() {
+            return clearance.description();
         }
     }
 
@@ -137,7 +200,12 @@ class TupletGeometryTest extends UnitTest {
     void testTheArmsStandOutsideTheBoundEdgesOfTheEndsOfTheRun(ArmCase armCase) {
         var runStartXSs = NEAR_X_SS;
         var anchorColumn = column(armCase.anchor().get(), 0);
-        var endColumn = column(quaver(HIGH_POSITION, DOWN), 0);
+        var endElement = armCase.end().get();
+        var endColumn = column(endElement, 0);
+        var expectedLeftArmXSs = runStartXSs + armCase.leftInsetSs() - TupletMetrics.ARM_EXTENSION_SS;
+        var expectedRightArmXSs = runStartXSs + armCase.expectedRunSs() + endElement.getGlyphWidthSs()
+            + TupletMetrics.ARM_EXTENSION_SS;
+        var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
 
         var extent = TupletGeometry.BracketExtent.of(
             new Footprint(runStartXSs, armCase.elementRunSs()),
@@ -145,41 +213,40 @@ class TupletGeometryTest extends UnitTest {
 
         assertThat(extent.run().xSs()).isCloseTo(runStartXSs, within(TOLERANCE_SS));
         assertThat(extent.run().widthSs()).isCloseTo(armCase.expectedRunSs(), within(TOLERANCE_SS));
-        assertThat(extent.arms().xSs()).isCloseTo(
-            runStartXSs + armCase.leftInsetSs() - TupletMetrics.ARM_EXTENSION_SS, within(TOLERANCE_SS));
-        assertThat(extent.arms().rightXSs()).isCloseTo(
-            runStartXSs + armCase.expectedRunSs() + HEAD_WIDTH_SS + TupletMetrics.ARM_EXTENSION_SS,
-            within(TOLERANCE_SS));
+        assertThat(extent.arms().xSs()).isCloseTo(expectedLeftArmXSs, within(TOLERANCE_SS));
+        assertThat(extent.arms().rightXSs()).isCloseTo(expectedRightArmXSs, within(TOLERANCE_SS));
+        assertThat(extent.inkFootprint().xSs())
+            .isCloseTo(expectedLeftArmXSs - halfStrokeSs, within(TOLERANCE_SS));
+        assertThat(extent.inkFootprint().rightXSs())
+            .isCloseTo(expectedRightArmXSs + halfStrokeSs, within(TOLERANCE_SS));
     }
 
     static Stream<ArmCase> armCases() {
+        Supplier<StaffElement> downStem = () -> quaver(HIGH_POSITION, DOWN);
+        Supplier<StaffElement> upStem = () -> quaver(HIGH_POSITION, UP);
+        Supplier<StaffElement> rest = () -> quaverRest();
+
         return Stream.of(
-            new ArmCase("a down-stem anchor is bounded by its head",
-                () -> quaver(HIGH_POSITION, DOWN), 0, FAR_X_SS, FAR_X_SS),
+            new ArmCase("a down-stem anchor is bounded by its head", downStem, 0, downStem, FAR_X_SS, FAR_X_SS),
             new ArmCase("an up-stem anchor is bounded by its stem",
-                () -> quaver(HIGH_POSITION, UP), HEAD_WIDTH_SS - StemMetrics.thicknessSs(), FAR_X_SS, FAR_X_SS),
-            new ArmCase("a rest anchor is bounded by its left edge",
-                () -> quaverRest(), 0, FAR_X_SS, FAR_X_SS),
+                upStem, HEAD_WIDTH_SS - StemMetrics.thicknessSs(), downStem, FAR_X_SS, FAR_X_SS),
+            new ArmCase("an anchor that draws no stem is bounded by its head, although it is forced up",
+                () -> noteOfType(ElementType.SEMIBREVE, HIGH_POSITION, UP, Dots.NONE),
+                0, downStem, FAR_X_SS, FAR_X_SS),
+            new ArmCase("a rest anchor is bounded by its left edge", rest, 0, downStem, FAR_X_SS, FAR_X_SS),
+            new ArmCase("an up-stem end note is bounded by its head", downStem, 0, upStem, FAR_X_SS, FAR_X_SS),
+            new ArmCase("a rest at the end is bounded by its right edge", downStem, 0, rest, FAR_X_SS, FAR_X_SS),
             new ArmCase("a run of no width is widened",
-                () -> quaver(HIGH_POSITION, DOWN), 0, 0, TupletGeometry.MIN_SPAN_WIDTH_SS));
+                downStem, 0, downStem, 0, TupletGeometry.MIN_RUN_WIDTH_SS));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("clearanceCases")
     void testTheClearanceLineFollowsTheContourAndTouchesTheHighestObstacle(ClearanceCase clearanceCase) {
-        var obstacles = new ArrayList<TupletGeometry.ColumnObstacle>();
-
-        for (var spanned : clearanceCase.spanned()) {
-            obstacles.add(new TupletGeometry.ColumnObstacle(
-                column(spanned.element().get(), spanned.xSs()), spanned.topYSs(), spanned.scripts()));
-        }
-
+        var obstacles = clearanceCase.obstacles();
         var first = obstacles.getFirst();
         var last = obstacles.getLast();
-        var startXSs = first.column().getXSs();
-        var extent = TupletGeometry.BracketExtent.of(
-            Footprint.spanning(startXSs, last.column().getXSs()),
-            new LineColumns.SpanColumns(first.column(), last.column()));
+        var extent = clearanceCase.extent();
 
         var line = extent.clearanceChord(obstacles);
 
@@ -212,6 +279,7 @@ class TupletGeometryTest extends UnitTest {
         Supplier<StaffElement> low = () -> quaver(LOW_POSITION, DOWN);
         Supplier<StaffElement> middle = () -> quaver(MIDDLE_POSITION, DOWN);
         Supplier<StaffElement> high = () -> quaver(HIGH_POSITION, DOWN);
+        Supplier<StaffElement> rest = () -> quaverRest();
 
         return Stream.of(
             new ClearanceCase("a rising contour",
@@ -243,12 +311,41 @@ class TupletGeometryTest extends UnitTest {
                     new Spanned(() -> quaver(VERY_LOW_POSITION, DOWN), 0, LOW_TOP_Y_SS),
                     new Spanned(() -> quaver(VERY_HIGH_POSITION, DOWN), NEAR_X_SS, VERY_HIGH_TOP_Y_SS)),
                 -TupletMetrics.MAX_SLOPE_FACTOR * NEAR_X_SS),
-            new ClearanceCase("the contour is read from the notes, not from a barline before them",
+            new ClearanceCase("a rest, a barline and two notes: the contour is read from the notes",
+                new EndElement(rest, 0),
                 List.of(
-                    new Spanned(() -> singleBarline(), 0, LOW_TOP_Y_SS),
+                    new Spanned(() -> singleBarline(), NEAR_X_SS / 2, LOW_TOP_Y_SS),
                     new Spanned(low, NEAR_X_SS, LOW_TOP_Y_SS),
                     new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
+                new EndElement(high, FAR_X_SS),
                 contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, NEAR_X_SS, FAR_X_SS, FAR_X_SS)),
+            new ClearanceCase("a rest and two notes",
+                new EndElement(rest, 0),
+                List.of(
+                    new Spanned(low, NEAR_X_SS, LOW_TOP_Y_SS),
+                    new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
+                new EndElement(high, FAR_X_SS),
+                contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, NEAR_X_SS, FAR_X_SS, FAR_X_SS)),
+            new ClearanceCase("two notes and a rest",
+                new EndElement(low, 0),
+                List.of(
+                    new Spanned(low, 0, LOW_TOP_Y_SS),
+                    new Spanned(high, NEAR_X_SS, HIGH_TOP_Y_SS)),
+                new EndElement(rest, FAR_X_SS),
+                contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, 0, NEAR_X_SS, FAR_X_SS)),
+            new ClearanceCase("a middle note above both ends lifts a tilted line",
+                List.of(
+                    new Spanned(low, 0, LOW_TOP_Y_SS),
+                    new Spanned(middle, NEAR_X_SS, PEAK_TOP_Y_SS),
+                    new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
+                contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, 0, FAR_X_SS, FAR_X_SS)),
+            new ClearanceCase("an articulation above every column lifts a tilted line",
+                List.of(
+                    new Spanned(low, 0, LOW_TOP_Y_SS),
+                    new Spanned(middle, NEAR_X_SS, MIDDLE_TOP_Y_SS,
+                        List.of(new TupletGeometry.ScriptObstacle(PEAK_TOP_Y_SS, NEAR_X_SS + HEAD_WIDTH_SS / 2))),
+                    new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
+                contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, 0, FAR_X_SS, FAR_X_SS)),
             new ClearanceCase("a column above both ends lifts the line",
                 List.of(
                     new Spanned(low, 0, LOW_TOP_Y_SS),
@@ -263,8 +360,43 @@ class TupletGeometryTest extends UnitTest {
                 0));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ceilingCases")
+    void testATopInsideTheStaffCountsAsReachingTheCeilingAboveIt(CeilingCase ceilingCase) {
+        var clearance = ceilingCase.clearance();
+        var extent = clearance.extent();
+
+        var line = extent.clearanceChord(clearance.obstacles());
+
+        var riseSs = line.yEndSs() - line.yStartSs();
+        assertThat(riseSs).as("rise").isCloseTo(clearance.expectedRiseSs(), within(TOLERANCE_SS));
+        assertThat(yAtSs(line, riseSs / extent.run().widthSs(), ceilingCase.touchedXSs()))
+            .isCloseTo(ceilingCase.expectedYSs(), within(TOLERANCE_SS));
+    }
+
+    static Stream<CeilingCase> ceilingCases() {
+        Supplier<StaffElement> low = () -> quaver(LOW_POSITION, DOWN);
+        Supplier<StaffElement> high = () -> quaver(HIGH_POSITION, DOWN);
+
+        return Stream.of(
+            new CeilingCase(
+                new ClearanceCase("level at the ceiling when both tops are inside the staff",
+                    List.of(
+                        new Spanned(low, 0, LOW_TOP_IN_STAFF_Y_SS),
+                        new Spanned(high, FAR_X_SS, HIGH_TOP_IN_STAFF_Y_SS)),
+                    0),
+                0, CEILING_Y_SS),
+            new CeilingCase(
+                new ClearanceCase("rises from the ceiling when only the first top is inside the staff",
+                    List.of(
+                        new Spanned(low, 0, LOW_TOP_IN_STAFF_Y_SS),
+                        new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
+                    contourRiseSs(HIGH_TOP_Y_SS - CEILING_Y_SS, 0, FAR_X_SS, FAR_X_SS)),
+                FAR_X_SS, HIGH_TOP_Y_SS));
+    }
+
     /**
-     * @param tipRiseSs  from the top of the first note to the top of the last
+     * @param tipRiseSs from the top of the first note to the top of the last
      * @param fromXSs    the X of the first note, whose head bounds it at the left
      * @param toXSs      the X of the last note
      * @param runWidthSs the width of the bracket's run

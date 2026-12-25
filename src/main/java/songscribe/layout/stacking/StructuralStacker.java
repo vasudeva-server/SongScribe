@@ -84,7 +84,10 @@ public class StructuralStacker {
         stackTuplets(context.getLineColumns(), context.getBuilder());
     }
 
-    /** Hairpins and text dynamics are placed together, group by group, since a group shares one reference line. */
+    /**
+     * Call it after {@link #stackTuplets} and after the outer scripts are stacked, because these
+     * marks clear both.
+     */
     public void stackRemaining() {
         var lineColumns = context.getLineColumns();
 
@@ -111,7 +114,7 @@ public class StructuralStacker {
 
             var obstacles = collectNonRestSpannedColumns(tuplet, lineColumns).stream()
                 .map(column -> new TupletGeometry.ColumnObstacle(
-                    column, rawObstacleTopSs(column), scriptObstacles(column)))
+                    column, columnTopWithoutScriptsYSs(column), scriptObstacles(column)))
                 .toList();
 
             // The box is placed against the clearance line verbatim: combining it with the flat note
@@ -120,20 +123,27 @@ public class StructuralStacker {
             var dySs = clearance.yEndSs() - clearance.yStartSs();
             var finalLeftYSs = clearance.yStartSs() - marginSs - heightSs;
 
-            // Reserve the bracket's true sloped outer edge so later structural elements and line
-            // sizing see the tilted silhouette rather than a flat approximation of it.
-            structuralLayer.extents().ySetSloped(Direction.UP, new Chord(
-                clearance.xStartSs(), clearance.xEndSs(), finalLeftYSs, finalLeftYSs + dySs));
-
             var run = extent.run();
-            builder.decorationLayouts().putTuplet(tuplet,
-                new LayoutResult.DecorationLayout.Sloped(
-                    run.xSs(), finalLeftYSs, dySs, run.widthSs(), heightSs, marginSs));
+            var layout = new LayoutResult.DecorationLayout.Sloped(
+                run.xSs(), finalLeftYSs, dySs, run.widthSs(), heightSs, marginSs);
+            var reserved = switch (style) {
+                case BRACKETED -> extent.inkFootprint();
+                case NUMBER_ONLY -> run;
+            };
+            var leftXSs = reserved.xSs();
+            var rightXSs = reserved.rightXSs();
+
+            // The reservation keeps the slope, so that a later mark above the low end of the bracket
+            // is not pushed up to the height of the high end.
+            structuralLayer.extents().ySetSloped(Direction.UP, new Chord(
+                leftXSs, rightXSs, layout.topYAtSs(leftXSs), layout.topYAtSs(rightXSs)));
+
+            builder.decorationLayouts().putTuplet(tuplet, layout);
         }
     }
 
     /** A beamed up-stem's natural stem tip sits below the beam; the beam's outer edge is the real ceiling. */
-    private double rawObstacleTopSs(ElementColumn column) {
+    private double columnTopWithoutScriptsYSs(ElementColumn column) {
         var element = column.getElement();
         var naturalTopYSs = column.absoluteBand().topSs();
 

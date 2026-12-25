@@ -47,6 +47,9 @@ class BracketRangeTest extends UnitTest {
 
     private static final double FIRST_X1_SS = 5.0;
 
+    /** The left edge of the ending's ink, which its regions are relative to. */
+    private static final double INK_X_SS = FIRST_X1_SS - HALF_STROKE_SS;
+
     private static final double SPLIT_X_SS = 10.0;
 
     private static final double SECOND_X2_SS = 16.0;
@@ -60,8 +63,19 @@ class BracketRangeTest extends UnitTest {
     /** The regions of a bracket with a closing stroke: arm, both legs, label. */
     private static final int CLOSED_REGION_COUNT = 4;
 
-    /** One way a bracket can be collided with: whether it has a closing stroke. */
+    /**
+     * An ending whose second bracket has a closing stroke or not. The first bracket is always closed.
+     *
+     * @param closure             the closure of the second bracket
+     * @param expectedRegionCount the number of regions of the second bracket
+     */
     private record RegionCase(String description, EndingBracketShape.Closure closure, int expectedRegionCount) {
+
+        BracketRange.Pair brackets() {
+            return new BracketRange.Pair(
+                new BracketRange(FIRST_X1_SS, SPLIT_X_SS, EndingBracketShape.Closure.CLOSED),
+                new BracketRange(SPLIT_X_SS, SECOND_X2_SS, closure));
+        }
 
         @Override
         public String toString() {
@@ -71,31 +85,33 @@ class BracketRangeTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("regionCases")
-    void testEachBracketReservesItsArmLegsAndLabelWithinTheEndingsInk(RegionCase regionCase) {
-        var first = new BracketRange(FIRST_X1_SS, SPLIT_X_SS, EndingBracketShape.Closure.CLOSED);
-        var second = new BracketRange(SPLIT_X_SS, SECOND_X2_SS, regionCase.closure());
-        var brackets = new BracketRange.Pair(first, second);
-        var originXSs = FIRST_X1_SS - HALF_STROKE_SS;
+    void testInkIsEquallyWideWithAndWithoutAClosingStroke(RegionCase regionCase) {
+        var ink = regionCase.brackets().inkFootprint();
 
-        var ink = brackets.inkFootprint();
-        var regions = brackets.collisionRegions().all();
-
-        assertThat(ink.xSs()).as("ink left edge").isCloseTo(originXSs, within(TOLERANCE_SS));
+        assertThat(ink.xSs()).as("ink left edge").isCloseTo(INK_X_SS, within(TOLERANCE_SS));
         assertThat(ink.rightXSs()).as("ink right edge")
             .isCloseTo(SECOND_X2_SS + HALF_STROKE_SS, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("regionCases")
+    void testEachBracketReservesItsArmLeftLegAndLabelAndOnlyAClosedOneARightLeg(RegionCase regionCase) {
+        var brackets = regionCase.brackets();
+        var regions = brackets.collisionRegions().all();
+
         assertThat(regions).hasSize(CLOSED_REGION_COUNT + regionCase.expectedRegionCount());
 
         for (var slot : BracketRange.Slot.values()) {
             var bracket = brackets.get(slot);
 
-            assertArm(regions, slot, bracket, originXSs);
-            assertLeg(regions, slot + " left leg", bracket.x1Ss() - originXSs - HALF_STROKE_SS);
-            assertLabel(regions, slot, bracket, originXSs);
+            assertArm(regions, slot, bracket);
+            assertLeg(regions, slot + " left leg", bracket.x1Ss() - INK_X_SS - HALF_STROKE_SS);
+            assertLabel(regions, slot, bracket);
         }
 
-        assertLeg(regions, "first bracket's right leg", first.x2Ss() - originXSs - HALF_STROKE_SS);
+        assertLeg(regions, "first bracket's right leg", brackets.first().x2Ss() - INK_X_SS - HALF_STROKE_SS);
 
-        var secondRightLegXSs = second.x2Ss() - originXSs - HALF_STROKE_SS;
+        var secondRightLegXSs = brackets.second().x2Ss() - INK_X_SS - HALF_STROKE_SS;
 
         if (regionCase.closure() == EndingBracketShape.Closure.CLOSED) {
             assertLeg(regions, "second bracket's right leg", secondRightLegXSs);
@@ -115,13 +131,13 @@ class BracketRangeTest extends UnitTest {
 
     /** The arm reaches half a stroke past both of the bracket's paths and is one stroke high. */
     private static void assertArm(
-        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
+        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
         assertThat(regions).as("%s arm", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge")
-                .isCloseTo(bracket.x1Ss() - HALF_STROKE_SS - originXSs, within(TOLERANCE_SS));
+                .isCloseTo(bracket.x1Ss() - HALF_STROKE_SS - INK_X_SS, within(TOLERANCE_SS));
             assertThat(region.rightXSs()).as("right edge")
-                .isCloseTo(bracket.x2Ss() + HALF_STROKE_SS - originXSs, within(TOLERANCE_SS));
+                .isCloseTo(bracket.x2Ss() + HALF_STROKE_SS - INK_X_SS, within(TOLERANCE_SS));
             assertThat(region.yOffsetSs()).as("top edge").isCloseTo(0.0, within(TOLERANCE_SS));
             assertThat(region.heightSs()).as("height").isCloseTo(STROKE_SS, within(TOLERANCE_SS));
         });
@@ -140,13 +156,13 @@ class BracketRangeTest extends UnitTest {
 
     /** The label's ink box sits at its inset right of the left leg's path and its offset below the arm's. */
     private static void assertLabel(
-        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
+        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
         var labelBounds = TextMeasurement.requireVisualBounds(slot.label(), EndingBracketGeometry.ENDING_FONT);
 
         assertThat(regions).as("%s label", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge").isCloseTo(
-                bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS + labelBounds.getX() - originXSs,
+                bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS + labelBounds.getX() - INK_X_SS,
                 within(TOLERANCE_SS));
             assertThat(region.yOffsetSs()).as("top edge").isCloseTo(
                 HALF_STROKE_SS + EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));

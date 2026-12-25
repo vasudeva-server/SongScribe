@@ -77,8 +77,7 @@ public final class EndingBracketGeometry {
      * otherwise.
      *
      * @param line     the line containing the ending
-     * @param columnFn returns the {@link ElementColumn} of an element of {@code line}, from which
-     *                 its X position and horizontal extents are read
+     * @param columnFn returns the {@link ElementColumn} of an element of {@code line}
      * @invariant the first bracket is always closed; the second is closed exactly when
      *            {@link Ending#isSecondBracketClosed()}
      */
