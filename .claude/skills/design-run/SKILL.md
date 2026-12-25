@@ -1,10 +1,9 @@
 ---
 name: design-run
-description: Run several design passes at one time, each in its own worktree and session
+description: Run several design passes at one time, each in its own worktree and session. Use only when the user asks for a design run or for several design passes.
 argument-hint: "[count]"
 model: opus
 effort: medium
-disable-model-invocation: true
 ---
 
 **When to use:** Keep design passes going in every lane that has a free row, with no start by hand
@@ -18,26 +17,30 @@ workflows of that session, so this session never sees them.
 `$ARGUMENTS` is the count of passes that can be at work at one time. With none, the
 count is 3.
 
-**Keep this session small.** Read only `plans/design-pass-register.md`, the file
-that the next line names, and the record of each open pass. Never read a source
+**Keep this session small.** Read only `plans/design-pass-register.md`, the two files
+that the next paragraph names, and the record of each open pass. Never read a source
 file, a findings document or a diff.
 
 **The rules are in
 `.claude/skills/design-pass/reference/step-0-resolve-check-resume.md`.** Read it
 first. *Open passes* there states how to list the open passes and when a row is
 free, and *The worktree of the pass* states how a pass starts.
+`.claude/skills/design-pass/reference/merge-the-pass.md` states when a pass is ready to
+merge, and how this session merges it. Read it when the first pass waits for a merge.
 
 **Run this in the checkout that is on `develop` or `main`.** On another branch, say
 so and stop, because the register there is the register of one pass.
 
 ### Start the free rows
 
-1. List the open passes, and sort them as *Where each pass stands* states.
+1. List the open passes, and sort them as *Where each pass stands* states. Merge each
+   one that waits for a merge and is ready, which frees its lane.
 2. Take the first free row in table order. Start its pass exactly as step 0 of
    `/design-pass` starts one: the worktree in the Terminal panel, then the session.
 3. Repeat from item 1, because the pass you started now holds its lane, until
-   `count` passes are at work or no row is free. A pass that waits for a merge holds
-   its lane and does not count.
+   `count` passes are at work or no row is free. A pass whose merge failed holds
+   its lane and does not count. Do not try its merge again until its branch or `develop`
+   changes.
 4. Say in one line each which passes you started, and which rows wait for which
    pass. End the turn.
 
@@ -68,13 +71,14 @@ worktree, which also goes on with an open review.
 
 The app continues this session with a `<side-sessions-event>` message when the session of
 a pass ends a turn. That is not always the end of the pass: the turn can wait for a
-workflow or for an answer. Look at the records and the register again, tell the user in one line each which pass waits for a merge,
-which waits for an answer and in which session, and which stopped. Then start the
+workflow or for an answer. Look at the records and the register again, and merge each pass
+that is ready. Tell the user in one line each which pass you merged, which merge failed,
+which pass waits for an answer and in which session, and which stopped. Then start the
 next free rows. When nothing changed, end the turn with one line.
 
 **The files hold the whole state**, so `/design-run` in a new session goes on where
 this one was.
 
-**Never merge, push, or answer a question for the user**, and never resume a pass
-that stopped. When no row is free and no pass is at work, say what the user must
-merge or answer, and stop. When no ⏳ row is left, say so.
+**Never push, or answer a question for the user**, and never resume a pass
+that stopped. When no row is free and no pass is at work, say which merge the user must
+repair and what the user must answer, and stop. When no ⏳ row is left, say so.

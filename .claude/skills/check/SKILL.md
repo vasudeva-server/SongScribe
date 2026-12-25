@@ -1,7 +1,6 @@
 ---
 name: check
-description: Adversarial contract-driven review — design, contracts and API, correctness and efficiency, test conformance
-disable-model-invocation: true
+description: Adversarial contract-driven review — design, contracts and API, correctness and efficiency, test conformance. It fixes what it finds and commits. Use only when the user asks for /check, or when step 7 of a design pass calls for it.
 ---
 
 ## Check: Contract-Driven Code Review and Cleanup

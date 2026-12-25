@@ -44,15 +44,39 @@ this pass, write *Independent*, as the register states under *What a Notes cell
 holds*. **Delete `plans/design-pass-<pass>/` entire** — the record and every findings
 document go together, they are working memory on the same terms, and everything in
 them that outlives the pass has just been harvested. Any execution plan a step took goes with them, from wherever
-`/make-plan` put it. The register, the findings and the deletion are one
-change, and step 9's commit holds them.
+`/make-plan` put it. **Delete `plans/check-findings.md` too, when it exists.** The
+register, the findings and the deletions are one change, and step 9's commit holds them.
 
-Then report: what the types now carry that runtime checks used to — with step 3's
+### Prepare the merge
+
+**Do this after step 9's commit and before the report**, and again when the session that
+started this one says that `develop` changed. The IDE project closes after this, so
+everything that can need the IDE is complete here.
+
+1. Delete `plans/check-findings.md` when it exists, and commit the deletion when Git tracks
+   the file. Confirm that `git status --porcelain` shows nothing.
+2. Run `git rebase develop` in this worktree. When `develop` holds nothing new, it changes
+   nothing: go on to the report.
+3. **Resolve each conflict, and complete the rebase.** Resolve the register, `reviewed.md`
+   and `carry-forward.md` in this session: keep the close out of each pass. For any other
+   file, one fresh agent resolves the conflict, and keeps what both sides intend. Ask the
+   user only when the two sides disagree about how the app must act. Continue with
+   `GIT_EDITOR=true git rebase --continue`. Never skip a commit.
+4. Run `./scripts/test.sh unit` on the rebased tree. Have the step 8 agent, or a fresh
+   agent in its place, repair a failure, and commit the repair.
+5. Repeat from item 1 until `git merge-base --is-ancestor develop HEAD` succeeds.
+
+### Report
+
+Report: what the types now carry that runtime checks used to — with step 3's
 two counts as they actually landed — what the contracts turned out to promise,
 what the advisor and the review changed about what you proposed, and anything you
 carried forward. Report no fixed defect, as *Messages to the user* in `SKILL.md`
 states.
 
 **The report ends the pass.** Do not merge the branch of the pass, and do not ask
-the user whether to merge it, push it or open a pull request. The user merges the
-pass.
+the user whether to merge it, push it or open a pull request. The session that started
+this one merges the pass, as [merge-the-pass.md](merge-the-pass.md) states. Where no
+session started this one, end the report with the commands of items 3 and 4 of that
+file, for the user to run in this worktree. When this session prepared the merge again,
+do not repeat the report: say in one line that the pass is ready to merge.

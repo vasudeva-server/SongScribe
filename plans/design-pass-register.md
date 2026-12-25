@@ -99,9 +99,9 @@ own lane.
 The UI rows read their types throughout, as *Dependencies up the table* states,
 so a change to one of those types reaches the files of every lane.
 
-**Before step 9, bring the branch of the pass up to date with `develop`.** The user
-merges the pass after its report, before the close out of another lane starts, and
-the pass does not ask for the merge. Each close out changes
+**Before step 9, bring the branch of the pass up to date with `develop`.** The
+session that started the pass merges it after its report, before the close out of another
+lane starts, and the pass does not ask for the merge. Each close out changes
 the same three places: the *Register* table, `reviewed.md` and `carry-forward.md`.
 
 **A row that a split makes takes the lane of the row it replaces.** A new row

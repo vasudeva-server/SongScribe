@@ -158,12 +158,12 @@ other branch builds on. Run
      `initiation` `user_asked`, `context` `fresh`, the directory as `cwd`,
      `use_worktree` `false`, the title `Design pass <row>`, and the `model` and
      the `effort` that the frontmatter of `SKILL.md` names. The `prompt` is:
-     "Read `.claude/skills/design-pass/SKILL.md` and run the design pass that it
-     states, with `<row>` as `$ARGUMENTS`." The `background` names the register,
+     "Invoke the `design-pass` skill with the arguments `<row>`, and run the pass." The `background` names the register,
      the row, its *System* and its *Lane*.
   4. **Stop.** Name the session that runs the pass. That session owns the whole pass.
-     When a `<side-sessions-event>` message continues this one, change nothing, and end
-     the turn with one line.
+     When a `<side-sessions-event>` message continues this one, merge the pass if it is
+     ready, as [merge-the-pass.md](merge-the-pass.md) states. Otherwise change nothing,
+     and end the turn with one line.
 
   A tool that is deferred is loaded with `ToolSearch` first. **In a session that
   has none of these tools, or where the app refuses the start**, give the user the

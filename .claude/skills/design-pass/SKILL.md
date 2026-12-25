@@ -1,10 +1,9 @@
 ---
 name: design-pass
-description: Run the design pass over one system by register row
+description: Run the design pass over one system by register row. Use only when the user asks for a design pass, or when the first prompt of the session names this skill.
 argument-hint: "[row | next] [check-passed]"
 model: opus
 effort: medium
-disable-model-invocation: true
 ---
 
 **When to use:** Run the design pass over one target, named by its row number in the design pass register — fix what types can carry, state in Javadoc only what the code cannot, keep only the tests the design cannot enforce

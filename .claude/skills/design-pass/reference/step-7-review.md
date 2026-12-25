@@ -39,12 +39,11 @@ no commit holds is one that a resume builds first.
 
 - **The *Notes* of this step hold a result** — do what *When the review is complete*
   states.
-- **`plans/check-findings.md` exists** — a review is open. Follow
-  `.claude/skills/check/SKILL.md` as below, with `continue` as `$ARGUMENTS`.
+- **`plans/check-findings.md` exists** — a review is open. Invoke the
+  `check` skill as below, with the arguments `continue`.
 - **Otherwise** — start one.
 
-**Read `.claude/skills/check/SKILL.md` and follow it in this session**, with `--pass
-<row>` as `$ARGUMENTS`. Where the row holds several numbers, `<row>` is the
+**Invoke the `check` skill in this session**, with the arguments `--pass <row>`. Where the row holds several numbers, `<row>` is the
 first. Write nothing into the record before that, because the review needs a clean tree.
 
 **How its questions reach the user.** No agent of the review asks. The confirming agent

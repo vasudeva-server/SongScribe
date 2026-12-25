@@ -1,7 +1,6 @@
 ---
 name: run
 description: Launch SongScribe for this project. Overrides the generic /run skill's app-discovery flow.
-disable-model-invocation: true
 ---
 
 ## Do not use the generic `/run` skill for SongScribe
