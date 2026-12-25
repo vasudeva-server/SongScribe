@@ -27,8 +27,9 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementRangeInLine;
 
 /**
- * A value derived from one selection, kept until a different selection asks for it or the
- * owner invalidates it.
+ * A value derived from one run of elements, kept until a different run asks for it or the
+ * owner invalidates it. Equal runs can hold different elements after an edit, so the owner
+ * invalidates the value after each one.
  */
 final class SelectionCache<V> {
 

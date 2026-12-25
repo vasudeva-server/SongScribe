@@ -20,13 +20,12 @@
 
 package songscribe.ui.selection;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,33 +33,40 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.hit.HitTarget;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.ui.selection.ChangeNotifications.changeOf;
 
 /**
  * What {@link SelectionCoordinator#revalidate} promises about the selection it leaves after a
- * change to the song, and about announcing a change of it; what a selected line offers; and which
- * lines a change of the selection repaints.
+ * change to the song, about the answers on its elements, and about announcing a change of it;
+ * what a selected line offers; which actions apply to the selected elements; and which lines a
+ * change of the selection repaints.
  */
 class SelectionCoordinatorTest extends UnitTest {
 
@@ -86,31 +92,6 @@ class SelectionCoordinatorTest extends UnitTest {
     void createCoordinator() {
         scoreView = mock(ScoreView.class);
         coordinator = new SelectionCoordinator(scoreView);
-    }
-
-    /** Takes the notification of the one edit that {@link #changeOf} makes. */
-    private static final class ChangeRecorder {
-
-        private final List<SongDidChangeNotification> notifications = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
-
-        @Handler
-        void songDidChange(SongDidChangeNotification notification) {
-            notifications.add(notification);
-        }
-    }
-
-    private static SongDidChangeNotification changeOf(Line line, Consumer<Line> edit) {
-        var recorder = new ChangeRecorder();
-
-        try {
-            line.getSong().withModification(() -> edit.accept(line));
-        } finally {
-            recorder.subscription.dispose();
-        }
-
-        assertThat(recorder.notifications).hasSize(1);
-        return recorder.notifications.getFirst();
     }
 
     /**
@@ -172,7 +153,76 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator.revalidate(notification);
 
         assertThat(coordinator.getSelectedTarget()).isNull();
+        assertThat(coordinator.getActiveLine()).isSameAs(line);
         verify(scoreView).selectionChanged();
+    }
+
+    @Test
+    void testDeletingTheActiveLineLeavesNoLineActive() {
+        var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectRange(line, SELECTED);
+
+        coordinator.revalidate(changeOf(line, edited -> edited.getSong().deleteLine(edited.index())));
+
+        assertThat(coordinator.getActiveLine()).isNull();
+        assertThat(coordinator.hasSelection()).isFalse();
+    }
+
+    @Test
+    void testAnswersAboutTheSelectedElementsFollowAnEditThatKeepsTheRange() {
+        var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectRange(line, SELECTED);
+        assertThat(coordinator.selectionHasRests()).isFalse();
+
+        coordinator.revalidate(changeOf(line, edited -> edited.setElement(SELECTED.begin(), crotchetRest())));
+
+        assertThat(coordinator.selectionHasRests()).isTrue();
+    }
+
+    /**
+     * @param admits     the elements that the action acts on
+     * @param refuses    the admitted elements that it cannot toggle
+     * @param applicable whether the action applies to a quaver, a rest and a crotchet
+     */
+    private record ApplicabilityCase(
+        String description,
+        Predicate<StaffElement> admits,
+        Predicate<StaffElement> refuses,
+        boolean applicable
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ApplicabilityCase> applicabilityCases() {
+        Predicate<StaffElement> notes = element -> !element.getType().isRest();
+        Predicate<StaffElement> none = _ -> false;
+
+        return Stream.of(
+            new ApplicabilityCase("every admitted element toggles", notes, none, true),
+            new ApplicabilityCase("a refusal on an element not admitted", notes, element -> !notes.test(element), true),
+            new ApplicabilityCase("one admitted element refuses", notes,
+                element -> element.getType() == ElementType.CROTCHET, false),
+            new ApplicabilityCase("nothing admitted", none, none, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("applicabilityCases")
+    void testAnActionAppliesWhenItAdmitsAnElementAndTogglesEveryOneItAdmits(ApplicabilityCase testCase) {
+        var line = songOfLines(List.of(List.of(quaver(), crotchetRest(), crotchet()))).getLine(LINE_INDEX);
+        UIAction.Reflectable<StaffElement> action = mock();
+        when(action.admit(any())).thenAnswer(invocation -> {
+            StaffElement element = invocation.getArgument(0);
+            return testCase.admits().test(element) ? element : null;
+        });
+        when(action.canToggle(any(), anyInt()))
+            .thenAnswer(invocation -> !testCase.refuses().test(line.getElement(invocation.getArgument(1))));
+        coordinator.selectRange(line, new ElementRange(0, line.effectiveElementCount() - 1));
+
+        assertThat(coordinator.isApplicableToSelection(action)).isEqualTo(testCase.applicable());
     }
 
     private static void selectLine(SelectionCoordinator coordinator, Line line) {

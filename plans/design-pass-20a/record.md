@@ -15,6 +15,7 @@ Run by `/design-pass 20a` — register row `20a`, *Selection*.
 Tests:
 
 - `src/test/java/songscribe/ui/selection/SelectionCoordinatorTest.java`
+- `src/test/java/songscribe/ui/selection/SelectionTest.java`
 - `src/test/java/songscribe/e2e/SelectAllElementsTest.java`
 - `src/test/java/songscribe/e2e/StaffHeaderPointerTest.java`, only its cases of a drag selection
 
@@ -23,9 +24,9 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -93,9 +94,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 4.** "Deleting the sole remaining line is allowed" is a promise about deleting a line
-  that has no home since `SelectionCoordinator.canDeleteLine` was deleted. Place it on the member
-  that deletes the line, `ScoreViewController.delete`, or drop it.
 - **→ Pass 20c.** `SelectionActionApplier.apply` invalidates the selection caches and the reflection
   guard inside its bracket, and the `SongDidChangeNotification` of the same edit does both again.
   `ActionReflector` also clears its guard on every such notification, while

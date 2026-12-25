@@ -47,8 +47,11 @@ import songscribe.ui.component.ScoreView;
 /**
  * Score-level coordinator that owns the score's one selection and the line it sits on.
  * <p>
- * The selection has two shapes (see {@link Selection}); assigning either drops the other. Nothing
- * hands out a mutable selection for a caller to change behind this class's back.
+ * The selection has two shapes (see {@link Selection}); assigning either drops the other.
+ * <p>
+ * Only {@link #revalidate} announces the change that it makes. A caller of any other method that
+ * changes the selection calls {@link ScoreView#selectionChanged()} when its change is complete,
+ * or the actions keep the states of the old selection.
  * <p>
  * Each line that drew the old selection, and each line that draws the new one, is repainted by the
  * change itself. A tie across a line break is drawn by two lines.
@@ -158,14 +161,12 @@ public final class SelectionCoordinator {
         affectedLines.forEach(scoreView::repaintLine);
     }
 
-    /** Each caller handles its own notification. */
     public void selectSingleElement(Line line, int elementIndex) {
         setSelection(new Selected(Selection.Range.single(line, elementIndex)));
     }
 
     /**
-     * Moves the selection as an arrow in the direction of {@code step} does. Each caller handles
-     * its own notification.
+     * Moves the selection as {@link Selection#stepped} states.
      *
      * @return false if the selection stays as it is
      */
@@ -204,7 +205,7 @@ public final class SelectionCoordinator {
         setSelection(new Selected(new Selection.Range(range.line(), range.anchor(), elementIndex)));
     }
 
-    /** {@link #canSelectAll()} must be true. */
+    /** {@link #canSelectAll()} must be true. The anchor of the range is its first element. */
     public void selectAll() {
         var allElements = allSelectableElementsOfActiveLine();
 
@@ -221,6 +222,10 @@ public final class SelectionCoordinator {
         select(element.requireParentLine(), new HitTarget.Lyric(element, script));
     }
 
+    /**
+     * True also for an element paired with one that the range names, as
+     * {@link Selection.Range#contains} states.
+     */
     @SuppressWarnings("ObjectEquality")
     public boolean isElementSelected(int elementIndex, Line line) {
         var range = getRange();
@@ -240,10 +245,7 @@ public final class SelectionCoordinator {
         return (target != null) ? target.target() : null;
     }
 
-    /**
-     * A selected tie across a line break is selected on each of the two lines that draw it. The
-     * switch is exhaustive on purpose: a new {@link HitTarget} kind must be decided here.
-     */
+    /** A selected tie across a line break is selected on each of the two lines that draw it. */
     public boolean isSelected(HitTarget target, Line line) {
         if (!linesDrawingSelection().contains(line)) {
             return false;
@@ -271,10 +273,7 @@ public final class SelectionCoordinator {
         };
     }
 
-    /**
-     * Excludes {@link HitTarget.StaffLine} (Delete removes the whole line, not one notation) and
-     * {@link HitTarget.Lyric} (Delete reaches it through its own branch).
-     */
+    /** False for a selected {@link HitTarget.StaffLine} and a selected {@link HitTarget.Lyric}. */
     public boolean hasDecorationSelection() {
         var target = getSelectedTarget();
 
@@ -287,13 +286,13 @@ public final class SelectionCoordinator {
      * Must run ahead of every other reader of the selection for the notification: a
      * subscriber that outranks it and reads the range sees positions that no longer exist.
      *
-     * @effects when the notification deletes the active line, nothing is selected afterwards
-     * @effects otherwise the selection stays on its line, wherever the line now stands
-     * @effects otherwise the element range reflects the notification's mutations
-     * @effects afterwards a selected target is live on the active line, and the line stays active
-     *     when only its target went stale
-     * @effects afterwards, if the selection changed, the change has been announced, as for any
-     *     change of the selection
+     * @effects when the notification deletes the active line, no line is active and nothing is
+     *     selected
+     * @effects otherwise the line stays active, wherever it now stands in the song
+     * @effects otherwise what is selected is what {@link Selection#after} answers for the
+     *     notification's mutations, and nothing where that answers null
+     * @effects every answer about the selected elements is for the song as it now is
+     * @effects if the selection changed, the change has been announced
      */
     public void revalidate(SongDidChangeNotification notification) {
         invalidateSelectionCaches();
@@ -327,6 +326,7 @@ public final class SelectionCoordinator {
         setSelection(survivor == null ? new ActiveLine(selection.line()) : new Selected(survivor));
     }
 
+    /** The number of elements in the index range; 0 without one, a selected line included. */
     public int getSelectionSize() {
         var range = getRange();
         return (range != null) ? range.range().size() : 0;
@@ -352,7 +352,10 @@ public final class SelectionCoordinator {
         return allSelectableElementsOfActiveLine() != null;
     }
 
-    /** Null unless exactly one element is selected. */
+    /**
+     * Null unless an index range of exactly one element is selected. A selected line answers null
+     * even when it has only one element.
+     */
     @Nullable
     public StaffElement getSingleSelectedElement() {
         var range = getRange();
@@ -375,6 +378,7 @@ public final class SelectionCoordinator {
         return (elementRange != null) ? new ArrayList<>(elementRange.elements()) : List.of();
     }
 
+    /** A selected line counts, as in {@link #getSelectedElementRange}. */
     public boolean hasSelectedElements() {
         return getSelectedElementRange() != null;
     }
@@ -384,6 +388,7 @@ public final class SelectionCoordinator {
         return element != null && element.isSongTerminal();
     }
 
+    /** A rest and a grace note count as having a duration. */
     public boolean selectionHasDurations() {
         var content = selectionContent();
         return content != null && content.hasDurations();
@@ -420,7 +425,7 @@ public final class SelectionCoordinator {
         }
     }
 
-    /** True when any selected element can, as in {@link #isApplicableToSelection}. */
+    /** True if at least one selected element can; the others need not. */
     public boolean selectionCanCarryAnnotation() {
         var elementRange = getSelectedElementRange();
 
@@ -467,11 +472,9 @@ public final class SelectionCoordinator {
     }
 
     /**
-     * The caches are keyed by line and index range, and an index names a different element
-     * once a mutation shifts or removes what was there.
-     * <p>
-     * Package-private so {@link SelectionActionApplier} can call it inside its modification
-     * bracket.
+     * A caller that edits the selected elements calls this before it next asks about them:
+     * the answers are kept by line and index range, which an edit can leave as they were.
+     * {@link #revalidate} needs no such call.
      */
     void invalidateSelectionCaches() {
         contentCache.invalidate();

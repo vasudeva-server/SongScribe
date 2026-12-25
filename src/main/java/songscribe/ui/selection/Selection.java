@@ -72,7 +72,6 @@ public sealed interface Selection {
         }
     }
 
-    /** The line the selection is on. */
     Line line();
 
     /**
@@ -88,7 +87,19 @@ public sealed interface Selection {
     @Nullable Selection after(MutationBatch batch);
 
     /**
-     * The one element that an arrow in the direction of {@code step} selects.
+     * The one element that an arrow in the direction of {@code step} selects, as a range. An
+     * element here is any element of a line but the song's terminal, and a selected staff line
+     * counts as all of its elements.
+     * <p>
+     * From several elements, the arrow selects the element one in from the end that it moves away
+     * from: {@code PREVIOUS} selects the one before the last, and {@code NEXT} the one after the
+     * first.
+     * <p>
+     * From one element, the arrow selects its neighbor on the line. From the first element,
+     * {@code PREVIOUS} selects the last element of the line above, and from the last element,
+     * {@code NEXT} selects the first element of the line below. The selection stays when that line
+     * does not exist or has no element: an empty line is not passed over. From the terminal,
+     * {@code PREVIOUS} selects the element before it, and {@code NEXT} leaves the selection.
      *
      * @return null if no element is selected, or the selection stays where it is
      */
@@ -140,8 +151,9 @@ public sealed interface Selection {
     /**
      * An index range on one line. The anchor is the element a plain click or drag selected
      * from; it stays there until the next plain click or drag, however Shift-extension grows the
-     * range around it. The focus is the other end. A range of several elements never reaches the
-     * song's terminal.
+     * range around it. The focus is the other end. Each is the index of an element of the line.
+     * A range of several elements never reaches the song's terminal: an end given on the terminal
+     * moves to the element before it.
      * <p>
      * {@link #after} treats {@code begin} and {@code end} with different boundary
      * predicates: an insertion at {@code begin} slides the whole range right, while a deletion
@@ -187,7 +199,8 @@ public sealed interface Selection {
         }
 
         /**
-         * The index that the focus moves to when the range is extended by {@code step}.
+         * The index that the focus moves to when the range is extended by {@code step}. An
+         * extension never reaches the song's terminal.
          *
          * @return null if the focus is at that end of the line
          */
@@ -200,6 +213,18 @@ public sealed interface Selection {
             return onLine ? target : null;
         }
 
+        /**
+         * The range follows its elements through the insertions and deletions that {@code batch}
+         * makes on its line, taken in their order. The batch must not delete that line.
+         * <p>
+         * An element inserted between two elements of the range joins it, and one inserted before
+         * or after the range does not. A deleted element leaves the range. The anchor and the focus
+         * keep their elements; a deleted one moves to the nearest element of the range that
+         * survives, and each stays on its own side of the other. No other change to the song moves
+         * the range.
+         *
+         * @return null if the batch deletes every element of the range
+         */
         @Override
         public @Nullable Range after(MutationBatch batch) {
             var ends = new Ends(anchor, focus);
@@ -291,6 +316,7 @@ public sealed interface Selection {
                 : null;
         }
 
+        /** Null once the target is no longer on the line; else this same target. */
         @Override
         public @Nullable Target after(MutationBatch batch) {
             return target.isLiveOn(line) ? this : null;
