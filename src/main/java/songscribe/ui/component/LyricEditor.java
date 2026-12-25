@@ -797,7 +797,7 @@ public final class LyricEditor extends MyJTextField {
 
         try {
             return FitRefusals.accepts(verdict, null, () -> OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_LYRIC)));
+                null, Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
         } finally {
             showingLyricFitAlert = false;
         }

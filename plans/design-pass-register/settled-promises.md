@@ -144,6 +144,13 @@ when the user changes the decision.
 - At start-up, a most recent file that is missing shows the same missing-file alert as any other open, and
   the file leaves the Open Recent menu at once.
 
+**Alerts and confirms**
+
+- No dialog has Yes and No buttons. Each button names what it does: the question before a save of a song with
+  lint errors has Save and Cancel, and Revert to Saved has Revert and Cancel.
+- In every question, Cancel stands on the same side, the usual one of the platform: on the Mac it is left of
+  the buttons that go ahead, and on Windows and Linux it is the rightmost button.
+
 **Fonts**
 
 - A new song starts with the built-in fonts. The user has no preference for them.

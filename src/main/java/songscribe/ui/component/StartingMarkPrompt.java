@@ -20,6 +20,7 @@
 package songscribe.ui.component;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
@@ -36,10 +37,6 @@ import songscribe.ui.OptionDialogs;
  * song's first element.
  */
 public final class StartingMarkPrompt {
-
-    private static final int CANCEL_OPTION = 0;
-    private static final int UPDATE_OPTION = 1;
-    private static final int REMOVE_OPTION = 2;
 
     private StartingMarkPrompt() {
     }
@@ -59,24 +56,23 @@ public final class StartingMarkPrompt {
             };
         }
 
-        var choice = new OptionDialogs.Choice(
+        var cancel = Optional.<StartingMark.Answer>empty();
+        var choice = new OptionDialogs.Choice<>(
             Strings.CONFIRM_TITLE_STARTING_TEMPO,
             LocalizedMessage.of(
-                Strings.CONFIRM_STARTING_TEMPO, new LocalizedMessage(markNameKey(startingMark.mark()))),
+                Strings.CONFIRM_STARTING_TEMPO, LocalizedMessage.of(markNameKey(startingMark.mark()))),
             OptionDialogs.MessageType.QUESTION,
-            List.of(
-                Strings.get(Strings.BUTTON_CANCEL),
-                Strings.get(Strings.BUTTON_UPDATE),
-                Strings.get(Strings.LABEL_BUTTON_REMOVE)),
-            CANCEL_OPTION
+            new OptionDialogs.Button<>(Strings.BUTTON_UPDATE, Optional.of(StartingMark.Answer.UPDATE)),
+            List.of(new OptionDialogs.Button<>(
+                Strings.LABEL_BUTTON_REMOVE, Optional.of(StartingMark.Answer.REMOVE))),
+            cancel,
+            OptionDialogs.DefaultButton.CANCEL,
+            cancel
         );
 
-        return switch (OptionDialogs.showChoiceDialog(null, choice)) {
-            case UPDATE_OPTION -> () -> startingMark.apply(StartingMark.Answer.UPDATE);
-            case REMOVE_OPTION -> () -> startingMark.apply(StartingMark.Answer.REMOVE);
-            // Cancel, and a window that was closed.
-            default -> null;
-        };
+        return OptionDialogs.showChoiceDialog(null, choice)
+            .<Runnable>map(answer -> () -> startingMark.apply(answer))
+            .orElse(null);
     }
 
     private static String markNameKey(MetronomeAttachment mark) {

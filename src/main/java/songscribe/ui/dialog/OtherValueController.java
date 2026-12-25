@@ -60,7 +60,7 @@ final class OtherValueController extends DialogController<OtherValue, String> {
         if (combo.isValueInUse(text)) {
             return ValidationResult.invalid(new ValidationFailure(
                 Strings.ALERT_TITLE_INVALID_ENTRY,
-                new LocalizedMessage(Strings.ERROR_VALUE_IN_USE)
+                LocalizedMessage.of(Strings.ERROR_VALUE_IN_USE)
             ));
         }
 

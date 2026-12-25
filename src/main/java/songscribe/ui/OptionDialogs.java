@@ -25,13 +25,11 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
-import java.awt.HeadlessException;
 import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 
@@ -47,20 +45,15 @@ import songscribe.util.UIUtils;
  * route through this class, which handles suppression in headless and
  * test contexts.
  *
- * <p><strong>A title is a {@code Strings} key, not text.</strong> A key is a {@code String},
- * so passing literal text compiles and then fails to resolve. The two exceptions take
- * already-resolved text: the fatal error message, and the button labels of the multi-option
- * dialog.
+ * <p><strong>A title and a button label are {@code Strings} keys, not text.</strong> A key is a
+ * {@code String}, so passing literal text compiles and then fails to resolve. The exception takes
+ * already-resolved text: the fatal error message.
  *
  * <p>A {@code null} parent stands for the active window, or for the application's frame when no
  * window is active. Only when neither is on screen is a dialog centered on the screen.
  *
- * <p>A dismissed confirm window answers {@link Answer#CANCEL} where the dialog offered Cancel,
- * and {@link Answer#NO} otherwise.
- *
- * <p>A suppressed confirm or input prompt answers its suppressed default, so a test whose
- * path depends on the answer passes the default that path needs; otherwise it silently takes
- * the "user said no" branch.
+ * <p>A suppressed choice dialog answers its {@link Choice#suppressedAnswer()}, so code that runs
+ * with dialogs suppressed takes only the path of that answer.
  */
 public final class OptionDialogs {
 
@@ -81,13 +74,11 @@ public final class OptionDialogs {
     }
 
     public static void showInfoMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(
-            parent, Strings.get(titleKey), message.resolve(), MessageType.INFORMATION, LOG::trace, false
-        );
+        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.INFORMATION);
     }
 
     public static void showErrorMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), MessageType.ERROR, LOG::error, true);
+        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.ERROR);
     }
 
     /**
@@ -95,129 +86,74 @@ public final class OptionDialogs {
      * string resources are missing.
      */
     public static void showFatalErrorMessage(String message) {
-        showMessageDialog(null, FATAL_ERROR_TITLE, message, MessageType.ERROR, LOG::error, true);
+        showMessageDialog(null, FATAL_ERROR_TITLE, message, Alert.ERROR);
     }
 
     public static void showWarningMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(
-            parent, Strings.get(titleKey), message.resolve(), MessageType.WARNING, LOG::warn, false
-        );
-    }
-
-    public static Answer showConfirmDialog(@Nullable Component parent, Confirm confirm) {
-        var title = Strings.get(confirm.titleKey());
-        var message = confirm.message().resolve();
-        LOG.trace(message);
-
-        if (isSuppressed()) {
-            return confirm.suppressedDefault();
-        }
-
-        try {
-            var buttons = confirm.buttons();
-            var pane = new JOptionPane(message, confirm.messageType().value, buttons.value);
-            showOptionPane(pane, parent, title);
-
-            return pane.getValue() instanceof Integer value ? buttons.answerOf(value) : buttons.dismissedAnswer;
-        } catch (HeadlessException e) {
-            LOG.error("HeadlessException showing confirm dialog", e);
-            return confirm.suppressedDefault();
-        }
-    }
-
-    public static @Nullable String showInputDialog(
-        @Nullable Component parent,
-        String titleKey,
-        LocalizedMessage message
-    ) {
-        return showInputDialog(parent, titleKey, message, null);
-    }
-
-    public static @Nullable String showInputDialog(
-        @Nullable Component parent,
-        String titleKey,
-        LocalizedMessage prompt,
-        @Nullable String suppressedDefault
-    ) {
-        var title = Strings.get(titleKey);
-        var message = prompt.resolve();
-        LOG.trace(message);
-
-        if (isSuppressed()) {
-            return suppressedDefault;
-        }
-
-        try {
-            var pane = new JOptionPane(
-                message, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null, null, null
-            );
-            pane.setWantsInput(true);
-            showOptionPane(pane, parent, title);
-
-            var value = pane.getInputValue();
-            return value == JOptionPane.UNINITIALIZED_VALUE ? null : (String) value;
-        } catch (HeadlessException e) {
-            LOG.error("HeadlessException showing input dialog", e);
-            return suppressedDefault;
-        }
+        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.WARNING);
     }
 
     /**
-     * @return the index in {@link Choice#buttonLabels()} of the button pressed, or
-     *     {@link JOptionPane#CLOSED_OPTION} if the window was dismissed or the dialog suppressed
+     * @return the answer of the action pressed, {@link Choice#cancelAnswer()} if Cancel was pressed
+     *     or the window was dismissed, or {@link Choice#suppressedAnswer()} if the dialog is
+     *     suppressed
      */
-    public static int showChoiceDialog(@Nullable Component parent, Choice choice) {
-        if (isSuppressed()) {
-            return JOptionPane.CLOSED_OPTION;
-        }
-
+    public static <A> A showChoiceDialog(@Nullable Component parent, Choice<A> choice) {
         var title = Strings.get(choice.titleKey());
         var message = choice.message().resolve();
         LOG.trace("{}", message);
 
-        try {
-            var labels = choice.buttonLabels();
-            var pane = new JOptionPane(
-                message,
-                choice.messageType().value,
-                JOptionPane.DEFAULT_OPTION,
-                null,
-                labels.toArray(),
-                labels.get(choice.defaultButton())
-            );
-            showOptionPane(pane, parent, title);
-
-            return pane.getValue() instanceof String label ? labels.indexOf(label) : JOptionPane.CLOSED_OPTION;
-        } catch (HeadlessException e) {
-            LOG.error("HeadlessException showing choice dialog", e);
-            return JOptionPane.CLOSED_OPTION;
+        if (isSuppressed()) {
+            return choice.suppressedAnswer();
         }
+
+        var actions = Stream.concat(Stream.of(choice.firstAction()), choice.otherActions().stream()).toList();
+        var options = Stream.concat(actions.stream().map(Button::labelKey), Stream.of(Strings.BUTTON_CANCEL))
+            .map(labelKey -> new Option(Strings.get(labelKey)))
+            .toArray(Option[]::new);
+        var defaultIndex = switch (choice.defaultButton()) {
+            case FIRST_ACTION -> 0;
+            case CANCEL -> options.length - 1;
+        };
+        var pane = new JOptionPane(
+            message,
+            choice.messageType().value,
+            JOptionPane.DEFAULT_OPTION,
+            null,
+            options,
+            options[defaultIndex]
+        );
+        showOptionPane(pane, parent, title);
+
+        var pressed = pane.getValue();
+
+        for (var i = 0; i < actions.size(); i++) {
+            if (options[i] == pressed) {
+                return actions.get(i).answer();
+            }
+        }
+
+        return choice.cancelAnswer();
     }
 
     private static void showMessageDialog(
         @Nullable Component parent,
         String title,
         String message,
-        MessageType messageType,
-        Consumer<? super String> logger,
-        boolean beep
+        Alert alert
     ) {
-        logger.accept(message);
+        alert.log.accept(message);
 
         if (isSuppressed()) {
             return;
         }
 
-        if (beep) {
+        if (alert.beeps) {
             UIUtils.beep();
         }
 
-        try {
-            var pane = new JOptionPane(message, messageType.value);
-            showOptionPane(pane, parent, title);
-        } catch (HeadlessException e) {
-            LOG.error("HeadlessException showing message dialog", e);
-        }
+        var pane = new JOptionPane(message, alert.icon);
+        showOptionPane(pane, parent, title);
     }
 
     private static @Nullable Window defaultParent() {
@@ -263,9 +199,8 @@ public final class OptionDialogs {
             if (component instanceof JLabel label) {
                 var text = label.getText();
 
-                // Skip icon-only labels (null/empty text) and HTML labels, which
-                // wrap and measure themselves correctly and need no padding.
-                if (text != null && !text.isEmpty() && !text.toLowerCase(Locale.ROOT).startsWith("<html")) {
+                // Skip icon-only labels (null/empty text), which need no padding.
+                if (text != null && !text.isEmpty()) {
                     var current = label.getPreferredSize();
                     var padded = new Dimension(current.width + MESSAGE_LABEL_CLIP_PAD, current.height);
 
@@ -287,65 +222,73 @@ public final class OptionDialogs {
         }
     }
 
-    /** Public so windows not built from {@code JOptionPane} honor the same flag. */
-    public static boolean isSuppressed() {
+    private static boolean isSuppressed() {
         return GraphicsEnvironment.isHeadless() || suppressDialogs;
     }
 
-    /** The content of a confirm dialog. */
-    public record Confirm(
-        String titleKey,
-        LocalizedMessage message,
-        ConfirmButtons buttons,
-        MessageType messageType,
-        Answer suppressedDefault
-    ) {}
+    /** A button of a choice dialog that does something, and the answer that pressing it gives. */
+    public record Button<A>(String labelKey, A answer) {}
 
-    /** The content of a dialog whose buttons the caller names. */
-    public record Choice(
-        String titleKey,
-        LocalizedMessage message,
-        MessageType messageType,
-        List<String> buttonLabels,
-        int defaultButton
-    ) {
-        public Choice {
-            buttonLabels = List.copyOf(buttonLabels);
-            Objects.checkIndex(defaultButton, buttonLabels.size());
-        }
-    }
-
-    public enum Answer {
-        YES,
-        NO,
+    /** The button of a choice dialog that pressing Return presses. */
+    public enum DefaultButton {
+        FIRST_ACTION,
         CANCEL
     }
 
-    public enum ConfirmButtons {
-        YES_NO(JOptionPane.YES_NO_OPTION, Answer.NO),
-        YES_NO_CANCEL(JOptionPane.YES_NO_CANCEL_OPTION, Answer.CANCEL);
-
-        private final int value;
-        private final Answer dismissedAnswer;
-
-        ConfirmButtons(int value, Answer dismissedAnswer) {
-            this.value = value;
-            this.dismissedAnswer = dismissedAnswer;
+    /**
+     * The content of a question that the user answers with one button. Every question has a Cancel
+     * button besides its actions, so no action is one. Pressing Cancel and dismissing the window
+     * both answer {@code cancelAnswer}.
+     */
+    public record Choice<A>(
+        String titleKey,
+        LocalizedMessage message,
+        MessageType messageType,
+        Button<A> firstAction,
+        List<Button<A>> otherActions,
+        A cancelAnswer,
+        DefaultButton defaultButton,
+        A suppressedAnswer
+    ) {
+        public Choice {
+            otherActions = List.copyOf(otherActions);
         }
 
-        private Answer answerOf(int optionPaneValue) {
-            return switch (optionPaneValue) {
-                case JOptionPane.YES_OPTION -> Answer.YES;
-                case JOptionPane.NO_OPTION -> Answer.NO;
-                case JOptionPane.CANCEL_OPTION -> Answer.CANCEL;
-                default -> dismissedAnswer;
-            };
+        /**
+         * A question that does one action or cancels it. The action is the default button.
+         *
+         * @return the question, which answers {@code true} for the action
+         */
+        public static Choice<Boolean> actionOrCancel(ActionOrCancel content) {
+            return new Choice<>(
+                content.titleKey(),
+                content.message(),
+                content.messageType(),
+                new Button<>(content.actionKey(), true),
+                List.of(),
+                false,
+                DefaultButton.FIRST_ACTION,
+                content.suppressedAnswer()
+            );
         }
     }
 
+    /**
+     * The content of a question that does one action or cancels it.
+     *
+     * @param actionKey the key of the label of the action's button
+     * @param suppressedAnswer {@code true} to do the action where the dialog is suppressed
+     */
+    public record ActionOrCancel(
+        String titleKey,
+        LocalizedMessage message,
+        MessageType messageType,
+        String actionKey,
+        boolean suppressedAnswer
+    ) {}
+
+    /** The icon of a choice dialog. */
     public enum MessageType {
-        ERROR(JOptionPane.ERROR_MESSAGE),
-        INFORMATION(JOptionPane.INFORMATION_MESSAGE),
         WARNING(JOptionPane.WARNING_MESSAGE),
         QUESTION(JOptionPane.QUESTION_MESSAGE);
 
@@ -353,6 +296,38 @@ public final class OptionDialogs {
 
         MessageType(int value) {
             this.value = value;
+        }
+    }
+
+    private enum Alert {
+        INFORMATION(JOptionPane.INFORMATION_MESSAGE, LOG::trace, false),
+        WARNING(JOptionPane.WARNING_MESSAGE, LOG::warn, false),
+        ERROR(JOptionPane.ERROR_MESSAGE, LOG::error, true);
+
+        private final int icon;
+        private final Consumer<String> log;
+        private final boolean beeps;
+
+        Alert(int icon, Consumer<String> log, boolean beeps) {
+            this.icon = icon;
+            this.log = log;
+            this.beeps = beeps;
+        }
+    }
+
+    // JOptionPane makes a button labeled with toString() for this, and reports the pressed button
+    // as the object itself. It is not a record, so that two equal labels stay two objects.
+    private static final class Option {
+
+        private final String label;
+
+        private Option(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
         }
     }
 }

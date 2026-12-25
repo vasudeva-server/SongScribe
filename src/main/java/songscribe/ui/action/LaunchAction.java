@@ -79,7 +79,7 @@ public class LaunchAction extends AbstractAction {
         } catch (Exception ex) {
             LOG.error("Failed to spawn process for {}", app.command, ex);
             OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_LAUNCH_ERROR, LocalizedMessage.of(Strings.ERROR_LAUNCH_FAILED, new LocalizedMessage(app.nameKey))
+                null, Strings.ALERT_TITLE_LAUNCH_ERROR, LocalizedMessage.of(Strings.ERROR_LAUNCH_FAILED, LocalizedMessage.of(app.nameKey))
             );
         }
     }

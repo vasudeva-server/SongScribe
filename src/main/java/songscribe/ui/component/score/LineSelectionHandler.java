@@ -292,7 +292,7 @@ class LineSelectionHandler {
                 OptionDialogs.showWarningMessage(
                     null,
                     Strings.ALERT_TITLE_GRACE_NOTE_WARNING,
-                    new LocalizedMessage(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE)
+                    LocalizedMessage.of(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE)
                 );
                 yield true;
             }

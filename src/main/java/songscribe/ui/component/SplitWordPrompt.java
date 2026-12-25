@@ -19,8 +19,6 @@
  */
 package songscribe.ui.component;
 
-import java.util.List;
-
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
@@ -36,9 +34,6 @@ import songscribe.ui.OptionDialogs;
  * the user canceled, and the edit must not be made. Nothing is asked when the edit splits no word.
  */
 final class SplitWordPrompt {
-
-    private static final int CANCEL_OPTION = 0;
-    private static final int CONTINUE_OPTION = 1;
 
     private SplitWordPrompt() {
     }
@@ -63,14 +58,14 @@ final class SplitWordPrompt {
     }
 
     private static boolean confirm(String titleKey, String messageKey) {
-        var choice = new OptionDialogs.Choice(
+        var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
             titleKey,
-            new LocalizedMessage(messageKey),
+            LocalizedMessage.of(messageKey),
             OptionDialogs.MessageType.QUESTION,
-            List.of(Strings.get(Strings.BUTTON_CANCEL), Strings.get(Strings.BUTTON_CONTINUE)),
-            CONTINUE_OPTION
-        );
+            Strings.BUTTON_CONTINUE,
+            false
+        ));
 
-        return OptionDialogs.showChoiceDialog(null, choice) == CONTINUE_OPTION;
+        return OptionDialogs.showChoiceDialog(null, choice);
     }
 }

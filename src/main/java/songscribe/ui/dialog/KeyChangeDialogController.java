@@ -106,8 +106,8 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         return switch (KeyEditFitCalculator.judge(KeyEdit.of(site, values), lyricMeasurement)) {
             case FITS -> ValidationResult.valid();
             case EDITED_LINE_FULL -> refusal(editedLineFull());
-            case OTHER_LINE_FULL -> refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE));
-            case LINE_IN_SAME_KEY_FULL ->refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
+            case OTHER_LINE_FULL -> refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_KEY_CHANGE));
+            case LINE_IN_SAME_KEY_FULL ->refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         };
     }
 
@@ -117,7 +117,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
 
     private LocalizedMessage editedLineFull() {
         return switch (site) {
-            case KeyChangeSite.LineKey _ -> new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE);
+            case KeyChangeSite.LineKey _ -> LocalizedMessage.of(Strings.ERROR_LINE_FULL_KEY_CHANGE);
             case KeyChangeSite.ExistingKeyChange _, KeyChangeSite.NewPosition _ ->
                 FitRefusals.elementDoesNotFit(ElementType.Kind.KEY_CHANGE);
         };

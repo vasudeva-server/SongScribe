@@ -326,7 +326,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(lineComponent),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_NO_ROOM)
+                LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM)
             );
             return true;
         }
@@ -541,7 +541,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(grace.component()),
                 Strings.ALERT_TITLE_INSERT_ERROR,
-                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM)
+                LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM)
             );
             return;
         }
@@ -588,7 +588,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(component),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_SAME_PITCH)
+                LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_SAME_PITCH)
             );
 
             return;

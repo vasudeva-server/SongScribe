@@ -53,6 +53,6 @@ public final class PrintAction extends UIAction {
             return;
         }
 
-        OptionDialogs.showInfoMessage(getMainFrame(), Strings.ALERT_TITLE_PRINT, new LocalizedMessage(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
+        OptionDialogs.showInfoMessage(getMainFrame(), Strings.ALERT_TITLE_PRINT, LocalizedMessage.of(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
     }
 }

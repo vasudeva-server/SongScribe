@@ -255,10 +255,10 @@ class KeyChangeDialogControllerTest extends UnitTest {
             line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, KEY_CHANGE_INDEX));
         Function<Line, KeyChangeSite> newPosition = line -> new KeyChangeSite.NewPosition(line, BETWEEN_TWO_NOTES);
 
-        var keyChangeOverflows = new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE);
+        var keyChangeOverflows = LocalizedMessage.of(Strings.ERROR_LINE_FULL_KEY_CHANGE);
         var noRoomOnThisLine = LocalizedMessage.of(
-            Strings.ERROR_LINE_FULL_ELEMENT, new LocalizedMessage(Strings.LABEL_ELEMENT_CATEGORY_KEY_CHANGE));
-        var noRoomForAccidentals = new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE);
+            Strings.ERROR_LINE_FULL_ELEMENT, LocalizedMessage.of(Strings.LABEL_ELEMENT_CATEGORY_KEY_CHANGE));
+        var noRoomForAccidentals = LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE);
 
         return Stream.of(
             new RefusalCase("a line key change on a full line",

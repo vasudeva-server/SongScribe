@@ -86,7 +86,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
 
         return ValidationResult.invalid(new ValidationFailure(
             Strings.ALERT_TITLE_LINES_DO_NOT_FIT,
-            new LocalizedMessage(Strings.ALERT_FONT_CHANGE_INVALID)
+            LocalizedMessage.of(Strings.ALERT_FONT_CHANGE_INVALID)
         ));
     }
 

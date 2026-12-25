@@ -112,7 +112,7 @@ public final class SelectionActionApplier {
             case REMOVAL -> OptionDialogs.showErrorMessage(
                 score,
                 Strings.ALERT_TITLE_LINE_TOO_FULL,
-                new LocalizedMessage(Strings.ERROR_LINE_FULL_REMOVAL)
+                LocalizedMessage.of(Strings.ERROR_LINE_FULL_REMOVAL)
             );
         }
     }

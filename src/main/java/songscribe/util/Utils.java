@@ -105,7 +105,7 @@ public final class Utils {
         withDesktop(
             desktop -> desktop.browse(new URI(webPage)),
             Strings.ALERT_TITLE_BROWSER_ERROR,
-            new LocalizedMessage(Strings.ERROR_WEBPAGE_OPEN)
+            LocalizedMessage.of(Strings.ERROR_WEBPAGE_OPEN)
         );
     }
 
@@ -113,7 +113,7 @@ public final class Utils {
         withDesktop(
             desktop -> desktop.mail(new URI("mailto", email, null)),
             Strings.ALERT_TITLE_EMAIL_ERROR,
-            new LocalizedMessage(Strings.ERROR_EMAIL_OPEN)
+            LocalizedMessage.of(Strings.ERROR_EMAIL_OPEN)
         );
     }
 

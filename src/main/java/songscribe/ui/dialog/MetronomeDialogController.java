@@ -82,7 +82,7 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
     }
 
     private static ValidationResult refusal(String titleKey, String messageKey) {
-        return ValidationResult.invalid(new ValidationFailure(titleKey, new LocalizedMessage(messageKey)));
+        return ValidationResult.invalid(new ValidationFailure(titleKey, LocalizedMessage.of(messageKey)));
     }
 
     @Override

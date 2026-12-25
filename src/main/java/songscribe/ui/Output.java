@@ -21,8 +21,6 @@ package songscribe.ui;
 
 import java.awt.Component;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
 import songscribe.lint.LintReport;
 
@@ -32,42 +30,29 @@ import songscribe.lint.LintReport;
  */
 public enum Output {
 
-    SAVE {
+    SAVE(Strings.ALERT_TITLE_SAVE, Strings.ALERT_OUTPUT_PRINT_OR_EXPORT) {
         @Override
-        String titleKey() {
-            return Strings.ALERT_TITLE_SAVE;
-        }
+        boolean confirmWithFindings(Component parent) {
+            var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
+                super.titleKey,
+                LocalizedMessage.of(Strings.ALERT_OUTPUT_SAVE_ANYWAY, super.warning()),
+                OptionDialogs.MessageType.WARNING,
+                Strings.BUTTON_SAVE,
+                true
+            ));
 
-        @Override
-        String blockedOutputKey() {
-            return Strings.ALERT_OUTPUT_PRINT_OR_EXPORT;
-        }
-
-        @Override
-        @Nullable String questionKey() {
-            return Strings.ALERT_OUTPUT_SAVE_ANYWAY;
+            return OptionDialogs.showChoiceDialog(parent, choice);
         }
     },
 
-    PRINT {
-        @Override
-        String titleKey() {
-            return Strings.ALERT_TITLE_PRINT;
-        }
+    PRINT(Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT);
 
-        @Override
-        String blockedOutputKey() {
-            return Strings.ALERT_OUTPUT_PRINT;
-        }
-    };
+    private final String titleKey;
+    private final String blockedOutputKey;
 
-    abstract String titleKey();
-
-    abstract String blockedOutputKey();
-
-    /** @return the question that lets the user make this output anyway, or {@code null} if it is refused */
-    @Nullable String questionKey() {
-        return null;
+    Output(String titleKey, String blockedOutputKey) {
+        this.titleKey = titleKey;
+        this.blockedOutputKey = blockedOutputKey;
     }
 
     /**
@@ -79,29 +64,15 @@ public enum Output {
      * every other output.
      */
     public boolean confirm(Component parent, LintReport lintReport) {
-        if (lintReport.isEmpty()) {
-            return true;
-        }
+        return lintReport.isEmpty() || confirmWithFindings(parent);
+    }
 
-        var titleKey = titleKey();
-        var blockedOutput = Strings.get(blockedOutputKey());
-        var questionKey = questionKey();
+    boolean confirmWithFindings(Component parent) {
+        OptionDialogs.showWarningMessage(parent, titleKey, warning());
+        return false;
+    }
 
-        if (questionKey == null) {
-            OptionDialogs.showWarningMessage(
-                parent, titleKey, LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, blockedOutput, "")
-            );
-            return false;
-        }
-
-        var confirm = new OptionDialogs.Confirm(
-            titleKey,
-            LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, blockedOutput, Strings.get(questionKey)),
-            OptionDialogs.ConfirmButtons.YES_NO,
-            OptionDialogs.MessageType.WARNING,
-            OptionDialogs.Answer.YES
-        );
-
-        return OptionDialogs.showConfirmDialog(parent, confirm) == OptionDialogs.Answer.YES;
+    private LocalizedMessage warning() {
+        return LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, LocalizedMessage.of(blockedOutputKey));
     }
 }

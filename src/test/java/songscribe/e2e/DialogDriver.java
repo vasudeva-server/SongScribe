@@ -25,14 +25,12 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Objects;
 import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 
 import org.assertj.swing.core.GenericTypeMatcher;
@@ -178,12 +176,16 @@ final class DialogDriver {
         app.pause();
     }
 
-    void pressYes(JOptionPaneFixture confirmation) {
-        pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
+    void pressSave(JOptionPaneFixture alert) {
+        pressButton(alert, Strings.get(Strings.BUTTON_SAVE));
     }
 
-    void pressNo(JOptionPaneFixture confirmation) {
-        pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
+    void pressRevert(JOptionPaneFixture alert) {
+        pressButton(alert, Strings.get(Strings.BUTTON_REVERT));
+    }
+
+    void pressAlertCancel(JOptionPaneFixture alert) {
+        pressButton(alert, Strings.get(Strings.BUTTON_CANCEL));
     }
 
     void pressOk(AbstractContainerFixture<?, ?, ?> window) {

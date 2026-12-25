@@ -270,7 +270,7 @@ public class LineComponent extends ScoreComponent
         document.setOverflowWarningShown(true);
 
         SwingUtilities.invokeLater(() -> OptionDialogs.showWarningMessage(
-            null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, new LocalizedMessage(Strings.ALERT_LINES_DO_NOT_FIT)));
+            null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, LocalizedMessage.of(Strings.ALERT_LINES_DO_NOT_FIT)));
     }
 
     @Override

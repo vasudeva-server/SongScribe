@@ -312,7 +312,7 @@ public final class PlaybackController {
             OptionDialogs.showErrorMessage(
                 null,
                 Strings.ALERT_TITLE_PLAYBACK_ERROR,
-                new LocalizedMessage(Strings.ERROR_PLAYBACK_UNEXPECTED)
+                LocalizedMessage.of(Strings.ERROR_PLAYBACK_UNEXPECTED)
             );
             return;
         }

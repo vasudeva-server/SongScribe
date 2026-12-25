@@ -126,7 +126,7 @@ public class MainFrame extends JFrame {
             OptionDialogs.showErrorMessage(
                 null,
                 Strings.ALERT_TITLE_INITIALIZATION_ERROR,
-                new LocalizedMessage(Strings.ERROR_DIRECTORY_CREATE)
+                LocalizedMessage.of(Strings.ERROR_DIRECTORY_CREATE)
             );
         }
 
@@ -816,26 +816,28 @@ public class MainFrame extends JFrame {
         }
 
         var docName = getDisplayName();
-        var saveIdx = 0;
-        var dontSaveIdx = 1;
-        var choice = new OptionDialogs.Choice(
+        var choice = new OptionDialogs.Choice<>(
             Strings.CONFIRM_TITLE_SAVE_CHANGES,
             LocalizedMessage.of(Strings.CONFIRM_SAVE_MODIFIED, docName),
             OptionDialogs.MessageType.QUESTION,
-            List.of(
-                Strings.get(Strings.BUTTON_SAVE),
-                Strings.get(Strings.BUTTON_DONT_SAVE),
-                Strings.get(Strings.BUTTON_CANCEL)
-            ),
-            saveIdx
+            new OptionDialogs.Button<>(Strings.BUTTON_SAVE, UnsavedChanges.SAVE),
+            List.of(new OptionDialogs.Button<>(Strings.BUTTON_DONT_SAVE, UnsavedChanges.DISCARD)),
+            UnsavedChanges.CANCEL,
+            OptionDialogs.DefaultButton.FIRST_ACTION,
+            UnsavedChanges.CANCEL
         );
-        var answer = OptionDialogs.showChoiceDialog(this, choice);
 
-        if (answer == saveIdx) {
-            return SaveAction.createAction(this).perform(this);
-        }
+        return switch (OptionDialogs.showChoiceDialog(this, choice)) {
+            case SAVE -> SaveAction.createAction(this).perform(this);
+            case DISCARD -> true;
+            case CANCEL -> false;
+        };
+    }
 
-        return answer == dontSaveIdx;
+    private enum UnsavedChanges {
+        SAVE,
+        DISCARD,
+        CANCEL
     }
 
     void updateTitle() {
@@ -930,7 +932,7 @@ public class MainFrame extends JFrame {
             OptionDialogs.showInfoMessage(
                 this,
                 Strings.ALERT_TITLE_FILES_NOT_OPENED,
-                new LocalizedMessage(Strings.ALERT_FILES_NOT_OPENED)
+                LocalizedMessage.of(Strings.ALERT_FILES_NOT_OPENED)
             );
         }
     }
@@ -979,15 +981,15 @@ public class MainFrame extends JFrame {
     /** The document must have a file: {@link SongDocument#getFile()} is not null. */
     public void revertToSaved() {
         var file = scoreView.getDocument().requireFile();
-        var confirm = new OptionDialogs.Confirm(
+        var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
             Strings.CONFIRM_TITLE_REVERT_TO_SAVED,
-            new LocalizedMessage(Strings.CONFIRM_REVERT_TO_SAVED),
-            OptionDialogs.ConfirmButtons.YES_NO,
+            LocalizedMessage.of(Strings.CONFIRM_REVERT_TO_SAVED),
             OptionDialogs.MessageType.QUESTION,
-            OptionDialogs.Answer.NO
-        );
+            Strings.BUTTON_REVERT,
+            false
+        ));
 
-        if (OptionDialogs.showConfirmDialog(this, confirm) != OptionDialogs.Answer.YES) {
+        if (!OptionDialogs.showChoiceDialog(this, choice)) {
             return;
         }
 
@@ -1031,7 +1033,7 @@ public class MainFrame extends JFrame {
             OptionDialogs.showErrorMessage(
                 this,
                 Strings.ALERT_TITLE_FILE_ERROR,
-                new LocalizedMessage(Strings.ERROR_FILE_SAVE)
+                LocalizedMessage.of(Strings.ERROR_FILE_SAVE)
             );
             return false;
         }
@@ -1042,8 +1044,8 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * The user has already confirmed the save, because a "No" after the file chooser discards the
-     * user's choice of file.
+     * The user has already confirmed the save, because a Cancel after the file chooser discards
+     * the user's choice of file.
      */
     private boolean chooseFileAndWrite() {
         var document = scoreView.getDocument();

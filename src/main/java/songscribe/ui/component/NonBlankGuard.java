@@ -88,7 +88,7 @@ public final class NonBlankGuard extends InputVerifier {
             rememberCurrentText();
         } else {
             // Beeps as well as showing the alert; see OptionDialogs.
-            OptionDialogs.showErrorMessage(field, Strings.ALERT_TITLE_INVALID_ENTRY, new LocalizedMessage(Strings.ALERT_FIELD_EMPTY));
+            OptionDialogs.showErrorMessage(field, Strings.ALERT_TITLE_INVALID_ENTRY, LocalizedMessage.of(Strings.ALERT_FIELD_EMPTY));
             field.setText(previousText);
         }
 

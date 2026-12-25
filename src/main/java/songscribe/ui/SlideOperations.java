@@ -119,7 +119,7 @@ public final class SlideOperations {
         } else {
             if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
                 OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(lineFullMessage(slide))
+                    null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide))
                 );
 
                 return EditResult.REPORTED;

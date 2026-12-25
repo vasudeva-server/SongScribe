@@ -1,6 +1,6 @@
 # `OptionDialogs`
 
-Rules for a user-facing alert, confirm or input prompt.
+Rules for a user-facing alert or confirm.
 
 ## Rules
 

@@ -33,7 +33,7 @@ import songscribe.Strings;
  * changes to the list the constructor was given.
  *
  * <p>An argument may itself be a {@code LocalizedMessage}, which the presenter resolves along
- * with the pattern. A nested message takes no arguments of its own, so nesting is one level deep.
+ * with the pattern.
  *
  * @param key  a {@link songscribe.Strings} constant, never a raw string literal
  * @param args the pattern arguments, in the order {@code key}'s pattern indexes them; empty when
@@ -43,14 +43,6 @@ public record LocalizedMessage(String key, List<Object> args) {
 
     public LocalizedMessage {
         args = List.copyOf(args);
-    }
-
-    /**
-     * @param key a {@link songscribe.Strings} constant whose value contains no
-     *            {@code MessageFormat} placeholders
-     */
-    public LocalizedMessage(String key) {
-        this(key, List.of());
     }
 
     /**
@@ -66,10 +58,9 @@ public record LocalizedMessage(String key, List<Object> args) {
             return Strings.get(key);
         }
 
-        // A nested message carries no arguments of its own, so one level is the whole of it.
         var resolvedArgs = args
             .stream()
-            .map(arg -> arg instanceof LocalizedMessage nested ? Strings.get(nested.key()) : arg)
+            .map(arg -> arg instanceof LocalizedMessage nested ? nested.resolve() : arg)
             .toArray();
 
         return Strings.get(key, resolvedArgs);

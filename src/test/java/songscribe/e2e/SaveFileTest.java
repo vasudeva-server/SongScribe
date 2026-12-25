@@ -50,8 +50,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Saving a song.
  * <p>
  * A real click inserts a note with no lyric, the linter reports it, and Save, Save As and the close
- * of the window then ask before they write. "No" writes nothing, leaves the window's current file as
- * it was and keeps the Messages panel's rows; "Yes" writes the file. The checks are unit-tested.
+ * of the window then ask before they write. "Cancel" writes nothing, leaves the window's current file
+ * as it was and keeps the Messages panel's rows; "Save" writes the file. The checks are unit-tested.
  * <p>
  * The unsaved-changes mark in the window title and the state of Revert to Saved follow a save, an
  * Undo past it, a Redo back to it and a revert; which positions in the undo history are clean is
@@ -88,58 +88,58 @@ class SaveFileTest extends E2ETest {
     }
 
     @Test
-    void testNoOnSaveWritesNothingAndKeepsTheCurrentFileTheModifiedStateAndTheRows(@TempDir Path directory)
+    void testCancelOnSaveWritesNothingAndKeepsTheCurrentFileTheModifiedStateAndTheRows(@TempDir Path directory)
         throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
         var rows = panel.rowCount();
 
-        dialogs.pressNo(confirmationOf(SaveAction.class));
+        dialogs.pressAlertCancel(confirmationOf(SaveAction.class));
 
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(score.scoreView().getDocument().getFile()).as("the current file is unchanged")
             .isEqualTo(file.toFile());
         assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
-        assertThat(panel.rowCount()).as("No on Save keeps the rows").isEqualTo(rows);
+        assertThat(panel.rowCount()).as("Cancel on Save keeps the rows").isEqualTo(rows);
     }
 
     @Test
-    void testYesOnSaveWritesTheFile(@TempDir Path directory) throws IOException {
+    void testSaveOnTheLintQuestionWritesTheFile(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
 
-        dialogs.pressYes(confirmationOf(SaveAction.class));
+        dialogs.pressSave(confirmationOf(SaveAction.class));
 
         assertThat(Files.readString(file)).as("the file is written").contains(WRITTEN_FILE_MARKER);
         assertThat(undo.isModified()).as("the song is saved").isFalse();
     }
 
     @Test
-    void testNoOnSaveAsWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
+    void testCancelOnSaveAsWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
         var rows = panel.rowCount();
 
-        dialogs.pressNo(confirmationOf(SaveAsAction.class));
+        dialogs.pressAlertCancel(confirmationOf(SaveAsAction.class));
 
-        assertThat(Files.readString(file)).as("No on Save As writes nothing").isEqualTo(UNTOUCHED_CONTENT);
-        assertThat(panel.rowCount()).as("No on Save As keeps the rows").isEqualTo(rows);
+        assertThat(Files.readString(file)).as("Cancel on Save As writes nothing").isEqualTo(UNTOUCHED_CONTENT);
+        assertThat(panel.rowCount()).as("Cancel on Save As keeps the rows").isEqualTo(rows);
     }
 
     @Test
-    void testNoOnTheWindowCloseWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
+    void testCancelOnTheWindowCloseWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
         var rows = panel.rowCount();
 
-        // "Don't Save" here quits the process; "Save" leads to the lint confirmation, and its "No"
+        // "Don't Save" here quits the process; "Save" leads to the lint confirmation, and its "Cancel"
         // cancels the quit.
         var frame = MainFrame.getInstance();
         var saveChanges = dialogs.awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
         saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
-        dialogs.pressButton(saveChanges, Strings.get(Strings.BUTTON_SAVE));
+        dialogs.pressSave(saveChanges);
         var closeAlert = dialogs.awaitAlert();
         closeAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
-        dialogs.pressNo(closeAlert);
+        dialogs.pressAlertCancel(closeAlert);
 
-        assertThat(Files.readString(file)).as("No on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
-        assertThat(panel.rowCount()).as("No on the close keeps the rows").isEqualTo(rows);
+        assertThat(Files.readString(file)).as("Cancel on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
+        assertThat(panel.rowCount()).as("Cancel on the close keeps the rows").isEqualTo(rows);
     }
 
     /**
@@ -204,7 +204,7 @@ class SaveFileTest extends E2ETest {
 
         var revert = dialogs.awaitAlertFromMenu(REVERT_TO_SAVED, SaveFileTest::isRevertToSaved);
         revert.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
-        dialogs.pressYes(revert);
+        dialogs.pressRevert(revert);
 
         assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
         requireClean(cleanTitle, "Revert to Saved");

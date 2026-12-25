@@ -625,7 +625,7 @@ public class PreferencesDialog extends BaseDialog {
                 OptionDialogs.showErrorMessage(
                     getMainFrame(),
                     Strings.ALERT_TITLE_PLAYBACK_ERROR,
-                    new LocalizedMessage(Strings.ERROR_SCALE_PLAY)
+                    LocalizedMessage.of(Strings.ERROR_SCALE_PLAY)
                 );
             }
         }

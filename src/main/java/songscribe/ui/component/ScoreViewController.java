@@ -480,7 +480,7 @@ public final class ScoreViewController {
         SwingUtilities.invokeLater(() -> OptionDialogs.showErrorMessage(
             null,
             Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
-            new LocalizedMessage(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
+            LocalizedMessage.of(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
     }
 
     @Handler(priority = HandlerPriority.HIGH)
@@ -783,17 +783,15 @@ public final class ScoreViewController {
         }
     }
 
-    private static final int REMOVE_AND_PASTE_OPTION = 0;
-
     private static boolean confirmRemoveLeadingBreathMark() {
-        var choice = new OptionDialogs.Choice(
+        var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
             Strings.CONFIRM_TITLE_PASTE,
-            new LocalizedMessage(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK),
+            LocalizedMessage.of(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK),
             OptionDialogs.MessageType.WARNING,
-            List.of(Strings.get(Strings.BUTTON_REMOVE_AND_PASTE), Strings.get(Strings.BUTTON_CANCEL)),
-            REMOVE_AND_PASTE_OPTION
-        );
-        return OptionDialogs.showChoiceDialog(null, choice) == REMOVE_AND_PASTE_OPTION;
+            Strings.BUTTON_REMOVE_AND_PASTE,
+            false
+        ));
+        return OptionDialogs.showChoiceDialog(null, choice);
     }
 
     /**
@@ -829,7 +827,7 @@ public final class ScoreViewController {
 
             if (elements.size() == 1) {
                 OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
+                    null, Strings.ALERT_TITLE_PASTE, LocalizedMessage.of(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
                 return new PastePreparation.Stopped(FragmentInsertOutcome.DECLINED_BY_ALERT);
             }
 
@@ -909,14 +907,14 @@ public final class ScoreViewController {
 
 
             OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
+                null, Strings.ALERT_TITLE_PASTE, LocalizedMessage.of(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
             return FragmentInsertOutcome.DECLINED_BY_ALERT;
         }
 
         var fits = FitRefusals.accepts(
             EditFitGate.judge(edit, score.getLyricMeasurement()), null,
             () -> OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(Strings.ERROR_LINE_FULL_PASTE)));
+                null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
 
         return fits ? null : FragmentInsertOutcome.LINE_FULL;
     }

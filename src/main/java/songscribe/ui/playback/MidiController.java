@@ -167,7 +167,7 @@ public final class MidiController {
             closeDevices(openedReceiver, openedSequencer, openedSynthesizer);
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
-                new LocalizedMessage(Strings.ALERT_SOUND_INIT_FAILED)
+                LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED)
             ));
             publishInstruments(new InstrumentState.Unavailable());
             return;

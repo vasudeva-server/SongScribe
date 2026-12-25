@@ -61,7 +61,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Selection** — `SelectionCoordinator`, `Selection`, drag selection, `SweepRange`, or hit regions: [Selection](guides/subsystems/selection.md) and [Selection concepts](guides/concepts/selection.md).
 - **Song tempo** — `Tempo`, `TempoMarking`, `TempoMap`, `MetronomeMarks`, or a tempo change or beat change: [Song Tempo](guides/subsystems/song-tempo.md).
 - **Playback** — `MidiSequenceBuilder`, `PlaybackTrack`, `PlayOrder`, `PlaybackController`, `MidiController`, `SequencePlayer`, `NotePreview`, or any MIDI sound the app makes: [Playback](guides/subsystems/playback.md).
-- **`JOptionPane`-based alerts, confirms, or input prompts**: [OptionDialogs](guides/conventions/option-dialogs.md).
+- **`JOptionPane`-based alerts or confirms**: [OptionDialogs](guides/conventions/option-dialogs.md).
 - **Complex dialogs** (`BaseDialog`, `StandardDialog`, tabs, validation/commit lifecycle), **or the controller behind one** (`DialogOps`, `DialogController`, any `*Controller` in `ui/dialog/`): [Dialogs](guides/conventions/dialogs.md). It states what a dialog may and may not touch, which is the rule a controller exists to keep, and that the controller rather than the dialog is what carries tests.
 - **User preferences** (`Prefs`, `PrefsKey`, `user-defaults.json`, `system-defaults.json`, `PrefsDidChangeNotification`): [Preferences](guides/conventions/prefs.md).
 - **Bindings** (`Bindings`, `Property`, `ObservableValue`, `ObservableView`, `ValueProperty`, `ViewProperty`, `StoredProperty`, `WritableValue`, `Transform`, `Timing`, `Controls`, `Widgets`), or wiring a Swing listener for state a binding could carry: [Bindings](guides/conventions/bindings.md).

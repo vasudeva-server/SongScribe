@@ -287,7 +287,7 @@ public final class ScoreView
 
                 if (!PageModel.fitsEveryPageSize(lineWidth)) {
                     LOG.error("Refused to open {}: line width {} does not fit the page", file.getName(), lineWidth);
-                    yield refuse(new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
+                    yield refuse(LocalizedMessage.of(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
                 }
 
                 setDocument(new SongDocument(song, loaded.report(), format.isSaveFormat() ? file : null));
@@ -297,7 +297,7 @@ public final class ScoreView
             }
             case SongLoadResult.NewerVersion e -> {
                 LOG.error("Could not open '{}': document version is newer than the application supports", file.getName(), e.cause());
-                yield refuse(new LocalizedMessage(Strings.ERROR_FILE_OPEN_NEWER_VERSION));
+                yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_OPEN_NEWER_VERSION));
             }
             case SongLoadResult.DamagedLegacyDocument e -> {
                 var fileName = file.getName();

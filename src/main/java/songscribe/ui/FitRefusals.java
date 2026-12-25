@@ -49,7 +49,7 @@ public final class FitRefusals {
      * Says "this line", so it is only for a refusal where the element's own line has no room.
      */
     public static LocalizedMessage elementDoesNotFit(ElementType.Kind kind) {
-        return LocalizedMessage.of(Strings.ERROR_LINE_FULL_ELEMENT, new LocalizedMessage(kind.labelKey()));
+        return LocalizedMessage.of(Strings.ERROR_LINE_FULL_ELEMENT, LocalizedMessage.of(kind.labelKey()));
     }
 
     /** @param parent {@code null} for the default */
@@ -62,7 +62,7 @@ public final class FitRefusals {
             }
             case EDITED_LINE_FULL -> tellEditedLineFull.run();
             case OTHER_LINE_FULL -> OptionDialogs.showErrorMessage(
-                parent, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
+                parent, Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         }
 
         return false;
