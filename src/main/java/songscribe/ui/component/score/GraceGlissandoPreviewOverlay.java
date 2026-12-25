@@ -20,8 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.geom.Rectangle2D;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
@@ -41,13 +39,7 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
     }
 
     @Override
-    protected @Nullable Rectangle2D getInkBoundsSs() {
-        var line = getTargetLine();
-
-        if (line == null) {
-            return null;
-        }
-
+    protected @Nullable InkSource inkSource(LineComponent line) {
         var graceIndex = PreviewElementManager.graceHostPreviewSourceIndexOn(line);
 
         if (graceIndex == null) {
@@ -62,21 +54,13 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        // previewInvariants() builds a full LineInvariants, which is wasted while the recorded ink
-        // is still current.
-        if (inkIsStale()) {
-            var invariants = line.previewInvariants();
-
-            if (invariants == null) {
-                return null;
-            }
-
+        // The glissando is drawn at the X of its notes, so the recording is already in place.
+        return new InkSource(0, () -> {
             // A preview element is not on the line, so no beam can span it.
             var hostAnchors = SlideLayout.NoteAnchors.of(previewElement, lockedXSs, Beaming.UNBEAMED);
-            setDisplayList(DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
-                g2, graceIndex, hostAnchors, invariants)));
-        }
 
-        return getDisplayListInkSs();
+            return DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
+                g2, graceIndex, hostAnchors, line.previewInvariants()));
+        });
     }
 }

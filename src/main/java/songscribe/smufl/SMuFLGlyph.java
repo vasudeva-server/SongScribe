@@ -20,6 +20,13 @@
 
 package songscribe.smufl;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
+
 /**
  * SMuFL glyphs used by SongScribe, with their canonical SMuFL name and Unicode codepoint.
  * Codepoints are from the SMuFL 1.4 specification.
@@ -107,12 +114,20 @@ public enum SMuFLGlyph {
     MET_NOTE_8TH_UP("metNote8thUp", '\uECA7'),
     MET_AUGMENTATION_DOT("metAugmentationDot", '\uECB7');
 
+    private static final Map<String, SMuFLGlyph> BY_STRING = Arrays.stream(values())
+        .collect(Collectors.toUnmodifiableMap(SMuFLGlyph::asString, Function.identity()));
+
     private final String smuflName;
     private final char codepoint;
 
     SMuFLGlyph(String smuflName, char codepoint) {
         this.smuflName = smuflName;
         this.codepoint = codepoint;
+    }
+
+    /** Null when {@code str} is not exactly one glyph of this enum. */
+    public static @Nullable SMuFLGlyph ofString(String str) {
+        return BY_STRING.get(str);
     }
 
     public String smuflName() {

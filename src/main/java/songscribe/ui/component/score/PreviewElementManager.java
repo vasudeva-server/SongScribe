@@ -36,6 +36,7 @@ import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.LayoutResult;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
@@ -71,6 +72,12 @@ public final class PreviewElementManager {
         StaffPosition staffPosition,
         boolean overElementX,
         boolean overElementHead) {
+    }
+
+    /**
+     * The preview that a line shows, with what is needed to draw it there.
+     */
+    record ShownPreview(StaffElement element, PreviewHover hover, LayoutResult layoutResult) {
     }
 
     /**
@@ -282,34 +289,32 @@ public final class PreviewElementManager {
         }
     }
 
-    static boolean shouldShowPreviewOn(LineComponent lc) {
-        return activePreviewElementOn(lc) != null && lc.isPreviewElementVisible();
+    /** Null when {@code lc} shows no preview. */
+    static @Nullable ShownPreview shownPreviewOn(LineComponent lc) {
+        var current = hover;
+        var element = lc.getPreviewElement();
+        var layoutResult = lc.getLayoutResult();
+
+        if (current == null || current.line() != lc || element == null || layoutResult == null) {
+            return null;
+        }
+
+        if (lc.getScoreView().getMode() == Mode.SELECT || !lc.isPreviewElementVisible()) {
+            return null;
+        }
+
+        return new ShownPreview(element, current, layoutResult);
     }
 
     /**
      * Null when no connecting glissando should be drawn there.
      */
     static @Nullable Integer graceHostPreviewSourceIndexOn(LineComponent lc) {
-        if (!shouldShowPreviewOn(lc)) {
+        if (shownPreviewOn(lc) == null) {
             return null;
         }
 
         return EditModeManager.getGraceModeManager().hostPreviewGraceIndexOn(lc);
-    }
-
-    /**
-     * Null when {@code lc} carries no preview at all.
-     */
-    private static @Nullable StaffElement activePreviewElementOn(LineComponent lc) {
-        if (!hasPreviewElement(lc) || lc.getScoreView().getMode() == Mode.SELECT) {
-            return null;
-        }
-
-        if (lc.getLayoutResult() == null) {
-            return null;
-        }
-
-        return lc.getPreviewElement();
     }
 
     public static void hidePreviewElement(boolean clear) {

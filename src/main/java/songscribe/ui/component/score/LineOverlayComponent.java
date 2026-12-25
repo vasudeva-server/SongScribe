@@ -25,12 +25,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.font.FontRenderContext;
-import java.awt.geom.Rectangle2D;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.smufl.BBox;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
 
@@ -69,7 +69,7 @@ public abstract class LineOverlayComponent extends JComponent {
     private double lastViewPxPerSs;
 
     @Nullable
-    private Rectangle2D lastInkBoundsSs;
+    private BBox lastInkBoundsSs;
 
     private final Point lineOriginInComponentViewPx = new Point();
 
@@ -142,16 +142,18 @@ public abstract class LineOverlayComponent extends JComponent {
     /**
      * Null while the overlay is hidden. Current whenever {@link #renderOverlay(Graphics2D)} runs.
      */
-    protected final @Nullable Rectangle2D getLastInkBoundsSs() {
+    protected final @Nullable BBox getLastInkBoundsSs() {
         return lastInkBoundsSs;
     }
 
     /**
-     * Null when there is nothing to draw. In staff spaces relative to the target line's origin;
+     * Null when there is nothing to draw. In staff spaces relative to the origin of {@code line};
      * must cover every pixel {@link #renderOverlay(Graphics2D)} touches, <b>including stroke
      * width</b>.
+     *
+     * @param line the target line
      */
-    protected abstract @Nullable Rectangle2D getInkBoundsSs();
+    protected abstract @Nullable BBox getInkBoundsSs(LineComponent line);
 
     /**
      * Draws in the line's staff-space coordinates; {@link #paintComponent(Graphics)} has applied
@@ -207,7 +209,7 @@ public abstract class LineOverlayComponent extends JComponent {
             return;
         }
 
-        var inkSs = getInkBoundsSs();
+        var inkSs = getInkBoundsSs(line);
 
         if (inkSs == null) {
             hideOverlay();
@@ -216,10 +218,10 @@ public abstract class LineOverlayComponent extends JComponent {
 
         // Round outwards to whole device pixels before padding, so the pad is a true extra
         // pixel rather than part of the rounding.
-        var leftViewPx = (int) Math.floor(lineOriginViewPx.x + inkSs.getMinX() * viewPxPerSs) - INK_PAD_VIEW_PX;
-        var topViewPx = (int) Math.floor(lineOriginViewPx.y + inkSs.getMinY() * viewPxPerSs) - INK_PAD_VIEW_PX;
-        var rightViewPx = (int) Math.ceil(lineOriginViewPx.x + inkSs.getMaxX() * viewPxPerSs) + INK_PAD_VIEW_PX;
-        var bottomViewPx = (int) Math.ceil(lineOriginViewPx.y + inkSs.getMaxY() * viewPxPerSs) + INK_PAD_VIEW_PX;
+        var leftViewPx = (int) Math.floor(lineOriginViewPx.x + inkSs.leftSs() * viewPxPerSs) - INK_PAD_VIEW_PX;
+        var topViewPx = (int) Math.floor(lineOriginViewPx.y + inkSs.topSs() * viewPxPerSs) - INK_PAD_VIEW_PX;
+        var rightViewPx = (int) Math.ceil(lineOriginViewPx.x + inkSs.rightSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
+        var bottomViewPx = (int) Math.ceil(lineOriginViewPx.y + inkSs.bottomSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
 
         lastLineOriginViewPx = lineOriginViewPx;
         lastViewPxPerSs = viewPxPerSs;

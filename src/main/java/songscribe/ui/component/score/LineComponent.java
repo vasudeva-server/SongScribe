@@ -915,15 +915,8 @@ public class LineComponent extends ScoreComponent
         return ElementFrame.LINE_LEVEL;
     }
 
-    /**
-     * Null when this line has no layout yet.
-     */
-    @Nullable
+    /** The line must have a layout. */
     LineInvariants previewInvariants() {
-        if (layoutResult == null) {
-            return null;
-        }
-
         return lineRenderer.buildInvariants();
     }
 

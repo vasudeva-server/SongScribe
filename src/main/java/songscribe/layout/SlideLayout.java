@@ -194,14 +194,10 @@ public sealed interface SlideLayout {
         }
 
         public Rectangle2D.Double inkBoundsSs() {
-            var bbox = SMuFLMetadata.bboxSs(GLYPH);
-
-            return new Rectangle2D.Double(
-                originXSs + bbox.leftSs(),
-                originYSs + bbox.topSs(),
-                bbox.widthSs(),
-                bbox.heightSs()
-            );
+            return SMuFLMetadata.bboxSs(GLYPH)
+                .translateXSs(originXSs)
+                .translateYSs(originYSs)
+                .toRectangle();
         }
     }
 }

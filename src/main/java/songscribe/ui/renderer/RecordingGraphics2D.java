@@ -29,6 +29,7 @@ import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.Image;
 import java.awt.Paint;
+import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
@@ -49,28 +50,21 @@ import java.awt.image.RenderedImage;
 import java.awt.image.renderable.RenderableImage;
 import java.text.AttributedCharacterIterator;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.font.TextMeasurement;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
-import songscribe.util.GraphicUtils;
 
 /**
  * A {@link Graphics2D} that records what a renderer draws instead of painting it, producing a
  * {@link DisplayList} whose union is the renderer's exact ink bounds.
  * <p>
- * <b>State is not shadowed.</b> The state lives only in a delegate, and every drawing method reads {@link #getTransform()} back from it at draw time. Caching the transform would
- * misplace ledger lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine}
+ * <b>State is not shadowed.</b> The state lives only in a delegate, and every drawing method reads
+ * {@link #getTransform()} back from it at draw time. Caching the transform would misplace ledger lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine}
  * rotates the transform around a single {@code fill} call.
  * <p>
  * <b>No drawing method may delegate.</b> A drawing method wired to the delegate would contribute
@@ -87,23 +81,10 @@ import songscribe.util.GraphicUtils;
  */
 final class RecordingGraphics2D extends Graphics2D {
 
-    private static final Logger LOG = LoggerFactory.getLogger(RecordingGraphics2D.class);
-
     /**
      * Keeping the delegate's image 1×1 makes any painting that escapes into it a no-op.
      */
     private static final int SCRATCH_SIZE = 1;
-
-    /**
-     * The key is total — a glyph vector depends on the glyph and the size and nothing else — so
-     * nothing is ever invalidated. Deliberately not a cache of composed display lists keyed by
-     * element configuration: a forgotten field in that key paints a stale glyph.
-     */
-    private static final Map<GlyphKey, GlyphVector> GLYPH_VECTOR_CACHE = new ConcurrentHashMap<>();
-
-    private static final Map<String, SMuFLGlyph> GLYPHS_BY_STRING = glyphsByString();
-
-    private static final Set<String> LOGGED_UNMEASURABLE = ConcurrentHashMap.newKeySet();
 
     private final Graphics2D delegate;
     private final List<DisplayList.Drawable> drawables;
@@ -123,21 +104,8 @@ final class RecordingGraphics2D extends Graphics2D {
         this.drawables = drawables;
     }
 
-    private record GlyphKey(SMuFLGlyph glyph, float fontSize) {
-    }
-
-    private static Map<String, SMuFLGlyph> glyphsByString() {
-        var byString = new HashMap<String, SMuFLGlyph>();
-
-        for (var glyph : SMuFLGlyph.values()) {
-            byString.putIfAbsent(glyph.asString(), glyph);
-        }
-
-        return Map.copyOf(byString);
-    }
-
     DisplayList displayList() {
-        return new DisplayList(List.copyOf(drawables));
+        return new DisplayList(drawables);
     }
 
     private static UnsupportedOperationException notRecordable(String operation) {
@@ -156,79 +124,20 @@ final class RecordingGraphics2D extends Graphics2D {
         recordFill(getStroke().createStrokedShape(shape));
     }
 
-    private void recordGlyph(GlyphVector glyphVector, Rectangle2D glyphBoundsSs, float x, float y) {
-        var placement = getTransform();
-        placement.translate(x, y);
-        record(new DisplayList.GlyphInk(
-            glyphVector,
-            placement,
-            placement.createTransformedShape(glyphBoundsSs).getBounds2D()));
-    }
-
-    /**
-     * Measures from SMuFL metadata, not the outline: the layout treats the metadata as
-     * authoritative, so {@code getVisualBounds} would disagree with the layout the overlay sits in.
-     */
-    private static Rectangle2D metadataBoundsSs(SMuFLGlyph glyph, float fontSize) {
-        var bbox = SMuFLMetadata.bboxSs(glyph);
-        var scale = fontSize / BravuraFont.SIZE_SS;
-
-        return new Rectangle2D.Double(
-            bbox.leftSs() * scale,
-            bbox.topSs() * scale,
-            bbox.widthSs() * scale,
-            bbox.heightSs() * scale);
-    }
-
-    private static GlyphVector glyphVector(SMuFLGlyph glyph, Font font) {
-        return GLYPH_VECTOR_CACHE.computeIfAbsent(
-            new GlyphKey(glyph, font.getSize2D()),
-            key -> recordableGlyphVector(key.glyph().asString(), font));
-    }
-
-    /**
-     * Shapes through {@link TextMeasurement}, because the recorded vector is replayed and so
-     * carries its context's positioning decisions. Fractional metrics are load-bearing: with them
-     * off, glyph positions round to whole font units, and the replay zoom magnifies that into
-     * stair-stepping. {@link TextMeasurement} and {@code LineOverlayComponent.paintComponent} both
-     * apply {@link GraphicUtils#setRenderingHints}, so recording and replay agree.
-     */
-    private static GlyphVector recordableGlyphVector(String str, Font font) {
-        return TextMeasurement.glyphVector(str, font);
-    }
-
-    /**
-     * Skipping would clip visible artwork with no error, and throwing is not an option: this runs
-     * on the EDT during mouse tracking.
-     */
-    private static Rectangle2D fallbackBoundsSs(String str, GlyphVector glyphVector) {
-        if (LOGGED_UNMEASURABLE.add(str)) {
-            LOG.warn("No SMuFL metadata for drawn string '{}'; measuring its outline instead", str);
-        }
-
-        return glyphVector.getVisualBounds();
-    }
-
     @Override
     public void drawString(String str, float x, float y) {
-        if (str.isEmpty()) {
-            return;
-        }
-
         var font = getFont();
-        var glyph = GLYPHS_BY_STRING.get(str);
+        var fontSize = font.getSize2D();
+        var glyph = SMuFLGlyph.ofString(str);
 
-        if (glyph != null) {
-            recordGlyph(
-                glyphVector(glyph, font),
-                metadataBoundsSs(glyph, font.getSize2D()),
-                x,
-                y);
+        if (glyph == null || !font.equals(BravuraFont.font().deriveFont(fontSize))) {
+            drawGlyphVector(TextMeasurement.glyphVector(str, font), x, y);
             return;
         }
 
-        var glyphVector = recordableGlyphVector(str, font);
-        recordGlyph(glyphVector, fallbackBoundsSs(str, glyphVector), x, y);
+        var placement = getTransform();
+        placement.translate(x, y);
+        record(DisplayList.GlyphInk.of(glyph, fontSize, placement));
     }
 
     @Override
@@ -248,7 +157,7 @@ final class RecordingGraphics2D extends Graphics2D {
 
     @Override
     public void drawGlyphVector(GlyphVector glyphVector, float x, float y) {
-        recordGlyph(glyphVector, glyphVector.getVisualBounds(), x, y);
+        recordFill(glyphVector.getOutline(x, y));
     }
 
     @Override
@@ -313,20 +222,6 @@ final class RecordingGraphics2D extends Graphics2D {
 
     @Override
     public void drawPolyline(int[] xPoints, int[] yPoints, int pointCount) {
-        recordDraw(polyline(xPoints, yPoints, pointCount, false));
-    }
-
-    @Override
-    public void drawPolygon(int[] xPoints, int[] yPoints, int pointCount) {
-        recordDraw(polyline(xPoints, yPoints, pointCount, true));
-    }
-
-    @Override
-    public void fillPolygon(int[] xPoints, int[] yPoints, int pointCount) {
-        recordFill(polyline(xPoints, yPoints, pointCount, true));
-    }
-
-    private static Path2D polyline(int[] xPoints, int[] yPoints, int pointCount, boolean close) {
         var path = new Path2D.Double();
 
         for (var i = 0; i < pointCount; i++) {
@@ -337,11 +232,17 @@ final class RecordingGraphics2D extends Graphics2D {
             }
         }
 
-        if (close && pointCount > 0) {
-            path.closePath();
-        }
+        recordDraw(path);
+    }
 
-        return path;
+    @Override
+    public void drawPolygon(int[] xPoints, int[] yPoints, int pointCount) {
+        recordDraw(new Polygon(xPoints, yPoints, pointCount));
+    }
+
+    @Override
+    public void fillPolygon(int[] xPoints, int[] yPoints, int pointCount) {
+        recordFill(new Polygon(xPoints, yPoints, pointCount));
     }
 
     @Override
@@ -570,8 +471,8 @@ final class RecordingGraphics2D extends Graphics2D {
     }
 
     @Override
-    public Shape getClip() {
-        return delegate.getClip();
+    public @Nullable Shape getClip() {
+        return null;
     }
 
     @Override
@@ -595,8 +496,8 @@ final class RecordingGraphics2D extends Graphics2D {
     }
 
     @Override
-    public Rectangle getClipBounds() {
-        return delegate.getClipBounds();
+    public @Nullable Rectangle getClipBounds() {
+        return null;
     }
 
     @Override

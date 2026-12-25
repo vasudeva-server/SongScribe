@@ -12,7 +12,7 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Ink recording*: both types, no tests. Nothing to order. No unclear owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -38,22 +38,11 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 
 ## Findings raised
 
-- **→ Step 3.** The canonical constructor of `DisplayList` (`:44`) does not copy its list.
-- **→ Step 3.** `PreviewElementOverlay.renderOverlay` (`:115`) repeats the color and replay logic of
-  `RecordedInkOverlay` (`:106`), and adds a translate.
-- **→ Step 3.** `PreviewElementOverlay` applies `elementXSs` by hand two times: to the bounds (`:110-111`)
-  and to the paint (`:120`). A positioned view of the list is missing.
-- **→ Step 3.** `RecordingGraphics2D.GLYPHS_BY_STRING` and `glyphsByString()` (`:105`, `:136-144`) are a
-  function of `SMuFLGlyph`. The construction of glyph ink (`glyphVector`, `metadataBoundsSs`,
-  `fallbackBoundsSs` and the cache, `:178-220`) is a function of `GlyphInk`.
-- **→ Step 3.** `GlyphInk` (`DisplayList.java:64`) takes `boundsSs` as a free component of a public record,
-  so it can disagree with `placement`.
-- **→ Step 3, Step 5.** `Drawable`, `GlyphInk`, `ShapeInk` and the accessor `drawables` are public, and only
-  `RecordingGraphics2D` and `DisplayList` use them.
-- **→ Step 4.** The Javadoc claim "the renderers set no color" is false (`DisplayList.java:53-54`,
-  `RecordedInkOverlay.java:108-109`, `PreviewElementOverlay.java:117-118`): `StaffElementRenderer:308`,
-  `ArticulationRenderer:75` and `SlideRenderer:215,238` set one.
-- **→ Step 4.** The Javadoc of `RecordedInkOverlay` (`:34-35`) says "the two slide previews", and one
-  subclass exists. The comment at `RecordingGraphics2D.java:531` restates its Javadoc.
+- **→ Step 4.** The Javadoc of `RecordedInkOverlay` says "the two slide previews", and one subclass for a
+  slide exists. The Javadoc of `LineOverlayComponent` says "the slide previews".
+- **→ Step 4.** `smufl/BBox.java`: the Javadoc speaks only of glyph ink from a pen origin, and the box is now
+  also the type of recorded ink bounds and overlay bounds.
+- **→ Step 7.** The suite gate must run the e2e steps that show the preview element, the preview glissando of
+  a grace note, the insertion marker and the hit region of a fall. Step 3 changed the code of each.
 
 ## Domain promises decided

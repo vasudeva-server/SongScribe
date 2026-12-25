@@ -22,12 +22,12 @@ package songscribe.ui.component.score;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
-import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementType;
 import songscribe.engraving.StaffPosition;
+import songscribe.smufl.BBox;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
@@ -75,10 +75,8 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
     }
 
     @Override
-    protected @Nullable Rectangle2D getInkBoundsSs() {
-        var line = getTargetLine();
-
-        if (line == null || targetIndex == null) {
+    protected @Nullable BBox getInkBoundsSs(LineComponent line) {
+        if (targetIndex == null) {
             return null;
         }
 
@@ -99,13 +97,12 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
         var bottomYSs = middleLineYSs + StaffPosition.MAX.toSs();
         var halfThicknessSs = INSERTION_POINT_THICKNESS_SS / 2;
 
-        return new Rectangle2D.Double(
-            xSs - halfThicknessSs, topYSs, INSERTION_POINT_THICKNESS_SS, bottomYSs - topYSs);
+        return new BBox(xSs - halfThicknessSs, topYSs, xSs + halfThicknessSs, bottomYSs);
     }
 
     /**
      * Draws from the bounds this overlay was sized to, so the geometry can never disagree with
-     * them; the cached rectangle is current here.
+     * them; the cached bounds are current here.
      */
     @Override
     protected void renderOverlay(Graphics2D g2) {
@@ -115,9 +112,9 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             return;
         }
 
-        var xSs = boundsSs.getCenterX();
-        var topYSs = boundsSs.getMinY();
-        var bottomYSs = boundsSs.getMaxY();
+        var xSs = (boundsSs.leftSs() + boundsSs.rightSs()) / 2;
+        var topYSs = boundsSs.topSs();
+        var bottomYSs = boundsSs.bottomSs();
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(ScoreColors.getPreviewElementColor());

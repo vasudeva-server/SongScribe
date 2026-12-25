@@ -21,10 +21,11 @@
 package songscribe.ui.component.score;
 
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.smufl.BBox;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
@@ -37,14 +38,23 @@ import songscribe.util.GraphicsState;
  * the two can never disagree.
  *
  * <h2>Staleness</h2>
- * Subclasses record only while {@link #inkIsStale()}, and mark the ink stale via
- * {@link #markInkStale()} when something the renderers read has changed.
+ * The ink is recorded one time and replayed until {@link #markInkStale()}. Call that when something
+ * the renderers read has changed. A new origin X alone needs no new recording.
  */
 public abstract class RecordedInkOverlay extends LineOverlayComponent {
 
-    private DisplayList displayList = DisplayList.EMPTY;
+    /** Null while the ink is stale. */
+    private @Nullable DisplayList recording = null;
 
-    private boolean displayListIsStale = true;
+    /** Where the current bounds are placed. */
+    private double originXSs = 0;
+
+    /**
+     * @param originXSs where the origin of the recording goes, from the origin of the line
+     * @param recorder  runs only while the ink is stale
+     */
+    protected record InkSource(double originXSs, Supplier<DisplayList> recorder) {
+    }
 
     protected RecordedInkOverlay(OverlayHost host) {
         super(host);
@@ -74,34 +84,42 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     }
 
     protected final void markInkStale() {
-        displayListIsStale = true;
+        recording = null;
     }
 
-    protected final boolean inkIsStale() {
-        return displayListIsStale;
-    }
+    /** Null when there is nothing to show on {@code line}, which hides the overlay. */
+    protected abstract @Nullable InkSource inkSource(LineComponent line);
 
-    protected final void setDisplayList(DisplayList newDisplayList) {
-        displayList = newDisplayList;
-        displayListIsStale = false;
-    }
+    @Override
+    protected final @Nullable BBox getInkBoundsSs(LineComponent line) {
+        var source = inkSource(line);
 
-    /** Null when nothing was recorded — which for an overlay means there is nothing to show. */
-    protected final @Nullable Rectangle2D getDisplayListInkSs() {
-        return displayList.inkBoundsSs();
-    }
+        if (source == null) {
+            return null;
+        }
 
-    protected final void replayInk(Graphics2D g2) {
-        displayList.replay(g2);
+        var current = recording;
+
+        if (current == null) {
+            current = source.recorder().get();
+            recording = current;
+        }
+
+        originXSs = source.originXSs();
+        var inkSs = current.inkBoundsSs();
+
+        return inkSs == null ? null : inkSs.translateXSs(originXSs);
     }
 
     @Override
-    protected void renderOverlay(Graphics2D g2) {
+    protected final void renderOverlay(Graphics2D g2) {
+        if (recording == null) {
+            throw new IllegalStateException("The overlay is painted with no recorded ink");
+        }
+
         try (var _ = GraphicsState.save(g2)) {
-            // The renderers deliberately never set a color, so the recorded ink is monochrome and
-            // the preview color is applied once, here.
-            g2.setColor(ScoreColors.getPreviewElementColor());
-            replayInk(g2);
+            g2.translate(originXSs, 0);
+            recording.replay(g2, ScoreColors.getPreviewElementColor());
         }
     }
 }

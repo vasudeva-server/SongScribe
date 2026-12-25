@@ -20,6 +20,8 @@
 
 package songscribe.smufl;
 
+import java.awt.geom.Rectangle2D;
+
 /**
  * Where a glyph's ink reaches, in staff spaces with Y-down (screen) convention, measured
  * from the pen origin the glyph draws from.
@@ -40,6 +42,14 @@ public record BBox(double leftSs, double topSs, double rightSs, double bottomSs)
             throw new IllegalArgumentException(
                 "topSs (%s) must be <= bottomSs (%s)".formatted(topSs, bottomSs));
         }
+    }
+
+    public static BBox of(Rectangle2D boundsSs) {
+        return new BBox(boundsSs.getMinX(), boundsSs.getMinY(), boundsSs.getMaxX(), boundsSs.getMaxY());
+    }
+
+    public Rectangle2D.Double toRectangle() {
+        return new Rectangle2D.Double(leftSs, topSs, widthSs(), heightSs());
     }
 
     public double widthSs() {

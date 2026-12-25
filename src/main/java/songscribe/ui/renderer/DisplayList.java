@@ -20,51 +20,104 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Rectangle2D;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.font.TextMeasurement;
+import songscribe.smufl.BBox;
+import songscribe.smufl.BravuraFont;
+import songscribe.smufl.SMuFLGlyph;
+import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
- * The ink a renderer produced, captured by {@link RecordingGraphics2D} instead of painted.
+ * The ink a renderer produced, captured by {@link #record} instead of painted.
  * <p>
  * Everything in the list is in staff spaces, relative to the origin the renderers drew from.
  * Position is not part of the list: a caller translates {@code g2} before {@link #replay} and
  * offsets {@link #inkBoundsSs} by the same amount. {@link #inkBoundsSs} and {@link #replay} read
  * the same list, so a component's bounds cannot disagree with what it paints.
- *
- * @param drawables the recorded ink, in draw order
  */
-public record DisplayList(List<Drawable> drawables) {
+public final class DisplayList {
 
-    public static final DisplayList EMPTY = new DisplayList(List.of());
+    private final List<Drawable> drawables;
+    private final @Nullable BBox inkBoundsSs;
 
-    public sealed interface Drawable permits GlyphInk, ShapeInk {
+    DisplayList(List<Drawable> drawables) {
+        this.drawables = List.copyOf(drawables);
+        inkBoundsSs = this.drawables.stream()
+            .map(Drawable::boundsSs)
+            .reduce(BBox::union)
+            .orElse(null);
+    }
 
-        Rectangle2D boundsSs();
+    sealed interface Drawable permits GlyphInk, ShapeInk {
 
-        /**
-         * The color is the caller's: the renderers set none, so an overlay applies its preview
-         * color once.
-         */
+        BBox boundsSs();
+
+        /** Paints in the current color of {@code g2}. */
         void paint(Graphics2D g2);
     }
 
-    /**
-     * Bounds come from SMuFL metadata rather than the outline — see {@link RecordingGraphics2D}.
-     *
-     * @param boundsSs    metadata ink bounds, already transformed by {@code placement}
-     */
-    public record GlyphInk(GlyphVector glyphVector, AffineTransform placement, Rectangle2D boundsSs)
-        implements Drawable {
+    static final class GlyphInk implements Drawable {
+
+        /**
+         * The key is total — a glyph vector depends on the glyph and the size and nothing else — so
+         * nothing is ever invalidated. Do not cache composed display lists keyed by element
+         * configuration: a forgotten field in that key paints a stale glyph.
+         */
+        private static final Map<GlyphKey, GlyphVector> GLYPH_VECTOR_CACHE = new ConcurrentHashMap<>();
+
+        private final GlyphVector glyphVector;
+        private final BBox glyphBoundsSs;
+        private final AffineTransform placement;
+
+        private GlyphInk(GlyphVector glyphVector, BBox glyphBoundsSs, AffineTransform placement) {
+            this.glyphVector = glyphVector;
+            this.glyphBoundsSs = glyphBoundsSs;
+            this.placement = placement;
+        }
+
+        private record GlyphKey(SMuFLGlyph glyph, float fontSize) {
+        }
+
+        static GlyphInk of(SMuFLGlyph glyph, float fontSize, AffineTransform placement) {
+            // Measured from the SMuFL metadata and not from the outline: the layout treats the
+            // metadata as authoritative, so the visual bounds would disagree with the layout that the
+            // overlay sits in.
+            var glyphBoundsSs = SMuFLMetadata.bboxSs(glyph).scale(fontSize / BravuraFont.SIZE_SS);
+
+            return new GlyphInk(
+                glyphVector(new GlyphKey(glyph, fontSize)), glyphBoundsSs, new AffineTransform(placement));
+        }
+
+        /**
+         * Shapes through {@link TextMeasurement}, because the recorded vector is replayed and so
+         * carries its context's positioning decisions. Fractional metrics are load-bearing: with them
+         * off, glyph positions round to whole font units, and the replay zoom magnifies that into
+         * stair-stepping.
+         */
+        private static GlyphVector glyphVector(GlyphKey glyphKey) {
+            return GLYPH_VECTOR_CACHE.computeIfAbsent(
+                glyphKey,
+                key -> TextMeasurement.glyphVector(
+                    key.glyph().asString(), BravuraFont.font().deriveFont(key.fontSize())));
+        }
+
+        @Override
+        public BBox boundsSs() {
+            return BBox.of(placement.createTransformedShape(glyphBoundsSs.toRectangle()).getBounds2D());
+        }
 
         @Override
         public void paint(Graphics2D g2) {
@@ -78,11 +131,11 @@ public record DisplayList(List<Drawable> drawables) {
     /**
      * A stroked shape is recorded as its outline, so replay always fills.
      */
-    public record ShapeInk(Shape shapeSs) implements Drawable {
+    record ShapeInk(Shape shapeSs) implements Drawable {
 
         @Override
-        public Rectangle2D boundsSs() {
-            return shapeSs.getBounds2D();
+        public BBox boundsSs() {
+            return BBox.of(shapeSs.getBounds2D());
         }
 
         @Override
@@ -114,26 +167,18 @@ public record DisplayList(List<Drawable> drawables) {
     /**
      * Null if nothing was recorded: no ink.
      */
-    @Nullable
-    public Rectangle2D inkBoundsSs() {
-        Rectangle2D bounds = null;
-
-        for (var drawable : drawables) {
-            var drawableBounds = drawable.boundsSs();
-
-            if (bounds == null) {
-                bounds = drawableBounds;
-            } else {
-                bounds = bounds.createUnion(drawableBounds);
-            }
-        }
-
-        return bounds;
+    public @Nullable BBox inkBoundsSs() {
+        return inkBoundsSs;
     }
 
-    public void replay(Graphics2D g2) {
-        for (var drawable : drawables) {
-            drawable.paint(g2);
+    /** All the ink is painted in {@code color}, whatever colors the renderers set. */
+    public void replay(Graphics2D g2, Color color) {
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(color);
+
+            for (var drawable : drawables) {
+                drawable.paint(g2);
+            }
         }
     }
 }

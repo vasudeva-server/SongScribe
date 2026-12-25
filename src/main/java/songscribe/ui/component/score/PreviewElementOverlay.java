@@ -20,19 +20,14 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
-import songscribe.util.GraphicsState;
 
 /**
  * The hover preview element — the ghost note, rest, barline or breath mark that shows what a
@@ -46,14 +41,9 @@ import songscribe.util.GraphicsState;
  *
  * <h2>Slide placeholders</h2>
  * A slide tool's placeholder has no note head; the slide preview components draw for it, so
- * {@link PreviewElementManager#shouldShowPreviewOn} reports this overlay as hidden.
+ * {@link PreviewElementManager#shownPreviewOn} reports this overlay as hidden.
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
-
-    /**
-     * Applied as a translate over {@link #displayList}, never baked into it.
-     */
-    private double elementXSs;
 
     PreviewElementOverlay(OverlayHost host) {
         super(host);
@@ -74,50 +64,20 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     }
 
     @Override
-    protected @Nullable Rectangle2D getInkBoundsSs() {
-        var line = getTargetLine();
+    protected @Nullable InkSource inkSource(LineComponent line) {
+        var preview = PreviewElementManager.shownPreviewOn(line);
 
-        if (line == null || !PreviewElementManager.shouldShowPreviewOn(line)) {
+        if (preview == null) {
             return null;
         }
 
-        var previewElement = line.getPreviewElement();
+        var elementXSs = calculateElementXSs(line, preview);
 
-        if (previewElement == null) {
+        if (elementXSs == null) {
             return null;
         }
 
-        var currentElementXSs = calculateElementXSs(line, previewElement);
-
-        if (currentElementXSs == null) {
-            return null;
-        }
-
-        elementXSs = currentElementXSs;
-
-        if (inkIsStale()) {
-            setDisplayList(recordPreviewElement(line, previewElement));
-        }
-
-        var inkSs = getDisplayListInkSs();
-
-        if (inkSs == null) {
-            return null;
-        }
-
-        return new Rectangle2D.Double(
-            inkSs.getX() + elementXSs, inkSs.getY(), inkSs.getWidth(), inkSs.getHeight());
-    }
-
-    @Override
-    protected void renderOverlay(Graphics2D g2) {
-        try (var _ = GraphicsState.save(g2)) {
-            // The renderers deliberately never set a color, so the recorded ink is monochrome
-            // and the preview color is applied once, here.
-            g2.setColor(ScoreColors.getPreviewElementColor());
-            g2.translate(elementXSs, 0);
-            replayInk(g2);
-        }
+        return new InkSource(elementXSs, () -> recordPreviewElement(line, preview));
     }
 
     /**
@@ -126,24 +86,19 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
      * {@code getMousePosition()}, which Swing can return null from during a repaint and would
      * break snap-to-terminal.
      *
-     * <p>Null when the preview element has no position: no layout, no hover, or no locked X.
+     * <p>Null in grace mode with no locked X.
      */
-    private static @Nullable Double calculateElementXSs(LineComponent line, StaffElement previewElement) {
+    private static @Nullable Double calculateElementXSs(
+        LineComponent line, PreviewElementManager.ShownPreview preview
+    ) {
         if (line.isGraceModeInProgress()) {
             return line.getGraceModeLockedXSs();
         }
 
-        var layoutResult = line.getLayoutResult();
-        var hover = PreviewElementManager.hover();
-
-        if (layoutResult == null || hover == null) {
-            return null;
-        }
-
-        return layoutResult.previewXSs(
-            hover.insertionIndex(),
+        return preview.layoutResult().previewXSs(
+            preview.hover().insertionIndex(),
             PreviewElementManager.getCurrentMouseXSs(),
-            previewElement);
+            preview.element());
     }
 
     /**
@@ -151,21 +106,16 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
      * through {@code hasOverrideElementX()} and would otherwise look the preview element up in
      * the layout, where it does not exist.
      */
-    private DisplayList recordPreviewElement(LineComponent line, StaffElement previewElement) {
-        var invariants = line.previewInvariants();
-        var hover = PreviewElementManager.hover();
-
-        if (invariants == null || hover == null) {
-            return DisplayList.EMPTY;
-        }
-
+    private static DisplayList recordPreviewElement(
+        LineComponent line, PreviewElementManager.ShownPreview preview
+    ) {
         // A renderer draws the preview and never moves it, so the preview is drawn at the hover
         // from a copy.
-        var positioned = previewElement instanceof NoteElement previewNote
-            ? new ElementWrite.SetStaffPosition(hover.staffPosition()).applied(previewNote)
-            : previewElement;
-        var lineFrame = line.gracePreviewLineFrame();
-        var frame = lineFrame.withElement(null, 0);
+        var positioned = preview.element() instanceof NoteElement previewNote
+            ? new ElementWrite.SetStaffPosition(preview.hover().staffPosition()).applied(previewNote)
+            : preview.element();
+        var invariants = line.previewInvariants();
+        var frame = line.gracePreviewLineFrame().withElement(null, 0);
 
         return DisplayList.record(g2 -> {
             StaffElementRenderer.getInstance().render(invariants, frame, positioned, g2);
