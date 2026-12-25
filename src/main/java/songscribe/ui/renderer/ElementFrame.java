@@ -29,14 +29,14 @@ import songscribe.layout.stacking.NoteAttachedStacker;
 public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.Preview {
 
     /**
-     * Every renderer that draws an element at a horizontal position asks this. No device-pixel
-     * snapping.
+     * @return the X of the element in staff spaces, without the displacement of a {@link PreviewShift}:
+     *     the graphics that the element is drawn on must already be translated by it
      */
     double resolveElementXSs(StaffElement element, LineInvariants invariants);
 
     /**
-     * Every renderer of a decoration of a note that can be a preview asks this, so a previewed note's
-     * decorations stack where the committed note's would.
+     * @return layouts that hold the decorations of {@code note}. Those of a previewed note stack where
+     *     the committed note's would.
      */
     DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants);
 

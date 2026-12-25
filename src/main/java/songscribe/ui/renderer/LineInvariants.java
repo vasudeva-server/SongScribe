@@ -30,7 +30,7 @@ import songscribe.layout.LyricFontMetrics;
 import songscribe.ui.ViewScale;
 
 /**
- * Immutable per-line rendering state, built once per {@code LineRenderer.render()} call.
+ * Immutable rendering state of one line.
  * <p>
  * An instance is valid only for the pass it was built for and must not be stored: its
  * {@link ViewScale} is captured at construction, so a kept instance would convert at the old zoom

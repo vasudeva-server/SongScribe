@@ -33,10 +33,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
-import songscribe.dom.Line;
-import songscribe.dom.LyricPosition;
 import songscribe.dom.PlayOrder;
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -96,7 +93,7 @@ public final class PlaybackController {
     private static ScoreView registeredScore = null;
 
     private static PlaybackState state = PlaybackState.STOPPED;
-    private static @Nullable HighlightedLines highlightedLines = null;
+    private static LineHighlights.@Nullable ReachedLines highlightedLines = null;
 
     @Nullable
     private static ElementRangeInLine activeSelection = null;
@@ -151,17 +148,6 @@ public final class PlaybackController {
         return state == PlaybackState.PLAYING;
     }
 
-    /**
-     * The playing line and every line that a lyric span holding the playing note reaches, whose
-     * syllable and connectors are highlighted while the note plays.
-     */
-    private record HighlightedLines(int first, int last) {
-
-        boolean contains(int lineIndex) {
-            return lineIndex >= first && lineIndex <= last;
-        }
-    }
-
     private static void updatePlayingNote(ElementLocation location) {
         var score = registeredScore;
 
@@ -172,7 +158,7 @@ public final class PlaybackController {
         var line = score.getSong().getLine(location.lineIndex());
         var noteIndex = location.elementIndex();
         var playing = new LineHighlights.Playing(line, noteIndex);
-        var reached = linesReached(LyricPosition.at(line, noteIndex));
+        var reached = playing.linesReached();
         var previous = highlightedLines;
 
         if (previous != null) {
@@ -188,29 +174,6 @@ public final class PlaybackController {
         }
 
         highlightedLines = reached;
-    }
-
-    /**
-     * In every script, the span that holds the playing note is the one it opens, or else the one
-     * that covers it.
-     */
-    private static HighlightedLines linesReached(LyricPosition<Line> playingNote) {
-        var playingLineIndex = playingNote.run().index();
-        var first = playingLineIndex;
-        var last = playingLineIndex;
-
-        for (var script : Script.values()) {
-            var chain = playingNote.run().lyricChain(script);
-            var opened = chain.lyricSpan(playingNote);
-            var span = opened != null ? opened : chain.coveringLyricSpan(playingNote);
-
-            if (span != null) {
-                first = Math.min(first, span.opener().run().index());
-                last = Math.max(last, span.end().run().index());
-            }
-        }
-
-        return new HighlightedLines(first, last);
     }
 
     private static void setPlaying(

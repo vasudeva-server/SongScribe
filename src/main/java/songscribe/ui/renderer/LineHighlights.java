@@ -21,7 +21,9 @@
 package songscribe.ui.renderer;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -32,7 +34,6 @@ import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.hit.HitTarget;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
@@ -44,8 +45,87 @@ import songscribe.lint.LintReport;
  */
 public final class LineHighlights {
 
-    /** The note currently sounding during playback. */
+    /**
+     * The note currently sounding during playback.
+     *
+     * @param noteIndex may be past the end of the line, because a value is kept while the line can change
+     */
     public record Playing(Line line, int noteIndex) {
+
+        /**
+         * The places whose syllable is highlighted for as long as this note plays, whether or not a
+         * lyric span of that syllable reaches this note: this note, the first note of its tie chain,
+         * and the paired grace note of that first note, each of which can be on an earlier line.
+         *
+         * @return this note's place first; empty when {@code noteIndex} is past the end of the line
+         */
+        public List<LyricPosition<Line>> syllableHolders() {
+            if (!line.hasIndex(noteIndex)) {
+                return List.of();
+            }
+
+            var playingNote = LyricPosition.at(line, noteIndex);
+            var holders = new ArrayList<LyricPosition<Line>>();
+            holders.add(playingNote);
+            var chainStart = playingNote;
+
+            if (playingNote.element() instanceof NoteElement note) {
+                var firstNote = note.tieChain().getFirst();
+
+                if (firstNote != note) {
+                    chainStart = new LyricPosition<>(Objects.requireNonNull(firstNote.getParentLine()), firstNote);
+                    holders.add(chainStart);
+                }
+            }
+
+            var startLine = chainStart.run();
+            var graceIndex = chainStart.index() - 1;
+
+            if (startLine.hasIndex(graceIndex) && startLine.isPairedGraceNote(graceIndex)) {
+                holders.add(LyricPosition.at(startLine, graceIndex));
+            }
+
+            return holders;
+        }
+
+        /**
+         * The lines whose highlights can depend on this note playing: the playing line, the lines of
+         * the {@link #syllableHolders}, every line that a lyric span holding one of those places
+         * reaches, in any script, and the lines between them.
+         *
+         * @return only the playing line when {@code noteIndex} is past the end of the line
+         */
+        public ReachedLines linesReached() {
+            var playingLineIndex = line.index();
+            var first = playingLineIndex;
+            var last = playingLineIndex;
+
+            for (var holder : syllableHolders()) {
+                first = Math.min(first, holder.run().index());
+                last = Math.max(last, holder.run().index());
+
+                for (var script : Script.values()) {
+                    var chain = holder.run().lyricChain(script);
+                    var opened = chain.lyricSpan(holder);
+                    var span = opened != null ? opened : chain.coveringLyricSpan(holder);
+
+                    if (span != null) {
+                        first = Math.min(first, span.opener().run().index());
+                        last = Math.max(last, span.end().run().index());
+                    }
+                }
+            }
+
+            return new ReachedLines(first, last);
+        }
+    }
+
+    /** A run of consecutive lines of the song, as zero-based line indices, both ends included. */
+    public record ReachedLines(int first, int last) {
+
+        public boolean contains(int lineIndex) {
+            return lineIndex >= first && lineIndex <= last;
+        }
     }
 
     /**
@@ -64,11 +144,8 @@ public final class LineHighlights {
     private final @Nullable Playing playing;
     private final LintReport lintReport;
 
-    /**
-     * The elements of this line the playing note's tie passes over, both notes included, or
-     * {@code null} when nothing is playing or the playing note is not tied.
-     */
-    private final @Nullable ElementRange playingTieRange;
+    /** {@link Playing#syllableHolders}, empty when nothing plays. */
+    private final List<LyricPosition<Line>> playingSyllables;
 
     /** The grace note that sounds with the playing note, or {@code null} when there is none on this line. */
     private final @Nullable Integer playingGraceNoteIndex;
@@ -81,34 +158,14 @@ public final class LineHighlights {
         playing = builder.playing;
         lintReport = builder.lintReport;
 
+        playingSyllables = playing == null ? List.of() : playing.syllableHolders();
+
         // The index is kept across paints, so it can be past the end of the line.
         if (playing != null && playing.line() == line && line.hasIndex(playing.noteIndex())) {
-            playingTieRange = playingTieRange(line, playing.noteIndex());
             playingGraceNoteIndex = line.precedingGraceNoteIndex(playing.noteIndex());
         } else {
-            playingTieRange = null;
             playingGraceNoteIndex = null;
         }
-    }
-
-    private static @Nullable ElementRange playingTieRange(Line line, int noteIndex) {
-        if (!(line.getElement(noteIndex) instanceof NoteElement note)) {
-            return null;
-        }
-
-        var tie = note.tie();
-
-        if (tie == null) {
-            tie = note.incomingTie();
-        }
-
-        if (tie == null) {
-            return null;
-        }
-
-        var placement = line.placementOf(tie);
-
-        return placement == null ? null : placement.range();
     }
 
     public static Builder builder(
@@ -149,13 +206,19 @@ public final class LineHighlights {
 
     /**
      * Does not include grace-cancel coloring.
+     * <p>
+     * The element is playing when the {@link Playing} note is on this line and the element is that note
+     * or the grace note directly before it. A note that is tied to the {@link Playing} note is not
+     * playing for that reason.
      *
-     * @return {@code null} when nothing highlights the element
+     * @return the color of the first {@link ColorPriority} fact that holds for the element, or
+     *     {@code null} when none does
+     * @invariant a {@link Playing} whose note index is past the end of its line makes nothing playing
      */
     public @Nullable Color getElementColor(int elementIndex) {
         var facts = positionFacts(elementIndex);
 
-        if (isElementOrTiePlaying(elementIndex)) {
+        if (isElementPlaying(elementIndex)) {
             facts.add(ColorPriority.PLAYING);
         }
 
@@ -167,11 +230,18 @@ public final class LineHighlights {
     }
 
     /**
-     * The playback highlight extends across the syllable's span: a melisma anchor
-     * ({@link songscribe.dom.SyllableEnd#MELISMA}) stays highlighted while any extender carrier of
-     * its melisma plays, and an anchor that continues its word
-     * ({@link songscribe.dom.SyllableEnd#continuesWord}) while any carrier of its word plays. The
-     * selection test also holds when the syllable itself is selected.
+     * The syllable is playing while its element is ({@link #getElementColor}), and for longer in
+     * these cases, also when the {@link Playing} note is on a later line:
+     * <ul>
+     * <li>under the first note of a tie chain, or under that note's paired grace note, while any
+     * note of the chain is the {@link Playing} note. A syllable under a later note of the chain
+     * plays for another note of the chain only in the two cases below;</li>
+     * <li>a melisma anchor ({@link songscribe.dom.SyllableEnd#MELISMA}), while any extender carrier
+     * of its melisma plays;</li>
+     * <li>an anchor that continues its word ({@link songscribe.dom.SyllableEnd#continuesWord}),
+     * while any carrier of its word plays.</li>
+     * </ul>
+     * The selection test also holds when the syllable itself is selected.
      */
     public Color getLyricColor(int elementIndex, StaffElement element, Script script) {
         var facts = positionFacts(elementIndex);
@@ -188,7 +258,7 @@ public final class LineHighlights {
     }
 
     /**
-     * Tracks the anchor syllable's span-aware playing highlight.
+     * A connector is playing while its anchor syllable is, as {@link #getLyricColor} states.
      *
      * @param sourceElementIndex as
      *                           {@link songscribe.layout.LyricConnectorLayout#sourceElementIndex}
@@ -229,8 +299,8 @@ public final class LineHighlights {
     }
 
     /**
-     * Only {@link HitTarget.Element} carries playback and hover; it is drawn through
-     * {@link #colorFor(HitTarget.Element, int)}.
+     * A {@link HitTarget.Element} takes {@link #colorFor(HitTarget.Element, int)}, because only an element
+     * carries playback and hover.
      *
      * @return {@code null} when nothing highlights the target
      */
@@ -251,7 +321,7 @@ public final class LineHighlights {
     public @Nullable Color colorFor(HitTarget.Element target, int elementIndex) {
         var facts = positionFacts(elementIndex);
 
-        if (isElementOrTiePlaying(elementIndex)) {
+        if (isElementPlaying(elementIndex)) {
             facts.add(ColorPriority.PLAYING);
         }
 
@@ -263,9 +333,8 @@ public final class LineHighlights {
     }
 
     /**
-     * The color of a decoration that belongs to no single note.
-     * <p>
-     * <b>Selection takes precedence over everything else.</b>
+     * The color of a decoration that belongs to no single note. One that belongs to a note takes
+     * {@link #decorationColor(HitTarget, int)}.
      */
     Color decorationColor(HitTarget target) {
         return orElementColor(colorFor(target));
@@ -332,13 +401,8 @@ public final class LineHighlights {
         return lintOn(line.getElement(elementIndex)).flagged();
     }
 
-    private boolean isElementOrTiePlaying(int elementIndex) {
-        return isElementPlaying(elementIndex) || isElementInPlayingTie(elementIndex);
-    }
-
     /**
-     * Package-private because {@code SlideRenderer} and {@code BeamGroupRenderer} need the same
-     * answer as this type's colors.
+     * @param elementIndex may be past the end of the line, where nothing is selected
      */
     boolean isElementSelected(int elementIndex) {
         return selectionProvider.isElementSelected(elementIndex, line);
@@ -357,15 +421,8 @@ public final class LineHighlights {
                 || (playingGraceNoteIndex != null && elementIndex == playingGraceNoteIndex);
     }
 
-    /**
-     * Answers only for the half of the tie in the line being painted.
-     */
-    private boolean isElementInPlayingTie(int elementIndex) {
-        return playingTieRange != null && playingTieRange.contains(elementIndex);
-    }
-
     private boolean isLyricSpanPlaying(int anchorIndex, StaffElement element, Script script) {
-        if (isElementOrTiePlaying(anchorIndex)) {
+        if (isElementPlaying(anchorIndex)) {
             return true;
         }
 
@@ -376,26 +433,17 @@ public final class LineHighlights {
      * @param opener on any line
      */
     private boolean isSpanOfOpenerPlaying(LyricPosition<Line> opener, Script script) {
-        if (playing == null) {
+        if (playingSyllables.isEmpty()) {
             return false;
         }
 
-        var playingLine = playing.line();
-        var noteIndex = playing.noteIndex();
-
-        if (!playingLine.hasIndex(noteIndex)) {
-            return false;
-        }
-
-        var playingNote = LyricPosition.at(playingLine, noteIndex);
-
-        if (playingNote.equals(opener)) {
+        if (playingSyllables.contains(opener)) {
             return true;
         }
 
         var span = opener.run().lyricChain(script).lyricSpan(opener);
 
-        return span != null && span.covers(playingNote);
+        return span != null && span.covers(playingSyllables.getFirst());
     }
 
     public static final class Builder {

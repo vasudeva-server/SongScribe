@@ -86,7 +86,7 @@ public final class TieRenderer {
 
         var bounds = lens.getBounds2D();
         var stretch = SpanStretch.between(
-            new Footprint(bounds.getX(), bounds.getWidth()), startShiftSs, endShiftSs);
+            new Footprint(bounds.getX(), bounds.getWidth()), new SpanStretch.EndShifts(startShiftSs, endShiftSs));
 
         return stretch.transform().createTransformedShape(lens);
     }

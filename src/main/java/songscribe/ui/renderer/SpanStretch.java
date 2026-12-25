@@ -36,8 +36,12 @@ import songscribe.layout.LayoutResult;
  */
 record SpanStretch(Footprint laidOut, Footprint drawn) {
 
-    static SpanStretch between(Footprint laidOut, double startShiftSs, double endShiftSs) {
-        var drawn = Footprint.spanning(laidOut.xSs() + startShiftSs, laidOut.rightXSs() + endShiftSs);
+    /** How far each end of a mark is drawn from where the layout put it. */
+    record EndShifts(double startSs, double endSs) {
+    }
+
+    static SpanStretch between(Footprint laidOut, EndShifts shifts) {
+        var drawn = Footprint.spanning(laidOut.xSs() + shifts.startSs(), laidOut.rightXSs() + shifts.endSs());
 
         return new SpanStretch(laidOut, drawn);
     }
@@ -57,8 +61,9 @@ record SpanStretch(Footprint laidOut, Footprint drawn) {
 
         return between(
             new BeamEnds(first, last).inkFootprint(direction, invariants.layoutResult()),
-            PreviewShift.shiftSsAt(previewShift, line.getElementIndex(first)),
-            PreviewShift.shiftSsAt(previewShift, line.getElementIndex(last)));
+            new EndShifts(
+                PreviewShift.shiftSsAt(previewShift, line.getElementIndex(first)),
+                PreviewShift.shiftSsAt(previewShift, line.getElementIndex(last))));
     }
 
     /**

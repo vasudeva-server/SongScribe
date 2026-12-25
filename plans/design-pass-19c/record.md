@@ -17,17 +17,16 @@ Run by `/design-pass 19c` — register row `19c`, *Render context*.
 - `src/main/java/songscribe/ui/renderer/SpanStretch.java`
 - `src/main/java/songscribe/ui/renderer/ElementPass.java`
 
-Tests: no test class carries the name of a target type. `src/test/java/songscribe/ui/renderer/` holds only
-`DisplayListTest.java` and `GlyphRunTest.java`, whose subjects are not in this target.
+Tests: `src/test/java/songscribe/ui/renderer/LineHighlightsTest.java`, on `LineHighlights.getElementColor`, `LineHighlights.getLyricColor`, `LineHighlights.getLyricConnectorColor` and `LineHighlights.Playing.linesReached`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -97,7 +96,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
 
 ## Domain promises decided
 

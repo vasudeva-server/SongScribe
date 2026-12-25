@@ -60,8 +60,9 @@ public final class TupletRenderer {
             var bracketFrame = TupletGeometry.BracketFrame.from(tuplet, entry.getValue(), layoutResult);
             var stretch = SpanStretch.between(
                 Footprint.spanning(bracketFrame.leftArmXSs(), bracketFrame.rightArmXSs()),
-                PreviewShift.shiftSsAt(previewShift, tuplet.requireAnchorElementIndex()),
-                PreviewShift.shiftSsAt(previewShift, tuplet.requireEndElementIndex()));
+                new SpanStretch.EndShifts(
+                    PreviewShift.shiftSsAt(previewShift, tuplet.requireAnchorElementIndex()),
+                    PreviewShift.shiftSsAt(previewShift, tuplet.requireEndElementIndex())));
 
             new TupletDrawing(g2, invariants, tuplet, bracketFrame, stretch).draw();
         }

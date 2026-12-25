@@ -33,6 +33,8 @@ public interface SelectionProvider {
     /**
      * An index range has no {@link HitTarget}; routing the question through
      * {@link #isSelected} would scan the line once per drawn element on every repaint.
+     *
+     * @param elementIndex may be past the end of the line, where nothing is selected
      */
     boolean isElementSelected(int elementIndex, Line line);
 }

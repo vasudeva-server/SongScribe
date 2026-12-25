@@ -251,6 +251,9 @@ when the user changes the decision.
 - When a note is tied into a first ending that playback skips, the note stops at the end of its own
   time, and the first note of the second ending is struck, also at the same pitch.
 - A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
+- During playback of a chain of tied notes, only the note whose time it is gets the playback highlight, also
+  where a tie crosses a line break. The syllable under the first note of the chain stays highlighted while
+  any note of the chain has its time.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 - In Preferences, a click on the instrument that is already selected plays one note on it. While the
