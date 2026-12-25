@@ -59,20 +59,31 @@ record HorizontalPlacement(
         }
     }
 
-    /** The columns of {@code lineColumns} stand at their final X when this returns: spaced, pinned and nudged. */
-    static Placed of(LineColumns lineColumns) {
-        var spacedLine = space(lineColumns);
+    /**
+     * The columns of {@code lineColumns} stand at their final X when this returns: spaced, pinned and nudged.
+     *
+     * @param widths            those that the lyrics of {@code lineColumns} were measured with
+     * @param enteringLyricMark the mark into this line that the line before gives
+     */
+    static Placed of(
+        LineColumns lineColumns, LyricWidths widths, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
-        // The nudges limit a broken tie by what stands before they are applied.
-        var spacedTieLimits = LineCrossingLimits.forTies(
-            spacedLine.staffHeader(), lineColumns, spacedLine.placeCautionary(lineColumns));
-        var nudges = HorizontalNudges.of(lineColumns, spacedTieLimits);
+        var spacedLine = space(lineColumns);
+        var staffHeader = spacedLine.staffHeader();
+
+        // The nudges limit a broken tie and a broken melisma by what stands before they are applied.
+        var spacedCautionary = spacedLine.placeCautionary(lineColumns);
+        var spacedTieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, spacedCautionary);
+        var spacedLyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, spacedCautionary);
+        var lyricRoom = new HorizontalNudges.LyricRoom(
+            new LyricLayoutBuilder.LineEdges(enteringLyricMark, spacedLyricLimits), widths);
+        var nudges = HorizontalNudges.of(lineColumns, spacedTieLimits, lyricRoom);
         nudges.apply();
 
         // On a line that overflows, the cautionary follows the content, which a nudge can move.
         var placement = new HorizontalPlacement(
             lineColumns,
-            spacedLine.staffHeader(),
+            staffHeader,
             spacedLine.staffFit(),
             spacedLine.pinnedElement(),
             spacedLine.placeCautionary(lineColumns));

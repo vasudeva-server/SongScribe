@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -226,7 +227,7 @@ class DisplacedLayoutTest extends UnitTest {
             committed, new ColumnDisplacement(SYLLABLE_AFTER_MELISMA_INDEX, line.elementCount(), shiftSs));
 
         var headRightXSs = displaced.requireElementColumn(lastNote).getNoteheadRightEdgeXSs();
-        var syllableLeftXSs = displaced.getLyricBoxes(nextSyllable).getFirst().xSs();
+        var syllableLeftXSs = Objects.requireNonNull(displaced.getLyricBox(nextSyllable)).xSs();
         var wordSpaceSs = LYRIC_MEASUREMENT.metrics().widths().spaceWidthSs();
 
         assertThat(melismaEndXSs(displaced))

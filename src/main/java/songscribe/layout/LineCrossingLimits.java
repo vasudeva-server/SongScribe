@@ -31,10 +31,9 @@ import org.jspecify.annotations.Nullable;
  * place, {@link #CAUTIONARY_GAP_SS} from the barline. At the end of a line with no cautionary, a tie
  * keeps the gap that it keeps to a notehead, and a hyphen and a melisma line keep none.
  *
- * @param entryXSs   where a tie or a melisma line that enters through the line's left edge begins,
- *                   {@value #HEADER_GAP_SS} staff spaces right of the staff header; a melisma line
- *                   that would be shorter than {@link LyricWidths#MIN_MELISMA_LENGTH_SS} from there
- *                   begins left of it
+ * @param entryXSs   where a tie, a melisma line or the hyphens of a word that only crosses the line
+ *                   begin when they enter through the line's left edge, {@value #HEADER_GAP_SS} staff
+ *                   spaces right of the staff header; a melisma line can begin left of it
  * @param exitXSs    where a mark that exits through the line's right edge stops, its gap to the barline
  *                   or the margin included
  * @param exitAnchor what {@code exitXSs} is positioned from. When it is {@link LineEndAnchor#MUSIC},
@@ -42,10 +41,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record LineCrossingLimits(double entryXSs, double exitXSs, LineEndAnchor exitAnchor) {
 
-    /**
-     * From the staff header's right edge to a mark that enters the line. Not a LilyPond port, which
-     * puts a tie as close to the header as to a notehead.
-     */
+    /** From the staff header's right edge to a mark that enters the line. */
     public static final double HEADER_GAP_SS = 1.0;
 
     /** From a mark that exits the line to the barline in front of a cautionary. */
@@ -72,7 +68,8 @@ public record LineCrossingLimits(double entryXSs, double exitXSs, LineEndAnchor 
     }
 
     /**
-     * @param columns             at their final X
+     * @param columns             the limits are those of the columns as they stand, which can be before the
+     *                            sideways offsets of their elements are applied
      * @param cautionaryPlacement {@code null} when the line draws none
      */
     static LineCrossingLimits forLyrics(

@@ -198,9 +198,9 @@ public final class HorizontalSpacingCalculator {
         /** The room that the line keeps clear past the ink of its last column. */
         double pastLastGlyphSs(Line line);
 
-        /** The room that a last syllable needs from the origin of the last column to the end of the staff. */
+        /** The room that a last lyric needs from the origin of the last column to the end of the staff. */
         default double lyricReservationSs(LyricPlace lastLyric) {
-            return lastLyric.rightReachSs() + lastLyric.gapToLineExitSs();
+            return lastLyric.roomToStaffEndSs();
         }
 
         /**
@@ -224,10 +224,6 @@ public final class HorizontalSpacingCalculator {
             var glyphReservationSs = columns.getLast().getRightExtentSs() + pastLastGlyphSs(line);
             var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
 
-            if (lastLyric.isLyricMissing() || lastLyric.rightReachSs() <= 0) {
-                return glyphReservationSs;
-            }
-
             return Math.max(glyphReservationSs, lyricReservationSs(lastLyric));
         }
 
@@ -248,7 +244,8 @@ public final class HorizontalSpacingCalculator {
             public double lastGapFloorSs(List<ElementColumn> columns) {
                 var lastGapIndex = columns.size() - 2;
 
-                return LyricPlace.endingAt(columns, lastGapIndex).minDistanceToCautionaryBarLineSs();
+                return LyricPlace.endingAt(columns, lastGapIndex)
+                    .minDistanceToCautionaryBarLineSs(LyricPlace.PairDistance.SPACED);
             }
         }
 
@@ -265,9 +262,11 @@ public final class HorizontalSpacingCalculator {
 
             @Override
             public double lyricReservationSs(LyricPlace lastLyric) {
+                var toBarLineSs = lastLyric.minDistanceToCautionaryBarLineSs(LyricPlace.PairDistance.SPACED);
+
                 return Math.max(
                     LineEnd.super.lyricReservationSs(lastLyric),
-                    lastLyric.minDistanceToCautionaryBarLineSs() + cautionary.barLineToStaffEndSs());
+                    toBarLineSs + cautionary.barLineToStaffEndSs());
             }
         }
 

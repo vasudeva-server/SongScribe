@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -37,25 +36,6 @@ final class LyricLoadPass {
     }
 
     /**
-     * The order has these reasons:
-     * <ul>
-     *   <li>The refusal precedes every repair, so it judges the lyrics as the file wrote them, and
-     *       each repair of a grace pair can rely on a host's syllable that its grace note can
-     *       take.</li>
-     *   <li>The syllables on rests are removed next, so that the word gaps are filled from the
-     *       syllables that stay.</li>
-     *   <li>The word gaps are filled then and unreported, because a file stores no lyric on a note
-     *       inside a word, and each repair after them then starts from lyrics that hold the rule
-     *       that {@link LyricChain} states for the notes of a word.</li>
-     *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
-     *       song's end, precede the shortening of a melisma that stops on a paired grace note,
-     *       because each can stop a melisma on a paired grace note, which the shortening then moves
-     *       to the lyric before it.</li>
-     *   <li>The grace-host melisma repair is last, because it moves a host's syllable only onto an
-     *       empty grace note, and because it gives a word-final syllable on a paired grace note its
-     *       melisma over the host, which an ended word can need.</li>
-     * </ul>
-     *
      * @param song the song being loaded, with at least one line
      * @invariant afterwards, in each script, no word or melisma runs across a repeat, and none runs
      *     on past the end of the song
@@ -63,14 +43,23 @@ final class LyricLoadPass {
      *     the grace note held no lyric or only a word carrier, and every word-final syllable on a
      *     paired grace note sustains a melisma over its host
      * @invariant afterwards, in each script, a host holds no syllable
-     * @invariant afterwards, in each script, a rest holds no syllable, and a carrier on a rest stays
+     * @invariant afterwards, in each script, a rest holds no syllable. A carrier on a rest
+     *     stays while its word or melisma still has its syllable.
      * @effects gives every note between a syllable and its word's next syllable the word's carrier,
      *     and records nothing for it; a word that reaches no next syllable gets none
+     * @effects a syllable on a rest is erased as {@link LyricChain#commit} promises for an erase: a
+     *     word that ended on it ends on the syllable before it, a syllable inside a word leaves the
+     *     word's carrier on the rest, and a melisma that started on it is removed with it
      * @effects records to the load's report one entry on each line whose lyrics a repair changed,
-     *     in line order, for each of these repairs, in this order:
+     *     or on each line that the item names, in line order, for each of these repairs, in this
+     *     order:
      *     <ul>
      *       <li>{@link ChangeHeading#LYRICS_REMOVED} with
-     *           {@link ChangeReason.General#SYLLABLE_ON_REST}: a syllable on a rest is removed;</li>
+     *           {@link ChangeReason.General#SYLLABLE_ON_REST}: a syllable on a rest is removed, and
+     *           the entry is on each line that held one;</li>
+     *       <li>{@link ChangeHeading#WORDS_ENDED} with {@link ChangeReason.General#WORD_CUT}: a word
+     *           that ended on a removed syllable is ended on the syllable before it, and the entry
+     *           is on the line of that syllable;</li>
      *       <li>{@link ChangeHeading#LYRIC_CHAINS_ENDED} with
      *           {@link ChangeReason.General#LYRIC_CHAIN_ACROSS_REPEAT}: a word or melisma that ran
      *           across a repeat is ended;</li>
@@ -89,12 +78,19 @@ final class LyricLoadPass {
      *     paired grace note holds a syllable or a melisma that does not stop there
      */
     static void repair(Song song) throws ConflictingHostSyllableException {
+        // First, because it judges the lyrics as the file wrote them, and each repair of a grace
+        // pair relies on a host's syllable that its grace note can take.
         refuseConflictingHostSyllables(song);
 
         var lines = song.getLines();
-        repairReported(
-            song, () -> lines.forEach(LyricLoadPass::removeSyllablesOnRests), RecordedChange::restSyllableDropped);
+
+        // Before the syllables on rests are removed, because the erase finds the word before a rest
+        // through its carriers. Not reported, because a file stores no lyric on a note inside a word.
         lines.forEach(LyricLoadPass::fillWordGaps);
+        removeSyllablesOnRests(song);
+
+        // The repairs that end words and melismas come before the shortening of a melisma that
+        // stops on a paired grace note, because each of them can stop a melisma there.
         repairReported(
             song, () -> lines.forEach(LyricLoadPass::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
 
@@ -107,6 +103,10 @@ final class LyricLoadPass {
             song,
             () -> lines.forEach(LyricLoadPass::endMelismasBeforePairedGraceNotes),
             RecordedChange::melismasShortened);
+
+        // Last, because it moves a host's syllable only onto an empty grace note, and because it
+        // gives a word-final syllable on a paired grace note its melisma over the host, which an
+        // ended word can need.
         lines.forEach(LyricLoadPass::normalizeGracePairs);
     }
 
@@ -129,20 +129,34 @@ final class LyricLoadPass {
             .anyMatch(script -> line.lyricChain(script).hostSyllableConflictsWithGrace(graceIndex));
     }
 
-    private static void removeSyllablesOnRests(Line line) {
-        for (var index = 0; index < line.elementCount(); index++) {
-            var element = line.getElement(index);
+    private static void removeSyllablesOnRests(Song song) {
+        var lines = song.getLines();
+        var linesWithSyllableOnRest = lines.stream().filter(LyricLoadPass::holdsSyllableOnRest).toList();
+        var linesBefore = LineBefore.ofEachLine(song);
 
-            if (!element.getType().isRest()) {
-                continue;
-            }
+        lines.forEach(LyricLoadPass::eraseSyllablesOnRests);
 
-            for (var script : Script.values()) {
-                if (element.getLyricForScript(script) instanceof Lyric.Syllable) {
-                    line.lyricChain(script).removeLyric(index);
-                }
-            }
+        linesWithSyllableOnRest.forEach(line -> song.report(RecordedChange.restSyllableDropped(line)));
+        reportLines(song, linesBefore.stream().filter(LineBefore::hasWordEnded), RecordedChange::wordEnded);
+    }
+
+    private static boolean holdsSyllableOnRest(Line line) {
+        return Stream.of(Script.values()).anyMatch(script -> syllablesOnRests(line, script).findAny().isPresent());
+    }
+
+    private static void eraseSyllablesOnRests(Line line) {
+        for (var script : Script.values()) {
+            var chain = line.lyricChain(script);
+            syllablesOnRests(line, script)
+                .forEach(index -> chain.commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
         }
+    }
+
+    private static IntStream syllablesOnRests(Line line, Script script) {
+        return IntStream.range(0, line.elementCount()).filter(index -> {
+            var element = line.getElement(index);
+            return element.getType().isRest() && element.getLyricForScript(script) instanceof Lyric.Syllable;
+        });
     }
 
     private static void fillWordGaps(Line line) {
@@ -191,26 +205,42 @@ final class LyricLoadPass {
      * comparing the whole song before and after.
      */
     private static void repairReported(Song song, Runnable repair, Function<Line, RecordedChange> changeOn) {
-        var lines = song.getLines();
-        var before = lines.stream().map(LyricLoadPass::lyricsOf).toList();
+        var linesBefore = LineBefore.ofEachLine(song);
         repair.run();
-
-        for (var i = 0; i < lines.size(); i++) {
-            var line = lines.get(i);
-
-            if (!lyricsOf(line).equals(before.get(i))) {
-                song.report(changeOn.apply(line));
-            }
-        }
+        reportLines(song, linesBefore.stream().filter(LineBefore::hasChanged), changeOn);
     }
 
-    private static List<Map<Script, Lyric>> lyricsOf(Line line) {
-        var lyrics = new ArrayList<Map<Script, Lyric>>();
+    private static void reportLines(Song song, Stream<LineBefore> lines, Function<Line, RecordedChange> changeOn) {
+        lines.forEach(lineBefore -> song.report(changeOn.apply(lineBefore.line())));
+    }
 
-        for (var index = 0; index < line.elementCount(); index++) {
-            lyrics.add(line.getElement(index).getLyrics());
+    /**
+     * A line and the lyrics its elements held before a repair, which must leave its elements in place.
+     */
+    private record LineBefore(Line line, List<Map<Script, Lyric>> lyrics) {
+
+        static List<LineBefore> ofEachLine(Song song) {
+            return song.getLines().stream().map(line -> new LineBefore(line, lyricsOf(line))).toList();
         }
 
-        return lyrics;
+        private static List<Map<Script, Lyric>> lyricsOf(Line line) {
+            return line.getElements().stream().map(StaffElement::getLyrics).toList();
+        }
+
+        boolean hasChanged() {
+            return !lyricsOf(line).equals(lyrics);
+        }
+
+        /**
+         * Whether a syllable that continued its word is still on the line and now ends its word.
+         */
+        boolean hasWordEnded() {
+            return IntStream.range(0, lyrics.size()).anyMatch(index ->
+                lyrics.get(index).entrySet().stream().anyMatch(entry ->
+                    entry.getValue() instanceof Lyric.Syllable syllableBefore
+                        && syllableBefore.end().continuesWord()
+                        && line.getElement(index).getLyricForScript(entry.getKey()) instanceof Lyric.Syllable syllable
+                        && !syllable.end().continuesWord()));
+        }
     }
 }

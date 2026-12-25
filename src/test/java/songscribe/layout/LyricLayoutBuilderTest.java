@@ -22,18 +22,24 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Lyric;
+import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.SyllableEnd;
@@ -120,6 +126,11 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static final int FAR_END_COLUMN_INDEX = 2;
 
+    /** Far enough right that a syllable there leaves the end of every melisma where it is. */
+    private static final int FAR_SYLLABLE_COLUMN_INDEX = 5;
+
+    private static final int STAFF_POSITION = 3;
+
     private static final String FIRST_SYLLABLE = "hal";
 
     private static final String LAST_SYLLABLE = "le";
@@ -172,7 +183,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("interveningColumns")
+    @MethodSource("columnsInsideAWord")
     void testAHyphenRunsThroughAColumnThatBearsNoSyllableToTheNextSyllable(InterveningColumn testCase) {
         var start = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES);
         var next = syllableColumn(2, LAST_SYLLABLE, SyllableEnd.WORD_END);
@@ -180,31 +191,124 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(List.of(start, testCase.column().get(), next));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
+        assertThat(hyphen.extent().xSs()).isCloseTo(syllableBoxRightXSs(start), within(TOLERANCE_SS));
         assertThat(hyphen.extent().rightXSs()).isCloseTo(syllableBoxLeftXSs(next), within(TOLERANCE_SS));
+        assertThat(hyphen.anchor()).as("the first syllable").isEqualTo(new LyricConnectorLayout.OnThisLine(0));
     }
 
-    @Test
-    void testAnEnteringHyphenStartsAtTheFirstNoteThatCanBearASyllable() {
-        var carried = carrierColumn(1, Lyric.Carrier.Kind.HYPHEN);
+    /**
+     * The first note of a line that a word enters. It holds the word's carrier.
+     *
+     * @param description   the case, which doubles as the parameterized display name
+     * @param hasAccidental whether an accidental stands left of the notehead
+     */
+    private record CarryingNoteCase(String description, Supplier<NoteElement> note, boolean hasAccidental) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<CarryingNoteCase> carryingNoteCases() {
+        return Stream.of(
+            new CarryingNoteCase("a note with no accidental", StaffElementFactory::crotchet, false),
+            new CarryingNoteCase("a note with an accidental",
+                () -> StaffElementFactory.note(STAFF_POSITION, Accidental.DOUBLE_FLAT), true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("carryingNoteCases")
+    void testAnEnteringHyphenStartsAtTheFirstNoteThatCanBearASyllable(CarryingNoteCase testCase) {
+        var carried = column(1, testCase.note().get(), new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN));
+        var next = syllableColumn(2, LAST_SYLLABLE, SyllableEnd.WORD_END);
+
+        assertThat(carried.getLeftEdgeXSs() < carried.getNoteheadLeftEdgeXSs())
+            .as("the fixture reaches the case only if the accidental stands left of the notehead")
+            .isEqualTo(testCase.hasAccidental());
 
         var result = build(
-            List.of(
-                bareColumn(0, StaffElementFactory.singleBarline()),
-                carried,
-                syllableColumn(2, LAST_SYLLABLE, SyllableEnd.WORD_END)),
+            List.of(bareColumn(0, StaffElementFactory.singleBarline()), carried, next),
             lineEdges(LyricLayoutBuilder.EnteringMark.HYPHEN, ENTRY_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(hyphen.extent().xSs()).isCloseTo(carried.getNoteheadLeftEdgeXSs(), within(TOLERANCE_SS));
+        assertThat(hyphen.extent().rightXSs()).isCloseTo(syllableBoxLeftXSs(next), within(TOLERANCE_SS));
+        assertThat(hyphen.anchor())
+            .as("the hyphen follows the syllable on the line before")
+            .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
     }
 
     /**
-     * A first note of the line that can bear a syllable and holds no lyric.
+     * @param description the case, which doubles as the parameterized display name
+     * @param roomSs      from where a mark enters the line to the first syllable's left edge
+     */
+    private record RoomBeforeFirstSyllableCase(String description, double roomSs) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RoomBeforeFirstSyllableCase> roomBeforeFirstSyllableCases() {
+        return Stream.of(
+            new RoomBeforeFirstSyllableCase("ample room", 2 * HYPHEN_CELL_WIDTH_SS),
+            new RoomBeforeFirstSyllableCase("less room than one hyphen cell", HYPHEN_CELL_WIDTH_SS / 2),
+            new RoomBeforeFirstSyllableCase("a mark enters right of the syllable's left edge",
+                -HYPHEN_CELL_WIDTH_SS / 2));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("roomBeforeFirstSyllableCases")
+    void testAnEnteringWordDrawsOneHyphenCellInFrontOfASyllableOnTheFirstNote(
+        RoomBeforeFirstSyllableCase testCase) {
+
+        var syllable = syllableColumn(1, LAST_SYLLABLE, SyllableEnd.WORD_END);
+        var syllableXSs = syllableBoxLeftXSs(syllable);
+
+        var result = build(
+            List.of(syllable),
+            lineEdges(LyricLayoutBuilder.EnteringMark.HYPHEN, syllableXSs - testCase.roomSs()));
+        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
+
+        assertThat(hyphen.extent().rightXSs()).isCloseTo(syllableXSs, within(TOLERANCE_SS));
+        assertThat(hyphen.extent().widthSs())
+            .as("the width of the hyphen")
+            .isCloseTo(HYPHEN_CELL_WIDTH_SS, within(TOLERANCE_SS));
+        assertThat(hyphen.anchor())
+            .as("the hyphen follows the syllable on the line before")
+            .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
+    }
+
+    /** The one column of a line that has no note that can bear a syllable. */
+    static Stream<InterveningColumn> onlyColumnsOfACrossedLine() {
+        return Stream.of(
+            new InterveningColumn("a barline", () -> bareColumn(0, StaffElementFactory.singleBarline())),
+            new InterveningColumn("a rest that holds the word's carrier", () -> restInsideAWord(0)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("onlyColumnsOfACrossedLine")
+    void testAWordThatOnlyCrossesTheLineDrawsItsHyphenFromTheEntryToTheExit(InterveningColumn testCase) {
+        var result = build(
+            List.of(testCase.column().get()),
+            lineEdges(LyricLayoutBuilder.EnteringMark.HYPHEN, HEADER_ENTRY_XSS));
+
+        assertThat(result.connectors()).containsExactly(LyricConnectorLayout.between(
+            HEADER_ENTRY_XSS,
+            FAR_EXIT_LIMIT_XSS,
+            LyricConnectorLayout.Kind.HYPHEN,
+            new LyricConnectorLayout.OnEarlierLine()));
+    }
+
+    /**
+     * A note that can bear a syllable and holds no lyric.
      *
      * @param description the case, which doubles as the parameterized display name
-     * @param column      the column of that note, at index 0
+     * @param columnAt    makes the column of that note at an index
      */
-    private record EmptyNoteCase(String description, Supplier<ElementColumn> column) {
+    private record EmptyNoteCase(String description, IntFunction<ElementColumn> columnAt) {
 
         @Override
         public String toString() {
@@ -215,9 +319,9 @@ class LyricLayoutBuilderTest extends UnitTest {
     static Stream<EmptyNoteCase> emptyNoteCases() {
         return Stream.of(
             new EmptyNoteCase("a note whose lyric is missing",
-                () -> missingLyricColumn(0, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS)),
+                index -> missingLyricColumn(index, StaffElementFactory.crotchet(), NARROW_PLACEHOLDER_WIDTH_SS)),
             new EmptyNoteCase("a note that needs no lyric",
-                () -> bareColumn(0, StaffElementFactory.crotchet())));
+                index -> bareColumn(index, StaffElementFactory.crotchet())));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -225,7 +329,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAnEnteringWordDrawsNoHyphenBeforeASyllableBehindAnEmptyNote(EmptyNoteCase testCase) {
         var result = build(
             List.of(
-                testCase.column().get(),
+                testCase.columnAt().apply(0),
                 carrierColumn(1, Lyric.Carrier.Kind.HYPHEN),
                 syllableColumn(2, LAST_SYLLABLE, SyllableEnd.WORD_END)),
             lineEdges(LyricLayoutBuilder.EnteringMark.HYPHEN, ENTRY_XSS));
@@ -238,7 +342,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @MethodSource("emptyNoteCases")
     void testAnEnteringWordDrawsNoHyphenAtAnEmptyNoteWithNoSyllableOnTheLine(EmptyNoteCase testCase) {
         var result = build(
-            List.of(testCase.column().get(), carrierColumn(1, Lyric.Carrier.Kind.HYPHEN)),
+            List.of(testCase.columnAt().apply(0), carrierColumn(1, Lyric.Carrier.Kind.HYPHEN)),
             lineEdges(LyricLayoutBuilder.EnteringMark.HYPHEN, ENTRY_XSS));
 
         assertThat(result.connectors()).isEmpty();
@@ -277,16 +381,24 @@ class LyricLayoutBuilderTest extends UnitTest {
                 () -> bareColumn(1, StaffElementFactory.crotchet())));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("danglingHyphenCases")
-    void testAHyphenLeftOpenReachesTheNextSyllableSlot(DanglingHyphenCase testCase) {
-        var opening = testCase.opening().get();
-        var middle = testCase.middle().get();
-        var slot = bareColumn(2, StaffElementFactory.crotchet());
+    static Stream<Arguments> danglingHyphenAtEmptyNoteCases() {
+        return danglingHyphenCases()
+            .flatMap(testCase -> emptyNoteCases().map(emptyNote -> Arguments.of(testCase, emptyNote)));
+    }
 
-        var result = build(List.of(opening, middle, slot));
+    @ParameterizedTest(name = "{0}: {1}")
+    @MethodSource("danglingHyphenAtEmptyNoteCases")
+    void testAHyphenLeftOpenReachesTheNextSyllableSlot(DanglingHyphenCase testCase, EmptyNoteCase emptyNote) {
+        var opening = testCase.opening().get();
+        var slot = emptyNote.columnAt().apply(2);
+        var laterSlot = emptyNote.columnAt().apply(3);
+
+        var result = build(List.of(opening, testCase.middle().get(), slot, laterSlot));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
 
+        assertThat(hyphen.extent().xSs())
+            .as("the hyphen starts at the end of the syllable")
+            .isCloseTo(syllableBoxRightXSs(opening), within(TOLERANCE_SS));
         assertThat(hyphen.extent().rightXSs())
             .as("the hyphen is centered against the note that will carry the next syllable")
             .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
@@ -294,11 +406,16 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     @Test
     void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
+        var opening = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES);
+
         var result = build(
-            List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
+            List.of(opening),
             lineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
+        assertThat(hyphen.extent().xSs())
+            .as("the hyphens start at the end of the syllable")
+            .isCloseTo(syllableBoxRightXSs(opening), within(TOLERANCE_SS));
         assertThat(hyphen.extent().rightXSs())
             .as("hyphens fill the space from the syllable to the exit limit")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
@@ -307,10 +424,13 @@ class LyricLayoutBuilderTest extends UnitTest {
     /**
      * A melisma that nothing closes before the line ends continues onto the next line.
      *
-     * @param description the case, which doubles as the parameterized display name
-     * @param following   the columns after the melisma's syllable, which close nothing
+     * @param description   the case, which doubles as the parameterized display name
+     * @param openingColumn the column of the syllable that starts the melisma, or {@code null} when the
+     *                      melisma enters the line
+     * @param following     the columns after that one, which close nothing
      */
-    private record OpenMelismaCase(String description, List<Supplier<ElementColumn>> following) {
+    private record OpenMelismaCase(
+        String description, @Nullable ElementColumn openingColumn, List<ElementColumn> following) {
 
         @Override
         public String toString() {
@@ -320,10 +440,17 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     static Stream<OpenMelismaCase> openMelismaCases() {
         return Stream.of(
-            new OpenMelismaCase("the syllable is on the line's last note", List.of()),
-            new OpenMelismaCase("a barline and a carrier follow the syllable", List.of(
-                () -> bareColumn(1, StaffElementFactory.singleBarline()),
-                () -> carrierColumn(2, Lyric.Carrier.Kind.MELISMA)))
+            new OpenMelismaCase("the syllable is on the line's last note",
+                syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA), List.of()),
+            new OpenMelismaCase("a barline and a carrier follow the syllable",
+                syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA),
+                List.of(
+                    bareColumn(1, StaffElementFactory.singleBarline()),
+                    carrierColumn(2, Lyric.Carrier.Kind.MELISMA))),
+            new OpenMelismaCase("the melisma crosses the whole line", null,
+                List.of(
+                    carrierColumn(0, Lyric.Carrier.Kind.MELISMA),
+                    carrierColumn(1, Lyric.Carrier.Kind.MELISMA)))
         );
     }
 
@@ -350,6 +477,9 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(extender.extent().rightXSs())
             .as("the melisma ends at the right edge of the notehead that ends it")
             .isCloseTo(stop.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
+        assertThat(extender.anchor())
+            .as("the syllable of the melisma is on an earlier line")
+            .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
     }
 
     /**
@@ -415,13 +545,15 @@ class LyricLayoutBuilderTest extends UnitTest {
      *                        from the syllable
      * @param syllableWidthSs the width of the syllable, which sets where the extender starts
      * @param decider         which place decides the end of the extender
+     * @param following       the columns after that element
      */
     private record MelismaEndCase(
         String description,
         Supplier<StaffElement> element,
         int endColumnIndex,
         double syllableWidthSs,
-        MelismaEndDecider decider
+        MelismaEndDecider decider,
+        List<ElementColumn> following
     ) {
 
         @Override
@@ -431,15 +563,21 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     static Stream<MelismaEndCase> melismaEndCases() {
+        var farSyllable = syllableColumn(FAR_SYLLABLE_COLUMN_INDEX, LAST_SYLLABLE, SyllableEnd.WORD_END);
+
         return Stream.of(
             new MelismaEndCase("the notehead's right edge decides", StaffElementFactory::crotchet,
-                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE),
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE, List.of()),
             new MelismaEndCase("the minimum length decides before a note", StaffElementFactory::crotchet,
-                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH),
+                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH, List.of()),
             new MelismaEndCase("the rest's right edge decides", StaffElementFactory::crotchetRest,
-                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE),
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE, List.of()),
             new MelismaEndCase("the minimum length decides before a rest", StaffElementFactory::crotchetRest,
-                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH)
+                NEAR_END_COLUMN_INDEX, LONG_REACHING_SYLLABLE_WIDTH_SS, MelismaEndDecider.MINIMUM_LENGTH, List.of()),
+            new MelismaEndCase("a syllable stands far after the note", StaffElementFactory::crotchet,
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE, List.of(farSyllable)),
+            new MelismaEndCase("a syllable stands far after the rest", StaffElementFactory::crotchetRest,
+                FAR_END_COLUMN_INDEX, SYLLABLE_WIDTH_SS, MelismaEndDecider.NOTEHEAD_EDGE, List.of(farSyllable))
         );
     }
 
@@ -452,7 +590,10 @@ class LyricLayoutBuilderTest extends UnitTest {
         var stop = column(testCase.endColumnIndex(), testCase.element().get(),
             new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
 
-        var extender = onlyConnector(build(List.of(start, stop)), LyricConnectorLayout.Kind.EXTENDER);
+        var columns = new ArrayList<>(List.of(start, stop));
+        columns.addAll(testCase.following());
+
+        var extender = onlyConnector(build(columns), LyricConnectorLayout.Kind.EXTENDER);
 
         var syllableEndXSs = start.getNoteheadCenterXSs() + testCase.syllableWidthSs() / 2.0;
         var minimumEndXSs = syllableEndXSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
@@ -478,19 +619,54 @@ class LyricLayoutBuilderTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("openMelismaCases")
     void testAMelismaLeftOpenAtTheEndOfALineReachesTheExitLimit(OpenMelismaCase testCase) {
-        var columns = new ArrayList<ElementColumn>();
-        columns.add(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA));
-        testCase.following().forEach(column -> columns.add(column.get()));
+        var openingColumn = testCase.openingColumn();
+        var following = testCase.following();
+        LyricLayoutBuilder.Result result;
+        double expectedStartXSs;
+        LyricConnectorLayout.AnchorSyllable expectedAnchor;
 
-        var result = build(columns);
+        if (openingColumn == null) {
+            result = build(following, lineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, HEADER_ENTRY_XSS));
+            expectedStartXSs = HEADER_ENTRY_XSS;
+            expectedAnchor = new LyricConnectorLayout.OnEarlierLine();
+        } else {
+            var columns = new ArrayList<>(List.of(openingColumn));
+            columns.addAll(following);
+            result = build(columns);
+            expectedStartXSs = syllableBoxRightXSs(openingColumn);
+            expectedAnchor = new LyricConnectorLayout.OnThisLine(0);
+        }
+
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
         assertThat(result.markIntoNextLine())
             .as("the melisma runs off the line")
             .isEqualTo(LyricLayoutBuilder.EnteringMark.EXTENDER);
+        assertThat(extender.extent().xSs())
+            .as("the melisma starts at the end of its syllable, or where a mark enters the line")
+            .isCloseTo(expectedStartXSs, within(TOLERANCE_SS));
         assertThat(extender.extent().rightXSs())
             .as("the melisma runs to where a mark exiting the line stops")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
+        assertThat(extender.anchor())
+            .as("the syllable that opened the melisma")
+            .isEqualTo(expectedAnchor);
+    }
+
+    /** @param exitBeforeSyllableEndSs how far left of the end of the syllable a mark exits the line */
+    @ParameterizedTest
+    @ValueSource(doubles = {0.0, SYLLABLE_WIDTH_SS})
+    void testAMelismaWithNoRoomBeforeTheExitLimitIsNotDrawnAndRunsIntoTheNextLine(double exitBeforeSyllableEndSs) {
+        var syllable = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA);
+        var limits = new LineCrossingLimits(
+            ENTRY_XSS, syllableBoxRightXSs(syllable) - exitBeforeSyllableEndSs, LineEndAnchor.STAFF);
+
+        var result = build(
+            List.of(syllable),
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, limits));
+
+        assertThat(result.connectors()).isEmpty();
+        assertThat(result.markIntoNextLine()).isEqualTo(LyricLayoutBuilder.EnteringMark.EXTENDER);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -764,6 +940,8 @@ class LyricLayoutBuilderTest extends UnitTest {
                 hyphen),
             new MarkIntoNextLineCase("an entering word on a line with no note that can bear a syllable", hyphen,
                 List.of(bareColumn(0, StaffElementFactory.singleBarline())), hyphen),
+            new MarkIntoNextLineCase("an entering word on a line with only a rest that holds its carrier", hyphen,
+                List.of(restInsideAWord(0)), hyphen),
             new MarkIntoNextLineCase("an entering word that ends on the line", hyphen,
                 List.of(
                     carrierColumn(0, Lyric.Carrier.Kind.HYPHEN),
@@ -782,6 +960,10 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static ElementColumn carrierColumn(int index, Lyric.Carrier.Kind kind) {
         return column(index, StaffElementFactory.crotchet(), new Lyric.Carrier(kind));
+    }
+
+    private static ElementColumn restInsideAWord(int index) {
+        return column(index, StaffElementFactory.crotchetRest(), new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN));
     }
 
     private static Lyric lyricOf(String text) {
@@ -847,6 +1029,16 @@ class LyricLayoutBuilderTest extends UnitTest {
             intervening("a key change",
                 () -> KeyChangeElement.forMeasurement(Key.FOUR_SHARPS, Key.NO_ACCIDENTALS))
         );
+    }
+
+    /** The columns, second on their line, that can stand between two syllables of one word. */
+    static Stream<InterveningColumn> columnsInsideAWord() {
+        var wordCarriers = Stream.of(Lyric.Carrier.Kind.values())
+            .filter(Lyric.Carrier.Kind::joinsWord)
+            .map(kind -> new InterveningColumn(
+                "a note that holds a " + kind + " carrier", () -> carrierColumn(1, kind)));
+
+        return Stream.concat(interveningColumns(), wordCarriers);
     }
 
     private static InterveningColumn intervening(String description, Supplier<StaffElement> element) {
@@ -926,5 +1118,10 @@ class LyricLayoutBuilderTest extends UnitTest {
     /** Where {@code column}'s syllable box starts: its text centered on the notehead. */
     private static double syllableBoxLeftXSs(ElementColumn column) {
         return column.getNoteheadCenterXSs() - column.getLyricTextWidthSs() / 2.0;
+    }
+
+    /** Where a hyphen or a melisma that {@code column}'s syllable opens starts. */
+    private static double syllableBoxRightXSs(ElementColumn column) {
+        return syllableBoxLeftXSs(column) + column.getLyricTextWidthSs();
     }
 }

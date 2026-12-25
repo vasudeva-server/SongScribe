@@ -31,7 +31,7 @@ import songscribe.layout.LyricFontMetrics;
 import songscribe.util.GraphicsState;
 
 /**
- * Hyphens mark syllable division only; extenders mark duration only (Gould/Ross).
+ * Draws the hyphens and the melisma lines of one line of music.
  */
 public final class LyricConnectorRenderer {
 
@@ -63,7 +63,6 @@ public final class LyricConnectorRenderer {
         }
 
         var lyricFontMetrics = invariants.lyricFontMetrics();
-        var chainPreviewEndXSs = hyphenChainPreviewEndXSs(invariants);
         var script = layoutResult.script();
         var editedLyric = invariants.editedLyric();
         var editedScript = editedLyric == null ? null : editedLyric.script();
@@ -85,12 +84,10 @@ public final class LyricConnectorRenderer {
                         // While the lyric editor is open past the syllable that opened this chain, engrave
                         // the chain up to the edited element instead of parking a single hyphen in the first
                         // gap, so the chain visibly grows as the user hyphenates their way along the line.
-                        if (script == editedScript
-                            && chainPreviewEndXSs != null
-                            && chainPreviewEndXSs > startXSs) {
+                        var previewEndXSs = hyphenChainPreviewEndXSs(invariants);
 
-                            var previewSpan = new HyphenSpan(
-                                Footprint.spanning(startXSs, chainPreviewEndXSs), ySs);
+                        if (script == editedScript && previewEndXSs != null && previewEndXSs > startXSs) {
+                            var previewSpan = new HyphenSpan(Footprint.spanning(startXSs, previewEndXSs), ySs);
                             drawHyphens(g2, previewSpan, lyricFontMetrics);
                         } else {
                             drawSingleCenteredHyphen(g2, new HyphenSpan(extent, ySs), lyricFontMetrics);

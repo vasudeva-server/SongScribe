@@ -725,7 +725,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         };
     }
 
-    void removeLyric(int index) {
+    private void removeLyric(int index) {
         var position = at(index);
 
         if (lyricAt(position) == null) {

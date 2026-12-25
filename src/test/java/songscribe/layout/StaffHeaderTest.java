@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -127,7 +126,8 @@ class StaffHeaderTest extends UnitTest {
             .isGreaterThanOrEqualTo(gapEndXSs - TOLERANCE_SS);
 
         if (testCase.syllable() != null) {
-            var syllableBox = Objects.requireNonNull(layout.getLyricBox(column.getElement()));
+            var syllableBox = layout.getLyricBox(column.getElement());
+            assertThat(syllableBox).as("the box of the syllable").isNotNull();
             var syllableXSs = firstXSs + offsetSs(syllableBox, column);
             var syllableLimitXSs = header.firstSyllableLimitXSs();
 
@@ -172,7 +172,10 @@ class StaffHeaderTest extends UnitTest {
             var columns = fitted.columns();
             var grace = columns.getFirst();
             var host = columns.getLast();
-            var box = Objects.requireNonNull(fitted.layout().getLyricBox(grace.getElement()));
+            var box = fitted.layout().getLyricBox(grace.getElement());
+            assertThat(box)
+                .as("the box of the syllable at a line width of %s", fitted.lineWidthSs())
+                .isNotNull();
             var firstXSs = header.firstColumnXSs(columns);
             var graceCenterXSs = firstXSs + grace.getNoteheadCenterXSs() - grace.getXSs();
 
@@ -219,7 +222,9 @@ class StaffHeaderTest extends UnitTest {
         var column = columns.getFirst();
         var header = new StaffHeader(key);
         var firstXSs = header.firstColumnXSs(columns);
-        var placeholder = Objects.requireNonNull(layout.getLyricPlaceholder(column.getElement()));
+        var placeholder = layout.getLyricPlaceholder(column.getElement());
+
+        assertThat(placeholder).as("the box of the \"?\"").isNotNull();
 
         assertThat(firstXSs + offsetSs(placeholder, column))
             .as("the fixture reaches the case only if the \"?\" starts left of where a syllable may")

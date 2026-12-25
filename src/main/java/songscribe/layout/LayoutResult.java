@@ -370,8 +370,7 @@ public final class LayoutResult {
 
     /**
      * True when this line's content could not fit the staff width even with every gap compressed
-     * to its collision floor. The columns were placed on those floors, and the tail runs past the
-     * staff, where the component's bounds clip it.
+     * to its collision floor. The end of the line's content then lies past the end of the staff.
      */
     public boolean overflowsStaffWidth() {
         return placement.staffFit() == StaffFit.OVERFLOWS;
@@ -681,9 +680,8 @@ public final class LayoutResult {
             return placement.staffHeader();
         }
 
-        /** @return {@code null} when the line draws no cautionary key signature */
-        CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
-            return placement.cautionaryPlacement();
+        HorizontalPlacement placement() {
+            return placement;
         }
 
         LyricMeasurement lyricMeasurement() {

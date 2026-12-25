@@ -21,7 +21,9 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -33,26 +35,37 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.LineRest;
+import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SpanFactory;
+import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.StoredLayout;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.pairedGrace;
+import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongFactory.testLayout;
+import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * Where {@link HorizontalNudges} puts the moved notes of a line that a beam or a tie links to another
- * note, on the line or on the next one.
+ * Where {@link HorizontalNudges} puts the moved notes of a line that a beam, a tie or a melisma line
+ * links to another note, on the line or on the next one.
  */
 class HorizontalNudgesTest extends UnitTest {
 
@@ -230,6 +243,324 @@ class HorizontalNudgesTest extends UnitTest {
         assertThat(nudged.cautionaryPlacement()).as("the cautionary").isNull();
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
         assertThat(firstColumnXSs(nudged)).as("the note").isEqualTo(firstColumnXSs(spaced));
+    }
+
+    private static NoteElement heldSyllable() {
+        return syllable(LineLayouts.SHORT_SYLLABLE, SyllableEnd.MELISMA);
+    }
+
+    private static NoteElement nextSyllable() {
+        return syllable(LineLayouts.SHORT_SYLLABLE, SyllableEnd.WORD_END);
+    }
+
+    private static NoteElement pairedGraceSyllable(SyllableEnd end) {
+        return pairedGrace(new Lyric.Syllable(text(LineLayouts.SHORT_SYLLABLE), end));
+    }
+
+    /** The one line of a song, laid out with the offsets of {@code nudgesSs}, by the index of the note. */
+    private static LayoutResult layOutMoved(
+        Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
+
+        return LineLayouts.layOut(songOfLines(moved(elements, nudgesSs)).getLine(0));
+    }
+
+    private static List<StaffElement> moved(Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
+        var made = elements.get();
+        nudgesSs.forEach((index, nudgeSs) -> movedSideways(made.get(index), nudgeSs));
+
+        return made;
+    }
+
+    private static double xSs(LayoutResult layout, int index) {
+        return layout.lineColumns().columns().get(index).getXSs();
+    }
+
+    private static double movedSs(LayoutResult spaced, LayoutResult nudged, int index) {
+        return xSs(nudged, index) - xSs(spaced, index);
+    }
+
+    private static double distanceAfterSs(LayoutResult layout, int index) {
+        return xSs(layout, index + 1) - xSs(layout, index);
+    }
+
+    private static double inkGapDistanceAfterSs(LayoutResult layout, int index) {
+        var columns = layout.lineColumns().columns();
+
+        return columns.get(index).touchingDistanceToSs(columns.get(index + 1)) + GapKind.NORMAL.minimumInkGapSs();
+    }
+
+    private static double onlyMelismaLengthSs(LayoutResult layout) {
+        var extenders = layout.getLyricConnectors().stream()
+            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.EXTENDER)
+            .toList();
+
+        assertThat(extenders).as("the melisma lines").hasSize(1);
+
+        var extender = extenders.getFirst();
+
+        return extender.extent().widthSs();
+    }
+
+    /**
+     * Offsets on the notes of a line of a held syllable, the note that ends its melisma and the next
+     * syllable.
+     *
+     * @param nudgesSs by the index of the note
+     */
+    private record MelismaNudgeCase(String description, Map<Integer, Double> nudgesSs) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<MelismaNudgeCase> melismaNudgeCases() {
+        return Stream.of(
+            new MelismaNudgeCase("the note of the held syllable moved right", Map.of(0, CROSSING_NUDGE_SS)),
+            new MelismaNudgeCase("the note of the next syllable moved left",
+                Map.of(LAST_NOTE_INDEX, -CROSSING_NUDGE_SS)),
+            new MelismaNudgeCase("both moved toward each other",
+                Map.of(0, CROSSING_NUDGE_SS, LAST_NOTE_INDEX, -CROSSING_NUDGE_SS)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("melismaNudgeCases")
+    void testANoteMovedFarTowardTheOtherEndOfAMelismaLeavesItTheMinimumLength(MelismaNudgeCase testCase) {
+        Supplier<List<StaffElement>> elements =
+            () -> List.of(heldSyllable(), carrier(Lyric.Carrier.Kind.MELISMA_END), nextSyllable());
+        var spaced = layOutMoved(elements, Map.of());
+        var nudged = layOutMoved(elements, testCase.nudgesSs());
+
+        testCase.nudgesSs().forEach((index, nudgeSs) ->
+            assertThat(Math.signum(nudgeSs) * movedSs(spaced, nudged, index))
+                .as("how far note %d moved the way of its offset", index)
+                .isGreaterThan(TOLERANCE_SS));
+        assertThat(onlyMelismaLengthSs(nudged))
+            .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+    }
+
+    /** What links the held note to the note that ends its melisma. */
+    private enum LinkInsideMelisma {
+        BEAM {
+            @Override
+            void join(Song song, NoteElement heldNote) {
+                Links.addBeam(song, new ElementRange(0, 1));
+            }
+        },
+        TIE {
+            @Override
+            void join(Song song, NoteElement heldNote) {
+                addTie(song, heldNote);
+            }
+        };
+
+        abstract void join(Song song, NoteElement heldNote);
+    }
+
+    private static LayoutResult layOutMelismaOnLinkedNotes(LinkInsideMelisma link, Map<Integer, Double> nudgesSs) {
+        var heldNote = withLyric(quaver(0, Stem.AUTO), Script.LATIN,
+            new Lyric.Syllable(text(LineLayouts.SHORT_SYLLABLE), SyllableEnd.MELISMA));
+        var endNote = withLyric(
+            quaver(0, Stem.AUTO), Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+        var song = songOfLines(moved(() -> List.of(heldNote, endNote, nextSyllable()), nudgesSs));
+        link.join(song, heldNote);
+
+        return LineLayouts.layOut(song.getLine(0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(LinkInsideMelisma.class)
+    void testAHeldNoteStopsAtTheNearerOfItsLinkedNoteAndTheNextSyllable(LinkInsideMelisma link) {
+        var stoppedByLink = layOutMelismaOnLinkedNotes(link, Map.of(0, CROSSING_NUDGE_SS));
+
+        assertThat(distanceAfterSs(stoppedByLink, 0))
+            .as("the distance to the linked note, which stands before the next syllable")
+            .isCloseTo(inkGapDistanceAfterSs(stoppedByLink, 0), within(TOLERANCE_SS));
+        assertThat(onlyMelismaLengthSs(stoppedByLink))
+            .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
+
+        var stoppedBySyllable = layOutMelismaOnLinkedNotes(
+            link, Map.of(0, CROSSING_NUDGE_SS, 1, CROSSING_NUDGE_SS));
+
+        assertThat(distanceAfterSs(stoppedBySyllable, 0))
+            .as("the distance to the linked note, which moved past the next syllable")
+            .isGreaterThan(inkGapDistanceAfterSs(stoppedBySyllable, 0));
+        assertThat(onlyMelismaLengthSs(stoppedBySyllable))
+            .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+    }
+
+    /** A melisma enters the line, so the line break limits the note of the syllable before the beam does. */
+    @Test
+    void testTwoNotesMovedTowardEachOtherStayOnTheirSidesWhenALineBreakLimitsOneOfThem() {
+        var spaced = layOutBeamAfterALineBreak(0.0);
+        var nudged = layOutBeamAfterALineBreak(CROSSING_NUDGE_SS);
+
+        assertThat(movedSs(spaced, nudged, 0))
+            .as("how far right the first note moved")
+            .isGreaterThanOrEqualTo(-TOLERANCE_SS);
+        assertThat(movedSs(spaced, nudged, 1))
+            .as("how far the second note moved, which is to the left")
+            .isLessThanOrEqualTo(TOLERANCE_SS);
+        assertThat(distanceAfterSs(nudged, 0))
+            .isCloseTo(inkGapDistanceAfterSs(nudged, 0), within(TOLERANCE_SS));
+    }
+
+    /**
+     * The end of a melisma that enters the line and the next syllable, on two beamed notes.
+     *
+     * @param towardEachOtherSs how far right the first note is moved, and how far left the second
+     */
+    private static LayoutResult layOutBeamAfterALineBreak(double towardEachOtherSs) {
+        var endNote = withLyric(
+            quaver(0, Stem.AUTO), Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+        var syllableNote = withLyric(quaver(0, Stem.AUTO), Script.LATIN,
+            new Lyric.Syllable(text(LineLayouts.SHORT_SYLLABLE), SyllableEnd.WORD_END));
+        var song = songOfLines(List.of(
+            movedSideways(endNote, towardEachOtherSs), movedSideways(syllableNote, -towardEachOtherSs)));
+        Links.addBeam(song, new ElementRange(0, 1));
+
+        return LineLayouts.layOut(song.getLine(0), LyricLayoutBuilder.EnteringMark.EXTENDER);
+    }
+
+    /** Which end of a melisma line a paired grace note stands at, with the line that holds the pair. */
+    private enum PairedEnd {
+        START(0, () -> List.of(
+            pairedGraceSyllable(SyllableEnd.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA_END),
+            nextSyllable())),
+        END(2, () -> List.of(
+            heldSyllable(),
+            carrier(Lyric.Carrier.Kind.MELISMA_END),
+            pairedGraceSyllable(SyllableEnd.WORD_END),
+            crotchet()));
+
+        private final int graceIndex;
+
+        private final Supplier<List<StaffElement>> elements;
+
+        PairedEnd(int graceIndex, Supplier<List<StaffElement>> elements) {
+            this.graceIndex = graceIndex;
+            this.elements = elements;
+        }
+
+        int hostIndex() {
+            return graceIndex + 1;
+        }
+
+        /** On a line that overflows, every gap is at the least length that spacing allows. */
+        double leastPairDistanceSs() {
+            var overfull = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, Map.of()));
+
+            assertThat(overfull.overflowsStaffWidth()).as("the line overflows").isTrue();
+
+            return distanceAfterSs(overfull, graceIndex);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PairedEnd.class)
+    void testAPairedGraceNoteAtAnEndOfAMelismaKeepsTheLeastDistanceFromItsHost(PairedEnd end) {
+        var graceMoved = layOutMoved(end.elements, Map.of(end.graceIndex, CROSSING_NUDGE_SS));
+        var hostMoved = layOutMoved(end.elements, Map.of(end.hostIndex(), -CROSSING_NUDGE_SS));
+        var leastDistanceSs = end.leastPairDistanceSs();
+
+        assertThat(distanceAfterSs(graceMoved, end.graceIndex))
+            .as("the distance when the grace note is moved right")
+            .isCloseTo(leastDistanceSs, within(TOLERANCE_SS));
+        assertThat(distanceAfterSs(hostMoved, end.graceIndex))
+            .as("the distance when the host is moved left")
+            .isCloseTo(leastDistanceSs, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PairedEnd.class)
+    void testAPairMovedFarTowardTheOtherEndOfAMelismaLeavesItTheMinimumLength(PairedEnd end) {
+        var nudgesSs = switch (end) {
+            case START -> Map.of(end.hostIndex(), CROSSING_NUDGE_SS);
+            case END -> Map.of(end.graceIndex, -CROSSING_NUDGE_SS);
+        };
+
+        assertThat(onlyMelismaLengthSs(layOutMoved(end.elements, nudgesSs)))
+            .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
+    }
+
+    @Test
+    void testANoteMovedFarTowardTheEndOfItsLineLeavesItsMelismaTheMinimumLength() {
+        var nudged = layOutMelismaIntoNextLine(CROSSING_NUDGE_SS, FIRST_KEY);
+
+        assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isFalse();
+        assertThat(onlyMelismaLengthSs(nudged))
+            .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testANoteWhoseMelismaRunsToABarLineThatMovesWithItMovesAllItsOffset() {
+        var spaced = LineLayouts.atOverfullWidth(() -> layOutMelismaIntoNextLine(0.0, NEXT_KEY));
+        var nudged = LineLayouts.atOverfullWidth(() -> layOutMelismaIntoNextLine(BROKEN_TIE_NUDGE_SS, NEXT_KEY));
+
+        assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
+        assertThat(movedSs(spaced, nudged, 0)).isCloseTo(BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
+        assertThat(onlyMelismaLengthSs(nudged))
+            .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
+    }
+
+    /** The first of two lines, whose one syllable starts a melisma that ends on the second. */
+    private static LayoutResult layOutMelismaIntoNextLine(double nudgeSs, Key secondLineKey) {
+        var song = buildSong(
+            line -> {
+                line.line().setKey(FIRST_KEY);
+                line.append(movedSideways(heldSyllable(), nudgeSs));
+            },
+            line -> {
+                line.line().setKey(secondLineKey);
+                line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
+            });
+
+        return LineLayouts.layOut(song.getLine(0));
+    }
+
+    @Test
+    void testANoteMovedFarTowardTheStartOfItsLineLeavesAMelismaThatEntersTheMinimumLength() {
+        var song = songOfLines(List.of(
+            carrier(Lyric.Carrier.Kind.MELISMA_END), movedSideways(nextSyllable(), -CROSSING_NUDGE_SS)));
+
+        var nudged = LineLayouts.layOut(song.getLine(0), LyricLayoutBuilder.EnteringMark.EXTENDER);
+
+        assertThat(nudged.getLyricConnectors()).singleElement().satisfies(extender -> {
+            assertThat(extender.extent().xSs())
+                .as("the melisma starts where a mark enters the line, and not left of it")
+                .isCloseTo(
+                    nudged.staffHeader().rightEdgeXSs() + LineCrossingLimits.HEADER_GAP_SS, within(TOLERANCE_SS));
+            assertThat(extender.extent().widthSs())
+                .as("the length of the melisma")
+                .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+        });
+    }
+
+    private static Stream<MelismaNudgeCase> nudgesOfAdjacentSyllables() {
+        return Stream.of(
+            new MelismaNudgeCase("the note of the held syllable moved right", Map.of(0, CROSSING_NUDGE_SS)),
+            new MelismaNudgeCase("the note of the next syllable moved left", Map.of(1, -CROSSING_NUDGE_SS)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nudgesOfAdjacentSyllables")
+    void testANoteStaysWhereSpacingPutItWhenSpacingLeavesTheMelismaLessThanItsMinimum(MelismaNudgeCase testCase) {
+        Supplier<List<StaffElement>> elements = () -> List.of(
+            syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.MELISMA),
+            syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.WORD_END));
+        var spaced = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, Map.of()));
+        var nudged = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, testCase.nudgesSs()));
+
+        assertThat(onlyMelismaLengthSs(spaced))
+            .as("the fixture reaches the case only if spacing leaves less than the minimum")
+            .isLessThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
+        testCase.nudgesSs().keySet().forEach(index ->
+            assertThat(movedSs(spaced, nudged, index))
+                .as("how far note %d moved", index)
+                .isCloseTo(0.0, within(TOLERANCE_SS)));
     }
 
     private static double firstColumnXSs(LayoutResult layout) {

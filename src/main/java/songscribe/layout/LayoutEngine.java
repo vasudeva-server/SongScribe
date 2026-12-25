@@ -39,10 +39,8 @@ import songscribe.layout.stacking.VerticalStackingCalculator;
 import songscribe.util.LogUtils;
 
 /**
- * Orchestrates the complete layout pipeline for a staff line, producing a {@link LayoutResult}.
- * <p>
- * Layout always produces a result. There is no failure mode: every line can be placed, because
- * the collision floors are always a placement, even when they do not fit.
+ * Lays out one staff line. Layout always gives a result, also for a line whose content does not fit
+ * the staff.
  */
 public class LayoutEngine {
 
@@ -81,12 +79,24 @@ public class LayoutEngine {
     }
 
     /**
-     * @param line must be in its song, as for {@link #layout}
-     * @return the nudges of the columns that {@link #layout} places for {@code line} with this
-     *     engine's lyric measurement
+     * What {@link #layout} gives for the same line and the same entering mark.
+     *
+     * @param nudges               the nudges of the columns
+     * @param lyricMarkIntoNextLine the next line's entering mark
      */
-    HorizontalNudges horizontalNudges(Line line) {
-        return holdingBeamDirections(line, () -> placeHorizontally(line).nudges());
+    record NudgedLine(HorizontalNudges nudges, LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {}
+
+    /**
+     * @param line              must be in its song, as for {@link #layout}
+     * @param enteringLyricMark as for {@link #layout}
+     */
+    NudgedLine horizontalNudges(Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        return holdingBeamDirections(line, () -> {
+            var placed = placeHorizontally(line, enteringLyricMark);
+            var lyricLayout = buildLyricLayout(placed.placement(), lyricMeasurement, enteringLyricMark);
+
+            return new NudgedLine(placed.nudges(), lyricLayout.markIntoNextLine());
+        });
     }
 
     /**
@@ -151,14 +161,18 @@ public class LayoutEngine {
         }
     }
 
-    private HorizontalPlacement.Placed placeHorizontally(Line line) {
-        return HorizontalPlacement.of(columnBuilder.buildColumns(line));
+    private HorizontalPlacement.Placed placeHorizontally(
+        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+
+        return HorizontalPlacement.of(
+            columnBuilder.buildColumns(line), lyricMeasurement.metrics().widths(), enteringLyricMark);
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         // The columns stand at their final X, so everything below can read them.
-        var builder = LayoutResult.builder(lyricMeasurement, placeHorizontally(line).placement());
+        var builder = LayoutResult.builder(
+            lyricMeasurement, placeHorizontally(line, enteringLyricMark).placement());
 
         calculateBeams(builder);
 
@@ -173,30 +187,32 @@ public class LayoutEngine {
     private static LayoutResult layOutMarks(
         LayoutResult.Builder builder, LyricLayoutBuilder.EnteringMark enteringLyricMark, Runnable placeDecorations) {
 
-        var staffHeader = builder.staffHeader();
-        var lineColumns = builder.lineColumns();
-        var cautionaryPlacement = builder.cautionaryPlacement();
-        var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
-        var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
+        var placement = builder.placement();
+        var tieLimits = LineCrossingLimits.forTies(
+            placement.staffHeader(), placement.lineColumns(), placement.cautionaryPlacement());
 
         calculateUnbeamedStems(builder);
         calculateTies(builder, tieLimits);
         calculateSlides(builder);
         placeDecorations.run();
 
-        var lyricLayout = buildLyricLayout(
-            builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
-
-        return buildLayoutResult(builder, lyricLayout);
+        return buildLayoutResult(
+            builder, buildLyricLayout(placement, builder.lyricMeasurement(), enteringLyricMark));
     }
 
     private static LyricLayoutBuilder.Result buildLyricLayout(
-        LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
+        HorizontalPlacement placement,
+        LyricMeasurement lyricMeasurement,
+        LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+
+        var lineColumns = placement.lineColumns();
+        var lyricLimits = LineCrossingLimits.forLyrics(
+            placement.staffHeader(), lineColumns, placement.cautionaryPlacement());
 
         return LyricLayoutBuilder.build(
-            builder.lineColumns().columns(),
-            builder.lyricMeasurement().metrics().widths(),
-            edges);
+            lineColumns.columns(),
+            lyricMeasurement.metrics().widths(),
+            new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
     }
 
     private static LayoutResult buildLayoutResult(

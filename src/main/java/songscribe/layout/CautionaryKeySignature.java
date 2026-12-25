@@ -53,8 +53,8 @@ public abstract sealed class CautionaryKeySignature {
      * A cautionary on a line whose music ends in no barline or repeat, so that it draws its own. On a
      * line that fits, that barline stands at least one line rest right of the music, before the nudges
      * of the notator. On a line that overflows, it stands one line rest right of the music, or farther
-     * right where the hyphen or the melisma line that the last syllable opens into the next line needs
-     * the room.
+     * right where the hyphen or the melisma line that a syllable of the line opens into the next line
+     * needs the room.
      */
     public static final class WithOwnBarLine extends CautionaryKeySignature {
 
@@ -80,14 +80,17 @@ public abstract sealed class CautionaryKeySignature {
 
         @Override
         double overflowAccidentalsXSs(LineColumns lineColumns) {
-            var columns = lineColumns.columns();
-            var lastColumn = columns.getLast();
-            var lastLyric = LyricPlace.endingAt(columns, columns.size() - 1);
-            var barLineClearOfLyricXSs = lastColumn.getXSs() + lastLyric.minDistanceToCautionaryBarLineSs();
+            var clearOfMusicXSs = super.overflowAccidentalsXSs(lineColumns);
+            var openLyric = LyricPlace.openAtLineEnd(lineColumns.columns());
 
-            return Math.max(
-                super.overflowAccidentalsXSs(lineColumns),
-                barLineClearOfLyricXSs + BAR_LINE_TO_ACCIDENTALS_SS);
+            if (openLyric == null) {
+                return clearOfMusicXSs;
+            }
+
+            var barLineClearOfLyricXSs = openLyric.lastColumn().getXSs()
+                + openLyric.minDistanceToCautionaryBarLineSs(LyricPlace.PairDistance.OFFSET);
+
+            return Math.max(clearOfMusicXSs, barLineClearOfLyricXSs + BAR_LINE_TO_ACCIDENTALS_SS);
         }
 
         @Override
@@ -240,8 +243,8 @@ public abstract sealed class CautionaryKeySignature {
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS} short of the staff's right edge. On a line
      * that overflows, the whole cautionary stands after the rightmost edge of the line's content and
      * adds to the overflow, so that it is never drawn on top of the music. There, a barline that the
-     * cautionary draws also stands far enough right that the hyphen or the melisma line that the last
-     * syllable opens into the next line keeps its minimum length in front of it.
+     * cautionary draws also stands far enough right that the hyphen or the melisma line that a syllable
+     * of the line opens into the next line keeps its minimum length in front of it.
      *
      * @param columns the columns of the line that this cautionary ends, at their final X; not empty
      *                when {@code staffFit} is {@link StaffFit#OVERFLOWS}

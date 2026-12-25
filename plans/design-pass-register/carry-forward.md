@@ -834,8 +834,8 @@ the reason for it is still in hand.
   the two origin conversions (`originXSs`, `:58`; `originYSs`, `:67`), and `BravuraFont.fontAt` caches the scaled
   font. `RenderingUtils` is deleted: add no static bag again. Pass 19c changed `ui/renderer/GlyphRunTest`, which
   is untriaged.
-- **→ Pass 18k, Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:30`) is an extent, a kind
-  and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:48`) keeps its width from
+- **→ Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:29`) is an extent, a kind
+  and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:51`) keeps its width from
   being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to
   `dom/LyricChain`, and `LineHighlights` reads both.
 - **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is

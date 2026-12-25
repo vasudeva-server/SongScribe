@@ -37,11 +37,13 @@ import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
+import songscribe.dom.SyllableEnd;
 import songscribe.engraving.BarStroke;
 import songscribe.engraving.EngravingConstants;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.layout.LineLayouts.atOverfullWidth;
@@ -228,6 +230,23 @@ class CautionaryKeySignatureTest extends UnitTest {
             .isCloseTo(testCase.leadInSs(line), within(TOLERANCE_SS));
 
         assertBarLinePlacement(testCase, placement);
+    }
+
+    @Test
+    void testOnAnOverflowingLineTheBarLineLeavesAMelismaThatARestFollowsItsMinimumLength() {
+        var line = atOverfullWidth(() -> lineBeforeAnother(List.of(
+            StaffElementFactory.movedSideways(
+                syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.MELISMA), NUDGE_PAST_THE_NEXT_ELEMENT_SS),
+            StaffElementFactory.crotchetRest())));
+        var layout = layOut(line);
+
+        assertThat(layout.overflowsStaffWidth()).isTrue();
+        assertThat(layout.cautionaryPlacement()).isInstanceOf(CautionaryKeySignature.Placement.WithBarLine.class);
+        assertThat(layout.getLyricConnectors())
+            .singleElement()
+            .satisfies(extender -> assertThat(extender.extent().widthSs())
+                .as("the length of the melisma in front of the barline")
+                .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS)));
     }
 
     @ParameterizedTest(name = "{0}")

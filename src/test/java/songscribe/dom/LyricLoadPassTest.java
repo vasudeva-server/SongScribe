@@ -49,8 +49,8 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * {@link LyricLoadPass#repair}, as {@link SongLoad#run} runs it: a load removes a syllable on a
- * rest, ends a stored word and a
+ * {@link LyricLoadPass#repair}, as {@link SongLoad#run} runs it: a load erases a syllable on a
+ * rest and settles the word and the melisma it was part of, ends a stored word and a
  * stored melisma that cross a repeat or run past the song's end, moves a melisma that stops on a
  * paired grace note back before it, and gives a paired grace note and its host the lyric that
  * {@link LyricRun#normalizeGracePair} promises, reports each line it changed, and refuses a host's
@@ -126,7 +126,7 @@ class LyricLoadPassTest extends UnitTest {
             syllable("z", SyllableEnd.CONTINUES), Script.BENGALI,
             new Lyric.Syllable(text("z"), SyllableEnd.MELISMA));
         var repeatLine = oneLine(
-            syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END),
+            syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.CONTINUES),
             restWith(Script.LATIN, new Lyric.Syllable(text("x"), SyllableEnd.WORD_END))).getFirst();
         var shortenedLine = oneLine(
             syllable("a", SyllableEnd.MELISMA), pairedGrace(stopCarrier()), crotchet()).getFirst();
@@ -136,6 +136,7 @@ class LyricLoadPassTest extends UnitTest {
 
         assertThat(loaded.report().changes()).containsExactly(
             restSyllableEntry(FIRST_LINE),
+            wordCutEntry(FIRST_LINE),
             chainsEndedEntry(FIRST_LINE),
             songEndEntry(THIRD_LINE),
             melismaEndedEntry(THIRD_LINE),
@@ -269,12 +270,43 @@ class LyricLoadPassTest extends UnitTest {
 
     private static Stream<LoadCase> restCasesIn(Script script) {
         return Stream.of(
-            new LoadCase(script, "a syllable on a rest is removed, and the word that runs past the rest stays",
+            new LoadCase(script, "a syllable on a rest inside a word leaves the word's carrier on the rest",
                 oneLine(
                     syllable(script, "a", SyllableEnd.CONTINUES),
                     restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.CONTINUES)),
                     syllable(script, "b", SyllableEnd.WORD_END)),
-                List.of(List.of("a-", "", "b", "")),
+                List.of(List.of("a-", "-", "b", "")),
+                List.of(restSyllableEntry(FIRST_LINE))),
+            new LoadCase(script, "a word that ended on a rest ends on the syllable before it, short of the next word",
+                oneLine(
+                    syllable(script, "a", SyllableEnd.CONTINUES),
+                    restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.WORD_END)),
+                    crotchet(),
+                    syllable(script, "b", SyllableEnd.WORD_END)),
+                List.of(List.of("a", "", "", "b", "")),
+                List.of(restSyllableEntry(FIRST_LINE), wordCutEntry(FIRST_LINE))),
+            new LoadCase(script, "a word that ended on a rest is reported on the line of the syllable it now ends on",
+                List.of(
+                    line -> line.append(syllable(script, "a", SyllableEnd.CONTINUES)),
+                    line -> {
+                        line.append(restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.WORD_END)));
+                        line.append(crotchet());
+                        line.append(syllable(script, "b", SyllableEnd.WORD_END));
+                    }),
+                List.of(List.of("a"), List.of("", "", "b", "")),
+                List.of(restSyllableEntry(SECOND_LINE), wordCutEntry(FIRST_LINE))),
+            new LoadCase(script, "a melisma that starts on a rest is removed with its syllable",
+                oneLine(
+                    restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.MELISMA)),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
+                List.of(List.of("", "", "", "")),
+                List.of(restSyllableEntry(FIRST_LINE))),
+            new LoadCase(script, "a line that lost only the carriers of a melisma that started on a rest gives no entry",
+                List.of(
+                    line -> line.append(restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.MELISMA))),
+                    line -> line.append(carrier(script, Lyric.Carrier.Kind.MELISMA_END))),
+                List.of(List.of(""), List.of("", "")),
                 List.of(restSyllableEntry(FIRST_LINE))),
             new LoadCase(script, "each line that lost a syllable on a rest is reported once",
                 List.of(
@@ -285,9 +317,15 @@ class LyricLoadPassTest extends UnitTest {
                     line -> line.append(restWith(script, new Lyric.Syllable(text("z"), SyllableEnd.WORD_END)))),
                 List.of(List.of("", ""), List.of("", "")),
                 List.of(restSyllableEntry(FIRST_LINE), restSyllableEntry(SECOND_LINE))),
-            new LoadCase(script, "a melisma carrier on a rest stays and gives no entry",
+            new LoadCase(script, "the carrier that ends a melisma on a rest stays and gives no entry",
                 oneLine(syllable(script, "a", SyllableEnd.MELISMA), restWith(script, stopCarrier())),
-                List.of(List.of("a_", "|", "")), List.of()));
+                List.of(List.of("a_", "|", "")), List.of()),
+            new LoadCase(script, "the carrier of a melisma that runs on through a rest stays and gives no entry",
+                oneLine(
+                    syllable(script, "a", SyllableEnd.MELISMA),
+                    restWith(script, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
+                List.of(List.of("a_", "~", "|", "")), List.of()));
     }
 
     static Stream<Named<LoadCase>> songEndCases() {
@@ -473,6 +511,10 @@ class LyricLoadPassTest extends UnitTest {
 
     private static ReportedChange restSyllableEntry(int lineIndex) {
         return entry(ChangeHeading.LYRICS_REMOVED, ChangeReason.General.SYLLABLE_ON_REST, lineIndex);
+    }
+
+    private static ReportedChange wordCutEntry(int lineIndex) {
+        return entry(ChangeHeading.WORDS_ENDED, ChangeReason.General.WORD_CUT, lineIndex);
     }
 
     private static Lyric stopCarrier() {

@@ -20,23 +20,20 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
 
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.layout.LyricBoxLayout;
-import songscribe.ui.ViewScale;
 import songscribe.util.GraphicsState;
 
 /**
  * Renders per-element lyric syllable text beneath the staff, and the "?" of a missing syllable
  * exactly where a syllable of its width would stand.
  * <p>
- * Draws outside the staff-space paint transform, in pixel space, so that a rendered syllable lands
- * on the same baseline as the inline lyric editor overlaid on it: drawing through the staff-space
- * scale rounds differently and moves the baseline by up to a device pixel, so the text would jump
- * on entering and leaving edit mode. It therefore applies the zoom itself, which no renderer
- * inside the transform may do.
+ * A syllable is drawn on the same baseline on which the inline lyric editor shows it.
  */
 public final class LyricTextRenderer {
 
@@ -63,16 +60,25 @@ public final class LyricTextRenderer {
         }
 
         var layoutResult = invariants.layoutResult();
-        var box = layoutResult.getLyricBox(element);
+        var syllable = layoutResult.getLyricBox(element);
         var placeholder = layoutResult.getLyricPlaceholder(element);
+        var lyricFontMetrics = invariants.lyricFontMetrics();
+        LyricBoxLayout box;
+        Font font;
+        Color color;
 
-        if (box == null && placeholder == null) {
+        if (syllable != null) {
+            box = syllable;
+            font = lyricFontMetrics.lyricsFont();
+            color = invariants.highlights().getLyricColor(frame.elementIndex(), layoutResult.script());
+        } else if (placeholder != null) {
+            box = placeholder;
+            font = lyricFontMetrics.placeholderFont();
+            color = ScoreColors.getLintColor();
+        } else {
             return;
         }
 
-        var elementIndex = frame.elementIndex();
-
-        var lyricFontMetrics = invariants.lyricFontMetrics();
         var viewScale = invariants.viewScale();
         var viewPxPerSs = viewScale.viewPxPerSs();
         var yViewPx = viewScale.toViewPx(new Ss(layoutResult.lyricBaselineYSsInLine())).positionPx();
@@ -88,22 +94,9 @@ public final class LyricTextRenderer {
             // the current zoom so glyph size still tracks zoom like everything else drawn
             // inside the transform.
             g2.scale(1.0 / viewPxPerSs, 1.0 / viewPxPerSs);
-            g2.setFont(viewScale.toViewFont(lyricFontMetrics.lyricsFont()));
-
-            if (box != null) {
-                g2.setColor(invariants.highlights().getLyricColor(elementIndex, layoutResult.script()));
-                drawBox(g2, box, viewScale, yViewPx);
-            }
-
-            if (placeholder != null) {
-                g2.setFont(viewScale.toViewFont(lyricFontMetrics.placeholderFont()));
-                g2.setColor(ScoreColors.getLintColor());
-                drawBox(g2, placeholder, viewScale, yViewPx);
-            }
+            g2.setFont(viewScale.toViewFont(font));
+            g2.setColor(color);
+            g2.drawString(box.text(), viewScale.toViewPx(new Ss(box.xSs())).positionPx(), yViewPx);
         }
-    }
-
-    private static void drawBox(Graphics2D g2, LyricBoxLayout box, ViewScale viewScale, int yViewPx) {
-        g2.drawString(box.text(), viewScale.toViewPx(new Ss(box.xSs())).positionPx(), yViewPx);
     }
 }

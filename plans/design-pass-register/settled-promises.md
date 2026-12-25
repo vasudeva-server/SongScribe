@@ -71,6 +71,12 @@ when the user changes the decision.
   syllable leaves too little room for it, it extends to the left into the staff header.
 - A word that continues from the line before draws no hyphen on the new line while the first note that can
   bear a syllable has no lyric.
+- A word that crosses a line with no note that can bear a syllable, such as a line of rests, draws hyphens
+  along the whole line. A rest can hold a hyphen or a melisma.
+- A sideways move of a note never leaves a melisma line no room before the next syllable, or before the place
+  where it crosses a line break. When the app lets the user move a note sideways, the UI prevents such a move.
+  A file, an edit after the load and a line that is too full are treated as they are for a tie. The reason in
+  the Messages panel is "A note was moved to make room for a melisma."
 - A syllable stays clear of the "?" of a missing lyric: the spacing reserves room for the "?".
 - A grace note that a glissando joins to the next note shares one syllable with that note. A grace note with
   no glissando and the note after it each center their own syllable.

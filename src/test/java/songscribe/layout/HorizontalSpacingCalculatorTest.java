@@ -22,7 +22,6 @@ package songscribe.layout;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -127,8 +126,21 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 () -> List.of(
                     pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA)),
-                LyricConnectorLayout.Kind.EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS))
+                LyricConnectorLayout.Kind.EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS)),
+            connectorOpeningEnds().map(HorizontalSpacingCalculatorTest::narrowSyllableOnAPairCase)
         ).flatMap(Function.identity());
+    }
+
+    /** The syllable ends left of the host, whose notehead ends the line. */
+    private static OpenConnectorCase narrowSyllableOnAPairCase(SyllableEnd end) {
+        Supplier<StaffElement> host = end.continuesWord()
+            ? () -> crotchet()
+            : () -> carrier(Lyric.Carrier.Kind.MELISMA);
+
+        return connectorCase(
+            "a narrow syllable on a paired grace note that ends in " + end,
+            () -> List.of(pairedGrace(new Lyric.Syllable(text(SHORT_SYLLABLE), end)), host.get()),
+            end);
     }
 
     /** The case of a line whose one syllable ends in {@code end}, which must open a connector. */
@@ -695,9 +707,10 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     /** The box of the syllable, or of the "?" of a missing one, under {@code column}. */
     private static LyricBoxLayout textBox(LayoutResult layout, ElementColumn column) {
         var element = column.getElement();
+        var box = column.isLyricMissing() ? layout.getLyricPlaceholder(element) : layout.getLyricBox(element);
 
-        return column.isLyricMissing()
-            ? Objects.requireNonNull(layout.getLyricPlaceholder(element))
-            : Objects.requireNonNull(layout.getLyricBox(element));
+        assertThat(box).as("the box of the syllable or the \"?\" of %s", column).isNotNull();
+
+        return box;
     }
 }

@@ -24,8 +24,8 @@ import java.util.List;
 
 /**
  * Where layout holds a note whose horizontal offset would carry it too close to a neighbor of its beam,
- * or leave its tie no room. Layout computes it, and {@code dom} imports nothing from layout, so a load
- * is given it.
+ * leave its tie no room, or leave a melisma line no room. Layout computes it, and {@code dom} imports
+ * nothing from layout, so a load is given it.
  */
 @FunctionalInterface
 public interface NoteOffsetLimits {
@@ -33,22 +33,24 @@ public interface NoteOffsetLimits {
     /** What stops a note from standing where its offset would carry it. */
     enum Cause {
         BEAM,
-        TIE
+        TIE,
+        MELISMA
     }
 
     /**
-     * A beamed or tied note, and the horizontal offset that puts it where layout draws it.
+     * A note that a beam, a tie or a melisma line holds back, and the horizontal offset that puts it
+     * where layout draws it.
      */
-    record LimitedOffset(StaffElement note, Ss offset, Cause cause) {
+    record LimitedOffset(ElementInLine note, Ss offset, Cause cause) {
     }
 
     /**
      * An offset that a save wrote at the limit is not limited again, although the file rounds it. A
      * song would otherwise open modified every time.
      *
-     * @param line a line of a song whose keys and accidentals are settled
-     * @return in line order, each note of {@code line} whose offset layout limits, as the view lays
-     *     the line out when the song opens; empty when it limits none
+     * @param song its keys, accidentals and lyrics are settled
+     * @return in song order, each note whose offset layout limits, as the view lays the song out when
+     *     it opens; empty when it limits none
      */
-    List<LimitedOffset> limitedOffsets(Line line);
+    List<LimitedOffset> limitedOffsets(Song song);
 }

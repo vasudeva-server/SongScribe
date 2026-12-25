@@ -20,15 +20,17 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.dom.Line;
 import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.Script;
+import songscribe.dom.Song;
 
 /**
- * The limits that the view applies when it lays a line out as its song opens, with Latin lyrics in
- * the song's lyrics font.
+ * The limits that the view applies when it lays the lines of a song out as the song opens, with Latin
+ * lyrics in the song's lyrics font.
  */
 public final class OpeningNoteOffsetLimits implements NoteOffsetLimits {
 
@@ -36,21 +38,36 @@ public final class OpeningNoteOffsetLimits implements NoteOffsetLimits {
     private static final double ROUNDING_SLACK_SS = 0.001;
 
     @Override
-    public List<LimitedOffset> limitedOffsets(Line line) {
-        // Only a moved beam member or tied note can be limited, so a line with none needs no layout.
-        if (!HorizontalNudges.hasNudgedJoinedNote(line)) {
+    public List<LimitedOffset> limitedOffsets(Song song) {
+        var lines = song.getLines();
+
+        // Only a moved note can be limited, so a song with none needs no layout.
+        if (lines.stream().noneMatch(OpeningNoteOffsetLimits::holdsMovedElement)) {
             return List.of();
         }
 
-        var lyricsFont = line.getSong().getFonts().getLyricsFont();
-        var nudges = new LayoutEngine(new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont), Script.LATIN))
-            .horizontalNudges(line);
+        var lyricsFont = song.getFonts().getLyricsFont();
+        var engine = new LayoutEngine(new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont), Script.LATIN));
+        var limitedOffsets = new ArrayList<LimitedOffset>();
+        var enteringMark = LyricLayoutBuilder.EnteringMark.NONE;
 
-        return nudges.limitedOffsets().stream().filter(OpeningNoteOffsetLimits::exceedsRounding).toList();
+        for (var line : lines) {
+            var nudgedLine = engine.horizontalNudges(line, enteringMark);
+            nudgedLine.nudges().limitedOffsets().stream()
+                .filter(OpeningNoteOffsetLimits::exceedsRounding)
+                .forEach(limitedOffsets::add);
+            enteringMark = nudgedLine.lyricMarkIntoNextLine();
+        }
+
+        return limitedOffsets;
+    }
+
+    private static boolean holdsMovedElement(Line line) {
+        return line.getElements().stream().anyMatch(element -> element.getUserXOffset().value() != 0);
     }
 
     private static boolean exceedsRounding(LimitedOffset limited) {
-        var storedOffsetSs = limited.note().getUserXOffset().value();
+        var storedOffsetSs = limited.note().element().getUserXOffset().value();
 
         return Math.abs(limited.offset().value() - storedOffsetSs) > ROUNDING_SLACK_SS;
     }

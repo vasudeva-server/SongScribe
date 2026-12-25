@@ -18,7 +18,7 @@ Run by `/design-pass 18k` — register row `18k`, *Lyric placement*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | the user answered the two entries of *Domain promises decided* |
+| 7 Review | 🔄 | n/a | — | Review done, all fixes made, compiled and not run. Changed: a syllable on a rest is erased at load with its word and melisma settled (`LyricChain.commit`); `HorizontalNudges` limits a sideways offset that leaves a melisma line no room, with a load report; the barline that follows the music on a line that is too full keeps clear of the syllable whose mark leaves the line; hyphens run along a line of rests; `LyricPlace` answers the spacing questions; one field holds the open mark. Decisions of the user (all in *Settled promises*): no sideways position leaves a melisma line no room, hyphens along a line of rests, and the new message text. Advisor: the box type of `LayoutResult` (`Plain`, `Sloped`) stays with pass 18m; more records for pairs of numbers were declined |
 | 8a Suite gate | ⏳ | n/a | — | `e2e/LyricEditorTest.testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore` changed (its helper), and `e2e/LyricEditorTest.testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable` changed (`getLyricBox`), neither run |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

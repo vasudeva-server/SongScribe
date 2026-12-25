@@ -32,19 +32,24 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.SyllableEnd;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayouts;
 import songscribe.layout.OpeningNoteOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.beamedSong;
@@ -54,10 +59,11 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * The load, through {@link OpeningNoteOffsetLimits}, of a document in which a beamed or tied note
- * carries a horizontal offset: an offset that would carry it too close to its neighbor in the beam,
- * or leave its tie no room, is replaced by the offset that puts the note where layout draws it, and
- * reported on the note; any other offset is kept and not reported.
+ * The load, through {@link OpeningNoteOffsetLimits}, of a document in which a note that a beam, a tie
+ * or a melisma line holds back carries a horizontal offset: an offset that would carry it too close to
+ * its neighbor in the beam, or leave its tie or the melisma line no room, is replaced by the offset that
+ * puts the note where layout draws it, and reported on the note; any other offset is kept and not
+ * reported.
  */
 class NoteOffsetReadTest extends UnitTest {
 
@@ -109,7 +115,7 @@ class NoteOffsetReadTest extends UnitTest {
         }
 
         LayoutResult layOut(Song song) {
-            return LineLayouts.layOut(song.getLine(location.lineIndex()));
+            return LineLayouts.layOutInSong(song, location.lineIndex());
         }
 
         @Override
@@ -135,7 +141,16 @@ class NoteOffsetReadTest extends UnitTest {
                 new ElementLocation(0, 1), Move.LEFT, ChangeReason.General.BEAMED_NOTE_TOO_CLOSE),
             new MovedNote("end of a beam and anchor of a tie, toward the tie",
                 NoteOffsetReadTest::beamedEighthsTiedToTheNextNote,
-                new ElementLocation(0, 1), Move.RIGHT, ChangeReason.General.TIED_NOTE_NO_ROOM));
+                new ElementLocation(0, 1), Move.RIGHT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+            new MovedNote("note of the syllable that starts a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
+                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
+            new MovedNote("note of the syllable after a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
+                new ElementLocation(0, 2), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM),
+            new MovedNote("note of a melisma before a line break", NoteOffsetReadTest::melismaAcrossALineBreak,
+                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
+            new MovedNote("note of the syllable after a melisma that enters its line",
+                NoteOffsetReadTest::melismaAcrossALineBreak,
+                new ElementLocation(1, 1), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM));
     }
 
     @ParameterizedTest
@@ -215,6 +230,21 @@ class NoteOffsetReadTest extends UnitTest {
         var anchor = crotchet();
 
         return tied(anchor, buildSong(line -> line.append(anchor), line -> line.append(crotchet())));
+    }
+
+    /** One line: a melisma of two notes, then a syllable. */
+    private static Song melismaBeforeASyllable() {
+        return songOfLines(List.of(
+            syllable("la", SyllableEnd.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA_END),
+            syllable("na", SyllableEnd.WORD_END)));
+    }
+
+    /** A melisma that runs onto the first note of the second line, then a syllable. */
+    private static Song melismaAcrossALineBreak() {
+        return songOfLines(
+            List.of(syllable("la", SyllableEnd.MELISMA)),
+            List.of(carrier(Lyric.Carrier.Kind.MELISMA_END), syllable("na", SyllableEnd.WORD_END)));
     }
 
     private static Song tied(NoteElement anchor, Song song) {

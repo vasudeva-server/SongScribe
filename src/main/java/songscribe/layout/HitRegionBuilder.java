@@ -39,13 +39,12 @@ import songscribe.hit.HitTarget;
 
 /**
  * Turns a finished {@link LayoutResult} into the line's {@link HitRegistry}. How a region resolves
- * against the ones it overlaps is declared on {@link HitTarget}; nothing here chooses it.
+ * against the ones it overlaps is declared on {@link HitTarget}.
  *
  * <p><b>Registration happens at layout, never at render</b>, so a hit test before the first paint
  * still answers.
  *
- * <p>Coordinates are in the layout space of {@link songscribe.hit.HitRegistry}. The lyric boxes are
- * converted into it once, here.
+ * <p>Coordinates are in the layout space of {@link songscribe.hit.HitRegistry}.
  */
 public final class HitRegionBuilder {
 
@@ -218,7 +217,6 @@ public final class HitRegionBuilder {
         }
     }
 
-    /** One region per beam group: the bounding box of every beam line in the group. */
     private static void addBeams(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
             addRegion(builder, beamGroupRectSs(beam, layoutResult), new HitTarget.Beam(beam));
@@ -318,7 +316,6 @@ public final class HitRegionBuilder {
     /**
      * {@code Rectangle2D.contains} is half-open, so a rect covers one column and one row short of
      * the glyph it was measured from; the far edges are extended by {@link #INCLUSIVE_EDGE_MARGIN}.
-     * Every registration goes through here. Non-rectangular shapes pass through untouched.
      */
     private static void addRegion(HitRegistry.Builder builder, Shape shapeSs, HitTarget target) {
         builder.add(inclusiveOf(shapeSs), target);

@@ -64,27 +64,8 @@ final class ColumnGap {
             return 0;
         }
 
-        var lyricBefore = LyricPlace.endingAt(columns, gapIndex);
-        var lyricAfter = LyricPlace.startingAt(columns, gapIndex + 1);
-        var isMissingBefore = lyricBefore.isLyricMissing();
-        var isMissingAfter = lyricAfter.isLyricMissing();
-
-        if ((isMissingBefore && !lyricAfter.hasLyricText()) || (isMissingAfter && !lyricBefore.hasLyricText())) {
-            return 0;
-        }
-
-        var rightReachSs = lyricBefore.rightReachSs();
-        var leftReachSs = lyricAfter.leftReachSs();
-
-        if (rightReachSs <= 0 && leftReachSs <= 0) {
-            return 0;
-        }
-
-        if (isMissingBefore && isMissingAfter) {
-            return rightReachSs + leftReachSs;
-        }
-
-        return rightReachSs + lyricBefore.gapAfterSs() + leftReachSs;
+        return LyricPlace.endingAt(columns, gapIndex)
+            .minDistanceToSs(LyricPlace.startingAt(columns, gapIndex + 1));
     }
 
     ElementColumn prev() {

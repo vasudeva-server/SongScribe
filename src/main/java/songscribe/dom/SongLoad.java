@@ -226,13 +226,10 @@ public final class SongLoad {
          * and every accidental changes.
          */
         void limitOffsets(NoteOffsetLimits offsetLimits) {
-            for (var line : song.getLines()) {
-                for (var limited : offsetLimits.limitedOffsets(line)) {
-                    var note = limited.note();
-                    song.report(RecordedChange.noteMovedBack(
-                        ElementInLine.at(line, line.getElementIndex(note)), limited.cause()));
-                    line.write(note, new ElementWrite.SetUserXOffset(limited.offset()));
-                }
+            for (var limited : offsetLimits.limitedOffsets(song)) {
+                var note = limited.note();
+                song.report(RecordedChange.noteMovedBack(note, limited.cause()));
+                note.line().write(note.element(), new ElementWrite.SetUserXOffset(limited.offset()));
             }
         }
     }

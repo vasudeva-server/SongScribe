@@ -219,8 +219,8 @@ class LyricEditorTest extends E2ETest {
         var nextLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
         var firstSyllable = GuiActionRunner.execute(
             () -> nextLineLayout.getLyricBox(score.song().getLine(ScoreDriver.SECOND_LINE).getElement(0)));
-        var firstSyllableXSs =
-            Objects.requireNonNull(firstSyllable, "the next line's first note shows its syllable").xSs();
+        assertThat(firstSyllable).as("the box of the syllable on the next line's first note").isNotNull();
+        var firstSyllableXSs = firstSyllable.xSs();
         assertThat(nextLineLayout.getLyricConnectors())
             .as("one hyphen stands in front of the next line's first syllable")
             .singleElement()

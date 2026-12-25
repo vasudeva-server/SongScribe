@@ -338,4 +338,15 @@ public final class LineLayouts {
     static LayoutResult layOut(Line line, LyricLayoutBuilder.EnteringMark enteringMark) {
         return new LayoutEngine(LYRIC_MEASUREMENT).layout(line, enteringMark);
     }
+
+    /** Lays out the line at {@code lineIndex} with the melisma or the word that enters it. */
+    public static LayoutResult layOutInSong(Song song, int lineIndex) {
+        var layout = layOut(song.getLine(0));
+
+        for (var i = 1; i <= lineIndex; i++) {
+            layout = layOut(song.getLine(i), layout.getLyricMarkIntoNextLine());
+        }
+
+        return layout;
+    }
 }

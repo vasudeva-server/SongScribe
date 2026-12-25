@@ -112,10 +112,9 @@ public record StaffHeader(Key key) {
      * @invariant the "?" of a missing lyric asks for no clearance
      */
     double firstColumnXSs(List<ElementColumn> columns) {
-        var firstLyric = LyricPlace.startingAt(columns, 0);
         var inkClearedXSs = firstInkXSs() - columns.getFirst().getLeftExtentSs();
-        var syllableClearedXSs = firstSyllableLimitXSs()
-            + (firstLyric.isLyricMissing() ? 0 : firstLyric.leftReachSs());
+        var syllableClearedXSs =
+            firstSyllableLimitXSs() + LyricPlace.startingAt(columns, 0).clearanceFromHeaderSs();
 
         return Math.max(inkClearedXSs, syllableClearedXSs);
     }
