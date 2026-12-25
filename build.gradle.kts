@@ -270,6 +270,12 @@ fun Test.applyCommonTestConfig() {
 tasks.named<Test>("test") {
     applyCommonTestConfig()
     exclude("**/e2e/**")
+
+    // SongRenderer asserts nothing. scripts/compare-rendering.sh sets this variable to run it.
+    if (System.getenv("RENDER_SONGS_TO") == null) {
+        exclude("**/rendering/SongRenderer*")
+    }
+
     // The whole unit suite runs in one long-lived JVM, so memory retained across the ~400
     // classes (Swing objects, mocks, bus subscribers) accumulates and, near the end,
     // exhausts the default heap. Give the JVM enough headroom for the full suite. A single

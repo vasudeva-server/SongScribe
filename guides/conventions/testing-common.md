@@ -105,6 +105,8 @@ test should exist at all.
 
 ## Diagnostics
 
+- Run `./scripts/compare-rendering.sh <base-ref>` to find what a change did to the pixels of the
+  page, and never ask the user to look for it.
 - Run `./scripts/coverage.sh` once as a gap-finder, never as a grade.
 - Run `./scripts/mutation-test.sh [target]` to find a test that pins nothing, and read individual
   survivors only in code the contract makes a promise about, because contract tests deliberately

@@ -38,21 +38,36 @@ Run them by the e2e rules of `.claude/rules/development.md`: new tests first, in
 a run of their own, then the affected ones. A surface that no UI reaches yet is
 not on either list.
 
-**Pixels go to the user.** Only what no test in this repo asserts goes on the
-checklist: text shifted by a fraction of a pixel, a box clipped at one edge, a
-label that stopped centering. Each line names what to open, what to look at, and
-what a regression looks like there. A pass that re-points a glyph-ink query
-writes "volta bracket labels — the number sits inside the bracket, not clipped at
-its right edge", not "check rendering". A line a person cannot act on without
-reading the diff is not on the list, and neither is a line that an e2e test can
-assert.
+**Pixels are compared, never looked at.** Whether a pass changed what the app
+draws is a computation, so never ask the user to look for a regression. Commit
+the pass's code first, then run this yourself, without asking:
 
-**Ask the user to run the checklist, and wait** — the application is never
-launched without their permission. If the pass moved no measurement, geometry or
-rendering call site, there is no checklist: mark 7b ✅ when the e2e tests pass.
+```bash
+./scripts/compare-rendering.sh "$(git merge-base develop HEAD)"
+```
+
+When the fixtures hold none of the marks that the pass changed, add a fixture
+that holds them, or name a folder of songs that does with `--songs=<folder>`.
+Judge each line of the report:
+
+- **An image differs, and the pass did not intend it**: it is a regression. Find
+  the cause and fix it.
+- **A strip paints outside its clip**: it is a defect, also when the base has it.
+- **An image differs because the pass intended it**: it goes to the user, as
+  below.
+
+The script renders the page only. For a changed overlay, dialog or icon, an e2e
+test paints the component into an image and checks its pixels, as
+`guides/conventions/testing-e2e.md` states.
+
+**Only an intended change goes to the user**, as a question about how the app
+must look. Send the two images of one song that shows it, from
+`build/compare-rendering/base` and `build/compare-rendering/current`, and say
+where in them to look and what changed. Wait for the answer. With no intended
+change, ask nothing: mark 7b ✅ when the comparison and the e2e tests pass.
 
 **Commit after each gate**, and mark 7a and 7b separately. The visual gate can
-sit open for a long time — it needs a person at the application — so a resume has
-to be able to see that the suite is through and the eyes are not.
+wait for an answer of the user, so a resume has to be able to see that the suite
+is through and the question is not.
 
 **Stop when both gates are committed**, as *The two stops* in `SKILL.md` states.
