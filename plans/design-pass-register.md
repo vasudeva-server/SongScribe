@@ -198,7 +198,11 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange`; `shape`: `BezierBow` | ⏳ | Layout | *Independent.* |
+| 18i1 | Tie curve | `layout`: the tie computation and the `TIE_*` constants of `LayoutEngine`, `LayoutResult.TieLayout`; `layout/stacking`: the Bezier evaluation of `NoteAttachedStacker`; `shape`: `BezierBow` | 🔄 | Layout | *Independent.* |
+| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | ⏳ | Layout | Before 18i4, which reads `SpanEnd`. |
+| 18i3 | Trill geometry | `layout`: `TrillGeometry` | ⏳ | Layout | |
+| 18i4 | Tuplet geometry | `layout`: `TupletGeometry`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | ⏳ | Layout | After 18i2: the tuplet reads `SpanEnd`. |
+| 18i5 | Ending geometry | `layout`: `EndingBracketGeometry`, `BracketRange` | ⏳ | Layout | |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | Layout | |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | Layout | |
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | Layout | |
@@ -213,7 +217,7 @@ table, never up the numbers.
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
 | 19f | Staff end renderers | `ui/renderer`: `StaffHeaderRenderer`, `KeySignatureRenderer` | ⏳ | Renderers | After 19c: they draw a `StaffHeader` and a `CautionaryKeySignature`. |
-| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d, 18i and 18q: `TrillRenderer` draws a `GlyphRun`, the renderers read the span geometry types, and `TieRenderer` reads `LayoutEngine`. |
+| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d, 18i1 to 18i5, and 18q: `TrillRenderer` draws a `GlyphRun`, the renderers read the span geometry types, and `TieRenderer` reads `LayoutEngine`. |
 | 19h | Attachment renderers | `ui/renderer`: `AttachmentRenderer`, `PlacedAttachment`, `DecorationContentRenderer`, `AnnotationRenderer`, `MetronomeRenderer`, `TempoChangeRenderer`, `BeatChangeRenderer`, `SongTempoMarkRenderer`, `DynamicMarkingRenderer`, `FermataRenderer` | ⏳ | Renderers | After 19c and 18m: each renderer draws a `DecorationLayout`. |
 | 19i | Lyric renderers | `ui/renderer`: `LyricTextRenderer`, `LyricConnectorRenderer` | ⏳ | Renderers | After 19c and 18k: they draw a `LyricBoxLayout` and a `LyricConnectorLayout`. |
 | 19j | Attribution renderer | `ui/renderer`: `AttributionRenderer` | ⏳ | Renderers | After 19h: it draws through `DecorationContentRenderer`. |
@@ -817,14 +821,14 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18i, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+- **→ Pass 18i2, 18i3, 18i4, 18i5, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
   not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
-- **→ Pass 18i, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+- **→ Pass 18i2, 18i3, 18i4, 18i5, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
@@ -851,38 +855,51 @@ the reason for it is still in hand.
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
   `getStemLayout` (`:213`), which has the same form, at step 3.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
-  name, and it is not a test of `EndingBracketGeometry` (18i).
-- **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
-  computation and the `TIE_*` constants (`LayoutEngine.calculateTies` `:478`, `tieLayout` `:486`,
-  constants from `:76`) and the Bezier evaluation (`NoteAttachedStacker.java:336-368`) move into it.
-  `ui/renderer/TieRenderer.java:47` reads `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the
-  new type. `shape/BezierBow.java` exists; step 2 decides whether the evaluation lands on it. Step 2
-  also decides whether `LayoutResult.TieLayout` stays a stored result apart from that type, or whether
-  one type is both, as `SlideLayout` is (see the entry for 18i and 18m on `SlideLayout`).
-- **→ Pass 18i.** The tie geometry type takes a `LineCrossingLimits` (`layout/LineCrossingLimits.java`)
-  for the two open ends of a tie, and defines no pair of its own. `LineCrossingLimits.forTies` reads
-  `LayoutEngine.NOTE_HEAD_GAP_SS` (`LayoutEngine.java:83`), so the two types depend on each other. Move the
-  constant with the tie geometry, and let `forTies` read it there.
-- **→ Pass 18i.** `LayoutEngine.tieLayout` (`LayoutEngine.java:486`) takes the `Line.TiePlacement`, the
-  `LineColumns` and the `LineCrossingLimits`, and reads the column of an end only where
-  `placement.holdsAnchor()` or `holdsEnd()` says that the line holds it (`:548`). Add no type for the columns of a tie's two ends when the computation moves: it
-  would state the three values of `TiePlacement.openEdge` a second time. `LineColumns.spanColumns` is the one
-  resolution of the two columns of a span.
-- **→ Pass 18i.** Pass 18f added the tie cases of `layout/LayoutEngineTest` (`TiedPair`, `tieSeatSs` and the
-  three `testATie…` methods), for the two lines of *Settled promises → Ties*. Their subject is the tie curve, so
-  they move to the test of the tie geometry type. No type of the row carries the name of the class, so step 0
-  does not find them by name.
-- **→ Pass 18i, 18m.** `SlideLayout` is a top-level type, and it is both the computed geometry of a slide
+  name, and it is not a test of `EndingBracketGeometry` (18i5).
+- **→ Pass 18i5.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
+  returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
+  `inkLeftXSs`; every region of an ending describes ink. A producer of a mark's regions keeps two facts,
+  which `MarkRegions` rejects when broken: its highest region starts at vertical offset 0 and its leftmost
+  at horizontal offset 0.
+- **→ Pass 18i5.** The ending system owns the whole horizontal ink of an ending, as one `Footprint` of the
+  `BracketRange.Pair`: `HairpinEndpoints.compute` and `TrillGeometry.inkExtentSs` return a `Footprint`
+  too. Today `EndingBracketGeometry.inkLeftXSs` gives the left edge, and
+  `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:652-655`) computes the right edge
+  from the second bracket and `HALF_STROKE_SS`. `Volta` reads the footprint. Settled at the map of row 18i.
+- **→ Pass 18i2, 18i4.** `SpanEnd` stays one type, in the hairpin system. Its two readers are
+  `HairpinEndpoints.dynamicTipXSs` (`HairpinEndpoints.java:118`) and the tuplet's
+  `StructuralStacker.boundEdgeXSs` (`layout/stacking/StructuralStacker.java:331,357`). Settled at the map of
+  row 18i.
+- **→ Pass 18i2.** `HairpinEndpoints` owns the offset of a wedge tip from its own element: the origin of the
+  anchor column, the right edge of the end notehead, and the tip beside a text dynamic.
+  `HorizontalSpacingCalculator.hairpinLeftTipOffsetSs` and `hairpinRightTipOffsetSs`
+  (`layout/HorizontalSpacingCalculator.java:660-681`) state the same rules again, with equal values, and read
+  `HairpinEndpoints` instead. A tip that a meeting hairpin or the dynamic of a neighbor column decides
+  (`HairpinEndpoints.java:159,181`) is not an offset from one element, so it stays apart. Settled at the map
+  of row 18i.
+- **→ Pass 18j.** `HorizontalSpacingCalculator.hairpinReservationFloorSs` (`:641`) ignores a hairpin that
+  meets another hairpin and the dynamic of a neighbor column, which `HairpinEndpoints` obeys, so the floor
+  reserves too little there. A correction changes the spacing of a line.
+- **→ Pass 18i4.** The tuplet system owns the slope and the clearance of the bracket: `computeTupletSlopeDySs`
+  (`layout/stacking/StructuralStacker.java:302`), `boundEdgeXSs`, `computeTupletClearanceLeftYSs` (`:172`),
+  and the records `BracketLine` (`:218`) and `ScriptObstacle` (`:276`) move to `layout`. The stacker keeps
+  `rawObstacleTopSs` and `scriptObstacles`, and passes the obstacles in. `columnTipTopSs` (`:230-232`) reads
+  `StackingUtils.STAFF_TOP_Y_SS` and `TUPLET_STAFF_PADDING_SS`; step 2 of that pass places the two. Settled
+  at the map of row 18i.
+- **→ Pass 18i4.** One rule gives the bound edge of one column for a `SpanEnd`: at the left, the notehead
+  width less the stem thickness for an up-stem, and otherwise 0; at the right, the notehead width.
+  `StructuralStacker.boundEdgeXSs` (`:357-374`) is that rule. `TupletGeometry.bracketLeftEdgeXSs`
+  (`TupletGeometry.java:109-113`) states it again and then subtracts `ARM_EXTENSION_SS`. The two are not
+  equal: the first reads the first column that is not a rest, and the second reads the tuplet's anchor, so
+  they differ where the tuplet starts on a rest. The up-stem test goes on the note element, and
+  `Tuplet.anchorStemUp` (`dom/Tuplet.java:134`) delegates to it. Settled at the map of row 18i.
+- **→ Pass 18i4.** `StructuralStacker.computeTupletSlopeDySs` has a `size() < 2` guard that its own comment
+  says the load already rejects. Decide it at step 3.
+- **→ Pass 18m.** `SlideLayout` is a top-level type, and it is both the computed geometry of a slide
   and the result that `LayoutResult` stores. Do not nest it in `LayoutResult`: the two would then depend
   on each other. Do not move its computation to a class of its own: the constructor of
   `SlideLayout.Glissando` is private, and only the factory beside it stops a glissando that is too short
   to draw.
-- **→ Pass 18i.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
-  returns the regions of the whole ending (both brackets) as one `MarkRegions`, measured from
-  `inkLeftXSs`; every region of an ending describes ink. `HairpinEndpoints.compute` returns a
-  `Footprint`, and `TrillGeometry.inkExtentSs` returns a `Footprint`. A
-  producer of a mark's regions keeps two facts, which `MarkRegions` rejects when broken: its highest
-  region starts at vertical offset 0 and its leftmost at horizontal offset 0.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   pins at the staff end the terminal of the last line or the bar before a cautionary, and applies the
   notator's nudges, which `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:248`),
@@ -963,7 +980,7 @@ the reason for it is still in hand.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:633-661`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
-  statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
+  statics of `TupletGeometry` stay in Tuplet geometry (18i4). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of 13
   constants and 6 static methods over stacking geometry — the `*Utils` shape
@@ -1071,7 +1088,7 @@ the reason for it is still in hand.
   12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
   `layout/LyricEditFitCalculatorTest`. All five are untriaged. Pass 18e added cases to
   `KeyEditFitCalculatorTest`, for which refusal names a key change that overfills two lines.
-- **→ Pass 18q.** `LayoutEngine` (782 lines) holds beam, stem, tie, slide and placement work together. 18i
+- **→ Pass 18q.** `LayoutEngine` (782 lines) holds beam, stem, tie, slide and placement work together. 18i1
   and 18j take the tie and the placing work out of it.
 - **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for eleven test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
@@ -1124,10 +1141,6 @@ the reason for it is still in hand.
   `oppositeStemCorrectionSs` `:102`, `sameDirectionCorrectionSs` `:129`,
   `downstemAfterBarlineCorrectionSs` `:159`), and `HorizontalNudges.limitFacingPair`
   (`HorizontalNudges.java:170`). Also `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
-- **→ Pass 18i.** `LayoutResult.TieLayout` (`LayoutResult.java:493`) has twelve adjacent `double`s and needs
-  a point type. Also `LayoutEngine.tieLineAvoidedHeightSs` (`LayoutEngine.java:731`; its two `double`s can
-  be swapped past the `int` between them), `tieOuterEdgeDistSs` (`:770`) and
-  `tieHeightForOuterEdgeDistSs` (`:774`).
 - **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:549`) and `Sloped` (`:595`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
@@ -1144,7 +1157,7 @@ the reason for it is still in hand.
   last baseline (`TextBlock.lastBaselineOffsetSs`), which `AnnotationSquiggle.centerline(TextBlock)` reads.
   `AnnotationRenderer` builds the path of the squiggle on each paint, and only for an annotation with a lint
   finding; add no cache.
-- **→ Pass 18n.** `StructuralStacker.BracketLine` (`layout/stacking/StructuralStacker.java:218`) has five
+- **→ Pass 18i4.** `StructuralStacker.BracketLine` (`layout/stacking/StructuralStacker.java:218`) has five
   adjacent `double`s.
 - **→ Pass 26f3.** Pass 26a rewrote `ui/AppearanceManager` and `util/SystemShadeDetector` in its check,
   without a review of them as a system. It refused a recovery when a theme change fails
