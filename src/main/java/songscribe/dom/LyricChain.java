@@ -495,6 +495,22 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
+     * @return the syllable whose word or melisma runs onto {@code position} from before it, also when
+     *     {@code position} holds the next syllable of that word; {@code null} when none does
+     */
+    public @Nullable LyricPosition<R> syllableRunningInto(LyricPosition<R> position) {
+        var covering = coveringLyricSpan(position);
+
+        if (covering != null) {
+            return covering.opener();
+        }
+
+        var wordBefore = wordRunningInto(position);
+
+        return wordBefore == null ? null : wordBefore.position();
+    }
+
+    /**
      * The elements sung on the syllable that opens a lyric span.
      *
      * @param <R> the kind of run the span lives on
@@ -591,6 +607,16 @@ public final class LyricChain<R extends LyricRun<R>> {
         trace("endDanglingWord({}): ending dangling word", position.index());
 
         endWordAt(found);
+    }
+
+    /**
+     * @return {@code null} when {@code position} holds no syllable, when its word ends there, or
+     *     when the word reaches no further syllable
+     */
+    public @Nullable LyricPosition<R> nextSyllableOfWord(LyricPosition<R> position) {
+        return lyricAt(position) instanceof Lyric.Syllable syllable
+            ? nextSyllableOfWord(new LyricAt<>(position, syllable))
+            : null;
     }
 
     /**

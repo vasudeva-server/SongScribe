@@ -4,7 +4,7 @@ Run by `/design-pass 19c` — register row `19c`, *Render context*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production, all in `src/main/java/songscribe/ui/renderer/`:
+**Target.** Production:
 
 - `src/main/java/songscribe/ui/renderer/LineInvariants.java`
 - `src/main/java/songscribe/ui/renderer/ElementFrame.java`
@@ -13,11 +13,11 @@ Run by `/design-pass 19c` — register row `19c`, *Render context*.
 - `src/main/java/songscribe/ui/renderer/SelectionProvider.java`
 - `src/main/java/songscribe/ui/renderer/LineHighlights.java`
 - `src/main/java/songscribe/ui/renderer/DotRowRenderer.java`
-- `src/main/java/songscribe/ui/renderer/PreviewShift.java`
-- `src/main/java/songscribe/ui/renderer/SpanStretch.java`
-- `src/main/java/songscribe/ui/renderer/ElementPass.java`
+- `src/main/java/songscribe/layout/ColumnDisplacement.java`
+- `src/main/java/songscribe/layout/stacking/DisplacedDecorations.java`
 
-Tests: `src/test/java/songscribe/ui/renderer/LineHighlightsTest.java`, on `LineHighlights.getElementColor`, `LineHighlights.getLyricColor`, `LineHighlights.getLyricConnectorColor` and `LineHighlights.Playing.linesReached`.
+Tests: `src/test/java/songscribe/layout/DisplacedLayoutTest.java`, on `LayoutEngine.displaced`;
+`src/test/java/songscribe/ui/renderer/LineHighlightsTest.java`, on `LineHighlights.elementHighlight`, `LineHighlights.getLyricColor`, `LineHighlights.getLyricConnectorColor` and `LineHighlights.Playing.linesReached`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ Tests: `src/test/java/songscribe/ui/renderer/LineHighlightsTest.java`, on `LineH
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result: no finding is open. The advisor decided that the layout makes the displaced line of the grace-note preview (`LayoutEngine.displaced`): horizontal rules run again over displaced columns, vertical results are held, and `PreviewShift`, `SpanStretch` and `ElementPass` are deleted. The user decided that the hyphen that enters a line follows the syllable on the line above. Stem and beam lookups are total. The advisor declined three findings as wrong: a merge of `ReachedLines` with `LineRange`, a column index used as an element index, and two definitions of the grace note of a note (undecided until issue #877). Not run yet: `DisplacedLayoutTest`, `LineHighlightsTest`, `LayoutHitTesterTest`, `BeamLayoutTest`, `GlyphRunTest` and the other changed layout tests; e2e `LyricEditorTest` (four methods) and `ChangeReportTest` (one). |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

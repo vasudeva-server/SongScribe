@@ -53,6 +53,7 @@ import songscribe.layout.LayoutResult.DecorationLayout.Volta;
 public final class DecorationLayouts {
 
     private final Map<OffsetMark, DecorationLayout> layouts;
+    private final Map<OffsetMark, Plain> plains;
     private final Map<Tuplet, Sloped> tuplets;
     private final Map<Ending, Volta> endings;
     private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations;
@@ -62,6 +63,7 @@ public final class DecorationLayouts {
     private final @Nullable Typeset<TextBlock> attribution;
 
     private DecorationLayouts(Builder builder) {
+        plains = Map.copyOf(builder.plains);
         tuplets = Map.copyOf(builder.tuplets);
         endings = Map.copyOf(builder.endings);
         annotations = Map.copyOf(builder.annotations);
@@ -88,6 +90,16 @@ public final class DecorationLayouts {
 
     public DecorationLayout requireDecorationLayout(OffsetMark element) {
         return require(layouts, element);
+    }
+
+    /** Null if not computed, and for a mark that is laid out as another kind. */
+    public @Nullable Plain getPlain(OffsetMark mark) {
+        return plains.get(mark);
+    }
+
+    /** @param mark a mark that is laid out as a {@link Plain} */
+    public Plain requirePlain(OffsetMark mark) {
+        return require(plains, mark);
     }
 
     public Typeset<TextBlock> requireAnnotation(AnnotationAttachment annotation) {

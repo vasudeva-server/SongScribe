@@ -37,11 +37,6 @@ public final class TempoChangeRenderer extends MetronomeRenderer {
         return INSTANCE;
     }
 
-    /**
-     * Every mark this renderer draws is attached to a note and is therefore a selectable hit
-     * target; the song's own tempo ({@link SongTempoMarkRenderer}) is a hit target that opens the
-     * tempo dialog on a double-click but cannot be selected.
-     */
     public void render(
         LineInvariants invariants,
         ElementFrame.InLine frame,

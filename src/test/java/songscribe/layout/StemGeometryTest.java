@@ -89,8 +89,7 @@ class StemGeometryTest extends UnitTest {
         var direction = note.direction();
         var noteType = note.getType();
 
-        var stemLayout = LineLayouts.layOut(line).getStemLayout(note);
-        assertThat(stemLayout).as("the stem is laid out").isNotNull();
+        var stemLayout = LineLayouts.layOut(line).requireStemLayout(note);
         var storedTipLocalSs = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
 
         var flagGlyph = noteType.getFlagGlyph(direction);

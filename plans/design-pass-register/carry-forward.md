@@ -481,14 +481,9 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
-- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:191`) is `@Nullable`, and its
-  readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:74-84,141-147,179-183`,
-  `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:228-232`. No production path reaches the
-  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:113`), `calculateBeams`
-  puts a layout for every beam in the line's registry (`:258`), and `LineComponent` lays the line out
-  before it paints (`ui/component/score/LineComponent.java:278-280`). The estimate breaks the rule of
-  `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
-  `getStemLayout` (`:199`), which has the same form, at step 3.
+- **→ Pass 18m.** Each record of `LayoutResult.DecorationLayout` has a second method beside `shiftedBy`,
+  `movedTo`, which keeps the vertical values and takes a new horizontal place. `DisplacedDecorations`
+  (`layout/stacking/DisplacedDecorations.java`) is its caller. A type for the box must keep both methods.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i5).
 - **→ Pass 18m.** `SlideLayout` and `TieLayout` (`layout/TieLayout.java`) are top-level types, and each is
@@ -499,6 +494,9 @@ the reason for it is still in hand.
   (`:115`) seats a tie and refuses one with no room. A public record `TieLayout` beside a class that computes
   it was refused: every reader and test could then build a tie that no rule seated.
   `LayoutResult.tieLayouts()` therefore holds no layout for a tie that `of` refused.
+- **→ Pass 18o, 18q.** `LineColumns.displacedBy` constructs copies from placed columns, and is not a writer of a
+  column's X. Keep it a construction, outside the placing operation `HorizontalPlacement.of`. The shift is in
+  the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
 - **→ Pass 18k.** `LyricLayoutBuilder.LineEdges` holds the `LineCrossingLimits` of the line; define no
   second pair of entry and exit X. `LyricPlace.minDistanceToCautionaryBarLineSs` is the one statement of the
   room that a mark into the next line needs before a cautionary's barline: the solve and
@@ -526,7 +524,7 @@ the reason for it is still in hand.
   row: a measured syllable, a carrier, a missing lyric with the width of its "?", or nothing. Keep it one sealed
   type, and add no nullable field for one of them beside it. `ElementColumnBuilder` decides the slot; spacing and
   `LyricLayoutBuilder` read it and never ask again whether a lyric is missing.
-- **→ Pass 18o.** `LineColumns` is the columns of a committed line only. The projected columns of
+- **→ Pass 18o.** `LineColumns` is the columns of a committed line, or displaced copies of them. The projected columns of
   `MeasuredLine` stay a `List<ElementColumn>`: the column of a key change there holds a stand-in, so a lookup by
   element is not valid. Spacing and lyric code that reads columns by index takes the list of
   `LineColumns.columns()`.
@@ -542,8 +540,8 @@ the reason for it is still in hand.
 - **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it
   points to `clearance` for a caller that must tell the two apart.
-- **→ Pass 18m.** `LayoutResult` holds the `HorizontalPlacement` (the placed columns, the `StaffHeader`,
-  the nudges, the `StaffFit`, the pinned element and the placed cautionary). A reader that holds a layout asks it (`staffHeader()`,
+- **→ Pass 18m.** `LayoutResult` holds the `HorizontalPlacement` (the columns, with their nudges applied, the `StaffHeader`,
+  the `StaffFit`, the pinned element and the placed cautionary; `HorizontalPlacement.Placed` hands out the nudges). A reader that holds a layout asks it (`staffHeader()`,
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:110,131`, seven
   delegates at `:323-394`). Remove the delegation, so that its callers hold a tester:
@@ -724,15 +722,18 @@ the reason for it is still in hand.
   12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
   `layout/LyricEditFitCalculatorTest`. All five are untriaged. Pass 18e added cases to
   `KeyEditFitCalculatorTest`, for which refusal names a key change that overfills two lines.
-- **→ Pass 18q.** `LayoutEngine` (328 lines) holds beam, stem and slide work together. The placing work is in
+- **→ Pass 18q.** `LayoutEngine` holds beam, stem and slide work together. The placing work is in
   `HorizontalPlacement.of`, the one operation that solves, pins and nudges the columns of a line; no other production code writes
   `ElementColumn.setSpacedXSs`. Inside it, the cautionary is placed twice on purpose: the first place only gives the
   nudges the limits of the ties, and the second stands on the final X. With one place, before the nudges, a last note
   that is nudged right on a line that is too full would be under the accidentals. The computation of a tie is
   `TieLayout.of`, and `calculateTies` keeps only the loop.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for sixteen test
+- **→ Pass 18q.** `LayoutEngine` has two entry points, `layout` and `displaced`, that share the tie, slide,
+  unbeamed stem and lyric passes and the operation that makes a `BeamLayout` from a `BeamLine`. Keep them
+  shared when the class is divided.
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for seventeen test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
-  `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `HorizontalSpacingCalculatorTest`,
+  `DisplacedLayoutTest`, `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `HorizontalSpacingCalculatorTest`,
   `InsertionSpacingCalculatorTest`, `LayoutEngineTest`, `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`,
   `NoteOffsetReadTest`, `StaffHeaderTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
   added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test

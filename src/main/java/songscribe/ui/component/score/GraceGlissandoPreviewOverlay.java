@@ -61,7 +61,7 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             var hostAnchors = SlideLayout.NoteAnchors.of(hostNote, hostPreview.hostXSs(), Beaming.UNBEAMED);
 
             return DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
-                g2, hostPreview.graceIndex(), hostAnchors, line.previewInvariants()));
+                g2, hostPreview.graceIndex(), hostAnchors, line.buildInvariants()));
         });
     }
 }

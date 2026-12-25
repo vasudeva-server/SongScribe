@@ -72,6 +72,26 @@ public final class ElementColumn {
             : widths.wordGapSs();
     }
 
+    private ElementColumn(ElementColumn source, double shiftSs) {
+        element = source.element;
+        extents = source.extents;
+        lyricSlot = source.lyricSlot;
+        beam = source.beam;
+        minGapToNextSyllableSs = source.minGapToNextSyllableSs;
+        spacedXSs = source.spacedXSs + shiftSs;
+        nudgeSs = source.nudgeSs;
+    }
+
+    /**
+     * The shift is in the X that spacing solved and not in the nudge, because
+     * {@link HairpinEndpoints#footprint} takes the difference of the two for a move by hand.
+     *
+     * @return a new column
+     */
+    ElementColumn displacedBy(double shiftSs) {
+        return new ElementColumn(this, shiftSs);
+    }
+
     /**
      * The geometry extents of a column's element, all relative to the element's origin horizontally
      * and to its staff position vertically.

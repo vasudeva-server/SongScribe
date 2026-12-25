@@ -25,8 +25,6 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.engraving.EngravingConstants;
@@ -55,29 +53,20 @@ public final class SlideRenderer {
         return INSTANCE;
     }
 
-    public void renderSlidesFromLine(
-        Graphics2D g2,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
-    ) {
+    public void renderSlidesFromLine(Graphics2D g2, LineInvariants invariants) {
         var elementCount = invariants.line().effectiveElementCount();
 
         for (var i = 0; i < elementCount; i++) {
-            renderSlide(g2, i, invariants, previewShift);
+            renderSlide(g2, i, invariants);
         }
     }
 
-    private void renderSlide(
-        Graphics2D g2,
-        int elementIndex,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
-    ) {
+    private void renderSlide(Graphics2D g2, int elementIndex, LineInvariants invariants) {
         if (!(invariants.line().getElement(elementIndex) instanceof NoteElement note)) {
             return;
         }
 
-        var slideLayout = slideLayout(note, elementIndex, invariants, previewShift);
+        var slideLayout = invariants.layoutResult().getSlideLayout(note);
 
         if (slideLayout == null) {
             return;
@@ -101,13 +90,13 @@ public final class SlideRenderer {
         LineInvariants invariants
     ) {
         var highlights = invariants.highlights();
-        var color = highlights.getElementColor(noteIndex);
+        var color = highlights.elementHighlight(noteIndex);
 
         if (color != null) {
             return color;
         }
 
-        var slideColor = highlights.colorFor(HitTarget.ofSlide(note));
+        var slideColor = highlights.highlightFor(HitTarget.ofSlide(note));
 
         if (slideColor != null) {
             return slideColor;
@@ -158,29 +147,6 @@ public final class SlideRenderer {
         if (glissando != null) {
             drawGlissando(g2, glissando, invariants, g2.getColor());
         }
-    }
-
-    /**
-     * @return null when the note has no slide, or when its glissando is too short to draw or leads to
-     *     no note
-     */
-    private static @Nullable SlideLayout slideLayout(
-        NoteElement note, int noteIndex, LineInvariants invariants, @Nullable PreviewShift previewShift
-    ) {
-        var layoutResult = invariants.layoutResult();
-
-        if (previewShift == null) {
-            return layoutResult.getSlideLayout(note);
-        }
-
-        var line = invariants.line();
-
-        // The preview can insert between the two notes of a glissando, so each end takes its own shift.
-        return SlideLayout.of(
-            line,
-            noteIndex,
-            index -> layoutResult.getElementXSs(line.getElement(index))
-                + PreviewShift.shiftSsAt(previewShift, index));
     }
 
     private static SlideLayout.NoteAnchors noteAnchors(

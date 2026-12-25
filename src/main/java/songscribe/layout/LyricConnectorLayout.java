@@ -20,33 +20,33 @@
 
 package songscribe.layout;
 
-import org.jspecify.annotations.Nullable;
-
 /**
  * Line-level lyric span connector (a hyphen between syllables or a melisma extender line), in
- * staff spaces relative to the line's left edge. A dangling extender has no closing element on its
- * line, and ends at the staff's right margin, or at the left edge of a closing barline or repeat
- * that stands there.
- *
- * @param sourceElementIndex the element whose playing and selected colors the connector takes:
- *                           the element that opened it within its line; for the hyphen of a word
- *                           that enters the line, the line's first element that can bear a
- *                           syllable; {@code null} for a melisma continued from the previous line
- * @param endElementIndex    the element of the line that {@code endXSs} is placed from, or
- *                           {@code null} when the connector ends at the edge of the staff
+ * staff spaces relative to the line's left edge. A dangling extender ends at the staff's right
+ * margin, or at the left edge of a closing barline or repeat that stands there.
+ * <p>
+ * Make one only with {@link #between}, which keeps its width from being negative.
  */
-public record LyricConnectorLayout(
-    double startXSs,
-    double endXSs,
-    Kind kind,
-    @Nullable Integer sourceElementIndex,
-    @Nullable Integer endElementIndex
-) {
+public record LyricConnectorLayout(Footprint extent, Kind kind, AnchorSyllable anchor) {
 
     public enum Kind {
         HYPHEN,
         DANGLING_HYPHEN,
         EXTENDER,
         DANGLING_EXTENDER
+    }
+
+    /** The syllable whose colors a connector takes. */
+    public sealed interface AnchorSyllable permits OnThisLine, OnEarlierLine {}
+
+    public record OnThisLine(int elementIndex) implements AnchorSyllable {}
+
+    /** The connector enters the line through its left edge. */
+    public record OnEarlierLine() implements AnchorSyllable {}
+
+    /** @param endXSs an end left of {@code startXSs} moves onto it */
+    static LyricConnectorLayout between(double startXSs, double endXSs, Kind kind, AnchorSyllable anchor) {
+        return new LyricConnectorLayout(
+            Footprint.spanning(startXSs, Math.max(startXSs, endXSs)), kind, anchor);
     }
 }

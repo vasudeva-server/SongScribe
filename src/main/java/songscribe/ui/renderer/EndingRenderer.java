@@ -25,9 +25,6 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Ending;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BracketRange;
@@ -47,46 +44,21 @@ public final class EndingRenderer {
         return INSTANCE;
     }
 
-    public void renderEndings(
-        Graphics2D g2, LineInvariants invariants, @Nullable PreviewShift previewShift
-    ) {
+    public void renderEndings(Graphics2D g2, LineInvariants invariants) {
         for (var entry : invariants.layoutResult().decorationLayouts().endings().entrySet()) {
             var volta = entry.getValue();
             var armPathYSs = invariants.layoutYToComponentYSs(
                 volta.ySs() + EndingBracketGeometry.HALF_STROKE_SS);
 
             // The color depends only on the ending, so resolve it once rather than per bracket.
-            var ending = entry.getKey();
-            var color = invariants.highlights().decorationColor(new HitTarget.Ending(ending));
+            var color = invariants.highlights().decorationColor(new HitTarget.Ending(entry.getKey()));
 
             var drawing = new EndingDrawing(g2, armPathYSs, color);
 
             for (var slot : BracketRange.Slot.values()) {
-                drawing.drawBracket(shifted(volta.brackets().get(slot), slot, ending, previewShift), slot);
+                drawing.drawBracket(volta.brackets().get(slot), slot);
             }
         }
-    }
-
-    private static BracketRange shifted(
-        BracketRange bracket, BracketRange.Slot slot, Ending ending, @Nullable PreviewShift previewShift
-    ) {
-        if (previewShift == null) {
-            return bracket;
-        }
-
-        var splitIndex = ending.getSplitIndex();
-        var startIndex = splitIndex;
-        var endIndex = splitIndex;
-
-        switch (slot) {
-            case FIRST -> startIndex = ending.getOpeningElementIndex();
-            case SECOND -> endIndex = ending.getClosingElementIndex();
-        }
-
-        return new BracketRange(
-            bracket.x1Ss() + PreviewShift.shiftSsAt(previewShift, startIndex),
-            bracket.x2Ss() + PreviewShift.shiftSsAt(previewShift, endIndex),
-            bracket.closure());
     }
 
     private record EndingDrawing(Graphics2D g2, double armPathYSs, Color color) {

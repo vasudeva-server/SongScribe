@@ -12,6 +12,8 @@ Read `LayoutEngine` first.
 - `StaffFit`
 - `BeamScoring`
 - `HorizontalNudges`
+- `HorizontalPlacement`
+- `ColumnDisplacement`
 - `Beaming`
 - `NoteGeometry`
 - `AccidentalGeometry`
@@ -36,4 +38,5 @@ Read `LayoutEngine` first.
 
 - Draw in the renderer only geometry that layout measured, because the hit region and the collision reservation derive from the same numbers and a second measurement cannot be noticed when it differs.
 - Where a `LayoutResult` of the line is in hand, read the staff header and the placed cautionary from it, because a value derived again differs from the painted one between a key edit and the next layout.
+- Show a preview that moves elements by drawing the result of `LayoutEngine.displaced`, and move no mark in a renderer, because the end of a mark can be placed from more than one element.
 - Turn the placed X and Y of a glyph into its origin only with `ScaledGlyph.originXSs` and `ScaledGlyph.originYSs`, because a placed X is the left edge of the ink and a placed Y is its top.

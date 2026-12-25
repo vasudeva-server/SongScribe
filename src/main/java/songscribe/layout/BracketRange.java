@@ -116,7 +116,7 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
             return new MarkRegions(regions);
         }
 
-        Pair shiftedBy(double dxSs) {
+        public Pair shiftedBy(double dxSs) {
             return new Pair(first.shiftedBy(dxSs), second.shiftedBy(dxSs));
         }
     }

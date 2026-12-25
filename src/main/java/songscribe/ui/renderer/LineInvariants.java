@@ -36,6 +36,8 @@ import songscribe.ui.ViewScale;
  * {@link ViewScale} is captured at construction, so a kept instance would convert at the old zoom
  * after a zoom change.
  *
+ * @param layoutResult the layout to draw. It can be displaced for a preview, so it must not answer a hit
+ *                     test or measure an insertion
  * @param editedLyric the syllable that the open lyric editor holds, or {@code null} when no editor is
  *                    open
  */

@@ -127,7 +127,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(List.of(start, intervening, next));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
-        assertThat(extender.endXSs())
+        assertThat(extender.extent().rightXSs())
             .as("the melisma reaches the syllable it is sung into, not the column standing between")
             .isCloseTo(syllableBoxLeftXSs(next) - SPACE_WIDTH_SS, within(TOLERANCE_SS));
     }
@@ -174,7 +174,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(List.of(opening, middle, slot));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
 
-        assertThat(hyphen.endXSs())
+        assertThat(hyphen.extent().rightXSs())
             .as("the hyphen is centered against the note that will carry the next syllable")
             .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
     }
@@ -186,7 +186,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             lineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
-        assertThat(hyphen.endXSs())
+        assertThat(hyphen.extent().rightXSs())
             .as("hyphens fill the space from the syllable to the exit limit")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
     }
@@ -231,10 +231,10 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(stop.getNoteheadRightEdgeXSs() - HEADER_ENTRY_XSS)
             .as("the fixture reaches the case only if the notehead stands past the minimum melisma length")
             .isGreaterThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
-        assertThat(extender.startXSs())
+        assertThat(extender.extent().xSs())
             .as("the melisma starts where a mark enters the line")
             .isCloseTo(HEADER_ENTRY_XSS, within(TOLERANCE_SS));
-        assertThat(extender.endXSs())
+        assertThat(extender.extent().rightXSs())
             .as("the melisma ends at the right edge of the notehead that ends it")
             .isCloseTo(stop.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
     }
@@ -311,7 +311,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             }
         };
 
-        assertThat(extender.endXSs()).isCloseTo(expectedEndXSs, within(TOLERANCE_SS));
+        assertThat(extender.extent().rightXSs()).isCloseTo(expectedEndXSs, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -324,7 +324,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(columns);
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_EXTENDER);
 
-        assertThat(extender.endXSs())
+        assertThat(extender.extent().rightXSs())
             .as("the melisma runs to where a mark exiting the line stops")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
     }
@@ -340,7 +340,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(result.connectors())
             .as("no single hyphen stands in for the hyphens that run off the line")
             .noneMatch(connector -> connector.kind() == LyricConnectorLayout.Kind.DANGLING_HYPHEN);
-        assertThat(hyphen.endXSs())
+        assertThat(hyphen.extent().rightXSs())
             .as("hyphens fill the space over the carriers to the exit limit")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
     }
@@ -477,7 +477,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             laterHost));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
-        assertThat(extender.endXSs())
+        assertThat(extender.extent().rightXSs())
             .as("the melisma reaches the notehead of the later host")
             .isCloseTo(laterHost.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
     }

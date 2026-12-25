@@ -165,7 +165,6 @@ class ChangeReportTest extends E2ETest {
         assertThat(undo.isModified()).as("the song opens modified").isTrue();
 
         for (var nudged : List.of(nearerNudge, fartherNudge)) {
-            assertThat(isBeamLaidOut(nudged)).as("the beam on line %d is laid out", nudged.lineIndex()).isTrue();
             assertThat(spacedXSs.getFirst() + firstMemberOffsetSs(nudged))
                 .as("the offset on line %d puts its note where it is drawn", nudged.lineIndex())
                 .isCloseTo(memberXSs(nudged).getFirst(), within(TOLERANCE_SS));
@@ -205,12 +204,6 @@ class ChangeReportTest extends E2ETest {
     private double firstMemberOffsetSs(ElementLocation firstMember) {
         return AppDriver.readOnEventThread(
             () -> requireBeamAt(firstMember).members().getFirst().note().getUserXOffset().value());
-    }
-
-    private boolean isBeamLaidOut(ElementLocation firstMember) {
-        var layout = score.layoutResultOf(firstMember.lineIndex());
-
-        return AppDriver.readOnEventThread(() -> layout.getBeamLayout(requireBeamAt(firstMember)) != null);
     }
 
     private Beam requireBeamAt(ElementLocation location) {

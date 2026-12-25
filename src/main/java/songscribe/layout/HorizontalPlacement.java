@@ -24,21 +24,27 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElement;
 
-/** Where the columns of one line stand: spaced, pinned and nudged. */
-final class HorizontalPlacement {
+/**
+ * Where the columns of one line stand.
+ *
+ * @param pinnedElement       the bar that stands at the end of the staff, or in front of the accidentals
+ *                            there, whatever the gap before it; {@code null} when the gaps place every
+ *                            element, as they do on each line that overflows the staff
+ * @param cautionaryPlacement {@code null} when the line draws none
+ */
+record HorizontalPlacement(
+    LineColumns lineColumns,
+    StaffHeader staffHeader,
+    StaffFit staffFit,
+    @Nullable StaffElement pinnedElement,
+    CautionaryKeySignature.@Nullable Placement cautionaryPlacement) {
 
-    private final LineColumns lineColumns;
-    private final SpacedLine spacedLine;
-    private final HorizontalNudges nudges;
-    private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
-
-    private HorizontalPlacement(LineColumns lineColumns, SpacedLine spacedLine, HorizontalNudges nudges) {
-        this.lineColumns = lineColumns;
-        this.spacedLine = spacedLine;
-        this.nudges = nudges;
-        // On a line that overflows, the cautionary follows the content, which a nudge can move.
-        cautionaryPlacement = spacedLine.placeCautionary(lineColumns);
-    }
+    /**
+     * A placement that spacing made.
+     *
+     * @param nudges those applied to the columns of {@code placement}
+     */
+    record Placed(HorizontalPlacement placement, HorizontalNudges nudges) {}
 
     /** What the spacing and the pinning of a line leave. No nudge changes it. */
     private record SpacedLine(
@@ -53,8 +59,8 @@ final class HorizontalPlacement {
         }
     }
 
-    /** The columns of {@code lineColumns} stand at their final X when this returns. */
-    static HorizontalPlacement of(LineColumns lineColumns) {
+    /** The columns of {@code lineColumns} stand at their final X when this returns: spaced, pinned and nudged. */
+    static Placed of(LineColumns lineColumns) {
         var spacedLine = space(lineColumns);
 
         // The nudges limit a broken tie by what stands before they are applied.
@@ -63,37 +69,21 @@ final class HorizontalPlacement {
         var nudges = HorizontalNudges.of(lineColumns, spacedTieLimits);
         nudges.apply();
 
-        return new HorizontalPlacement(lineColumns, spacedLine, nudges);
+        // On a line that overflows, the cautionary follows the content, which a nudge can move.
+        var placement = new HorizontalPlacement(
+            lineColumns,
+            spacedLine.staffHeader(),
+            spacedLine.staffFit(),
+            spacedLine.pinnedElement(),
+            spacedLine.placeCautionary(lineColumns));
+
+        return new Placed(placement, nudges);
     }
 
-    LineColumns lineColumns() {
-        return lineColumns;
-    }
-
-    StaffHeader staffHeader() {
-        return spacedLine.staffHeader();
-    }
-
-    HorizontalNudges nudges() {
-        return nudges;
-    }
-
-    StaffFit staffFit() {
-        return spacedLine.staffFit();
-    }
-
-    /**
-     * @return the bar that stands at the end of the staff, or in front of the accidentals there,
-     *     whatever the gap before it; {@code null} when the gaps place every element, as they do on
-     *     each line that overflows the staff
-     */
-    @Nullable StaffElement pinnedElement() {
-        return spacedLine.pinnedElement();
-    }
-
-    /** @return {@code null} when the line draws none */
-    CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
-        return cautionaryPlacement;
+    /** @return a new placement, with columns of its own; everything else stays where it is */
+    HorizontalPlacement displacedBy(ColumnDisplacement displacement) {
+        return new HorizontalPlacement(
+            lineColumns.displacedBy(displacement), staffHeader, staffFit, pinnedElement, cautionaryPlacement);
     }
 
     private static SpacedLine space(LineColumns lineColumns) {

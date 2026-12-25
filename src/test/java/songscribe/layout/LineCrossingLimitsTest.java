@@ -168,10 +168,10 @@ class LineCrossingLimitsTest extends UnitTest {
 
             var connector = connectors.getFirst();
 
-            assertThat(connector.endXSs())
+            assertThat(connector.extent().rightXSs())
                 .as("the end of the %s at a staff width of %s", connector.kind(), lineWidthSs)
                 .isCloseTo(exitXSs, within(TOLERANCE_SS));
-            assertThat(connector.endXSs() - connector.startXSs())
+            assertThat(connector.extent().widthSs())
                 .as("the length of the %s at a staff width of %s", connector.kind(), lineWidthSs)
                 .isGreaterThanOrEqualTo(LineLayouts.minimumConnectorLengthSs(
                     testCase.syllableEnd(), LYRIC_MEASUREMENT.metrics().widths()) - TOLERANCE_SS);
@@ -205,7 +205,7 @@ class LineCrossingLimitsTest extends UnitTest {
         assertThat(layout.tieLayouts().getFirst().outerCurve().startXSs())
             .isCloseTo(entryXSs, within(TOLERANCE_SS));
         assertThat(layout.getLyricConnectors()).hasSize(1);
-        assertThat(layout.getLyricConnectors().getFirst().startXSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
+        assertThat(layout.getLyricConnectors().getFirst().extent().xSs()).isCloseTo(entryXSs, within(TOLERANCE_SS));
     }
 
     /** Where the right edge of a line's last element stands. */

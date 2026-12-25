@@ -27,7 +27,9 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Direction;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 
@@ -57,15 +59,34 @@ public final class LineColumns {
     static LineColumns of(Line line, ElementColumnBuilder builder) {
         var elementCount = line.elementCount();
         var columns = new ArrayList<ElementColumn>(elementCount);
-        var byElement = new HashMap<StaffElement, ElementColumn>(elementCount * 2);
 
         for (var i = 0; i < elementCount; i++) {
-            var column = builder.columnAt(line, i);
-            columns.add(column);
-            byElement.put(line.getElement(i), column);
+            columns.add(builder.columnAt(line, i));
+        }
+
+        return holding(line, columns);
+    }
+
+    /** @param columns column {@code i} lays out element {@code i} of {@code line} */
+    private static LineColumns holding(Line line, List<ElementColumn> columns) {
+        var byElement = new HashMap<StaffElement, ElementColumn>(columns.size() * 2);
+
+        for (var column : columns) {
+            byElement.put(column.getElement(), column);
         }
 
         return new LineColumns(line, List.copyOf(columns), Map.copyOf(byElement));
+    }
+
+    /** @return new columns of the same line; these keep their place */
+    LineColumns displacedBy(ColumnDisplacement displacement) {
+        var displaced = new ArrayList<ElementColumn>(columns.size());
+
+        for (var i = 0; i < columns.size(); i++) {
+            displaced.add(columns.get(i).displacedBy(displacement.shiftSsAt(i)));
+        }
+
+        return holding(line, displaced);
     }
 
     public Line line() {
@@ -91,6 +112,15 @@ public final class LineColumns {
      */
     public @Nullable ElementColumn find(StaffElement element) {
         return columnsByElement.get(element);
+    }
+
+    /**
+     * @param note      an element of the line these columns lay out, that satisfies
+     *                  {@link songscribe.dom.ElementType#isNoteWithStem()}
+     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
+     */
+    double stemCenterXSs(NoteElement note, Direction direction) {
+        return StemGeometry.stemCenterXSs(note, require(note).getXSs(), direction);
     }
 
     /** @return the columns, in line order */

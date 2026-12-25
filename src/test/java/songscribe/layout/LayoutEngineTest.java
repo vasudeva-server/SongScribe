@@ -136,10 +136,13 @@ class LayoutEngineTest extends UnitTest {
         var boxes = result.getLyricBoxes(testCase.hyphenTo());
 
         assertThat(boxes).as("the note the hyphen ends at holds a syllable").hasSize(1);
-        assertThat(hyphen.startXSs())
+        assertThat(hyphen.anchor())
+            .as("the hyphen follows the syllable on the line before")
+            .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
+        assertThat(hyphen.extent().xSs())
             .as("the hyphen starts at the notehead of the first note")
             .isCloseTo(fromColumn.getNoteheadLeftEdgeXSs(), within(TOLERANCE_SS));
-        assertThat(hyphen.endXSs())
+        assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the next syllable")
             .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
     }
@@ -169,10 +172,13 @@ class LayoutEngineTest extends UnitTest {
 
         var hyphen = hyphens.getFirst();
 
-        assertThat(hyphen.endXSs())
+        assertThat(hyphen.anchor())
+            .as("the hyphen follows the syllable on the line before")
+            .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
+        assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the continued syllable")
             .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
-        assertThat(hyphen.endXSs() - hyphen.startXSs())
+        assertThat(hyphen.extent().widthSs())
             .as("the hyphen spans one hyphen cell")
             .isCloseTo(LineLayouts.LYRIC_MEASUREMENT.metrics().widths().hyphenCellWidthSs(), within(TOLERANCE_SS));
     }

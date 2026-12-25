@@ -24,8 +24,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
 import songscribe.layout.Footprint;
@@ -46,24 +44,17 @@ public final class TrillRenderer {
         return INSTANCE;
     }
 
-    public void renderTrillsFromLine(
-        Graphics2D g2,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
-    ) {
+    public void renderTrillsFromLine(Graphics2D g2, LineInvariants invariants) {
         var layoutResult = invariants.layoutResult();
 
         for (var entry : layoutResult.decorationLayouts().getDecorationLayoutsByType(Trill.class)) {
             var trill = entry.getKey();
             var layout = entry.getValue();
 
-            var anchorIndex = trill.requireAnchorElementIndex();
-            var color = invariants.highlights().decorationColor(new HitTarget.Trill(trill), anchorIndex);
+            var color = invariants.highlights().decorationColor(
+                new HitTarget.Trill(trill), trill.requireAnchorElementIndex());
             var trillTopYSs = invariants.layoutYToComponentYSs(layout.ySs());
-            var extent = Footprint.spanning(
-                layout.xSs() + PreviewShift.shiftSsAt(previewShift, anchorIndex),
-                layout.xSs() + layout.widthSs()
-                    + PreviewShift.shiftSsAt(previewShift, trill.requireEndElementIndex()));
+            var extent = new Footprint(layout.xSs(), layout.widthSs());
 
             new TrillDrawing(g2, trill, extent, trillTopYSs, color).draw();
         }

@@ -107,7 +107,8 @@ public final class TieLayout {
     /**
      * @param columns at their final X
      * @return {@code null} when the two ends have no room between them, which happens only on a line that
-     *     overflows the staff
+     *     overflows the staff, and for the half of a broken tie whose note a {@link ColumnDisplacement}
+     *     moves up to the bar at the end of the staff
      * @invariant neither the middle of the tie nor either end touches a staff line
      * @invariant each end that is on a note keeps {@value #NOTE_HEAD_GAP_SS} staff space from the part of
      *     the notehead that it attaches to

@@ -160,7 +160,7 @@ public final class LyricLayoutBuilder {
 
             if (column.isRest()) {
                 if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs(), columnIndex);
+                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
 
                 continue;
@@ -172,7 +172,7 @@ public final class LyricLayoutBuilder {
                 state.hyphenEnters = false;
 
                 if (lyric instanceof Lyric.Carrier) {
-                    state.pendingHyphen = new PendingHyphen(column.getNoteheadLeftEdgeXSs(), columnIndex);
+                    state.pendingHyphen = PendingHyphen.entering(column.getNoteheadLeftEdgeXSs(), columnIndex);
                 }
             }
 
@@ -193,7 +193,7 @@ public final class LyricLayoutBuilder {
 
             if (!(lyric instanceof Lyric.Syllable syllable)) {
                 if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs(), columnIndex);
+                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
 
                 continue;
@@ -210,32 +210,27 @@ public final class LyricLayoutBuilder {
             var pendingHyphen = state.pendingHyphen;
 
             if (hyphenEntersHere) {
-                pendingHyphen = new PendingHyphen(boxXSs - widths.hyphenCellWidthSs(), columnIndex);
+                pendingHyphen = PendingHyphen.entering(boxXSs - widths.hyphenCellWidthSs(), columnIndex);
             }
 
             if (pendingHyphen != null) {
-                connectors.add(new LyricConnectorLayout(
-                    pendingHyphen.startXSs(),
-                    boxXSs,
-                    LyricConnectorLayout.Kind.HYPHEN,
-                    pendingHyphen.columnIndex(),
-                    columnIndex));
+                connectors.add(pendingHyphen.endingAt(boxXSs, LyricConnectorLayout.Kind.HYPHEN));
                 state.pendingHyphen = null;
             }
 
-            state.closeExtender(connectors, boxXSs, columnIndex);
+            state.closeExtender(connectors, boxXSs);
 
             var syllableEndXSs = boxXSs + widthSs;
             var opensHyphen = syllable.end().continuesWord();
 
             if (opensHyphen) {
-                state.pendingHyphen = new PendingHyphen(syllableEndXSs, columnIndex);
+                state.pendingHyphen = PendingHyphen.after(syllableEndXSs, columnIndex);
             }
 
             if (syllable.sustainsMelisma()) {
                 state.activeExtender = new ActiveExtender(
                     syllableEndXSs,
-                    columnIndex,
+                    new LyricConnectorLayout.OnThisLine(columnIndex),
                     syllableSpansPair(place));
             }
         }
@@ -244,7 +239,7 @@ public final class LyricLayoutBuilder {
         var exitXSs = edges.limits().exitXSs();
 
         if (activeExtender != null) {
-            connectors.add(danglingExtender(activeExtender, exitXSs));
+            connectors.add(activeExtender.endingAt(exitXSs, LyricConnectorLayout.Kind.DANGLING_EXTENDER));
         }
 
         // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
@@ -255,14 +250,10 @@ public final class LyricLayoutBuilder {
             var emptySlot = emptySlotAfter(columns, pendingHyphen.columnIndex());
 
             if (emptySlot != null) {
-                connectors.add(hyphenConnector(
-                    pendingHyphen,
-                    emptySlot.column().getLeftEdgeXSs(),
-                    LyricConnectorLayout.Kind.DANGLING_HYPHEN,
-                    emptySlot.columnIndex()));
+                connectors.add(pendingHyphen.endingAt(
+                    emptySlot.getLeftEdgeXSs(), LyricConnectorLayout.Kind.DANGLING_HYPHEN));
             } else {
-                connectors.add(
-                    hyphenConnector(pendingHyphen, exitXSs, LyricConnectorLayout.Kind.HYPHEN, null));
+                connectors.add(pendingHyphen.endingAt(exitXSs, LyricConnectorLayout.Kind.HYPHEN));
                 wordRunsOffLine = true;
             }
         }
@@ -300,7 +291,8 @@ public final class LyricLayoutBuilder {
                 continue;
             }
 
-            var nextSyllableLeftXSs = firstBoxLeftXSsAfter(boxesByElement, connector.startXSs());
+            var extent = connector.extent();
+            var nextSyllableLeftXSs = firstBoxLeftXSsAfter(boxesByElement, extent.xSs());
 
             if (Double.isNaN(nextSyllableLeftXSs)) {
                 continue;
@@ -308,13 +300,9 @@ public final class LyricLayoutBuilder {
 
             var maxEndXSs = nextSyllableLeftXSs - gapSs;
 
-            if (connector.endXSs() > maxEndXSs) {
-                connectors.set(i, new LyricConnectorLayout(
-                    connector.startXSs(),
-                    maxEndXSs,
-                    connector.kind(),
-                    connector.sourceElementIndex(),
-                    connector.endElementIndex()));
+            if (extent.rightXSs() > maxEndXSs) {
+                connectors.set(i, LyricConnectorLayout.between(
+                    extent.xSs(), maxEndXSs, connector.kind(), connector.anchor()));
             }
         }
     }
@@ -382,52 +370,22 @@ public final class LyricLayoutBuilder {
     }
 
     /**
-     * An extender still open at the end of the line continues the melisma onto the next line.
-     *
-     * @param nextLineEndXSs where an extender into the next line ends
+     * @return the column of the note that waits for the next syllable of a word left open on this
+     *     line, or {@code null} when the word runs off the line
      */
-    private static LyricConnectorLayout danglingExtender(
-        ActiveExtender extender,
-        double nextLineEndXSs
-    ) {
-        return new LyricConnectorLayout(
-            extender.startXSs(),
-            nextLineEndXSs,
-            LyricConnectorLayout.Kind.DANGLING_EXTENDER,
-            extender.sourceColumnIndex(),
-            null);
-    }
-
-    /**
-     * @return the note that waits for the next syllable of a word left open on this line, or
-     *     {@code null} when the word runs off the line
-     */
-    private static @Nullable EmptySlot emptySlotAfter(List<ElementColumn> columns, int columnIndex) {
+    private static @Nullable ElementColumn emptySlotAfter(List<ElementColumn> columns, int columnIndex) {
         for (var i = columnIndex + 1; i < columns.size(); i++) {
             var column = columns.get(i);
 
             if (column.getLyric() == null && columnCanBearSyllable(columns, i)) {
-                return new EmptySlot(column, i);
+                return column;
             }
         }
 
         return null;
     }
 
-    private record EmptySlot(ElementColumn column, int columnIndex) {}
-
-    private static LyricConnectorLayout hyphenConnector(
-        PendingHyphen hyphen,
-        double endXSs,
-        LyricConnectorLayout.Kind kind,
-        @Nullable Integer endColumnIndex
-    ) {
-        return new LyricConnectorLayout(hyphen.startXSs(), endXSs, kind, hyphen.columnIndex(), endColumnIndex);
-    }
-
     /**
-     * @param sourceColumnIndex           {@code null} for a leading continuation carried in from
-     *                                    the previous line
      * @param syllableSpansGraceHostUnion whether the extender starts at a grace whose syllable
      *                                    already spans the grace–host union; such an extender is
      *                                    dropped rather than drawn (see
@@ -435,15 +393,34 @@ public final class LyricLayoutBuilder {
      */
     private record ActiveExtender(
         double startXSs,
-        @Nullable Integer sourceColumnIndex,
+        LyricConnectorLayout.AnchorSyllable anchor,
         boolean syllableSpansGraceHostUnion
     ) {
         static ActiveExtender leadingContinuation(double entryXSs) {
-            return new ActiveExtender(entryXSs, null, false);
+            return new ActiveExtender(entryXSs, new LyricConnectorLayout.OnEarlierLine(), false);
+        }
+
+        LyricConnectorLayout endingAt(double endXSs, LyricConnectorLayout.Kind kind) {
+            return LyricConnectorLayout.between(startXSs, endXSs, kind, anchor);
         }
     }
 
-    private record PendingHyphen(double startXSs, int columnIndex) {}
+    /** @param columnIndex the column that the hyphen starts from */
+    private record PendingHyphen(double startXSs, int columnIndex, LyricConnectorLayout.AnchorSyllable anchor) {
+
+        static PendingHyphen after(double syllableEndXSs, int columnIndex) {
+            return new PendingHyphen(
+                syllableEndXSs, columnIndex, new LyricConnectorLayout.OnThisLine(columnIndex));
+        }
+
+        static PendingHyphen entering(double startXSs, int columnIndex) {
+            return new PendingHyphen(startXSs, columnIndex, new LyricConnectorLayout.OnEarlierLine());
+        }
+
+        LyricConnectorLayout endingAt(double endXSs, LyricConnectorLayout.Kind kind) {
+            return LyricConnectorLayout.between(startXSs, endXSs, kind, anchor);
+        }
+    }
 
     /** Mutable scratch state for one script pass. */
     private static final class ExtenderState {
@@ -458,21 +435,14 @@ public final class LyricLayoutBuilder {
             hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
         }
 
-        void closeExtender(List<? super LyricConnectorLayout> connectors, double endXSs, int endColumnIndex) {
+        void closeExtender(List<? super LyricConnectorLayout> connectors, double endXSs) {
             if (activeExtender != null) {
-                connectors.add(new LyricConnectorLayout(
-                    activeExtender.startXSs(),
-                    endXSs,
-                    LyricConnectorLayout.Kind.EXTENDER,
-                    activeExtender.sourceColumnIndex(),
-                    endColumnIndex));
+                connectors.add(activeExtender.endingAt(endXSs, LyricConnectorLayout.Kind.EXTENDER));
                 activeExtender = null;
             }
         }
 
-        void closeExtenderPastHead(
-            List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs, int endColumnIndex
-        ) {
+        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs) {
             if (activeExtender == null) {
                 return;
             }
@@ -480,7 +450,7 @@ public final class LyricLayoutBuilder {
             // The notehead's edge and not the column's, so that a stem, a flag or an augmentation
             // dot never shifts where the extender ends.
             var minimumEndXSs = activeExtender.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
-            closeExtender(connectors, Math.max(minimumEndXSs, headRightEdgeXSs), endColumnIndex);
+            closeExtender(connectors, Math.max(minimumEndXSs, headRightEdgeXSs));
         }
 
         /**
@@ -495,16 +465,17 @@ public final class LyricLayoutBuilder {
             double headRightEdgeXSs,
             int hostColumnIndex) {
 
-            if (activeExtender != null && activeExtender.syllableSpansGraceHostUnion()) {
-                var sourceColumnIndex = activeExtender.sourceColumnIndex();
+            var ownGrace = new LyricConnectorLayout.OnThisLine(hostColumnIndex - 1);
 
-                if (sourceColumnIndex != null && sourceColumnIndex == hostColumnIndex - 1) {
-                    activeExtender = null;
-                    return;
-                }
+            if (activeExtender != null
+                && activeExtender.syllableSpansGraceHostUnion()
+                && activeExtender.anchor().equals(ownGrace)) {
+
+                activeExtender = null;
+                return;
             }
 
-            closeExtenderPastHead(connectors, headRightEdgeXSs, hostColumnIndex);
+            closeExtenderPastHead(connectors, headRightEdgeXSs);
         }
     }
 }

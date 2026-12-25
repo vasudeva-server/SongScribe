@@ -20,7 +20,6 @@
 
 package songscribe.util;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -58,7 +57,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 import javax.swing.ListCellRenderer;
@@ -76,8 +74,6 @@ import com.formdev.flatlaf.extras.FlatInspector;
 import com.formdev.flatlaf.extras.FlatUIDefaultsInspector;
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.font.LocalFonts;
 import songscribe.font.MusescoreIconFont;
@@ -87,14 +83,8 @@ import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.UIAction;
 
-// java.desktop exports both java.awt.event.MouseEvent and org.w3c.dom.events.MouseEvent,
-// so the module import above leaves the simple name ambiguous. A single-type import wins
-// over it and resolves the name for the whole file.
-
 @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
 public final class UIUtils {
-
-    private static final Logger LOG = LoggerFactory.getLogger(UIUtils.class);
 
     public static final int MENU_SHORTCUT_MASK = GraphicsEnvironment.isHeadless()
         ? InputEvent.CTRL_DOWN_MASK
@@ -109,8 +99,6 @@ public final class UIUtils {
 
     /** The index a {@link ListCellRenderer} receives for a closed combo box's display cell. */
     public static final int COMBO_DISPLAY_INDEX = -1;
-
-    private static final Dimension LABEL_SPACER = new Dimension(5, 5);
 
     private static final String TOOLTIP_SECTION_SEPARATOR = "<br><br>";
 
@@ -325,31 +313,6 @@ public final class UIUtils {
         rootPane.getActionMap().put(actionCommand, action);
     }
 
-    public static JPanel padComponent(JComponent component, int padding) {
-        return padComponent(component, padding, padding, padding, padding);
-    }
-
-    public static JPanel padComponent(JComponent component, int paddingX, int paddingY) {
-        return padComponent(component, paddingY, paddingX, paddingY, paddingX);
-    }
-
-    public static JPanel padComponent(JComponent component, Insets insets) {
-        return padComponent(component, insets.top, insets.left, insets.bottom, insets.right);
-    }
-
-    public static JPanel padComponent(
-        JComponent component,
-        int top,
-        int left,
-        int bottom,
-        int right
-    ) {
-        component.setBorder(BorderFactory.createEmptyBorder(top, left, bottom, right));
-        var panel = new JPanel(new BorderLayout());
-        panel.add(component, BorderLayout.CENTER);
-        return panel;
-    }
-
     public static Border spacingBorder(FlatLafKey<Insets> flatLafKey) {
         var insets = flatLafKey.get();
         return BorderFactory.createEmptyBorder(insets.top, insets.left, insets.bottom, insets.right);
@@ -362,31 +325,10 @@ public final class UIUtils {
     }
 
     /** Call after all components have been added. */
-    public static void setCanGrow(JComponent component, boolean horizontal, boolean vertical) {
-        var size = component.getPreferredSize();
-        component.setMaximumSize(
-            new Dimension(
-                horizontal ? Short.MAX_VALUE : size.width,
-                vertical ? Short.MAX_VALUE : size.height
-            )
-        );
-    }
-
-    /** Call after all components have been added. */
     public static void setFlexibleWidth(JComponent component) {
-        setCanGrow(component, true, false);
-        setCanShrink(component, true, false);
-    }
-
-    /** Call after all components have been added. */
-    public static void setCanShrink(JComponent component, boolean horizontal, boolean vertical) {
         var size = component.getPreferredSize();
-        component.setMinimumSize(
-            new Dimension(
-                horizontal ? 1 : size.width,
-                vertical ? 1 : size.height
-            )
-        );
+        component.setMaximumSize(new Dimension(Short.MAX_VALUE, size.height));
+        component.setMinimumSize(new Dimension(1, size.height));
     }
 
     /**
@@ -517,7 +459,7 @@ public final class UIUtils {
         var marginedScreen = new Rectangle(screen);
         marginedScreen.grow(-SCREEN_MARGIN_VIEW_PX, -SCREEN_MARGIN_VIEW_PX);
 
-        dialog.setBounds(clampInto(new Rectangle(x, y, size.width, size.height), marginedScreen));
+        dialog.setBounds(new UsableArea(marginedScreen).clamp(new Rectangle(x, y, size.width, size.height)));
     }
 
     /**
@@ -526,16 +468,21 @@ public final class UIUtils {
      * fit.
      */
     public static Rectangle clampToScreen(Rectangle bounds) {
-        return clampInto(bounds, usableBounds(configurationAt(bounds.getLocation())));
+        var area = new UsableArea(usableBounds(configurationAt(bounds.getLocation())));
+
+        return area.clamp(bounds);
     }
 
-    private static Rectangle clampInto(Rectangle bounds, Rectangle screen) {
-        var width = Math.min(bounds.width, screen.width);
-        var height = Math.min(bounds.height, screen.height);
-        var x = Math.clamp(bounds.x, screen.x, screen.x + screen.width - width);
-        var y = Math.clamp(bounds.y, screen.y, screen.y + screen.height - height);
+    /** The part of a screen that a window may cover. */
+    private record UsableArea(Rectangle area) {
+        Rectangle clamp(Rectangle bounds) {
+            var width = Math.min(bounds.width, area.width);
+            var height = Math.min(bounds.height, area.height);
+            var x = Math.clamp(bounds.x, area.x, area.x + area.width - width);
+            var y = Math.clamp(bounds.y, area.y, area.y + area.height - height);
 
-        return new Rectangle(x, y, width, height);
+            return new Rectangle(x, y, width, height);
+        }
     }
 
     private static GraphicsConfiguration configurationAt(Point point) {
@@ -589,14 +536,20 @@ public final class UIUtils {
         return bounds;
     }
 
-    public static void bindKey(
-        JComponent component,
-        int condition,
-        KeyStroke keyStroke,
-        String actionKey,
-        Runnable handler
-    ) {
-        component.getInputMap(condition).put(keyStroke, actionKey);
+    /**
+     * A keystroke and the code that it runs.
+     *
+     * @param condition one of the {@code WHEN_*} focus conditions of {@link JComponent}
+     * @param actionKey names the action in the component's action map, where a later binding
+     *                  under the same name replaces the handler for every keystroke bound to it
+     */
+    public record KeyBinding(int condition, KeyStroke keyStroke, String actionKey, Runnable handler) {}
+
+    public static void bindKey(JComponent component, KeyBinding binding) {
+        var actionKey = binding.actionKey();
+        var handler = binding.handler();
+
+        component.getInputMap(binding.condition()).put(binding.keyStroke(), actionKey);
         component.getActionMap().put(actionKey, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -613,10 +566,10 @@ public final class UIUtils {
         var actionKey = "action:WINDOW_CLOSING";
         var rootPane = dialog.getRootPane();
 
-        bindKey(rootPane, JComponent.WHEN_IN_FOCUSED_WINDOW,
-            KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), actionKey, dispatchClosing);
-        bindKey(rootPane, JComponent.WHEN_IN_FOCUSED_WINDOW,
-            KeyStroke.getKeyStroke(KeyEvent.VK_W, MENU_SHORTCUT_MASK), actionKey, dispatchClosing);
+        bindKey(rootPane, new KeyBinding(JComponent.WHEN_IN_FOCUSED_WINDOW,
+            KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), actionKey, dispatchClosing));
+        bindKey(rootPane, new KeyBinding(JComponent.WHEN_IN_FOCUSED_WINDOW,
+            KeyStroke.getKeyStroke(KeyEvent.VK_W, MENU_SHORTCUT_MASK), actionKey, dispatchClosing));
     }
 
     public static void preWarmDialogPeer(Component parent) {

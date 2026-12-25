@@ -24,12 +24,9 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.util.function.DoubleUnaryOperator;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Tuplet;
 import songscribe.engraving.TupletMetrics;
 import songscribe.hit.HitTarget;
-import songscribe.layout.Footprint;
 import songscribe.layout.TupletGeometry;
 import songscribe.shape.TupletBracketShape;
 import songscribe.util.GraphicUtils;
@@ -48,23 +45,14 @@ public final class TupletRenderer {
         return INSTANCE;
     }
 
-    public void renderTupletsFromLine(
-        Graphics2D g2,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
-    ) {
+    public void renderTupletsFromLine(Graphics2D g2, LineInvariants invariants) {
         var layoutResult = invariants.layoutResult();
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
             var bracketFrame = TupletGeometry.BracketFrame.from(tuplet, entry.getValue(), layoutResult);
-            var stretch = SpanStretch.between(
-                Footprint.spanning(bracketFrame.leftArmXSs(), bracketFrame.rightArmXSs()),
-                new SpanStretch.EndShifts(
-                    PreviewShift.shiftSsAt(previewShift, tuplet.requireAnchorElementIndex()),
-                    PreviewShift.shiftSsAt(previewShift, tuplet.requireEndElementIndex())));
 
-            new TupletDrawing(g2, invariants, tuplet, bracketFrame, stretch).draw();
+            new TupletDrawing(g2, invariants, tuplet, bracketFrame).draw();
         }
     }
 
@@ -76,20 +64,15 @@ public final class TupletRenderer {
         Graphics2D g2,
         LineInvariants invariants,
         Tuplet tuplet,
-        TupletGeometry.BracketFrame bracketFrame,
-        SpanStretch stretch
+        TupletGeometry.BracketFrame bracketFrame
     ) {
 
         void draw() {
             var grade = tuplet.getGrade().number();
             var style = TupletGeometry.Style.from(tuplet);
-            var leftArmXSs = stretch.drawn().xSs();
-            var rightArmXSs = stretch.drawn().rightXSs();
-
-            // The number keeps its offset from the middle of the arms.
-            var laidOut = stretch.laidOut();
-            var gapCenterXSs = bracketFrame.numberCenterXSs(style)
-                + (leftArmXSs + rightArmXSs - laidOut.xSs() - laidOut.rightXSs()) / 2;
+            var leftArmXSs = bracketFrame.leftArmXSs();
+            var rightArmXSs = bracketFrame.rightArmXSs();
+            var gapCenterXSs = bracketFrame.numberCenterXSs(style);
 
             // Shape the number once; its bounds drive both the bracket gap and centering
             var glyphVector = TupletGeometry.TUPLET_FONT.createGlyphVector(
@@ -109,8 +92,7 @@ public final class TupletRenderer {
                     // the gap center along the slope. Placing the ink top at the flat left-endpoint
                     // Y instead drops the number onto an ascending beam at the center.
                     var boxTopAtCenterYSs =
-                        invariants.layoutYToComponentYSs(
-                            bracketFrame.boxTopYAtSs(stretch.laidOutXSs(gapCenterXSs)));
+                        invariants.layoutYToComponentYSs(bracketFrame.boxTopYAtSs(gapCenterXSs));
                     numberBaselineYSs = boxTopAtCenterYSs - inkBounds.getY();
                 } else {
                     // Bracketed: the bracket line sits inside the box at inkH/2 from the top, then
@@ -121,8 +103,7 @@ public final class TupletRenderer {
                     // The layout-to-component conversion is a pure translation, so converting each
                     // Y the frame gives keeps the line straight.
                     DoubleUnaryOperator lineYAtSs = xSs ->
-                        invariants.layoutYToComponentYSs(
-                            bracketFrame.bracketLineYAtSs(stretch.laidOutXSs(xSs)));
+                        invariants.layoutYToComponentYSs(bracketFrame.bracketLineYAtSs(xSs));
 
                     var leftBracketYSs = lineYAtSs.applyAsDouble(leftArmXSs);
                     var rightBracketYSs = lineYAtSs.applyAsDouble(rightArmXSs);
@@ -132,9 +113,9 @@ public final class TupletRenderer {
                     // Each vertical arm hangs straight down from its own sloped corner. drawPath lands
                     // ink exactly on the endpoint it is given, so it gets the bottom of the arm's ink.
                     var leftArmBottomYSs = invariants.layoutYToComponentYSs(
-                        bracketFrame.armInkBottomYAtSs(stretch.laidOutXSs(leftArmXSs)));
+                        bracketFrame.armInkBottomYAtSs(leftArmXSs));
                     var rightArmBottomYSs = invariants.layoutYToComponentYSs(
-                        bracketFrame.armInkBottomYAtSs(stretch.laidOutXSs(rightArmXSs)));
+                        bracketFrame.armInkBottomYAtSs(rightArmXSs));
 
                     // Each side is a single path so its arm corner joins cleanly: down the vertical
                     // arm, up to the corner, then across to the number gap. The number gap splits

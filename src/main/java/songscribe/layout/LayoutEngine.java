@@ -34,6 +34,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
+import songscribe.layout.stacking.DisplacedDecorations;
 import songscribe.layout.stacking.VerticalStackingCalculator;
 import songscribe.util.LogUtils;
 
@@ -88,6 +89,60 @@ public class LayoutEngine {
         return holdingBeamDirections(line, () -> placeHorizontally(line).nudges());
     }
 
+    /**
+     * The layout of a line with some of its elements moved, for a preview.
+     *
+     * @param committed         a result of {@link #layout}, whose line holds the elements that it laid out
+     * @param enteringLyricMark the mark that {@code committed} was laid out with
+     * @invariant each element stands {@link ColumnDisplacement#shiftSsAt} of its index right of its X in
+     *     {@code committed}
+     * @invariant the heights are those of {@code committed}, and each mark has the Y, the rise and the
+     *     height that it has there
+     * @invariant the horizontal extent of each mark is what the rule of that mark gives for the displaced
+     *     columns
+     */
+    public static LayoutResult displaced(
+        LayoutResult committed, ColumnDisplacement displacement, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+
+        return holdingBeamDirections(
+            committed.lineColumns().line(),
+            () -> displacedHoldingBeamDirections(committed, displacement, enteringLyricMark));
+    }
+
+    private static LayoutResult displacedHoldingBeamDirections(
+        LayoutResult committed, ColumnDisplacement displacement, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+
+        var builder = LayoutResult.builder(
+            committed.lyricMeasurement(), committed.placement().displacedBy(displacement));
+
+        moveBeams(committed, builder);
+
+        return layOutMarks(builder, enteringLyricMark, () -> {
+            DisplacedDecorations.place(committed, displacement, builder);
+            builder.copyHeightsFrom(committed);
+        });
+    }
+
+    /** A second scoring could tilt a beam in another way, so each keeps the Y of its two ends. */
+    private static void moveBeams(LayoutResult committed, LayoutResult.Builder builder) {
+        var lineColumns = builder.lineColumns();
+
+        for (var beam : lineColumns.line().spanRegistry().findSpans(Beam.class)) {
+            var committedLayout = committed.requireBeamLayout(beam);
+            var direction = committedLayout.direction();
+            var committedLine = committedLayout.line();
+            var ends = BeamEnds.of(beam);
+            var committedFootprint = ends.inkFootprint(direction, committed);
+            var footprint = ends.inkFootprint(direction, lineColumns);
+
+            var leftYSs = committedLine.yAtSs(committedFootprint.xSs());
+            var riseSs = committedLine.yAtSs(committedFootprint.rightXSs()) - leftYSs;
+            var beamLine = new LayoutResult.BeamLine(footprint.xSs(), leftYSs, riseSs / footprint.widthSs());
+
+            builder.putBeamLayout(beam, beamLayoutOn(beamLine, beam, committedLayout.thickeningSs(), lineColumns));
+        }
+    }
+
     private static <T> T holdingBeamDirections(Line line, Supplier<T> work) {
         // Every pass of a layout asks each beamed note for its stem direction, and each answer is
         // its beam's; holding the directions computes each beam's once for the whole layout.
@@ -96,39 +151,47 @@ public class LayoutEngine {
         }
     }
 
-    private HorizontalPlacement placeHorizontally(Line line) {
+    private HorizontalPlacement.Placed placeHorizontally(Line line) {
         return HorizontalPlacement.of(columnBuilder.buildColumns(line));
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         // The columns stand at their final X, so everything below can read them.
-        var placement = placeHorizontally(line);
-        var lineColumns = placement.lineColumns();
-        var staffHeader = placement.staffHeader();
-        var cautionaryPlacement = placement.cautionaryPlacement();
+        var builder = LayoutResult.builder(lyricMeasurement, placeHorizontally(line).placement());
+
+        calculateBeams(builder);
+
+        return layOutMarks(builder, enteringLyricMark, () -> verticalCalculator.calculate(builder));
+    }
+
+    /**
+     * @param builder          holds the beam layouts
+     * @param placeDecorations writes the stacked decorations and the heights of the line; it can read the
+     *                         stems, the ties and the slides
+     */
+    private static LayoutResult layOutMarks(
+        LayoutResult.Builder builder, LyricLayoutBuilder.EnteringMark enteringLyricMark, Runnable placeDecorations) {
+
+        var staffHeader = builder.staffHeader();
+        var lineColumns = builder.lineColumns();
+        var cautionaryPlacement = builder.cautionaryPlacement();
         var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
         var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
 
-        var builder = LayoutResult.builder(lyricMeasurement, placement);
-
-        calculateBeams(builder);
         calculateUnbeamedStems(builder);
         calculateTies(builder, tieLimits);
         calculateSlides(builder);
-
-        // Vertical stacking reads the stem layouts the two stem passes above wrote.
-        verticalCalculator.calculate(builder);
-
+        placeDecorations.run();
         buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
 
         return buildLayoutResult(builder);
     }
 
-    private void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
+    private static void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
         var lyricResult = LyricLayoutBuilder.build(
             builder.lineColumns().columns(),
-            lyricMeasurement.metrics().widths(),
+            builder.lyricMeasurement().metrics().widths(),
             edges);
 
         for (var entry : lyricResult.boxes().entrySet()) {
@@ -148,7 +211,7 @@ public class LayoutEngine {
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    private LayoutResult buildLayoutResult(LayoutResult.Builder builder) {
+    private static LayoutResult buildLayoutResult(LayoutResult.Builder builder) {
         // The hit registry reads every other layout map, so it comes last. It is attached to the same
         // built result, because build() copies every map.
         var geometry = builder.build();
@@ -157,7 +220,7 @@ public class LayoutEngine {
             HitRegionBuilder.build(builder.lineColumns().line(), geometry));
     }
 
-    private void calculateBeams(LayoutResult.Builder builder) {
+    private static void calculateBeams(LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
         var beams = lineColumns.line().spanRegistry().findSpans(Beam.class);
 
@@ -176,7 +239,7 @@ public class LayoutEngine {
                 var forced = element.stemCountsAsForcedInBeam();
 
                 stemInputs.add(new BeamScoring.StemInput(
-                    StemGeometry.stemCenterXSs(element, lineColumns.require(element).getXSs(), stemDirection),
+                    lineColumns.stemCenterXSs(element, stemDirection),
                     staffPosition,
                     element.getType().beamCount(),
                     forced));
@@ -216,61 +279,71 @@ public class LayoutEngine {
             var thickeningSs = BEAM_DEPTH_SS * (factor - 1.0);
             var beamLine = new LayoutResult.BeamLine(solvedBeam.leftEndXSs(), startYSs, slope);
 
-            var stemLayouts = new HashMap<StaffElement, LayoutResult.StemLayout>();
-
-            // Only members run to the beam: a grace note's stem stops at its own length, so
-            // it is left to calculateUnbeamedStems rather than measured here.
-            for (var i = 0; i < memberCount; i++) {
-                var member = members.get(i);
-                var element = member.note();
-                var geometry = computeBeamElementGeometry(element, lineColumns, stemDirection, beamLine);
-
-                var elementYSs = geometry.elementYSs();
-                var beamYSs = geometry.beamYSs();
-                var stemLenSs = geometry.stemLenSs();
-
-                var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
-                var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
-
-                // How far back French beaming pulls the drawn stem. Resolved here rather
-                // than in StaffElementRenderer so the per-paint path stays a field read.
-                var frenchShorteningLevels = member.frenchShortening();
-
-                if (LogUtils.isTracingBeams(LOG)) {
-                    LOG.debug(
-                        "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
-                            + "(natural={}) french={}",
-                        i,
-                        element.getType(),
-                        element.getStaffPosition(),
-                        element.direction(),
-                        String.format(STEM_LOG_FORMAT, elementYSs),
-                        String.format(STEM_LOG_FORMAT, beamYSs),
-                        String.format(STEM_LOG_FORMAT, stemLenSs),
-                        String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
-                        frenchShorteningLevels);
-                }
-
-                stemLayouts.put(element, new LayoutResult.StemLayout(topYSs, bottomYSs, frenchShorteningLevels));
-            }
-
-            var beamLayout = new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
-            builder.putBeamLayout(beam, beamLayout);
+            builder.putBeamLayout(beam, beamLayoutOn(beamLine, beam, thickeningSs, lineColumns));
         }
     }
 
-    private BeamElementGeometry computeBeamElementGeometry(
+    /**
+     * @param beamLine     of {@code beam}, over {@code lineColumns}
+     * @param thickeningSs as {@link LayoutResult.BeamLayout#thickeningSs}
+     */
+    private static LayoutResult.BeamLayout beamLayoutOn(
+        LayoutResult.BeamLine beamLine, Beam beam, double thickeningSs, LineColumns lineColumns) {
+
+        var stemDirection = beam.direction();
+        var members = beam.members();
+        var stemLayouts = new HashMap<StaffElement, LayoutResult.StemLayout>();
+
+        // Only members run to the beam: a grace note's stem stops at its own length, so
+        // it is left to calculateUnbeamedStems rather than measured here.
+        for (var i = 0; i < members.size(); i++) {
+            var member = members.get(i);
+            var element = member.note();
+            var geometry = computeBeamElementGeometry(element, lineColumns, stemDirection, beamLine);
+
+            var elementYSs = geometry.elementYSs();
+            var beamYSs = geometry.beamYSs();
+            var stemLenSs = geometry.stemLenSs();
+
+            var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
+            var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
+
+            // How far back French beaming pulls the drawn stem. Resolved here rather
+            // than in StaffElementRenderer so the per-paint path stays a field read.
+            var frenchShorteningLevels = member.frenchShortening();
+
+            if (LogUtils.isTracingBeams(LOG)) {
+                LOG.debug(
+                    "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
+                        + "(natural={}) french={}",
+                    i,
+                    element.getType(),
+                    element.getStaffPosition(),
+                    element.direction(),
+                    String.format(STEM_LOG_FORMAT, elementYSs),
+                    String.format(STEM_LOG_FORMAT, beamYSs),
+                    String.format(STEM_LOG_FORMAT, stemLenSs),
+                    String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
+                    frenchShorteningLevels);
+            }
+
+            stemLayouts.put(element, new LayoutResult.StemLayout(topYSs, bottomYSs, frenchShorteningLevels));
+        }
+
+        return new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
+    }
+
+    private static BeamElementGeometry computeBeamElementGeometry(
         NoteElement element, LineColumns lineColumns,
         Direction stemDirection, LayoutResult.BeamLine beamLine) {
         var elementYSs = element.getStaffPosition().toSs();
-        var noteXSs = lineColumns.require(element).getXSs();
-        var beamYSs = beamLine.yAtSs(StemGeometry.stemCenterXSs(element, noteXSs, stemDirection));
+        var beamYSs = beamLine.yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
         var stemLenSs = stemDirection.isUp() ? (elementYSs - beamYSs) : (beamYSs - elementYSs);
         return new BeamElementGeometry(elementYSs, beamYSs, stemLenSs);
     }
 
     /** A grace note inside a beam's span belongs here too: its column is never beamed. */
-    private void calculateUnbeamedStems(LayoutResult.Builder builder) {
+    private static void calculateUnbeamedStems(LayoutResult.Builder builder) {
         for (var col : builder.lineColumns().columns()) {
             if (!(col.getElement() instanceof NoteElement element)
                 || col.beaming() == Beaming.BEAMED
@@ -278,17 +351,11 @@ public class LayoutEngine {
                 continue;
             }
 
-            var elementYSs = element.getStaffPosition().toSs();
-            var tipYSs = elementYSs + StemGeometry.unbeamedStemTipYSs(element);
-
-            var topYSs = Math.min(elementYSs, tipYSs);
-            var bottomYSs = Math.max(elementYSs, tipYSs);
-
-            builder.putStemLayout(element, new LayoutResult.StemLayout(topYSs, bottomYSs, 0));
+            builder.putStemLayout(element, LayoutResult.StemLayout.unbeamed(element));
         }
     }
 
-    private void calculateTies(LayoutResult.Builder builder, LineCrossingLimits crossingLimits) {
+    private static void calculateTies(LayoutResult.Builder builder, LineCrossingLimits crossingLimits) {
         var lineColumns = builder.lineColumns();
 
         for (var placement : lineColumns.line().ownedTies()) {
@@ -300,7 +367,7 @@ public class LayoutEngine {
         }
     }
 
-    private void calculateSlides(LayoutResult.Builder builder) {
+    private static void calculateSlides(LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
         var line = lineColumns.line();
 

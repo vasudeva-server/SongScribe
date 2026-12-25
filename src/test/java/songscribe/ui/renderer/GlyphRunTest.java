@@ -30,13 +30,12 @@ import songscribe.UnitTest;
 import songscribe.smufl.SMuFLGlyph;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 /**
  * How many glyphs a {@link GlyphRun} holds for a span, and where a run stands: the count is the
  * number of whole glyphs of the tile's scaled size that fit, never fewer than one, and a span a
  * rounding error short of a whole number holds that number. A run starting at a span begins at its
- * left edge, and a run centered on a span overflows it equally on both sides.
+ * left edge.
  */
 class GlyphRunTest extends UnitTest {
 
@@ -51,8 +50,6 @@ class GlyphRunTest extends UnitTest {
     private static final double SPAN_LEFT_XSS = 4.0;
 
     private static final double BASELINE_YSS = 1.5;
-
-    private static final double TOLERANCE_SS = 0.0001;
 
     /**
      * One span, and how many glyphs of one tile fit it.
@@ -104,7 +101,6 @@ class GlyphRunTest extends UnitTest {
         var span = testCase.span();
 
         assertThat(GlyphRun.startingAt(tile, span, BASELINE_YSS).count()).isEqualTo(testCase.expectedCount());
-        assertThat(GlyphRun.centeredOn(tile, span, BASELINE_YSS).count()).isEqualTo(testCase.expectedCount());
     }
 
     @Test
@@ -114,21 +110,6 @@ class GlyphRunTest extends UnitTest {
         var run = GlyphRun.startingAt(TILE, span, BASELINE_YSS);
 
         assertThat(run.startXSs()).isEqualTo(SPAN_LEFT_XSS);
-        assertThat(run.baselineYSs()).isEqualTo(BASELINE_YSS);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("countCases")
-    void testRunCenteredOnASpanOverflowsOrLeavesTheSameOnBothSides(CountCase testCase) {
-        var tile = testCase.tile();
-        var span = testCase.span();
-        var run = GlyphRun.centeredOn(tile, span, BASELINE_YSS);
-
-        var runRightXSs = run.startXSs() + run.count() * tile.advanceSs();
-        var leftOfSpanXSs = span.leftXSs() - run.startXSs();
-        var rightOfSpanXSs = runRightXSs - span.rightXSs();
-
-        assertThat(leftOfSpanXSs).isCloseTo(rightOfSpanXSs, within(TOLERANCE_SS));
         assertThat(run.baselineYSs()).isEqualTo(BASELINE_YSS);
     }
 }

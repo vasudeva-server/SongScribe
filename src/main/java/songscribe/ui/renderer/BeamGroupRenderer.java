@@ -31,11 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
-import songscribe.dom.Direction;
-import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
 import songscribe.engraving.BeamMetrics;
-import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BeamEnds;
 import songscribe.layout.LayoutResult;
@@ -69,28 +65,17 @@ public final class BeamGroupRenderer {
         return INSTANCE;
     }
 
-    public void renderBeams(
-        Graphics2D g2, LineInvariants invariants, Beam beam, @Nullable PreviewShift previewShift
-    ) {
+    public void renderBeams(Graphics2D g2, LineInvariants invariants, Beam beam) {
         var highlightColor = getBeamHighlightColor(invariants, beam);
         var layoutResult = invariants.layoutResult();
-        var beamLayout = layoutResult.getBeamLayout(beam);
         var members = beam.members();
-        var direction = beamLayout != null ? beamLayout.direction() : beam.direction();
-        var line = invariants.line();
-        var stretch = SpanStretch.ofBeam(beam, direction, invariants, previewShift);
         var group = new BeamDrawing(
             g2,
             layoutResult,
             invariants.middleLineYSs(),
             members,
-            direction,
-            beamLayout != null ? beamLayout.line() : null,
-            beamLayout != null ? beamLayout.thickeningSs() : 0.0,
-            highlightColor != null ? highlightColor : ScoreColors.ELEMENT_COLOR,
-            line,
-            previewShift,
-            stretch);
+            layoutResult.requireBeamLayout(beam),
+            highlightColor != null ? highlightColor : ScoreColors.ELEMENT_COLOR);
 
         group.drawRun(new Beam.MemberRun(0, members.size() - 1), BeamLevel.EIGHTH);
     }
@@ -103,7 +88,7 @@ public final class BeamGroupRenderer {
     @Nullable
     Color getBeamHighlightColor(LineInvariants invariants, Beam beam) {
         var highlights = invariants.highlights();
-        var beamColor = highlights.colorFor(new HitTarget.Beam(beam));
+        var beamColor = highlights.highlightFor(new HitTarget.Beam(beam));
 
         if (beamColor != null) {
             return beamColor;
@@ -140,52 +125,16 @@ public final class BeamGroupRenderer {
     }
 
     /**
-     * @param layout    null if unavailable
-     * @param element   fallback for the staff-position estimate when layout is null
-     */
-    static double stemTipYSsOffset(
-        LayoutResult.@Nullable StemLayout layout,
-        Direction direction,
-        NoteElement element
-    ) {
-        if (layout != null) {
-            return layout.tipYSs(direction);
-        }
-
-        var elementYSs = element.getStaffPosition().toSs();
-        return direction.isUp()
-            ? elementYSs - StemMetrics.STEM_LENGTH_SS
-            : elementYSs + StemMetrics.STEM_LENGTH_SS;
-    }
-
-    /**
-     * @param members     the beam's {@link Beam#members}, which every {@link Beam.MemberRun}
-     *                      here indexes
-     * @param line          the beam's line, null when the beam has no layout
-     * @param thickeningSs  the beam's raster thickening, 0 when the beam has no layout
+     * @param members the beam's {@link Beam#members}, which every {@link Beam.MemberRun} here indexes
      */
     private record BeamDrawing(
         Graphics2D g2,
         LayoutResult layoutResult,
         double middleLineYSs,
         List<Beam.Member> members,
-        Direction direction,
-        LayoutResult.@Nullable BeamLine line,
-        double thickeningSs,
-        Color color,
-        Line staffLine,
-        @Nullable PreviewShift previewShift,
-        SpanStretch stretch
+        LayoutResult.BeamLayout beamLayout,
+        Color color
     ) {
-
-        /** The outer edge of the outermost beam at the drawn {@code xSs}, from the middle line. */
-        private double outerEdgeYSs(NoteElement note, double xSs) {
-            if (line != null) {
-                return stretch.beamYSs(line, xSs);
-            }
-
-            return stemTipYSsOffset(layoutResult.getStemLayout(note), direction, note);
-        }
 
         void drawRun(Beam.MemberRun run, BeamLevel level) {
             if (run.isSingle()) {
@@ -229,6 +178,9 @@ public final class BeamGroupRenderer {
         }
 
         private void drawBeam(BeamEnds ends, BeamType type, BeamLevel level) {
+            var direction = beamLayout.direction();
+            var outerEdge = beamLayout.line();
+            var thickeningSs = beamLayout.thickeningSs();
             var footprint = ends.inkFootprint(direction, layoutResult);
             var isUpper = direction.isUp();
 
@@ -240,14 +192,12 @@ public final class BeamGroupRenderer {
             var innerBeamOffsetSs =
                 BeamMetrics.beamTranslationSs(thickeningSs) * translationsFromTip * (isUpper ? 1 : -1);
 
-            var firstXSs = footprint.xSs()
-                + PreviewShift.shiftSsAt(previewShift, staffLine.getElementIndex(ends.first()));
-            var firstOuterYSs = middleLineYSs + outerEdgeYSs(ends.first(), firstXSs) + innerBeamOffsetSs;
+            var firstXSs = footprint.xSs();
+            var firstOuterYSs = middleLineYSs + outerEdge.yAtSs(firstXSs) + innerBeamOffsetSs;
             var firstInnerYSs = firstOuterYSs + beamDepthSs;
 
-            var lastXSs = footprint.rightXSs()
-                + PreviewShift.shiftSsAt(previewShift, staffLine.getElementIndex(ends.last()));
-            var lastOuterYSs = middleLineYSs + outerEdgeYSs(ends.last(), lastXSs) + innerBeamOffsetSs;
+            var lastXSs = footprint.rightXSs();
+            var lastOuterYSs = middleLineYSs + outerEdge.yAtSs(lastXSs) + innerBeamOffsetSs;
             var lastInnerYSs = lastOuterYSs + beamDepthSs;
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward

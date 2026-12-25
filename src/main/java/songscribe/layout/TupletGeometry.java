@@ -120,6 +120,12 @@ public final class TupletGeometry {
             this.arms = arms;
         }
 
+        /** As {@link #of(Footprint, LineColumns.SpanColumns)}, for a bracket that no user offset moves. */
+        public static BracketExtent of(LineColumns.SpanColumns columns) {
+            return of(
+                Footprint.spanning(columns.anchorColumn().getXSs(), columns.endColumn().getXSs()), columns);
+        }
+
         /**
          * The path of the left arm stands {@link TupletMetrics#ARM_EXTENSION_SS} left of the anchor
          * element's bound edge, and that of the right arm the same distance right of the end

@@ -254,6 +254,9 @@ when the user changes the decision.
 - During playback of a chain of tied notes, only the note whose time it is gets the playback highlight, also
   where a tie crosses a line break. The syllable under the first note of the chain stays highlighted while
   any note of the chain has its time.
+- During playback, the hyphen at the start of a line, where a word continues from the line above, is
+  highlighted for as long as the syllable on the line above is, and not with the first note of its own line. A
+  selection of that first note does not color it. A continued melisma line acts the same way.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 - In Preferences, a click on the instrument that is already selected plays one note on it. While the

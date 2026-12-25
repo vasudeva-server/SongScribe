@@ -206,14 +206,12 @@ class BeamLayoutTest extends UnitTest {
             assertThat(beam).as("the group is beamed").isNotNull();
 
             var result = LineLayouts.layOut(line);
-            var beamLayout = result.getBeamLayout(beam);
-            assertThat(beamLayout).as("the beam is laid out").isNotNull();
 
-            return new LaidOutGroup(result, beamLayout);
+            return new LaidOutGroup(result, result.requireBeamLayout(beam));
         }
 
         double stemCenterXSs(NoteElement note) {
-            return result.stemCenterXSs(note, beam.direction());
+            return result.lineColumns().stemCenterXSs(note, beam.direction());
         }
     }
 }

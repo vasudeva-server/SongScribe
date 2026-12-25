@@ -18,16 +18,17 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.renderer;
-
-import org.jspecify.annotations.Nullable;
+package songscribe.layout;
 
 /**
- * What one paint of a line's elements shares.
+ * A move of a run of a line's elements to the right, to show the room that an insertion will take.
  *
- * @param previewShift {@code null} when there is no preview. The caller translates the graphics by an
- *                     element's own shift; a mark that also reaches to other elements, such as a beamed
- *                     stem, takes their shifts from this.
+ * @param untilIndex the index of the first element after the run, which keeps its place, or the element
+ *                   count when none does
  */
-public record ElementPass(LineInvariants invariants, @Nullable PreviewShift previewShift) {
+public record ColumnDisplacement(int fromIndex, int untilIndex, double shiftSs) {
+
+    public double shiftSsAt(int elementIndex) {
+        return elementIndex >= fromIndex && elementIndex < untilIndex ? shiftSs : 0;
+    }
 }

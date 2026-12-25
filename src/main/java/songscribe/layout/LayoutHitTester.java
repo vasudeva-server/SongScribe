@@ -42,6 +42,9 @@ import songscribe.dom.StaffElement;
  * barline is the bar that ends the song, a bar in front of a cautionary key signature, or the barline
  * that a cautionary draws. A bar takes the place of the barline that a cautionary draws, so the room
  * for a bar goes on to the end of the staff.
+ * <p>
+ * A click finds a beam from the outer edge of its first stem to the outer edge of its last stem, which
+ * is where the beam is drawn.
  */
 public final class LayoutHitTester {
 

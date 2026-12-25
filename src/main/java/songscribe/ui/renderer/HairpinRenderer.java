@@ -25,8 +25,6 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Hairpin;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
@@ -54,15 +52,12 @@ public final class HairpinRenderer {
     private static Line2D.Double[] computeHairpinLines(
         LayoutResult.DecorationLayout layout,
         Hairpin hairpin,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
+        LineInvariants invariants
     ) {
-        var startShiftSs = PreviewShift.shiftSsAt(previewShift, hairpin.requireAnchorElementIndex());
-        var endShiftSs = PreviewShift.shiftSsAt(previewShift, hairpin.requireEndElementIndex());
         var boundsSs = new Rectangle2D.Double(
-            layout.xSs() + startShiftSs,
+            layout.xSs(),
             invariants.layoutYToComponentYSs(layout.ySs()),
-            layout.widthSs() + endShiftSs - startShiftSs,
+            layout.widthSs(),
             layout.heightSs());
 
         return HairpinShape.lines(boundsSs, hairpin.getKind().closedTip());
@@ -72,8 +67,7 @@ public final class HairpinRenderer {
         Hairpin hairpin,
         LayoutResult.DecorationLayout layout,
         Graphics2D g2,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
+        LineInvariants invariants
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(invariants.highlights().decorationColor(new HitTarget.Hairpin(hairpin)));
@@ -86,21 +80,17 @@ public final class HairpinRenderer {
                 BasicStroke.JOIN_ROUND
             ));
 
-            for (var line : computeHairpinLines(layout, hairpin, invariants, previewShift)) {
+            for (var line : computeHairpinLines(layout, hairpin, invariants)) {
                 g2.draw(line);
             }
         }
     }
 
-    public void renderHairpinsFromLine(
-        Graphics2D g2,
-        LineInvariants invariants,
-        @Nullable PreviewShift previewShift
-    ) {
+    public void renderHairpinsFromLine(Graphics2D g2, LineInvariants invariants) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
         for (var entry : decorationLayouts.getDecorationLayoutsByType(Hairpin.class)) {
-            renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants, previewShift);
+            renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants);
         }
     }
 

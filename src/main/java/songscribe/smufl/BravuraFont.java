@@ -53,7 +53,7 @@ public final class BravuraFont {
     }
 
     /**
-     * Callers needing another size should {@code deriveFont()} from it.
+     * A share of the full size comes from {@link #fontAt}.
      *
      * <p>Every {@link SMuFLGlyph} constant must name a glyph this font draws ink for; nothing
      * checks it.
@@ -88,8 +88,7 @@ public final class BravuraFont {
      * The outline is scaled uniformly so its bounding box matches the glyph's declared
      * {@link SMuFLMetadata} bbox, which the rest of the layout is built from.
      *
-     * <p>The outline is non-empty and has positive width (see {@link #font()}); nothing here
-     * re-checks it.
+     * <p>The outline is non-empty and has positive width (see {@link #font()}).
      */
     public static Shape glyphOutline(SMuFLGlyph glyph) {
         var outline = font().createGlyphVector(OUTLINE_FRC, glyph.asString()).getOutline();

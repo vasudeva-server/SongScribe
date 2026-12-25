@@ -90,6 +90,8 @@ It has two callers, `R/StaffElementRenderer.java:136` and `R/RestRenderer.java:5
 
 **Decision:** `ElementFrame` is sealed, `InLine(int elementIndex)` or `Preview()`, with no shift in the frame; the element pass is shifted by `renderShifted`, as the other passes are; the rest is as the list below states.
 
+**Note:** `renderShifted`, and `PreviewShift` as a record in `ui/renderer`, are superseded: `LayoutEngine.displaced` lays out the displaced line, and a renderer draws the layout that it gets. The two kinds of `ElementFrame` stand.
+
 `R/ElementFrame.java:48-80` encodes three kinds in a `@Nullable` index and a NaN override
 (findings-2, C6). The queries on `withElement` (3 sites), `currentElementIndex()`,
 `hasOverrideElementX()` and `previewShift()` (`R/SlideRenderer.java:171`,
@@ -257,6 +259,11 @@ trill, an ending, a hairpin, a lyric hyphen and a lyric extender moves with its 
 spans the insertion point stretches. Structure: every span renderer and the lyric connector renderer take
 the `@Nullable PreviewShift` and apply `shiftSsAt` of each end's index to that end. The line-level passes
 that C1 leaves without a frame take the shift, not a frame. No beam or tie is moved whole by its first note.
+
+**Note:** The structure sentences above (every span renderer and the lyric connector renderer take the
+`@Nullable PreviewShift`, and the line-level passes take the shift) are superseded by
+`LayoutEngine.displaced`, which runs the horizontal rule of each mark over the displaced columns. The
+user's answer stands.
 
 When you have placed a grace note and move the pointer to place the note that follows it, the
 notes to the right of the insertion point slide right to show the room that note will take.

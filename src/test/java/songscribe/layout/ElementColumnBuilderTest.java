@@ -65,8 +65,7 @@ class ElementColumnBuilderTest extends UnitTest {
         assertThat(note.direction()).isEqualTo(stemCase.direction());
         var line = songOfLines(List.of(List.of(note))).getLine(0);
 
-        var stemLayout = LineLayouts.layOut(line).getStemLayout(note);
-        assertThat(stemLayout).as("the stem is laid out").isNotNull();
+        var stemLayout = LineLayouts.layOut(line).requireStemLayout(note);
         var column = LineLayouts.columnsOf(line).columns().getFirst();
 
         assertThat(stemSideEdgeYSs(column, note))

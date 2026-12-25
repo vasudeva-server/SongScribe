@@ -42,7 +42,6 @@ public class FootnotesComponent extends ScoreComponent {
         super(scoreView);
     }
 
-    /** Recomputed per layout so it tracks the current zoom. */
     private int marginTopViewPx() {
         return toViewPx(FOOTNOTES_MIN_MARGIN_TOP_SS).positionPx();
     }

@@ -36,10 +36,10 @@ import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.LedgerLine;
 import songscribe.engraving.StemMetrics;
-import songscribe.hit.HitTarget;
 import songscribe.layout.AccidentalGeometry;
 import songscribe.layout.Beaming;
 import songscribe.layout.DotGeometry;
+import songscribe.layout.LayoutResult;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.StemGeometry;
 import songscribe.util.GraphicUtils;
@@ -55,9 +55,6 @@ public final class StaffElementRenderer {
 
     private static final StaffElementRenderer INSTANCE = new StaffElementRenderer();
 
-    private record NoteInFrame(NoteElement note, ElementFrame frame, Beaming beaming) {
-    }
-
     private StaffElementRenderer() {
     }
 
@@ -66,13 +63,11 @@ public final class StaffElementRenderer {
     }
 
     public void render(
-        ElementPass pass,
+        LineInvariants invariants,
         ElementFrame frame,
         StaffElement element,
         Graphics2D g2
     ) {
-        var invariants = pass.invariants();
-
         switch (element) {
             case RestElement rest ->
                 RestRenderer.getInstance().render(invariants, frame, rest, g2);
@@ -80,18 +75,16 @@ public final class StaffElementRenderer {
             case BarElement bar -> BarRenderer.getInstance().render(invariants, frame, bar, g2);
             case KeyChangeElement keyChange ->
                 KeySignatureRenderer.getInstance().renderMidLine(invariants, frame, keyChange, g2);
-            case NoteElement note -> renderNote(note, g2, pass, frame);
+            case NoteElement note -> renderNote(note, g2, invariants, frame);
         }
     }
 
     private void renderNote(
         NoteElement element,
         Graphics2D g2,
-        ElementPass pass,
+        LineInvariants invariants,
         ElementFrame frame
     ) {
-        var invariants = pass.invariants();
-
         // Note: Don't set color here - respect the color set by the caller
         // (e.g., blue for insertion notes, black for song notes)
         try (var _ = GraphicsState.save(g2)) {
@@ -100,9 +93,9 @@ public final class StaffElementRenderer {
 
             g2.translate(noteXSs, noteYSs);
 
-            renderNoteHead(g2, element, pass, frame);
+            renderNoteHead(g2, element, invariants, frame);
             renderLedgerLines(g2, element);
-            renderAccidental(g2, element, invariants, frame);
+            renderAccidental(g2, element);
         }
     }
 
@@ -126,47 +119,39 @@ public final class StaffElementRenderer {
     private void renderNoteHead(
         Graphics2D g2,
         NoteElement note,
-        ElementPass pass,
+        LineInvariants invariants,
         ElementFrame frame
     ) {
-        var invariants = pass.invariants();
-
         // Note: Don't set color here - respect the color set by the caller
         new ScaledGlyph(note.notehead().glyph(), note.getType().partScales().head())
             .draw(g2, new Point2D.Double());
 
-        // The insertion preview is not an element of the line, so it belongs to no beam.
-        var beaming = frame instanceof ElementFrame.InLine(var elementIndex)
-            ? Beaming.of(invariants.line(), elementIndex)
-            : Beaming.UNBEAMED;
+        var beamLayout = frame.joiningBeamLayout(invariants);
+        var beaming = beamLayout == null ? Beaming.UNBEAMED : Beaming.BEAMED;
 
-        // Beamed notes need their stems to connect to the beams.
-        var stemTipSs = renderStem(g2, new NoteInFrame(note, frame, beaming), pass);
+        if (note.getType().isNoteWithStem()) {
+            var stemTipSs = renderStem(g2, note, frame.stemLayoutOf(note, invariants), beamLayout);
 
-        if (beaming == Beaming.UNBEAMED) {
-            renderFlags(g2, note, stemTipSs);
+            if (beaming == Beaming.UNBEAMED) {
+                renderFlags(g2, note, stemTipSs);
+            }
         }
 
         DotRowRenderer.draw(g2, DotGeometry.dotRow(note, beaming));
     }
 
     /**
-     * @param g2 the graphics, translated to the note's origin
-     * @return the flag attachment point (x = stem left edge, y = stem tip), or {@code null} when
-     *     the note's type has no stem
+     * @param g2         the graphics, translated to the note's origin
+     * @param note       its type satisfies {@link songscribe.dom.ElementType#isNoteWithStem()}
+     * @param beamLayout {@code null} when no beam joins the note
+     * @return the flag attachment point (x = stem left edge, y = stem tip)
      */
-    private Point2D.@Nullable Double renderStem(
+    private Point2D.Double renderStem(
         Graphics2D g2,
-        NoteInFrame noteInFrame,
-        ElementPass pass
+        NoteElement note,
+        LayoutResult.StemLayout stemLayout,
+        LayoutResult.@Nullable BeamLayout beamLayout
     ) {
-        var note = noteInFrame.note();
-        var noteType = note.getType();
-
-        if (!noteType.isNoteWithStem()) {
-            return null;
-        }
-
         var direction = note.direction();
 
         var upper = direction.isUp();
@@ -180,47 +165,7 @@ public final class StaffElementRenderer {
         // stem center — out of alignment with it.
         var stemLeftXSs = geom.stemLeftXSs();
 
-        var invariants = pass.invariants();
-        var layoutResult = invariants.layoutResult();
-        var stemLayout = layoutResult.getStemLayout(note);
-        double stemTipYSs;
-        int frenchShorteningLevels;
-
-        // The insertion preview is the one stemmed note with no stem layout: it is not an element
-        // of the line. It shows the stem that the note gets when it is inserted in no beam.
-        if (stemLayout == null) {
-            stemTipYSs = StemGeometry.unbeamedStemTipYSs(note);
-            frenchShorteningLevels = 0;
-        } else {
-            stemTipYSs = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
-            frenchShorteningLevels = stemLayout.frenchShorteningLevels();
-        }
-
-        var beamThickeningSs = 0.0;
-        var beamed = noteInFrame.beaming() == Beaming.BEAMED;
-
-        if (beamed && noteInFrame.frame() instanceof ElementFrame.InLine(var elementIndex)) {
-            var beam = invariants.line().spanRegistry().findBeamAt(elementIndex);
-
-            if (beam != null) {
-                var beamLayout = layoutResult.getBeamLayout(beam);
-
-                if (beamLayout != null) {
-                    beamThickeningSs = beamLayout.thickeningSs();
-
-                    var previewShift = pass.previewShift();
-
-                    // The preview shift can give the beam a new slope, so the laid-out tip is off it.
-                    if (previewShift != null) {
-                        var stretch = SpanStretch.ofBeam(beam, beamLayout.direction(), invariants, previewShift);
-                        var drawnStemXSs = layoutResult.stemCenterXSs(note, direction)
-                            + PreviewShift.shiftSsAt(previewShift, elementIndex);
-                        stemTipYSs = stretch.beamYSs(beamLayout.line(), drawnStemXSs)
-                            - note.getStaffPosition().toSs();
-                    }
-                }
-            }
-        }
+        var stemTipYSs = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
 
         // The tip is measured from the notehead's center (y=0); the anchor only sets where the
         // drawn stem attaches to the notehead.
@@ -238,9 +183,10 @@ public final class StaffElementRenderer {
         // inner beams by, so the stem lands on the beam at any thickening.
         var beamInsetSs = 0.0;
 
-        if (beamed) {
+        if (beamLayout != null) {
+            var beamThickeningSs = beamLayout.thickeningSs();
             beamInsetSs = HALF_BEAM_THICKNESS_SS + beamThickeningSs / 2.0
-                + frenchShorteningLevels * BeamMetrics.beamTranslationSs(beamThickeningSs);
+                + stemLayout.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(beamThickeningSs);
         }
 
         double drawTopYSs;
@@ -263,17 +209,12 @@ public final class StaffElementRenderer {
     }
 
     /**
-     * Called only for an unbeamed note: a beamed one carries its beams instead.
-     *
-     * @param g2      the graphics, translated to the note's origin
+     * @param g2        the graphics, translated to the note's origin
+     * @param note      in no beam
      * @param stemTipSs the stem's flag attachment point as {@link #renderStem} answered it (x = stem
-     *                  left edge, y = stem tip), or {@code null} when the note has no stem
+     *                  left edge, y = stem tip)
      */
-    private void renderFlags(Graphics2D g2, NoteElement note, Point2D.@Nullable Double stemTipSs) {
-        if (stemTipSs == null) {
-            return;
-        }
-
+    private void renderFlags(Graphics2D g2, NoteElement note, Point2D.Double stemTipSs) {
         var noteType = note.getType();
         var flagGlyph = noteType.getFlagGlyph(note.direction());
 
@@ -309,35 +250,14 @@ public final class StaffElementRenderer {
         GraphicUtils.drawRoundedLine(g2, line, LedgerLine.THICKNESS_SS);
     }
 
-    /**
-     * The ambient color the caller set is left alone unless something highlights the note's
-     * accidental: that color carries the insertion preview, the grace-cancel red and the
-     * slide-preview highlight.
-     */
-    private void renderAccidental(
-        Graphics2D g2,
-        NoteElement note,
-        LineInvariants invariants,
-        ElementFrame frame
-    ) {
+    private void renderAccidental(Graphics2D g2, NoteElement note) {
         var placed = AccidentalGeometry.placedAccidental(note);
 
         if (placed == null) {
             return;
         }
 
-        try (var _ = GraphicsState.save(g2)) {
-            if (frame instanceof ElementFrame.InLine(var elementIndex)) {
-                var accidentalColor = invariants.highlights()
-                    .colorFor(new HitTarget.Element(note), elementIndex);
-
-                if (accidentalColor != null) {
-                    g2.setColor(accidentalColor);
-                }
-            }
-
-            new ScaledGlyph(placed.accidental().glyph(), note.getType().partScales().accidental())
-                .draw(g2, new Point2D.Double(placed.startXSs(), 0));
-        }
+        new ScaledGlyph(placed.accidental().glyph(), note.getType().partScales().accidental())
+            .draw(g2, new Point2D.Double(placed.startXSs(), 0));
     }
 }

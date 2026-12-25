@@ -51,7 +51,6 @@ public class TranslationComponent extends ScoreComponent {
         this.blockLeftViewPx = blockLeftViewPx;
     }
 
-    /** Recomputed per layout so it tracks the current zoom. */
     private int marginTopViewPx() {
         return toViewPx(TRANSLATION_TOP_MARGIN_SS).positionPx();
     }

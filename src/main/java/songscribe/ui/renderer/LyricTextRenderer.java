@@ -92,7 +92,7 @@ public final class LyricTextRenderer {
 
             for (var box : boxes) {
                 var script = layoutResult.script();
-                g2.setColor(invariants.highlights().getLyricColor(elementIndex, element, script));
+                g2.setColor(invariants.highlights().getLyricColor(elementIndex, script));
                 drawBox(g2, box, viewScale, yViewPx);
             }
 

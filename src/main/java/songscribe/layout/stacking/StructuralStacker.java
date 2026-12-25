@@ -102,15 +102,10 @@ public class StructuralStacker {
 
     private void stackTuplets(LineColumns lineColumns, LayoutResult.Builder builder) {
         for (var tuplet : lineColumns.line().spanRegistry().findSpans(Tuplet.class)) {
-            var spanColumns = lineColumns.spanColumns(tuplet);
-            var anchorColumn = spanColumns.anchorColumn();
-            var endColumn = spanColumns.endColumn();
-
             var style = TupletGeometry.Style.from(tuplet);
             var heightSs = style.heightSs();
             var marginSs = style.marginSs();
-            var elementRun = Footprint.spanning(anchorColumn.getXSs(), endColumn.getXSs());
-            var extent = TupletGeometry.BracketExtent.of(elementRun, spanColumns);
+            var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
 
             var obstacles = collectNonRestSpannedColumns(tuplet, lineColumns).stream()
                 .map(column -> new TupletGeometry.ColumnObstacle(

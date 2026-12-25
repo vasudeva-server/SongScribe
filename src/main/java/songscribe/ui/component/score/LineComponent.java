@@ -43,6 +43,7 @@ import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
+import songscribe.layout.ColumnDisplacement;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
@@ -70,7 +71,6 @@ import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
-import songscribe.ui.renderer.PreviewShift;
 import songscribe.util.GraphicsState;
 import songscribe.util.UIUtils;
 import songscribe.util.UIUtils.ToolTipSection;
@@ -88,10 +88,6 @@ public class LineComponent extends ScoreComponent
     private final Line line;
 
     private final int lineIndex;
-
-    private double middleLineYSs;
-
-    private boolean middleLineYSsValid;
 
     /** {@code null} if none is playing. */
     private LineHighlights.@Nullable Playing playing;
@@ -135,6 +131,16 @@ public class LineComponent extends ScoreComponent
      */
     private @Nullable PointerMark pointerMark = null;
 
+    /**
+     * The displaced layout answers only while the committed layout is the very instance stored, which is
+     * replaced and never mutated, and the displacement is equal.
+     */
+    private record DisplacedLayout(
+        LayoutResult committed, ColumnDisplacement displacement, LayoutResult displaced) { }
+
+    /** {@code null} before the first preview that displaces this line. */
+    private @Nullable DisplacedLayout displacedLayout = null;
+
     public LineComponent(ScoreView scoreView, Line line, int lineIndex) {
         super(scoreView);
         this.line = line;
@@ -167,12 +173,11 @@ public class LineComponent extends ScoreComponent
     }
 
     public double getMiddleLineYSs() {
-        if (!middleLineYSsValid) {
-            middleLineYSs = calculateMiddleLineYSs();
-            middleLineYSsValid = true;
-        }
-
-        return middleLineYSs;
+        // The painted extent: the staff must sit where StaffLinesLayout reserved room for it,
+        // and that reservation is floored. Using the measured content here would draw the staff
+        // above the component's own top on any line whose ink stops at the staff, clipping it and
+        // overlapping the line above.
+        return requireLayoutResult().paintAboveMidlineSs();
     }
 
     public Ss getStaffTopYSs() {
@@ -197,7 +202,6 @@ public class LineComponent extends ScoreComponent
     public void invalidateLayout() {
         layoutDirty = true;
         layoutResult = null;
-        middleLineYSsValid = false;
         revalidate();
         repaint();
     }
@@ -241,7 +245,6 @@ public class LineComponent extends ScoreComponent
         if (this.enteringLyricMark != enteringLyricMark) {
             this.enteringLyricMark = enteringLyricMark;
             layoutDirty = true;
-            middleLineYSsValid = false;
         }
     }
 
@@ -279,9 +282,6 @@ public class LineComponent extends ScoreComponent
         if (needsLayout()) {
             performLayout();
         }
-
-        middleLineYSs = calculateMiddleLineYSs();
-        middleLineYSsValid = true;
 
         // Paint pipeline: the zoom is applied EXACTLY ONCE, by the g2.scale below.
         //
@@ -352,24 +352,6 @@ public class LineComponent extends ScoreComponent
     @Override
     public Dimension getMinimumSize() {
         return new Dimension(getPreferredSize().width, 0);
-    }
-
-    private double calculateMiddleLineYSs() {
-        if (needsLayout()) {
-            performLayout();
-        }
-
-        var result = layoutResult;
-
-        if (result == null) {
-            throw unexpectedNullLayout();
-        }
-
-        // The painted extent: the staff must sit where StaffLinesLayout reserved room for it,
-        // and that reservation is floored. Using the measured content here would draw the staff
-        // above the component's own top on any line whose ink stops at the staff, clipping it and
-        // overlapping the line above.
-        return result.paintAboveMidlineSs();
     }
 
     private RuntimeException unexpectedNullLayout() {
@@ -885,11 +867,37 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * @param layoutResult the layout of this line
+     * The layout to draw. It is displaced while this line shows the preview of a grace note's host, so it
+     * must not answer a hit test or measure an insertion.
+     */
+    LayoutResult drawnLayoutResult() {
+        var committed = requireLayoutResult();
+        var displacement = previewDisplacement(committed);
+
+        if (displacement == null) {
+            return committed;
+        }
+
+        var stored = displacedLayout;
+
+        if (stored != null
+            && stored.committed() == committed
+            && stored.displacement().equals(displacement)) {
+            return stored.displaced();
+        }
+
+        var displaced = LayoutEngine.displaced(committed, displacement, enteringLyricMark);
+        displacedLayout = new DisplacedLayout(committed, displacement, displaced);
+
+        return displaced;
+    }
+
+    /**
+     * @param committed the layout of this line
      * @return the displacement of the grace-note insertion preview, or {@code null} when this line shows
      *     none
      */
-    @Nullable PreviewShift previewShift(LayoutResult layoutResult) {
+    private @Nullable ColumnDisplacement previewDisplacement(LayoutResult committed) {
         var graceModeManager = EditModeManager.getGraceModeManager();
 
         if (graceModeManager.getGraceLineComponent() != this) {
@@ -906,19 +914,18 @@ public class LineComponent extends ScoreComponent
         var untilIndex = 0;
 
         // A bar that is pinned at the end of the staff keeps its place.
-        while (untilIndex < line.elementCount() && !layoutResult.isPinnedAtStaffEnd(line.getElement(untilIndex))) {
+        while (untilIndex < line.elementCount() && !committed.isPinnedAtStaffEnd(line.getElement(untilIndex))) {
             untilIndex++;
         }
 
-        return new PreviewShift(
+        return new ColumnDisplacement(
             graceModeManager.getHostInsertionIndex(),
             untilIndex,
             preview.shiftForSubsequentElementsSs()
         );
     }
 
-    /** The line must have a layout. */
-    LineInvariants previewInvariants() {
+    LineInvariants buildInvariants() {
         return lineRenderer.buildInvariants();
     }
 

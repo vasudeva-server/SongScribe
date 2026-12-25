@@ -20,18 +20,18 @@
 
 package songscribe.ui.renderer;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.layout.DecorationLayouts;
+import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
 
 /** What one element that is being drawn is to its line. */
 public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.Preview {
 
-    /**
-     * @return the X of the element in staff spaces, without the displacement of a {@link PreviewShift}:
-     *     the graphics that the element is drawn on must already be translated by it
-     */
+    /** @return the X of the element in staff spaces */
     double resolveElementXSs(StaffElement element, LineInvariants invariants);
 
     /**
@@ -39,6 +39,15 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
      *     the committed note's would.
      */
     DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants);
+
+    /**
+     * @param note its type satisfies {@link songscribe.dom.ElementType#isNoteWithStem()}
+     * @return that of an unbeamed note for a preview, which no beam joins
+     */
+    LayoutResult.StemLayout stemLayoutOf(NoteElement note, LineInvariants invariants);
+
+    /** @return the layout of the beam that joins the element, or {@code null} when none does */
+    LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants);
 
     /** An element of the line, at {@code elementIndex}. */
     record InLine(int elementIndex) implements ElementFrame {
@@ -51,6 +60,18 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         @Override
         public DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants) {
             return invariants.layoutResult().decorationLayouts();
+        }
+
+        @Override
+        public LayoutResult.StemLayout stemLayoutOf(NoteElement note, LineInvariants invariants) {
+            return invariants.layoutResult().requireStemLayout(note);
+        }
+
+        @Override
+        public LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
+            var beam = invariants.line().spanRegistry().findBeamJoining(elementIndex);
+
+            return beam == null ? null : invariants.layoutResult().requireBeamLayout(beam);
         }
     }
 
@@ -65,6 +86,16 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         @Override
         public DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants) {
             return NoteAttachedStacker.computePreviewDecorationLayouts(note, 0);
+        }
+
+        @Override
+        public LayoutResult.StemLayout stemLayoutOf(NoteElement note, LineInvariants invariants) {
+            return LayoutResult.StemLayout.unbeamed(note);
+        }
+
+        @Override
+        public LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
+            return null;
         }
     }
 }

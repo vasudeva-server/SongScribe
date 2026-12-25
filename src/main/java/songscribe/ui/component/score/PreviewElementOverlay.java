@@ -26,7 +26,6 @@ import songscribe.dom.NoteElement;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ElementFrame;
-import songscribe.ui.renderer.ElementPass;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
 
@@ -92,11 +91,11 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
         var element = preview.element();
-        var invariants = line.previewInvariants();
+        var invariants = line.buildInvariants();
         var frame = new ElementFrame.Preview();
 
         return DisplayList.record(g2 -> {
-            StaffElementRenderer.getInstance().render(new ElementPass(invariants, null), frame, element, g2);
+            StaffElementRenderer.getInstance().render(invariants, frame, element, g2);
 
             if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
                 ArticulationRenderer.getInstance().render(invariants, frame, note, g2);

@@ -733,7 +733,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void bindKey(KeyStroke keyStroke, String actionKey, Runnable handler) {
-        UIUtils.bindKey(this, WHEN_FOCUSED, keyStroke, actionKey, handler);
+        UIUtils.bindKey(this, new UIUtils.KeyBinding(WHEN_FOCUSED, keyStroke, actionKey, handler));
     }
 
     public void recomputeBounds() {

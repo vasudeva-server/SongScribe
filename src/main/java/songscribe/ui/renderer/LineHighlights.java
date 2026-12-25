@@ -35,6 +35,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
+import songscribe.layout.LyricConnectorLayout;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 
@@ -42,6 +43,8 @@ import songscribe.lint.LintReport;
  * Which color each item of one staff line is highlighted in during one paint.
  * <p>
  * An instance is valid only for the paint it was built for and must not be stored.
+ * <p>
+ * An element index is the index of an element of the line, unless a member says otherwise.
  */
 public final class LineHighlights {
 
@@ -91,7 +94,8 @@ public final class LineHighlights {
         /**
          * The lines whose highlights can depend on this note playing: the playing line, the lines of
          * the {@link #syllableHolders}, every line that a lyric span holding one of those places
-         * reaches, in any script, and the lines between them.
+         * reaches, in any script, the line of the next syllable of the word, where the hyphen that
+         * leads to it is drawn, and the lines between them.
          *
          * @return only the playing line when {@code noteIndex} is past the end of the line
          */
@@ -106,12 +110,19 @@ public final class LineHighlights {
 
                 for (var script : Script.values()) {
                     var chain = holder.run().lyricChain(script);
-                    var opened = chain.lyricSpan(holder);
-                    var span = opened != null ? opened : chain.coveringLyricSpan(holder);
+                    var covering = chain.coveringLyricSpan(holder);
+                    var opener = covering != null ? covering.opener() : holder;
+                    var span = chain.lyricSpan(opener);
+                    var nextSyllable = chain.nextSyllableOfWord(opener);
+
+                    first = Math.min(first, opener.run().index());
 
                     if (span != null) {
-                        first = Math.min(first, span.opener().run().index());
                         last = Math.max(last, span.end().run().index());
+                    }
+
+                    if (nextSyllable != null) {
+                        last = Math.max(last, nextSyllable.run().index());
                     }
                 }
             }
@@ -129,8 +140,12 @@ public final class LineHighlights {
     }
 
     /**
-     * @param flagged whether the element itself is drawn in the lint color, when no fact that
-     *                outranks {@link ColorPriority#LINT} holds for it
+     * What lint found on one element.
+     *
+     * @param flagged           whether the element itself is drawn in the lint color, when no fact that
+     *                          outranks {@link ColorPriority#LINT} holds for it
+     * @param annotationFlagged whether the annotation on the element has a finding. It is drawn with a
+     *                          squiggle in the lint color, whatever else highlights it
      */
     public record ElementLint(boolean flagged, boolean annotationFlagged) {
 
@@ -215,7 +230,7 @@ public final class LineHighlights {
      *     {@code null} when none does
      * @invariant a {@link Playing} whose note index is past the end of its line makes nothing playing
      */
-    public @Nullable Color getElementColor(int elementIndex) {
+    public @Nullable Color elementHighlight(int elementIndex) {
         var facts = positionFacts(elementIndex);
 
         if (isElementPlaying(elementIndex)) {
@@ -230,7 +245,7 @@ public final class LineHighlights {
     }
 
     /**
-     * The syllable is playing while its element is ({@link #getElementColor}), and for longer in
+     * The syllable is playing while its element is ({@link #elementHighlight}), and for longer in
      * these cases, also when the {@link Playing} note is on a later line:
      * <ul>
      * <li>under the first note of a tie chain, or under that note's paired grace note, while any
@@ -243,14 +258,15 @@ public final class LineHighlights {
      * </ul>
      * The selection test also holds when the syllable itself is selected.
      */
-    public Color getLyricColor(int elementIndex, StaffElement element, Script script) {
+    public Color getLyricColor(int elementIndex, Script script) {
         var facts = positionFacts(elementIndex);
 
-        if (isLyricSpanPlaying(elementIndex, element, script)) {
+        if (isLyricSpanPlaying(elementIndex, script)) {
             facts.add(ColorPriority.PLAYING);
         }
 
-        if (isSelected(new HitTarget.Lyric(element, script)) || isElementSelected(elementIndex)) {
+        if (isSelected(new HitTarget.Lyric(line.getElement(elementIndex), script))
+            || isElementSelected(elementIndex)) {
             facts.add(ColorPriority.SELECTED);
         }
 
@@ -258,22 +274,20 @@ public final class LineHighlights {
     }
 
     /**
-     * A connector is playing while its anchor syllable is, as {@link #getLyricColor} states.
-     *
-     * @param sourceElementIndex as
-     *                           {@link songscribe.layout.LyricConnectorLayout#sourceElementIndex}
-     *                           gives it; null for a continued melisma, whose anchor syllable sits
-     *                           on an earlier line
+     * A connector is playing while its anchor syllable is, as {@link #getLyricColor} states. One whose
+     * anchor is on an earlier line enters this line, and nothing on this line selects or hovers it.
      */
-    public Color getLyricConnectorColor(@Nullable Integer sourceElementIndex, Script script) {
-        if (sourceElementIndex == null) {
-            return leadingContinuationColor(script);
-        }
+    public Color getLyricConnectorColor(LyricConnectorLayout.AnchorSyllable anchor, Script script) {
+        return switch (anchor) {
+            case LyricConnectorLayout.OnThisLine(var anchorIndex) -> openedConnectorColor(anchorIndex, script);
+            case LyricConnectorLayout.OnEarlierLine() -> leadingContinuationColor(script);
+        };
+    }
 
-        int anchorIndex = sourceElementIndex;
+    private Color openedConnectorColor(int anchorIndex, Script script) {
         var facts = positionFacts(anchorIndex);
 
-        if (isLyricSpanPlaying(anchorIndex, line.getElement(anchorIndex), script)) {
+        if (isLyricSpanPlaying(anchorIndex, script)) {
             facts.add(ColorPriority.PLAYING);
         }
 
@@ -288,9 +302,9 @@ public final class LineHighlights {
         var facts = EnumSet.noneOf(ColorPriority.class);
 
         if (line.elementCount() > 0) {
-            var span = line.lyricChain(script).coveringLyricSpan(LyricPosition.at(line, 0));
+            var anchor = line.lyricChain(script).syllableRunningInto(LyricPosition.at(line, 0));
 
-            if (span != null && isSpanOfOpenerPlaying(span.opener(), script)) {
+            if (anchor != null && isSpanOfOpenerPlaying(anchor, script)) {
                 facts.add(ColorPriority.PLAYING);
             }
         }
@@ -299,31 +313,12 @@ public final class LineHighlights {
     }
 
     /**
-     * A {@link HitTarget.Element} takes {@link #colorFor(HitTarget.Element, int)}, because only an element
-     * carries playback and hover.
-     *
+     * @param target not a {@link HitTarget.Element}, because this answers for the selection only, and an
+     *               element also plays and is hovered
      * @return {@code null} when nothing highlights the target
      */
-    public @Nullable Color colorFor(HitTarget target) {
+    public @Nullable Color highlightFor(HitTarget target) {
         var facts = EnumSet.noneOf(ColorPriority.class);
-
-        if (isSelected(target)) {
-            facts.add(ColorPriority.SELECTED);
-        }
-
-        return highlightOf(facts);
-    }
-
-    /**
-     * @param elementIndex that element's index within the line
-     * @return {@code null} when nothing highlights the element
-     */
-    public @Nullable Color colorFor(HitTarget.Element target, int elementIndex) {
-        var facts = positionFacts(elementIndex);
-
-        if (isElementPlaying(elementIndex)) {
-            facts.add(ColorPriority.PLAYING);
-        }
 
         if (isSelected(target)) {
             facts.add(ColorPriority.SELECTED);
@@ -337,7 +332,7 @@ public final class LineHighlights {
      * {@link #decorationColor(HitTarget, int)}.
      */
     Color decorationColor(HitTarget target) {
-        return orElementColor(colorFor(target));
+        return orElementColor(highlightFor(target));
     }
 
     /**
@@ -348,9 +343,9 @@ public final class LineHighlights {
      * @param ownerIndex the index of the note whose color an unselected decoration inherits
      */
     Color decorationColor(HitTarget target, int ownerIndex) {
-        var targetColor = colorFor(target);
+        var targetColor = highlightFor(target);
 
-        return targetColor != null ? targetColor : orElementColor(getElementColor(ownerIndex));
+        return targetColor != null ? targetColor : orElementColor(elementHighlight(ownerIndex));
     }
 
     public boolean isStaffLineSelected() {
@@ -421,12 +416,12 @@ public final class LineHighlights {
                 || (playingGraceNoteIndex != null && elementIndex == playingGraceNoteIndex);
     }
 
-    private boolean isLyricSpanPlaying(int anchorIndex, StaffElement element, Script script) {
+    private boolean isLyricSpanPlaying(int anchorIndex, Script script) {
         if (isElementPlaying(anchorIndex)) {
             return true;
         }
 
-        return isSpanOfOpenerPlaying(new LyricPosition<>(line, element), script);
+        return isSpanOfOpenerPlaying(LyricPosition.at(line, anchorIndex), script);
     }
 
     /**
@@ -471,6 +466,7 @@ public final class LineHighlights {
             return this;
         }
 
+        /** @param playing {@code null} means that nothing plays */
         public Builder setPlaying(@Nullable Playing playing) {
             this.playing = playing;
             return this;

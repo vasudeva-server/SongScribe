@@ -172,7 +172,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 .findFirst()
                 .orElseThrow();
 
-            assertThat(connector.endXSs() - connector.startXSs())
+            assertThat(connector.extent().widthSs())
                 .as("the connector into the next line at a line width of %s", fitted.lineWidthSs())
                 .isGreaterThanOrEqualTo(testCase.minimumLengthSs() - TOLERANCE_SS);
         }
@@ -286,7 +286,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             .toList();
 
         assertThat(extenders)
-            .allSatisfy(extender -> assertThat(extender.endXSs() - extender.startXSs())
+            .allSatisfy(extender -> assertThat(extender.extent().widthSs())
                 .as("the melisma after %s", syllable)
                 .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS));
 

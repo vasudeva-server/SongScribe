@@ -219,13 +219,7 @@ public final class HitRegionBuilder {
     /** One region per beam group: the bounding box of every beam line in the group. */
     private static void addBeams(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            var beamLayout = layoutResult.getBeamLayout(beam);
-
-            if (beamLayout == null) {
-                continue;
-            }
-
-            addRegion(builder, beamGroupRectSs(beam, beamLayout, layoutResult), new HitTarget.Beam(beam));
+            addRegion(builder, beamGroupRectSs(beam, layoutResult), new HitTarget.Beam(beam));
         }
     }
 
@@ -357,15 +351,10 @@ public final class HitRegionBuilder {
     }
 
     /** The beams stack from the beam's line toward the note heads. */
-    private static Rectangle2D.Double beamGroupRectSs(
-        Beam beam,
-        LayoutResult.BeamLayout beamLayout,
-        LayoutResult layoutResult) {
-
+    private static Rectangle2D.Double beamGroupRectSs(Beam beam, LayoutResult layoutResult) {
+        var beamLayout = layoutResult.requireBeamLayout(beam);
         var direction = beamLayout.direction();
-        var members = beam.members();
-        var ends = new BeamEnds(members.getFirst().note(), members.getLast().note());
-        var footprint = ends.inkFootprint(direction, layoutResult);
+        var footprint = BeamEnds.of(beam).inkFootprint(direction, layoutResult);
         var leftXSs = footprint.xSs();
         var rightXSs = footprint.rightXSs();
 

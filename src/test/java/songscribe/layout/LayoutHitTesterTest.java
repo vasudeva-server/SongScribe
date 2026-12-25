@@ -38,6 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Direction;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -76,18 +77,6 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.committedLineFits;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
-/**
- * A preview shown after the last element of a line that has room to spare is where the committed
- * layout puts the element. A bar in front of a cautionary key signature stays the last element: what
- * the pointer places past the music goes in front of it. On a line too full for the element, the
- * preview is centered in the room between the last element and the barline that closes the line, or
- * the end of the staff on a line with no barline. Over the bar that closes a line that fits, the
- * preview of another bar is where the committed layout puts the bar that replaces it. Over the bar
- * that closes an overfull line, the preview of a bar is centered on that bar.
- * <p>
- * A click finds a beam from the outer edge of its first stem to the outer edge of its last stem, which
- * is where the beam is drawn.
- */
 class LayoutHitTesterTest extends UnitTest {
 
     /** Over no element of a line that ends inside the margin. */
@@ -99,11 +88,11 @@ class LayoutHitTesterTest extends UnitTest {
 
     private static final int FULL_LINE_NOTE_COUNT = 4;
 
-    /** Below the middle line, where a stem points up. */
+    /** Below the middle line, where a stem points up. The same distance above it, a stem points down. */
     private static final int UP_STEM_POSITION = 3;
 
     /** Less than half the width of a stem. */
-    private static final double INSIDE_EDGE_SS = 0.01;
+    private static final double BESIDE_EDGE_SS = 0.01;
 
     /** Makes a "?" far wider than a notehead. */
     private static final float LARGE_LYRIC_FONT_SCALE = 4;
@@ -394,39 +383,49 @@ class LayoutHitTesterTest extends UnitTest {
         });
     }
 
-    @Test
-    void testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast() {
-        var first = quaver(UP_STEM_POSITION, Stem.AUTO);
-        var last = quaver(UP_STEM_POSITION, Stem.AUTO);
+    @ParameterizedTest
+    @EnumSource(Direction.class)
+    void testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast(Direction direction) {
+        var staffPosition = direction.isUp() ? UP_STEM_POSITION : -UP_STEM_POSITION;
+        var first = quaver(staffPosition, Stem.AUTO);
+        var last = quaver(staffPosition, Stem.AUTO);
         var line = SpanFactory.beamedSong(List.of(first, last)).getLine(0);
         var beam = line.spanRegistry().findBeamAt(0);
 
         assertThat(beam).as("the notes are beamed").isNotNull();
 
         var layout = LineLayouts.layOut(line);
-        var beamLayout = layout.getBeamLayout(beam);
+        var beamLayout = layout.requireBeamLayout(beam);
 
-        assertThat(beamLayout).as("the beam is laid out").isNotNull();
-        assertThat(beamLayout.direction()).isEqualTo(Direction.UP);
+        assertThat(beamLayout.direction()).isEqualTo(direction);
 
-        var firstHeadLeftXSs = layout.getElementXSs(first);
-        var firstStemLeftXSs = layout.stemCenterXSs(first, Direction.UP) - StemMetrics.halfWidthSs();
-        var lastStemRightXSs = layout.stemCenterXSs(last, Direction.UP) + StemMetrics.halfWidthSs();
+        var columns = layout.lineColumns();
+        var firstStemLeftXSs = columns.stemCenterXSs(first, direction) - StemMetrics.halfWidthSs();
+        var lastStemRightXSs = columns.stemCenterXSs(last, direction) + StemMetrics.halfWidthSs();
+        var regionMarginSs = DocumentScale.toSs(HitRegionBuilder.INCLUSIVE_EDGE_MARGIN).value();
         var target = new HitTarget.Beam(beam);
 
-        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - INSIDE_EDGE_SS))
+        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs + BESIDE_EDGE_SS))
+            .as("just inside the left edge of the first stem")
+            .isEqualTo(target);
+        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs - BESIDE_EDGE_SS))
+            .as("just outside the left edge of the first stem")
+            .isNotEqualTo(target);
+        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - BESIDE_EDGE_SS))
             .as("just inside the right edge of the last stem")
             .isEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, (firstHeadLeftXSs + firstStemLeftXSs) / 2))
-            .as("over the first head, left of its stem")
+        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs + regionMarginSs + BESIDE_EDGE_SS))
+            .as("just outside the right edge of the last stem")
             .isNotEqualTo(target);
     }
 
-    /** What a click at {@code xSs} finds, halfway through the thickness of a beam over upward stems. */
+    /** What a click at {@code xSs} finds, halfway through the thickness of a single beam. */
     private static @Nullable HitTarget hitOnBeam(
         LayoutResult layout, LayoutResult.BeamLayout beamLayout, double xSs) {
 
-        var ySs = beamLayout.line().yAtSs(xSs) + BeamMetrics.BEAM_THICKNESS_SS / 2;
+        // The beam is on the side of its outer edge that the noteheads are on.
+        var halfwaySs = -beamLayout.direction().ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2;
+        var ySs = beamLayout.line().yAtSs(xSs) + halfwaySs;
 
         return layout.getHitRegistry().hitTest(new Point2D.Double(xSs, ySs));
     }

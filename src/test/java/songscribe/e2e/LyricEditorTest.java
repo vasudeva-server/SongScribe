@@ -23,7 +23,6 @@ package songscribe.e2e;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -49,6 +48,7 @@ import songscribe.ui.renderer.LineHighlights;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * The lyric editor, with real key events on the editor and a real repaint.
@@ -106,6 +106,9 @@ class LyricEditorTest extends E2ETest {
 
     private static final long PLAYBACK_POLL_MILLIS = 10;
 
+    /** How far apart two positions in staff spaces can be and still be the same. */
+    private static final double TOLERANCE_SS = 0.0001;
+
     /** More letters than any syllable may hold. */
     private static final int MORE_LETTERS_THAN_A_SYLLABLE_HOLDS = 40;
 
@@ -156,8 +159,13 @@ class LyricEditorTest extends E2ETest {
     private List<LyricConnectorLayout> extendersIntoNextLineFrom(ElementLocation note) {
         return score.layoutResultOf(note.lineIndex()).getLyricConnectors().stream()
             .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.DANGLING_EXTENDER)
-            .filter(connector -> Objects.equals(connector.sourceElementIndex(), note.elementIndex()))
+            .filter(connector -> connector.anchor().equals(syllableAt(note)))
             .toList();
+    }
+
+    /** The syllable of a note, as the anchor of a connector on that note's line. */
+    private static LyricConnectorLayout.AnchorSyllable syllableAt(ElementLocation note) {
+        return new LyricConnectorLayout.OnThisLine(note.elementIndex());
     }
 
     @Test
@@ -194,8 +202,8 @@ class LyricEditorTest extends E2ETest {
             .as("the hyphen runs from the syllable to the end of a line that ends with a note")
             .anySatisfy(connector -> {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
-                assertThat(connector.sourceElementIndex()).isEqualTo(lastNoteOfFirstLine.elementIndex());
-                assertThat(connector.endXSs()).isEqualTo(lineWidthSs);
+                assertThat(connector.anchor()).isEqualTo(syllableAt(lastNoteOfFirstLine));
+                assertThat(connector.extent().rightXSs()).isCloseTo(lineWidthSs, within(TOLERANCE_SS));
             });
         var nextLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
         var firstSyllable = GuiActionRunner.execute(
@@ -207,7 +215,7 @@ class LyricEditorTest extends E2ETest {
             .singleElement()
             .satisfies(connector -> {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
-                assertThat(connector.endXSs()).isEqualTo(firstSyllableXSs);
+                assertThat(connector.extent().rightXSs()).isCloseTo(firstSyllableXSs, within(TOLERANCE_SS));
             });
     }
 
@@ -226,7 +234,7 @@ class LyricEditorTest extends E2ETest {
 
         assertThat(score.layoutResultOf(ScoreDriver.SECOND_LINE).getLyricConnectors())
             .as("one melisma line enters the next line")
-            .filteredOn(connector -> connector.sourceElementIndex() == null)
+            .filteredOn(connector -> connector.anchor() instanceof LyricConnectorLayout.OnEarlierLine)
             .singleElement()
             .satisfies(connector -> assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.EXTENDER));
     }
@@ -496,8 +504,8 @@ class LyricEditorTest extends E2ETest {
             .as("at least one hyphen shows after the syllable, inside the staff")
             .anySatisfy(connector -> {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
-                assertThat(connector.sourceElementIndex()).isEqualTo(lastNote.elementIndex());
-                assertThat(connector.endXSs()).isLessThanOrEqualTo(lineWidthSs);
+                assertThat(connector.anchor()).isEqualTo(syllableAt(lastNote));
+                assertThat(connector.extent().rightXSs()).isLessThanOrEqualTo(lineWidthSs + TOLERANCE_SS);
             });
     }
 

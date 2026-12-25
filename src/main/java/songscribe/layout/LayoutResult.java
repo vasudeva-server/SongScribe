@@ -155,20 +155,15 @@ public final class LayoutResult {
         return placement.lineColumns();
     }
 
+    HorizontalPlacement placement() {
+        return placement;
+    }
+
     /**
      * @param element an element of the line this result lays out
      */
     public double getElementXSs(StaffElement element) {
         return requireElementColumn(element).getXSs();
-    }
-
-    /**
-     * @param note      an element of the line this result lays out, that satisfies
-     *                  {@link ElementType#isNoteWithStem()}
-     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
-     */
-    public double stemCenterXSs(NoteElement note, Direction direction) {
-        return StemGeometry.stemCenterXSs(note, getElementXSs(note), direction);
     }
 
     /**
@@ -196,19 +191,31 @@ public final class LayoutResult {
         return ElementHitGeometry.elementHitRectSs(getElementXSs(element), element);
     }
 
-    /**
-     * @return null if not computed
-     */
-    public @Nullable BeamLayout getBeamLayout(Beam beam) {
-        return beamLayouts.get(beam);
+    /** @param beam a beam of the line this result lays out */
+    public BeamLayout requireBeamLayout(Beam beam) {
+        var beamLayout = beamLayouts.get(beam);
+
+        if (beamLayout == null) {
+            throw RuntimeError.exit("No beam layout is computed for " + beam);
+        }
+
+        return beamLayout;
     }
 
     /**
-     * @return null for an element with no stem, and for a note that is not an element of the line,
-     *     such as the insertion preview; every stemmed note of the line has one
+     * @param element an element of the line this result lays out, whose type satisfies
+     *                {@link ElementType#isNoteWithStem()}
      */
-    public @Nullable StemLayout getStemLayout(StaffElement element) {
-        return allStemLayouts.get(element);
+    public StemLayout requireStemLayout(StaffElement element) {
+        return requireStemLayout(allStemLayouts.get(element), element);
+    }
+
+    private static StemLayout requireStemLayout(@Nullable StemLayout stemLayout, StaffElement element) {
+        if (stemLayout == null) {
+            throw RuntimeError.exit("No stem layout is computed for " + element);
+        }
+
+        return stemLayout;
     }
 
     /**
@@ -434,6 +441,18 @@ public final class LayoutResult {
     public record StemLayout(double topYSs, double bottomYSs, int frenchShorteningLevels) {
 
         /**
+         * The stem of a note that no beam joins, whether or not the note is on a line.
+         *
+         * @param note its type satisfies {@link ElementType#isNoteWithStem()}
+         */
+        public static StemLayout unbeamed(NoteElement note) {
+            var noteYSs = note.getStaffPosition().toSs();
+            var tipYSs = noteYSs + StemGeometry.unbeamedStemTipYSs(note);
+
+            return new StemLayout(Math.min(noteYSs, tipYSs), Math.max(noteYSs, tipYSs), 0);
+        }
+
+        /**
          * @param direction the stem's own direction
          * @return the end away from the notehead
          */
@@ -515,6 +534,11 @@ public final class LayoutResult {
             public Plain shiftedBy(UserOffset offset) {
                 return new Plain(xSs + offset.xSs().value(), ySs + offset.ySs().value(), widthSs, heightSs, marginSs);
             }
+
+            /** The vertical values stay. */
+            public Plain movedTo(Footprint footprint) {
+                return new Plain(footprint.xSs(), ySs, footprint.widthSs(), heightSs, marginSs);
+            }
         }
 
         /**
@@ -546,6 +570,11 @@ public final class LayoutResult {
             public Typeset<C> shiftedBy(UserOffset offset) {
                 return new Typeset<>(
                     xSs + offset.xSs().value(), ySs + offset.ySs().value(), marginSs, content);
+            }
+
+            /** The vertical values stay, and the width is that of the content. */
+            public Typeset<C> movedTo(double leftXSs) {
+                return new Typeset<>(leftXSs, ySs, marginSs, content);
             }
         }
 
@@ -581,6 +610,15 @@ public final class LayoutResult {
                 return new Sloped(
                     xSs + offset.xSs().value(), ySs + offset.ySs().value(), dySs, widthSs, heightSs, marginSs);
             }
+
+            /**
+             * The vertical values stay, the rise over the whole run included.
+             *
+             * @param run wider than 0
+             */
+            public Sloped movedTo(Footprint run) {
+                return new Sloped(run.xSs(), ySs, dySs, run.widthSs(), heightSs, marginSs);
+            }
         }
 
         /**
@@ -612,6 +650,11 @@ public final class LayoutResult {
             @Override
             public Volta shiftedBy(UserOffset offset) {
                 return new Volta(ySs + offset.ySs().value(), heightSs, marginSs, brackets.shiftedBy(offset.xSs().value()));
+            }
+
+            /** The vertical values stay. */
+            public Volta movedTo(BracketRange.Pair movedBrackets) {
+                return new Volta(ySs, heightSs, marginSs, movedBrackets);
             }
         }
     }
@@ -657,6 +700,21 @@ public final class LayoutResult {
 
         public StaffHeader staffHeader() {
             return placement.staffHeader();
+        }
+
+        /** @return {@code null} when the line draws no cautionary key signature */
+        CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
+            return placement.cautionaryPlacement();
+        }
+
+        LyricMeasurement lyricMeasurement() {
+            return lyricMeasurement;
+        }
+
+        void copyHeightsFrom(LayoutResult source) {
+            contentAboveStaffSs = source.contentAboveStaffSs;
+            contentBelowStaffSs = source.contentBelowStaffSs;
+            markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
         }
 
         /**
@@ -755,13 +813,7 @@ public final class LayoutResult {
          * @param element a stemmed note of the line, after the stems are computed
          */
         public StemLayout requireStemLayout(StaffElement element) {
-            var stemLayout = getStemLayout(element);
-
-            if (stemLayout == null) {
-                throw RuntimeError.exit("No stem layout is computed for " + element);
-            }
-
-            return stemLayout;
+            return LayoutResult.requireStemLayout(getStemLayout(element), element);
         }
 
         public LayoutResult build() {

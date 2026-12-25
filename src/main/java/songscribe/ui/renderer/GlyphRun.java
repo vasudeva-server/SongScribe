@@ -50,9 +50,6 @@ record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs
     }
 
     /**
-     * The run of as many whole glyphs as fit in {@code span}, at least one, with the first
-     * glyph's pen origin at the span's left edge.
-     *
      * @param tile        the glyph to tile
      * @param span        the stretch the run is fitted to
      * @param baselineYSs the Y every glyph is drawn at
@@ -61,24 +58,6 @@ record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs
      */
     static GlyphRun startingAt(ScaledGlyph tile, Span span, double baselineYSs) {
         return new GlyphRun(tile, span.leftXSs(), fittingCount(tile, span.widthSs()), baselineYSs);
-    }
-
-    /**
-     * The run of as many whole glyphs as fit in {@code span}, at least one, centered on it. A run
-     * wider than the span overflows it equally on both sides.
-     *
-     * @param tile        the glyph to tile
-     * @param span        the stretch the run is fitted to
-     * @param baselineYSs the Y every glyph is drawn at
-     * @return a run of {@code tile} holding the most whole glyphs that fit in {@code span}, and
-     *     one when none fits, whose center is {@code span}'s center
-     */
-    static GlyphRun centeredOn(ScaledGlyph tile, Span span, double baselineYSs) {
-        var count = fittingCount(tile, span.widthSs());
-        var runWidthSs = count * tile.advanceSs();
-        var startXSs = span.leftXSs() + (span.widthSs() - runWidthSs) / 2;
-
-        return new GlyphRun(tile, startXSs, count, baselineYSs);
     }
 
     private static int fittingCount(ScaledGlyph tile, double lengthSs) {

@@ -33,8 +33,7 @@ import songscribe.error.RuntimeError;
  *
  * <p>
  * Every attached ending meets all the invariants below. An ending for a line is made only by
- * {@link #spanning} or {@link #spanningContentOf}, and {@link #spanning} judges each one, also one
- * that {@link #spanningContentOf} makes.
+ * {@link #spanning} or {@link #spanningContentOf}, and each enforces every invariant below.
  * <p>
  * Two endings may sit back to back on a line; when no repeat opens between them, the section
  * rule refuses the later one.
@@ -231,7 +230,7 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * The walk stops at the end of {@code elements}, so it never reads the next line.
+     * A bar on the next line does not count.
      */
     private static boolean barFollowsEndBar(List<StaffElement> elements, int endIndex) {
         var endBarIndex = endBarIndexOf(elements, endIndex);

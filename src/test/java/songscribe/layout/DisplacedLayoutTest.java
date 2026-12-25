@@ -1,0 +1,346 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.layout;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import songscribe.UnitTest;
+import songscribe.dom.Annotation;
+import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.BeatChange;
+import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
+import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.FermataAttachment;
+import songscribe.dom.Hairpin;
+import songscribe.dom.Key;
+import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
+import songscribe.dom.OffsetMark;
+import songscribe.dom.Span;
+import songscribe.dom.Ss;
+import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.Stem;
+import songscribe.dom.UserOffset;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
+import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.beamedSong;
+import static songscribe.dom.SpanFactory.endingOver;
+import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.trillOver;
+import static songscribe.dom.SpanFactory.tripletOver;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.layout.LineLayouts.layOut;
+
+class DisplacedLayoutTest extends UnitTest {
+
+    /** Inside every span of the lines, each of which starts on the first element. */
+    private static final int FIRST_MOVED_INDEX = 1;
+
+    private static final double SHIFT_SS = 2.0;
+
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.7), new Ss(-0.4));
+
+    private static final int LAST_MELISMA_INDEX = 2;
+    private static final int SYLLABLE_AFTER_MELISMA_INDEX = 3;
+
+    private record MarkedLine(String description, Supplier<Line> line) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @FunctionalInterface
+    private interface SpanBuilder {
+        Span<?> over(Line line, ElementRange range);
+    }
+
+    /** The vertical place of a mark, the rise of a sloped one included. */
+    private record VerticalPlace(double ySs, double heightSs, double highestYSs, double lowestYSs) {
+
+        static VerticalPlace of(LayoutResult.DecorationLayout layout) {
+            return new VerticalPlace(layout.ySs(), layout.heightSs(), layout.highestYSs(), layout.lowestYSs());
+        }
+    }
+
+    private static Stream<MarkedLine> markedLines() {
+        return Stream.of(
+            new MarkedLine("a beam", DisplacedLayoutTest::beamedLine),
+            new MarkedLine("a tie", () -> notatedLine("N ~ N N")),
+            new MarkedLine("a tuplet with a sloped bracket", () -> spannedLine(
+                "0 -4 -8", (line, range) -> tripletOver(line, range, NoteValue.QUARTER))),
+            new MarkedLine("a hairpin", () -> spannedLine(
+                "N N N N", (line, range) -> hairpinOver(line, Hairpin.Kind.CRESCENDO, range))),
+            new MarkedLine("a trill", () -> spannedLine("N N N N", (line, range) -> trillOver(line, range))),
+            new MarkedLine("an ending", () -> spannedLine("N :| N N", (line, range) -> endingOver(line, range))),
+            new MarkedLine("marks on notes that move and on one that does not", DisplacedLayoutTest::lineOfMarkedNotes),
+            new MarkedLine("a melisma", () -> LineLayouts.songWithMelisma().getLine(0)),
+            new MarkedLine("a bar that is pinned at the end of the staff", () -> notatedLine("N ~ N N F")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markedLines")
+    void testEachElementStandsItsShiftRightOfItsCommittedPlace(MarkedLine markedLine) {
+        var line = markedLine.line().get();
+        var committed = layOut(line);
+        var displacement = displacementOf(committed, line);
+
+        var displaced = displaced(committed, displacement);
+
+        for (var i = 0; i < line.elementCount(); i++) {
+            var element = line.getElement(i);
+
+            assertThat(displaced.getElementXSs(element) - committed.getElementXSs(element))
+                .as("the shift of element %d", i)
+                .isCloseTo(displacement.shiftSsAt(i), within(TOLERANCE_SS));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markedLines")
+    void testTheLineKeepsItsHeights(MarkedLine markedLine) {
+        var line = markedLine.line().get();
+        var committed = layOut(line);
+
+        var displaced = displaced(committed, displacementOf(committed, line));
+
+        assertThat(displaced.aboveMidlineSs()).as("above the middle line").isEqualTo(committed.aboveMidlineSs());
+        assertThat(displaced.belowMidlineSs()).as("below the middle line").isEqualTo(committed.belowMidlineSs());
+        assertThat(displaced.lyricBaselineYSsInLine())
+            .as("the lyric baseline")
+            .isEqualTo(committed.lyricBaselineYSsInLine());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markedLines")
+    void testEachMarkKeepsItsVerticalPlace(MarkedLine markedLine) {
+        var line = markedLine.line().get();
+        var committed = layOut(line);
+
+        var displaced = displaced(committed, displacementOf(committed, line));
+
+        assertThat(verticalPlacesIn(displaced)).isEqualTo(verticalPlacesIn(committed));
+        assertThat(tieBaselinesIn(displaced)).isEqualTo(tieBaselinesIn(committed));
+    }
+
+    @Test
+    void testABeamKeepsItsYAtItsTwoEnds() {
+        var line = beamedLine();
+        var committed = layOut(line);
+        var beam = line.spanRegistry().findBeamAt(0);
+
+        assertThat(beam).as("the notes are beamed").isNotNull();
+
+        var committedBeam = committed.requireBeamLayout(beam);
+
+        assertThat(committedBeam.line().slope()).as("the beam slopes").isNotZero();
+
+        var displaced = displaced(committed, displacementOf(committed, line));
+        var displacedBeam = displaced.requireBeamLayout(beam);
+        var direction = committedBeam.direction();
+        var ends = BeamEnds.of(beam);
+        var committedFootprint = ends.inkFootprint(direction, committed);
+        var displacedFootprint = ends.inkFootprint(direction, displaced);
+
+        assertThat(displacedBeam.line().yAtSs(displacedFootprint.xSs()))
+            .as("the left end")
+            .isCloseTo(committedBeam.line().yAtSs(committedFootprint.xSs()), within(TOLERANCE_SS));
+        assertThat(displacedBeam.line().yAtSs(displacedFootprint.rightXSs()))
+            .as("the right end")
+            .isCloseTo(committedBeam.line().yAtSs(committedFootprint.rightXSs()), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markedLines")
+    void testAMarkOfALineWhereNothingMovesKeepsItsHorizontalPlace(MarkedLine markedLine) {
+        var line = markedLine.line().get();
+        var committed = layOut(line);
+        var committedMarks = decorationsIn(committed);
+
+        var displaced = displaced(committed, new ColumnDisplacement(0, line.elementCount(), 0));
+
+        assertThat(decorationsIn(displaced)).allSatisfy((mark, layout) -> {
+            var committedLayout = committedMarks.get(mark);
+
+            assertThat(committedLayout).isNotNull();
+            assertThat(layout.xSs()).isCloseTo(committedLayout.xSs(), within(TOLERANCE_SS));
+            assertThat(layout.widthSs()).isCloseTo(committedLayout.widthSs(), within(TOLERANCE_SS));
+        });
+    }
+
+    /** The shorter shift leaves the melisma line cut, and the longer one leaves it whole. */
+    @ParameterizedTest
+    @ValueSource(doubles = {0.1, 30.0})
+    void testAMelismaLineThatTheNextSyllableCutsGrowsAsThatSyllableMovesAway(double shiftSs) {
+        var line = LineLayouts.songWithMelisma().getLine(0);
+        var committed = layOut(line);
+        var lastNote = line.getElement(LAST_MELISMA_INDEX);
+        var nextSyllable = line.getElement(SYLLABLE_AFTER_MELISMA_INDEX);
+
+        assertThat(melismaEndXSs(committed))
+            .as("the next syllable cuts the committed line")
+            .isLessThan(committed.requireElementColumn(lastNote).getNoteheadRightEdgeXSs() - TOLERANCE_SS);
+
+        var displaced = displaced(
+            committed, new ColumnDisplacement(SYLLABLE_AFTER_MELISMA_INDEX, line.elementCount(), shiftSs));
+
+        var headRightXSs = displaced.requireElementColumn(lastNote).getNoteheadRightEdgeXSs();
+        var syllableLeftXSs = displaced.getLyricBoxes(nextSyllable).getFirst().xSs();
+        var wordSpaceSs = LYRIC_MEASUREMENT.metrics().widths().spaceWidthSs();
+
+        assertThat(melismaEndXSs(displaced))
+            .isCloseTo(Math.min(headRightXSs, syllableLeftXSs - wordSpaceSs), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAHairpinTipBesideADynamicBeforeItsAnchorStaysWithTheDynamic() {
+        var song = buildSong(draft -> {
+            var dynamicNote = crotchet();
+            ElementWrite.writeDetached(dynamicNote, new ElementWrite.PutAttachment(
+                new DynamicAttachment(DynamicAttachment.DynamicType.FORTE)));
+            draft.append(dynamicNote);
+            draft.append(crotchet());
+            draft.append(crotchet());
+        });
+        var line = song.getLine(0);
+        var afterTheDynamic = new ElementRange(FIRST_MOVED_INDEX, line.elementCount() - 1);
+        var hairpin = addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, afterTheDynamic));
+        var committed = layOut(line);
+        var committedLayout = committed.decorationLayouts().requirePlain(hairpin);
+
+        assertThat(committedLayout.xSs())
+            .as("the left tip stands beside the dynamic and not at its anchor")
+            .isNotCloseTo(committed.getElementXSs(hairpin.getAnchorElement()), within(TOLERANCE_SS));
+
+        var layout = displaced(committed, displacementOf(committed, line)).decorationLayouts().requirePlain(hairpin);
+
+        assertThat(layout.xSs()).as("the left tip").isCloseTo(committedLayout.xSs(), within(TOLERANCE_SS));
+        assertThat(layout.xSs() + layout.widthSs())
+            .as("the right tip")
+            .isCloseTo(committedLayout.xSs() + committedLayout.widthSs() + SHIFT_SS, within(TOLERANCE_SS));
+    }
+
+    private static LayoutResult displaced(LayoutResult committed, ColumnDisplacement displacement) {
+        return LayoutEngine.displaced(committed, displacement, LyricLayoutBuilder.EnteringMark.NONE);
+    }
+
+    /** Moves every element after the first, and leaves a pinned bar in place. */
+    private static ColumnDisplacement displacementOf(LayoutResult committed, Line line) {
+        var elementCount = line.elementCount();
+        var untilIndex = committed.isPinnedAtStaffEnd(LineLayouts.lastElementOf(line)) ? elementCount - 1 : elementCount;
+
+        return new ColumnDisplacement(FIRST_MOVED_INDEX, untilIndex, SHIFT_SS);
+    }
+
+    private static Map<OffsetMark, LayoutResult.DecorationLayout> decorationsIn(LayoutResult layout) {
+        return layout.decorationLayouts().<OffsetMark>getDecorationLayoutsByType(OffsetMark.class).stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private static Map<OffsetMark, VerticalPlace> verticalPlacesIn(LayoutResult layout) {
+        return decorationsIn(layout).entrySet().stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, entry -> VerticalPlace.of(entry.getValue())));
+    }
+
+    private static List<Double> tieBaselinesIn(LayoutResult layout) {
+        return layout.tieLayouts().stream().map(tieLayout -> tieLayout.outerCurve().baseYSs()).toList();
+    }
+
+    private static double melismaEndXSs(LayoutResult layout) {
+        var connectors = layout.getLyricConnectors();
+
+        assertThat(connectors).as("the line holds one melisma line").hasSize(1);
+
+        return connectors.getFirst().extent().rightXSs();
+    }
+
+    private static Line notatedLine(String notation) {
+        return compactSong(Key.NO_ACCIDENTALS, notation).getLine(0);
+    }
+
+    private static Line beamedLine() {
+        return beamedSong(List.of(quaver(4, Stem.AUTO), quaver(3, Stem.AUTO), quaver(2, Stem.AUTO))).getLine(0);
+    }
+
+    /** A line of {@code notation} with a span over all of it, which the user moved. */
+    private static Line spannedLine(String notation, SpanBuilder builder) {
+        var line = compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE).getLine(0);
+        var span = addInEdit(line.getSong(), () -> builder.over(line, wholeRangeOf(line)));
+        span.setUserOffset(USER_OFFSET);
+
+        return line;
+    }
+
+    private static Line lineOfMarkedNotes() {
+        return buildSong(draft -> {
+            draft.append(markedNote());
+            draft.append(markedNote());
+            draft.append(crotchet());
+        }).getLine(0);
+    }
+
+    /** A note with an articulation of each type and an attachment of each kind, which the user moved. */
+    private static NoteElement markedNote() {
+        var note = crotchet();
+
+        for (var type : ArticulationType.values()) {
+            var articulation = new Articulation(type);
+            articulation.setUserOffset(USER_OFFSET);
+            ElementWrite.writeDetached(note, new ElementWrite.PutArticulation(articulation));
+        }
+
+        var attachments = List.of(
+            new FermataAttachment(),
+            new DynamicAttachment(DynamicAttachment.DynamicType.FORTE),
+            new AnnotationAttachment(Annotation.of("dolce")),
+            new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)));
+
+        for (var attachment : attachments) {
+            attachment.setUserOffset(USER_OFFSET);
+            ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
+        }
+
+        return note;
+    }
+}

@@ -23,14 +23,10 @@ package songscribe.ui.renderer;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Shape;
 import java.util.Objects;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.hit.HitTarget;
-import songscribe.layout.Footprint;
 import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
@@ -53,14 +49,12 @@ public final class TieRenderer {
     }
 
     /** @param g2 scaled to staff spaces */
-    public void renderTie(
-        Graphics2D g2, TieLayout layout, LineInvariants invariants, @Nullable PreviewShift previewShift
-    ) {
+    public void renderTie(Graphics2D g2, TieLayout layout, LineInvariants invariants) {
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(0, invariants.middleLineYSs());
             g2.setColor(determineTieColor(layout.placement(), invariants));
 
-            var tiePath = drawnPath(layout, previewShift);
+            var tiePath = layout.lensSs();
             g2.fill(tiePath);
 
             // Round the tapered ends: LilyPond outlines the bezier sandwich with a round pen of
@@ -68,27 +62,6 @@ public final class TieRenderer {
             g2.setStroke(TIE_OUTLINE_STROKE);
             g2.draw(tiePath);
         }
-    }
-
-    private static Shape drawnPath(TieLayout layout, @Nullable PreviewShift previewShift) {
-        var lens = layout.lensSs();
-
-        if (previewShift == null) {
-            return lens;
-        }
-
-        var placement = layout.placement();
-        var range = placement.range();
-
-        // An open end is at the edge of the staff and not on a note.
-        var startShiftSs = PreviewShift.shiftSsAt(previewShift, placement.holdsAnchor() ? range.begin() : null);
-        var endShiftSs = PreviewShift.shiftSsAt(previewShift, placement.holdsEnd() ? range.end() : null);
-
-        var bounds = lens.getBounds2D();
-        var stretch = SpanStretch.between(
-            new Footprint(bounds.getX(), bounds.getWidth()), new SpanStretch.EndShifts(startShiftSs, endShiftSs));
-
-        return stretch.transform().createTransformedShape(lens);
     }
 
     /**
@@ -100,7 +73,7 @@ public final class TieRenderer {
         var highlights = invariants.highlights();
 
         if (placement.holdsAnchor()) {
-            var anchorColor = highlights.getElementColor(range.begin());
+            var anchorColor = highlights.elementHighlight(range.begin());
 
             if (anchorColor != null) {
                 return anchorColor;
@@ -108,14 +81,14 @@ public final class TieRenderer {
         }
 
         if (placement.holdsEnd()) {
-            var endColor = highlights.getElementColor(range.end());
+            var endColor = highlights.elementHighlight(range.end());
 
             if (endColor != null) {
                 return endColor;
             }
         }
 
-        var tieColor = highlights.colorFor(new HitTarget.Tie(placement.tie()));
+        var tieColor = highlights.highlightFor(new HitTarget.Tie(placement.tie()));
 
         return Objects.requireNonNullElse(tieColor, ScoreColors.ELEMENT_COLOR);
     }
