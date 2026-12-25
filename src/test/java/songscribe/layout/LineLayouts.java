@@ -271,7 +271,7 @@ public final class LineLayouts {
     }
 
     /** Lays out {@code line} as a line that no word continues onto. */
-    static LayoutResult layOut(Line line) {
+    public static LayoutResult layOut(Line line) {
         return layOut(line, LYRIC_MEASUREMENT);
     }
 

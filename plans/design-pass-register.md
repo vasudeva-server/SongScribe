@@ -198,8 +198,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18i1 | Tie curve | `layout`: the tie computation and the `TIE_*` constants of `LayoutEngine`, `LayoutResult.TieLayout`; `layout/stacking`: the Bezier evaluation of `NoteAttachedStacker`; `shape`: `BezierBow` | 🔄 | Layout | *Independent.* |
-| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | ⏳ | Layout | Before 18i4, which reads `SpanEnd`. |
+| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | ⏳ | Layout | *Independent.* Before 18i4, which reads `SpanEnd`. |
 | 18i3 | Trill geometry | `layout`: `TrillGeometry` | ⏳ | Layout | |
 | 18i4 | Tuplet geometry | `layout`: `TupletGeometry`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | ⏳ | Layout | After 18i2: the tuplet reads `SpanEnd`. |
 | 18i5 | Ending geometry | `layout`: `EndingBracketGeometry`, `BracketRange` | ⏳ | Layout | |
@@ -217,7 +216,7 @@ table, never up the numbers.
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
 | 19f | Staff end renderers | `ui/renderer`: `StaffHeaderRenderer`, `KeySignatureRenderer` | ⏳ | Renderers | After 19c: they draw a `StaffHeader` and a `CautionaryKeySignature`. |
-| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d, 18i1 to 18i5, and 18q: `TrillRenderer` draws a `GlyphRun`, the renderers read the span geometry types, and `TieRenderer` reads `LayoutEngine`. |
+| 19g | Span renderers | `ui/renderer`: `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | After 19d and 18i2 to 18i5: `TrillRenderer` draws a `GlyphRun`, and the renderers read the span geometry types. |
 | 19h | Attachment renderers | `ui/renderer`: `AttachmentRenderer`, `PlacedAttachment`, `DecorationContentRenderer`, `AnnotationRenderer`, `MetronomeRenderer`, `TempoChangeRenderer`, `BeatChangeRenderer`, `SongTempoMarkRenderer`, `DynamicMarkingRenderer`, `FermataRenderer` | ⏳ | Renderers | After 19c and 18m: each renderer draws a `DecorationLayout`. |
 | 19i | Lyric renderers | `ui/renderer`: `LyricTextRenderer`, `LyricConnectorRenderer` | ⏳ | Renderers | After 19c and 18k: they draw a `LyricBoxLayout` and a `LyricConnectorLayout`. |
 | 19j | Attribution renderer | `ui/renderer`: `AttributionRenderer` | ⏳ | Renderers | After 19h: it draws through `DecorationContentRenderer`. |
@@ -317,14 +316,15 @@ reviewed.
 - `ui/renderer`: `SlideRenderer`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
-- `dom`: `NoteOffsetLimits`, `ChangePlace`, `ReportedPlace`
+- `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
   `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `ElementAtColumn`,
   `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HorizontalNudges`, `HorizontalPlacement`,
-  `LineColumns`, `LineCrossingLimits`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
+  `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
   `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `StaffFit`, `StaffHeader`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`
+- `shape`: `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -838,22 +838,22 @@ the reason for it is still in hand.
   `StackingLayer.java:84`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:438`, `:470`,
-  `:520`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:388`, `:420`,
+  `:470`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:50` and
   `TrillGeometry.java:39` call `centeredOffsetSs`. Settled at the map of pass 18c.
-  `guides/subsystems/line-layout.md:26` lists `ElementAtColumn` under its membership; delete that line
+  `guides/subsystems/line-layout.md:29` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
-- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:205`) is `@Nullable`, and its
+- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:204`) is `@Nullable`, and its
   readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:74-84,141-147,179-183`,
-  `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:226-230`. No production path reaches the
-  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:205`), `calculateBeams`
-  puts a layout for every beam in the line's registry (`:445`), and `LineComponent` lays the line out
+  `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:228-232`. No production path reaches the
+  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:168`), `calculateBeams`
+  puts a layout for every beam in the line's registry (`:408`), and `LineComponent` lays the line out
   before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
   `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
-  `getStemLayout` (`:213`), which has the same form, at step 3.
+  `getStemLayout` (`:212`), which has the same form, at step 3.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i5).
 - **→ Pass 18i5.** `EndingBracketGeometry.computeCollisionRegions` (`EndingBracketGeometry.java:184`)
@@ -864,12 +864,12 @@ the reason for it is still in hand.
 - **→ Pass 18i5.** The ending system owns the whole horizontal ink of an ending, as one `Footprint` of the
   `BracketRange.Pair`: `HairpinEndpoints.compute` and `TrillGeometry.inkExtentSs` return a `Footprint`
   too. Today `EndingBracketGeometry.inkLeftXSs` gives the left edge, and
-  `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:652-655`) computes the right edge
+  `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:632-635`) computes the right edge
   from the second bracket and `HALF_STROKE_SS`. `Volta` reads the footprint. Settled at the map of row 18i.
-- **→ Pass 18i2, 18i4.** `SpanEnd` stays one type, in the hairpin system. Its two readers are
-  `HairpinEndpoints.dynamicTipXSs` (`HairpinEndpoints.java:118`) and the tuplet's
-  `StructuralStacker.boundEdgeXSs` (`layout/stacking/StructuralStacker.java:331,357`). Settled at the map of
-  row 18i.
+- **→ Pass 18i2, 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
+  `HairpinEndpoints.dynamicTipXSs` (`HairpinEndpoints.java:118`), the tuplet's
+  `StructuralStacker.boundEdgeXSs` (`layout/stacking/StructuralStacker.java:331,357`) and
+  `TieLayout.attachedXSs` (`layout/TieLayout.java:221`). Settled at the map of row 18i.
 - **→ Pass 18i2.** `HairpinEndpoints` owns the offset of a wedge tip from its own element: the origin of the
   anchor column, the right edge of the end notehead, and the tip beside a text dynamic.
   `HorizontalSpacingCalculator.hairpinLeftTipOffsetSs` and `hairpinRightTipOffsetSs`
@@ -895,35 +895,42 @@ the reason for it is still in hand.
   `Tuplet.anchorStemUp` (`dom/Tuplet.java:134`) delegates to it. Settled at the map of row 18i.
 - **→ Pass 18i4.** `StructuralStacker.computeTupletSlopeDySs` has a `size() < 2` guard that its own comment
   says the load already rejects. Decide it at step 3.
-- **→ Pass 18m.** `SlideLayout` is a top-level type, and it is both the computed geometry of a slide
-  and the result that `LayoutResult` stores. Do not nest it in `LayoutResult`: the two would then depend
-  on each other. Do not move its computation to a class of its own: the constructor of
-  `SlideLayout.Glissando` is private, and only the factory beside it stops a glissando that is too short
-  to draw.
+- **→ Pass 18m.** `SlideLayout` and `TieLayout` (`layout/TieLayout.java`) are top-level types, and each is
+  both the computed geometry of its mark and the result that `LayoutResult` stores. Do not nest either in
+  `LayoutResult`: the two would then depend on each other. Do not move the computation of either to a class
+  of its own. The constructor of `SlideLayout.Glissando` is private, and only the factory beside it stops a
+  glissando that is too short to draw. The constructor of `TieLayout` is private, and only `TieLayout.of`
+  (`:115`) seats a tie and refuses one with no room. A public record `TieLayout` beside a class that computes
+  it was refused: every reader and test could then build a tie that no rule seated.
+  `LayoutResult.tieLayouts()` therefore holds no layout for a tie that `of` refused.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   pins at the staff end the terminal of the last line or the bar before a cautionary, and applies the
-  notator's nudges, which `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:248`),
-  `positionTerminalFlushRight` (`:318`) and `HorizontalNudges.apply` (`HorizontalNudges.java:100`, called at
-  `LayoutEngine.java:194`) do today through the package-private `ElementColumn.setXSs`
+  notator's nudges, which `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:211`),
+  `positionTerminalFlushRight` (`:281`) and `HorizontalNudges.apply` (`HorizontalNudges.java:225`, called at
+  `LayoutEngine.java:160`) do today through the package-private `ElementColumn.setXSs`
   (`ElementColumn.java:383`). It answers the element that it pinned, which `HorizontalPlacement` records.
   The operation computes the place of the cautionary and the `LineCrossingLimits` of the ties once. The limit
   of the offsets and `TieLayout.of` read the same values, so the result of a layout step no longer depends on
   whether it runs before or after `HorizontalNudges.apply`.
+  `LineCrossingLimits.exitAnchor` (`LineEndAnchor`, `layout/LineCrossingLimits.java:41`) says whether the
+  exit of a line stands against the staff or after the music. `CautionaryKeySignature.placeIn` records it,
+  and the offsets hold a note back to the right for its broken tie only where the exit stands against the
+  staff.
   The nudges limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
   (`HorizontalSpacingCalculator.java:85`) right of the member before it
   (`HorizontalNudges.keepApart`, `limitFacingPair`), because `BeamScoring.solve`
-  (`LayoutEngine.java:390`) requires stems strictly increasing in X and otherwise ends the app
-  (`BeamScoring.java:693`). They limit the two notes of a tie in the same chains, and a note of a tie that
+  (`LayoutEngine.java:353`) requires stems strictly increasing in X and otherwise ends the app
+  (`BeamScoring.java:693`). They limit the two notes of a tie by the same rule, and a note of a tie that
   crosses a line break by the `LineCrossingLimits` of the line before the nudges, because a tie needs room
   (see *Settled promises → Marks moved by hand*). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
-  through `LayoutEngine.horizontalNudges` (`:143`) and `OpeningNoteOffsetLimits`. `solveLine` stays the
+  through `LayoutEngine.horizontalNudges` (`:92`) and `OpeningNoteOffsetLimits`. `solveLine` stays the
   read-only solve. `MeasuredLine.solution` (`MeasuredLine.java:58`) hands it out, and
   `InsertionSpacingCalculator` reads the cautionary and the X of the bar before it from that, and builds its
   own springs (`buildIdealSprings`, `InsertionSpacingCalculator.java:72`) over the columns without the song's
-  final bar. Six test classes write `setXSs` too (`CautionaryKeySignatureTest`, `EndingBracketGeometryTest`,
+  final bar. Seven test classes write `setXSs` too (`CautionaryKeySignatureTest`, `EndingBracketGeometryTest`,
   `HairpinEndpointsTest`, `HorizontalSpacingCalculatorTest`, `LineCrossingLimitsTest`,
-  `LyricLayoutBuilderTest`).
+  `LyricLayoutBuilderTest`, `TieLayoutTest`).
 - **→ Pass 18j.** `HorizontalSpacingCalculator.solveLine` decides a line's cautionary once, and its
   `LineSolution` hands out the cautionary, the `StaffFit` and the X of a bar pinned before the cautionary. Do
   not derive any of the three again from a solved line.
@@ -973,17 +980,17 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `LayoutResult` holds the `StaffHeader`, the placed cautionary and the `HorizontalPlacement`
   (the nudges, the `StaffFit` and the pinned element). A reader that holds a layout asks it (`staffHeader()`,
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:118,141`, seven
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:117,140`, seven
   delegates at `:342-413`). Remove the delegation, so that its callers hold a tester:
   `LineComponent.java:649,656,663`, `PreviewElementOverlay.java:145`, `InsertionMarkerOverlay.java:94`,
   `PreviewElementManager.java:466,467`, `InsertionPointMode.java:338`. The tester reads the line from the
   result; give no method a line of its own again. Hit resolution (18p) comes after
-  Layout result. `LayoutResult.elementHitRectSs` (`:198-200`)
+  Layout result. `LayoutResult.elementHitRectSs` (`:197-199`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:616`, `MessagesPanelTest.java:533` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:633-661`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:613-641`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
   statics of `TupletGeometry` stay in Tuplet geometry (18i4). The stacker (18n) writes the edges when it
   places the tuplet, and the renderer and the hit region read them.
@@ -1093,24 +1100,26 @@ the reason for it is still in hand.
   12d. Pass 18d added cases to the last two and to `layout/InsertionSpacingCalculatorTest`, and added
   `layout/LyricEditFitCalculatorTest`. All five are untriaged. Pass 18e added cases to
   `KeyEditFitCalculatorTest`, for which refusal names a key change that overfills two lines.
-- **→ Pass 18q.** `LayoutEngine` (782 lines) holds beam, stem, tie, slide and placement work together. 18i1
-  and 18j take the tie and the placing work out of it.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for eleven test
+- **→ Pass 18q.** `LayoutEngine` (478 lines) holds beam, stem, slide and placement work together. 18j takes
+  the placing work out of it. The computation of a tie is `TieLayout.of`, and `calculateTies` keeps only the
+  loop.
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for fourteen test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
-  `ElementColumnBuilderTest`, `EndingInkRectTest`, `InsertionSpacingCalculatorTest`, `LayoutEngineTest`,
-  `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`, `StemGeometryTest`). Pass 18h
+  `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `InsertionSpacingCalculatorTest`,
+  `LayoutEngineTest`, `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`,
+  `NoteOffsetReadTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
   added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test
   helpers; every list of bar types stays in `dom/StaffElementFactory`. Its
   `narrowestSongToFit`, `committedLineFits` and `assertAcceptedExactlyWhereTheLineLeftFits` drive no
   engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionSpacingCalculatorTest`,
   `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
-- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:117`)
-  as a placeholder until `withHitRegistry` (`:148`) attaches the registry of the line. A built line always
+- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:116`)
+  as a placeholder until `withHitRegistry` (`:147`) attaches the registry of the line. A built line always
   has the region of its staff line, so nothing else needs an empty registry. Without the placeholder,
   `HitRegistry.EMPTY` has no reader: delete it.
 - **→ Pass 18p.** Until pass 18m removes it, the delegate `LayoutResult.elementHitRectSs`
-  (`layout/LayoutResult.java:198-200`) is the one caller of `ElementHitGeometry.elementHitRectSs`
+  (`layout/LayoutResult.java:197-199`) is the one caller of `ElementHitGeometry.elementHitRectSs`
   (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
@@ -1144,14 +1153,16 @@ the reason for it is still in hand.
   `glissandoReservationFloorSs` `:617`, `hairpinReservationFloorSs` `:641`, `bothShorterThanEighth`
   `:683`), in `OpticalSpacing` (`correctionSs` `:87`, `verticalOverlapSs` `:93`,
   `oppositeStemCorrectionSs` `:102`, `sameDirectionCorrectionSs` `:129`,
-  `downstemAfterBarlineCorrectionSs` `:159`), and `HorizontalNudges.limitFacingPair`
-  (`HorizontalNudges.java:170`). Also `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
-- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:549`) and `Sloped` (`:595`)
+  `downstemAfterBarlineCorrectionSs` `:159`). Also `OpticalSpacing.saturatedMagnitudeSs` (`:97`).
+  `HorizontalNudges.limitFacingPair` (`HorizontalNudges.java:297`) is not one of them: it takes a `Link`
+  (`:88`), two columns that a beam or a tie keeps in line order. Do not make it a `ColumnGap`, which is two
+  neighboring columns with their lyric places.
+- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:529`) and `Sloped` (`:575`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
   must not give `Typeset` stored dimensions.
 - **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
-  box of every annotation (`LayoutResult.java:94-95`). That is an upper bound: the squiggle hangs from the
+  box of every annotation (`LayoutResult.java:93-94`). That is an upper bound: the squiggle hangs from the
   last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
   and it sets the spacing between staff lines (`ui/component/score/StaffLinesLayout.java:100`), so a change
   alters how songs are laid out and is a question for the user.
@@ -1189,6 +1200,16 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
+- **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:316`)
+  reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:197`), which leaves out the outline. The painted
+  ink of a tie reaches `TieLayout.OUTLINE_THICKNESS_SS / 2` past that curve. State in the contract of
+  `NoteAttachedStacker` that a tie reserves its painted ink, outline included, and make the reservation do
+  so. A mark over a tie then stands 0.025 staff space farther away, so the visual gate of the pass covers it.
+  State in the same contract that a mark clears the tie of its note by its padding. Move
+  `testAFermataRestsOnTheTieOfItsNote` and `testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding`
+  (`src/test/java/songscribe/layout/TieLayoutTest.java:461,483`) to a new `NoteAttachedStackerTest`, measure
+  them from the edge of the ink, and add rows for a staccato and for a trill, which clear a tie by the same
+  rule and have no test.
 
 ## Settled promises
 
@@ -1207,6 +1228,9 @@ when the user changes the decision.
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
+- Neither the middle of a tie nor either end touches one of the five staff lines. The curve can cross a staff
+  line between an end and the middle. A ledger line is not a staff line here: the other lines of this list
+  say where an end may be level with one.
 - A tie above a dotted note on a line passes over the dot, and its ends are never on a staff line or on a ledger
   line: they are just past the line above the dot, or 1.0 staff space above the note where no line is there.
 - A tie that meets no staff line is as high as a LilyPond tie of its width, which approaches 1.0 staff space.
@@ -1455,8 +1479,11 @@ when the user changes the decision.
 - After the song is open, a lyric script switch or an edit that brings such a note within the gap again
   only limits where the note is drawn, silently; the stored offset does not change.
 - A file whose sideways offset would leave the tie of a note no room, to the other note or to the place
-  where the tie crosses a line break, is treated in the same two ways. The reason is "A tied note was
-  moved to make room for the tie."
+  where the tie crosses a line break, is treated in the same two ways. Two tied notes on a line keep at
+  least the smallest gap between two adjacent notes. On a line that fits, the part of a tie at a line break
+  keeps at least 0.5 staff space. The reason is "A tied note was moved to make room for the tie."
+- When the app lets the user move a note sideways, the UI prevents a move that leaves a tie of the note no
+  room.
 - On a line that a file makes too full, a tie that has no room because its note stands past the end of the
   staff is not drawn. It stays in the song.
 

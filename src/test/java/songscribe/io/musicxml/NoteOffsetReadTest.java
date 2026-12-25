@@ -38,10 +38,8 @@ import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
-import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayouts;
-import songscribe.layout.LyricLayoutBuilder;
 import songscribe.layout.OpeningNoteOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,8 +109,7 @@ class NoteOffsetReadTest extends UnitTest {
         }
 
         LayoutResult layOut(Song song) {
-            return new LayoutEngine(LineLayouts.LYRIC_MEASUREMENT)
-                .layout(song.getLine(location.lineIndex()), LyricLayoutBuilder.EnteringMark.NONE);
+            return LineLayouts.layOut(song.getLine(location.lineIndex()));
         }
 
         @Override
