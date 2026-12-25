@@ -27,8 +27,6 @@ import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 public final class DynamicMarkingRenderer {
 
     private static final DynamicMarkingRenderer INSTANCE = new DynamicMarkingRenderer();
@@ -54,7 +52,7 @@ public final class DynamicMarkingRenderer {
         var x = decorationLayout.xSs() - dynamicBBox.leftSs();
         var y = RenderingUtils.glyphOriginYFromLayoutTop(dynamicTopYSs, glyph);
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             // The dynamic is selectable on its own, so the color is keyed on the attachment
             // rather than on the note it hangs off.
             RenderingUtils.applyDecorationColor(

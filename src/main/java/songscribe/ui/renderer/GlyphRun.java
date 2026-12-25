@@ -25,9 +25,6 @@ import java.awt.Graphics2D;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 /**
  * A SMuFL line segment glyph tiled {@code count} times along one baseline.
  * <p>
@@ -99,7 +96,7 @@ record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs
         var glyph = tile.glyph();
         var designAdvanceSs = SMuFLMetadata.advanceWidthSs(glyph);
 
-        try (var _ = GraphicsState.save(g2, TRANSFORM, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.MUSIC_FONT);
             g2.translate(startXSs, baselineYSs);
             g2.scale(tile.scale(), tile.scale());

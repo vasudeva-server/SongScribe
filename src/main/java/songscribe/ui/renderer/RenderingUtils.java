@@ -40,8 +40,6 @@ import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.FONT;
-
 public final class RenderingUtils {
 
     private RenderingUtils() {
@@ -173,7 +171,7 @@ public final class RenderingUtils {
         double xSs,
         double ySs
     ) {
-        try (var _ = GraphicsState.save(g2, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(MUSIC_FONT);
             g2.drawString(glyph.asString(), (float) xSs, (float) ySs);
         }

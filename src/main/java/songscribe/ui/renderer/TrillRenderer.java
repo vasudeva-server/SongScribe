@@ -31,8 +31,6 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 public final class TrillRenderer {
 
     private static final double TRILL_ADVANCE_WIDTH_SS = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
@@ -65,7 +63,7 @@ public final class TrillRenderer {
         var y = trillTopYSs + bbox.heightSs();
         var xSs = layout.xSs();
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
             RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, xSs, y);
 

@@ -56,11 +56,7 @@ public class FootnotesComponent extends ScoreComponent {
             return;
         }
 
-        try (var _ = GraphicsState.save(
-            g2,
-            GraphicsState.Property.FONT,
-            GraphicsState.Property.COLOR
-        )) {
+        try (var _ = GraphicsState.save(g2)) {
             var font = zoomedFont(getFont());
             g2.setFont(font);
             g2.setColor(Color.BLACK);

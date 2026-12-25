@@ -25,9 +25,6 @@ import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 public final class RestRenderer implements ElementRenderer<RestElement> {
 
     private static final RestRenderer INSTANCE = new RestRenderer();
@@ -49,7 +46,7 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
         var restX = frame.resolveElementXSs(element, invariants);
         var restY = calculateRestYSs(element, invariants.getMiddleLineYSs());
 
-        try (var _ = GraphicsState.save(g2, TRANSFORM, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.translate(restX, restY);
             g2.setFont(RenderingUtils.MUSIC_FONT);
             // Note: Don't set color here - respect the color set by the caller

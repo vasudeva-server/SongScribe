@@ -290,11 +290,11 @@ public final class GraphicUtils {
         var lineShape = new RoundRectangle2D.Double(
             0, -thicknessSs / 2.0, lengthSs, thicknessSs, thicknessSs, thicknessSs);
 
-        var savedTransform = g2.getTransform();
-        g2.translate(x1, y1);
-        g2.rotate(Math.atan2(dySs, dxSs));
-        g2.fill(lineShape);
-        g2.setTransform(savedTransform);
+        try (var _ = GraphicsState.save(g2)) {
+            g2.translate(x1, y1);
+            g2.rotate(Math.atan2(dySs, dxSs));
+            g2.fill(lineShape);
+        }
     }
 
     /**
@@ -324,7 +324,7 @@ public final class GraphicUtils {
 
         path.lineTo(endSs.getX(), endSs.getY());
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.STROKE)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(new BasicStroke(
                 (float) thicknessSs, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.draw(path);

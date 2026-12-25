@@ -35,10 +35,6 @@ import songscribe.layout.LayoutResult;
 import songscribe.shape.BezierBow;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.STROKE;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 /**
  * A tie across a line break is drawn as one half per line by the same path as a whole tie, so
  * drawing never branches on which edge is open; only layout knows where the edges are.
@@ -64,7 +60,7 @@ public final class TieRenderer {
      * @param g2 Graphics context (staff-space coordinate system)
      */
     public void renderTie(Graphics2D g2, LayoutResult.TieLayout layout, LineInvariants invariants) {
-        try (var _ = GraphicsState.save(g2, TRANSFORM, COLOR, STROKE)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.translate(0, invariants.getMiddleLineYSs());
             g2.setColor(determineTieColor(layout.placement(), invariants));
 

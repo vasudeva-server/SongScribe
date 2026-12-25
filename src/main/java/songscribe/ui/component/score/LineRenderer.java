@@ -147,7 +147,7 @@ class LineRenderer {
             && selectionProvider.isSelected(new HitTarget.StaffLine(), invariants.requireCurrentLine());
         var layoutResult = invariants.getLayoutResult();
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             // Red says this line holds more than the staff can show, so the tail of its content is
             // clipped. Selection still wins: it is the transient state the user is
             // acting on, and the red returns the moment the line is deselected.
@@ -190,7 +190,7 @@ class LineRenderer {
         var noteRenderer = StaffElementRenderer.getInstance();
         var line = invariants.requireCurrentLine();
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             for (var i = 0; i < line.elementCount(); i++) {
                 var element = line.getElement(i);
 
@@ -272,7 +272,7 @@ class LineRenderer {
                 continue;
             }
 
-            try (var _ = GraphicsState.save(g2, GraphicsState.Property.COLOR)) {
+            try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(ScoreColors.getPreviewElementColor());
                 SlideRenderer.getInstance().renderPreviewGlissando(g2, i, invariants);
             }
@@ -306,7 +306,7 @@ class LineRenderer {
             return;
         }
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.translate(shiftSs, 0);
             render.run();
         }
@@ -406,7 +406,7 @@ class LineRenderer {
         var roundRect = new RoundRectangle2D.Double(
                 left, top, width, bottom - top, arcViewPx, arcViewPx);
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.STROKE, GraphicsState.Property.COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(new BasicStroke((float) strokeWidthViewPx));
             g2.setColor(ScoreColors.getSelectionColor());
             g2.draw(roundRect);

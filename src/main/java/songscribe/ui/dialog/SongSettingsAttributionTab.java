@@ -606,7 +606,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             // here to establish that transform, so the preview reads the shared identity scale
             // — the same one an off-score component falls back to — and shows the block at
             // natural size.
-            try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
+            try (var _ = GraphicsState.save(g2)) {
                 var pixelsPerStaffSpace =
                     DocumentScale.PIXELS_PER_STAFF_SPACE * ViewScale.IDENTITY.factor();
                 g2.scale(pixelsPerStaffSpace, pixelsPerStaffSpace);

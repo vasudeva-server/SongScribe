@@ -27,10 +27,6 @@ import songscribe.error.RuntimeError;
 import songscribe.layout.LyricBoxLayout;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 /**
  * Renders per-element lyric syllable text beneath the staff, and the "?" of a missing syllable
  * exactly where a syllable of its width would stand.
@@ -84,7 +80,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         var viewPxPerSs = invariants.getViewPixelsPerStaffSpace();
         var yViewPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
 
-        try (var _ = GraphicsState.save(g2, COLOR, FONT, TRANSFORM)) {
+        try (var _ = GraphicsState.save(g2)) {
             // Strip the staff-space → pixel transform (which also carries the current
             // zoom factor) so this renderer goes through the same rasterization path
             // JTextField uses: a font drawn at integer logical-pixel coordinates rather

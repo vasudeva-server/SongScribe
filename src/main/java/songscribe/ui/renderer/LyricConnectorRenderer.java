@@ -28,9 +28,6 @@ import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.STROKE;
-
 /**
  * Hyphens mark syllable division only; extenders mark duration only (Gould/Ross).
  */
@@ -73,7 +70,7 @@ public final class LyricConnectorRenderer {
         var editedScript = invariants.getActivelyEditedScript();
         var ySs = layoutResult.lyricBaselineYSsInLine();
 
-        try (var _ = GraphicsState.save(g2, COLOR, STROKE)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(EXTENDER_STROKE);
 
             for (var connector : connectors) {

@@ -73,7 +73,7 @@ time, each pass in its own worktree.
 | Layout | `layout`, `layout/stacking`, `shape/BezierBow` |
 | UI base | the leaf types of `ui`, `FlatLaf.properties` |
 | Platform | `prefs`, `font`, `util`, `ui/platform/mac`, the appearance types of `ui` |
-| Renderers | `ui/renderer`, `util/GraphicsState`, the shapes that a renderer draws |
+| Renderers | `ui/renderer`, `util/GraphicsState`, `util/ClipScope`, the shapes that a renderer draws |
 | Clipboard | `ui/clipboard` |
 | Actions | `ui/selection`, `ui/edit`, `ui/action`, `ui/menu`, the edit operations of `ui` |
 | Dialogs | `ui/dialog` |
@@ -209,7 +209,7 @@ table, never up the numbers.
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | It takes every system of row 18, so it is reviewed after all of them. |
 | 26a | Theme properties | `ui`: `FlatLafProps`, the generated `FlatLafKey`, and `FlatLaf.properties` | ⏳ | UI base | *Independent.* Above row 19 because the renderers, the dialogs and the score components read it. |
 | 26b | View scale | `ui`: `ViewScale` | ⏳ | UI base | *Independent.* Above row 19 because `LineInvariants` holds one. |
-| 19a | Paint state | `util`: `GraphicsState` | ⏳ | Renderers | *Independent.* It takes no type from another row. |
+| 19a | Paint state | `util`: `GraphicsState`, `ClipScope` | 🔄 | Renderers | *Independent.* It takes no type from another row. |
 | 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | ⏳ | Renderers | After 19a: `DisplayList` reads `GraphicsState`. |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 19a, 18m, 18n, 26a and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`, and `ScoreColors` reads `FlatLafProps`. |
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |

@@ -43,10 +43,6 @@ import songscribe.layout.NoteGeometry;
 import songscribe.layout.StemGeometry;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 public final class StaffElementRenderer implements ElementRenderer<StaffElement> {
     // Half the beam thickness in ss, used to tuck beamed stems inside the beam
     // so they don't peek past the outer edge when the beam is angled.
@@ -90,7 +86,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
     ) {
         // Note: Don't set color here - respect the color set by the caller
         // (e.g., blue for insertion notes, black for song notes)
-        try (var _ = GraphicsState.save(g2, TRANSFORM, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             var noteX = frame.resolveElementXSs(element, invariants);
             var noteY = invariants.getMiddleLineYSs() + element.getStaffPosition().toSs();
 
@@ -128,7 +124,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var glyph = note.notehead().glyph();
         // Note: Don't set color here - respect the color set by the caller
 
-        try (var _ = GraphicsState.save(g2, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.musicFontAt(note.getType().partScales().head()));
             g2.drawString(glyph.asString(), 0f, 0f);
         }
@@ -267,7 +263,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var flagX = (float) StemGeometry.flagOriginXSs(noteType, stemTip.x);
         var flagY = (float) stemTip.y;
 
-        try (var _ = GraphicsState.save(g2, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.musicFontAt(noteType.partScales().flag()));
             g2.drawString(flagGlyph.asString(), flagX, flagY);
         }
@@ -303,7 +299,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             return;
         }
 
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             var accidentalColor =
                 invariants.colorFor(new HitTarget.Element(note), frame.currentElementIndex());
 

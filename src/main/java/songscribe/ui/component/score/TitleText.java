@@ -148,11 +148,7 @@ final class TitleText {
             return;
         }
 
-        try (var _ = GraphicsState.save(
-            g2,
-            GraphicsState.Property.FONT,
-            GraphicsState.Property.COLOR
-        )) {
+        try (var _ = GraphicsState.save(g2)) {
             var measured = measure(block);
             var metrics = measured.metrics();
             g2.setFont(metrics.getFont());

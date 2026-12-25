@@ -26,8 +26,6 @@ import songscribe.layout.StaffHeader;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 /**
  * Renders the staff header — the treble clef and the key signature — at the positions the
  * {@link StaffHeader} carries. The clef and the signature are both painted in the element color:
@@ -49,7 +47,7 @@ public final class StaffHeaderRenderer {
     public void render(LineInvariants invariants, StaffHeader header, Graphics2D g2) {
         var clefBaselineYSs = invariants.getMiddleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(RenderingUtils.ELEMENT_COLOR);
             RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.G_CLEF, header.clefXSs(), clefBaselineYSs);
             KeySignatureRenderer.drawRun(

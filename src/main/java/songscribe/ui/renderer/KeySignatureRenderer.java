@@ -30,9 +30,6 @@ import songscribe.engraving.Staff;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
-
 /**
  * Renders the key signature runs of a staff line: the header's, a mid-line key change, and the
  * cautionary key change at the end of a line. What is drawn belongs to {@link Key}, because
@@ -68,7 +65,7 @@ public final class KeySignatureRenderer {
         CautionaryKeySignature.Placement placement,
         LineInvariants invariants
     ) {
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(RenderingUtils.ELEMENT_COLOR);
 
             if (placement instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
@@ -93,7 +90,7 @@ public final class KeySignatureRenderer {
             return;
         }
 
-        try (var _ = GraphicsState.save(g2, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.MUSIC_FONT);
 
             var middleLineYSs = invariants.getMiddleLineYSs();

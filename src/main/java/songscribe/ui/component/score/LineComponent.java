@@ -317,7 +317,7 @@ public class LineComponent extends ScoreComponent
             throw unexpectedNullLayout();
         }
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.scale(scale, scale);
             lineRenderer.render(g2);
         }

@@ -28,8 +28,6 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 public final class FermataRenderer {
 
     private static final double FERMATA_BBOX_LEFT_SS =
@@ -63,7 +61,7 @@ public final class FermataRenderer {
 
         var y = RenderingUtils.glyphOriginYFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             RenderingUtils.applyDecorationColor(
                 g2, placed.hitTarget(), placed.element(), invariants, frame);
             RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, x, y);

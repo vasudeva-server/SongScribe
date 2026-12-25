@@ -34,8 +34,6 @@ import songscribe.layout.SlideLayout;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 /**
  * Draws the {@link Slide} of a note, and the glissando that a preview shows before the song holds it.
  */
@@ -211,7 +209,7 @@ public final class SlideRenderer {
         double middleLineYSs,
         Color color
     ) {
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
             GraphicUtils.drawRoundedLine(g2,
                 glissando.startXSs(),
@@ -234,7 +232,7 @@ public final class SlideRenderer {
     ) {
         var originYSs = RenderingUtils.layoutYToComponentYSs(fall.originYSs(), middleLineYSs);
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
             RenderingUtils.drawBravuraGlyph(g2, SlideLayout.Fall.GLYPH, fall.originXSs(), originYSs);
         }

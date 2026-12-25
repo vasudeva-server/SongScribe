@@ -34,9 +34,6 @@ import songscribe.shape.EndingBracketShape;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
-
 public final class EndingRenderer {
 
     private static final EndingRenderer INSTANCE = new EndingRenderer();
@@ -76,7 +73,7 @@ public final class EndingRenderer {
 
         var thicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
 
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
 
             // Bracket as a single path so the top corners join cleanly: up the left leg, across

@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.util.List;
 
@@ -37,11 +38,8 @@ import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.StemGeometry;
+import songscribe.util.ClipScope;
 import songscribe.util.GraphicsState;
-
-import static songscribe.util.GraphicsState.Property.CLIP;
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.STROKE;
 
 public final class BeamGroupRenderer {
 
@@ -257,20 +255,28 @@ public final class BeamGroupRenderer {
             beamShape.lineTo(firstXSs + blotRadiusSs, firstInnerYSs - towardInnerSs);
             beamShape.closePath();
 
-            try (var _ = GraphicsState.save(g2, CLIP, COLOR, STROKE)) {
-                if (type != BeamType.FULL) {
-                    var clipSs = beamShape.getBounds2D();
-                    var clipLeftXSs = (type == BeamType.ATTACH_LEFT)
-                        ? firstXSs - CLIP_SLOP_SS
-                        : lastXSs - BEAM_STUB_SS;
-                    clipSs.setRect(
-                        clipLeftXSs,
-                        clipSs.getMinY() - CLIP_SLOP_SS,
-                        BEAM_STUB_SS + CLIP_SLOP_SS,
-                        clipSs.getHeight() + CLIP_SLOP_SS * 2);
-                    g2.setClip(clipSs);
-                }
+            if (type == BeamType.FULL) {
+                paintBeam(beamShape);
+                return;
+            }
 
+            var clipSs = beamShape.getBounds2D();
+            var clipLeftXSs = (type == BeamType.ATTACH_LEFT)
+                ? firstXSs - CLIP_SLOP_SS
+                : lastXSs - BEAM_STUB_SS;
+            clipSs.setRect(
+                clipLeftXSs,
+                clipSs.getMinY() - CLIP_SLOP_SS,
+                BEAM_STUB_SS + CLIP_SLOP_SS,
+                clipSs.getHeight() + CLIP_SLOP_SS * 2);
+
+            try (var _ = ClipScope.narrow(g2, clipSs)) {
+                paintBeam(beamShape);
+            }
+        }
+
+        private void paintBeam(Shape beamShape) {
+            try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(color);
                 g2.setStroke(BLOT_STROKE);
                 g2.fill(beamShape);

@@ -28,10 +28,6 @@ import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.TextBlock;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.STROKE;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 /**
  * Renders text annotations attached to notes. An annotation that a lint finding names keeps its
  * own color and gets the {@link AnnotationSquiggle} in {@link ScoreColors#getLintColor()}, under
@@ -67,7 +63,7 @@ public final class AnnotationRenderer {
             var xSs = typeset.xSs();
             var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
 
-            try (var _ = GraphicsState.save(g2, COLOR, STROKE, TRANSFORM)) {
+            try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(ScoreColors.getLintColor());
                 g2.setStroke(AnnotationSquiggle.STROKE);
                 g2.translate(xSs, topYSs);

@@ -30,9 +30,6 @@ import songscribe.engraving.Staff;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 public final class BarRenderer implements ElementRenderer<BarElement> {
 
     private static final BarRenderer INSTANCE = new BarRenderer();
@@ -53,7 +50,7 @@ public final class BarRenderer implements ElementRenderer<BarElement> {
     ) {
         var noteX = frame.resolveElementXSs(element, invariants);
 
-        try (var _ = GraphicsState.save(g2, TRANSFORM)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.translate(noteX, invariants.getMiddleLineYSs());
             drawStrokes(g2, element.bar(), 0, 0);
         }
@@ -107,7 +104,7 @@ public final class BarRenderer implements ElementRenderer<BarElement> {
      * @param ySs  Y coordinate of the bottom staff line, the glyph's origin
      */
     private static void drawRepeatDots(Graphics2D g2, double xSs, double ySs) {
-        try (var _ = GraphicsState.save(g2, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.MUSIC_FONT);
             g2.drawString(SMuFLGlyph.REPEAT_DOTS.asString(), (float) xSs, (float) ySs);
         }

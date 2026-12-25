@@ -66,10 +66,7 @@ public class TranslationComponent extends ScoreComponent {
 
         double maxWidth = 0;
 
-        try (var _ = GraphicsState.save(
-            g2,
-            GraphicsState.Property.FONT
-        )) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(headerFont(lyricsFont));
             maxWidth = Math.max(maxWidth, textBlockWidth(headerText(song), g2));
 
@@ -90,11 +87,7 @@ public class TranslationComponent extends ScoreComponent {
 
         var translation = song.getTranslatedLyrics();
 
-        try (var _ = GraphicsState.save(
-            g2,
-            GraphicsState.Property.FONT,
-            GraphicsState.Property.COLOR
-        )) {
+        try (var _ = GraphicsState.save(g2)) {
             var lyricsFont = zoomedFont(getFont());
 
             var headerFont = headerFont(lyricsFont);

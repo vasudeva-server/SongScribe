@@ -29,10 +29,6 @@ import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
-import static songscribe.util.GraphicsState.Property.TRANSFORM;
-
 /** Draws the typeset content of every decoration that has one. */
 final class DecorationContentRenderer {
 
@@ -45,7 +41,7 @@ final class DecorationContentRenderer {
         LineInvariants invariants,
         Color color) {
 
-        try (var _ = GraphicsState.save(g2, TRANSFORM)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.translate(
                 typeset.xSs(), RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants));
             drawAtOrigin(g2, typeset.content(), color);
@@ -54,7 +50,7 @@ final class DecorationContentRenderer {
 
     /** The content's top-left corner is at the origin of {@code g2}. */
     static void drawAtOrigin(Graphics2D g2, DecorationContent content, Color color) {
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
 
             for (var item : content.items()) {

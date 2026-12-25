@@ -20,120 +20,46 @@
 
 package songscribe.util;
 
-import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Shape;
+import java.awt.Paint;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 
-import org.jspecify.annotations.Nullable;
-
-/** Saves and restores {@link Graphics2D} properties using try-with-resources. */
+/**
+ * A try-with-resources scope that leaves the paint, font, stroke and transform of a
+ * {@link Graphics2D} as it found them. It restores nothing else: a clip needs a {@link ClipScope},
+ * and rendering hints need a copy of the graphics.
+ */
 public final class GraphicsState implements AutoCloseable {
 
-    public enum Property {
-        COLOR,
-        STROKE,
-        FONT,
-        TRANSFORM,
-        ANTIALIASING,
-        STROKE_CONTROL,
-        CLIP
-    }
-
     private final Graphics2D g2;
-    private final int propertyMask;
-    private @Nullable Color color;
-    private @Nullable Stroke stroke;
-    private @Nullable Font font;
-    private @Nullable AffineTransform transform;
-    private @Nullable Object antialiasing;
-    private @Nullable Object strokeControl;
-    private @Nullable Shape clip;
+    private final Paint paint;
+    private final Font font;
+    private final Stroke stroke;
+    private final AffineTransform transform;
 
-    private GraphicsState(Graphics2D g2, int propertyMask) {
+    private GraphicsState(Graphics2D g2) {
         this.g2 = g2;
-        this.propertyMask = propertyMask;
+        paint = g2.getPaint();
+        font = g2.getFont();
+        stroke = g2.getStroke();
+        transform = g2.getTransform();
     }
 
-    public static GraphicsState save(
-        Graphics2D g2,
-        Property ... properties
-    ) {
-        var mask = 0;
-
-        for (var property : properties) {
-            mask |= (1 << property.ordinal());
-        }
-
-        var state = new GraphicsState(g2, mask);
-
-        if (state.has(Property.COLOR)) {
-            state.color = g2.getColor();
-        }
-
-        if (state.has(Property.STROKE)) {
-            state.stroke = g2.getStroke();
-        }
-
-        if (state.has(Property.FONT)) {
-            state.font = g2.getFont();
-        }
-
-        if (state.has(Property.TRANSFORM)) {
-            state.transform = g2.getTransform();
-        }
-
-        if (state.has(Property.ANTIALIASING)) {
-            state.antialiasing = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-        }
-
-        if (state.has(Property.STROKE_CONTROL)) {
-            state.strokeControl = g2.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
-        }
-
-        if (state.has(Property.CLIP)) {
-            state.clip = g2.getClip();
-        }
-
-        return state;
+    public static GraphicsState save(Graphics2D g2) {
+        return new GraphicsState(g2);
     }
 
     @Override
     public void close() {
-        if (has(Property.CLIP)) {
-            // null is a valid clip value meaning "no clipping region", so restore unconditionally
-            g2.setClip(clip);
-        }
-
-        if (has(Property.STROKE_CONTROL) && strokeControl != null) {
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, strokeControl);
-        }
-
-        if (has(Property.ANTIALIASING) && antialiasing != null) {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialiasing);
-        }
-
-        if (has(Property.TRANSFORM) && transform != null) {
+        // SunGraphics2D.setTransform drops its cached font data even when the transform is the same.
+        if (!g2.getTransform().equals(transform)) {
             g2.setTransform(transform);
         }
 
-        if (has(Property.FONT) && font != null) {
-            g2.setFont(font);
-        }
-
-        if (has(Property.STROKE) && stroke != null) {
-            g2.setStroke(stroke);
-        }
-
-        if (has(Property.COLOR) && color != null) {
-            g2.setColor(color);
-        }
-    }
-
-    private boolean has(Property property) {
-        return (propertyMask & (1 << property.ordinal())) != 0;
+        g2.setStroke(stroke);
+        g2.setFont(font);
+        g2.setPaint(paint);
     }
 }

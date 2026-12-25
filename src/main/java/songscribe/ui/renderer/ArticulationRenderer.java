@@ -34,8 +34,6 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 public final class ArticulationRenderer implements ElementRenderer<StaffElement> {
 
     private static final ArticulationRenderer INSTANCE = new ArticulationRenderer();
@@ -60,7 +58,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
 
         var decorationLayouts = frame.decorationLayoutsFor(note, invariants);
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             var side = NoteAttachedStacker.articulationDirection(note);
 
             for (var articulation : note.getArticulations()) {

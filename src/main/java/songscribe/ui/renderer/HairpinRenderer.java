@@ -35,9 +35,6 @@ import songscribe.layout.LayoutResult;
 import songscribe.shape.HairpinShape;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.STROKE;
-
 public final class HairpinRenderer {
 
     /** The hairpin stroke width as a multiple of the LilyPond base thickness. */
@@ -88,7 +85,7 @@ public final class HairpinRenderer {
         Graphics2D g2,
         LineInvariants invariants
     ) {
-        try (var _ = GraphicsState.save(g2, COLOR, STROKE)) {
+        try (var _ = GraphicsState.save(g2)) {
             // A hairpin belongs to no single note, so it has no owner whose color it could take.
             g2.setColor(RenderingUtils.decorationColor(
                 new HitTarget.Hairpin(hairpin), null, invariants, ElementFrame.LINE_LEVEL));

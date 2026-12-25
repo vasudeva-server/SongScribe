@@ -51,7 +51,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             return 0;
         }
 
-        try (var _ = GraphicsState.save(g2, GraphicsState.Property.FONT)) {
+        try (var _ = GraphicsState.save(g2)) {
             g2.setFont(zoomedFont(getLyricsFont()));
             return textBlockWidth(lyrics, g2);
         }
@@ -65,11 +65,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             return;
         }
 
-        try (var _ = GraphicsState.save(
-            g2,
-            GraphicsState.Property.FONT,
-            GraphicsState.Property.COLOR
-        )) {
+        try (var _ = GraphicsState.save(g2)) {
             var font = zoomedFont(getLyricsFont());
             g2.setFont(font);
             g2.setColor(Color.BLACK);

@@ -33,8 +33,6 @@ import songscribe.shape.TupletBracketShape;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-import static songscribe.util.GraphicsState.Property.COLOR;
-
 public final class TupletRenderer {
 
     private static final double TUPLET_NUMBER_GAP_SS = 0.5;
@@ -104,7 +102,7 @@ public final class TupletRenderer {
 
         var thicknessSs = TUPLET_BRACKET_SS;
 
-        try (var _ = GraphicsState.save(g2, COLOR)) {
+        try (var _ = GraphicsState.save(g2)) {
             // A tuplet spans notes rather than hanging off one, so it has no owner whose color it
             // could take: it is plain black unless it is itself the selection.
             g2.setColor(RenderingUtils.decorationColor(

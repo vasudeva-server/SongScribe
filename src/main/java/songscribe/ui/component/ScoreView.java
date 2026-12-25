@@ -384,10 +384,7 @@ public final class ScoreView
 
         var graphics2d = (Graphics2D) g;
 
-        try (var _ = GraphicsState.save(
-            graphics2d,
-            GraphicsState.Property.COLOR
-        )) {
+        try (var _ = GraphicsState.save(graphics2d)) {
             graphics2d.setColor(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
             graphics2d.fillRect(0, 0, getWidth(), getHeight());
         }
