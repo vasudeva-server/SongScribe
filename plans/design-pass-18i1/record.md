@@ -30,7 +30,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -72,9 +72,6 @@ Step 3 also changed these members, and they belong to the target. Production, un
   `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`.
 - **→ Step 9.** For pass 18n, which owns `NoteAttachedStacker`: no contract or settled promise states that a
   mark stacked over a tie clears its curve, and no test asserts it (`NoteAttachedStacker.seedTieArcIntoExtents`).
-- **→ Step 7.** The e2e method that reads a tie is
-  `LyricEditorTest.testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts`. It
-  compiles and was not run.
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
   `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
   *Reviewed* list of the register does not name `TieLayout`.
