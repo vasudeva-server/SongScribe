@@ -6,7 +6,8 @@ Run by `/design-pass 19a` — register row 19a, *Paint state*.
 
 **Target.** Production: `src/main/java/songscribe/util/GraphicsState.java`,
 `src/main/java/songscribe/util/ClipScope.java`.
-Tests: none exists (`src/test/java/songscribe/util/` holds no test of them).
+Tests: `src/test/java/songscribe/util/GraphicsStateTest.java`,
+`src/test/java/songscribe/util/ClipScopeTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -14,7 +15,7 @@ Tests: none exists (`src/test/java/songscribe/util/` holds no test of them).
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -27,9 +28,6 @@ None. *Carry-forward findings* held no item for row 19a.
 
 ## Findings raised
 
-- **→ Step 5.** The promises of the target are in the two class Javadocs: what `GraphicsState` and
-  `ClipScope` leave as found, and that `ClipScope` paints only inside both the shape and the earlier
-  clip. Each spans the opening call and `close`. No method has a contract of its own.
 - **→ The score view rows.** Spatial locals and parameters in `ui/component/score` lack a unit suffix
   (`textWidth`, `maxWidth`, `unionWidth` among them). Waits for the pass that reads every member of
   the package.
