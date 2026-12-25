@@ -68,8 +68,9 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.renderer.ElementFrame;
+import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
+import songscribe.ui.renderer.PreviewShift;
 import songscribe.util.GraphicsState;
 import songscribe.util.UIUtils;
 import songscribe.util.UIUtils.ToolTipSection;
@@ -93,7 +94,7 @@ public class LineComponent extends ScoreComponent
     private boolean middleLineYSsValid;
 
     /** {@code null} if none is playing. */
-    private LineInvariants.@Nullable Playing playing;
+    private LineHighlights.@Nullable Playing playing;
 
     @Nullable
     private LayoutResult layoutResult;
@@ -182,14 +183,14 @@ public class LineComponent extends ScoreComponent
         return new Ss(getMiddleLineYSs() + Staff.STAFF_HALF_SS);
     }
 
-    public void setPlaying(LineInvariants.@Nullable Playing playing) {
+    public void setPlaying(LineHighlights.@Nullable Playing playing) {
         if (!Objects.equals(this.playing, playing)) {
             this.playing = playing;
             repaint();
         }
     }
 
-    public LineInvariants.@Nullable Playing getPlaying() {
+    public LineHighlights.@Nullable Playing getPlaying() {
         return playing;
     }
 
@@ -883,21 +884,37 @@ public class LineComponent extends ScoreComponent
         return GraceModeManager.isPendingConnect(element);
     }
 
-    ElementFrame lineFrame() {
+    /**
+     * @param layoutResult the layout of this line
+     * @return the displacement of the grace-note insertion preview, or {@code null} when this line shows
+     *     none
+     */
+    @Nullable PreviewShift previewShift(LayoutResult layoutResult) {
         var graceModeManager = EditModeManager.getGraceModeManager();
 
-        if (graceModeManager.getGraceLineComponent() == this) {
-            var preview = graceModeManager.getHostInsertionPreview();
-
-            if (preview != null) {
-                return ElementFrame.lineLevelWithPreviewShift(
-                    graceModeManager.getHostInsertionIndex(),
-                    preview.shiftForSubsequentElementsSs()
-                );
-            }
+        if (graceModeManager.getGraceLineComponent() != this) {
+            return null;
         }
 
-        return ElementFrame.LINE_LEVEL;
+        var preview = graceModeManager.getHostInsertionPreview();
+
+        if (preview == null) {
+            return null;
+        }
+
+        var line = getLine();
+        var untilIndex = 0;
+
+        // A bar that is pinned at the end of the staff keeps its place.
+        while (untilIndex < line.elementCount() && !layoutResult.isPinnedAtStaffEnd(line.getElement(untilIndex))) {
+            untilIndex++;
+        }
+
+        return new PreviewShift(
+            graceModeManager.getHostInsertionIndex(),
+            untilIndex,
+            preview.shiftForSubsequentElementsSs()
+        );
     }
 
     /** The line must have a layout. */

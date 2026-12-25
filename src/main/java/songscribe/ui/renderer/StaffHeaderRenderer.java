@@ -46,12 +46,12 @@ public final class StaffHeaderRenderer {
     }
 
     public void render(LineInvariants invariants, StaffHeader header, Graphics2D g2) {
-        var clefBaselineYSs = invariants.getMiddleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
+        var clefBaselineYSs = invariants.middleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(RenderingUtils.ELEMENT_COLOR);
-            RenderingUtils.drawBravuraGlyph(
-                g2, SMuFLGlyph.G_CLEF, new Point2D.Double(header.clefXSs(), clefBaselineYSs));
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
+            ScaledGlyph.atDesignSize(SMuFLGlyph.G_CLEF)
+                .draw(g2, new Point2D.Double(header.clefXSs(), clefBaselineYSs));
             KeySignatureRenderer.drawRun(
                 g2, header.key().signatureAccidentals(), header.keySignatureXSs(), invariants);
         }

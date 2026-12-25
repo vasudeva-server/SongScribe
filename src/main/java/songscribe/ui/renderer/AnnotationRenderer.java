@@ -46,7 +46,7 @@ public final class AnnotationRenderer {
 
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<AnnotationAttachment, Typeset<TextBlock>> placed,
         Graphics2D g2
     ) {
@@ -55,13 +55,13 @@ public final class AnnotationRenderer {
 
         // The annotation is selectable on its own, so its color is keyed on the attachment
         // rather than on the note it hangs off.
-        var color = RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame);
+        var color = invariants.highlights().decorationColor(placed.hitTarget(), frame.elementIndex());
 
         DecorationContentRenderer.draw(g2, typeset, invariants, color);
 
-        if (invariants.lintOn(element).annotationFlagged()) {
+        if (invariants.highlights().lintOn(element).annotationFlagged()) {
             var xSs = typeset.xSs();
-            var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
+            var topYSs = invariants.layoutYToComponentYSs(typeset.ySs());
 
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(ScoreColors.getLintColor());

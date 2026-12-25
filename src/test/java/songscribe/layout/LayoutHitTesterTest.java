@@ -410,8 +410,8 @@ class LayoutHitTesterTest extends UnitTest {
         assertThat(beamLayout.direction()).isEqualTo(Direction.UP);
 
         var firstHeadLeftXSs = layout.getElementXSs(first);
-        var firstStemLeftXSs = stemCenterXSs(layout, first) - StemMetrics.halfWidthSs();
-        var lastStemRightXSs = stemCenterXSs(layout, last) + StemMetrics.halfWidthSs();
+        var firstStemLeftXSs = layout.stemCenterXSs(first, Direction.UP) - StemMetrics.halfWidthSs();
+        var lastStemRightXSs = layout.stemCenterXSs(last, Direction.UP) + StemMetrics.halfWidthSs();
         var target = new HitTarget.Beam(beam);
 
         assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - INSIDE_EDGE_SS))
@@ -420,10 +420,6 @@ class LayoutHitTesterTest extends UnitTest {
         assertThat(hitOnBeam(layout, beamLayout, (firstHeadLeftXSs + firstStemLeftXSs) / 2))
             .as("over the first head, left of its stem")
             .isNotEqualTo(target);
-    }
-
-    private static double stemCenterXSs(LayoutResult layout, NoteElement note) {
-        return StemGeometry.stemCenterXSs(note, layout.getElementXSs(note), Direction.UP);
     }
 
     /** What a click at {@code xSs} finds, halfway through the thickness of a beam over upward stems. */

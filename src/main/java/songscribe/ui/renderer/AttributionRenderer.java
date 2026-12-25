@@ -27,7 +27,7 @@ import songscribe.layout.TextBlock;
 /**
  * Draws the song's attribution block above the right end of the first line's staff. The block
  * can never be selected, hovered or played back, so it always paints in
- * {@link RenderingUtils#ELEMENT_COLOR}. */
+ * {@link ScoreColors#ELEMENT_COLOR}. */
 public final class AttributionRenderer {
 
     private static final AttributionRenderer INSTANCE = new AttributionRenderer();
@@ -40,20 +40,20 @@ public final class AttributionRenderer {
     }
 
     public void render(LineInvariants invariants, Graphics2D g2) {
-        var typeset = invariants.getLayoutResult().decorationLayouts().attribution();
+        var typeset = invariants.layoutResult().decorationLayouts().attribution();
 
         // No layout means the block was never stacked: any line but the first.
         if (typeset == null) {
             return;
         }
 
-        DecorationContentRenderer.draw(g2, typeset, invariants, RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.draw(g2, typeset, invariants, ScoreColors.ELEMENT_COLOR);
     }
 
     /**
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
     public void renderAtOrigin(Graphics2D g2, TextBlock content) {
-        DecorationContentRenderer.drawAtOrigin(g2, content, RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.drawAtOrigin(g2, content, ScoreColors.ELEMENT_COLOR);
     }
 }

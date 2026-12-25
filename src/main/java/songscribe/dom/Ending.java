@@ -406,11 +406,19 @@ public final class Ending extends Span<StaffElement> {
      *     follows it, directly or after its breath mark
      */
     public @Nullable BarElement getEndBar() {
-        var line = line();
-        var endBarIndex = endBarIndexOf(line.getElements(), requireEndElementIndex());
+        // The closing element is a bar exactly when there is an end bar.
+        return line().getElement(getClosingElementIndex()) instanceof BarElement bar ? bar : null;
+    }
 
-        // Only a bar's type makes its element a BarElement.
-        return endBarIndex == null ? null : (BarElement) line.getElement(endBarIndex);
+    /**
+     * @return the index of the element that the second bracket closes at: that of {@link #getEndBar} when
+     *     there is one, and of the end element otherwise
+     */
+    public int getClosingElementIndex() {
+        var endIndex = requireEndElementIndex();
+        var endBarIndex = endBarIndexOf(line().getElements(), endIndex);
+
+        return endBarIndex == null ? endIndex : endBarIndex;
     }
 
     private static @Nullable Integer endBarIndexOf(List<StaffElement> elements, int endIndex) {

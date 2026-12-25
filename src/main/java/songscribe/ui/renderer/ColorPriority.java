@@ -22,6 +22,8 @@ package songscribe.ui.renderer;
 
 import java.util.EnumSet;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The facts that can decide the color an item of the score is drawn in. When several hold for
  * one item, the one declared first decides.
@@ -40,12 +42,13 @@ public enum ColorPriority {
     /** The item is the one an insertion preview would replace. */
     HOVERED,
 
-    LINT,
+    LINT;
 
-    DEFAULT;
-
-    public static ColorPriority decide(EnumSet<ColorPriority> facts) {
+    /**
+     * @return {@code null} when no fact holds, so that nothing highlights the item
+     */
+    public static @Nullable ColorPriority decide(EnumSet<ColorPriority> facts) {
         // An EnumSet iterates in declaration order, so its first element is the winner.
-        return facts.isEmpty() ? DEFAULT : facts.iterator().next();
+        return facts.isEmpty() ? null : facts.iterator().next();
     }
 }

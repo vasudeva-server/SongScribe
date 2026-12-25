@@ -24,6 +24,8 @@ import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.util.GraphicsState;
@@ -43,10 +45,6 @@ public final class LyricConnectorRenderer {
     private static final LyricConnectorRenderer INSTANCE = new LyricConnectorRenderer();
 
     private record HyphenSpan(double startXSs, double endXSs, double baselineYSs) {
-
-        private static HyphenSpan of(LyricConnectorLayout connector, double baselineYSs) {
-            return new HyphenSpan(connector.startXSs(), connector.endXSs(), baselineYSs);
-        }
     }
 
     private LyricConnectorRenderer() {
@@ -56,73 +54,77 @@ public final class LyricConnectorRenderer {
         return INSTANCE;
     }
 
-    public void render(Graphics2D g2, LineInvariants invariants) {
-        var layoutResult = invariants.getLayoutResult();
+    public void render(Graphics2D g2, LineInvariants invariants, @Nullable PreviewShift previewShift) {
+        var layoutResult = invariants.layoutResult();
         var connectors = layoutResult.getLyricConnectors();
 
         if (connectors.isEmpty()) {
             return;
         }
 
-        var lyricFontMetrics = invariants.getLyricFontMetrics();
+        var lyricFontMetrics = invariants.lyricFontMetrics();
         var chainPreviewEndXSs = hyphenChainPreviewEndXSs(invariants);
         var script = layoutResult.script();
-        var editedScript = invariants.getActivelyEditedScript();
+        var editedLyric = invariants.editedLyric();
+        var editedScript = editedLyric == null ? null : editedLyric.script();
         var ySs = layoutResult.lyricBaselineYSsInLine();
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(EXTENDER_STROKE);
 
             for (var connector : connectors) {
-                g2.setColor(invariants.getLyricConnectorColor(
+                g2.setColor(invariants.highlights().getLyricConnectorColor(
                     connector.sourceElementIndex(), script));
 
+                var startXSs = connector.startXSs()
+                    + PreviewShift.shiftSsAt(previewShift, connector.sourceElementIndex());
+                var endXSs = connector.endXSs()
+                    + PreviewShift.shiftSsAt(previewShift, connector.endElementIndex());
+
                 switch (connector.kind()) {
-                    case HYPHEN -> drawHyphens(g2, HyphenSpan.of(connector, ySs), lyricFontMetrics);
+                    case HYPHEN ->
+                        drawHyphens(g2, new HyphenSpan(startXSs, endXSs, ySs), lyricFontMetrics);
 
                     case DANGLING_HYPHEN -> {
                         // While the lyric editor is open past the syllable that opened this chain, engrave
                         // the chain up to the edited element instead of parking a single hyphen in the first
                         // gap, so the chain visibly grows as the user hyphenates their way along the line.
-                        var previewsChain = script == editedScript
-                            && !Double.isNaN(chainPreviewEndXSs)
-                            && chainPreviewEndXSs > connector.startXSs();
+                        if (script == editedScript
+                            && chainPreviewEndXSs != null
+                            && chainPreviewEndXSs > startXSs) {
 
-                        if (previewsChain) {
-                            var previewSpan = new HyphenSpan(connector.startXSs(), chainPreviewEndXSs, ySs);
+                            var previewSpan = new HyphenSpan(startXSs, chainPreviewEndXSs, ySs);
                             drawHyphens(g2, previewSpan, lyricFontMetrics);
                         } else {
-                            drawSingleCenteredHyphen(g2, HyphenSpan.of(connector, ySs), lyricFontMetrics);
+                            drawSingleCenteredHyphen(
+                                g2, new HyphenSpan(startXSs, endXSs, ySs), lyricFontMetrics);
                         }
                     }
 
-                    case EXTENDER, DANGLING_EXTENDER -> drawExtender(g2, connector, ySs);
+                    case EXTENDER, DANGLING_EXTENDER ->
+                        g2.draw(new Line2D.Double(startXSs, ySs, endXSs, ySs));
                 }
             }
         }
     }
 
     /**
-     * Returns {@link Double#NaN} when no editor is open or the edited element is not on this line.
+     * Returns {@code null} when no editor is open or the edited element is not on this line.
      * <p>
      * The chain ends at the edited element's column left edge, the same end the layout pass gives
      * a dangling hyphen. A {@link LyricConnectorLayout.Kind#HYPHEN} closed on this line ends at the
      * closing syllable's lyric box instead, so the hyphens shift slightly when that syllable is committed.
      */
-    private static double hyphenChainPreviewEndXSs(LineInvariants invariants) {
-        var editedElement = invariants.getActivelyEditedElement();
+    private static @Nullable Double hyphenChainPreviewEndXSs(LineInvariants invariants) {
+        var editedLyric = invariants.editedLyric();
 
-        if (editedElement == null) {
-            return Double.NaN;
+        if (editedLyric == null) {
+            return null;
         }
 
-        var editedColumn = invariants.getLayoutResult().getElementColumn(editedElement);
+        var editedColumn = invariants.layoutResult().getElementColumn(editedLyric.element());
 
-        if (editedColumn == null) {
-            return Double.NaN;
-        }
-
-        return editedColumn.getLeftEdgeXSs();
+        return editedColumn == null ? null : editedColumn.getLeftEdgeXSs();
     }
 
     private static void drawHyphens(Graphics2D g2, HyphenSpan span, LyricFontMetrics metrics) {
@@ -152,9 +154,5 @@ public final class LyricConnectorRenderer {
             metrics.hyphenGlyphVector(),
             (float) (centerXSs - metrics.widths().hyphenWidthSs() / 2.0),
             (float) span.baselineYSs());
-    }
-
-    private static void drawExtender(Graphics2D g2, LyricConnectorLayout connector, double ySs) {
-        g2.draw(new Line2D.Double(connector.startXSs(), ySs, connector.endXSs(), ySs));
     }
 }

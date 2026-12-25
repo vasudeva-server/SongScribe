@@ -49,11 +49,11 @@ public final class AttachmentRenderer {
      */
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         StaffElement element,
         Graphics2D g2
     ) {
-        var decorationLayouts = frame.decorationLayoutsFor(element, invariants);
+        var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
         for (var attachment : element.getAttachments()) {
             switch (attachment) {

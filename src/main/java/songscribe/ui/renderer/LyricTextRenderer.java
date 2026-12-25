@@ -24,7 +24,6 @@ import java.awt.Graphics2D;
 
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
-import songscribe.error.RuntimeError;
 import songscribe.layout.LyricBoxLayout;
 import songscribe.ui.ViewScale;
 import songscribe.util.GraphicsState;
@@ -39,7 +38,7 @@ import songscribe.util.GraphicsState;
  * on entering and leaving edit mode. It therefore applies the zoom itself, which no renderer
  * inside the transform may do.
  */
-public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
+public final class LyricTextRenderer {
 
     private static final LyricTextRenderer INSTANCE = new LyricTextRenderer();
 
@@ -50,19 +49,20 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         StaffElement element,
         Graphics2D g2
     ) {
         // While the editor is open, the overlay is the sole representation of the box.
-        if (invariants.getActivelyEditedElement() == element) {
+        var editedLyric = invariants.editedLyric();
+
+        if (editedLyric != null && editedLyric.element() == element) {
             return;
         }
 
-        var layoutResult = invariants.getLayoutResult();
+        var layoutResult = invariants.layoutResult();
         var boxes = layoutResult.getLyricBoxes(element);
         var placeholder = layoutResult.getLyricPlaceholder(element);
 
@@ -70,14 +70,10 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             return;
         }
 
-        var elementIndex = frame.currentElementIndex();
+        var elementIndex = frame.elementIndex();
 
-        if (elementIndex == null) {
-            throw RuntimeError.exit("lyric text render frame has no element index");
-        }
-
-        var lyricFontMetrics = invariants.getLyricFontMetrics();
-        var viewScale = invariants.getViewScale();
+        var lyricFontMetrics = invariants.lyricFontMetrics();
+        var viewScale = invariants.viewScale();
         var viewPxPerSs = viewScale.viewPxPerSs();
         var yViewPx = viewScale.toViewPx(new Ss(layoutResult.lyricBaselineYSsInLine())).positionPx();
 
@@ -95,7 +91,8 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             g2.setFont(viewScale.toViewFont(lyricFontMetrics.lyricsFont()));
 
             for (var box : boxes) {
-                g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
+                var script = layoutResult.script();
+                g2.setColor(invariants.highlights().getLyricColor(elementIndex, element, script));
                 drawBox(g2, box, viewScale, yViewPx);
             }
 

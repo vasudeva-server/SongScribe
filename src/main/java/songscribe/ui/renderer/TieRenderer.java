@@ -23,11 +23,14 @@ package songscribe.ui.renderer;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.hit.HitTarget;
+import songscribe.layout.Footprint;
 import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
@@ -50,12 +53,14 @@ public final class TieRenderer {
     }
 
     /** @param g2 scaled to staff spaces */
-    public void renderTie(Graphics2D g2, TieLayout layout, LineInvariants invariants) {
+    public void renderTie(
+        Graphics2D g2, TieLayout layout, LineInvariants invariants, @Nullable PreviewShift previewShift
+    ) {
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(0, invariants.getMiddleLineYSs());
+            g2.translate(0, invariants.middleLineYSs());
             g2.setColor(determineTieColor(layout.placement(), invariants));
 
-            var tiePath = layout.lensSs();
+            var tiePath = drawnPath(layout, previewShift);
             g2.fill(tiePath);
 
             // Round the tapered ends: LilyPond outlines the bezier sandwich with a round pen of
@@ -65,15 +70,37 @@ public final class TieRenderer {
         }
     }
 
+    private static Shape drawnPath(TieLayout layout, @Nullable PreviewShift previewShift) {
+        var lens = layout.lensSs();
+
+        if (previewShift == null) {
+            return lens;
+        }
+
+        var placement = layout.placement();
+        var range = placement.range();
+
+        // An open end is at the edge of the staff and not on a note.
+        var startShiftSs = PreviewShift.shiftSsAt(previewShift, placement.holdsAnchor() ? range.begin() : null);
+        var endShiftSs = PreviewShift.shiftSsAt(previewShift, placement.holdsEnd() ? range.end() : null);
+
+        var bounds = lens.getBounds2D();
+        var stretch = SpanStretch.between(
+            new Footprint(bounds.getX(), bounds.getWidth()), startShiftSs, endShiftSs);
+
+        return stretch.transform().createTransformedShape(lens);
+    }
+
     /**
      * The color of a note that the tie joins comes before the tie's own, so that a selected range of
      * notes colors the ties inside it.
      */
     private static Color determineTieColor(Line.TiePlacement placement, LineInvariants invariants) {
         var range = placement.range();
+        var highlights = invariants.highlights();
 
         if (placement.holdsAnchor()) {
-            var anchorColor = endpointColor(range.begin(), invariants);
+            var anchorColor = highlights.getElementColor(range.begin());
 
             if (anchorColor != null) {
                 return anchorColor;
@@ -81,32 +108,15 @@ public final class TieRenderer {
         }
 
         if (placement.holdsEnd()) {
-            var endColor = endpointColor(range.end(), invariants);
+            var endColor = highlights.getElementColor(range.end());
 
             if (endColor != null) {
                 return endColor;
             }
         }
 
-        var tieColor = invariants.colorFor(new HitTarget.Tie(placement.tie()));
+        var tieColor = highlights.colorFor(new HitTarget.Tie(placement.tie()));
 
-        if (!LineInvariants.isDefaultColor(tieColor)) {
-            return tieColor;
-        }
-
-        return RenderingUtils.ELEMENT_COLOR;
-    }
-
-    /**
-     * Null when the note is drawn in the default color and so has nothing to impose.
-     */
-    private static @Nullable Color endpointColor(int index, LineInvariants invariants) {
-        var color = invariants.getElementColor(index);
-
-        if (LineInvariants.isDefaultColor(color)) {
-            return null;
-        }
-
-        return color;
+        return Objects.requireNonNullElse(tieColor, ScoreColors.ELEMENT_COLOR);
     }
 }

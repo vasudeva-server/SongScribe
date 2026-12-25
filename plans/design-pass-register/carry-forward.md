@@ -635,8 +635,8 @@ the reason for it is still in hand.
 - **→ Pass 18o, 18p, 19e, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:215`;
-  `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; `StaffElementRenderer.noteBeaming`,
-  `ui/renderer/StaffElementRenderer.java:323`), so a pair would have to accept any `Beaming` for any note, and a
+  `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; `StaffElementRenderer.renderNoteHead`,
+  `ui/renderer/StaffElementRenderer.java:139-141`), so a pair would have to accept any `Beaming` for any note, and a
   wrong pairing would still compile.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
   not use `dom/ProvisionalStamps`, because it holds the states from one user action to the next, and a
@@ -661,7 +661,7 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/SlideOperations`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 19c, Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
+- **→ Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
   state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
   (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
   properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
@@ -669,7 +669,7 @@ the reason for it is still in hand.
   `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
   restores rendering hints or the composite. A block that must hand those back paints on a copy of the
   graphics, as `LineOverlayComponent.paintComponent` does.
-- **→ Pass 19c, Pass 19e.** The preview element is drawn by running the real renderers under
+- **→ Pass 19e.** The preview element is drawn by running the real renderers under
   `DisplayList.record` (`ui/renderer/DisplayList.java:162`), by decision of pass 19b: `StaffElementRenderer`
   and `ArticulationRenderer`, with the renderers and helpers that they call for a note, a rest, a barline or
   a breath mark (`ui/component/score/PreviewElementOverlay.java:101`). Code on that path must not set a clip,
@@ -701,12 +701,9 @@ the reason for it is still in hand.
   the run did not say which. The cause is not known. The timeout message of `AppDriver.awaitReturn`
   (`src/test/java/songscribe/e2e/AppDriver.java:695`) now names the focus owner, the focused window, the
   active window and the state of the glass pane, so read it at the next failure.
-- **→ Pass 19c.** `ElementRenderer` (`ui/renderer/ElementRenderer.java`) has five implementers
-  (`LyricTextRenderer`, `ArticulationRenderer`, `RestRenderer`, `BarRenderer`, `StaffElementRenderer`), and no
-  code uses it as a type. Each caller names the renderer that it calls.
 - **→ Pass 19f.** `StaffHeader` and `CautionaryKeySignature` have no common supertype, by decision of pass 18h:
-  add none for the two renderers. `StaffHeaderRenderer` does not implement `ElementRenderer`, because the header
-  is no element. The metrics of the header are private to `StaffHeader`; the renderer reads its positions.
+  add none for the two renderers.
+  The metrics of the header are private to `StaffHeader`; the renderer reads its positions.
 - **→ Pass 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
   the preview, a pending paste and a drag over the staff header.
 - **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
@@ -754,7 +751,7 @@ the reason for it is still in hand.
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
-- **→ Pass 18p, Pass 19c, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 18p, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind

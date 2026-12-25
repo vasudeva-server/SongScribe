@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteValue;
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.ui.renderer.RenderingUtils;
 
 /**
  * A {@link ListCellRenderer} for {@link BeatUnit} values that paints SMuFL music glyphs.
@@ -41,7 +41,7 @@ import songscribe.ui.renderer.RenderingUtils;
  */
 public final class DurationListCellRenderer implements ListCellRenderer<Object> {
 
-    private static final Font FONT = RenderingUtils.getMusicFont().deriveFont(24f);
+    private static final Font FONT = BravuraFont.font().deriveFont(24f);
     private static final int VERTICAL_PADDING_VIEW_PX = 8;
     private static final Dimension CELL_SIZE;
     private static final int BASELINE_Y_VIEW_PX;

@@ -45,7 +45,7 @@ import songscribe.layout.LyricConnectorLayout;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.renderer.LineInvariants;
+import songscribe.ui.renderer.LineHighlights;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -278,7 +278,7 @@ class LyricEditorTest extends E2ETest {
         var deadline = System.nanoTime() + PLAYBACK_TIMEOUT_NANOS;
 
         while (System.nanoTime() < deadline) {
-            var highlights = GuiActionRunner.execute(() -> new LineInvariants.Playing[]{
+            var highlights = GuiActionRunner.execute(() -> new LineHighlights.Playing[]{
                 score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
                 score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
             });
@@ -304,7 +304,7 @@ class LyricEditorTest extends E2ETest {
         fail("playback never reached " + note);
     }
 
-    private boolean isLine(LineInvariants.Playing playing, int lineIndex) {
+    private boolean isLine(LineHighlights.Playing playing, int lineIndex) {
         return AppDriver.readOnEventThread(() -> playing.line() == score.song().getLine(lineIndex));
     }
 

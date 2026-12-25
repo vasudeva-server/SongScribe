@@ -91,11 +91,11 @@ public final class EndingBracketGeometry {
         var split = ending.getSplitElement();
 
         var startElement = line.getElement(ending.getOpeningElementIndex());
-        var endElement = line.getElement(ending.range().end());
+        var closingElement = line.getElement(ending.getClosingElementIndex());
 
         // The split lies strictly between anchor and end, so both brackets always exist.
         var firstBracket = firstBracketRange(startElement, split, columnFn);
-        var secondBracket = secondBracketRange(ending, endElement, split, columnFn);
+        var secondBracket = secondBracketRange(ending, closingElement, split, columnFn);
 
         return new BracketRange.Pair(firstBracket, secondBracket);
     }
@@ -124,20 +124,20 @@ public final class EndingBracketGeometry {
 
     private static BracketRange secondBracketRange(
         Ending ending,
-        StaffElement endElement,
+        StaffElement closingElement,
         BarElement split,
         Function<? super StaffElement, ElementColumn> columnFn
     ) {
         var x1 = columnFn.apply(split).getXSs() + split.bar().openingAnchorSs();
-        var endBar = ending.getEndBar();
+        var closingColumn = columnFn.apply(closingElement);
         double x2;
 
-        if (endBar == null) {
-            x2 = columnFn.apply(endElement).getRightEdgeXSs()
-                + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT);
+        if (closingElement instanceof BarElement closingBar) {
+            x2 = closingColumn.getXSs() + closingBar.bar().closingAnchorSs();
         }
         else {
-            x2 = columnFn.apply(endBar).getXSs() + endBar.bar().closingAnchorSs();
+            x2 = closingColumn.getRightEdgeXSs()
+                + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.AUGMENTATION_DOT);
         }
 
         var closure = ending.isSecondBracketClosed()

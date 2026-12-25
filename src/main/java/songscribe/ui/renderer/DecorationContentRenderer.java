@@ -22,6 +22,7 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.layout.DecorationContent;
 import songscribe.layout.GlyphItem;
@@ -43,7 +44,7 @@ final class DecorationContentRenderer {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(
-                typeset.xSs(), RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants));
+                typeset.xSs(), invariants.layoutYToComponentYSs(typeset.ySs()));
             drawAtOrigin(g2, typeset.content(), color);
         }
     }
@@ -54,18 +55,18 @@ final class DecorationContentRenderer {
             g2.setColor(color);
 
             for (var item : content.items()) {
-                var text = switch (item) {
+                switch (item) {
                     case GlyphItem glyphItem -> {
-                        g2.setFont(RenderingUtils.musicFontAt(glyphItem.scale()));
-                        yield glyphItem.glyph().asString();
+                        var originSs =
+                            new Point2D.Double(glyphItem.xSs(), glyphItem.baselineOffsetSs());
+                        new ScaledGlyph(glyphItem.glyph(), glyphItem.scale()).draw(g2, originSs);
                     }
                     case TextItem textItem -> {
                         g2.setFont(textItem.scaledFont().awtFont());
-                        yield textItem.text();
+                        var baselineYSs = (float) textItem.baselineOffsetSs();
+                        g2.drawString(textItem.text(), (float) textItem.xSs(), baselineYSs);
                     }
-                };
-
-                g2.drawString(text, (float) item.xSs(), (float) item.baselineOffsetSs());
+                }
             }
         }
     }

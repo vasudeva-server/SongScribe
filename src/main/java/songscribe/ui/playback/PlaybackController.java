@@ -53,7 +53,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.renderer.LineInvariants;
+import songscribe.ui.renderer.LineHighlights;
 
 /**
  * Controls the playback of the score.
@@ -171,7 +171,7 @@ public final class PlaybackController {
 
         var line = score.getSong().getLine(location.lineIndex());
         var noteIndex = location.elementIndex();
-        var playing = new LineInvariants.Playing(line, noteIndex, line.precedingGraceNoteIndex(noteIndex));
+        var playing = new LineHighlights.Playing(line, noteIndex);
         var reached = linesReached(LyricPosition.at(line, noteIndex));
         var previous = highlightedLines;
 
@@ -213,7 +213,11 @@ public final class PlaybackController {
         return new HighlightedLines(first, last);
     }
 
-    private static void setPlaying(ScoreView score, int lineIndex, LineInvariants.@Nullable Playing playing) {
+    private static void setPlaying(
+        ScoreView score,
+        int lineIndex,
+        LineHighlights.@Nullable Playing playing
+    ) {
         var lineComponent = score.getLineComponent(lineIndex);
 
         if (lineComponent != null) {

@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -29,6 +28,7 @@ import java.util.function.DoubleSupplier;
 
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
@@ -70,7 +70,7 @@ public abstract class LyricsComponent extends ScoreComponent {
         try (var _ = GraphicsState.save(g2)) {
             var font = toViewFont(getLyricsFont());
             g2.setFont(font);
-            g2.setColor(Color.BLACK);
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
 
             var xViewPx = (float) blockLeftViewPx.getAsDouble();
             var yViewPx = (float) (marginTopViewPx() + TextMeasurement.fontMetrics(font).getAscent());

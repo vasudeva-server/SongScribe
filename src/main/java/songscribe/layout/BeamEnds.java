@@ -36,11 +36,7 @@ public record BeamEnds(NoteElement first, NoteElement last) {
         var halfStemSs = StemMetrics.halfWidthSs();
 
         return Footprint.spanning(
-            stemCenterXSs(first, direction, layoutResult) - halfStemSs,
-            stemCenterXSs(last, direction, layoutResult) + halfStemSs);
-    }
-
-    private static double stemCenterXSs(NoteElement note, Direction direction, LayoutResult layoutResult) {
-        return StemGeometry.stemCenterXSs(note, layoutResult.getElementXSs(note), direction);
+            layoutResult.stemCenterXSs(first, direction) - halfStemSs,
+            layoutResult.stemCenterXSs(last, direction) + halfStemSs);
     }
 }

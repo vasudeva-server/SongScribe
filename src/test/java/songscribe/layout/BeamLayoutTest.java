@@ -213,7 +213,7 @@ class BeamLayoutTest extends UnitTest {
         }
 
         double stemCenterXSs(NoteElement note) {
-            return StemGeometry.stemCenterXSs(note, result.requireElementColumn(note).getXSs(), beam.direction());
+            return result.stemCenterXSs(note, beam.direction());
         }
     }
 }

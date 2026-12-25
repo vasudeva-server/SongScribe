@@ -25,8 +25,8 @@ import java.util.Map;
 
 import songscribe.Strings;
 import songscribe.dom.Key;
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.ui.renderer.RenderingUtils;
 import songscribe.util.UIUtils;
 
 import static java.awt.font.TextAttribute.FONT;
@@ -69,7 +69,7 @@ public final class KeyDisplay {
 
         if (tonicHasAccidental(key)) {
             var glyphIndex = tonic.length() - 1;
-            var glyphFont = RenderingUtils.getMusicFont().deriveFont(labelFont.getSize2D());
+            var glyphFont = BravuraFont.font().deriveFont(labelFont.getSize2D());
             var tracking = LETTER_GLYPH_GAP_VIEW_PX / labelFont.getSize2D();
             var letterWithGapFont = labelFont.deriveFont(Map.of(TRACKING, tracking));
             attributed.addAttribute(FONT, glyphFont, glyphIndex, glyphIndex + 1);

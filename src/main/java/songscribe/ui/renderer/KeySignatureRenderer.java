@@ -66,11 +66,11 @@ public final class KeySignatureRenderer {
         LineInvariants invariants
     ) {
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(RenderingUtils.ELEMENT_COLOR);
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
 
             if (placement instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
                 BarRenderer.drawSingleBarLine(
-                    g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.getMiddleLineYSs()));
+                    g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.middleLineYSs()));
             }
 
             drawRun(g2, placement.extent().accidentals(), placement.accidentalsXSs(), invariants);
@@ -86,25 +86,17 @@ public final class KeySignatureRenderer {
         double xPosSs,
         LineInvariants invariants
     ) {
-        if (accidentals.isEmpty()) {
-            return;
-        }
+        var middleLineYSs = invariants.middleLineYSs();
+        var penXSs = xPosSs;
 
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(RenderingUtils.MUSIC_FONT);
+        for (var i = 0; i < accidentals.size(); i++) {
+            var accidental = accidentals.get(i);
+            var ySs = middleLineYSs + accidental.staffPositionSp() * Staff.HALF_SPACE_SS;
+            var next = i + 1 < accidentals.size() ? accidentals.get(i + 1) : null;
 
-            var middleLineYSs = invariants.getMiddleLineYSs();
-            var penXSs = xPosSs;
-
-            for (var i = 0; i < accidentals.size(); i++) {
-                var accidental = accidentals.get(i);
-                var ySs = middleLineYSs + accidental.staffPositionSp() * Staff.HALF_SPACE_SS;
-                var next = i + 1 < accidentals.size() ? accidentals.get(i + 1) : null;
-
-                penXSs += accidental.leadingGapSs();
-                g2.drawString(accidental.glyph().asString(), (float) penXSs, (float) ySs);
-                penXSs += accidental.advanceSs(next);
-            }
+            penXSs += accidental.leadingGapSs();
+            ScaledGlyph.atDesignSize(accidental.glyph()).draw(g2, new Point2D.Double(penXSs, ySs));
+            penXSs += accidental.advanceSs(next);
         }
     }
 }

@@ -82,10 +82,10 @@ import org.slf4j.LoggerFactory;
 import songscribe.font.LocalFonts;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.SourceSans3Font;
+import songscribe.smufl.BravuraFont;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.renderer.RenderingUtils;
 
 // java.desktop exports both java.awt.event.MouseEvent and org.w3c.dom.events.MouseEvent,
 // so the module import above leaves the simple name ambiguous. A single-type import wins
@@ -732,7 +732,7 @@ public final class UIUtils {
         if (text.startsWith("@")) {
             font = MusescoreIconFont.font();
         } else if (text.startsWith("#")) {
-            font = RenderingUtils.getMusicFont();
+            font = BravuraFont.font();
         }
 
         if (font != null) {

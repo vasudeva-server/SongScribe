@@ -32,12 +32,15 @@ import org.jspecify.annotations.Nullable;
  *                           the element that opened it within its line; for the hyphen of a word
  *                           that enters the line, the line's first element that can bear a
  *                           syllable; {@code null} for a melisma continued from the previous line
+ * @param endElementIndex    the element of the line that {@code endXSs} is placed from, or
+ *                           {@code null} when the connector ends at the edge of the staff
  */
 public record LyricConnectorLayout(
     double startXSs,
     double endXSs,
     Kind kind,
-    @Nullable Integer sourceElementIndex
+    @Nullable Integer sourceElementIndex,
+    @Nullable Integer endElementIndex
 ) {
 
     public enum Kind {

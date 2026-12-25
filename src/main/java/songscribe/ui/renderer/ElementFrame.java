@@ -20,122 +20,51 @@
 
 package songscribe.ui.renderer;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.stacking.NoteAttachedStacker;
 
-/**
- * Per-element rendering state, built fresh for each element a {@code LineRenderer} visits
- * (shared for line-level passes via {@link #LINE_LEVEL}). {@link #decorationLayoutsFor}
- * memoizes its result, so the stacking pass runs at most once per frame.
- */
-public final class ElementFrame {
+/** What one element that is being drawn is to its line. */
+public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.Preview {
 
     /**
-     * The grace-note insertion preview's displacement of the elements from {@code fromIndex}
-     * onward, by {@code shiftSs} staff spaces.
+     * Every renderer that draws an element at a horizontal position asks this. No device-pixel
+     * snapping.
      */
-    public record PreviewShift(int fromIndex, double shiftSs) {
-
-        public boolean displaces(int index) {
-            return index >= fromIndex;
-        }
-    }
-
-    public static final ElementFrame LINE_LEVEL = new ElementFrame(null, Double.NaN, null);
-
-    private final @Nullable Integer currentElementIndex;
-    private final double overrideElementXSs;
-    private final @Nullable PreviewShift previewShift;
-
-    private @Nullable StaffElement decorationLayoutsElement;
-    private @Nullable LineInvariants decorationLayoutsInvariants;
-    private @Nullable DecorationLayouts decorationLayoutsCache;
-
-    private ElementFrame(
-        @Nullable Integer currentElementIndex, double overrideElementXSs, @Nullable PreviewShift previewShift
-    ) {
-        this.currentElementIndex = currentElementIndex;
-        this.overrideElementXSs = overrideElementXSs;
-        this.previewShift = previewShift;
-    }
-
-    public static ElementFrame lineLevelWithPreviewShift(int fromIndex, double shiftSs) {
-        return new ElementFrame(
-            LINE_LEVEL.currentElementIndex(),
-            LINE_LEVEL.overrideElementXSs(),
-            new PreviewShift(fromIndex, shiftSs)
-        );
-    }
+    double resolveElementXSs(StaffElement element, LineInvariants invariants);
 
     /**
-     * @param elementIndex index of the element within the line, or {@code null} for a
-     *                     line-level pass
-     * @param overrideXSs  exact X in staff spaces, or {@link Double#NaN} for no override
-     */
-    public ElementFrame withElement(@Nullable Integer elementIndex, double overrideXSs) {
-        return new ElementFrame(elementIndex, overrideXSs, previewShift);
-    }
-
-    /**
-     * {@code null} during line-level passes.
-     */
-    public @Nullable Integer currentElementIndex() {
-        return currentElementIndex;
-    }
-
-    /**
-     * {@link Double#NaN} when no override applies.
-     */
-    public double overrideElementXSs() {
-        return overrideElementXSs;
-    }
-
-    /** Null when no shift applies. */
-    public @Nullable PreviewShift previewShift() {
-        return previewShift;
-    }
-
-    public boolean hasOverrideElementX() {
-        return !Double.isNaN(overrideElementXSs);
-    }
-
-    /**
-     * Every renderer that draws an element at a horizontal position asks this, so a preview
-     * moves all of them together. No device-pixel snapping.
-     */
-    public double resolveElementXSs(StaffElement element, LineInvariants invariants) {
-        if (hasOverrideElementX()) {
-            return overrideElementXSs;
-        }
-
-        return invariants.getLayoutResult().getElementXSs(element);
-    }
-
-    /**
-     * Every renderer of a note-attached decoration asks this, so a previewed note's
+     * Every renderer of a decoration of a note that can be a preview asks this, so a previewed note's
      * decorations stack where the committed note's would.
      */
-    public DecorationLayouts decorationLayoutsFor(StaffElement element, LineInvariants invariants) {
-        if (decorationLayoutsCache == null
-            || decorationLayoutsElement != element
-            || decorationLayoutsInvariants != invariants) {
-            decorationLayoutsElement = element;
-            decorationLayoutsInvariants = invariants;
-            decorationLayoutsCache = computeDecorationLayoutsFor(element, invariants);
+    DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants);
+
+    /** An element of the line, at {@code elementIndex}. */
+    record InLine(int elementIndex) implements ElementFrame {
+
+        @Override
+        public double resolveElementXSs(StaffElement element, LineInvariants invariants) {
+            return invariants.layoutResult().getElementXSs(element);
         }
 
-        return decorationLayoutsCache;
+        @Override
+        public DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants) {
+            return invariants.layoutResult().decorationLayouts();
+        }
     }
 
-    private DecorationLayouts computeDecorationLayoutsFor(StaffElement element, LineInvariants invariants) {
-        if (hasOverrideElementX() && element instanceof NoteElement note) {
-            return NoteAttachedStacker.computePreviewDecorationLayouts(note, overrideElementXSs);
+    /** The insertion preview, which is not in the line. It is drawn at the origin of X. */
+    record Preview() implements ElementFrame {
+
+        @Override
+        public double resolveElementXSs(StaffElement element, LineInvariants invariants) {
+            return 0;
         }
 
-        return invariants.getLayoutResult().decorationLayouts();
+        @Override
+        public DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants) {
+            return NoteAttachedStacker.computePreviewDecorationLayouts(note, 0);
+        }
     }
 }

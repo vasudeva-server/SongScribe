@@ -27,14 +27,13 @@ import java.awt.geom.Point2D;
 
 import songscribe.dom.ArticulationInk;
 import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
-public final class ArticulationRenderer implements ElementRenderer<StaffElement> {
+public final class ArticulationRenderer {
 
     private static final ArticulationRenderer INSTANCE = new ArticulationRenderer();
 
@@ -45,17 +44,12 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        StaffElement element,
+        NoteElement note,
         Graphics2D g2
     ) {
-        if (!(element instanceof NoteElement note) || note.getArticulations().isEmpty()) {
-            return;
-        }
-
         var decorationLayouts = frame.decorationLayoutsFor(note, invariants);
 
         try (var _ = GraphicsState.save(g2)) {
@@ -70,9 +64,12 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
 
                 // Each articulation is selectable on its own, so the color is decided per
                 // articulation rather than once for the note. Neither glyph helper sets a
-                // color, so this is the only place it can be set.
-                g2.setColor(RenderingUtils.decorationColor(
-                    new HitTarget.Articulation(note, articulation.getType()), element, invariants, frame));
+                // color, so this is the only place it can be set. The preview keeps the color
+                // that the caller set.
+                if (frame instanceof ElementFrame.InLine(var elementIndex)) {
+                    g2.setColor(invariants.highlights().decorationColor(
+                        new HitTarget.Articulation(note, articulation.getType()), elementIndex));
+                }
 
                 switch (articulation.getType().ink()) {
                     case ArticulationInk.Glyphs glyphs ->
@@ -90,10 +87,11 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         LineInvariants invariants,
         SMuFLGlyph glyph) {
 
-        var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(layout.xSs(), glyph);
-        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(componentTopYSs, glyph);
-        RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
+        var componentTopYSs = invariants.layoutYToComponentYSs(layout.ySs());
+        var scaled = ScaledGlyph.atDesignSize(glyph);
+        var originSs = new Point2D.Double(
+            scaled.originXSs(layout.xSs()), scaled.originYSs(componentTopYSs));
+        scaled.draw(g2, originSs);
     }
 
     private static void drawOutline(
@@ -104,7 +102,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
     ) {
         var bounds = outline.getBounds2D();
 
-        var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
+        var componentTopYSs = invariants.layoutYToComponentYSs(layout.ySs());
         var xSs = layout.xSs() - bounds.getMinX();
         var ySs = componentTopYSs - bounds.getMinY();
 

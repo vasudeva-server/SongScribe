@@ -20,8 +20,13 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
+
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
+import songscribe.util.GraphicsState;
 
 /**
  * A SMuFL glyph drawn at a uniform scale of its design size, in both X and Y.
@@ -43,5 +48,33 @@ record ScaledGlyph(SMuFLGlyph glyph, double scale) {
      */
     double inkTopYSs() {
         return SMuFLMetadata.bboxSs(glyph).topSs() * scale;
+    }
+
+    /**
+     * The origin X that puts the left edge of the ink at {@code leftXSs}. Layout positions are that
+     * edge, but SMuFL glyphs are drawn from their origin, and the ink of a glyph can start to the
+     * left or to the right of it.
+     */
+    double originXSs(double leftXSs) {
+        return leftXSs - SMuFLMetadata.bboxSs(glyph).leftSs() * scale;
+    }
+
+    /**
+     * The origin Y that puts the top edge of the ink at {@code topYSs}. Layout positions are that
+     * edge, but SMuFL glyphs are drawn from their origin; {@code topY + height} would place a glyph
+     * that extends below its origin too low.
+     */
+    double originYSs(double topYSs) {
+        return topYSs - inkTopYSs();
+    }
+
+    /**
+     * Draws in the color that is set on {@code g2}.
+     */
+    void draw(Graphics2D g2, Point2D originSs) {
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setFont(BravuraFont.fontAt(scale));
+            g2.drawString(glyph.asString(), (float) originSs.getX(), (float) originSs.getY());
+        }
     }
 }

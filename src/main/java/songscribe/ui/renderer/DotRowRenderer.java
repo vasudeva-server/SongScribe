@@ -21,11 +21,27 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
-@FunctionalInterface
-public interface ElementRenderer<T> {
+import songscribe.layout.DotRow;
+import songscribe.smufl.SMuFLGlyph;
 
-    void render(LineInvariants invariants, ElementFrame frame, T element, Graphics2D g2);
+/** Draws a row of augmentation dots. */
+final class DotRowRenderer {
 
+    private DotRowRenderer() {
+    }
 
+    /**
+     * Draws in the color that is set on {@code g2}.
+     *
+     * @param g2 the graphics, translated to the origin of the note or the rest
+     */
+    static void draw(Graphics2D g2, DotRow row) {
+        var dot = ScaledGlyph.atDesignSize(SMuFLGlyph.AUGMENTATION_DOT);
+
+        for (var dotXSs : row.xsSs()) {
+            dot.draw(g2, new Point2D.Double(dotXSs, row.yOffsetSs()));
+        }
+    }
 }

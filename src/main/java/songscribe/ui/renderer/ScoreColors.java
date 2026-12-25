@@ -25,12 +25,23 @@ import java.awt.Color;
 import songscribe.ui.FlatLafKey;
 
 /**
- * The colors of the theme that the score is drawn in.
+ * The colors that the score is drawn in.
  * <p>
- * Do not keep a color past one paint: each call reads the current theme, so a kept color stays
- * that of the old theme after the appearance changes.
+ * Do not keep the color of a getter past one paint: each call reads the current theme, so a kept
+ * color stays that of the old theme after the appearance changes.
  */
 public final class ScoreColors {
+
+    /** Whatever nothing highlights. */
+    public static final Color ELEMENT_COLOR = Color.BLACK;
+
+    public static final Color STAFF_LINE_COLOR = Color.BLACK;
+
+    /** A grace note that the next click cancels. */
+    public static final Color PENDING_CANCEL_COLOR = Color.RED;
+
+    /** The element that the pending insertion replaces. */
+    static final Color REPLACED_ELEMENT_COLOR = new Color(249, 161, 161);
 
     private ScoreColors() {
     }
@@ -52,6 +63,10 @@ public final class ScoreColors {
      * shows something wrong with the document.
      */
     public static Color getLintColor() {
+        return getOverflowColor();
+    }
+
+    public static Color getOverflowColor() {
         return FlatLafKey.SCORE_OVERFLOW_COLOR.get();
     }
 }

@@ -25,7 +25,7 @@ import java.awt.Graphics2D;
 /**
  * Draws the song's tempo at the right edge of the first line's staff header. A double-click
  * on the mark opens the tempo dialog, but the mark can never be selected, hovered or played back,
- * so it always paints in {@link RenderingUtils#ELEMENT_COLOR}.
+ * so it always paints in {@link ScoreColors#ELEMENT_COLOR}.
  */
 public final class SongTempoMarkRenderer {
 
@@ -39,12 +39,12 @@ public final class SongTempoMarkRenderer {
     }
 
     public void render(LineInvariants invariants, Graphics2D g2) {
-        var typeset = invariants.getLayoutResult().decorationLayouts().songTempoMark();
+        var typeset = invariants.layoutResult().decorationLayouts().songTempoMark();
 
         if (typeset == null) {
             return;
         }
 
-        DecorationContentRenderer.draw(g2, typeset, invariants, RenderingUtils.ELEMENT_COLOR);
+        DecorationContentRenderer.draw(g2, typeset, invariants, ScoreColors.ELEMENT_COLOR);
     }
 }

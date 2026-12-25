@@ -32,8 +32,10 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
+import songscribe.dom.ElementType;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -158,6 +160,15 @@ public final class LayoutResult {
      */
     public double getElementXSs(StaffElement element) {
         return requireElementColumn(element).getXSs();
+    }
+
+    /**
+     * @param note      an element of the line this result lays out, that satisfies
+     *                  {@link ElementType#isNoteWithStem()}
+     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
+     */
+    public double stemCenterXSs(NoteElement note, Direction direction) {
+        return StemGeometry.stemCenterXSs(note, getElementXSs(note), direction);
     }
 
     /**

@@ -31,7 +31,7 @@ import songscribe.engraving.Staff;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
-public final class BarRenderer implements ElementRenderer<BarElement> {
+public final class BarRenderer {
 
     private static final BarRenderer INSTANCE = new BarRenderer();
 
@@ -42,7 +42,6 @@ public final class BarRenderer implements ElementRenderer<BarElement> {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
@@ -52,7 +51,7 @@ public final class BarRenderer implements ElementRenderer<BarElement> {
         var barXSs = frame.resolveElementXSs(element, invariants);
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(barXSs, invariants.getMiddleLineYSs());
+            g2.translate(barXSs, invariants.middleLineYSs());
             drawStrokes(g2, element.bar(), new Point2D.Double());
         }
     }
@@ -77,8 +76,8 @@ public final class BarRenderer implements ElementRenderer<BarElement> {
             switch (stroke) {
                 case THIN, THICK ->
                     g2.fill(new Rectangle2D.Double(xSs, topYSs, stroke.widthSs(), bottomYSs - topYSs));
-                case DOTS -> RenderingUtils.drawBravuraGlyph(
-                    g2, SMuFLGlyph.REPEAT_DOTS, new Point2D.Double(xSs, bottomYSs));
+                case DOTS -> ScaledGlyph.atDesignSize(SMuFLGlyph.REPEAT_DOTS)
+                    .draw(g2, new Point2D.Double(xSs, bottomYSs));
             }
 
             xSs += stroke.widthSs() + BarStroke.SEPARATION_SS;

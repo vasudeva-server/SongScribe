@@ -25,6 +25,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Hairpin;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
@@ -51,28 +53,30 @@ public final class HairpinRenderer {
 
     private static Line2D.Double[] computeHairpinLines(
         LayoutResult.DecorationLayout layout,
-        Hairpin.Kind kind,
-        LineInvariants invariants
+        Hairpin hairpin,
+        LineInvariants invariants,
+        @Nullable PreviewShift previewShift
     ) {
+        var startShiftSs = PreviewShift.shiftSsAt(previewShift, hairpin.requireAnchorElementIndex());
+        var endShiftSs = PreviewShift.shiftSsAt(previewShift, hairpin.requireEndElementIndex());
         var boundsSs = new Rectangle2D.Double(
-            layout.xSs(),
-            RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants),
-            layout.widthSs(),
+            layout.xSs() + startShiftSs,
+            invariants.layoutYToComponentYSs(layout.ySs()),
+            layout.widthSs() + endShiftSs - startShiftSs,
             layout.heightSs());
 
-        return HairpinShape.lines(boundsSs, kind.closedTip());
+        return HairpinShape.lines(boundsSs, hairpin.getKind().closedTip());
     }
 
     private void renderSingleHairpin(
         Hairpin hairpin,
         LayoutResult.DecorationLayout layout,
         Graphics2D g2,
-        LineInvariants invariants
+        LineInvariants invariants,
+        @Nullable PreviewShift previewShift
     ) {
         try (var _ = GraphicsState.save(g2)) {
-            // A hairpin belongs to no single note, so it has no owner whose color it could take.
-            g2.setColor(RenderingUtils.decorationColor(
-                new HitTarget.Hairpin(hairpin), null, invariants, ElementFrame.LINE_LEVEL));
+            g2.setColor(invariants.highlights().decorationColor(new HitTarget.Hairpin(hairpin)));
             // CAP_ROUND is intentional: its cap extends past the endpoint, so both lines
             // overlap at the narrow tip and fill it solidly. GraphicUtils.drawRoundedLine
             // keeps ends within endpoints, which leaves the tip visually unclosed.
@@ -82,7 +86,7 @@ public final class HairpinRenderer {
                 BasicStroke.JOIN_ROUND
             ));
 
-            for (var line : computeHairpinLines(layout, hairpin.getKind(), invariants)) {
+            for (var line : computeHairpinLines(layout, hairpin, invariants, previewShift)) {
                 g2.draw(line);
             }
         }
@@ -90,12 +94,13 @@ public final class HairpinRenderer {
 
     public void renderHairpinsFromLine(
         Graphics2D g2,
-        LineInvariants invariants
+        LineInvariants invariants,
+        @Nullable PreviewShift previewShift
     ) {
-        var decorationLayouts = invariants.getLayoutResult().decorationLayouts();
+        var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
         for (var entry : decorationLayouts.getDecorationLayoutsByType(Hairpin.class)) {
-            renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants);
+            renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants, previewShift);
         }
     }
 

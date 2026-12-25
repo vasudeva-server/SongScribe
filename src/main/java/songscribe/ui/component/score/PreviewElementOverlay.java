@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
+import songscribe.ui.renderer.ElementFrame;
+import songscribe.ui.renderer.ElementPass;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
 
@@ -86,23 +88,16 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             preview.element());
     }
 
-    /**
-     * The X override is zero but still <em>set</em>: sub-renderers detect preview rendering
-     * through {@code hasOverrideElementX()} and would otherwise look the preview element up in
-     * the layout, where it does not exist.
-     */
     private static DisplayList recordPreviewElement(
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
         var element = preview.element();
         var invariants = line.previewInvariants();
-        var frame = line.lineFrame().withElement(null, 0);
+        var frame = new ElementFrame.Preview();
 
         return DisplayList.record(g2 -> {
-            StaffElementRenderer.getInstance().render(invariants, frame, element, g2);
+            StaffElementRenderer.getInstance().render(new ElementPass(invariants, null), frame, element, g2);
 
-            // The override X remains set, so the articulation renderer places itself against the
-            // same origin as the note head.
             if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
                 ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
             }

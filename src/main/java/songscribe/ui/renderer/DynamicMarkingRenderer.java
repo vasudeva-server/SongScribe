@@ -40,22 +40,23 @@ public final class DynamicMarkingRenderer {
 
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<DynamicAttachment, DecorationLayout> placed,
         Graphics2D g2
     ) {
         var glyph = placed.attachment().getType().getGlyph();
         var decorationLayout = placed.layout();
-        var dynamicTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(decorationLayout.xSs(), glyph);
-        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(dynamicTopYSs, glyph);
+        var dynamicTopYSs = invariants.layoutYToComponentYSs(decorationLayout.ySs());
+        var scaled = ScaledGlyph.atDesignSize(glyph);
+        var xSs = scaled.originXSs(decorationLayout.xSs());
+        var ySs = scaled.originYSs(dynamicTopYSs);
 
         try (var _ = GraphicsState.save(g2)) {
             // The dynamic is selectable on its own, so the color is keyed on the attachment
             // rather than on the note it hangs off.
-            g2.setColor(RenderingUtils.decorationColor(
-                placed.hitTarget(), placed.element(), invariants, frame));
-            RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
+            g2.setColor(invariants.highlights().decorationColor(
+                placed.hitTarget(), frame.elementIndex()));
+            scaled.draw(g2, new Point2D.Double(xSs, ySs));
         }
     }
 }

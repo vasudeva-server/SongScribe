@@ -44,7 +44,7 @@ public final class TempoChangeRenderer extends MetronomeRenderer {
      */
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<TempoChangeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {

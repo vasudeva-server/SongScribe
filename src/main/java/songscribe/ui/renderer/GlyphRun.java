@@ -21,9 +21,7 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
-
-import songscribe.smufl.SMuFLMetadata;
-import songscribe.util.GraphicsState;
+import java.awt.geom.Point2D;
 
 /**
  * A SMuFL line segment glyph tiled {@code count} times along one baseline.
@@ -93,17 +91,8 @@ record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs
      * @param g2 the graphics context, with the staff-space transform applied
      */
     void draw(Graphics2D g2) {
-        var glyph = tile.glyph();
-        var designAdvanceSs = SMuFLMetadata.advanceWidthSs(glyph);
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(RenderingUtils.MUSIC_FONT);
-            g2.translate(startXSs, baselineYSs);
-            g2.scale(tile.scale(), tile.scale());
-
-            for (var i = 0; i < count; i++) {
-                g2.drawString(glyph.asString(), (float) (i * designAdvanceSs), 0f);
-            }
+        for (var i = 0; i < count; i++) {
+            tile.draw(g2, new Point2D.Double(startXSs + i * tile.advanceSs(), baselineYSs));
         }
     }
 }

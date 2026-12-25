@@ -101,6 +101,9 @@ when the user changes the decision.
   after placement.
 - While a grace note waits for its host between the two notes of a glissando, that glissando is hidden. It
   comes back when the user cancels.
+- During the preview of a grace note's host, every mark follows its notes as they slide right. Each end of a
+  beam, tie, tuplet bracket, trill, ending, hairpin, lyric hyphen or lyric extender moves with its own note,
+  so a mark that spans the insertion point stretches.
 - When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
   Messages panel reports it with the reason "Its two notes sound the same pitch."
 - A fall starts 0.4 staff space right of its note's head, or of its last dot. LilyPond's 0.5 is too wide.

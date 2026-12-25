@@ -20,12 +20,13 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
 import songscribe.util.GraphicsState;
 
-public final class RestRenderer implements ElementRenderer<RestElement> {
+public final class RestRenderer {
 
     private static final RestRenderer INSTANCE = new RestRenderer();
 
@@ -36,7 +37,6 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
@@ -44,15 +44,14 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
         Graphics2D g2
     ) {
         var restXSs = frame.resolveElementXSs(element, invariants);
-        var restYSs = calculateRestYSs(element, invariants.getMiddleLineYSs());
+        var restYSs = calculateRestYSs(element, invariants.middleLineYSs());
 
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(restXSs, restYSs);
-            g2.setFont(RenderingUtils.MUSIC_FONT);
             // Note: Don't set color here - respect the color set by the caller
             // (e.g., blue for insertion notes, black for song notes)
-            g2.drawString(element.glyph().asString(), 0f, 0f);
-            RenderingUtils.drawDots(g2, DotGeometry.dotRow(element));
+            ScaledGlyph.atDesignSize(element.glyph()).draw(g2, new Point2D.Double());
+            DotRowRenderer.draw(g2, DotGeometry.dotRow(element));
         }
     }
 

@@ -41,19 +41,20 @@ public final class FermataRenderer {
 
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<FermataAttachment, DecorationLayout> placed,
         Graphics2D g2
     ) {
         var decorationLayout = placed.layout();
-        var fermataTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-        var xSs = RenderingUtils.glyphOriginXSsFromLayoutLeft(decorationLayout.xSs(), SMuFLGlyph.FERMATA_ABOVE);
-        var ySs = RenderingUtils.glyphOriginYSsFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
+        var fermataTopYSs = invariants.layoutYToComponentYSs(decorationLayout.ySs());
+        var fermata = ScaledGlyph.atDesignSize(SMuFLGlyph.FERMATA_ABOVE);
+        var xSs = fermata.originXSs(decorationLayout.xSs());
+        var ySs = fermata.originYSs(fermataTopYSs);
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(RenderingUtils.decorationColor(
-                placed.hitTarget(), placed.element(), invariants, frame));
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, new Point2D.Double(xSs, ySs));
+            g2.setColor(invariants.highlights().decorationColor(
+                placed.hitTarget(), frame.elementIndex()));
+            fermata.draw(g2, new Point2D.Double(xSs, ySs));
         }
     }
 }

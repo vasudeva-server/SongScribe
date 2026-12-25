@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -32,8 +31,8 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
 import songscribe.font.TextMeasurement;
-import songscribe.ui.FlatLafKey;
 import songscribe.ui.ViewScale;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
@@ -157,8 +156,8 @@ final class TitleText {
             // precedence over it.
             g2.setColor(
                 measured.clamped()
-                    ? FlatLafKey.SCORE_OVERFLOW_COLOR.get()
-                    : Color.BLACK
+                    ? ScoreColors.getOverflowColor()
+                    : ScoreColors.ELEMENT_COLOR
             );
 
             var lineHeightViewPx = metrics.getHeight();

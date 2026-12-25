@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
@@ -28,6 +27,7 @@ import java.awt.geom.Point2D;
 import songscribe.dom.Ss;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
@@ -58,7 +58,7 @@ public class FootnotesComponent extends ScoreComponent {
         try (var _ = GraphicsState.save(g2)) {
             var font = toViewFont(getFont());
             g2.setFont(font);
-            g2.setColor(Color.BLACK);
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
 
             var metrics = TextMeasurement.fontMetrics(font);
 

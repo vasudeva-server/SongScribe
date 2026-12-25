@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -33,6 +32,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
 /**
@@ -85,7 +85,7 @@ public class TranslationComponent extends ScoreComponent {
 
             var headerFont = headerFont(lyricsFont);
             g2.setFont(headerFont);
-            g2.setColor(Color.BLACK);
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
 
             var headerText = headerText(song);
             var headerMetrics = TextMeasurement.fontMetrics(headerFont);

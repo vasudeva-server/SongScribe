@@ -30,15 +30,15 @@ public abstract class MetronomeRenderer {
 
     protected void renderAttachment(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<? extends MetronomeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {
         // A metronome marking is selectable in its own right, so its selection is folded into
         // the color resolved from the owner note rather than applied over it: an unselected
         // marking still follows its note through playback, hover and range selection.
-        var color = RenderingUtils.decorationColor(
-            placed.hitTarget(), placed.element(), invariants, frame);
+        var color = invariants.highlights().decorationColor(
+            placed.hitTarget(), frame.elementIndex());
 
         DecorationContentRenderer.draw(g2, placed.layout(), invariants, color);
     }

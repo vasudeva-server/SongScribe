@@ -39,7 +39,7 @@ public final class BeatChangeRenderer extends MetronomeRenderer {
 
     public void render(
         LineInvariants invariants,
-        ElementFrame frame,
+        ElementFrame.InLine frame,
         PlacedAttachment<BeatChangeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {

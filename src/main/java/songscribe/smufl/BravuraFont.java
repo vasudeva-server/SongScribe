@@ -24,6 +24,8 @@ import java.awt.Font;
 import java.awt.Shape;
 import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import songscribe.font.LocalFonts;
 
@@ -45,6 +47,8 @@ public final class BravuraFont {
 
     private static final FontRenderContext OUTLINE_FRC = new FontRenderContext(null, false, false);
 
+    private static final Map<Double, Font> SCALED_FONTS = new ConcurrentHashMap<>();
+
     private BravuraFont() {
     }
 
@@ -56,6 +60,19 @@ public final class BravuraFont {
      */
     public static Font font() {
         return Holder.INSTANCE;
+    }
+
+    /**
+     * @param share the share of the full size, from a fixed set of values: the font of each
+     *     distinct value is kept for the life of the app
+     */
+    public static Font fontAt(double share) {
+        if (share == 1) {
+            return font();
+        }
+
+        return SCALED_FONTS.computeIfAbsent(
+            share, key -> font().deriveFont((float) (SIZE_SS * key)));
     }
 
     /**

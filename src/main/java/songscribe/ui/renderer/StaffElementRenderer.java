@@ -21,6 +21,7 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 
@@ -41,9 +42,10 @@ import songscribe.layout.Beaming;
 import songscribe.layout.DotGeometry;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.StemGeometry;
+import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-public final class StaffElementRenderer implements ElementRenderer<StaffElement> {
+public final class StaffElementRenderer {
     // Half the beam thickness in ss, used to tuck beamed stems inside the beam
     // so they don't peek past the outer edge when the beam is angled.
     private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
@@ -53,6 +55,9 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
     private static final StaffElementRenderer INSTANCE = new StaffElementRenderer();
 
+    private record NoteInFrame(NoteElement note, ElementFrame frame, Beaming beaming) {
+    }
+
     private StaffElementRenderer() {
     }
 
@@ -60,13 +65,14 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         return INSTANCE;
     }
 
-    @Override
     public void render(
-        LineInvariants invariants,
+        ElementPass pass,
         ElementFrame frame,
         StaffElement element,
         Graphics2D g2
     ) {
+        var invariants = pass.invariants();
+
         switch (element) {
             case RestElement rest ->
                 RestRenderer.getInstance().render(invariants, frame, rest, g2);
@@ -74,26 +80,27 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             case BarElement bar -> BarRenderer.getInstance().render(invariants, frame, bar, g2);
             case KeyChangeElement keyChange ->
                 KeySignatureRenderer.getInstance().renderMidLine(invariants, frame, keyChange, g2);
-            case NoteElement note -> renderNote(note, g2, invariants, frame);
+            case NoteElement note -> renderNote(note, g2, pass, frame);
         }
     }
 
     private void renderNote(
         NoteElement element,
         Graphics2D g2,
-        LineInvariants invariants,
+        ElementPass pass,
         ElementFrame frame
     ) {
+        var invariants = pass.invariants();
+
         // Note: Don't set color here - respect the color set by the caller
         // (e.g., blue for insertion notes, black for song notes)
         try (var _ = GraphicsState.save(g2)) {
             var noteXSs = frame.resolveElementXSs(element, invariants);
-            var noteYSs = invariants.getMiddleLineYSs() + element.getStaffPosition().toSs();
+            var noteYSs = invariants.middleLineYSs() + element.getStaffPosition().toSs();
 
             g2.translate(noteXSs, noteYSs);
-            g2.setFont(RenderingUtils.MUSIC_FONT);
 
-            renderNoteHead(g2, element, noteBeaming(element, invariants), invariants);
+            renderNoteHead(g2, element, pass, frame);
             renderLedgerLines(g2, element);
             renderAccidental(g2, element, invariants, frame);
         }
@@ -110,33 +117,37 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // The glyph and its seat both come from the element's type, and the hit rect is built
         // from that same staff position, so the drawn glyph and its clickable area cannot
         // disagree.
-        var breathYSs = invariants.getMiddleLineYSs() + element.seatSp().toSs();
+        var breathYSs = invariants.middleLineYSs() + element.seatSp().toSs();
 
-        RenderingUtils.drawBravuraGlyph(g2, element.glyph(), new Point2D.Double(breathXSs, breathYSs));
+        ScaledGlyph.atDesignSize(element.glyph())
+            .draw(g2, new Point2D.Double(breathXSs, breathYSs));
     }
 
     private void renderNoteHead(
         Graphics2D g2,
         NoteElement note,
-        Beaming beaming,
-        LineInvariants invariants
+        ElementPass pass,
+        ElementFrame frame
     ) {
-        var glyph = note.notehead().glyph();
-        // Note: Don't set color here - respect the color set by the caller
+        var invariants = pass.invariants();
 
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(RenderingUtils.musicFontAt(note.getType().partScales().head()));
-            g2.drawString(glyph.asString(), 0f, 0f);
-        }
+        // Note: Don't set color here - respect the color set by the caller
+        new ScaledGlyph(note.notehead().glyph(), note.getType().partScales().head())
+            .draw(g2, new Point2D.Double());
+
+        // The insertion preview is not an element of the line, so it belongs to no beam.
+        var beaming = frame instanceof ElementFrame.InLine(var elementIndex)
+            ? Beaming.of(invariants.line(), elementIndex)
+            : Beaming.UNBEAMED;
 
         // Beamed notes need their stems to connect to the beams.
-        var stemTipSs = renderStem(g2, note, beaming, invariants);
+        var stemTipSs = renderStem(g2, new NoteInFrame(note, frame, beaming), pass);
 
         if (beaming == Beaming.UNBEAMED) {
             renderFlags(g2, note, stemTipSs);
         }
 
-        RenderingUtils.drawDots(g2, DotGeometry.dotRow(note, beaming));
+        DotRowRenderer.draw(g2, DotGeometry.dotRow(note, beaming));
     }
 
     /**
@@ -146,10 +157,10 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
      */
     private Point2D.@Nullable Double renderStem(
         Graphics2D g2,
-        NoteElement note,
-        Beaming beaming,
-        LineInvariants invariants
+        NoteInFrame noteInFrame,
+        ElementPass pass
     ) {
+        var note = noteInFrame.note();
         var noteType = note.getType();
 
         if (!noteType.isNoteWithStem()) {
@@ -169,7 +180,8 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // stem center — out of alignment with it.
         var stemLeftXSs = geom.stemLeftXSs();
 
-        var layoutResult = invariants.getLayoutResult();
+        var invariants = pass.invariants();
+        var layoutResult = invariants.layoutResult();
         var stemLayout = layoutResult.getStemLayout(note);
         double stemTipYSs;
         int frenchShorteningLevels;
@@ -185,17 +197,27 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         }
 
         var beamThickeningSs = 0.0;
-        var beamed = beaming == Beaming.BEAMED;
+        var beamed = noteInFrame.beaming() == Beaming.BEAMED;
 
-        if (beamed) {
-            var line = invariants.requireCurrentLine();
-            var beam = line.spanRegistry().findBeamAt(line.getElementIndex(note));
+        if (beamed && noteInFrame.frame() instanceof ElementFrame.InLine(var elementIndex)) {
+            var beam = invariants.line().spanRegistry().findBeamAt(elementIndex);
 
             if (beam != null) {
                 var beamLayout = layoutResult.getBeamLayout(beam);
 
                 if (beamLayout != null) {
                     beamThickeningSs = beamLayout.thickeningSs();
+
+                    var previewShift = pass.previewShift();
+
+                    // The preview shift can give the beam a new slope, so the laid-out tip is off it.
+                    if (previewShift != null) {
+                        var stretch = SpanStretch.ofBeam(beam, beamLayout.direction(), invariants, previewShift);
+                        var drawnStemXSs = layoutResult.stemCenterXSs(note, direction)
+                            + PreviewShift.shiftSsAt(previewShift, elementIndex);
+                        stemTipYSs = stretch.beamYSs(beamLayout.line(), drawnStemXSs)
+                            - note.getStaffPosition().toSs();
+                    }
                 }
             }
         }
@@ -261,13 +283,10 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
         // SMuFL flag glyphs have their origin at the left edge of the stem, so stemTipSs.x is
         // already the left edge.
-        var flagXSs = (float) StemGeometry.flagOriginXSs(noteType, stemTipSs.x);
-        var flagYSs = (float) stemTipSs.y;
+        var flagXSs = StemGeometry.flagOriginXSs(noteType, stemTipSs.x);
 
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(RenderingUtils.musicFontAt(noteType.partScales().flag()));
-            g2.drawString(flagGlyph.asString(), flagXSs, flagYSs);
-        }
+        new ScaledGlyph(flagGlyph, noteType.partScales().flag())
+            .draw(g2, new Point2D.Double(flagXSs, stemTipSs.y));
     }
 
     private void renderLedgerLines(Graphics2D g2, NoteElement note) {
@@ -280,13 +299,20 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         var geometry = NoteGeometry.getLedgerLineGeometry(note);
 
         LedgerLine.forEachOffsetSs(note.getStaffPosition(), yOffsetSs ->
-            RenderingUtils.drawLedgerLine(g2, geometry.extentAtSs(yOffsetSs), yOffsetSs));
+            drawLedgerLine(g2, geometry.extentAtSs(yOffsetSs), yOffsetSs));
+    }
+
+    private void drawLedgerLine(Graphics2D g2, NoteGeometry.LedgerExtentSs extent, double ySs) {
+        // Color is intentionally not set — inherited from caller so insertion notes
+        // draw ledger lines in their own color.
+        var line = new Line2D.Double(extent.leftSs(), ySs, extent.rightSs(), ySs);
+        GraphicUtils.drawRoundedLine(g2, line, LedgerLine.THICKNESS_SS);
     }
 
     /**
-     * The ambient color the caller set is left alone unless the note's own color resolves to
-     * something other than plain black: that color carries the insertion preview, the
-     * grace-cancel red and the slide-preview highlight.
+     * The ambient color the caller set is left alone unless something highlights the note's
+     * accidental: that color carries the insertion preview, the grace-cancel red and the
+     * slide-preview highlight.
      */
     private void renderAccidental(
         Graphics2D g2,
@@ -301,28 +327,17 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         }
 
         try (var _ = GraphicsState.save(g2)) {
-            var accidentalColor =
-                invariants.colorFor(new HitTarget.Element(note), frame.currentElementIndex());
+            if (frame instanceof ElementFrame.InLine(var elementIndex)) {
+                var accidentalColor = invariants.highlights()
+                    .colorFor(new HitTarget.Element(note), elementIndex);
 
-            if (!LineInvariants.isDefaultColor(accidentalColor)) {
-                g2.setColor(accidentalColor);
+                if (accidentalColor != null) {
+                    g2.setColor(accidentalColor);
+                }
             }
 
-            g2.setFont(RenderingUtils.musicFontAt(note.getType().partScales().accidental()));
-            g2.drawString(placed.accidental().glyph().asString(), placed.startXSs(), 0f);
+            new ScaledGlyph(placed.accidental().glyph(), note.getType().partScales().accidental())
+                .draw(g2, new Point2D.Double(placed.startXSs(), 0));
         }
-    }
-
-    /**
-     * The insertion preview is not an element of the line, so it belongs to no beam.
-     */
-    private Beaming noteBeaming(StaffElement note, LineInvariants invariants) {
-        var line = invariants.requireCurrentLine();
-
-        if (!line.contains(note)) {
-            return Beaming.UNBEAMED;
-        }
-
-        return Beaming.of(line, line.getElementIndex(note));
     }
 }

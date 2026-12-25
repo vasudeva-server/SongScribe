@@ -58,12 +58,12 @@ public final class SlideRenderer {
     public void renderSlidesFromLine(
         Graphics2D g2,
         LineInvariants invariants,
-        ElementFrame frame
+        @Nullable PreviewShift previewShift
     ) {
-        var elementCount = invariants.requireCurrentLine().effectiveElementCount();
+        var elementCount = invariants.line().effectiveElementCount();
 
         for (var i = 0; i < elementCount; i++) {
-            renderSlide(g2, i, invariants, frame);
+            renderSlide(g2, i, invariants, previewShift);
         }
     }
 
@@ -71,24 +71,23 @@ public final class SlideRenderer {
         Graphics2D g2,
         int elementIndex,
         LineInvariants invariants,
-        ElementFrame frame
+        @Nullable PreviewShift previewShift
     ) {
-        if (!(invariants.requireCurrentLine().getElement(elementIndex) instanceof NoteElement note)) {
+        if (!(invariants.line().getElement(elementIndex) instanceof NoteElement note)) {
             return;
         }
 
-        var slideLayout = slideLayout(note, elementIndex, invariants, frame);
+        var slideLayout = slideLayout(note, elementIndex, invariants, previewShift);
 
         if (slideLayout == null) {
             return;
         }
 
-        var middleLineYSs = invariants.getMiddleLineYSs();
         var color = determineSlideColor(note, elementIndex, invariants);
 
         switch (slideLayout) {
-            case SlideLayout.Fall fall -> drawFallGlyph(g2, fall, middleLineYSs, color);
-            case SlideLayout.Glissando glissando -> drawGlissando(g2, glissando, middleLineYSs, color);
+            case SlideLayout.Fall fall -> drawFallGlyph(g2, fall, invariants, color);
+            case SlideLayout.Glissando glissando -> drawGlissando(g2, glissando, invariants, color);
         }
     }
 
@@ -101,23 +100,24 @@ public final class SlideRenderer {
         int noteIndex,
         LineInvariants invariants
     ) {
-        var color = invariants.getElementColor(noteIndex);
+        var highlights = invariants.highlights();
+        var color = highlights.getElementColor(noteIndex);
 
-        if (!LineInvariants.isDefaultColor(color)) {
+        if (color != null) {
             return color;
         }
 
-        var slideColor = invariants.colorFor(HitTarget.ofSlide(note));
+        var slideColor = highlights.colorFor(HitTarget.ofSlide(note));
 
-        if (!LineInvariants.isDefaultColor(slideColor)) {
+        if (slideColor != null) {
             return slideColor;
         }
 
-        if (note.hasGlissando() && invariants.isElementSelected(noteIndex + 1)) {
-            return ScoreColors.getSelectionColor();
+        if (note.hasGlissando() && highlights.isElementSelected(noteIndex + 1)) {
+            return LineHighlights.colorOf(ColorPriority.SELECTED);
         }
 
-        return Color.BLACK;
+        return ScoreColors.ELEMENT_COLOR;
     }
 
     /**
@@ -132,7 +132,7 @@ public final class SlideRenderer {
         int sourceIndex,
         LineInvariants invariants
     ) {
-        var target = invariants.requireCurrentLine().pitchedNoteAfter(sourceIndex);
+        var target = invariants.line().pitchedNoteAfter(sourceIndex);
 
         if (target != null) {
             renderPreviewGlissandoTo(
@@ -152,11 +152,11 @@ public final class SlideRenderer {
         SlideLayout.NoteAnchors target,
         LineInvariants invariants
     ) {
-        var source = invariants.requireCurrentLine().noteAt(sourceIndex);
+        var source = invariants.line().noteAt(sourceIndex);
         var glissando = noteAnchors(source, sourceIndex, invariants).glissandoTo(target);
 
         if (glissando != null) {
-            drawGlissando(g2, glissando, invariants.getMiddleLineYSs(), g2.getColor());
+            drawGlissando(g2, glissando, invariants, g2.getColor());
         }
     }
 
@@ -165,30 +165,22 @@ public final class SlideRenderer {
      *     no note
      */
     private static @Nullable SlideLayout slideLayout(
-        NoteElement note, int noteIndex, LineInvariants invariants, ElementFrame frame
+        NoteElement note, int noteIndex, LineInvariants invariants, @Nullable PreviewShift previewShift
     ) {
-        var layoutResult = invariants.getLayoutResult();
-        var previewShift = frame.previewShift();
+        var layoutResult = invariants.layoutResult();
 
         if (previewShift == null) {
             return layoutResult.getSlideLayout(note);
         }
 
-        var line = invariants.requireCurrentLine();
+        var line = invariants.line();
 
         // The preview can insert between the two notes of a glissando, so each end takes its own shift.
         return SlideLayout.of(
             line,
             noteIndex,
-            index -> layoutResult.getElementXSs(line.getElement(index)) + previewShiftSs(index, previewShift));
-    }
-
-    /**
-     * The grace-note insert preview displaces elements without relaying the line out, so what the
-     * layout stores for a displaced element is stale by this shift.
-     */
-    private static double previewShiftSs(int index, ElementFrame.PreviewShift previewShift) {
-        return previewShift.displaces(index) ? previewShift.shiftSs() : 0;
+            index -> layoutResult.getElementXSs(line.getElement(index))
+                + PreviewShift.shiftSsAt(previewShift, index));
     }
 
     private static SlideLayout.NoteAnchors noteAnchors(
@@ -196,48 +188,46 @@ public final class SlideRenderer {
     ) {
         return SlideLayout.NoteAnchors.of(
             note,
-            invariants.getLayoutResult().getElementXSs(note),
-            Beaming.of(invariants.requireCurrentLine(), noteIndex)
+            invariants.layoutResult().getElementXSs(note),
+            Beaming.of(invariants.line(), noteIndex)
         );
     }
 
     /**
-     * @param g2           Graphics context (staff-space coordinate system)
-     * @param middleLineYSs the line's middle-staff-line Y in component space
+     * @param g2 Graphics context (staff-space coordinate system)
      */
     private void drawGlissando(
         Graphics2D g2,
         SlideLayout.Glissando glissando,
-        double middleLineYSs,
+        LineInvariants invariants,
         Color color
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
             var line = new Line2D.Double(
                 glissando.startXSs(),
-                RenderingUtils.layoutYToComponentYSs(glissando.startYSs(), middleLineYSs),
+                invariants.layoutYToComponentYSs(glissando.startYSs()),
                 glissando.endXSs(),
-                RenderingUtils.layoutYToComponentYSs(glissando.endYSs(), middleLineYSs));
+                invariants.layoutYToComponentYSs(glissando.endYSs()));
             GraphicUtils.drawRoundedLine(g2, line, GLISSANDO_STROKE_WIDTH_SS);
         }
     }
 
     /**
-     * @param g2            Graphics context (staff-space coordinate system)
-     * @param middleLineYSs the line's middle-staff-line Y in component space
+     * @param g2 Graphics context (staff-space coordinate system)
      */
     private void drawFallGlyph(
         Graphics2D g2,
         SlideLayout.Fall fall,
-        double middleLineYSs,
+        LineInvariants invariants,
         Color color
     ) {
-        var originYSs = RenderingUtils.layoutYToComponentYSs(fall.originYSs(), middleLineYSs);
+        var originYSs = invariants.layoutYToComponentYSs(fall.originYSs());
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(
-                g2, SlideLayout.Fall.GLYPH, new Point2D.Double(fall.originXSs(), originYSs));
+            ScaledGlyph.atDesignSize(SlideLayout.Fall.GLYPH)
+                .draw(g2, new Point2D.Double(fall.originXSs(), originYSs));
         }
     }
 
