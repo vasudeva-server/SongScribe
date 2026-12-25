@@ -216,10 +216,6 @@ public final class ElementColumn {
         return extents.right().excludingAugmentationSs();
     }
 
-    /**
-     * Callers judging whether a gap needs widening <em>for lyrics</em> must subtract this from the
-     * comfortable rest first, or a stem flip would silently change the lyric lift the line gets.
-     */
     public double getFlagExtentSs() {
         return getRightExtentExcludingAugmentationSs() - getNoteheadWidthSs();
     }
@@ -256,33 +252,16 @@ public final class ElementColumn {
     }
 
     /**
-     * The result is an origin-to-origin delta that guarantees a constant amount of clear space
-     * between the two columns' facing ink, whatever either holds — see
-     * {@link GapKind#minimumInkGapSs}.
-     * It is the closest spacing ever places two adjacent columns.
-     *
-     * <p>Ahead of a mid-line {@link KeyChangeElement} the floor is the key-signature padding,
-     * which is also that gap's rest. Behind it the ordinary floor applies, so the last accidental
-     * clears the following note's leftmost ink by that floor. The key signature's contribution is
-     * its <em>drawn</em> width, so a wider change pushes the note further.
-     *
      * @param right a column that stands to the right of this one, not necessarily next to it
+     * @return from origin to origin, the distance at which the facing ink of the two columns touches
      */
-    double minimumSpacingToSs(ElementColumn right) {
-        return rightExtentTowardSs(right)
-            + GapKind.from(this, right).minimumInkGapSs()
-            + Math.abs(right.getLeftExtentSs());
+    double touchingDistanceToSs(ElementColumn right) {
+        return rightExtentTowardSs(right) - right.getLeftExtentSs();
     }
 
     /**
-     * How far this column's ink reaches right of its origin as {@code right} meets it — the single
-     * source of truth for the left-hand ink of every gap, so the ideal rest, the collision strut,
-     * the glissando reservation and the grace–host lyric union never disagree.
-     *
-     * <p>For a grace note this is {@link #getRightExtentFacingSs} against {@code right}'s
-     * <em>left-facing</em> band, so a flag hanging well above the host is not charged. Every other
-     * column is charged its full {@link #getRightExtentSs()}; generalising the discount wants
-     * LilyPond's skyline machinery rather than a one-glyph special case.
+     * Includes the dots and the room for a fall. For a grace note, it leaves out a flag that stands
+     * clear of the ink of {@code right}.
      */
     double rightExtentTowardSs(ElementColumn right) {
         if (!isGraceNote()) {
@@ -335,12 +314,12 @@ public final class ElementColumn {
     }
 
     /**
-     * This column's <em>left-facing</em> vertical span: the ink a neighbor approaching from the
-     * left can meet, not the whole span. An up-stem hangs off the notehead's right edge, so the
-     * span starts at the notehead top in every case; a down-stem sits on the left edge, so the span
-     * runs to the stem tip.
+     * The vertical span that a neighbor on the left can meet. It starts at the top of the notehead, and
+     * includes the stem only when the stem points down.
      */
     public VerticalBand leftFacingBand() {
+        // A stem that points up stands at the right edge of the notehead, and one that points down at the
+        // left edge.
         return new VerticalBand(
             getPositionSs() + element.getType().getNoteheadTopOffsetSs(), absoluteBand().bottomSs());
     }

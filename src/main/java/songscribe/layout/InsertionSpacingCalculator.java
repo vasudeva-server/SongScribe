@@ -58,61 +58,61 @@ public final class InsertionSpacingCalculator {
      */
     public static InsertionResult calculateInsertion(ProjectedEdit edit, LayoutResult layout) {
 
-        // The projection measures a tie by the pitches of its notes, and a note not yet on a line
-        // can have none.
-        try (var _ = new ProvisionalStamps(edit.walk())) {
-            var line = edit.line();
-            var insertIndex = edit.index();
-            var projectedLine = edit.projectedLine();
-            var measuredLine = MeasuredLine.from(edit, layout.lyricMeasurement());
+        var line = edit.line();
+        var insertIndex = edit.index();
+        var measuredLine = measure(edit, layout.lyricMeasurement());
 
-            // Layout pins the terminal barline flush right, so the insertion does not shift it.
-            var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
-            var solution = measuredLine.solution();
-            var springs = solution.springs();
+        // Layout pins the terminal barline flush right, so the insertion does not shift it.
+        var columns = measuredLine.columns().subList(0, edit.projectedLine().effectiveElementCount());
+        var solution = measuredLine.solve();
+        var springs = solution.springs();
 
-            // Measured from where spacing put the left neighbor, not from where it is drawn: the
-            // committed layout adds a stored offset to its own element only.
-            double insertedElementXSs;
+        // Measured from where spacing put the left neighbor, not from where it is drawn: the
+        // committed layout adds a stored offset to its own element only.
+        double insertedElementXSs;
 
-            if (insertIndex == columns.size() - 1
-                && solution.pin() instanceof HorizontalSpacingCalculator.LastColumnPin.BarBeforeCautionary bar) {
-                insertedElementXSs = bar.xSs();
-            } else if (insertIndex == 0) {
-                insertedElementXSs = solution.firstXSs();
-            } else {
-                var previousIndex = insertIndex - 1;
-                // The live element, because the projection can hold a copy of it that is in no layout.
-                insertedElementXSs = layout.spacedXSs(line.getElement(previousIndex))
-                    + springs.get(previousIndex).naturalLengthSs();
-            }
-
-            var shiftSs = 0.0;
-            var nextIndex = insertIndex + 1;
-
-            if (nextIndex < columns.size()) {
-                var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
-                // Never negative: a gap that is already wide enough stays as it is.
-                shiftSs = Math.max(0, requiredNextXSs - layout.spacedXSs(line.getElement(insertIndex)));
-            }
-
-            return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
+        if (insertIndex == columns.size() - 1
+            && solution.pin() instanceof HorizontalSpacingCalculator.LastColumnPin.BarBeforeCautionary bar) {
+            insertedElementXSs = bar.xSs();
+        } else if (insertIndex == 0) {
+            insertedElementXSs = solution.firstXSs();
+        } else {
+            var previousIndex = insertIndex - 1;
+            // The live element, because the projection can hold a copy of it that is in no layout.
+            insertedElementXSs = layout.spacedXSs(line.getElement(previousIndex))
+                + springs.get(previousIndex).naturalLengthSs();
         }
+
+        var shiftSs = 0.0;
+        var nextIndex = insertIndex + 1;
+
+        if (nextIndex < columns.size()) {
+            var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
+            // Never negative: a gap that is already wide enough stays as it is.
+            shiftSs = Math.max(0, requiredNextXSs - layout.spacedXSs(line.getElement(insertIndex)));
+        }
+
+        return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
     }
 
     public static boolean hasRoomForGraceNote(Line line, int atIndex, LayoutResult layout) {
 
         var edit = ProjectedEdit.inserting(line, atIndex, List.of(ElementType.GRACE_QUAVER.newInstance()));
 
-        return calculateInsertion(edit, layout)
-            .measuredLine()
-            .fits();
+        return measure(edit, layout.lyricMeasurement()).fits();
+    }
+
+    private static MeasuredLine measure(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
+
+        // The projection measures a tie by the pitches of its notes, and a note not yet on a line
+        // can have none.
+        try (var _ = new ProvisionalStamps(edit.walk())) {
+            return MeasuredLine.from(edit, lyricMeasurement);
+        }
     }
 
     /**
-     * The whole batch is projected in one solve, so the verdict accounts for the slides' cumulative
-     * demand; asking about each candidate separately would accept N slides that each fit alone but
-     * jointly overrun the line.
+     * The verdict is for all the slides together; a verdict for each one alone does not imply it.
      *
      * @param sourceIndices not empty; each is that of a note of {@code line} that does not have
      *                      {@code slide}

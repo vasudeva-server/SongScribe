@@ -27,48 +27,51 @@ import songscribe.dom.StaffElement;
 /** Where the columns of one line stand: spaced, pinned and nudged. */
 final class HorizontalPlacement {
 
+    private final LineColumns lineColumns;
+    private final SpacedLine spacedLine;
     private final HorizontalNudges nudges;
-    private final StaffFit staffFit;
-    private final @Nullable StaffElement pinnedElement;
     private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
 
-    private HorizontalPlacement(
-        HorizontalNudges nudges,
-        StaffFit staffFit,
-        @Nullable StaffElement pinnedElement,
-        CautionaryKeySignature.@Nullable Placement cautionaryPlacement) {
-
+    private HorizontalPlacement(LineColumns lineColumns, SpacedLine spacedLine, HorizontalNudges nudges) {
+        this.lineColumns = lineColumns;
+        this.spacedLine = spacedLine;
         this.nudges = nudges;
-        this.staffFit = staffFit;
-        this.pinnedElement = pinnedElement;
-        this.cautionaryPlacement = cautionaryPlacement;
+        // On a line that overflows, the cautionary follows the content, which a nudge can move.
+        cautionaryPlacement = spacedLine.placeCautionary(lineColumns);
     }
 
-    /** A line spaced and pinned, whose nudges are still to be applied. */
-    private record SpacedColumns(
+    /** What the spacing and the pinning of a line leave. No nudge changes it. */
+    private record SpacedLine(
+        StaffHeader staffHeader,
         StaffFit staffFit,
         @Nullable StaffElement pinnedElement,
-        @Nullable CautionaryKeySignature cautionary) {}
+        @Nullable CautionaryKeySignature cautionary) {
 
-    /**
-     * @effects writes the spaced X and the nudge of each column of {@code lineColumns}
-     */
+        /** @return the place that fits the columns as they stand, or {@code null} when the line draws none */
+        CautionaryKeySignature.@Nullable Placement placeCautionary(LineColumns lineColumns) {
+            return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
+        }
+    }
+
+    /** The columns of {@code lineColumns} stand at their final X when this returns. */
     static HorizontalPlacement of(LineColumns lineColumns) {
-        var spaced = space(lineColumns);
-        var staffFit = spaced.staffFit();
-        var cautionary = spaced.cautionary();
+        var spacedLine = space(lineColumns);
 
         // The nudges limit a broken tie by what stands before they are applied.
         var spacedTieLimits = LineCrossingLimits.forTies(
-            new StaffHeader(lineColumns.line().getRunningKey()),
-            lineColumns,
-            place(cautionary, lineColumns, staffFit));
+            spacedLine.staffHeader(), lineColumns, spacedLine.placeCautionary(lineColumns));
         var nudges = HorizontalNudges.of(lineColumns, spacedTieLimits);
         nudges.apply();
 
-        // On a line that overflows, the cautionary follows the content, which a nudge can move.
-        return new HorizontalPlacement(
-            nudges, staffFit, spaced.pinnedElement(), place(cautionary, lineColumns, staffFit));
+        return new HorizontalPlacement(lineColumns, spacedLine, nudges);
+    }
+
+    LineColumns lineColumns() {
+        return lineColumns;
+    }
+
+    StaffHeader staffHeader() {
+        return spacedLine.staffHeader();
     }
 
     HorizontalNudges nudges() {
@@ -76,7 +79,7 @@ final class HorizontalPlacement {
     }
 
     StaffFit staffFit() {
-        return staffFit;
+        return spacedLine.staffFit();
     }
 
     /**
@@ -85,7 +88,7 @@ final class HorizontalPlacement {
      *     each line that overflows the staff
      */
     @Nullable StaffElement pinnedElement() {
-        return pinnedElement;
+        return spacedLine.pinnedElement();
     }
 
     /** @return {@code null} when the line draws none */
@@ -93,7 +96,7 @@ final class HorizontalPlacement {
         return cautionaryPlacement;
     }
 
-    private static SpacedColumns space(LineColumns lineColumns) {
+    private static SpacedLine space(LineColumns lineColumns) {
         var columns = lineColumns.columns();
         var line = lineColumns.line();
 
@@ -103,7 +106,11 @@ final class HorizontalPlacement {
         // extents feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
         if (columns.isEmpty()) {
-            return new SpacedColumns(StaffFit.WITHIN_STAFF, null, CautionaryKeySignature.from(line));
+            return new SpacedLine(
+                new StaffHeader(line.getRunningKey()),
+                StaffFit.WITHIN_STAFF,
+                null,
+                CautionaryKeySignature.from(line));
         }
 
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
@@ -116,7 +123,8 @@ final class HorizontalPlacement {
 
         var pinnedElement = pinLastColumn(columns.getLast(), solution.pin());
 
-        return new SpacedColumns(solution.staffFit(), pinnedElement, solution.cautionary());
+        return new SpacedLine(
+            solution.staffHeader(), solution.staffFit(), pinnedElement, solution.cautionary());
     }
 
     private static @Nullable StaffElement pinLastColumn(
@@ -134,11 +142,5 @@ final class HorizontalPlacement {
         lastColumn.setSpacedXSs(xSs);
 
         return lastColumn.getElement();
-    }
-
-    private static CautionaryKeySignature.@Nullable Placement place(
-        @Nullable CautionaryKeySignature cautionary, LineColumns lineColumns, StaffFit staffFit) {
-
-        return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
     }
 }

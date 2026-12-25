@@ -25,11 +25,9 @@ import java.util.List;
 
 /**
  * The lyric lift pass: widens the rest gaps of a line's springs so adjacent syllables clear each
- * other. Struts (collision floors) are untouched, so the solver can still compress the springs.
+ * other.
  */
 public final class LyricLift {
-
-    private static final double NO_LYRIC_REQUIREMENT_SS = 0.0;
 
     private static final double NO_LIFT_SS = 0.0;
 
@@ -39,52 +37,22 @@ public final class LyricLift {
     /**
      * @param sprungGaps the gaps of one line, in line order
      * @return the same gaps in the same order
+     * @invariant no strut changes
      * @invariant a lift-exempt gap is unchanged, and its lyric requirement counts for nothing
      * @invariant each other gap's rest grows by its weight times one lift that the whole line shares,
      *     and is then at least its lyric requirement
      * @invariant the lift is the most by which the lyric requirement of a gap that is not lift-exempt
-     *     exceeds its rest, the flag of the column on its left not counted, and is never below 0; it has
-     *     no upper limit
+     *     exceeds its rest, and is never below 0; it has no upper limit. The flag of the column on the left
+     *     is not counted, because a stem flip must not change the lift
      */
     static List<SprungGap> applyLyricLift(List<SprungGap> sprungGaps) {
-
-        var requirementsSs = new double[sprungGaps.size()];
-        var liftSs = NO_LIFT_SS;
-
-        for (var i = 0; i < sprungGaps.size(); i++) {
-            var sprungGap = sprungGaps.get(i);
-            var spring = sprungGap.spring();
-
-            // A lift-exempt gap (grace→host, barline→key signature) never lifts: it keeps its fixed
-            // rest and imposes no lyric requirement, so it neither spikes nor drives the line-wide
-            // even lift.
-            if (spring.liftExempt()) {
-                requirementsSs[i] = NO_LYRIC_REQUIREMENT_SS;
-                continue;
-            }
-
-            var gap = sprungGap.gap();
-            var requirementSs = gap.lyricRequirementSs();
-            requirementsSs[i] = requirementSs;
-
-            // The largest shortfall on the line becomes the even lift; a tight beam gap contributes
-            // only its own small shortfall, so it never inflates the whole line.
-            //
-            // The rest is measured with the flag's contribution backed out first (see
-            // ElementColumn#getFlagExtentSs): the requirement is a lyric-clearance need, measured
-            // from the notehead, and the flag has no bearing on it. Leaving the flag in would let an
-            // unrelated stem flip change which gap "wins" the largest-shortfall vote and so silently
-            // change the lift applied to the whole line.
-            var restExcludingFlagSs = spring.restSs() - gap.prev().getFlagExtentSs();
-            var shortfallSs = requirementSs - restExcludingFlagSs;
-
-            liftSs = Math.max(liftSs, shortfallSs);
-        }
-
+        var liftSs = sprungGaps.stream()
+            .filter(sprungGap -> !sprungGap.spring().liftExempt())
+            .mapToDouble(SprungGap::lyricShortfallSs)
+            .reduce(NO_LIFT_SS, Math::max);
         var lifted = new ArrayList<SprungGap>(sprungGaps.size());
 
-        for (var i = 0; i < sprungGaps.size(); i++) {
-            var sprungGap = sprungGaps.get(i);
+        for (var sprungGap : sprungGaps) {
             var spring = sprungGap.spring();
 
             if (spring.liftExempt()) {
@@ -93,9 +61,9 @@ public final class LyricLift {
             }
 
             var evenRestSs = spring.restSs() + spring.weight() * liftSs;
-            var newRestSs = Math.max(evenRestSs, requirementsSs[i]);
+            var newRestSs = Math.max(evenRestSs, sprungGap.gap().lyricRequirementSs());
 
-            lifted.add(new SprungGap(sprungGap.gap(), spring.withRestSs(newRestSs)));
+            lifted.add(sprungGap.withSpring(spring.withRestSs(newRestSs)));
         }
 
         return lifted;

@@ -2,7 +2,7 @@
 
 ## Frozen gap
 
-A gap between two columns whose natural length is its strut, so that spacing never compresses it. Modeled by `Spring`.
+A gap between two columns whose natural length is its strut, so that spacing never compresses it. Modeled by `GapKind`.
 
 ## Yielding room
 

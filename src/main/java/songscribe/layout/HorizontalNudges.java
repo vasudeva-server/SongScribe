@@ -38,12 +38,11 @@ import songscribe.dom.Ss;
  * nudge of a beamed or tied note limited.
  *
  * <p>A nudge moves the column, not the element within it, so the note and everything drawn with it
- * stay together. As with {@link DecorationLayouts.Builder#applyUserOffsets}, it lands after spacing
- * is solved, no collision pass re-runs, and the notator owns any overlap.
+ * stay together. Apart from the two cases below, a nudge is not checked for overlap; the notator owns it.
  *
  * <p>The exceptions are a beam and a tie. The members of a beam, nudged, stand in line order, and so do
- * the two notes of a tie, each at least {@link ElementColumn#minimumSpacingToSs}
- * right of the one before it. The stems of a beam then reach {@link BeamScoring#solve} strictly
+ * the two notes of a tie, each at least the minimum ink gap of {@link GapKind#NORMAL} right of the ink
+ * of the one before it. The stems of a beam then reach {@link BeamScoring#solve} strictly
  * increasing in X, as it requires, and a tie has room between its notes. Only a nudge that would carry its
  * note closer than that to the neighbor it moves toward is limited, so the note stops at that gap from the
  * neighbor's final place. A note with no nudge stays where spacing put it, and no note is
@@ -85,7 +84,7 @@ final class HorizontalNudges {
     private record Link(ElementColumn left, ElementColumn right, Cause cause) {
 
         double minimumSpacingSs() {
-            return left.minimumSpacingToSs(right);
+            return left.touchingDistanceToSs(right) + GapKind.NORMAL.minimumInkGapSs();
         }
     }
 
@@ -170,11 +169,11 @@ final class HorizontalNudges {
                 }
 
                 var column = lineColumns.require(placement.tie().anchor());
-                var maxXSs = Math.max(column.getSpacedXSs(),TieLayout.maxAnchorXSs(placement, column, tieLimits));
+                var maxXSs = Math.max(column.getSpacedXSs(), TieLayout.maxAnchorXSs(placement, column, tieLimits));
                 limitRightwardNudge(column, maxXSs, Cause.TIE);
             } else if (!placement.holdsAnchor()) {
                 var column = lineColumns.require(placement.tie().end());
-                var minXSs = Math.min(column.getSpacedXSs(),TieLayout.minEndXSs(placement, column, tieLimits));
+                var minXSs = Math.min(column.getSpacedXSs(), TieLayout.minEndXSs(placement, column, tieLimits));
                 limitLeftwardNudge(column, minXSs, Cause.TIE);
             }
         }
@@ -197,10 +196,6 @@ final class HorizontalNudges {
         }
 
         return limitedOffsets;
-    }
-
-    LineColumns lineColumns() {
-        return lineColumns;
     }
 
     void apply() {
@@ -239,16 +234,13 @@ final class HorizontalNudges {
         }
     }
 
-    /**
-     * A rightward nudge is limited by the column after it and a leftward one by the column before
-     * it, so the facing pairs are settled first; after that, each column a rightward pass limits
-     * depends only on columns to its right, and each one a leftward pass limits only on columns to
-     * its left. A rightward column never faces a leftward column to its left, since those move
-     * apart, which no gap can close.
-     *
-     * @param links in line order
-     */
+    /** @param links in line order */
     private void keepApart(List<Link> links) {
+        // A rightward nudge is limited by the column after it and a leftward one by the column before
+        // it, so the facing pairs are settled first; after that, each column a rightward pass limits
+        // depends only on columns to its right, and each one a leftward pass limits only on columns to
+        // its left. A rightward column never faces a leftward column to its left, since those move
+        // apart, which no gap can close.
         for (var link : links) {
             limitFacingPair(link);
         }
@@ -262,11 +254,6 @@ final class HorizontalNudges {
         }
     }
 
-    /**
-     * Each column gives back a share of the shortfall in proportion to its nudge, so neither is
-     * carried back past where spacing put it: the pair stood at least the gap apart there, so the
-     * shortfall is never more than the two nudges together.
-     */
     private void limitFacingPair(Link link) {
         var left = link.left();
         var right = link.right();
@@ -283,6 +270,9 @@ final class HorizontalNudges {
             return;
         }
 
+        // Each column gives back a share of the shortfall in proportion to its nudge, so neither is
+        // carried back past where spacing put it: the pair stood at least the gap apart there, so the
+        // shortfall is never more than the two nudges together.
         var approachSs = leftNudgeSs - rightNudgeSs;
         holdBackAt(left, nudgedXSs(left) - shortfallSs * leftNudgeSs / approachSs, link.cause());
         holdBackAt(right, nudgedXSs(right) - shortfallSs * rightNudgeSs / approachSs, link.cause());

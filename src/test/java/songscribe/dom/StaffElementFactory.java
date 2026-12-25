@@ -109,6 +109,14 @@ public final class StaffElementFactory {
         return stemmed(crotchet(), staffPosition, stem);
     }
 
+    /** As {@link #note(int, Stem)}, chosen to sound {@code accidental}. */
+    public static NoteElement note(int staffPosition, Stem stem, Accidental accidental) {
+        var note = note(staffPosition, stem);
+        note.choose(accidental);
+
+        return note;
+    }
+
     /**
      * A quaver at {@code staffPosition} whose stem is decided by {@code stem}.
      *

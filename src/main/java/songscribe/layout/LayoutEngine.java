@@ -73,9 +73,7 @@ public class LayoutEngine {
      * @param line              must be in its song, since its position is read from
      *                          {@link Line#isFirst()} and {@link Line#isLast()}
      * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()},
-     *                          or {@link LyricLayoutBuilder.EnteringMark#NONE} for the first line;
-     *                          a fact about the previous line's layout, not about this line, so it
-     *                          stays a parameter
+     *                          or {@link LyricLayoutBuilder.EnteringMark#NONE} for the first line
      */
     public LayoutResult layout(Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         return holdingBeamDirections(line, () -> layoutHoldingBeamDirections(line, enteringLyricMark));
@@ -106,13 +104,13 @@ public class LayoutEngine {
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         // The columns stand at their final X, so everything below can read them.
         var placement = placeHorizontally(line);
-        var lineColumns = placement.nudges().lineColumns();
-        var staffHeader = new StaffHeader(line.getRunningKey());
+        var lineColumns = placement.lineColumns();
+        var staffHeader = placement.staffHeader();
         var cautionaryPlacement = placement.cautionaryPlacement();
         var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
         var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
 
-        var builder = LayoutResult.builder(staffHeader, lyricMeasurement, placement);
+        var builder = LayoutResult.builder(lyricMeasurement, placement);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
@@ -150,12 +148,9 @@ public class LayoutEngine {
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    /**
-     * The hit registry is the last thing layout computes, because it reads every other layout map.
-     * It is attached to the same built result, since {@code build()} deep-copies every layout map
-     * and calling it twice per line would double that work.
-     */
     private LayoutResult buildLayoutResult(LayoutResult.Builder builder) {
+        // The hit registry reads every other layout map, so it comes last. It is attached to the same
+        // built result, because build() copies every map.
         var geometry = builder.build();
 
         return geometry.withHitRegistry(
@@ -213,7 +208,7 @@ public class LayoutEngine {
             var slope = -solvedBeam.slopeYUp();
 
             // Beam thickening: angled beams appear thinner due to raster aliasing.
-            // Compensate by increasing BEAM_DEPTH proportionally to 1/cos(angle),
+            // Compensate by increasing BEAM_DEPTH_SS proportionally to 1/cos(angle),
             // clamped to the thickening factor's bounds.
             var angle = Math.atan(slope);
             var factor = Math.clamp(

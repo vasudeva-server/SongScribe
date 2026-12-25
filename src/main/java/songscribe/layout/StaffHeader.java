@@ -101,15 +101,15 @@ public record StaffHeader(Key key) {
     }
 
     /**
-     * The first-note gap ends at the first column's leftmost ink, its accidentals included, so a
-     * note with an accidental has the same visible gap as a bare note. A first syllable starts no
-     * farther left than {@link #firstSyllableLimitXSs}, and moves the column right only when the gap
-     * alone does not give that clearance. So removing an accidental or a syllable never moves the
-     * first note right. The "?" of a missing lyric asks for no clearance.
-     *
      * @param columns the line's columns from its first one on, never empty; when the first is a paired
      *                grace note, its host is among them
      * @return the X of the first column
+     * @invariant the leftmost ink of the first column, its accidentals included, is never left of
+     *     {@link #firstInkXSs}
+     * @invariant a first syllable starts no farther left than {@link #firstSyllableLimitXSs}
+     * @invariant the column stands no farther right than those two require, so the removal of an
+     *     accidental or a syllable never moves it right
+     * @invariant the "?" of a missing lyric asks for no clearance
      */
     double firstColumnXSs(List<ElementColumn> columns) {
         var firstLyric = LyricPlace.startingAt(columns, 0);

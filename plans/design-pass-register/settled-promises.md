@@ -105,6 +105,10 @@ when the user changes the decision.
   accidental or the "?" of a missing lyric: "This change would make another line too long."
 - The space between two neighboring elements is at least one staff space. A file with a smaller value
   is refused as damaged.
+- After an unbeamed note with a flag, the direction of the next note's stem does not change the space
+  between the two notes, as in LilyPond. This does not apply to a grace note.
+- Where two stems point the same way, a lower second note stands closer and a higher one farther, also
+  when the second note has an accidental. LilyPond makes no such adjustment before an accidental.
 - A file whose line width is not positive, or that holds a number that is not finite, is refused as
   damaged.
 - A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on

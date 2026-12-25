@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -42,7 +41,9 @@ import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.connectorOpeningEnds;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLineWidth;
@@ -62,11 +63,12 @@ import static songscribe.layout.LineLayouts.layOut;
  * On a line that ends in a cautionary key signature, a tie, a hyphen and a melisma line that continue
  * on the next line all stop the same distance from the barline before the accidentals, whether the
  * cautionary or the music draws it. The hyphen and the melisma line do so also when a rest or, for a
- * melisma, a note with no syllable follows the last syllable. At every staff width, also one that the line overflows, the hyphen
- * or the melisma line keeps its minimum length in front of that barline. On a line with no cautionary, a
- * mark stops at a barline or repeat that stands flush with the end of the staff and at the margin
- * otherwise, and only a tie keeps a gap there. A tie and a melisma line that enter a line start the same
- * distance past its header, with or without a key signature.
+ * melisma, a note with no syllable follows the last syllable, and a melisma line that a paired grace note
+ * opens does so when the host carries it on. At every staff width, also one that the line overflows, the
+ * hyphen or the melisma line keeps its minimum length in front of that barline. On a line with no
+ * cautionary, a mark stops at a barline or repeat that stands flush with the end of the staff and at the
+ * margin otherwise, and only a tie keeps a gap there. A tie and a melisma line that enter a line start the
+ * same distance past its header, with or without a key signature.
  */
 class LineCrossingLimitsTest extends UnitTest {
 
@@ -87,19 +89,55 @@ class LineCrossingLimitsTest extends UnitTest {
         BAR_LINE
     }
 
+    /** The elements of a line from its one syllable on, in front of any barline. */
+    private sealed interface LastElements {
+
+        List<StaffElement> newElements(Lyric.Syllable syllable);
+
+        record TiedNote() implements LastElements {
+            @Override
+            public List<StaffElement> newElements(Lyric.Syllable syllable) {
+                return List.of(withLyric(note(STAFF_POSITION), Script.LATIN, syllable));
+            }
+        }
+
+        record NoteAndFollower(UnsungFollower follower) implements LastElements {
+            @Override
+            public List<StaffElement> newElements(Lyric.Syllable syllable) {
+                return List.of(
+                    withLyric(note(STAFF_POSITION), Script.LATIN, syllable), follower.newElement());
+            }
+        }
+
+        /** The syllable must open a melisma, which the host carries on into the next line. */
+        record PairedGraceNoteAndHost() implements LastElements {
+            @Override
+            public List<StaffElement> newElements(Lyric.Syllable syllable) {
+                return List.of(pairedGrace(syllable), carrier(Lyric.Carrier.Kind.MELISMA));
+            }
+        }
+    }
+
     /**
-     * @param follower what stands after the last syllable, in front of any barline, or {@code null} for
-     *                 nothing. A tie crosses the line break only from the line's last note, so a case with
-     *                 a follower has no tie.
+     * @param lastElements only a {@link LastElements.TiedNote} has a tie into the next line. A tie crosses
+     *                     the line break only from the line's last note, so a follower leaves none, and the
+     *                     case of the paired grace note is about its melisma alone.
      */
-    private record CrossingCase(LineEnd lineEnd, SyllableEnd syllableEnd, @Nullable UnsungFollower follower) {}
+    private record CrossingCase(LineEnd lineEnd, SyllableEnd syllableEnd, LastElements lastElements) {
+
+        boolean hasTie() {
+            return lastElements instanceof LastElements.TiedNote;
+        }
+    }
 
     static Stream<CrossingCase> crossingCases() {
-        return connectorOpeningEnds().flatMap(syllableEnd ->
-            Stream.of(LineEnd.values()).flatMap(lineEnd -> Stream.concat(
-                Stream.of(new CrossingCase(lineEnd, syllableEnd, null)),
-                UnsungFollower.after(syllableEnd)
-                    .map(follower -> new CrossingCase(lineEnd, syllableEnd, follower)))));
+        return Stream.of(LineEnd.values()).flatMap(lineEnd -> Stream.concat(
+            connectorOpeningEnds().flatMap(syllableEnd -> Stream.concat(
+                Stream.of(new CrossingCase(lineEnd, syllableEnd, new LastElements.TiedNote())),
+                UnsungFollower.after(syllableEnd).map(follower ->
+                    new CrossingCase(lineEnd, syllableEnd, new LastElements.NoteAndFollower(follower))))),
+            Stream.of(new CrossingCase(
+                lineEnd, SyllableEnd.MELISMA, new LastElements.PairedGraceNoteAndHost()))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -119,7 +157,7 @@ class LineCrossingLimitsTest extends UnitTest {
             var exitXSs = barLineXSs(testCase.lineEnd(), song, layout) - LineCrossingLimits.CAUTIONARY_GAP_SS;
             var connectors = layout.getLyricConnectors();
 
-            if (testCase.follower() == null) {
+            if (testCase.hasTie()) {
                 assertThat(layout.tieLayouts()).hasSize(1);
                 assertThat(layout.tieLayouts().getFirst().outerCurve().endXSs())
                     .as("the end of the tie at a staff width of %s", lineWidthSs)
@@ -256,23 +294,13 @@ class LineCrossingLimitsTest extends UnitTest {
         };
     }
 
-    /**
-     * One note with a long syllable, in front of a second line in another key. With no follower, the
-     * note is tied to the first note of that line.
-     */
+    /** The elements of {@code testCase} with a long syllable, in front of a second line in another key. */
     private static Song songWithCrossingMarks(CrossingCase testCase) {
-        var follower = testCase.follower();
+        var syllable = new Lyric.Syllable(text(LONG_SYLLABLE), testCase.syllableEnd());
         var song = buildSong(
             line -> {
                 line.line().setKey(Key.NO_ACCIDENTALS);
-                line.append(withLyric(
-                    note(STAFF_POSITION),
-                    Script.LATIN,
-                    new Lyric.Syllable(text(LONG_SYLLABLE), testCase.syllableEnd())));
-
-                if (follower != null) {
-                    line.append(follower.newElement());
-                }
+                testCase.lastElements().newElements(syllable).forEach(line::append);
 
                 if (testCase.lineEnd() == LineEnd.BAR_LINE) {
                     line.append(singleBarline());
@@ -283,7 +311,7 @@ class LineCrossingLimitsTest extends UnitTest {
                 line.append(note(STAFF_POSITION));
             });
 
-        if (follower == null) {
+        if (testCase.hasTie()) {
             tieAcrossTheLineBreak(song);
         }
 

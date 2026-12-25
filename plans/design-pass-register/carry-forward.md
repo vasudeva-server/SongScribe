@@ -538,8 +538,8 @@ the reason for it is still in hand.
 - **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it
   points to `clearance` for a caller that must tell the two apart.
-- **→ Pass 18m.** `LayoutResult` holds the `StaffHeader` and the `HorizontalPlacement`
-  (the nudges, the `StaffFit`, the pinned element and the placed cautionary). A reader that holds a layout asks it (`staffHeader()`,
+- **→ Pass 18m.** `LayoutResult` holds the `HorizontalPlacement` (the placed columns, the `StaffHeader`,
+  the nudges, the `StaffFit`, the pinned element and the placed cautionary). A reader that holds a layout asks it (`staffHeader()`,
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:118,141`, seven
   delegates at `:343-414`). Remove the delegation, so that its callers hold a tester:
@@ -650,7 +650,7 @@ the reason for it is still in hand.
   crescendo, a crotchet inserted in front of the *ff* lands 0.73 staff space right of its preview, together
   with the last note of the crescendo, because the wedge then needs its room between its own two notes.
 - **→ Pass 18o.** An insertion reads the line's cautionary and the X of a bar before it from
-  `MeasuredLine.solution()`. `LineKeys` is built only by its two `from` factories: keys that the song does not
+  `MeasuredLine.solve()`. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
 - **→ Pass 19c, Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
   state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`

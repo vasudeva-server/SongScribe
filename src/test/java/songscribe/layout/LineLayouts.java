@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.awt.Font;
+import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
@@ -47,8 +49,9 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
 
 /**
- * Lays out and measures lines of songs in the default document fonts, with Latin lyrics, at the line
- * width that the song of the line has, and holds what the tests of whether a line fits share.
+ * Lays out and measures lines of songs at the line width that the song of the line has, with Latin lyrics
+ * in the default document fonts unless a method takes a {@link LyricMeasurement}, and holds what the tests
+ * of whether a line fits share.
  */
 public final class LineLayouts {
 
@@ -59,6 +62,13 @@ public final class LineLayouts {
     static final String LONG_SYLLABLE = "supercalifragilistic";
 
     static final String SHORT_SYLLABLE = "a";
+
+    /**
+     * Wider than a paired grace note and its host together in {@link #SANS_SERIF_MEASUREMENT}, which each
+     * test that uses it checks. Centered on the pair, it reaches less far left than the first-note gap
+     * leaves room for; centered on the grace note, it would reach farther.
+     */
+    static final String SYLLABLE_WIDER_THAN_A_PAIR = "wonders";
 
     static final int SECOND_NOTE_INDEX = 1;
 
@@ -74,8 +84,17 @@ public final class LineLayouts {
     /** Far narrower than any accidental, so the narrowest fitting width leaves no room for one. */
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
+    /** Far narrower than the shortest connector, so the sweep holds a line that barely fits. */
+    private static final double SWEEP_STEP_SS = 0.05;
+
+    private static final int SANS_SERIF_FONT_SIZE = 12;
+
     public static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
         LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getLyricsFont()), Script.LATIN);
+
+    /** Latin lyrics in a plain sans serif font. */
+    static final LyricMeasurement SANS_SERIF_MEASUREMENT = new LyricMeasurement(
+        LyricFontMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, SANS_SERIF_FONT_SIZE)), Script.LATIN);
 
     private LineLayouts() {}
 
@@ -186,6 +205,42 @@ public final class LineLayouts {
     /** Line widths up to {@link #STAFF_RIGHT_MARGIN_SS}, fine enough to find a wrong syllable gap. */
     static DoubleStream fineLineWidths() {
         return lineWidths(FINE_STEP_SS, STAFF_RIGHT_MARGIN_SS, FINE_STEP_SS);
+    }
+
+    /** Line widths from one that a line of two notes overflows to {@link #STAFF_RIGHT_MARGIN_SS}. */
+    static DoubleStream sweptLineWidths() {
+        return lineWidths(NARROWEST_LINE_WIDTH_SS, STAFF_RIGHT_MARGIN_SS, SWEEP_STEP_SS);
+    }
+
+    /** A line that fits, laid out in a song that is {@code lineWidthSs} wide. */
+    record FittedLine(double lineWidthSs, LayoutResult layout) {
+
+        List<ElementColumn> columns() {
+            return layout.lineColumns().columns();
+        }
+    }
+
+    /**
+     * The first line of the song that {@code build} answers, at each of the {@link #sweptLineWidths} at
+     * which it fits. Fails unless the sweep holds widths that fit and widths that do not.
+     *
+     * @param build builds the song at the line width in force
+     * @return the fitted lines at ascending line widths
+     */
+    static List<FittedLine> fittedLines(Supplier<Song> build, LyricMeasurement lyricMeasurement) {
+        var lineWidthsSs = sweptLineWidths().toArray();
+        var fittedLines = DoubleStream.of(lineWidthsSs)
+            .mapToObj(lineWidthSs -> new FittedLine(
+                lineWidthSs, layOut(atLineWidth(lineWidthSs, build).getLine(0), lyricMeasurement)))
+            .filter(line -> !line.layout().overflowsStaffWidth())
+            .toList();
+
+        assertThat(fittedLines)
+            .as("the range holds widths that fit and widths that do not")
+            .isNotEmpty()
+            .hasSizeLessThan(lineWidthsSs.length);
+
+        return fittedLines;
     }
 
     /** One line: a sung note tied to a note with no lyric, then a syllable that reaches back to that note. */

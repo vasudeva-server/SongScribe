@@ -55,7 +55,7 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
     }
 
     /** The line must hold at least one column. */
-    public HorizontalSpacingCalculator.LineSolution solution() {
+    public HorizontalSpacingCalculator.LineSolution solve() {
         return HorizontalSpacingCalculator.solveLine(columns, line, keys);
     }
 
@@ -64,6 +64,6 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
      * its narrowest does not fit. A line with no elements always fits.
      */
     public boolean fits() {
-        return columns.isEmpty() || solution().staffFit() == StaffFit.WITHIN_STAFF;
+        return columns.isEmpty() || solve().staffFit() == StaffFit.WITHIN_STAFF;
     }
 }

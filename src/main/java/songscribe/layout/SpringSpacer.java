@@ -38,7 +38,7 @@ public final class SpringSpacer {
     }
 
     /**
-     * The floor of a gap is the greater of its strut and its yielding room.
+     * The floor of a gap is its {@link Spring#floorWithRoomSs}.
      *
      * @param springs the gaps between adjacent column origins, in left-to-right order
      * @return {@link SpringSolveResult.Infeasible} when the struts alone are longer than
@@ -77,12 +77,16 @@ public final class SpringSpacer {
     }
 
     /**
-     * @param springs    replaced in place; at least one is not {@link Spring#liftExempt}
+     * The floor of a gap is its {@link Spring#floorWithRoomSs}.
+     *
+     * @param springs    replaced in place
      * @param distanceSs from the first column of {@code springs} to the last
-     * @effects raises yielding room so that the floors of the gaps add up to at least
-     *     {@code distanceSs}, where the floor of a gap is the greater of its strut and its yielding room;
-     *     nothing changes when they already do
+     * @effects when the floors of the gaps add up to less than {@code distanceSs}, raises yielding room
+     *     so that they add up to exactly {@code distanceSs}; when every gap is lift-exempt and the natural
+     *     lengths add up to less than {@code distanceSs}, the floors reach the natural lengths and no
+     *     more. Nothing changes when the floors already hold the distance
      * @invariant no strut and no rest changes
+     * @invariant no natural length changes when the natural lengths already hold {@code distanceSs}
      * @invariant a lift-exempt gap gets no room past its natural length
      */
     static void raiseYieldingRoom(List<Spring> springs, double distanceSs) {

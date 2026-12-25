@@ -40,7 +40,10 @@ enum GapKind {
      */
     BARLINE_TO_KEY_SIGNATURE,
 
-    /** Internal to one beam group, both notes shorter than an eighth; keeps its reduction as its solver weight. */
+    /**
+     * Internal to one beam group, both notes shorter than an eighth; packs tighter than an ordinary
+     * gap, under compression too.
+     */
     TIGHT_BEAM,
 
     /** Every other pair: a full line rest, freely compressible, taking its share of the lift. */
@@ -48,14 +51,14 @@ enum GapKind {
 
     /**
      * Ideal gap between a grace note and its host note: independent of the song's line rest and of
-     * the line's syllables, and the one gap the lyric lift never widens.
+     * the line's syllables.
      */
     static final double GRACE_HOST_REST_SS = 2.0;  // 16px
 
     /**
-     * The single minimum gap between adjacent note columns, applied wherever a gap can be squeezed.
-     * Measured to the leftmost glyph, so a note shifts right only when its accidental would come
-     * closer than this to the previous element. Lyric spacing may require more.
+     * The minimum gap between adjacent note columns. Measured to the leftmost glyph, so a note shifts
+     * right only when its accidental would come closer than this to the previous element. Lyric spacing
+     * may require more.
      */
     private static final double MIN_COLUMN_GAP_SS = 1.0;  // 8px
 
@@ -68,20 +71,18 @@ enum GapKind {
 
     private static final double NORMAL_WEIGHT = 1.0;
 
-    /**
-     * A key change's position invariant guarantees a barline or repeat in front of it,
-     * so the pair is named by {@code curr} alone.
-     */
-    static GapKind from(ElementColumn prev, ElementColumn curr) {
-        if (prev.isGraceNote()) {
+    static GapKind from(ColumnGap gap) {
+        if (gap.prev().isGraceNote()) {
             return GRACE_TO_HOST;
         }
 
-        if (curr.isKeyChange()) {
+        // A key change always has a barline or repeat in front of it, so the right column alone names
+        // the kind.
+        if (gap.curr().isKeyChange()) {
             return BARLINE_TO_KEY_SIGNATURE;
         }
 
-        if (isTightBeamGap(prev, curr)) {
+        if (isTightBeamGap(gap)) {
             return TIGHT_BEAM;
         }
 
@@ -120,12 +121,12 @@ enum GapKind {
         };
     }
 
-    private static boolean isTightBeamGap(ElementColumn prev, ElementColumn curr) {
-        return prev.sharesBeamGroupWith(curr) && bothShorterThanEighth(prev, curr);
+    private static boolean isTightBeamGap(ColumnGap gap) {
+        return gap.prev().sharesBeamGroupWith(gap.curr()) && bothShorterThanEighth(gap);
     }
 
-    private static boolean bothShorterThanEighth(ElementColumn prev, ElementColumn curr) {
-        return prev.getElement().getType().beamCount() > 1
-            && curr.getElement().getType().beamCount() > 1;
+    private static boolean bothShorterThanEighth(ColumnGap gap) {
+        return gap.prev().getElement().getType().beamCount() > 1
+            && gap.curr().getElement().getType().beamCount() > 1;
     }
 }

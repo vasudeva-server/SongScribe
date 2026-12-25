@@ -116,9 +116,8 @@ public final class HairpinEndpoints {
      * @return {@code null} when {@code columns} lacks the first or the last element of the hairpin
      */
     static @Nullable RequiredRoom requiredRoom(Hairpin hairpin, Line line, List<ElementColumn> columns) {
-        var elements = columns.stream().map(ElementColumn::getElement).toList();
-        var anchorIndex = elements.indexOf(hairpin.getAnchorElement());
-        var endIndex = elements.indexOf(hairpin.getEndElement());
+        var anchorIndex = indexOfElement(columns, hairpin.getAnchorElement());
+        var endIndex = indexOfElement(columns, hairpin.getEndElement());
 
         if (anchorIndex < 0 || endIndex < 0) {
             return null;
@@ -132,6 +131,16 @@ public final class HairpinEndpoints {
             leftTip.columnIndex(),
             rightTip.columnIndex(),
             HairpinMetrics.MINIMUM_LENGTH_SS + leftTip.offsetSs() - rightTip.offsetSs());
+    }
+
+    private static int indexOfElement(List<ElementColumn> columns, StaffElement element) {
+        for (var i = 0; i < columns.size(); i++) {
+            if (element.equals(columns.get(i).getElement())) {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /** What a tip is placed against. */

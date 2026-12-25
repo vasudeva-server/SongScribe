@@ -25,8 +25,8 @@ import java.util.List;
 import songscribe.dom.LineRest;
 
 /**
- * The gap between two adjacent columns, with the lyric on each side of it. A gap between a paired
- * grace note and its host has no lyric on either side: the one lyric of the pair lies across it.
+ * The gap between two adjacent columns. A gap between a paired grace note and its host has no lyric
+ * on either side: the one lyric of the pair lies across it.
  */
 final class ColumnGap {
 
@@ -35,14 +35,12 @@ final class ColumnGap {
 
     private final ElementColumn prev;
     private final ElementColumn curr;
-    private final LyricPlace lyricBefore;
-    private final LyricPlace lyricAfter;
+    private final double lyricRequirementSs;
 
-    private ColumnGap(ElementColumn prev, ElementColumn curr, LyricPlace lyricBefore, LyricPlace lyricAfter) {
+    private ColumnGap(ElementColumn prev, ElementColumn curr, double lyricRequirementSs) {
         this.prev = prev;
         this.curr = curr;
-        this.lyricBefore = lyricBefore;
-        this.lyricAfter = lyricAfter;
+        this.lyricRequirementSs = lyricRequirementSs;
     }
 
     /**
@@ -50,53 +48,24 @@ final class ColumnGap {
      *                 the last column
      */
     static ColumnGap at(List<ElementColumn> columns, int gapIndex) {
-        var currIndex = gapIndex + 1;
-
         return new ColumnGap(
-            columns.get(gapIndex),
-            columns.get(currIndex),
-            LyricPlace.endingAt(columns, gapIndex),
-            LyricPlace.startingAt(columns, currIndex));
+            columns.get(gapIndex), columns.get(gapIndex + 1), requirementOfLyricsSs(columns, gapIndex));
     }
 
     /** The gap of two columns with no other column beside them. */
     static ColumnGap isolated(ElementColumn prev, ElementColumn curr) {
-        return at(pairOf(prev, curr), 0);
+        return at(List.of(prev, curr), 0);
     }
 
-    ElementColumn prev() {
-        return prev;
-    }
-
-    ElementColumn curr() {
-        return curr;
-    }
-
-    /**
-     * The smallest distance allowed between the origins of the two columns, their syllables
-     * included. It counts no hairpin between them, and no other column: when {@code prev} hosts a
-     * paired grace note, the syllable of that grace note is not counted.
-     */
-    double strutSs() {
-        return Math.max(
-            prev.minimumSpacingToSs(curr),
-            Math.max(
-                lyricRequirementSs(),
-                Math.max(
-                    glissandoReservationFloorSs(),
-                    graceCompressionFloorSs())));
-    }
-
-    /**
-     * The least distance between the two columns that keeps their lyrics apart. A lone syllable keeps
-     * its room beside a column with no lyric. Two "?" stay clear of each other with no gap, and a "?"
-     * beside a column with no text requires nothing.
-     */
-    double lyricRequirementSs() {
-        if (isInsidePair()) {
+    private static double requirementOfLyricsSs(List<ElementColumn> columns, int gapIndex) {
+        // This must come before any reach is asked for: the reach of a pair is worked out from the gap
+        // inside that pair, so asking for one here would never end.
+        if (LyricPlace.startingAt(columns, gapIndex).isPair()) {
             return 0;
         }
 
+        var lyricBefore = LyricPlace.endingAt(columns, gapIndex);
+        var lyricAfter = LyricPlace.startingAt(columns, gapIndex + 1);
         var isMissingBefore = lyricBefore.isLyricMissing();
         var isMissingAfter = lyricAfter.isLyricMissing();
 
@@ -118,11 +87,46 @@ final class ColumnGap {
         return rightReachSs + lyricBefore.gapAfterSs() + leftReachSs;
     }
 
+    ElementColumn prev() {
+        return prev;
+    }
+
+    ElementColumn curr() {
+        return curr;
+    }
+
+    /**
+     * The smallest distance allowed between the origins of the two columns, their syllables
+     * included. It counts no hairpin between them.
+     */
+    double strutSs() {
+        return Math.max(
+            prev.touchingDistanceToSs(curr) + kind().minimumInkGapSs(),
+            Math.max(
+                lyricRequirementSs,
+                Math.max(
+                    glissandoReservationFloorSs(),
+                    graceCompressionFloorSs())));
+    }
+
+    /**
+     * The least distance between the two columns that keeps their lyrics apart. A lone syllable keeps
+     * its room beside a column with no lyric. Two "?" stay clear of each other with no gap, and a "?"
+     * beside a column with no text requires nothing.
+     */
+    double lyricRequirementSs() {
+        return lyricRequirementSs;
+    }
+
     /**
      * @return with its strut set, and with no lyric lift, optical correction or yielding room
      */
     Spring spring(LineRest lineRest) {
-        return Spring.of(GapKind.from(prev, curr), lineRest, leftInkSs()).withStrutAtLeastSs(strutSs());
+        return Spring.of(kind(), lineRest, leftInkSs()).withStrutAtLeastSs(strutSs());
+    }
+
+    private GapKind kind() {
+        return GapKind.from(this);
     }
 
     /**
@@ -139,16 +143,7 @@ final class ColumnGap {
         return leftInkSs() + GapKind.GRACE_HOST_REST_SS;
     }
 
-    private boolean isInsidePair() {
-        return LyricPlace.startingAt(pairOf(prev, curr), 0).isPair();
-    }
-
-    /**
-     * The non-whitespace part of the gap's base rest, which {@link SpringSpacer} excludes from
-     * whitespace levelling. Augmentation is excluded so dots and falls never push the next column
-     * beyond the comfortable gap; the collision strut, which uses the full extents, keeps the
-     * glyphs apart.
-     */
+    /** Dots and falls are not counted, so that they never push the next column beyond the comfortable gap. */
     private double leftInkSs() {
         return prev.isGraceNote()
             ? prev.rightExtentTowardSs(curr)
@@ -162,25 +157,15 @@ final class ColumnGap {
             return 0;
         }
 
-        return prev.rightExtentTowardSs(curr)
-            - curr.getLeftExtentSs()
-            + SlideLayout.Glissando.MIN_RESERVATION_SS;
+        return prev.touchingDistanceToSs(curr) + SlideLayout.Glissando.MIN_RESERVATION_SS;
     }
 
-    /**
-     * Allows {@link #GRACE_HOST_COMPRESSION_ALLOWANCE_SS} of give, so a fixed grace gap cannot turn
-     * an otherwise-fittable line infeasible. Measured from the <em>uncorrected</em> ideal
-     * distance, since {@link OpticalSpacing} shifts rests without touching struts.
-     */
+    /** The gap may give a little, so that a fixed gap never makes a line too long that would fit otherwise. */
     private double graceCompressionFloorSs() {
         if (!prev.isGraceNote()) {
             return 0;
         }
 
         return idealGraceHostDistanceSs() - GRACE_HOST_COMPRESSION_ALLOWANCE_SS;
-    }
-
-    private static List<ElementColumn> pairOf(ElementColumn prev, ElementColumn curr) {
-        return List.of(prev, curr);
     }
 }

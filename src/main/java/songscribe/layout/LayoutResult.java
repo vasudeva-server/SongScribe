@@ -42,11 +42,7 @@ import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitRegistry;
 
-/**
- * Immutable result of the layout engine containing all positioned elements for rendering, in
- * staff-space units. The {@link DecorationLayouts} it carries is written only by the stacking pass
- * that precedes construction. Use {@link Builder} to create instances.
- */
+/** Immutable result of laying out one line, in staff-space units. */
 public final class LayoutResult {
 
     /** The room a painted line needs above its midline for the pointer to reach every staff position. */
@@ -61,7 +57,6 @@ public final class LayoutResult {
     private final List<TieLayout> tieLayouts;
     private final DecorationLayouts decorationLayouts;
     private final Map<StaffElement, SlideLayout> slideLayouts;
-    private final StaffHeader staffHeader;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
     private final double markDepthBelowLyricsSs;
@@ -95,7 +90,6 @@ public final class LayoutResult {
             .max()
             .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
-        staffHeader = builder.staffHeader;
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
@@ -124,7 +118,6 @@ public final class LayoutResult {
         decorationLayouts = source.decorationLayouts;
         lowestSquiggleYSs = source.lowestSquiggleYSs;
         slideLayouts = source.slideLayouts;
-        staffHeader = source.staffHeader;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
@@ -138,10 +131,6 @@ public final class LayoutResult {
         hitTester = new LayoutHitTester(this);
     }
 
-    /**
-     * The hit registry is computed last, so it is attached to a built result without laying the
-     * line out, or copying its maps, a second time.
-     */
     LayoutResult withHitRegistry(HitRegistry hitRegistry) {
         return new LayoutResult(this, hitRegistry);
     }
@@ -161,7 +150,7 @@ public final class LayoutResult {
     }
 
     LineColumns lineColumns() {
-        return placement.nudges().lineColumns();
+        return placement.lineColumns();
     }
 
     /**
@@ -236,7 +225,7 @@ public final class LayoutResult {
     }
 
     public StaffHeader staffHeader() {
-        return staffHeader;
+        return placement.staffHeader();
     }
 
     /** @return {@code null} when the line draws no cautionary key signature */
@@ -280,18 +269,12 @@ public final class LayoutResult {
         return new Ss(paintAboveMidlineSs() + paintBelowMidlineSs());
     }
 
-    /**
-     * Derived from {@link #paintAboveMidlineSs}, not from the measured content above the staff,
-     * because the staff is drawn at the painted midline.
-     */
+    /** The Y is in the painted frame of the line. */
     public double staffBottomYSsInLine() {
         return paintAboveMidlineSs() + Staff.STAFF_HALF_SS;
     }
 
-    /**
-     * Driven by this line's own below-staff content, so lyrics hug each line individually. One row
-     * per line, not per script: whichever script is active sits on this baseline.
-     */
+    /** The Y is in the painted frame of the line. A line has one baseline, whatever script is active. */
     public double lyricBaselineYSsInLine() {
         return staffBottomYSsInLine() + lyricRowGeometry().baselineBelowStaffSs(contentBelowStaffSs);
     }
@@ -410,13 +393,8 @@ public final class LayoutResult {
         return hitTester.insertionMarkerXSs(insertionIndex, element);
     }
 
-    /**
-     * @param staffHeader that of the running key of the line that {@code placement} places
-     */
-    static Builder builder(
-        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
-
-        return new Builder(staffHeader, lyricMeasurement, placement);
+    static Builder builder(LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
+        return new Builder(lyricMeasurement, placement);
     }
 
     @Override
@@ -436,8 +414,7 @@ public final class LayoutResult {
      * edge at the member's column. For any other stem, the tip lies the standard stem length from
      * the notehead's center, extended until it reaches the middle line when the stem points toward
      * it, and shortened when the stem is forced against its natural direction; a grace stem keeps
-     * the grace length. The renderer draws the stem to these ends, pulling only a beamed stem's tip
-     * back inside its beam.
+     * the grace length.
      *
      * @param frenchShorteningLevels Number of beam levels (not staff spaces) the <em>drawn</em> stem
      *                   stops short of the outer beam under French beaming; 0 for unbeamed notes. See
@@ -456,8 +433,8 @@ public final class LayoutResult {
 
     /**
      * @param direction  The direction every stem of the group points ({@link Beam#direction()})
-     * @param thickeningSs Extra beam thickness from the {@code 1/cos(angle)} raster correction (ss);
-     *                   added symmetrically to the nominal {@code BEAM_DEPTH}
+     * @param thickeningSs Extra thickness, in staff spaces, that an angled beam needs to look as thick
+     *                   as a level one; added symmetrically to the base depth.
      */
     public record BeamLayout(
         BeamLine line,
@@ -479,11 +456,7 @@ public final class LayoutResult {
         }
     }
 
-    /**
-     * Positioned bounds of a single decoration. Each kind is its own member, recorded
-     * and read back through the typed entries of {@link DecorationLayouts.Builder}, so a reader
-     * never has to ask which member it holds.
-     */
+    /** The positioned bounds of a single decoration. */
     public sealed interface DecorationLayout
         permits DecorationLayout.Plain, DecorationLayout.Typeset, DecorationLayout.Sloped,
                 DecorationLayout.Volta {
@@ -645,7 +618,6 @@ public final class LayoutResult {
         private final List<TieLayout> tieLayouts;
         private final DecorationLayouts.Builder decorationLayouts;
         private final Map<StaffElement, SlideLayout> slideLayouts;
-        private final StaffHeader staffHeader;
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
@@ -655,8 +627,7 @@ public final class LayoutResult {
         private final List<LyricConnectorLayout> lyricConnectors;
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
 
-        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
-            this.staffHeader = staffHeader;
+        Builder(LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
             this.lyricMeasurement = lyricMeasurement;
             this.placement = placement;
             beamLayouts = new HashMap<>();
@@ -670,11 +641,11 @@ public final class LayoutResult {
         }
 
         public LineColumns lineColumns() {
-            return placement.nudges().lineColumns();
+            return placement.lineColumns();
         }
 
         public StaffHeader staffHeader() {
-            return staffHeader;
+            return placement.staffHeader();
         }
 
         /**

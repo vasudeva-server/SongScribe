@@ -38,8 +38,15 @@ import songscribe.engraving.Staff;
  * host are both corrected, though the grace-to-host gap is {@code liftExempt}.
  *
  * <p>Vertical overlap is how far the two columns' vertical spans intersect, and is zero where they
- * are disjoint. The correction ramps with it rather than switching on at a threshold, so spacing
- * does not jump when a pitch changes by one step.
+ * are disjoint. The opposite-stem correction and the correction after a barline grow gradually with
+ * it, so a change of pitch by one step makes no jump. The same-direction correction is a fixed
+ * amount past a threshold.
+ *
+ * <p>After an unbeamed note with a flag, the stem of the next note does not change the gap, as in
+ * LilyPond. A grace note is not such a note here.
+ *
+ * <p>Unlike in LilyPond, the same-direction correction applies also when the right note has an
+ * accidental.
  *
  * <p>A "knee" (a beam that changes stem direction mid-group) has no correction of its own.
  */
@@ -65,7 +72,6 @@ public final class OpticalSpacing {
     private OpticalSpacing() {
     }
 
-    /** Every gap is corrected, lift-exempt ones included. */
     static List<SprungGap> applyCorrections(List<SprungGap> sprungGaps) {
         var corrected = new ArrayList<SprungGap>(sprungGaps.size());
 
@@ -96,9 +102,20 @@ public final class OpticalSpacing {
         return Math.clamp(overlapSs / STEM_OVERLAP_SATURATION_SS, 0.0, 1.0);
     }
 
+    private static boolean isUnbeamedNoteWithFlag(ElementColumn column) {
+        return column.getElement().getType().beamCount() > 0
+            && column.beaming() == Beaming.UNBEAMED
+            && !column.isGraceNote();
+    }
+
     static double oppositeStemCorrectionSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
+
+        if (isUnbeamedNoteWithFlag(prev)) {
+            return 0.0;
+        }
+
         var prevDirection = prev.stemDirection();
         var currDirection = curr.stemDirection();
 
@@ -127,6 +144,11 @@ public final class OpticalSpacing {
     static double sameDirectionCorrectionSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
+
+        if (isUnbeamedNoteWithFlag(prev)) {
+            return 0.0;
+        }
+
         var prevDirection = prev.stemDirection();
         var currDirection = curr.stemDirection();
 
@@ -150,10 +172,7 @@ public final class OpticalSpacing {
         return currIsLower ? -SAME_DIRECTION_MAX_CORRECTION_SS : SAME_DIRECTION_MAX_CORRECTION_SS;
     }
 
-    /**
-     * Unconditionally additive: a downstem right after a barline always gets a little more room,
-     * never less.
-     */
+    /** Never narrows the gap. It is 0 when the note and its stem stand clear of the staff. */
     static double downstemAfterBarlineCorrectionSs(ColumnGap gap) {
         var curr = gap.curr();
 

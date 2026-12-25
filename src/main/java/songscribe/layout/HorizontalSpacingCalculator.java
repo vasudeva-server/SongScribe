@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -47,37 +48,32 @@ public final class HorizontalSpacingCalculator {
     }
 
     private static List<SprungGap> buildSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
-        var lineRest = line.getSong().getLineRest();
-        var springs = new ArrayList<SprungGap>();
+        var sprungGaps = new ArrayList<>(SprungGap.inLineOrder(columns, line.getSong().getLineRest()));
 
-        for (var i = 0; i < columns.size() - 1; i++) {
-            var gap = ColumnGap.at(columns, i);
-            springs.add(new SprungGap(gap, gap.spring(lineRest)));
-        }
-
-        if (!springs.isEmpty()) {
-            var last = springs.getLast();
+        if (!sprungGaps.isEmpty()) {
+            var last = sprungGaps.getLast();
             var spring = last.spring().withStrutAtLeastSs(lineEnd.lastGapFloorSs(columns));
 
-            springs.set(springs.size() - 1, new SprungGap(last.gap(), spring));
+            sprungGaps.set(sprungGaps.size() - 1, last.withSpring(spring));
         }
 
-        return springs;
+        return sprungGaps;
     }
 
-    private static List<SprungGap> buildLiftedSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
-        return LyricLift.applyLyricLift(buildSprings(columns, line, lineEnd));
+    private static List<SprungGap> buildIdealSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
+        var lifted = LyricLift.applyLyricLift(buildSprings(columns, line, lineEnd));
+
+        return withHairpinRoom(OpticalSpacing.applyCorrections(lifted), columns, line);
     }
 
-    private static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
-        var corrected = OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, lineEnd));
-        var springs = corrected.stream().map(SprungGap::spring).toList();
-
-        return withHairpinRoom(springs, columns, line);
+    private static List<Spring> springsOf(List<SprungGap> sprungGaps) {
+        return sprungGaps.stream().map(SprungGap::spring).toList();
     }
 
-    private static List<Spring> withHairpinRoom(List<Spring> springs, List<ElementColumn> columns, Line line) {
-        var roomySprings = new ArrayList<>(springs);
+    private static List<SprungGap> withHairpinRoom(
+        List<SprungGap> sprungGaps, List<ElementColumn> columns, Line line) {
+
+        var roomySprings = new ArrayList<>(springsOf(sprungGaps));
         var hairpins = line.spanRegistry().findSpans(Hairpin.class).stream()
             .sorted(Comparator.comparingInt(hairpin -> hairpin.range().begin()))
             .toList();
@@ -94,7 +90,9 @@ public final class HorizontalSpacingCalculator {
                 roomySprings.subList(required.leftColumnIndex(), required.rightColumnIndex()), required.distanceSs());
         }
 
-        return roomySprings;
+        return IntStream.range(0, sprungGaps.size())
+            .mapToObj(i -> sprungGaps.get(i).withSpring(roomySprings.get(i)))
+            .toList();
     }
 
     /**
@@ -105,24 +103,33 @@ public final class HorizontalSpacingCalculator {
      *                   committed layout solves, so a gap built from fewer corrections puts the
      *                   preview where the element does not land.
      * @param cautionary {@code null} when the line draws none
-     * @param pin        where the last column stands, in place of the X that the gaps give it; a line
-     *                   that overflows the staff is {@link LastColumnPin.Unpinned}
      */
     public record LineSolution(
+        StaffHeader staffHeader,
         double firstXSs,
         List<Spring> springs,
-        SpringSolveResult result,
-        @Nullable CautionaryKeySignature cautionary,
-        LastColumnPin pin
+        SolveOutcome outcome,
+        @Nullable CautionaryKeySignature cautionary
     ) {
         public LineSolution {
             springs = List.copyOf(springs);
         }
 
         StaffFit staffFit() {
-            return switch (result) {
-                case SpringSolveResult.Solved _ -> StaffFit.WITHIN_STAFF;
-                case SpringSolveResult.Infeasible _ -> StaffFit.OVERFLOWS;
+            return switch (outcome) {
+                case SolveOutcome.Fits _ -> StaffFit.WITHIN_STAFF;
+                case SolveOutcome.Overflows _ -> StaffFit.OVERFLOWS;
+            };
+        }
+
+        /**
+         * Where the last column stands, in place of the X that the gaps give it. A line that overflows
+         * the staff is {@link LastColumnPin.Unpinned}.
+         */
+        public LastColumnPin pin() {
+            return switch (outcome) {
+                case SolveOutcome.Fits fits -> fits.pin();
+                case SolveOutcome.Overflows _ -> new LastColumnPin.Unpinned();
             };
         }
 
@@ -131,12 +138,21 @@ public final class HorizontalSpacingCalculator {
          * overflows the staff, each gap is on its strut.
          */
         double[] gapLengthsSs() {
-            return switch (result) {
-                case SpringSolveResult.Solved solved -> solved.gapLengthsSs();
-                // An infeasible solve carries no lengths — the struts it could not fit are the placement.
-                case SpringSolveResult.Infeasible _ -> springs.stream().mapToDouble(Spring::strutSs).toArray();
+            return switch (outcome) {
+                case SolveOutcome.Fits fits -> fits.gapLengthsSs();
+                case SolveOutcome.Overflows _ -> springs.stream().mapToDouble(Spring::strutSs).toArray();
             };
         }
+    }
+
+    /** Whether a line fits the staff, with what only a line that fits has. */
+    public sealed interface SolveOutcome {
+
+        /** @param gapLengthsSs from origin to origin, in line order */
+        record Fits(double[] gapLengthsSs, LastColumnPin pin) implements SolveOutcome {}
+
+        /** The struts alone are longer than the staff. */
+        record Overflows() implements SolveOutcome {}
     }
 
     /**
@@ -161,7 +177,7 @@ public final class HorizontalSpacingCalculator {
         static LineEnd of(Line line, ElementColumn lastColumn, @Nullable CautionaryKeySignature cautionary) {
             if (cautionary != null) {
                 return switch (cautionary) {
-                    case CautionaryKeySignature.BehindBarLine behindBarLine -> new BarBehindCautionary(behindBarLine);
+                    case CautionaryKeySignature.BehindBarLine behindBarLine -> new BarBeforeCautionary(behindBarLine);
                     case CautionaryKeySignature.WithOwnBarLine withOwnBarLine ->
                         new CautionaryWithOwnBarLine(withOwnBarLine);
                 };
@@ -215,7 +231,7 @@ public final class HorizontalSpacingCalculator {
             return Math.max(glyphReservationSs, lyricReservationSs(lastLyric));
         }
 
-        record BarBehindCautionary(CautionaryKeySignature.BehindBarLine cautionary) implements LineEnd {
+        record BarBeforeCautionary(CautionaryKeySignature.BehindBarLine cautionary) implements LineEnd {
             @Override
             public LastColumnPin pin(ElementColumn lastColumn, double lineWidthSs) {
                 // The solve keeps the room of the cautionary clear, so this moves the bar only to
@@ -294,6 +310,13 @@ public final class HorizontalSpacingCalculator {
      *     {@link HairpinMetrics#MINIMUM_LENGTH_SS}; when the line has no such room with every other gap
      *     at its narrowest, the wedges get shorter, and only as much as the line needs
      * @invariant a hairpin is never the reason that a line does not fit
+     * @invariant on a line with room to spare, a hairpin widens no gap when its wedge has
+     *     {@link HairpinMetrics#MINIMUM_LENGTH_SS} without it
+     * @invariant two neighboring lyrics, a "?" beside a syllable included, keep at least the usual gap
+     *     between them, also on a line that overflows the staff
+     * @invariant a melisma line that the host of a paired grace note ends, where it is drawn, is at least
+     *     {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long before the next syllable, also on a line that
+     *     overflows the staff
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line) {
         return solveLine(columns, line, LineKeys.from(line));
@@ -310,43 +333,40 @@ public final class HorizontalSpacingCalculator {
         var lastColumn = columns.getLast();
         var cautionary = CautionaryKeySignature.from(keys, lastColumn.getElement(), song.getLineRest());
         var lineEnd = LineEnd.of(line, lastColumn, cautionary);
-        var springs = buildIdealSprings(columns, line, lineEnd);
-        var firstXSs = new StaffHeader(keys.headerKey()).firstColumnXSs(columns);
+        var sprungGaps = buildIdealSprings(columns, line, lineEnd);
+        var springs = springsOf(sprungGaps);
+        var staffHeader = new StaffHeader(keys.headerKey());
+        var firstXSs = staffHeader.firstColumnXSs(columns);
         // The reservation includes the last glyph's right extent, so that its right edge, not its
         // origin, is at or before the margin.
         var availableSpanSs = lineWidthSs - firstXSs - lineEnd.reservationSs(columns, line);
-        var result = SpringSpacer.solve(springs, availableSpanSs);
-
-        // A line that overflows pins nothing: its struts already place the last column past the
-        // staff, and pulling it back to the margin would put it on top of the content before it.
-        var pin = switch (result) {
-            case SpringSolveResult.Solved _ -> lineEnd.pin(lastColumn, lineWidthSs);
-            case SpringSolveResult.Infeasible _ -> new LastColumnPin.Unpinned();
+        SolveOutcome outcome = switch (SpringSpacer.solve(springs, availableSpanSs)) {
+            case SpringSolveResult.Solved solved ->
+                new SolveOutcome.Fits(solved.gapLengthsSs(), lineEnd.pin(lastColumn, lineWidthSs));
+            // A line that overflows pins nothing: its struts already place the last column past the
+            // staff, and pulling it back to the margin would put it on top of the content before it.
+            case SpringSolveResult.Infeasible _ -> new SolveOutcome.Overflows();
         };
-        var solution = new LineSolution(firstXSs, springs, result, cautionary, pin);
 
         if (LogUtils.isTracingSpacing(LOG)) {
-            var liftedSprings = buildLiftedSprings(columns, line, lineEnd);
-            logLineSolve(new SolveLog(line, liftedSprings, solution, availableSpanSs));
+            logLineSolve(new SolveLog(line, sprungGaps, outcome, availableSpanSs));
         }
 
-        return solution;
+        return new LineSolution(staffHeader, firstXSs, springs, outcome, cautionary);
     }
 
     private record SolveLog(
         Line line,
-        List<SprungGap> liftedSprings,
-        LineSolution solution,
+        List<SprungGap> sprungGaps,
+        SolveOutcome outcome,
         double availableSpanSs
     ) {}
 
     private static void logLineSolve(SolveLog solveLog) {
         var availableSpanSs = solveLog.availableSpanSs();
-        var corrected = solveLog.solution().springs();
-        var solvedSs = solveLog.solution().result() instanceof SpringSolveResult.Solved solved
-            ? solved.gapLengthsSs()
-            : null;
-        var naturalSpanSs = SpringSpacer.sumSs(corrected, Spring::naturalLengthSs);
+        var sprungGaps = solveLog.sprungGaps();
+        var solvedSs = solveLog.outcome() instanceof SolveOutcome.Fits fits ? fits.gapLengthsSs() : null;
+        var naturalSpanSs = SpringSpacer.sumSs(springsOf(sprungGaps), Spring::naturalLengthSs);
 
         String verdict;
 
@@ -363,26 +383,26 @@ public final class HorizontalSpacingCalculator {
             "solveLine[line %d]: available=%.2f natural=%.2f -> %s",
             solveLog.line().index(), availableSpanSs, naturalSpanSs, verdict));
 
-        for (var i = 0; i < corrected.size(); i++) {
-            var lifted = solveLog.liftedSprings().get(i);
-            var gap = lifted.gap();
-            var before = lifted.spring();
-            var after = corrected.get(i);
+        for (var i = 0; i < sprungGaps.size(); i++) {
+            var sprungGap = sprungGaps.get(i);
+            var gap = sprungGap.gap();
+            var spring = sprungGap.spring();
+            var correctionSs = OpticalSpacing.correctionSs(gap);
             var placedSs = solvedSs == null ? null : solvedSs[i];
             sb.append(String.format(
                 "%n  gap %2d %-34s -> %-34s rest=%5.2f corr=%+5.2f off=%5.2f strut=%5.2f room=%5.2f natural=%5.2f solved=%s white=%s%s",
                 i,
                 describeForLog(gap.prev()),
                 describeForLog(gap.curr()),
-                before.restSs(),
-                after.restSs() - before.restSs(),
-                after.levelOffsetSs(),
-                after.strutSs(),
-                after.yieldingRoomSs(),
-                after.naturalLengthSs(),
+                spring.restSs() - correctionSs,
+                correctionSs,
+                spring.levelOffsetSs(),
+                spring.strutSs(),
+                spring.yieldingRoomSs(),
+                spring.naturalLengthSs(),
                 placedSs == null ? "    -" : String.format("%5.2f", placedSs),
                 placedSs == null ? "    -" : String.format("%5.2f", whitespaceSs(gap, placedSs)),
-                after.liftExempt() ? " (no lift)" : ""));
+                spring.liftExempt() ? " (no lift)" : ""));
             appendCorrectionBreakdown(sb, gap);
         }
 
@@ -390,9 +410,7 @@ public final class HorizontalSpacingCalculator {
     }
 
     private static double whitespaceSs(ColumnGap gap, double placedSs) {
-        var curr = gap.curr();
-
-        return placedSs - gap.prev().rightExtentTowardSs(curr) + curr.getLeftExtentSs();
+        return placedSs - gap.prev().touchingDistanceToSs(gap.curr());
     }
 
     private static void appendCorrectionBreakdown(StringBuilder sb, ColumnGap gap) {

@@ -65,7 +65,6 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
         return host != null;
     }
 
-    /** Whether a "?" stands here in place of a syllable. */
     boolean isLyricMissing() {
         return textColumn.isLyricMissing();
     }
@@ -176,13 +175,6 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
             : new GracePairLyrics(textColumn.getLyric(), host.getLyric()).pairMelisma();
     }
 
-    /**
-     * The room for a lyric is reserved before the line is solved, but where the lyric of a pair is
-     * drawn depends on the distance that the solve leaves between the two notes. So the reach is the
-     * largest at any distance the solve can leave. The closest and the farthest distance are not
-     * enough: the reach falls as the notes move apart, but it can rise again just past each distance
-     * where the lyric is placed by another rule.
-     */
     private double widestPairReachSs(
         ElementColumn hostColumn,
         ToDoubleFunction<? super GraceSyllable> reachSs) {
@@ -191,6 +183,12 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
         var pair = ColumnGap.isolated(textColumn, hostColumn);
         var narrowestUnionSs = hostNoteheadWidthSs + pair.strutSs();
         var widestUnionSs = hostNoteheadWidthSs + pair.naturalGraceHostDistanceSs();
+
+        // The room for a lyric is reserved before the line is solved, but where the lyric of a pair
+        // is drawn depends on the distance that the solve leaves between the two notes. So the reach
+        // is the largest at any distance the solve can leave. The closest and the farthest distance
+        // are not enough: the reach falls as the notes move apart, but it can rise again just past
+        // each distance where the lyric is placed by another rule.
         var unionsPastRuleLimitsSs = graceSyllable(widestUnionSs)
             .ruleLimitsSs()
             .map(Math::nextUp)

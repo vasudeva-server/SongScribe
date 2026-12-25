@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import songscribe.dom.LineRest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.layout.SpringAssertions.assertSameLengths;
 
 /**
  * A chain of springs keeps its natural lengths when it fits, is compressed to the span by levelling
@@ -89,7 +91,10 @@ class SpringSpacerTest extends UnitTest {
             new ChainCase("a frozen gap", List.of(
                 spring(GapKind.BARLINE_TO_KEY_SIGNATURE, 0.4).withStrutAtLeastSs(1.4),
                 spring(GapKind.NORMAL, 1.0).withStrutAtLeastSs(1.2),
-                spring(GapKind.NORMAL, 1.0))));
+                spring(GapKind.NORMAL, 1.0))),
+            new ChainCase("only lift-exempt gaps", List.of(
+                spring(GapKind.GRACE_TO_HOST, 0.8).withStrutAtLeastSs(2.3),
+                spring(GapKind.BARLINE_TO_KEY_SIGNATURE, 0.4).withStrutAtLeastSs(1.4))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -223,39 +228,83 @@ class SpringSpacerTest extends UnitTest {
         }
     }
 
+    /** The springs of a chain once the yielding room for {@code distanceSs} is raised. */
+    private record RaisedChain(double distanceSs, List<Spring> springs) {}
+
+    /** The chain at each distance from 0 to past its natural length. */
+    private static Stream<RaisedChain> raisedChains(ChainCase testCase) {
+        var springs = testCase.springs();
+        var farthestSs = SpringSpacer.sumSs(springs, Spring::naturalLengthSs) + PAST_NATURAL_SS;
+
+        return DoubleStream
+            .iterate(0.0, distanceSs -> distanceSs <= farthestSs, distanceSs -> distanceSs + SPAN_STEP_SS)
+            .mapToObj(distanceSs -> {
+                var raised = new ArrayList<>(springs);
+                SpringSpacer.raiseYieldingRoom(raised, distanceSs);
+
+                return new RaisedChain(distanceSs, raised);
+            });
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainCases")
-    void testRaisingTheYieldingRoomReachesTheDistanceAndKeepsStrutsAndRests(ChainCase testCase) {
+    void testRaisingTheYieldingRoomMakesTheFloorsAddUpToTheDistanceAndKeepsStrutsAndRests(ChainCase testCase) {
         var springs = testCase.springs();
+        var floorSumSs = SpringSpacer.sumSs(springs, Spring::floorWithRoomSs);
+        var farthestSs = springs.stream().allMatch(Spring::liftExempt)
+            ? SpringSpacer.sumSs(springs, Spring::naturalLengthSs)
+            : Double.POSITIVE_INFINITY;
+
+        raisedChains(testCase).filter(raised -> raised.distanceSs() > floorSumSs).forEach(raised -> {
+            assertThat(SpringSpacer.sumSs(raised.springs(), Spring::floorWithRoomSs))
+                .as("the floors for a distance of %s", raised.distanceSs())
+                .isCloseTo(Math.min(raised.distanceSs(), farthestSs), within(TOLERANCE_SS));
+            assertThat(raised.springs()).extracting(Spring::strutSs)
+                .containsExactlyElementsOf(springs.stream().map(Spring::strutSs).toList());
+            assertThat(raised.springs()).extracting(Spring::restSs)
+                .containsExactlyElementsOf(springs.stream().map(Spring::restSs).toList());
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("chainCases")
+    void testRaisingTheYieldingRoomChangesNothingThatAlreadyHoldsTheDistance(ChainCase testCase) {
+        var springs = testCase.springs();
+        var floorSumSs = SpringSpacer.sumSs(springs, Spring::floorWithRoomSs);
         var naturalSumSs = SpringSpacer.sumSs(springs, Spring::naturalLengthSs);
 
-        for (var distanceSs = 0.0; distanceSs <= naturalSumSs + PAST_NATURAL_SS; distanceSs += SPAN_STEP_SS) {
-            var raised = new ArrayList<>(springs);
-
-            SpringSpacer.raiseYieldingRoom(raised, distanceSs);
-
-            if (SpringSpacer.sumSs(springs, Spring::floorWithRoomSs) >= distanceSs) {
-                assertThat(raised).as("a distance of %s", distanceSs).containsExactlyElementsOf(springs);
-                continue;
-            }
-
-            assertThat(SpringSpacer.sumSs(raised, Spring::floorWithRoomSs))
-                .as("the floors for a distance of %s", distanceSs)
-                .isGreaterThanOrEqualTo(distanceSs - TOLERANCE_SS);
-
+        raisedChains(testCase).filter(raised -> raised.distanceSs() <= naturalSumSs).forEach(raised -> {
             for (var i = 0; i < springs.size(); i++) {
                 var before = springs.get(i);
-                var after = raised.get(i);
+                var after = raised.springs().get(i);
+                var gap = "gap %d for a distance of %s".formatted(i, raised.distanceSs());
 
-                assertThat(after.strutSs()).isEqualTo(before.strutSs());
-                assertThat(after.restSs()).isEqualTo(before.restSs());
+                if (raised.distanceSs() <= floorSumSs) {
+                    assertSameLengths(after, before, gap);
+                }
+
+                assertThat(after.naturalLengthSs())
+                    .as("the natural length of %s", gap)
+                    .isCloseTo(before.naturalLengthSs(), within(TOLERANCE_SS));
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("chainCases")
+    void testALiftExemptGapGetsNoYieldingRoomPastItsNaturalLength(ChainCase testCase) {
+        var springs = testCase.springs();
+
+        raisedChains(testCase).forEach(raised -> {
+            for (var i = 0; i < springs.size(); i++) {
+                var before = springs.get(i);
 
                 if (before.liftExempt()) {
-                    assertThat(after.floorWithRoomSs())
-                        .as("lift-exempt gap %d for a distance of %s", i, distanceSs)
+                    assertThat(raised.springs().get(i).floorWithRoomSs())
+                        .as("lift-exempt gap %d for a distance of %s", i, raised.distanceSs())
                         .isLessThanOrEqualTo(before.naturalLengthSs() + TOLERANCE_SS);
                 }
             }
-        }
+        });
     }
 }

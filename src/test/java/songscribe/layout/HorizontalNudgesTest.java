@@ -71,6 +71,9 @@ class HorizontalNudgesTest extends UnitTest {
     /** On the middle line, whose pitch {@link #NEXT_KEY} does not alter, so the tie joins one pitch. */
     private static final int TIED_STAFF_POSITION = 0;
 
+    private static final Key FIRST_KEY = Key.NO_ACCIDENTALS;
+
+    /** The key of a second line that makes the first line end in a cautionary. */
     private static final Key NEXT_KEY = Key.TWO_SHARPS;
 
     private static final int LAST_NOTE_INDEX = 2;
@@ -195,7 +198,7 @@ class HorizontalNudgesTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("brokenTieCases")
     void testANoteMovedFarTowardTheLineBreakLeavesItsTieTheMinimumWidth(BrokenTieCase testCase) {
-        var song = songWithBrokenTie(testCase.nudges());
+        var song = songWithBrokenTie(testCase.nudges(), NEXT_KEY);
 
         var result = LineLayouts.layOut(song.getLine(testCase.lineIndex()));
 
@@ -207,8 +210,8 @@ class HorizontalNudgesTest extends UnitTest {
 
     @Test
     void testANoteTiedToTheNextLineMovesAllItsOffsetWhereTheBarLineBeforeTheCautionaryMovesWithIt() {
-        var spaced = layOutOverfullLineWithBrokenTie(0.0);
-        var nudged = layOutOverfullLineWithBrokenTie(BROKEN_TIE_NUDGE_SS);
+        var spaced = layOutOverfullLineWithBrokenTie(0.0, NEXT_KEY);
+        var nudged = layOutOverfullLineWithBrokenTie(BROKEN_TIE_NUDGE_SS, NEXT_KEY);
 
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
         assertThat(firstColumnXSs(nudged))
@@ -217,6 +220,16 @@ class HorizontalNudgesTest extends UnitTest {
         assertThat(onlyTieWidthSs(nudged))
             .as("the width of the tie")
             .isGreaterThanOrEqualTo(TieLayout.MIN_HALF_WIDTH_SS);
+    }
+
+    @Test
+    void testANoteThatSpacingPutsPastTheLimitOfItsTieStaysWhereSpacingPutIt() {
+        var spaced = layOutOverfullLineWithBrokenTie(0.0, FIRST_KEY);
+        var nudged = layOutOverfullLineWithBrokenTie(BROKEN_TIE_NUDGE_SS, FIRST_KEY);
+
+        assertThat(nudged.cautionaryPlacement()).as("the cautionary").isNull();
+        assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
+        assertThat(firstColumnXSs(nudged)).as("the note").isEqualTo(firstColumnXSs(spaced));
     }
 
     private static double firstColumnXSs(LayoutResult layout) {
@@ -233,26 +246,30 @@ class HorizontalNudgesTest extends UnitTest {
         song.withModification(() -> song.getLine(0).addTie(anchor));
     }
 
-    private static LayoutResult layOutOverfullLineWithBrokenTie(double nudgeSs) {
+    private static LayoutResult layOutOverfullLineWithBrokenTie(double nudgeSs, Key secondLineKey) {
         var layout = testLayout();
         var narrowestRest = new StoredLayout(
             layout.lineWidth(), new LineRest(LineRest.MIN_SS), layout.attributionUserYOffsetSs());
         var nudges = new BrokenTieNudges(nudgeSs, 0.0);
-        var song = atLayout(narrowestRest, () -> LineLayouts.atOverfullWidth(() -> songWithBrokenTie(nudges)));
+        var song = atLayout(
+            narrowestRest, () -> LineLayouts.atOverfullWidth(() -> songWithBrokenTie(nudges, secondLineKey)));
 
         return LineLayouts.layOut(song.getLine(0));
     }
 
-    /** Two lines of one note each, the second line in another key, with the first note tied to the second. */
-    private static Song songWithBrokenTie(BrokenTieNudges nudges) {
+    /**
+     * Two lines of one note each, the first line in {@link #FIRST_KEY}, with the first note tied to the
+     * second.
+     */
+    private static Song songWithBrokenTie(BrokenTieNudges nudges, Key secondLineKey) {
         var anchor = movedSideways(note(TIED_STAFF_POSITION), nudges.anchorSs());
         var song = buildSong(
             line -> {
-                line.line().setKey(Key.NO_ACCIDENTALS);
+                line.line().setKey(FIRST_KEY);
                 line.append(anchor);
             },
             line -> {
-                line.line().setKey(NEXT_KEY);
+                line.line().setKey(secondLineKey);
                 line.append(movedSideways(note(TIED_STAFF_POSITION), nudges.endSs()));
             });
         addTie(song, anchor);
@@ -289,7 +306,7 @@ class HorizontalNudgesTest extends UnitTest {
             assertThat(right.getXSs() - left.getXSs())
                 .as("the gap after note %d", index)
                 .isCloseTo(
-                    left.minimumSpacingToSs(right),
+                    left.touchingDistanceToSs(right) + GapKind.NORMAL.minimumInkGapSs(),
                     within(TOLERANCE_SS));
         }
 

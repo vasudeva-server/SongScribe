@@ -32,10 +32,9 @@ import songscribe.dom.LineRest;
  *       from origin to origin like the strut, and 0 for none. It never makes a line too long.</li>
  *   <li>{@code weight} — the solver's reduction factor: under compression the gap levels to
  *       {@code weight × U} for a line-wide unit level {@code U}.</li>
- *   <li>{@code liftExempt} — takes no share of the lyric lift and imposes no lyric requirement
- *       ({@link LyricLift#applyLyricLift}); says nothing about compression.</li>
- *   <li>{@code levelOffsetSs} — the part of the gap excluded from whitespace levelling: the
- *       previous column's glyph ink plus any optical-spacing correction.</li>
+ *   <li>{@code liftExempt} — takes no share of the lyric lift and imposes no lyric requirement; says
+ *       nothing about compression.</li>
+ *   <li>{@code levelOffsetSs} — the part of the gap that is not levelled as white space.</li>
  * </ul>
  */
 public final class Spring {
@@ -60,10 +59,10 @@ public final class Spring {
         var spring = new Spring(kind);
 
         // The gap's glyph-ink component becomes the spring's level offset, so the whitespace-aware
-        // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. The
-        // weight matches the reducing factor applied to the line rest in the base rest, so
-        // levelOffset + weight × lineRest reproduces the base rest exactly — whitespace levelling is
-        // a strict generalisation of the rest model, not a second spacing scheme.
+        // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. For
+        // GapKind.NORMAL and GapKind.TIGHT_BEAM, the weight matches the factor that their rest applies to
+        // the line rest, so levelOffset + weight × lineRest gives the rest exactly, and levelling at the
+        // line rest leaves such a gap as it is. The rest of the other kinds is a fixed amount.
         spring.restSs = leftInkSs + kind.restSs(lineRest);
         spring.levelOffsetSs = leftInkSs;
 
@@ -78,7 +77,7 @@ public final class Spring {
         return strutSs;
     }
 
-    public double yieldingRoomSs() {
+    double yieldingRoomSs() {
         return yieldingRoomSs;
     }
 
@@ -98,7 +97,10 @@ public final class Spring {
         return Math.max(restSs, floorWithRoomSs());
     }
 
-    /** The narrowest that the gap gets while the line has its yielding room. */
+    /**
+     * The floor of the gap: the greater of its strut and its yielding room, which is the narrowest that
+     * the gap gets while the line has that room.
+     */
     double floorWithRoomSs() {
         return Math.max(strutSs, yieldingRoomSs);
     }
@@ -124,9 +126,7 @@ public final class Spring {
         return spring;
     }
 
-    /**
-     * The correction survives compression as an offset; the strut and the yielding room are untouched.
-     */
+    /** Compression does not remove the correction. The strut and the yielding room do not change. */
     public Spring withCorrectionSs(double correctionSs) {
         var spring = copy();
         spring.restSs = restSs + correctionSs;

@@ -20,5 +20,34 @@
 
 package songscribe.layout;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
+import songscribe.dom.LineRest;
+
 /** A gap between two adjacent columns, with the spring that spaces it. */
-record SprungGap(ColumnGap gap, Spring spring) {}
+record SprungGap(ColumnGap gap, Spring spring) {
+
+    /** @return one for each two neighboring columns, each with the spring of {@link ColumnGap#spring} */
+    static List<SprungGap> inLineOrder(List<ElementColumn> columns, LineRest lineRest) {
+        return IntStream.range(0, columns.size() - 1)
+            .mapToObj(gapIndex -> ColumnGap.at(columns, gapIndex))
+            .map(gap -> new SprungGap(gap, gap.spring(lineRest)))
+            .toList();
+    }
+
+    SprungGap withSpring(Spring newSpring) {
+        return new SprungGap(gap, newSpring);
+    }
+
+    /**
+     * How far the rest falls short of the room that the lyrics need, negative when it is longer. The flag
+     * of the column on the left is not counted, because a stem flip must not change the lyric lift of the
+     * line.
+     */
+    double lyricShortfallSs() {
+        var restWithoutFlagSs = spring.restSs() - gap.prev().getFlagExtentSs();
+
+        return gap.lyricRequirementSs() - restWithoutFlagSs;
+    }
+}
