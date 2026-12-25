@@ -87,7 +87,7 @@ the reason for it is still in hand.
   `OptionDialogs.showFatalErrorMessage`, i.e. a modal `JOptionPane`, and it
   is called from far more than a throwing `@Handler`. Answered once at the
   boundary, four production members stop being back doors:
-  `OptionDialogs.setSuppressDialogs` — `public`, documented "for testing" —
+  `OptionDialogs.setSuppressDialogs`,
   `RuntimeError.setExitHandlerForTesting`, `RuntimeError.resetAlertShownForTesting`
   and `SongScribe.logBanner`. None is dead: `UnitTest`, `E2ETest` and
   `RuntimeErrorTestHelper` call the first three, and `logBanner` is `public` for
@@ -847,6 +847,18 @@ the reason for it is still in hand.
   (`ui/component/score/TitleKind.java:90`) wraps that one, `SCORE_SUBTITLE_GAP`, in `Ss`.
 - **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:353`) in
   `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
+- **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
+  key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
+  fewer arguments than its pattern has placeholders. Only the generator of `Strings`
+  (`build.gradle.kts:131-133`) can make a key type that no call site can construct. Pass 26c refused a key
+  type declared in `ui`, because its constructor would accept any text.
+- **→ Pass 25i.** `StartingMarkPrompt` answers its question with an `Optional<StartingMark.Answer>`, which is
+  empty for Cancel, by decision of pass 26c: `StartingMark.Answer` holds only what `apply` can do.
+- **→ Pass 22, Pass 25v, Pass 25z.** Pass 26c added e2e tests that are untriaged, because their subjects belong
+  to these rows: the drag of a grace note onto the next note, and the click that places the host after a
+  small movement of the mouse, in `e2e/GraceEntryTest` (22); `e2e/PasteBreathMarkPromptTest`, for the
+  question of a paste that starts with a breath mark (25v); and the cases of `e2e/SaveFileTest` for Cancel
+  and Escape on Revert to Saved, for Cancel on the question of File > New, and for the refusal of Print (25z).
 - **→ Pass 28e.** The build finds a key of `Strings` that nothing reads by a search of `src/main/java` for the
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are

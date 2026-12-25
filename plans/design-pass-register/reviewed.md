@@ -10,11 +10,13 @@ reviewed.
   `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `ToggleUIAction`
-- `ui`: `FlatLafKey`, `PinchZoom`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
+- `ui`: `FlatLafKey`, `LocalizedMessage`, `Mode`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
+  `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`, `WidestTextLabel`,
+- `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`, `StartupError`,
+  `StartupErrorQueue`, `WidestTextLabel`,
   `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`
