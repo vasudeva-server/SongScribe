@@ -72,6 +72,9 @@ when the user changes the decision.
   no glissando and the note after it each center their own syllable.
 - A file is refused as damaged when the note after a paired grace note holds a syllable, and the grace
   note holds a syllable or a melisma that does not stop there. SongScribe never writes such a file.
+- A melisma or a hyphen can pass a rest, but a rest never holds a syllable. A file in which a rest holds
+  one, which an old SongScribe could write, opens without that syllable, and the Messages panel has one
+  entry for each line that lost one.
 - A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
   ends on the same note as before. This holds for an edit and for a load.
 - The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,

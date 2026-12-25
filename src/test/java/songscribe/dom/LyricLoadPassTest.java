@@ -44,11 +44,13 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * {@link LyricLoadPass#repair}, as {@link SongLoad#run} runs it: a load ends a stored word and a
+ * {@link LyricLoadPass#repair}, as {@link SongLoad#run} runs it: a load removes a syllable on a
+ * rest, ends a stored word and a
  * stored melisma that cross a repeat or run past the song's end, moves a melisma that stops on a
  * paired grace note back before it, and gives a paired grace note and its host the lyric that
  * {@link LyricRun#normalizeGracePair} promises, reports each line it changed, and refuses a host's
@@ -85,7 +87,7 @@ class LyricLoadPassTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource({"repeatCases", "songEndCases", "pairedGraceCases", "graceHostCases"})
+    @MethodSource({"restCases", "repeatCases", "songEndCases", "pairedGraceCases", "graceHostCases"})
     void testALoadGivesLyricsTheFormTheirChainsAndGracePairsStateAndReportsTheLinesItChanged(LoadCase testCase)
         throws RefusedSongException {
         var loaded = loadSong(testCase.lines().toArray(LineBuilder[]::new));
@@ -124,7 +126,8 @@ class LyricLoadPassTest extends UnitTest {
             syllable("z", SyllableEnd.CONTINUES), Script.BENGALI,
             new Lyric.Syllable(text("z"), SyllableEnd.MELISMA));
         var repeatLine = oneLine(
-            syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END)).getFirst();
+            syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END),
+            restWith(Script.LATIN, new Lyric.Syllable(text("x"), SyllableEnd.WORD_END))).getFirst();
         var shortenedLine = oneLine(
             syllable("a", SyllableEnd.MELISMA), pairedGrace(stopCarrier()), crotchet()).getFirst();
         var lastLine = oneLine(crotchet(), lastNote).getFirst();
@@ -132,6 +135,7 @@ class LyricLoadPassTest extends UnitTest {
         var loaded = loadSong(repeatLine, shortenedLine, lastLine);
 
         assertThat(loaded.report().changes()).containsExactly(
+            restSyllableEntry(FIRST_LINE),
             chainsEndedEntry(FIRST_LINE),
             songEndEntry(THIRD_LINE),
             melismaEndedEntry(THIRD_LINE),
@@ -257,6 +261,33 @@ class LyricLoadPassTest extends UnitTest {
                     crotchet(), repeat.get(), syllable(script, "b", SyllableEnd.WORD_END)),
                 List.of(List.of("a_", "|", "", "b", "")),
                 List.of(chainsEndedEntry(FIRST_LINE))));
+    }
+
+    static Stream<Named<LoadCase>> restCases() {
+        return inEachScript(LyricLoadPassTest::restCasesIn);
+    }
+
+    private static Stream<LoadCase> restCasesIn(Script script) {
+        return Stream.of(
+            new LoadCase(script, "a syllable on a rest is removed, and the word that runs past the rest stays",
+                oneLine(
+                    syllable(script, "a", SyllableEnd.CONTINUES),
+                    restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.CONTINUES)),
+                    syllable(script, "b", SyllableEnd.WORD_END)),
+                List.of(List.of("a-", "", "b", "")),
+                List.of(restSyllableEntry(FIRST_LINE))),
+            new LoadCase(script, "each line that lost a syllable on a rest is reported once",
+                List.of(
+                    line -> {
+                        line.append(restWith(script, new Lyric.Syllable(text("x"), SyllableEnd.WORD_END)));
+                        line.append(restWith(script, new Lyric.Syllable(text("y"), SyllableEnd.WORD_END)));
+                    },
+                    line -> line.append(restWith(script, new Lyric.Syllable(text("z"), SyllableEnd.WORD_END)))),
+                List.of(List.of("", ""), List.of("", "")),
+                List.of(restSyllableEntry(FIRST_LINE), restSyllableEntry(SECOND_LINE))),
+            new LoadCase(script, "a melisma carrier on a rest stays and gives no entry",
+                oneLine(syllable(script, "a", SyllableEnd.MELISMA), restWith(script, stopCarrier())),
+                List.of(List.of("a_", "|", "")), List.of()));
     }
 
     static Stream<Named<LoadCase>> songEndCases() {
@@ -431,6 +462,17 @@ class LyricLoadPassTest extends UnitTest {
 
     private static List<LineBuilder> oneLine(StaffElement... elements) {
         return List.of(line -> List.of(elements).forEach(line::append));
+    }
+
+    private static StaffElement restWith(Script script, Lyric lyric) {
+        var rest = crotchetRest();
+        rest.putLyric(script, lyric);
+
+        return rest;
+    }
+
+    private static ReportedChange restSyllableEntry(int lineIndex) {
+        return entry(ChangeHeading.LYRICS_REMOVED, ChangeReason.General.SYLLABLE_ON_REST, lineIndex);
     }
 
     private static Lyric stopCarrier() {

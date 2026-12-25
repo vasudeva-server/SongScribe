@@ -42,7 +42,9 @@ final class LyricLoadPass {
      *   <li>The refusal precedes every repair, so it judges the lyrics as the file wrote them, and
      *       each repair of a grace pair can rely on a host's syllable that its grace note can
      *       take.</li>
-     *   <li>The word gaps are filled next and unreported, because a file stores no lyric on a note
+     *   <li>The syllables on rests are removed next, so that the word gaps are filled from the
+     *       syllables that stay.</li>
+     *   <li>The word gaps are filled then and unreported, because a file stores no lyric on a note
      *       inside a word, and each repair after them then starts from lyrics that hold the rule
      *       that {@link LyricChain} states for the notes of a word.</li>
      *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
@@ -61,11 +63,14 @@ final class LyricLoadPass {
      *     the grace note held no lyric or only a word carrier, and every word-final syllable on a
      *     paired grace note sustains a melisma over its host
      * @invariant afterwards, in each script, a host holds no syllable
+     * @invariant afterwards, in each script, a rest holds no syllable, and a carrier on a rest stays
      * @effects gives every note between a syllable and its word's next syllable the word's carrier,
      *     and records nothing for it; a word that reaches no next syllable gets none
      * @effects records to the load's report one entry on each line whose lyrics a repair changed,
      *     in line order, for each of these repairs, in this order:
      *     <ul>
+     *       <li>{@link ChangeHeading#LYRICS_REMOVED} with
+     *           {@link ChangeReason.General#SYLLABLE_ON_REST}: a syllable on a rest is removed;</li>
      *       <li>{@link ChangeHeading#LYRIC_CHAINS_ENDED} with
      *           {@link ChangeReason.General#LYRIC_CHAIN_ACROSS_REPEAT}: a word or melisma that ran
      *           across a repeat is ended;</li>
@@ -87,6 +92,8 @@ final class LyricLoadPass {
         refuseConflictingHostSyllables(song);
 
         var lines = song.getLines();
+        repairReported(
+            song, () -> lines.forEach(LyricLoadPass::removeSyllablesOnRests), RecordedChange::restSyllableDropped);
         lines.forEach(LyricLoadPass::fillWordGaps);
         repairReported(
             song, () -> lines.forEach(LyricLoadPass::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
@@ -120,6 +127,22 @@ final class LyricLoadPass {
     private static boolean holdsConflictingHostSyllable(Line line, int graceIndex) {
         return Stream.of(Script.values())
             .anyMatch(script -> line.lyricChain(script).hostSyllableConflictsWithGrace(graceIndex));
+    }
+
+    private static void removeSyllablesOnRests(Line line) {
+        for (var index = 0; index < line.elementCount(); index++) {
+            var element = line.getElement(index);
+
+            if (!element.getType().isRest()) {
+                continue;
+            }
+
+            for (var script : Script.values()) {
+                if (element.getLyricForScript(script) instanceof Lyric.Syllable) {
+                    line.lyricChain(script).removeLyric(index);
+                }
+            }
+        }
     }
 
     private static void fillWordGaps(Line line) {

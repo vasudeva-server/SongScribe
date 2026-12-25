@@ -127,7 +127,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 () -> List.of(
                     pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA)),
-                LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS))
+                LyricConnectorLayout.Kind.EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS))
         ).flatMap(Function.identity());
     }
 
@@ -151,7 +151,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
         var kind = end.continuesWord()
             ? LyricConnectorLayout.Kind.HYPHEN
-            : LyricConnectorLayout.Kind.DANGLING_EXTENDER;
+            : LyricConnectorLayout.Kind.EXTENDER;
 
         return new OpenConnectorCase(description, elements, kind,
             LineLayouts.minimumConnectorLengthSs(end, LYRIC_FONT_METRICS.widths()));
@@ -166,7 +166,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 line -> line.append(crotchet())),
             SANS_SERIF_MEASUREMENT);
 
+        var expectedMark = testCase.kind() == LyricConnectorLayout.Kind.HYPHEN
+            ? LyricLayoutBuilder.EnteringMark.HYPHEN
+            : LyricLayoutBuilder.EnteringMark.EXTENDER;
+
         for (var fitted : fittedLines) {
+            assertThat(fitted.layout().getLyricMarkIntoNextLine())
+                .as("the connector runs into the next line at a line width of %s", fitted.lineWidthSs())
+                .isEqualTo(expectedMark);
             var connector = fitted.layout().getLyricConnectors().stream()
                 .filter(candidate -> candidate.kind() == testCase.kind())
                 .findFirst()
@@ -691,6 +698,6 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
         return column.isLyricMissing()
             ? Objects.requireNonNull(layout.getLyricPlaceholder(element))
-            : layout.getLyricBoxes(element).getFirst();
+            : Objects.requireNonNull(layout.getLyricBox(element));
     }
 }

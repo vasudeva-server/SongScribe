@@ -98,7 +98,9 @@ public final class HitRegionBuilder {
 
     private static void addLyrics(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var element : line.getElements()) {
-            for (var box : layoutResult.getLyricBoxes(element)) {
+            var box = layoutResult.getLyricBox(element);
+
+            if (box != null) {
                 var rectSs = layoutResult.lyricBoxRectSs(box);
                 addRegion(builder, rectSs, new HitTarget.Lyric(element, layoutResult.script()));
             }

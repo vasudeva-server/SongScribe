@@ -236,7 +236,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | Layout | *Independent.* |
+| 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | 🔄 | Layout | *Independent.* |
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | Layout | *Independent.* |
 | 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | Layout | *Independent.* |
 | 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | *Independent.* |

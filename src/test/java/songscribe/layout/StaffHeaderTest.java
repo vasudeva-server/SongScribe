@@ -127,7 +127,7 @@ class StaffHeaderTest extends UnitTest {
             .isGreaterThanOrEqualTo(gapEndXSs - TOLERANCE_SS);
 
         if (testCase.syllable() != null) {
-            var syllableBox = layout.getLyricBoxes(column.getElement()).getFirst();
+            var syllableBox = Objects.requireNonNull(layout.getLyricBox(column.getElement()));
             var syllableXSs = firstXSs + offsetSs(syllableBox, column);
             var syllableLimitXSs = header.firstSyllableLimitXSs();
 
@@ -172,7 +172,7 @@ class StaffHeaderTest extends UnitTest {
             var columns = fitted.columns();
             var grace = columns.getFirst();
             var host = columns.getLast();
-            var box = fitted.layout().getLyricBoxes(grace.getElement()).getFirst();
+            var box = Objects.requireNonNull(fitted.layout().getLyricBox(grace.getElement()));
             var firstXSs = header.firstColumnXSs(columns);
             var graceCenterXSs = firstXSs + grace.getNoteheadCenterXSs() - grace.getXSs();
 

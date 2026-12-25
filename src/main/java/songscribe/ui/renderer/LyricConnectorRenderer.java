@@ -97,8 +97,7 @@ public final class LyricConnectorRenderer {
                         }
                     }
 
-                    case EXTENDER, DANGLING_EXTENDER ->
-                        g2.draw(new Line2D.Double(startXSs, ySs, extent.rightXSs(), ySs));
+                    case EXTENDER -> g2.draw(new Line2D.Double(startXSs, ySs, extent.rightXSs(), ySs));
                 }
             }
         }

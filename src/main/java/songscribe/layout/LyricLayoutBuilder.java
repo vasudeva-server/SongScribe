@@ -50,24 +50,44 @@ import songscribe.dom.StaffElement;
  *   <li>An extender runs through every other element: a {@link Lyric.Carrier.Kind#MELISMA} carrier, a
  *       note with no lyric, a rest, a barline, a breath mark and a key change.</li>
  *   <li>Only a syllable has a lyric box. A carrier has none.</li>
- *   <li>A missing lyric ({@link ElementColumn#isLyricMissing}) has a "?" where a syllable of its width
- *       would stand. It opens no connector, and a connector runs past it to the next syllable. Only a
- *       hyphen with no syllable after it on the line ends at the note, as {@link #build} states.</li>
+ *   <li>A missing lyric ({@link ElementColumn#isLyricMissing}) has a "?" where a syllable of its
+ *       width would stand. It opens no connector, and a connector runs past it to the next
+ *       syllable. Only a hyphen with no syllable after it on the line ends at the note, as
+ *       {@link #build(List, LyricWidths, LineEdges)} states.</li>
  *   <li>The host of a paired grace note has no lyric box, because the syllable is the grace note's. A
  *       {@link Lyric.Carrier.Kind#MELISMA_END} on it ends the extender as on any note, but the extender
  *       that its own grace note opened is not drawn when the syllable already spans the pair, although
  *       the melisma stays in the song. Any other connector passes through the host.</li>
  * </ul>
  * <p>
- * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
- * that ends at {@link LineCrossingLimits#exitXSs}. The caller threads {@link Result#markIntoNextLine()}
- * into the next line's {@link LineEdges#enteringMark}, so that line emits a matching leading
- * extender from {@link LineCrossingLimits#entryXSs}, or the hyphen of a word that continues onto
- * it.
+ * An extender that runs off the line ends at {@link LineCrossingLimits#exitXSs}. The caller threads
+ * {@link Result#markIntoNextLine()} into the next line's {@link LineEdges#enteringMark}, so that line
+ * emits a matching leading extender from {@link LineCrossingLimits#entryXSs}, or the hyphen of a word
+ * that continues onto it.
  */
 public final class LyricLayoutBuilder {
 
-    private LyricLayoutBuilder() {}
+    private final List<ElementColumn> columns;
+    private final LyricWidths widths;
+    private final LineEdges edges;
+    private final Map<StaffElement, LyricBoxLayout> boxes;
+    private final Map<StaffElement, LyricBoxLayout> placeholders;
+    private final List<LyricConnectorLayout> connectors;
+    private @Nullable Extender extender;
+    private @Nullable OpenWord openWord;
+
+    private LyricLayoutBuilder(List<ElementColumn> columns, LyricWidths widths, LineEdges edges) {
+        this.columns = columns;
+        this.widths = widths;
+        this.edges = edges;
+        boxes = new HashMap<>(columns.size());
+        placeholders = new HashMap<>(columns.size());
+        connectors = new ArrayList<>(columns.size());
+        extender = edges.enteringMark() == EnteringMark.EXTENDER
+            ? new OpenExtender(edges.limits().entryXSs(), new LyricConnectorLayout.OnEarlierLine())
+            : null;
+        openWord = edges.enteringMark() == EnteringMark.HYPHEN ? new EnteringWord() : null;
+    }
 
     /**
      * @param boxes                   the syllable boxes, by the element that carries each
@@ -85,11 +105,18 @@ public final class LyricLayoutBuilder {
      *                                next syllable on this line, so it does not run off
      */
     public record Result(
-        Map<StaffElement, List<LyricBoxLayout>> boxes,
+        Map<StaffElement, LyricBoxLayout> boxes,
         Map<StaffElement, LyricBoxLayout> placeholders,
         List<LyricConnectorLayout> connectors,
         EnteringMark markIntoNextLine
-    ) {}
+    ) {
+
+        public Result {
+            boxes = Map.copyOf(boxes);
+            placeholders = Map.copyOf(placeholders);
+            connectors = List.copyOf(connectors);
+        }
+    }
 
     /**
      * The connector that enters a line through its left edge.
@@ -137,247 +164,191 @@ public final class LyricLayoutBuilder {
         LyricWidths widths,
         LineEdges edges) {
 
-        var boxesByElement = new HashMap<StaffElement, List<LyricBoxLayout>>(columns.size());
-        var placeholders = new HashMap<StaffElement, LyricBoxLayout>(columns.size());
-        var connectors = new ArrayList<LyricConnectorLayout>(columns.size());
-        var state = new ExtenderState(edges);
+        return new LyricLayoutBuilder(columns, widths, edges).build();
+    }
 
+    private Result build() {
         for (var columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
-            var column = columns.get(columnIndex);
-            var element = column.getElement();
-
-            var lyric = column.getLyric();
-            var stopsMelisma = lyric instanceof Lyric.Carrier carrier && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
-
-            if (LyricPlace.endingAt(columns, columnIndex).isPair()) {
-                if (stopsMelisma) {
-                    state.closeGraceHostExtender(
-                        connectors, column.getNoteheadRightEdgeXSs(), columnIndex);
-                }
-
-                continue;
-            }
-
-            if (column.isRest()) {
-                if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
-                }
-
-                continue;
-            }
-
-            var hyphenEntersHere = state.hyphenEnters && columnCanBearSyllable(columns, columnIndex);
-
-            if (hyphenEntersHere) {
-                state.hyphenEnters = false;
-
-                if (lyric instanceof Lyric.Carrier) {
-                    state.pendingHyphen = PendingHyphen.entering(column.getNoteheadLeftEdgeXSs(), columnIndex);
-                }
-            }
-
-            var place = LyricPlace.startingAt(columns, columnIndex);
-
-            if (lyric == null) {
-                if (place.isLyricMissing()) {
-                    placeholders.put(
-                        element,
-                        new LyricBoxLayout(
-                            computeLyricBoxLeftXSs(place),
-                            column.getLyricTextWidthSs(),
-                            LyricFontMetrics.PLACEHOLDER_TEXT));
-                }
-
-                continue;
-            }
-
-            if (!(lyric instanceof Lyric.Syllable syllable)) {
-                if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
-                }
-
-                continue;
-            }
-
-            var text = syllable.text().value();
-            // ElementColumnBuilder measured this syllable's width when it resolved the lyric above;
-            // reuse the cached value to avoid a redundant TextLayout allocation per layout pass.
-            var widthSs = column.getLyricTextWidthSs();
-            var boxXSs = computeLyricBoxLeftXSs(place);
-            var box = new LyricBoxLayout(boxXSs, widthSs, text);
-            boxesByElement.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
-
-            var pendingHyphen = state.pendingHyphen;
-
-            if (hyphenEntersHere) {
-                pendingHyphen = PendingHyphen.entering(boxXSs - widths.hyphenCellWidthSs(), columnIndex);
-            }
-
-            if (pendingHyphen != null) {
-                connectors.add(pendingHyphen.endingAt(boxXSs, LyricConnectorLayout.Kind.HYPHEN));
-                state.pendingHyphen = null;
-            }
-
-            state.closeExtender(connectors, boxXSs);
-
-            var syllableEndXSs = boxXSs + widthSs;
-            var opensHyphen = syllable.end().continuesWord();
-
-            if (opensHyphen) {
-                state.pendingHyphen = PendingHyphen.after(syllableEndXSs, columnIndex);
-            }
-
-            if (syllable.sustainsMelisma()) {
-                state.activeExtender = new ActiveExtender(
-                    syllableEndXSs,
-                    new LyricConnectorLayout.OnThisLine(columnIndex),
-                    syllableSpansPair(place));
-            }
+            placeColumn(columnIndex);
         }
 
-        var activeExtender = state.activeExtender;
-        var exitXSs = edges.limits().exitXSs();
+        var markIntoNextLine = endLine();
 
-        if (activeExtender != null) {
-            connectors.add(activeExtender.endingAt(exitXSs, LyricConnectorLayout.Kind.DANGLING_EXTENDER));
-        }
+        return new Result(boxes, placeholders, connectors, markIntoNextLine);
+    }
 
-        // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
-        var wordRunsOffLine = state.hyphenEnters;
-        var pendingHyphen = state.pendingHyphen;
+    private void placeColumn(int columnIndex) {
+        var column = columns.get(columnIndex);
+        var slot = column.lyricSlot();
 
-        if (pendingHyphen != null) {
-            var emptySlot = emptySlotAfter(columns, pendingHyphen.columnIndex());
-
-            if (emptySlot != null) {
-                connectors.add(pendingHyphen.endingAt(
-                    emptySlot.getLeftEdgeXSs(), LyricConnectorLayout.Kind.DANGLING_HYPHEN));
-            } else {
-                connectors.add(pendingHyphen.endingAt(exitXSs, LyricConnectorLayout.Kind.HYPHEN));
-                wordRunsOffLine = true;
+        if (LyricPlace.endingAt(columns, columnIndex).isPair()) {
+            if (slot instanceof ElementColumn.CarriedLyric carried) {
+                passCarrier(carried, column);
             }
+
+            return;
         }
 
-        EnteringMark markIntoNextLine;
+        var hyphenEntersHere = takeEnteringHyphen(columnIndex);
+        var place = LyricPlace.startingAt(columns, columnIndex);
 
-        if (activeExtender != null) {
-            markIntoNextLine = EnteringMark.EXTENDER;
-        } else if (wordRunsOffLine) {
-            markIntoNextLine = EnteringMark.HYPHEN;
-        } else {
-            markIntoNextLine = EnteringMark.NONE;
+        switch (slot) {
+            case ElementColumn.MeasuredSyllable measured ->
+                placeSyllable(columnIndex, measured, place, hyphenEntersHere);
+            case ElementColumn.MissingLyric missing -> placeholders.put(
+                column.getElement(),
+                new LyricBoxLayout(place.textLeftXSs(), missing.widthSs(), LyricFontMetrics.PLACEHOLDER_TEXT));
+            case ElementColumn.CarriedLyric carried -> passCarrier(carried, column);
+            case ElementColumn.NoLyric _ -> {}
+        }
+    }
+
+    private void placeSyllable(
+        int columnIndex,
+        ElementColumn.MeasuredSyllable measured,
+        LyricPlace place,
+        boolean hyphenEntersHere
+    ) {
+        var syllable = measured.syllable();
+        var widthSs = measured.widthSs();
+        var boxXSs = place.textLeftXSs();
+        var box = new LyricBoxLayout(boxXSs, widthSs, syllable.text().value());
+        boxes.put(columns.get(columnIndex).getElement(), box);
+
+        if (hyphenEntersHere) {
+            var cellStartXSs = boxXSs - widths.hyphenCellWidthSs();
+            openWord = PendingHyphen.entering(cellStartXSs, columnIndex);
         }
 
-        // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
-        // so the gap before the following word is a word space, never a hyphen cell.
-        clampExtendersToFollowingSyllable(connectors, boxesByElement, widths.spaceWidthSs());
+        if (openWord instanceof PendingHyphen hyphen) {
+            connectors.add(hyphen.endingAt(boxXSs, LyricConnectorLayout.Kind.HYPHEN));
+        }
 
-        return new Result(boxesByElement, placeholders, connectors, markIntoNextLine);
+        closeExtenderAtSyllable(boxXSs);
+
+        var syllableEndXSs = boxXSs + widthSs;
+        openWord = syllable.end().continuesWord() ? PendingHyphen.after(syllableEndXSs, columnIndex) : null;
+
+        if (place.opensExtender()) {
+            extender = new OpenExtender(syllableEndXSs, new LyricConnectorLayout.OnThisLine(columnIndex));
+        }
     }
 
     /**
-     * Runs once the whole script is laid out, since the next syllable's box is not known when a
-     * MELISMA_END carrier closes its extender. DANGLING_EXTENDER connectors are left untouched.
+     * @return whether the hyphen of a word that enters the line reaches the word's first note on the
+     *     line at this column
      */
-    private static void clampExtendersToFollowingSyllable(
-        List<LyricConnectorLayout> connectors,
-        Map<StaffElement, ? extends List<LyricBoxLayout>> boxesByElement,
-        double gapSs) {
-
-        for (var i = 0; i < connectors.size(); i++) {
-            var connector = connectors.get(i);
-
-            if (connector.kind() != LyricConnectorLayout.Kind.EXTENDER) {
-                continue;
-            }
-
-            var extent = connector.extent();
-            var nextSyllableLeftXSs = firstBoxLeftXSsAfter(boxesByElement, extent.xSs());
-
-            if (Double.isNaN(nextSyllableLeftXSs)) {
-                continue;
-            }
-
-            var maxEndXSs = nextSyllableLeftXSs - gapSs;
-
-            if (extent.rightXSs() > maxEndXSs) {
-                connectors.set(i, LyricConnectorLayout.between(
-                    extent.xSs(), maxEndXSs, connector.kind(), connector.anchor()));
-            }
-        }
-    }
-
-    /** {@link Double#NaN} if there is none. */
-    private static double firstBoxLeftXSsAfter(
-        Map<StaffElement, ? extends List<LyricBoxLayout>> boxesByElement,
-        double xSs) {
-
-        var nextLeftXSs = Double.NaN;
-
-        for (var boxes : boxesByElement.values()) {
-            for (var box : boxes) {
-                var boxLeftXSs = box.xSs();
-
-                if (boxLeftXSs > xSs && (Double.isNaN(nextLeftXSs) || boxLeftXSs < nextLeftXSs)) {
-                    nextLeftXSs = boxLeftXSs;
-                }
-            }
+    private boolean takeEnteringHyphen(int columnIndex) {
+        if (!(openWord instanceof EnteringWord) || !columnCanBearSyllable(columnIndex)) {
+            return false;
         }
 
-        return nextLeftXSs;
+        var column = columns.get(columnIndex);
+        openWord = column.lyricSlot() instanceof ElementColumn.CarriedLyric
+            ? PendingHyphen.entering(column.getNoteheadLeftEdgeXSs(), columnIndex)
+            : null;
+
+        return true;
     }
 
-    /**
-     * A lyric that has one column is centered on the notehead center, excluding the flag and
-     * augmentation dots.
-     * <p>
-     * A paired grace note and its host are one unioned column for lyric layout; the offset comes from
-     * {@link LyricPlace.GraceSyllable#leftOffsetSs}, which {@link LyricPlace} also reads for the room
-     * it asks for, so the box is drawn where space was reserved.
-     */
-    private static double computeLyricBoxLeftXSs(LyricPlace place) {
-        var column = place.textColumn();
-        var host = place.host();
+    /** @return the mark that enters the next line */
+    private EnteringMark endLine() {
+        var melismaRunsOffLine = extender instanceof OpenExtender;
 
-        if (host == null) {
-            return column.getNoteheadCenterXSs() - column.getLyricTextWidthSs() / 2.0;
+        switch (extender) {
+            case OpenExtender open -> addExtender(open, edges.limits().exitXSs());
+            case EndedExtender ended -> addExtender(ended, ended.endXSs());
+            case null -> {}
         }
 
-        var syllable = place.graceSyllable(spacedUnionWidthSs(column, host));
+        var wordRunsOffLine = switch (openWord) {
+            // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
+            case EnteringWord _ -> true;
+            case PendingHyphen hyphen -> endHyphen(hyphen);
+            case null -> false;
+        };
 
-        return column.getXSs() + syllable.leftOffsetSs();
+        if (melismaRunsOffLine) {
+            return EnteringMark.EXTENDER;
+        }
+
+        return wordRunsOffLine ? EnteringMark.HYPHEN : EnteringMark.NONE;
     }
 
-    /** Never true for a place that is one column. */
-    private static boolean syllableSpansPair(LyricPlace place) {
-        var grace = place.textColumn();
-        var host = place.host();
+    /** @return whether the word of the hyphen runs off the line */
+    private boolean endHyphen(PendingHyphen hyphen) {
+        var emptySlot = emptySlotAfter(hyphen.columnIndex());
 
-        return host != null && place.graceSyllable(spacedUnionWidthSs(grace, host)).spansUnion();
+        if (emptySlot != null) {
+            connectors.add(hyphen.endingAt(
+                emptySlot.getLeftEdgeXSs(), LyricConnectorLayout.Kind.DANGLING_HYPHEN));
+
+            return false;
+        }
+
+        connectors.add(hyphen.endingAt(edges.limits().exitXSs(), LyricConnectorLayout.Kind.HYPHEN));
+
+        return true;
     }
 
-    /**
-     * Measured from the two columns' final X positions rather than rebuilt from the ideal gap, which
-     * the solver's optical correction, struts and compression all change.
-     */
-    private static double spacedUnionWidthSs(ElementColumn grace, ElementColumn host) {
-        return host.getNoteheadRightEdgeXSs() - grace.getXSs();
+    /** An extender ends at a {@link Lyric.Carrier.Kind#MELISMA_END} and runs past any other carrier. */
+    private void passCarrier(ElementColumn.CarriedLyric carried, ElementColumn column) {
+        if (carried.carrier().kind() != Lyric.Carrier.Kind.MELISMA_END
+            || !(extender instanceof OpenExtender open)) {
+            return;
+        }
+
+        // The notehead's edge and not the column's, so that a stem, a flag or an augmentation
+        // dot never shifts where the extender ends.
+        var minimumEndXSs = open.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        extender = new EndedExtender(
+            open.startXSs(),
+            Math.max(minimumEndXSs, column.getNoteheadRightEdgeXSs()),
+            open.anchor());
     }
 
-    private static boolean columnCanBearSyllable(List<ElementColumn> columns, int index) {
+    private void closeExtenderAtSyllable(double boxLeftXSs) {
+        if (extender == null) {
+            return;
+        }
+
+        var endXSs = switch (extender) {
+            case OpenExtender _ -> boxLeftXSs;
+            case EndedExtender ended -> ended.endXSs();
+        };
+
+        if (boxLeftXSs > extender.startXSs()) {
+            // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
+            // so the gap before the following word is a word space, never a hyphen cell.
+            endXSs = Math.min(endXSs, boxLeftXSs - widths.spaceWidthSs());
+        }
+
+        addExtender(extender, endXSs);
+    }
+
+    private void addExtender(Extender closed, double endXSs) {
+        connectors.add(LyricConnectorLayout.between(
+            closed.startXSs(),
+            endXSs,
+            LyricConnectorLayout.Kind.EXTENDER,
+            closed.anchor()));
+        extender = null;
+    }
+
+    private boolean columnCanBearSyllable(int index) {
         var predecessor = index >= 1 ? columns.get(index - 1).getElement() : null;
         return columns.get(index).getElement().canBearSyllable(predecessor);
     }
 
     /**
-     * @return the column of the note that waits for the next syllable of a word left open on this
-     *     line, or {@code null} when the word runs off the line
+     * @return the note that waits for the next syllable of a word left open on this line, or
+     *     {@code null} when the word runs off the line
      */
-    private static @Nullable ElementColumn emptySlotAfter(List<ElementColumn> columns, int columnIndex) {
+    private @Nullable ElementColumn emptySlotAfter(int columnIndex) {
         for (var i = columnIndex + 1; i < columns.size(); i++) {
             var column = columns.get(i);
 
-            if (column.getLyric() == null && columnCanBearSyllable(columns, i)) {
+            if (column.getLyric() == null && columnCanBearSyllable(i)) {
                 return column;
             }
         }
@@ -385,28 +356,27 @@ public final class LyricLayoutBuilder {
         return null;
     }
 
-    /**
-     * @param syllableSpansGraceHostUnion whether the extender starts at a grace whose syllable
-     *                                    already spans the grace–host union; such an extender is
-     *                                    dropped rather than drawn (see
-     *                                    {@link ExtenderState#closeGraceHostExtender})
-     */
-    private record ActiveExtender(
-        double startXSs,
-        LyricConnectorLayout.AnchorSyllable anchor,
-        boolean syllableSpansGraceHostUnion
-    ) {
-        static ActiveExtender leadingContinuation(double entryXSs) {
-            return new ActiveExtender(entryXSs, new LyricConnectorLayout.OnEarlierLine(), false);
-        }
+    /** The one extender since the last syllable. */
+    private sealed interface Extender {
+        double startXSs();
 
-        LyricConnectorLayout endingAt(double endXSs, LyricConnectorLayout.Kind kind) {
-            return LyricConnectorLayout.between(startXSs, endXSs, kind, anchor);
-        }
+        LyricConnectorLayout.AnchorSyllable anchor();
     }
 
+    private record OpenExtender(double startXSs, LyricConnectorLayout.AnchorSyllable anchor) implements Extender {}
+
+    private record EndedExtender(double startXSs, double endXSs, LyricConnectorLayout.AnchorSyllable anchor)
+        implements Extender {}
+
+    /** A word that has not reached its next syllable. */
+    private sealed interface OpenWord {}
+
+    /** A word that entered the line and has not reached a note that can bear a syllable. */
+    private record EnteringWord() implements OpenWord {}
+
     /** @param columnIndex the column that the hyphen starts from */
-    private record PendingHyphen(double startXSs, int columnIndex, LyricConnectorLayout.AnchorSyllable anchor) {
+    private record PendingHyphen(double startXSs, int columnIndex, LyricConnectorLayout.AnchorSyllable anchor)
+        implements OpenWord {
 
         static PendingHyphen after(double syllableEndXSs, int columnIndex) {
             return new PendingHyphen(
@@ -419,63 +389,6 @@ public final class LyricLayoutBuilder {
 
         LyricConnectorLayout endingAt(double endXSs, LyricConnectorLayout.Kind kind) {
             return LyricConnectorLayout.between(startXSs, endXSs, kind, anchor);
-        }
-    }
-
-    /** Mutable scratch state for one script pass. */
-    private static final class ExtenderState {
-        @Nullable ActiveExtender activeExtender;
-        @Nullable PendingHyphen pendingHyphen = null;
-        boolean hyphenEnters;
-
-        ExtenderState(LineEdges edges) {
-            activeExtender = edges.enteringMark() == EnteringMark.EXTENDER
-                ? ActiveExtender.leadingContinuation(edges.limits().entryXSs())
-                : null;
-            hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
-        }
-
-        void closeExtender(List<? super LyricConnectorLayout> connectors, double endXSs) {
-            if (activeExtender != null) {
-                connectors.add(activeExtender.endingAt(endXSs, LyricConnectorLayout.Kind.EXTENDER));
-                activeExtender = null;
-            }
-        }
-
-        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs) {
-            if (activeExtender == null) {
-                return;
-            }
-
-            // The notehead's edge and not the column's, so that a stem, a flag or an augmentation
-            // dot never shifts where the extender ends.
-            var minimumEndXSs = activeExtender.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
-            closeExtender(connectors, Math.max(minimumEndXSs, headRightEdgeXSs));
-        }
-
-        /**
-         * Ends at {@code hostColumnIndex}'s host the melisma that reaches it. The extender is
-         * dropped, not drawn (the melisma stays in the model), only when this host's <em>own</em>
-         * grace started it and that grace's syllable already spans the pair
-         * ({@link LyricPlace.GraceSyllable#spansUnion}). A melisma started at
-         * another grace and running through this host must not be dropped.
-         */
-        void closeGraceHostExtender(
-            List<? super LyricConnectorLayout> connectors,
-            double headRightEdgeXSs,
-            int hostColumnIndex) {
-
-            var ownGrace = new LyricConnectorLayout.OnThisLine(hostColumnIndex - 1);
-
-            if (activeExtender != null
-                && activeExtender.syllableSpansGraceHostUnion()
-                && activeExtender.anchor().equals(ownGrace)) {
-
-                activeExtender = null;
-                return;
-            }
-
-            closeExtenderPastHead(connectors, headRightEdgeXSs);
         }
     }
 }

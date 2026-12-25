@@ -183,38 +183,28 @@ public class LayoutEngine {
         calculateTies(builder, tieLimits);
         calculateSlides(builder);
         placeDecorations.run();
-        buildLyricLayout(builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
 
-        return buildLayoutResult(builder);
+        var lyricLayout = buildLyricLayout(
+            builder, new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
+
+        return buildLayoutResult(builder, lyricLayout);
     }
 
-    private static void buildLyricLayout(LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
-        var lyricResult = LyricLayoutBuilder.build(
+    private static LyricLayoutBuilder.Result buildLyricLayout(
+        LayoutResult.Builder builder, LyricLayoutBuilder.LineEdges edges) {
+
+        return LyricLayoutBuilder.build(
             builder.lineColumns().columns(),
             builder.lyricMeasurement().metrics().widths(),
             edges);
-
-        for (var entry : lyricResult.boxes().entrySet()) {
-            for (var box : entry.getValue()) {
-                builder.addLyricBox(entry.getKey(), box);
-            }
-        }
-
-        for (var entry : lyricResult.placeholders().entrySet()) {
-            builder.addLyricPlaceholder(entry.getKey(), entry.getValue());
-        }
-
-        for (var connector : lyricResult.connectors()) {
-            builder.addLyricConnector(connector);
-        }
-
-        builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
-    private static LayoutResult buildLayoutResult(LayoutResult.Builder builder) {
+    private static LayoutResult buildLayoutResult(
+        LayoutResult.Builder builder, LyricLayoutBuilder.Result lyricLayout) {
+
         // The hit registry reads every other layout map, so it comes last. It is attached to the same
         // built result, because build() copies every map.
-        var geometry = builder.build();
+        var geometry = builder.build(lyricLayout);
 
         return geometry.withHitRegistry(
             HitRegionBuilder.build(builder.lineColumns().line(), geometry));

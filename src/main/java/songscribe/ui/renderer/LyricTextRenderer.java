@@ -63,10 +63,10 @@ public final class LyricTextRenderer {
         }
 
         var layoutResult = invariants.layoutResult();
-        var boxes = layoutResult.getLyricBoxes(element);
+        var box = layoutResult.getLyricBox(element);
         var placeholder = layoutResult.getLyricPlaceholder(element);
 
-        if (boxes.isEmpty() && placeholder == null) {
+        if (box == null && placeholder == null) {
             return;
         }
 
@@ -90,9 +90,8 @@ public final class LyricTextRenderer {
             g2.scale(1.0 / viewPxPerSs, 1.0 / viewPxPerSs);
             g2.setFont(viewScale.toViewFont(lyricFontMetrics.lyricsFont()));
 
-            for (var box : boxes) {
-                var script = layoutResult.script();
-                g2.setColor(invariants.highlights().getLyricColor(elementIndex, script));
+            if (box != null) {
+                g2.setColor(invariants.highlights().getLyricColor(elementIndex, layoutResult.script()));
                 drawBox(g2, box, viewScale, yViewPx);
             }
 

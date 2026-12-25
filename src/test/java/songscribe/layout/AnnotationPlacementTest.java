@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,7 @@ class AnnotationPlacementTest extends UnitTest {
 
         var result = layOut(note);
 
-        var bandBottomSs = result.lyricBoxRectSs(result.getLyricBoxes(note).getFirst()).getMaxY();
+        var bandBottomSs = result.lyricBoxRectSs(Objects.requireNonNull(result.getLyricBox(note))).getMaxY();
         var annotationRectSs = inkRectOf(result, annotation);
 
         assertThat(annotationRectSs.getMinY())

@@ -98,6 +98,13 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
+    static RecordedChange restSyllableDropped(Line line) {
+        return new RecordedChange(
+            ChangeHeading.LYRICS_REMOVED,
+            ChangeReason.General.SYLLABLE_ON_REST,
+            ChangeLines.on(line));
+    }
+
     public static RecordedChange wordEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.WORDS_ENDED,

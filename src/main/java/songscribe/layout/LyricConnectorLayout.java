@@ -22,8 +22,7 @@ package songscribe.layout;
 
 /**
  * Line-level lyric span connector (a hyphen between syllables or a melisma extender line), in
- * staff spaces relative to the line's left edge. A dangling extender ends at the staff's right
- * margin, or at the left edge of a closing barline or repeat that stands there.
+ * staff spaces relative to the line's left edge.
  * <p>
  * Make one only with {@link #between}, which keeps its width from being negative.
  */
@@ -32,8 +31,7 @@ public record LyricConnectorLayout(Footprint extent, Kind kind, AnchorSyllable a
     public enum Kind {
         HYPHEN,
         DANGLING_HYPHEN,
-        EXTENDER,
-        DANGLING_EXTENDER
+        EXTENDER
     }
 
     /** The syllable whose colors a connector takes. */

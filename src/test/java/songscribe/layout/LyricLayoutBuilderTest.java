@@ -322,8 +322,11 @@ class LyricLayoutBuilderTest extends UnitTest {
         testCase.following().forEach(column -> columns.add(column.get()));
 
         var result = build(columns);
-        var extender = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_EXTENDER);
+        var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
+        assertThat(result.markIntoNextLine())
+            .as("the melisma runs off the line")
+            .isEqualTo(LyricLayoutBuilder.EnteringMark.EXTENDER);
         assertThat(extender.extent().rightXSs())
             .as("the melisma runs to where a mark exiting the line stops")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
@@ -389,7 +392,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var next = bareColumn(1, StaffElementFactory.crotchet());
 
         assertThat(build(List.of(grace, next)).boxes().get(grace.getElement()))
-            .singleElement()
+            .isNotNull()
             .satisfies(box -> assertThat(box.xSs())
                 .isCloseTo(grace.getNoteheadCenterXSs() - WIDE_SYLLABLE_WIDTH_SS / 2.0, within(TOLERANCE_SS)));
     }
@@ -454,7 +457,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(List.of(grace, host));
 
         assertThat(result.boxes().get(grace.getElement()))
-            .singleElement()
+            .isNotNull()
             .satisfies(box -> assertThat(box.xSs())
                 .isCloseTo(testCase.expectedLeftXSs(), within(TOLERANCE_SS)));
 

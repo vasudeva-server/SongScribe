@@ -194,6 +194,10 @@ public final class ElementColumn {
         return element;
     }
 
+    LyricSlot lyricSlot() {
+        return lyricSlot;
+    }
+
     public boolean isRest() {
         return element.getType().isRest();
     }

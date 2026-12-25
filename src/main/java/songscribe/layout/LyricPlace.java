@@ -24,8 +24,6 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.DoubleStream;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
@@ -36,23 +34,19 @@ import songscribe.dom.NoteElement;
  * is one column, or a paired grace note and its host, which share the syllable that the grace note
  * holds. A grace note with no glissando, or with no column after it, is an ordinary note here, and
  * so is the note after it.
- *
- * @param textColumn the column that holds the lyric text, if there is any
- * @param host       the host when {@code textColumn} is a paired grace note, and {@code null} when
- *                   the place is one column
  */
-record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
+sealed interface LyricPlace {
 
     static LyricPlace endingAt(List<ElementColumn> columns, int index) {
         return index > 0 && isPairAt(columns, index - 1)
-            ? new LyricPlace(columns.get(index - 1), columns.get(index))
-            : new LyricPlace(columns.get(index), null);
+            ? new GracePair(columns.get(index - 1), columns.get(index))
+            : new OneColumn(columns.get(index));
     }
 
     static LyricPlace startingAt(List<ElementColumn> columns, int index) {
-        return new LyricPlace(
-            columns.get(index),
-            isPairAt(columns, index) ? columns.get(index + 1) : null);
+        return isPairAt(columns, index)
+            ? new GracePair(columns.get(index), columns.get(index + 1))
+            : new OneColumn(columns.get(index));
     }
 
     private static boolean isPairAt(List<ElementColumn> columns, int index) {
@@ -61,17 +55,24 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
             && note.isPairedGraceNote();
     }
 
-    boolean isPair() {
-        return host != null;
+    private static boolean startsMelisma(ElementColumn column) {
+        return column.getLyric() instanceof Lyric.Syllable syllable && syllable.sustainsMelisma();
     }
 
-    boolean isLyricMissing() {
-        return textColumn.isLyricMissing();
+    /** The column that holds the lyric text, if there is any. */
+    ElementColumn textColumn();
+
+    default boolean isPair() {
+        return this instanceof GracePair;
+    }
+
+    default boolean isLyricMissing() {
+        return textColumn().isLyricMissing();
     }
 
     /** Whether a syllable, or the "?" of a missing one, stands here. */
-    boolean hasLyricText() {
-        return textColumn.hasLyricText();
+    default boolean hasLyricText() {
+        return textColumn().hasLyricText();
     }
 
     /**
@@ -79,58 +80,29 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
      * syllable narrower than its notehead, but never for a pair or for the "?" of a missing lyric, so
      * a "?" makes no gap smaller than the gap is without it.
      */
-    double leftReachSs() {
-        if (host != null) {
-            return widestPairReachSs(host, syllable -> -syllable.leftOffsetSs());
-        }
-
-        if (!hasLyricText()) {
-            return 0;
-        }
-
-        var reachSs = (textColumn.getLyricTextWidthSs() - textColumn.getNoteheadWidthSs()) / 2;
-
-        return isLyricMissing() ? Math.max(0, reachSs) : reachSs;
-    }
+    double leftReachSs();
 
     /**
      * How far the lyric reaches right of the origin of the place's last column. For a pair, this
      * includes the least length of a melisma that the host ends.
      */
-    double rightReachSs() {
-        if (host != null) {
-            var hostNoteheadWidthSs = host.getNoteheadWidthSs();
+    double rightReachSs();
 
-            return widestPairReachSs(host, syllable -> {
-                var hostOriginSs = syllable.unionWidthSs() - hostNoteheadWidthSs;
-
-                return syllable.rightInkSs() - hostOriginSs;
-            });
-        }
-
-        return hasLyricText()
-            ? (textColumn.getLyricTextWidthSs() + textColumn.getNoteheadWidthSs()) / 2
-            : 0;
-    }
+    /**
+     * The left edge of the syllable, or of the "?" of a missing one. The line must be solved.
+     */
+    double textLeftXSs();
 
     /** The least gap from the lyric to the next one. */
-    double gapAfterSs() {
-        return textColumn.getMinGapToNextSyllableSs();
+    default double gapAfterSs() {
+        return textColumn().getMinGapToNextSyllableSs();
     }
 
     /** Whether the syllable starts a melisma that runs on past this place. */
-    boolean leavesMelismaOpen() {
-        return textColumn.getLyric() instanceof Lyric.Syllable syllable
-            && syllable.sustainsMelisma()
-            && pairMelisma() == PairMelisma.NONE;
-    }
+    boolean leavesMelismaOpen();
 
-    /** Whether a hyphen or a melisma line runs on from the syllable past this place. */
-    private boolean opensConnector() {
-        return leavesMelismaOpen()
-            || textColumn.getLyric() instanceof Lyric.Syllable syllable
-                && syllable.end().continuesWord();
-    }
+    /** Whether an extender starts at the syllable's end. The line must be solved. */
+    boolean opensExtender();
 
     /**
      * A hyphen or a melisma line that runs on into the next line stops in front of the barline before
@@ -140,8 +112,12 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
      * @return the least distance from the origin of the place's last column to that barline, or 0 when
      *         the syllable opens no such mark
      */
-    double minDistanceToCautionaryBarLineSs() {
-        return opensConnector()
+    default double minDistanceToCautionaryBarLineSs() {
+        var opensConnector = leavesMelismaOpen()
+            || textColumn().getLyric() instanceof Lyric.Syllable syllable
+                && syllable.end().continuesWord();
+
+        return opensConnector
             ? rightReachSs() + gapToLineExitSs() + LineCrossingLimits.CAUTIONARY_GAP_SS
             : 0;
     }
@@ -150,56 +126,139 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
      * The least gap from the lyric to where its marks stop at the end of a line. It holds the
      * minimum length of a melisma that runs on into the next line.
      */
-    double gapToLineExitSs() {
+    default double gapToLineExitSs() {
         return leavesMelismaOpen()
             ? Math.max(gapAfterSs(), LyricWidths.MIN_MELISMA_LENGTH_SS)
             : gapAfterSs();
     }
 
     /**
-     * @param unionWidthSs from the origin of the grace note to the right edge of the host's notehead
+     * @param textColumn a column that shares its lyric with no other
      */
-    GraceSyllable graceSyllable(double unionWidthSs) {
-        return new GraceSyllable(
-            textColumn.getLyricTextWidthSs(),
-            textColumn.getLyricTextFirstGraphemeWidthSs(),
-            textColumn.getNoteheadWidthSs(),
-            unionWidthSs,
-            pairMelisma());
+    record OneColumn(ElementColumn textColumn) implements LyricPlace {
+
+        @Override
+        public double leftReachSs() {
+            if (!hasLyricText()) {
+                return 0;
+            }
+
+            var reachSs = (textColumn.getLyricTextWidthSs() - textColumn.getNoteheadWidthSs()) / 2;
+
+            return isLyricMissing() ? Math.max(0, reachSs) : reachSs;
+        }
+
+        @Override
+        public double rightReachSs() {
+            return hasLyricText()
+                ? (textColumn.getLyricTextWidthSs() + textColumn.getNoteheadWidthSs()) / 2
+                : 0;
+        }
+
+        @Override
+        public double textLeftXSs() {
+            return textColumn.getNoteheadCenterXSs() - textColumn.getLyricTextWidthSs() / 2;
+        }
+
+        @Override
+        public boolean leavesMelismaOpen() {
+            return startsMelisma(textColumn);
+        }
+
+        @Override
+        public boolean opensExtender() {
+            return leavesMelismaOpen();
+        }
     }
 
-    /** Read off the columns, so the melisma belongs to the script the syllable widths were measured for. */
-    private PairMelisma pairMelisma() {
-        return host == null
-            ? PairMelisma.NONE
-            : new GracePairLyrics(textColumn.getLyric(), host.getLyric()).pairMelisma();
-    }
+    /**
+     * @param textColumn the paired grace note
+     */
+    record GracePair(ElementColumn textColumn, ElementColumn host) implements LyricPlace {
 
-    private double widestPairReachSs(
-        ElementColumn hostColumn,
-        ToDoubleFunction<? super GraceSyllable> reachSs) {
+        @Override
+        public double leftReachSs() {
+            return widestPairReachSs(syllable -> -syllable.leftOffsetSs());
+        }
 
-        var hostNoteheadWidthSs = hostColumn.getNoteheadWidthSs();
-        var pair = ColumnGap.isolated(textColumn, hostColumn);
-        var narrowestUnionSs = hostNoteheadWidthSs + pair.strutSs();
-        var widestUnionSs = hostNoteheadWidthSs + pair.naturalGraceHostDistanceSs();
+        @Override
+        public double rightReachSs() {
+            var hostNoteheadWidthSs = host.getNoteheadWidthSs();
 
-        // The room for a lyric is reserved before the line is solved, but where the lyric of a pair
-        // is drawn depends on the distance that the solve leaves between the two notes. So the reach
-        // is the largest at any distance the solve can leave. The closest and the farthest distance
-        // are not enough: the reach falls as the notes move apart, but it can rise again just past
-        // each distance where the lyric is placed by another rule.
-        var unionsPastRuleLimitsSs = graceSyllable(widestUnionSs)
-            .ruleLimitsSs()
-            .map(Math::nextUp)
-            .filter(unionSs -> unionSs >= narrowestUnionSs && unionSs <= widestUnionSs);
-        var widestReachSs = DoubleStream
-            .concat(DoubleStream.of(narrowestUnionSs, widestUnionSs), unionsPastRuleLimitsSs)
-            .map(unionSs -> reachSs.applyAsDouble(graceSyllable(unionSs)))
-            .max()
-            .orElseThrow();
+            return widestPairReachSs(syllable -> {
+                var hostOriginSs = syllable.unionWidthSs() - hostNoteheadWidthSs;
 
-        return Math.max(0, widestReachSs);
+                return syllable.rightInkSs() - hostOriginSs;
+            });
+        }
+
+        @Override
+        public double textLeftXSs() {
+            return textColumn.getXSs() + graceSyllable(spacedUnionWidthSs()).leftOffsetSs();
+        }
+
+        @Override
+        public boolean leavesMelismaOpen() {
+            return startsMelisma(textColumn) && pairMelisma() == PairMelisma.NONE;
+        }
+
+        @Override
+        public boolean opensExtender() {
+            return leavesMelismaOpen() || graceSyllable(spacedUnionWidthSs()).drawsMelisma();
+        }
+
+        /**
+         * @param graceToHostDistanceSs from the origin of the grace note to the origin of the host
+         * @return the width from the origin of the grace note to the right edge of the host's notehead
+         */
+        private double unionWidthSs(double graceToHostDistanceSs) {
+            return host.getNoteheadWidthSs() + graceToHostDistanceSs;
+        }
+
+        /**
+         * Measured from the two columns' final X positions rather than rebuilt from the ideal gap,
+         * which the solver's optical correction, struts and compression all change.
+         */
+        private double spacedUnionWidthSs() {
+            return unionWidthSs(host.getXSs() - textColumn.getXSs());
+        }
+
+        private GraceSyllable graceSyllable(double unionWidthSs) {
+            return new GraceSyllable(
+                textColumn.getLyricTextWidthSs(),
+                textColumn.getLyricTextFirstGraphemeWidthSs(),
+                textColumn.getNoteheadWidthSs(),
+                unionWidthSs,
+                pairMelisma());
+        }
+
+        /** Read off the columns, so the melisma belongs to the script the syllable widths were measured for. */
+        private PairMelisma pairMelisma() {
+            return new GracePairLyrics(textColumn.getLyric(), host.getLyric()).pairMelisma();
+        }
+
+        private double widestPairReachSs(ToDoubleFunction<? super GraceSyllable> reachSs) {
+            var pair = ColumnGap.isolated(textColumn, host);
+            var narrowestUnionSs = unionWidthSs(pair.strutSs());
+            var widestUnionSs = unionWidthSs(pair.naturalGraceHostDistanceSs());
+
+            // The room for a lyric is reserved before the line is solved, but where the lyric of a pair
+            // is drawn depends on the distance that the solve leaves between the two notes. So the reach
+            // is the largest at any distance the solve can leave. The closest and the farthest distance
+            // are not enough: the reach falls as the notes move apart, but it can rise again just past
+            // each distance where the lyric is placed by another rule.
+            var unionsPastRuleLimitsSs = graceSyllable(widestUnionSs)
+                .ruleLimitsSs()
+                .map(Math::nextUp)
+                .filter(unionSs -> unionSs >= narrowestUnionSs && unionSs <= widestUnionSs);
+            var widestReachSs = DoubleStream
+                .concat(DoubleStream.of(narrowestUnionSs, widestUnionSs), unionsPastRuleLimitsSs)
+                .map(unionSs -> reachSs.applyAsDouble(graceSyllable(unionSs)))
+                .max()
+                .orElseThrow();
+
+            return Math.max(0, widestReachSs);
+        }
     }
 
     /**
@@ -258,11 +317,12 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
         double rightInkSs() {
             var syllableEndSs = leftOffsetSs() + syllableWidthSs;
 
-            if (pairMelisma == PairMelisma.NONE || spansUnion()) {
-                return syllableEndSs;
-            }
+            return drawsMelisma() ? syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS : syllableEndSs;
+        }
 
-            return syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        /** Whether the pair carries its own melisma and the syllable leaves room to draw it. */
+        boolean drawsMelisma() {
+            return pairMelisma == PairMelisma.CARRIED && !spansUnion();
         }
 
         /**

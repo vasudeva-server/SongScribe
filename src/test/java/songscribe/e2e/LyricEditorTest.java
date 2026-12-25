@@ -44,6 +44,7 @@ import songscribe.dom.LyricNotes;
 import songscribe.dom.Script;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
+import songscribe.layout.LyricLayoutBuilder;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.playback.PlaybackController;
@@ -161,8 +162,14 @@ class LyricEditorTest extends E2ETest {
     }
 
     private List<LyricConnectorLayout> extendersIntoNextLineFrom(ElementLocation note) {
-        return score.layoutResultOf(note.lineIndex()).getLyricConnectors().stream()
-            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.DANGLING_EXTENDER)
+        var layout = score.layoutResultOf(note.lineIndex());
+
+        if (layout.getLyricMarkIntoNextLine() != LyricLayoutBuilder.EnteringMark.EXTENDER) {
+            return List.of();
+        }
+
+        return layout.getLyricConnectors().stream()
+            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.EXTENDER)
             .filter(connector -> connector.anchor().equals(syllableAt(note)))
             .toList();
     }
@@ -211,9 +218,9 @@ class LyricEditorTest extends E2ETest {
             });
         var nextLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
         var firstSyllable = GuiActionRunner.execute(
-            () -> nextLineLayout.getLyricBoxes(score.song().getLine(ScoreDriver.SECOND_LINE).getElement(0)));
-        assertThat(firstSyllable).as("the next line's first note shows its syllable").hasSize(1);
-        var firstSyllableXSs = firstSyllable.getFirst().xSs();
+            () -> nextLineLayout.getLyricBox(score.song().getLine(ScoreDriver.SECOND_LINE).getElement(0)));
+        var firstSyllableXSs =
+            Objects.requireNonNull(firstSyllable, "the next line's first note shows its syllable").xSs();
         assertThat(nextLineLayout.getLyricConnectors())
             .as("one hyphen stands in front of the next line's first syllable")
             .singleElement()

@@ -497,33 +497,6 @@ the reason for it is still in hand.
 - **→ Pass 18o, 18q.** `LineColumns.displacedBy` constructs copies from placed columns, and is not a writer of a
   column's X. Keep it a construction, outside the placing operation `HorizontalPlacement.of`. The shift is in
   the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
-- **→ Pass 18k.** `LyricLayoutBuilder.LineEdges` holds the `LineCrossingLimits` of the line; define no
-  second pair of entry and exit X. `LyricPlace.minDistanceToCautionaryBarLineSs` is the one statement of the
-  room that a mark into the next line needs before a cautionary's barline: the solve and
-  `CautionaryKeySignature.WithOwnBarLine` both read it.
-- **→ Pass 18k.** Pass 18h changed `LayoutEngineTest` and `LyricLayoutBuilderTest` in `layout`; the changes are
-  untriaged. The cases of `LayoutEngineTest` for a pinned bar
-  (`testABarThatClosesALineIsPinnedOnlyWhenTheLineFits`, `testABarThatANoteFollowsIsNotPinned`) are about the
-  placing of columns, and stay. `HorizontalSpacingCalculatorTest` was triaged by pass 18j: its subject is the
-  spacing, also where a case reads the lyric boxes and connectors of a layout.
-- **→ Pass 18k.** `ColumnGap.lyricRequirementSs` is the one answer to the room that the lyrics beside a gap need. The
-  strut of the gap and the lyric lift both read it, and `ColumnGap` hands out no lyric place.
-  `HorizontalSpacingCalculator.solveLine` promises two facts that lyric placement builds on, also for a line that
-  is too full: neighboring lyrics keep the usual gap, and a melisma that ends on the host of a paired grace
-  note has its minimum length. `LyricPlace.widestPairReachSs` asks `ColumnGap.isolated` for the distances of a pair.
-  The fixture `src/test/resources/fixtures/spacing-marks.musicxml` shows `scripts/compare-rendering.sh` such a
-  pair with a melisma, and a line that is too full because of its syllables.
-- **→ Pass 18k.** `LyricPlace` (`layout/LyricPlace.java`) is the one answer to where a lyric stands:
-  one column, or a paired grace note and its host. Its nested `GraceSyllable` holds the placement rules of
-  a pair's syllable. Spacing asks it through `ColumnGap`, and `LyricLayoutBuilder` asks it. Never test
-  `isGraceNote()` to place a lyric. The rules about glyphs (`GapKind`, `rightExtentTowardSs`, `leftInkSs`,
-  `graceCompressionFloorSs`) keep asking `isGraceNote()`. `LyricWidths` owns the word gap, the gap after a
-  syllable, the hyphen cell and `MIN_MELISMA_LENGTH_SS`; do not move these four to the solver or to lyric
-  placement.
-- **→ Pass 18k.** `ElementColumn.LyricSlot` is the one value for what stands under a column in the lyric
-  row: a measured syllable, a carrier, a missing lyric with the width of its "?", or nothing. Keep it one sealed
-  type, and add no nullable field for one of them beside it. `ElementColumnBuilder` decides the slot; spacing and
-  `LyricLayoutBuilder` read it and never ask again whether a lyric is missing.
 - **→ Pass 18o.** `LineColumns` is the columns of a committed line, or displaced copies of them. The projected columns of
   `MeasuredLine` stay a `List<ElementColumn>`: the column of a key change there holds a stand-in, so a lookup by
   element is not valid. Spacing and lyric code that reads columns by index takes the list of
@@ -532,10 +505,6 @@ the reason for it is still in hand.
   extents reach every staff position, as two private constants, and `paintLineHeightSs` is the one line
   height, which `StaffLinesLayout` and `LineComponent` read. Pass 18e refused `engraving/Staff` as the home
   of the floor, because only the painted extents apply it.
-- **→ Pass 18k.** The three cases of `LayoutEngineTest` for a hyphen that enters a line test lyric placement. Pass 9
-  added them, and they are untriaged. Pass 18d changed `layout/LyricLayoutBuilderTest` (the "?" is placed from the
-  slot of its column). Pass 18e added cases to both, for a paired and an unpaired grace note and for the end of a
-  melisma. They are untriaged too.
 - **→ Pass 18l.** `layout/stacking/InnerEdge.java:24` imports `LayoutResult`, and nothing in the file uses it.
 - **→ Pass 18l.** `StaffExtents.yGet` (`StaffExtents.java:216`) returns `0.0` for "nothing reserved", a
   sentinel that its own Javadoc names as the identity for the `min`/`max` every caller folds it into; it

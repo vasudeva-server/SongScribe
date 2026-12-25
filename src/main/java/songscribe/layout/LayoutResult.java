@@ -67,14 +67,11 @@ public final class LayoutResult {
     private final double lowestSquiggleYSs;
 
     private final LyricMeasurement lyricMeasurement;
-    private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
-    private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
-    private final List<LyricConnectorLayout> lyricConnectors;
-    private final LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine;
+    private final LyricLayoutBuilder.Result lyricLayout;
     private final HitRegistry hitRegistry;
     private final LayoutHitTester hitTester;
 
-    private LayoutResult(Builder builder) {
+    private LayoutResult(Builder builder, LyricLayoutBuilder.Result lyricLayout) {
         placement = builder.placement;
         beamLayouts = Map.copyOf(builder.beamLayouts);
 
@@ -96,16 +93,7 @@ public final class LayoutResult {
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
         lyricMeasurement = builder.lyricMeasurement;
-        var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(builder.lyricBoxes.size() * 2);
-
-        for (var entry : builder.lyricBoxes.entrySet()) {
-            copiedBoxes.put(entry.getKey(), List.copyOf(entry.getValue()));
-        }
-
-        lyricBoxes = Collections.unmodifiableMap(copiedBoxes);
-        lyricPlaceholders = Map.copyOf(builder.lyricPlaceholders);
-        lyricConnectors = List.copyOf(builder.lyricConnectors);
-        lyricMarkIntoNextLine = builder.lyricMarkIntoNextLine;
+        this.lyricLayout = lyricLayout;
         // The registry is built from a finished result and attached with withHitRegistry, so a
         // freshly built one has nothing clickable yet.
         hitRegistry = HitRegistry.EMPTY;
@@ -124,10 +112,7 @@ public final class LayoutResult {
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
         lyricMeasurement = source.lyricMeasurement;
-        lyricBoxes = source.lyricBoxes;
-        lyricPlaceholders = source.lyricPlaceholders;
-        lyricConnectors = source.lyricConnectors;
-        lyricMarkIntoNextLine = source.lyricMarkIntoNextLine;
+        lyricLayout = source.lyricLayout;
         this.hitRegistry = hitRegistry;
         // The copy answers hit tests against itself, not against source.
         hitTester = new LayoutHitTester(this);
@@ -310,10 +295,12 @@ public final class LayoutResult {
         return lyricMeasurement.metrics().rowGeometry();
     }
 
-    /** At most one, for {@link #script()}. */
-    public List<LyricBoxLayout> getLyricBoxes(StaffElement element) {
-        var boxes = lyricBoxes.get(element);
-        return boxes != null ? boxes : List.of();
+    /**
+     * @return the box of the element's syllable in {@link #script()}, or {@code null} when the
+     *     element has none
+     */
+    public @Nullable LyricBoxLayout getLyricBox(StaffElement element) {
+        return lyricLayout.boxes().get(element);
     }
 
     /**
@@ -321,11 +308,11 @@ public final class LayoutResult {
      *     ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}) in {@link #script()}
      */
     public @Nullable LyricBoxLayout getLyricPlaceholder(StaffElement element) {
-        return lyricPlaceholders.get(element);
+        return lyricLayout.placeholders().get(element);
     }
 
     /**
-     * @param box a syllable box ({@link #getLyricBoxes}) or a placeholder box
+     * @param box a syllable box ({@link #getLyricBox}) or a placeholder box
      *            ({@link #getLyricPlaceholder}) of this result
      * @return a new rectangle in the layout space of {@link songscribe.hit.HitRegistry}
      */
@@ -361,11 +348,10 @@ public final class LayoutResult {
 
     /** The Y is the line's single lyric baseline. */
     public LyricAnchor getLyricAnchor(StaffElement element) {
-        var boxes = getLyricBoxes(element);
+        var box = getLyricBox(element);
         var baselineYSs = lyricBaselineYSsInLine();
 
-        if (!boxes.isEmpty()) {
-            var box = boxes.getFirst();
+        if (box != null) {
             var centerXSs = box.xSs() + box.widthSs() / 2.0;
             return new LyricAnchor(new Ss(centerXSs), new Ss(baselineYSs));
         }
@@ -375,11 +361,11 @@ public final class LayoutResult {
     }
 
     public List<LyricConnectorLayout> getLyricConnectors() {
-        return lyricConnectors;
+        return lyricLayout.connectors();
     }
 
     public LyricLayoutBuilder.EnteringMark getLyricMarkIntoNextLine() {
-        return lyricMarkIntoNextLine;
+        return lyricLayout.markIntoNextLine();
     }
 
     /**
@@ -676,10 +662,6 @@ public final class LayoutResult {
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
         private final LyricMeasurement lyricMeasurement;
-        private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
-        private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
-        private final List<LyricConnectorLayout> lyricConnectors;
-        private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
 
         Builder(LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
             this.lyricMeasurement = lyricMeasurement;
@@ -689,9 +671,6 @@ public final class LayoutResult {
             tieLayouts = new ArrayList<>();
             decorationLayouts = new DecorationLayouts.Builder();
             slideLayouts = new HashMap<>();
-            lyricBoxes = new HashMap<>();
-            lyricPlaceholders = new HashMap<>();
-            lyricConnectors = new ArrayList<>();
         }
 
         public LineColumns lineColumns() {
@@ -741,26 +720,6 @@ public final class LayoutResult {
 
         public LyricRowGeometry lyricRowGeometry() {
             return lyricMeasurement.metrics().rowGeometry();
-        }
-
-        public Builder addLyricBox(StaffElement element, LyricBoxLayout box) {
-            lyricBoxes.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
-            return this;
-        }
-
-        public Builder addLyricPlaceholder(StaffElement element, LyricBoxLayout placeholder) {
-            lyricPlaceholders.put(element, placeholder);
-            return this;
-        }
-
-        public Builder addLyricConnector(LyricConnectorLayout connector) {
-            lyricConnectors.add(connector);
-            return this;
-        }
-
-        public Builder setLyricMarkIntoNextLine(LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {
-            this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
-            return this;
         }
 
         public Builder putBeamLayout(Beam beam, BeamLayout beamLayout) {
@@ -816,8 +775,8 @@ public final class LayoutResult {
             return LayoutResult.requireStemLayout(getStemLayout(element), element);
         }
 
-        public LayoutResult build() {
-            return new LayoutResult(this);
+        public LayoutResult build(LyricLayoutBuilder.Result lyricLayout) {
+            return new LayoutResult(this, lyricLayout);
         }
     }
 }

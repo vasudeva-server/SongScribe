@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -133,9 +134,9 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphens).as("one hyphen enters the line").hasSize(1);
 
         var hyphen = hyphens.getFirst();
-        var boxes = result.getLyricBoxes(testCase.hyphenTo());
+        var box = Objects.requireNonNull(
+            result.getLyricBox(testCase.hyphenTo()), "the note the hyphen ends at holds a syllable");
 
-        assertThat(boxes).as("the note the hyphen ends at holds a syllable").hasSize(1);
         assertThat(hyphen.anchor())
             .as("the hyphen follows the syllable on the line before")
             .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
@@ -144,7 +145,7 @@ class LayoutEngineTest extends UnitTest {
             .isCloseTo(fromColumn.getNoteheadLeftEdgeXSs(), within(TOLERANCE_SS));
         assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the next syllable")
-            .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
+            .isCloseTo(box.xSs(), within(TOLERANCE_SS));
     }
 
     @Test
@@ -165,10 +166,10 @@ class LayoutEngineTest extends UnitTest {
 
         var result = layOutSecondLine(song);
         var hyphens = hyphensOf(result);
-        var boxes = result.getLyricBoxes(continuation);
+        var box = Objects.requireNonNull(
+            result.getLyricBox(continuation), "the first note holds the continued syllable");
 
         assertThat(hyphens).as("one hyphen enters the line").hasSize(1);
-        assertThat(boxes).as("the first note holds the continued syllable").hasSize(1);
 
         var hyphen = hyphens.getFirst();
 
@@ -177,7 +178,7 @@ class LayoutEngineTest extends UnitTest {
             .isEqualTo(new LyricConnectorLayout.OnEarlierLine());
         assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the continued syllable")
-            .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
+            .isCloseTo(box.xSs(), within(TOLERANCE_SS));
         assertThat(hyphen.extent().widthSs())
             .as("the hyphen spans one hyphen cell")
             .isCloseTo(LineLayouts.LYRIC_MEASUREMENT.metrics().widths().hyphenCellWidthSs(), within(TOLERANCE_SS));
