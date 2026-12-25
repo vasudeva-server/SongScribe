@@ -21,13 +21,13 @@ package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
 import java.awt.Font;
+import java.awt.Insets;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.fontchooser.FontChooser;
 import songscribe.util.UIUtils;
@@ -52,7 +52,7 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
     }
 
     @Override
-    protected @Nullable FlatLafKey getContentPaddingKey() {
+    protected @Nullable FlatLafKey<Insets> getContentPaddingKey() {
         return null;
     }
 
@@ -75,7 +75,7 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     @Override
     protected int getExtraWidth() {
-        return FlatLafProps.getInt(FlatLafKey.DIALOG_FONT_EXTRA_WIDTH);
+        return FlatLafKey.DIALOG_FONT_EXTRA_WIDTH.get();
     }
 
     @Override

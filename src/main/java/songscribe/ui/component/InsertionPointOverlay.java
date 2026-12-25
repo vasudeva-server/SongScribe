@@ -36,7 +36,6 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 
 /**
  * Pill shown over the score while the user is picking an insertion point. Added to
@@ -92,7 +91,7 @@ public final class InsertionPointOverlay extends JComponent {
             setBorder(BorderFactory.createEmptyBorder(
                 VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX, VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX));
 
-            var foreground = FlatLafProps.getColor(FlatLafKey.INSERTION_POINT_OVERLAY_FOREGROUND);
+            var foreground = FlatLafKey.INSERTION_POINT_OVERLAY_FOREGROUND.get();
 
             var titleLabel = new JLabel(text.title());
             titleLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "medium");
@@ -117,8 +116,8 @@ public final class InsertionPointOverlay extends JComponent {
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                var arcViewPx = FlatLafProps.getInt(FlatLafKey.INSERTION_POINT_OVERLAY_ARC);
-                g2.setColor(FlatLafProps.getColor(FlatLafKey.INSERTION_POINT_OVERLAY_BACKGROUND));
+                var arcViewPx = FlatLafKey.INSERTION_POINT_OVERLAY_ARC.get();
+                g2.setColor(FlatLafKey.INSERTION_POINT_OVERLAY_BACKGROUND.get());
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), arcViewPx, arcViewPx);
             } finally {
                 g2.dispose();

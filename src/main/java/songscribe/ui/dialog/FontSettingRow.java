@@ -36,7 +36,6 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -78,7 +77,7 @@ final class FontSettingRow {
         var fontDescription = spec.description();
         var fontKey = spec.fontKey();
         var font = spec.font();
-        var gap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
+        var gap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
         var row = new JPanel(new GridBagLayout());
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
 

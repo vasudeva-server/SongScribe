@@ -45,7 +45,6 @@ import songscribe.checks.TestName;
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.component.ChevronMenuButton;
@@ -139,13 +138,13 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         sectionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         sectionRow.add(alignmentSection);
         sectionRow.add(Box.createHorizontalStrut(
-            FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP)));
+            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get()));
         sectionRow.add(verticalSection);
 
         var annotationLabel = new JLabel(Strings.get(Strings.LABEL_ANNOTATION));
         annotationLabel.setLabelFor(textArea);
         var annotationRow = new JPanel(new BorderLayout(
-            FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP),
+            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(),
             0
         ));
         annotationRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -157,7 +156,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.add(annotationRow);
         content.add(Box.createVerticalStrut(
-            FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP)));
+            FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get()));
         content.add(sectionRow);
 
         contentPanel.add(BorderLayout.CENTER, content);

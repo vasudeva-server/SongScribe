@@ -1,0 +1,8 @@
+[versions]
+flatlaf = "3.7.1"
+jspecify = "1.0.0"
+
+[libraries]
+flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
+flatlaf-extras = { module = "com.formdev:flatlaf-extras", version.ref = "flatlaf" }
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }

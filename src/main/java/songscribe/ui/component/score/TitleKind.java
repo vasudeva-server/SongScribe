@@ -27,7 +27,6 @@ import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
 import songscribe.ui.dialog.SongSettingsDialog;
 
@@ -88,7 +87,7 @@ public enum TitleKind {
     int topGapViewPx(ViewScale scale) {
         return switch (this) {
             case TITLE -> 0;
-            case SUBTITLE -> scale.toViewPx(new Ss(FlatLafProps.getFloat(FlatLafKey.SCORE_SUBTITLE_GAP))).positionPx();
+            case SUBTITLE -> scale.toViewPx(new Ss(FlatLafKey.SCORE_SUBTITLE_GAP.get())).positionPx();
         };
     }
 }

@@ -35,7 +35,6 @@ import songscribe.engraving.EngravingConstants;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
@@ -155,7 +154,7 @@ class LineRenderer {
             if (staffSelected) {
                 g2.setColor(ScoreColors.getSelectionColor());
             } else if (layoutResult.overflowsStaffWidth()) {
-                g2.setColor(FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR));
+                g2.setColor(FlatLafKey.SCORE_OVERFLOW_COLOR.get());
             } else {
                 g2.setColor(RenderingUtils.STAFF_LINE_COLOR);
             }

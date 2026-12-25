@@ -23,7 +23,6 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 
 /**
  * The colors of the theme that the score is drawn in.
@@ -37,15 +36,15 @@ public final class ScoreColors {
     }
 
     public static Color getPlayingNoteColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_PLAYING_NOTE_COLOR);
+        return FlatLafKey.SCORE_PLAYING_NOTE_COLOR.get();
     }
 
     public static Color getPreviewElementColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_PREVIEW_ELEMENT_COLOR);
+        return FlatLafKey.SCORE_PREVIEW_ELEMENT_COLOR.get();
     }
 
     public static Color getSelectionColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_SELECTION_COLOR);
+        return FlatLafKey.SCORE_SELECTION_COLOR.get();
     }
 
     /**
@@ -53,6 +52,6 @@ public final class ScoreColors {
      * shows something wrong with the document.
      */
     public static Color getLintColor() {
-        return FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR);
+        return FlatLafKey.SCORE_OVERFLOW_COLOR.get();
     }
 }

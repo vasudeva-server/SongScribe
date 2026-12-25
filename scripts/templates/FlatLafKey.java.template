@@ -1,21 +1,38 @@
 // This is an auto generated code. DO NOT MODIFY!
 package songscribe.ui;
 
+import java.awt.Color;
+import java.awt.Insets;
+
+import javax.swing.UIManager;
+
+import songscribe.error.RuntimeError;
+
 /**
- * Enum constants for custom SongScribe.* keys defined in FlatLaf.properties.
- * Generated from {@code src/main/resources/songscribe/FlatLaf.properties}.
+ * A custom theme property of {@code FlatLaf.properties}, with the type of its value.
+ *
+ * <p>A value belongs to the look and feel that is installed. Read it again after the look and feel
+ * changes.
  */
-public enum FlatLafKey {
+public final class FlatLafKey<T> {
 
 {{CONSTANTS}}
 
     private final String key;
+    private final Class<T> type;
 
-    FlatLafKey(String key) {
+    private FlatLafKey(String key, Class<T> type) {
         this.key = key;
+        this.type = type;
     }
 
-    public String key() {
-        return key;
+    public T get() {
+        var value = UIManager.get(key);
+
+        if (value == null) {
+            throw RuntimeError.missingResource("Missing required UI property: " + key);
+        }
+
+        return type.cast(value);
     }
 }

@@ -290,7 +290,7 @@ parse_search() {
 # --- Does a search read Java source? ---
 
 # The directories that hold Java, relative to the repository root.
-readonly JAVA_ROOTS=(src/main/java src/test/java checks/src/main/java)
+readonly JAVA_ROOTS=(src/main/java src/test/java checks/src/main/java codegen/src/main/java lookandfeel/src/main/java)
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 readonly repo_root
@@ -605,7 +605,8 @@ Put PROSE=1 anywhere in the command as its own word; it need not come first, so
 it works inside a loop or a pipeline.
 
 You do not need it for a search that names only paths outside the Java roots
-(src/main/java, src/test/java, checks/src/main/java), or that filters output which is
+(src/main/java and src/test/java, and src/main/java of checks, codegen and
+lookandfeel), or that filters output which is
 not Java source (git status | grep ...) — those already pass untouched. A search
 naming no path at all reads this whole repo, so it counts as searching Java.
 EOF

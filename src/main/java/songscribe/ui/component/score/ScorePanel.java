@@ -30,7 +30,6 @@ import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 
 public class ScorePanel extends JPanel implements Scrollable {
 
@@ -58,9 +57,9 @@ public class ScorePanel extends JPanel implements Scrollable {
         // setUI() (called by super) triggers updateUI() before our fields are initialized
         super.updateUI();
 
-        setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PANEL_BACKGROUND));
-        minHorizontalPaddingViewPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_HORIZONTAL_PADDING);
-        minVerticalPaddingViewPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_VERTICAL_PADDING);
+        setBackground(FlatLafKey.SCORE_PANEL_BACKGROUND.get());
+        minHorizontalPaddingViewPx = FlatLafKey.SCORE_PANEL_MIN_HORIZONTAL_PADDING.get();
+        minVerticalPaddingViewPx = FlatLafKey.SCORE_PANEL_MIN_VERTICAL_PADDING.get();
     }
 
     @Override

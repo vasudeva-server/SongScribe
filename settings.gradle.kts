@@ -1,3 +1,3 @@
 rootProject.name = "SongScribe"
 
-include("checks")
+include("checks", "codegen", "lookandfeel")

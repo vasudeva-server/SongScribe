@@ -74,7 +74,6 @@ import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
@@ -240,7 +239,7 @@ public final class ScoreView
     }
 
     private void updateScoreSurroundBackground() {
-        var color = FlatLafProps.getColor(FlatLafKey.SCORE_PANEL_BACKGROUND);
+        var color = FlatLafKey.SCORE_PANEL_BACKGROUND.get();
         scrollPane.setBackground(color);
         scrollPane.getViewport().setBackground(color);
     }
@@ -385,7 +384,7 @@ public final class ScoreView
         var graphics2d = (Graphics2D) g;
 
         try (var _ = GraphicsState.save(graphics2d)) {
-            graphics2d.setColor(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
+            graphics2d.setColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
             graphics2d.fillRect(0, 0, getWidth(), getHeight());
         }
     }

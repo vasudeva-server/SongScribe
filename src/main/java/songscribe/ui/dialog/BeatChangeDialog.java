@@ -33,7 +33,6 @@ import songscribe.checks.TestName;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.component.DurationListCellRenderer;
 import songscribe.ui.component.MainFrame;
@@ -70,7 +69,7 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
 
         var row = new JPanel();
         row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
-        var extraGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP);
+        var extraGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
         row.add(durationCombo);
         row.add(Box.createHorizontalStrut(extraGap));
         row.add(new JLabel("="));

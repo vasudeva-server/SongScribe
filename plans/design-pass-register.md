@@ -207,7 +207,7 @@ table, never up the numbers.
 | 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | Layout | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
 | 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | After 18o, which takes the preview placement out of `LayoutHitTester`. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | It takes every system of row 18, so it is reviewed after all of them. |
-| 26a | Theme properties | `ui`: `FlatLafProps`, the generated `FlatLafKey`, and `FlatLaf.properties` | ⏳ | UI base | *Independent.* Above row 19 because the renderers, the dialogs and the score components read it. |
+| 26a | Theme properties | `ui`: `FlatLafProps`, the generated `FlatLafKey`, and `FlatLaf.properties` | 🔄 | UI base | *Independent.* Above row 19 because the renderers, the dialogs and the score components read it. |
 | 26b | View scale | `ui`: `ViewScale` | ⏳ | UI base | *Independent.* Above row 19 because `LineInvariants` holds one. |
 | 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | ⏳ | Renderers | *Independent.* |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 18m, 18n, 26a and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`, and `ScoreColors` reads `FlatLafProps`. |

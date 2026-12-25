@@ -33,7 +33,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Ss;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
 import songscribe.util.GraphicsState;
 
@@ -158,7 +157,7 @@ final class TitleText {
             // precedence over it.
             g2.setColor(
                 measured.clamped()
-                    ? FlatLafProps.getColor(FlatLafKey.SCORE_OVERFLOW_COLOR)
+                    ? FlatLafKey.SCORE_OVERFLOW_COLOR.get()
                     : Color.BLACK
             );
 

@@ -29,7 +29,6 @@ import java.util.function.Supplier;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.FlatLaf;
-import com.formdev.flatlaf.FlatLightLaf;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +53,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeErrorTestHelper;
 import songscribe.font.SourceSans3Font;
+import songscribe.lookandfeel.AppLookAndFeel;
 import songscribe.message.MessageCenterTestHelper;
 import songscribe.ui.OptionDialogs;
 
@@ -144,9 +144,9 @@ public abstract class UnitTest {
     /**
      * Installs a FlatLaf theme and registers the production FlatLaf.properties,
      * making all {@code SongScribe.*} properties available via {@code UIManager}
-     * (and therefore via {@link songscribe.ui.FlatLafProps#get}).
+     * (and therefore via {@link songscribe.ui.FlatLafKey#get}).
      *
-     * <p>Without it {@code FlatLafProps.get} treats the property as a missing resource and
+     * <p>Without it {@code FlatLafKey.get} treats the property as a missing resource and
      * exits. Safe to call more than once; only the first call does the work.
      */
     protected static void installFlatLafDefaults() throws Exception {
@@ -155,7 +155,7 @@ public abstract class UnitTest {
         }
 
         FlatLaf.registerCustomDefaultsSource("songscribe");
-        UIManager.setLookAndFeel(new FlatLightLaf());
+        UIManager.setLookAndFeel(AppLookAndFeel.LIGHT.create());
         flatLafInstalled = true;
     }
 

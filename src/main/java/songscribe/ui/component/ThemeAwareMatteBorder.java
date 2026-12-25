@@ -24,26 +24,22 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Insets;
-import javax.swing.UIManager;
 import javax.swing.border.AbstractBorder;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * A matte border that lazily reads its color from a UIManager key on each paint,
- * so it automatically adapts when the LAF changes at runtime.
- */
-public class ThemeAwareMatteBorder extends AbstractBorder {
+import songscribe.ui.FlatLafKey;
 
-    private static final Color DEFAULT_COLOR = Color.GRAY;
+/** A matte border whose color follows a change of the look and feel. */
+public class ThemeAwareMatteBorder extends AbstractBorder {
 
     private final int top;
     private final int left;
     private final int bottom;
     private final int right;
-    private final String colorKey;
+    private final FlatLafKey<Color> colorKey;
 
-    public ThemeAwareMatteBorder(int top, int left, int bottom, int right, String colorKey) {
+    public ThemeAwareMatteBorder(int top, int left, int bottom, int right, FlatLafKey<Color> colorKey) {
         this.top = top;
         this.left = left;
         this.bottom = bottom;
@@ -53,13 +49,7 @@ public class ThemeAwareMatteBorder extends AbstractBorder {
 
     @Override
     public void paintBorder(@Nullable Component c, Graphics g, int x, int y, int width, int height) {
-        var color = UIManager.getColor(colorKey);
-
-        if (color == null) {
-            color = DEFAULT_COLOR;
-        }
-
-        g.setColor(color);
+        g.setColor(colorKey.get());
 
         if (top > 0) {
             g.fillRect(x, y, width, top);

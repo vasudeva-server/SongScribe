@@ -60,7 +60,6 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.TextBlock;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.ViewScale;
@@ -187,7 +186,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         lyricistField.setWrapStyleWord(true);
         attributionPreview.setOpaque(true);
         attributionPreview.setBackground(
-            FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND)
+            FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get()
         );
 
         var dialogBindings = bindings();
@@ -252,7 +251,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     private static JPanel createSourceRow(JLabel label, JComboBox<?> combo) {
-        var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
+        var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
         var row = new JPanel(new FlowLayout(FlowLayout.LEFT, horizontalGap, 0));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.setLabelFor(combo);
@@ -305,7 +304,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.ATTRIBUTION_ROLE_MUSIC)
         );
 
-        var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
+        var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
 
         var composerRow = new JPanel(new BorderLayout(horizontalGap, 0));
         composerRow.setAlignmentX(Component.LEFT_ALIGNMENT);

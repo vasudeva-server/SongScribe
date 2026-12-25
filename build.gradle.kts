@@ -53,11 +53,12 @@ dependencies {
     implementation("org.swinglabs:swing-layout:1.0.3")
     implementation("net.java.dev.jna:jna:5.18.1")
     implementation("net.java.dev.jna:jna-platform:5.18.1")
-    implementation("com.formdev:flatlaf:3.7.1")
-    implementation("com.formdev:flatlaf-extras:3.7.1")
+    implementation(project(":lookandfeel"))
+    implementation(libs.flatlaf)
+    implementation(libs.flatlaf.extras)
     implementation("com.intellij:forms_rt:7.0.3")
     implementation("org.jetbrains:annotations:26.1.0")
-    implementation("org.jspecify:jspecify:1.0.0")
+    implementation(libs.jspecify)
     compileOnly("com.uber.nullaway:nullaway-annotations:0.12.11")
     compileOnly("com.google.errorprone:error_prone_annotations:2.42.0")
     testCompileOnly("com.google.errorprone:error_prone_annotations:2.42.0")
@@ -88,22 +89,20 @@ dependencies {
 // -- Code generation --
 
 val generateVersion = tasks.register("generateVersion") {
-    description = "Generates Version.java, which contains a constant for the public version (from project.version, validated as semver). This allows us to display version info in the UI and have it accessible at runtime without hardcoding it in the source code."
-    val outDir = generatedSourcesDir.map { it.dir("songscribe") }
-    outputs.dir(outDir)
+    description = "Generates Version.java from project.version."
+    val version = project.version.toString()
+    val output = generatedSourcesDir.map { it.file("songscribe/Version.java") }
+    inputs.property("version", version)
+    outputs.file(output)
     doLast {
-        Semver.parse(project.version.toString())
-            ?: throw GradleException(
-                "project.version \"${project.version}\" is not a valid semantic version"
-            )
-        val dir = outDir.get().asFile
-        dir.mkdirs()
-        File(dir, "Version.java").writeText(
+        Semver.parse(version)
+            ?: throw GradleException("project.version \"$version\" is not a valid semantic version")
+        output.get().asFile.writeText(
             """
             // This is an auto generated code. DO NOT MODIFY!
             package songscribe;
             public final class Version {
-                public static final String PUBLIC_VERSION = "${project.version}";
+                public static final String PUBLIC_VERSION = "$version";
                 private Version() {}
             }
             """.trimIndent()
@@ -111,34 +110,61 @@ val generateVersion = tasks.register("generateVersion") {
     }
 }
 
-val generateStrings = tasks.register("generateStrings") {
-    description = "Generates Strings.java, which contains constants for all user-facing strings in SongScribe. This allows us to keep all strings in a single properties file for easier localization and maintenance, while still having compile-time constants in the codebase."
-    inputs.file("src/main/resources/songscribe/strings.properties")
-    val outDir = generatedSourcesDir.map { it.dir("songscribe") }
-    outputs.dir(outDir)
-    doLast {
-        groovy.lang.GroovyShell(groovy.lang.Binding(mapOf(
-            "basedir" to projectDir.absolutePath,
-            "buildDir" to layout.buildDirectory.get().asFile.absolutePath
-        ))).evaluate(file("scripts/generate-strings.groovy"))
+val codegen by configurations.creating
+
+dependencies {
+    codegen(project(":codegen"))
+}
+
+/**
+ * A class that the codegen project generates, with one constant for each key of a properties file.
+ *
+ * @property id the name of its `ConstantClass` in the codegen project
+ */
+class ConstantClass(val id: String, val qualifiedName: String, propertiesName: String) {
+    val simpleName = qualifiedName.substringAfterLast('.')
+    val sourcePath = qualifiedName.replace('.', '/') + ".java"
+    val properties = file("src/main/resources/songscribe/$propertiesName")
+}
+
+val constantClasses = listOf(
+    ConstantClass("STRINGS", "songscribe.Strings", "strings.properties"),
+    ConstantClass("FLAT_LAF_KEY", "songscribe.ui.FlatLafKey", "FlatLaf.properties"),
+)
+
+fun JavaExec.runCodegen(program: String) {
+    classpath = codegen
+    mainClass = "songscribe.codegen.$program"
+    systemProperty("java.awt.headless", "true")
+}
+
+val generateConstantClasses = constantClasses.map { constantClass ->
+    tasks.register<JavaExec>("generate${constantClass.simpleName}") {
+        description = "Generates ${constantClass.simpleName}.java from ${constantClass.properties.name}."
+        val template = file("scripts/templates/${constantClass.simpleName}.java.template")
+        val output = generatedSourcesDir.map { it.file(constantClass.sourcePath) }
+        runCodegen("GenerateConstantClass")
+        inputs.files(constantClass.properties, template)
+        outputs.file(output)
+        args(constantClass.id, constantClass.properties, template, output.get().asFile)
     }
 }
 
-val generateFlatLafKeys = tasks.register("generateFlatLafKeys") {
-    description = "Generates FlatLafKeys.java, which contains constants for all FlatLaf UI defaults keys used in SongScribe. This allows us to avoid hardcoding string literals throughout the codebase and have a single source of truth for these keys."
-    inputs.file("src/main/resources/songscribe/FlatLaf.properties")
-    val outDir = generatedSourcesDir.map { it.dir("songscribe/ui") }
-    outputs.dir(outDir)
-    doLast {
-        groovy.lang.GroovyShell(groovy.lang.Binding(mapOf(
-            "basedir" to projectDir.absolutePath,
-            "buildDir" to layout.buildDirectory.get().asFile.absolutePath
-        ))).evaluate(file("scripts/generate-flatlaf-keys.groovy"))
+val checkConstantClasses = constantClasses.map { constantClass ->
+    tasks.register<JavaExec>("check${constantClass.simpleName}Use") {
+        description = "Fails when the production sources read no constant for a key of ${constantClass.properties.name}."
+        val sources = file("src/main/java")
+        runCodegen("CheckConstantUse")
+        inputs.file(constantClass.properties)
+        inputs.dir(sources)
+        // The task writes nothing, so Gradle needs this to skip it while its inputs are unchanged.
+        outputs.upToDateWhen { true }
+        args(constantClass.id, constantClass.properties, sources)
     }
 }
 
 tasks.named("compileJava") {
-    dependsOn(generateVersion, generateStrings, generateFlatLafKeys)
+    dependsOn(generateVersion, generateConstantClasses, checkConstantClasses)
 }
 
 // -- Compiler configuration --
@@ -324,7 +350,7 @@ pitest {
     junit5PluginVersion.set("1.2.3")
     targetClasses.set(pitestTarget?.split(",") ?: defaultPitestTargets)
     targetTests.set(pitestTargetTests?.split(",") ?: listOf("songscribe.*"))
-    excludedClasses.set(listOf("songscribe.Strings", "songscribe.Version", "songscribe.ui.FlatLafKeys"))
+    excludedClasses.set(listOf("songscribe.Strings", "songscribe.Version", "songscribe.ui.FlatLafKey"))
     // e2e tests are excluded because they require a live UI.
     // GraphicUtilsClampTest: clampToScreen queries live screen devices even in headless mode.
     excludedTestClasses.set(listOf(

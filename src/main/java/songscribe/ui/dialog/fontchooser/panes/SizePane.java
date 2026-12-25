@@ -37,7 +37,6 @@ import javax.swing.plaf.UIResource;
 
 import songscribe.font.FontSize;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 import songscribe.ui.dialog.FontDialog;
@@ -87,7 +86,7 @@ public class SizePane extends JPanel {
         gridBagConstraints.fill = GridBagConstraints.VERTICAL;
         gridBagConstraints.anchor = GridBagConstraints.LINE_START;
         gridBagConstraints.insets =
-            new Insets(0, 0, FlatLafProps.getInt(FlatLafKey.DIALOG_FONT_CHOOSER_SIZE_SPINNER_GAP), 0);
+            new Insets(0, 0, FlatLafKey.DIALOG_FONT_CHOOSER_SIZE_SPINNER_GAP.get(), 0);
         add(sizeSpinner, gridBagConstraints);
     }
 

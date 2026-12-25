@@ -47,7 +47,6 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
@@ -206,7 +205,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         var stackedPreview = new JPanel();
         stackedPreview.setLayout(new BoxLayout(stackedPreview, BoxLayout.Y_AXIS));
         stackedPreview.setOpaque(true);
-        stackedPreview.setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
+        stackedPreview.setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
         stackedPreview.add(titlePreviewRow);
         stackedPreview.add(subtitlePreviewRow);
 
@@ -230,7 +229,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     static final class FixedWidthPreviewRow extends SongSettingsLayout.PreviewRow {
 
         private final int horizontalPaddingViewPx =
-            FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP);
+            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
 
         private int lineWidthViewPx = 0;
 
@@ -365,7 +364,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     private JPanel createTakePanel() {
-        var panel = new JPanel(new FlowLayout(FlowLayout.LEFT, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP), 0));
+        var panel = new JPanel(new FlowLayout(FlowLayout.LEFT, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(), 0));
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         panel.add(takeButton);

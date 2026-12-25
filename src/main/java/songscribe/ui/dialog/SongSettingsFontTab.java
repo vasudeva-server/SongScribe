@@ -34,7 +34,6 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Widgets;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
@@ -76,7 +75,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
             FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PADDING
         );
 
-        var pageBackground = FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND);
+        var pageBackground = FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get();
 
         for (var preview : new ScoreTextPreview[]{ lyricsFontPreview, annotationFontPreview }) {
             preview.setBackground(pageBackground);
@@ -100,7 +99,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
     protected void initContents() {
         var mainFrame = getMainFrame();
 
-        var previewPadding = FlatLafProps.getInsets(FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING);
+        var previewPadding = FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING.get();
 
         var lyricsSection = new BaseDialog.TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION)

@@ -43,7 +43,6 @@ import org.slf4j.LoggerFactory;
 import songscribe.Version;
 import songscribe.error.RuntimeError;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
 import songscribe.util.Utils;
@@ -52,7 +51,7 @@ public class SplashWindow extends JWindow {
 
     private static final Logger LOG = LoggerFactory.getLogger(SplashWindow.class);
     private static @Nullable BufferedImage splashImage = null;
-    private static final Color bg = FlatLafProps.getColor(FlatLafKey.SPLASH_WINDOW_BACKGROUND);
+    private static final Color bg = FlatLafKey.SPLASH_WINDOW_BACKGROUND.get();
 
     public SplashWindow() {
         super((Frame) null);
@@ -175,7 +174,7 @@ public class SplashWindow extends JWindow {
 
     private static JLabel createLabel(String text) {
         var label = new JLabel(text);
-        label.setForeground(FlatLafProps.getColor(FlatLafKey.SPLASH_WINDOW_FOREGROUND));
+        label.setForeground(FlatLafKey.SPLASH_WINDOW_FOREGROUND.get());
         return label;
     }
 }

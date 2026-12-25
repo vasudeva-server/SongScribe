@@ -31,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
@@ -76,7 +75,7 @@ import songscribe.util.UIUtils;
 public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends @Nullable Object> extends BaseDialog {
 
     protected JPanel buttonPanel = new JPanel(
-        new FlowLayout(FlowLayout.RIGHT, FlatLafProps.getInt(FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP), 0)
+        new FlowLayout(FlowLayout.RIGHT, FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP.get(), 0)
     );
     protected final JButton okButton;
     protected final JButton cancelButton;

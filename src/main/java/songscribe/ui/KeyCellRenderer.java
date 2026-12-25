@@ -35,9 +35,9 @@ import javax.swing.ListCellRenderer;
 
 import songscribe.dom.Key;
 import songscribe.error.RuntimeError;
+import songscribe.font.MusescoreIconFont;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.BaseLabel;
-import songscribe.font.MusescoreIconFont;
 
 /**
  * Renders a key-signature combo or list entry: a MusescoreIcon glyph beside
@@ -159,9 +159,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             // tightly wraps the rendered image.
             GLYPH_BOX_WIDTH_VIEW_PX = (int) Math.ceil(maxGlyphWidth);
             GLYPH_BOX_HEIGHT_VIEW_PX = (int) Math.ceil(maxGlyphHeight);
-            LABEL_GAP_VIEW_PX = FlatLafProps.getInt(
-                FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP
-            );
+            LABEL_GAP_VIEW_PX = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
             LABEL_WIDTH_VIEW_PX = maxLabelWidth;
 
             var cellWidth = GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX + LABEL_WIDTH_VIEW_PX;

@@ -68,7 +68,6 @@ import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.binding.Controls;
@@ -126,7 +125,7 @@ public class PreferencesDialog extends BaseDialog {
 
     @Override
     protected int getExtraWidth() {
-        return FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_EXTRA_WIDTH);
+        return FlatLafKey.DIALOG_PREFERENCES_EXTRA_WIDTH.get();
     }
 
     private final class GeneralTab extends Tab {
@@ -228,7 +227,7 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createPageSizeAndUnitsRow() {
             var panel = new JPanel(new GridLayout(
-                1, 2, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP), 0
+                1, 2, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get(), 0
             ));
             panel.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(createPageSizeSection());
@@ -256,10 +255,10 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createAppearanceSection() {
             var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_APPEARANCE));
-            var row = new JPanel(new FlowLayout(FlowLayout.CENTER, FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ITEM_GAP), 0));
+            var row = new JPanel(new FlowLayout(FlowLayout.CENTER, FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ITEM_GAP.get(), 0));
             row.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_PADDING));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
-            var iconSize = FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ICON_SIZE);
+            var iconSize = FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ICON_SIZE.get();
             row.add(createAppearanceItem(
                 GraphicUtils.getScaledSVGIcon(new FlatSVGIcon("icons/appearance-system.svg"), iconSize),
                 systemRadio
@@ -302,7 +301,7 @@ public class PreferencesDialog extends BaseDialog {
             });
             radio.setAlignmentX(Component.CENTER_ALIGNMENT);
             panel.add(iconLabel);
-            panel.add(Box.createVerticalStrut(FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP)));
+            panel.add(Box.createVerticalStrut(FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP.get()));
             panel.add(radio);
             return panel;
         }
@@ -387,7 +386,7 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             var border = (StandardTitledBorder) section.getBorder();
-            border.setInsets(FlatLafProps.getInsets(FlatLafKey.DIALOG_PREFERENCES_PLAY_PLAYBACK_PADDING));
+            border.setInsets(FlatLafKey.DIALOG_PREFERENCES_PLAY_PLAYBACK_PADDING.get());
 
             addSliderRow(section, Strings.LABEL_PREFS_PLAYBACK_DURATION, durationSlider);
             addSliderRow(section, Strings.LABEL_PREFS_PLAYBACK_VOLUME, volumeSlider);
@@ -397,7 +396,7 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private void addSliderRow(TitledSection section, String labelKey, TickSlider slider) {
-            var gap = FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_PLAY_SLIDER_GAP);
+            var gap = FlatLafKey.DIALOG_PREFERENCES_PLAY_SLIDER_GAP.get();
 
             if (section.getComponentCount() > 0) {
                 section.add(Box.createVerticalStrut(gap));
@@ -433,8 +432,8 @@ public class PreferencesDialog extends BaseDialog {
             gc.weighty = 0;
             gc.fill = GridBagConstraints.NONE;
             gc.anchor = GridBagConstraints.WEST;
-            var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
-            gc.insets = new Insets(0, horizontalGap, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP), 0);
+            var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
+            gc.insets = new Insets(0, horizontalGap, FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP.get(), 0);
             panel.add(selectHintLabel, gc);
 
             instrumentList.setName(INSTRUMENT_LIST);
@@ -456,8 +455,8 @@ public class PreferencesDialog extends BaseDialog {
             // at each change of the action's name.
             scaleButton.setHideActionText(true);
             scaleButton.setText("\uEF4E");
-            scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafProps.getFloat(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE)));
-            scaleButton.setMargin(FlatLafProps.getInsets(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING));
+            scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE.get()));
+            scaleButton.setMargin(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING.get());
             bindings().bind(this::describeScaleAction, ScalePlayer.playing());
             bindings().bind(
                 Widgets.background(scaleButton),
@@ -485,7 +484,7 @@ public class PreferencesDialog extends BaseDialog {
             var scaleButtonRow = new JPanel();
             scaleButtonRow.setLayout(new BoxLayout(scaleButtonRow, BoxLayout.X_AXIS));
             scaleButtonRow.add(scaleButton);
-            var extraGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP);
+            var extraGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
             scaleButtonRow.add(Box.createHorizontalStrut(extraGap));
             scaleButtonRow.add(scaleLabel);
 
@@ -493,7 +492,7 @@ public class PreferencesDialog extends BaseDialog {
             gc.weightx = 0.5;
             gc.fill = GridBagConstraints.NONE;
             gc.anchor = GridBagConstraints.WEST;
-            var buttonGap = FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_BUTTON_GAP);
+            var buttonGap = FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_BUTTON_GAP.get();
             gc.insets = new Insets(0, buttonGap, 0, 0);
             panel.add(scaleButtonRow, gc);
 

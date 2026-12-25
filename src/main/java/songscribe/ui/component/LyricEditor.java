@@ -83,7 +83,6 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.score.LineComponent;
@@ -311,7 +310,7 @@ public final class LyricEditor extends MyJTextField {
         setUI(new LyricTextFieldUI());
         refreshForZoom();
         setOpaque(true);
-        setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
+        setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
         setForeground(Color.BLACK);
         setCaretColor(Color.BLACK);
         setHorizontalAlignment(LEFT);

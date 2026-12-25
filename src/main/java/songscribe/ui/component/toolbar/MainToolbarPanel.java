@@ -28,6 +28,7 @@ import javax.swing.JPanel;
 import javax.swing.JToolBar;
 import javax.swing.UIManager;
 
+import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ModeCycleButton;
 import songscribe.ui.component.ScoreViewController;
@@ -52,7 +53,7 @@ public final class MainToolbarPanel extends JPanel {
         setLayout(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
-        setBorder(new ThemeAwareMatteBorder(1, 0, 1, 0, "ToolBar.separatorColor"));
+        setBorder(new ThemeAwareMatteBorder(1, 0, 1, 0, FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
         var toolsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         toolsPanel.add(createModeToolbarPanel());
         toolsPanel.add(createDurationToolbarPanel());
@@ -84,7 +85,7 @@ public final class MainToolbarPanel extends JPanel {
                 ((borders & LEFT_BORDER) != 0) ? 1 : 0,
                 0,
                 ((borders & RIGHT_BORDER) != 0) ? 1 : 0,
-                "ToolBar.separatorColor"
+                FlatLafKey.TOOLBAR_SEPARATOR_COLOR
             )
         );
 

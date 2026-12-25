@@ -50,7 +50,6 @@ import songscribe.checks.TestNames;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.ActivationGate;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SplashWindow;
@@ -107,9 +106,9 @@ public final class AboutDialog extends JDialog {
         setUndecorated(true);
         setResizable(false);
         setFocusableWindowState(false);
-        setBackground(FlatLafProps.getColor(FlatLafKey.SPLASH_WINDOW_BACKGROUND));
+        setBackground(FlatLafKey.SPLASH_WINDOW_BACKGROUND.get());
 
-        var gap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP);
+        var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();
 
         var divider = new JPanel();
         divider.setBackground(Color.LIGHT_GRAY);

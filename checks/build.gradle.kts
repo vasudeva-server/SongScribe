@@ -13,7 +13,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("org.jspecify:jspecify:1.0.0")
+    compileOnly(libs.jspecify)
 }
 
 tasks.withType<JavaCompile>().configureEach {

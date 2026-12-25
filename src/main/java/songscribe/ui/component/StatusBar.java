@@ -45,7 +45,6 @@ import songscribe.dom.StaffElement;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.PreviewElementDidChangeNotification;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.util.UIUtils;
 
 /**
@@ -64,7 +63,7 @@ public final class StatusBar extends JPanel {
         setLayout(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
-            new ThemeAwareMatteBorder(1, 0, 0, 0, "ToolBar.separatorColor"),
+            new ThemeAwareMatteBorder(1, 0, 0, 0, FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
             UIUtils.spacingBorder(FlatLafKey.STATUS_BAR_PADDING)
         ));
 
@@ -105,7 +104,7 @@ public final class StatusBar extends JPanel {
         // setUI() (called by super) triggers updateUI() before our fields are initialized
         super.updateUI();
 
-        setBackground(FlatLafProps.getColor(FlatLafKey.STATUS_BAR_BACKGROUND));
+        setBackground(FlatLafKey.STATUS_BAR_BACKGROUND.get());
     }
 
     @Handler

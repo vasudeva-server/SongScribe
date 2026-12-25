@@ -86,7 +86,6 @@ import songscribe.font.SourceSans3Font;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.renderer.RenderingUtils;
 
@@ -353,8 +352,8 @@ public final class UIUtils {
         return panel;
     }
 
-    public static Border spacingBorder(FlatLafKey flatLafKey) {
-        var insets = FlatLafProps.getInsets(flatLafKey);
+    public static Border spacingBorder(FlatLafKey<Insets> flatLafKey) {
+        var insets = flatLafKey.get();
         return BorderFactory.createEmptyBorder(insets.top, insets.left, insets.bottom, insets.right);
     }
 

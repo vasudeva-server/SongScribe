@@ -39,7 +39,6 @@ import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 import songscribe.dom.TextRule;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
@@ -119,7 +118,7 @@ class TempoSection extends JPanel {
         var gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(0, 0, 0, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP));
+        gbc.insets = new Insets(0, 0, 0, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get());
         gbc.anchor = GridBagConstraints.WEST;
         add(tempoTypeCombo, gbc);
 
@@ -135,7 +134,7 @@ class TempoSection extends JPanel {
         gbc.gridx = 0;
         gbc.gridy = 1;
         gbc.gridwidth = 4;
-        gbc.insets = new Insets(FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP), 0, 0, 0);
+        gbc.insets = new Insets(FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get(), 0, 0, 0);
         add(showOnlyDescriptionCheckBox, gbc);
 
         // The two directions of one rule: a text-only marking needs text, so neither control

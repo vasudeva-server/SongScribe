@@ -29,7 +29,6 @@ import javax.swing.JPanel;
 
 import songscribe.Strings;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 
 final class SongSettingsLayout {
 
@@ -39,7 +38,7 @@ final class SongSettingsLayout {
         var section = new BaseDialog.TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_PREVIEW)
         );
-        var gap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP);
+        var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();
         section.add(createPreviewWrapper(preview, new Insets(gap, 0, gap, 0)));
         return section;
     }
@@ -68,7 +67,7 @@ final class SongSettingsLayout {
         PreviewRow(JComponent preview) {
             super(new FlowLayout(FlowLayout.CENTER, 0, 0));
             setOpaque(true);
-            setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
+            setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
             setAlignmentX(Component.LEFT_ALIGNMENT);
             add(preview);
         }

@@ -25,17 +25,14 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
-import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
-import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
-import com.formdev.flatlaf.themes.FlatMacDarkLaf;
-import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.lookandfeel.AppLookAndFeel;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.util.SystemThemeDetector;
@@ -113,10 +110,10 @@ public final class AppearanceManager {
 
     static LookAndFeel createLaf(boolean isDark) {
         if (SystemInfo.isMacOS) {
-            return isDark ? new FlatMacDarkLaf() : new FlatMacLightLaf();
+            return (isDark ? AppLookAndFeel.MAC_DARK : AppLookAndFeel.MAC_LIGHT).create();
         }
 
-        return isDark ? new FlatDarkLaf() : new FlatLightLaf();
+        return (isDark ? AppLookAndFeel.DARK : AppLookAndFeel.LIGHT).create();
     }
 
     private static boolean applyTheme(boolean isDark) {

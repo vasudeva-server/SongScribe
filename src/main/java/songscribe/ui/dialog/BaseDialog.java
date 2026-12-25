@@ -71,7 +71,6 @@ import songscribe.lifecycle.Disposable;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ThemeAwareMatteBorder;
 import songscribe.util.UIUtils;
@@ -244,17 +243,17 @@ public abstract class BaseDialog implements Disposable {
                 // Fired from JComponent's ctor (via setUI) BEFORE our init runs —
                 // reference no instance fields; the static lookup is safe.
                 super.updateUI();
-                setBackground(FlatLafProps.getColor(FlatLafKey.DIALOG_SIDEBAR_BACKGROUND));
+                setBackground(FlatLafKey.DIALOG_SIDEBAR_BACKGROUND.get());
             }
         };
         list.setName(TAB_LIST);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setOpaque(true);
-        list.setFixedCellHeight(FlatLafProps.getInt(FlatLafKey.DIALOG_LIST_CELL_HEIGHT));
+        list.setFixedCellHeight(FlatLafKey.DIALOG_LIST_CELL_HEIGHT.get());
         list.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_SIDEBAR_PADDING));
         list.putClientProperty(
             FlatClientProperties.STYLE,
-            "selectionArc: " + FlatLafProps.getInt(FlatLafKey.DIALOG_LIST_SELECTION_ARC)
+            "selectionArc: " + FlatLafKey.DIALOG_LIST_SELECTION_ARC.get()
         );
         return list;
     }
@@ -437,7 +436,7 @@ public abstract class BaseDialog implements Disposable {
             var label = new JLabel(labelText);
             label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            var indent = FlatLafProps.getInt(FlatLafKey.DIALOG_LABEL_INDENT);
+            var indent = FlatLafKey.DIALOG_LABEL_INDENT.get();
             label.setBorder(BorderFactory.createEmptyBorder(0, indent, 0, 0));
             field.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -458,7 +457,7 @@ public abstract class BaseDialog implements Disposable {
      */
     public static void addLabeledField(JComponent container, JLabel label, JComponent field) {
         var panel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP), 0)
+            new FlowLayout(FlowLayout.LEFT, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(), 0)
         );
         panel.setBorder(BorderFactory.createEmptyBorder());
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -502,7 +501,7 @@ public abstract class BaseDialog implements Disposable {
     }
 
     private static JPanel filledRow(JLabel label, JComponent filler) {
-        var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
+        var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
         var row = new JPanel(new BorderLayout(horizontalGap, 0));
 
         // Carry the leading gap on the row rather than the label so the label's width
@@ -540,25 +539,21 @@ public abstract class BaseDialog implements Disposable {
     }
 
     public static void addSectionSeparator(JComponent container) {
-        container.add(Box.createVerticalStrut(
-            FlatLafProps.getInt(FlatLafKey.DIALOG_SECTION_GAP)
-        ));
+        container.add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
     }
 
     private static void addSeparator(JComponent container, boolean isLarge) {
         if (container.getLayout() instanceof BoxLayout boxLayout
                 && boxLayout.getAxis() == BoxLayout.X_AXIS) {
-            container.add(Box.createHorizontalStrut(FlatLafProps.getInt(
-                isLarge
-                    ? FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP
-                    : FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP
-            )));
+            var gap = isLarge
+                ? FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP
+                : FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP;
+            container.add(Box.createHorizontalStrut(gap.get()));
         } else {
-            container.add(Box.createVerticalStrut(FlatLafProps.getInt(
-                isLarge
-                    ? FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP
-                    : FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP
-            )));
+            var gap = isLarge
+                ? FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP
+                : FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP;
+            container.add(Box.createVerticalStrut(gap.get()));
         }
     }
 
@@ -742,7 +737,7 @@ public abstract class BaseDialog implements Disposable {
         return true;
     }
 
-    protected @Nullable FlatLafKey getContentPaddingKey() {
+    protected @Nullable FlatLafKey<Insets> getContentPaddingKey() {
         return hasButtons() ? FlatLafKey.DIALOG_STD_BUTTONS_PADDING : FlatLafKey.DIALOG_STD_PADDING;
     }
 
@@ -823,7 +818,7 @@ public abstract class BaseDialog implements Disposable {
             setOpaque(true);
 
             setBorder(new ThemeAwareMatteBorder(
-                0, 0, 0, 1, FlatLafKey.DIALOG_SIDEBAR_BORDER_COLOR.key()
+                0, 0, 0, 1, FlatLafKey.DIALOG_SIDEBAR_BORDER_COLOR
             ));
             add(tabList, BorderLayout.CENTER);
         }
@@ -910,7 +905,7 @@ public abstract class BaseDialog implements Disposable {
             this(title, hasButtons() ? FlatLafKey.DIALOG_STD_BUTTONS_PADDING : FlatLafKey.DIALOG_STD_PADDING);
         }
 
-        protected Tab(String title, FlatLafKey paddingKey) {
+        protected Tab(String title, FlatLafKey<Insets> paddingKey) {
             this.title = title;
             setLayout(new GridBagLayout());
 
@@ -1024,8 +1019,8 @@ public abstract class BaseDialog implements Disposable {
 
     protected static class StandardTitledBorder extends TitledBorder {
 
-        private Insets insets = FlatLafProps.getInsets(FlatLafKey.DIALOG_TITLED_BORDER_PADDING);
-        private final int labelIndent = FlatLafProps.getInt(FlatLafKey.DIALOG_LABEL_INDENT);
+        private Insets insets = FlatLafKey.DIALOG_TITLED_BORDER_PADDING.get();
+        private final int labelIndent = FlatLafKey.DIALOG_LABEL_INDENT.get();
 
         public StandardTitledBorder(String title) {
             super(title);
@@ -1037,7 +1032,7 @@ public abstract class BaseDialog implements Disposable {
 
         @Override
         public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-            var textInset = UIManager.getInt("TitledBorder.textInset");
+            var textInset = FlatLafKey.DIALOG_TITLED_BORDER_TEXT_INSET.get();
 
             if (textInset <= 0) {
                 super.paintBorder(c, g, x, y, width, height);

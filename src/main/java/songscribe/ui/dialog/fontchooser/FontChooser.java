@@ -25,7 +25,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import javax.swing.BoxLayout;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeListener;
@@ -35,7 +34,6 @@ import com.uber.nullaway.annotations.Initializer;
 
 import songscribe.Strings;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.FlatLafProps;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.BaseDialog.LabelPosition;
 import songscribe.ui.dialog.fontchooser.listeners.FamilyListSelectionListener;
@@ -149,7 +147,7 @@ public class FontChooser extends JPanel implements FontContainer {
     }
 
     private void addComponents() {
-        var gap = FlatLafProps.getInt(FlatLafKey.DIALOG_FONT_CHOOSER_GAP);
+        var gap = FlatLafKey.DIALOG_FONT_CHOOSER_GAP.get();
 
         setLayout(new GridBagLayout());
         var gbc = new GridBagConstraints();
