@@ -209,9 +209,8 @@ table, never up the numbers.
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | It takes every system of row 18, so it is reviewed after all of them. |
 | 26a | Theme properties | `ui`: `FlatLafProps`, the generated `FlatLafKey`, and `FlatLaf.properties` | ⏳ | UI base | *Independent.* Above row 19 because the renderers, the dialogs and the score components read it. |
 | 26b | View scale | `ui`: `ViewScale` | ⏳ | UI base | *Independent.* Above row 19 because `LineInvariants` holds one. |
-| 19a | Paint state | `util`: `GraphicsState`, `ClipScope` | 🔄 | Renderers | *Independent.* It takes no type from another row. |
-| 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | ⏳ | Renderers | After 19a: `DisplayList` reads `GraphicsState`. |
-| 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 19a, 18m, 18n, 26a and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`, and `ScoreColors` reads `FlatLafProps`. |
+| 19b | Ink recording | `ui/renderer`: `RecordingGraphics2D`, `DisplayList` | ⏳ | Renderers | *Independent.* |
+| 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | After 18m, 18n, 26a and 26b: `LineInvariants` holds a `LayoutResult` and a `ViewScale`, `ElementFrame` reads `DecorationLayouts` and `NoteAttachedStacker`, and `ScoreColors` reads `FlatLafProps`. |
 | 19d | Glyph run | `ui/renderer`: `GlyphRun`, `ScaledGlyph` | ⏳ | Renderers | After 19c: `GlyphRun` reads `RenderingUtils.MUSIC_FONT`. |
 | 19e | Element renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
 | 19f | Staff end renderers | `ui/renderer`: `StaffHeaderRenderer`, `KeySignatureRenderer` | ⏳ | Renderers | After 19c: they draw a `StaffHeader` and a `CautionaryKeySignature`. |
@@ -309,6 +308,7 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`
 - `ui/renderer`: `SlideRenderer`
+- `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
@@ -389,14 +389,14 @@ the reason for it is still in hand.
   names `LineTrackBuilder.addNoteMessages`, which is now this code.
 - **→ Pass 26f11.** `e2e/PlaybackTest` was added by pass 27, and its driver `e2e/PlaybackDriver` changed
   by it. Both are untriaged: their subject is playback on the score, through `PlaybackController`.
-- **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:440`) answers
-  `Stub.NONE` when no run of the member is single (`hasStub`, `:456`). A member that is alone in a run
+- **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:442`) answers
+  `Stub.NONE` when no run of the member is single (`hasStub`, `:458`). A member that is alone in a run
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
   (`io/musicxml/NoteSpanBuilder.java:108`) needs a `NONE` arm, which throws
   `IllegalStateException("a member alone in a run always has a stub")` (`:112`); `beamValues`
-  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:219-222` also
+  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:218-223` also
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
-  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
+  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove the
   writer's arm.
 - **→ Pass 23a.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
@@ -525,7 +525,7 @@ the reason for it is still in hand.
     `LyricEditor.java:806` (25p); `PreviewElementInserter.java:191` (25r).
   - rows 22 and 26f1: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then) and `ui/SlideOperations.java:115` (26f1); `ui/edit/PasteModeManager.java:92` (22).
-- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:600`) has no caller, so
+- **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:597`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25r.** In `e2e/BarlineClickTest`,
@@ -837,8 +837,8 @@ the reason for it is still in hand.
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
 - **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:205`) is `@Nullable`, and its
-  readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:76-86,143-149,181-185`,
-  `StaffElementRenderer.java:199-204`, `HitRegionBuilder.java:226-230`. No production path reaches the
+  readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:74-84,141-147,179-183`,
+  `StaffElementRenderer.java:195-200`, `HitRegionBuilder.java:226-230`. No production path reaches the
   null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:205`), `calculateBeams`
   puts a layout for every beam in the line's registry (`:445`), and `LineComponent` lays the line out
   before it paints (`ui/component/score/LineComponent.java:271-272`). The estimate breaks the rule of
@@ -849,7 +849,7 @@ the reason for it is still in hand.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideLayout` and `TrillGeometry`. The
   computation and the `TIE_*` constants (`LayoutEngine.calculateTies` `:478`, `tieLayout` `:486`,
   constants from `:76`) and the Bezier evaluation (`NoteAttachedStacker.java:336-368`) move into it.
-  `ui/renderer/TieRenderer.java:51` reads `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the
+  `ui/renderer/TieRenderer.java:47` reads `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the
   new type. `shape/BezierBow.java` exists; step 2 decides whether the evaluation lands on it. Step 2
   also decides whether `LayoutResult.TieLayout` stays a stored result apart from that type, or whether
   one type is both, as `SlideLayout` is (see the entry for 18i and 18m on `SlideLayout`).
@@ -947,7 +947,7 @@ the reason for it is still in hand.
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
 - **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:118,141`, seven
   delegates at `:342-413`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:649,656,663`, `PreviewElementOverlay.java:145`, `InsertionMarkerOverlay.java:93`,
+  `LineComponent.java:649,656,663`, `PreviewElementOverlay.java:145`, `InsertionMarkerOverlay.java:94`,
   `PreviewElementManager.java:466,467`, `InsertionPointMode.java:338`. The tester reads the line from the
   result; give no method a line of its own again. Hit resolution (18p) comes after
   Layout result. `LayoutResult.elementHitRectSs` (`:198-200`)
@@ -1014,7 +1014,7 @@ the reason for it is still in hand.
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:215`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:78`; `StaffElementRenderer.noteBeaming`,
-  `ui/renderer/StaffElementRenderer.java:326`), so a pair would have to accept any `Beaming` for any note, and a
+  `ui/renderer/StaffElementRenderer.java:323`), so a pair would have to accept any `Beaming` for any note, and a
   wrong pairing would still compile.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
   not use `dom/ProvisionalStamps`, because it holds the states from one user action to the next, and a
@@ -1026,6 +1026,19 @@ the reason for it is still in hand.
 - **→ Pass 18o.** An insertion reads the line's cautionary and the X of a bar before it from
   `MeasuredLine.solution()`. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
+- **→ Pass 19b, Pass 19c, Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
+  state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
+  (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
+  properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
+  block, never replaces it, and restores the clip and the transform. A scope that hands its block a
+  `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
+  restores rendering hints or the composite. A block that must hand those back paints on a copy of the
+  graphics, as `LineOverlayComponent.paintComponent` does.
+- **→ Pass 19b.** `RecordingGraphics2D` passes a clip to its delegate
+  (`ui/renderer/RecordingGraphics2D.java:666-681`) but records the unclipped shape (`recordFill`,
+  `:161-163`). No caller clips a recorder: `ClipScope.narrow` has one caller,
+  `ui/renderer/BeamGroupRenderer.java:278`, on the graphics of the line. Decide whether a recorder refuses a
+  clip or records the clipped ink.
 - **→ Pass 19c.** `ElementRenderer` (`ui/renderer/ElementRenderer.java`) has five implementers
   (`LyricTextRenderer`, `ArticulationRenderer`, `RestRenderer`, `BarRenderer`, `StaffElementRenderer`), and no
   code uses it as a type. Each caller names the renderer that it calls.

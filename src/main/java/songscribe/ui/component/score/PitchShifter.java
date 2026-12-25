@@ -60,9 +60,9 @@ public final class PitchShifter {
         }
 
         var shift = ProvisionalPitchShift.of(notes);
-        var clampedDelta = shift.clamp(deltaSp);
+        var clampedDeltaSp = shift.clamp(deltaSp);
 
-        if (clampedDelta == 0) {
+        if (clampedDeltaSp == 0) {
             return;
         }
 
@@ -70,7 +70,7 @@ public final class PitchShifter {
         // drag: the group's anchor, the only note played as feedback.
         var anchor = notes.getFirst();
 
-        shift.moveBy(clampedDelta);
+        shift.moveBy(clampedDeltaSp);
         shift.commit();
 
         // Played only now, after the song's chain walk run by commit has decided what the moved

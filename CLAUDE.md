@@ -69,7 +69,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **File-based logging**: [Logging](guides/conventions/logging.md). If the user says, "check the log", read this guide to know where to look.
 - **Nullability** — `@Nullable`, `@NullMarked`, NullAway suppressions, deferred-init fields, `requireXxx()` accessors, or reacting to an unexpected null: [Null Handling](guides/conventions/null-handling.md).
 - **Creating a new singleton class**: [Singletons](guides/conventions/singletons.md).
-- **Disposing an object, or writing a class that registers itself with anything process-global** (`Disposable`, `dispose()`, a constructor-side `MessageCenter.subscribe`): [Lifecycle](guides/conventions/lifecycle.md).
+- **Disposing an object, writing an `AutoCloseable` scope, or writing a class that registers itself with anything process-global** (`Disposable`, `dispose()`, a constructor-side `MessageCenter.subscribe`): [Lifecycle](guides/conventions/lifecycle.md).
 - **SMuFL glyph names, codepoints, or ranges**: look up at `https://w3c.github.io/smufl/latest/index.html?search=<search terms>`.
 - **LilyPond source**: If the user mentions LilyPond source, it is found at ~/Developer/projects/lilypond/lily/.
 - **ABC corpus** — If the user mentions the "abc corpus", that refers to the .abc files in the numbered directories in `~/Documents/Centre/Music/SongScribe songs/ABC`.

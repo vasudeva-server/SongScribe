@@ -114,23 +114,24 @@ public class StaffLinesLayout implements LayoutManager2 {
             }
 
             var viewScale = staffPanel.viewScale();
-            var insets = parent.getInsets();
-            var width = parent.getWidth() - insets.left - insets.right;
+            var insetsViewPx = parent.getInsets();
+            var widthViewPx = parent.getWidth() - insetsViewPx.left - insetsViewPx.right;
             var linePanels = staffPanel.getLinePanels();
 
             for (var i = 0; i < geometry.count(); i++) {
                 // Positions round to nearest so lines stay centered on their midline;
                 // sizes round up so no content is clipped at the component edge.
-                var y = viewScale.toViewPx(geometry.topYSs(i)).positionPx();
-                var height = viewScale.toViewPx(geometry.heightSs(i)).sizePx();
+                var yViewPx = viewScale.toViewPx(geometry.topYSs(i)).positionPx();
+                var heightViewPx = viewScale.toViewPx(geometry.heightSs(i)).sizePx();
 
                 // The two roundings can put the bottom of a line one pixel into the next line.
                 if (i < geometry.count() - 1) {
-                    var nextY = viewScale.toViewPx(geometry.topYSs(i + 1)).positionPx();
-                    height = Math.min(height, nextY - y);
+                    var nextYViewPx = viewScale.toViewPx(geometry.topYSs(i + 1)).positionPx();
+                    heightViewPx = Math.min(heightViewPx, nextYViewPx - yViewPx);
                 }
 
-                linePanels.get(i).setBounds(insets.left, insets.top + y, width, height);
+                linePanels.get(i).setBounds(
+                    insetsViewPx.left, insetsViewPx.top + yViewPx, widthViewPx, heightViewPx);
             }
         }
     }
@@ -144,18 +145,18 @@ public class StaffLinesLayout implements LayoutManager2 {
                 return new Dimension(0, 0);
             }
 
-            var width = 0;
+            var widthViewPx = 0;
 
             for (var linePanel : staffPanel.getLinePanels()) {
-                width = Math.max(width, linePanel.getPreferredSize().width);
+                widthViewPx = Math.max(widthViewPx, linePanel.getPreferredSize().width);
             }
 
-            var insets = parent.getInsets();
-            var height = staffPanel.viewScale().toViewPx(geometry.totalHeightSs()).sizePx();
+            var insetsViewPx = parent.getInsets();
+            var heightViewPx = staffPanel.viewScale().toViewPx(geometry.totalHeightSs()).sizePx();
 
             return new Dimension(
-                width + insets.left + insets.right,
-                height + insets.top + insets.bottom
+                widthViewPx + insetsViewPx.left + insetsViewPx.right,
+                heightViewPx + insetsViewPx.top + insetsViewPx.bottom
             );
         }
     }

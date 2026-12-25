@@ -120,15 +120,15 @@ public abstract class ScoreComponent extends JComponent {
     /**
      * The block of lines fills exactly {@link #textLinesHeightViewPx} for the same text and font.
      *
-     * @param firstBaseline the start of the first line's baseline
+     * @param firstBaselineViewPx the start of the first line's baseline
      * @param g2 the paint-time graphics, with the font to draw in already set
      */
-    protected static void drawTextLines(String text, Point2D.Float firstBaseline, Graphics2D g2) {
+    protected static void drawTextLines(String text, Point2D.Float firstBaselineViewPx, Graphics2D g2) {
         var lineHeightViewPx = TextMeasurement.fontMetrics(g2.getFont()).getHeight();
-        var yViewPx = firstBaseline.y;
+        var yViewPx = firstBaselineViewPx.y;
 
         for (var line : text.split("\n")) {
-            g2.drawString(line, firstBaseline.x, yViewPx);
+            g2.drawString(line, firstBaselineViewPx.x, yViewPx);
             yViewPx += lineHeightViewPx;
         }
     }

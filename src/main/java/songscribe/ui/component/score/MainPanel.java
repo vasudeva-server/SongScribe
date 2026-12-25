@@ -163,15 +163,15 @@ public class MainPanel extends JPanel {
     }
 
     @Nullable
-    public LinePanel getLinePanelAt(Point point) {
-        var scoreBounds = staffPanel.getBounds();
+    public LinePanel getLinePanelAt(Point pointViewPx) {
+        var scoreBoundsViewPx = staffPanel.getBounds();
 
-        if (scoreBounds.contains(point)) {
-            var localPoint = new Point(
-                point.x - scoreBounds.x,
-                point.y - scoreBounds.y
+        if (scoreBoundsViewPx.contains(pointViewPx)) {
+            var localPointViewPx = new Point(
+                pointViewPx.x - scoreBoundsViewPx.x,
+                pointViewPx.y - scoreBoundsViewPx.y
             );
-            return staffPanel.getLinePanelAt(localPoint);
+            return staffPanel.getLinePanelAt(localPointViewPx);
         }
 
         return null;
@@ -184,29 +184,29 @@ public class MainPanel extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        var titleSize = titleComponent.getPreferredSize();
-        var subtitleSize = subtitleComponent.getPreferredSize();
-        var scoreSize = staffPanel.getPreferredSize();
-        var textSize = textPanel.getPreferredSize();
-        var footnotesSize = footnotesComponent.getPreferredSize();
+        var titleSizeViewPx = titleComponent.getPreferredSize();
+        var subtitleSizeViewPx = subtitleComponent.getPreferredSize();
+        var scoreSizeViewPx = staffPanel.getPreferredSize();
+        var textSizeViewPx = textPanel.getPreferredSize();
+        var footnotesSizeViewPx = footnotesComponent.getPreferredSize();
 
         // Every child, subtitle included: BoxLayout gives this panel's width to each child, so a
         // child left out of this maximum is one the panel can be too narrow to hold.
-        var width = Math.max(
-            Math.max(titleSize.width, subtitleSize.width),
-            Math.max(scoreSize.width, Math.max(textSize.width, footnotesSize.width))
+        var widthViewPx = Math.max(
+            Math.max(titleSizeViewPx.width, subtitleSizeViewPx.width),
+            Math.max(scoreSizeViewPx.width, Math.max(textSizeViewPx.width, footnotesSizeViewPx.width))
         );
-        var height = titleSize.height + subtitleSize.height;
+        var heightViewPx = titleSizeViewPx.height + subtitleSizeViewPx.height;
 
-        if (height > 0 && scoreSize.height > 0) {
-            height += scoreMarginTopViewPx();
+        if (heightViewPx > 0 && scoreSizeViewPx.height > 0) {
+            heightViewPx += scoreMarginTopViewPx();
         }
 
-        height += scoreSize.height;
-        height += textSize.height;
-        height += footnotesSize.height;
+        heightViewPx += scoreSizeViewPx.height;
+        heightViewPx += textSizeViewPx.height;
+        heightViewPx += footnotesSizeViewPx.height;
 
-        return new Dimension(width, height);
+        return new Dimension(widthViewPx, heightViewPx);
     }
 
     @Override

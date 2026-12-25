@@ -57,13 +57,13 @@ final class TitleText {
     /**
      * {@code ink} is null for a blank line.
      */
-    private record MeasuredLine(String text, @Nullable Rectangle2D ink) {
+    private record MeasuredLine(String text, @Nullable Rectangle2D inkViewPx) {
 
         /**
          * Rounded up: a fraction of a pixel left unreserved is a fraction clipped.
          */
         int widthViewPx() {
-            return ink == null ? 0 : (int) Math.ceil(ink.getWidth());
+            return inkViewPx == null ? 0 : (int) Math.ceil(inkViewPx.getWidth());
         }
 
         /**
@@ -71,12 +71,12 @@ final class TitleText {
          * component. Fractional, so a component sized to {@link #widthViewPx()} contains its widest
          * line exactly.
          */
-        float centeredX(int containerWidth) {
-            if (ink == null) {
+        float centeredXViewPx(int containerWidthViewPx) {
+            if (inkViewPx == null) {
                 return 0;
             }
 
-            return (float) ((containerWidth - ink.getWidth()) / 2 - ink.getX());
+            return (float) ((containerWidthViewPx - inkViewPx.getWidth()) / 2 - inkViewPx.getX());
         }
     }
 
@@ -95,11 +95,11 @@ final class TitleText {
         }
 
         int topInkPaddingViewPx() {
-            return TextMeasurement.extraInkAbove(lines.getFirst().ink(), metrics.getAscent());
+            return TextMeasurement.extraInkAbove(lines.getFirst().inkViewPx(), metrics.getAscent());
         }
 
         int bottomInkPaddingViewPx() {
-            return TextMeasurement.extraInkBelow(lines.getLast().ink(), metrics.getDescent());
+            return TextMeasurement.extraInkBelow(lines.getLast().inkViewPx(), metrics.getDescent());
         }
     }
 
@@ -124,26 +124,26 @@ final class TitleText {
      * The ink padding keeps a face whose glyphs overshoot the nominal ascent and descent — a deep
      * script descender, say — from being clipped by the component's own bounds.
      */
-    Dimension preferredSize(Block block) {
+    Dimension preferredSizeViewPx(Block block) {
         // Settled before measuring: an empty block may have no font to build metrics from.
         if (block.text().isEmpty()) {
             return new Dimension(0, 0);
         }
 
         var measured = measure(block);
-        var height = kind.topGapViewPx(block.scale())
+        var heightViewPx = kind.topGapViewPx(block.scale())
             + measured.topInkPaddingViewPx()
             + measured.blockHeightViewPx()
             + measured.bottomInkPaddingViewPx();
 
-        return new Dimension(measured.maxWidthViewPx(), height);
+        return new Dimension(measured.maxWidthViewPx(), heightViewPx);
     }
 
     /**
-     * @param containerWidth the component's width; each line centers within it, not within the
+     * @param containerWidthViewPx the component's width; each line centers within it, not within the
      *                       wrap width, because the component is as wide as its widest line
      */
-    void draw(Graphics2D g2, Block block, int containerWidth) {
+    void draw(Graphics2D g2, Block block, int containerWidthViewPx) {
         if (block.text().isEmpty()) {
             return;
         }
@@ -162,12 +162,12 @@ final class TitleText {
                     : Color.BLACK
             );
 
-            var lineHeight = metrics.getHeight();
-            var y = (float) (kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx() + metrics.getAscent());
+            var lineHeightViewPx = metrics.getHeight();
+            var yViewPx = (float) (kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx() + metrics.getAscent());
 
             for (var line : measured.lines()) {
-                g2.drawString(line.text(), line.centeredX(containerWidth), y);
-                y += lineHeight;
+                g2.drawString(line.text(), line.centeredXViewPx(containerWidthViewPx), yViewPx);
+                yViewPx += lineHeightViewPx;
             }
         }
     }

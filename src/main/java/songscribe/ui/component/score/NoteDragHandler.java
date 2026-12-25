@@ -183,17 +183,17 @@ class NoteDragHandler {
             return;
         }
 
-        var clampedDelta = shift.clamp(deltaSp);
+        var clampedDeltaSp = shift.clamp(deltaSp);
 
         // If the clamped delta lands on the last-played position, skip so a stationary
         // mouse does not retrigger the note.
-        if (originalDragStaffPositionSp + clampedDelta == lastPlayedStaffPositionSp) {
+        if (originalDragStaffPositionSp + clampedDeltaSp == lastPlayedStaffPositionSp) {
             return;
         }
 
-        shift.moveBy(clampedDelta);
+        shift.moveBy(clampedDeltaSp);
 
-        lastPlayedStaffPositionSp = originalDragStaffPositionSp + clampedDelta;
+        lastPlayedStaffPositionSp = originalDragStaffPositionSp + clampedDeltaSp;
 
         invalidateDraggedLines();
         dragMoved = true;

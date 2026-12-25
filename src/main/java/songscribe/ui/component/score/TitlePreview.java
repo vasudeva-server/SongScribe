@@ -70,6 +70,6 @@ public final class TitlePreview extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return titleText.preferredSize(block());
+        return titleText.preferredSizeViewPx(block());
     }
 }

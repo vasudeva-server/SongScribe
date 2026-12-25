@@ -223,21 +223,21 @@ public final class PreviewElementManager {
      */
     private static @Nullable Point mousePositionOn(LineComponent lc) {
         var scoreView = lc.getScoreView();
-        var mousePos = scoreView.getMousePosition();
+        var mousePosViewPx = scoreView.getMousePosition();
 
-        if (mousePos == null) {
+        if (mousePosViewPx == null) {
             return null;
         }
 
         var lyricEditor = scoreView.getActiveLyricEditor();
 
-        if (lyricEditor != null && lyricEditor.getBounds().contains(mousePos)) {
+        if (lyricEditor != null && lyricEditor.getBounds().contains(mousePosViewPx)) {
             return null;
         }
 
-        var localPoint = SwingUtilities.convertPoint(scoreView, mousePos, lc);
+        var localPointViewPx = SwingUtilities.convertPoint(scoreView, mousePosViewPx, lc);
 
-        return lc.contains(localPoint) ? localPoint : null;
+        return lc.contains(localPointViewPx) ? localPointViewPx : null;
     }
 
     @Handler
@@ -683,9 +683,9 @@ public final class PreviewElementManager {
             return;
         }
 
-        var mousePos = mousePositionOn(lc);
+        var mousePosViewPx = mousePositionOn(lc);
 
-        if (mousePos == null) {
+        if (mousePosViewPx == null) {
             if (hasPreviewElement(lc)) {
                 clearPreviewElement();
             }
@@ -693,7 +693,7 @@ public final class PreviewElementManager {
             return;
         }
 
-        if (lc.refusesPreviewAt(mousePos)) {
+        if (lc.refusesPreviewAt(mousePosViewPx)) {
             clearPreviewElement();
             return;
         }
@@ -712,7 +712,7 @@ public final class PreviewElementManager {
         var syntheticEvent = new MouseEvent(
             lc, MouseEvent.MOUSE_MOVED,
             System.currentTimeMillis(), 0,
-            mousePos.x, mousePos.y, 0, false
+            mousePosViewPx.x, mousePosViewPx.y, 0, false
         );
         trackMouse(lc, syntheticEvent);
 

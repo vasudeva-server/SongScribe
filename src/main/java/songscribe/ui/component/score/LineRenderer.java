@@ -160,7 +160,7 @@ class LineRenderer {
                 g2.setColor(RenderingUtils.STAFF_LINE_COLOR);
             }
 
-            var lineWidth = invariants.getSong().getLineWidthSs().value();
+            var lineWidthSs = invariants.getSong().getLineWidthSs().value();
             var middleLineYSs = invariants.getMiddleLineYSs();
             var staffLineThicknessSs = EngravingConstants.STAFF_LINE_THICKNESS_SS;
 
@@ -168,8 +168,8 @@ class LineRenderer {
             // Lines are at: middleLineYSs - 2, middleLineYSs - 1, middleLineYSs,
             //               middleLineYSs + 1, middleLineYSs + 2
             for (var i = -2; i <= 2; i++) {
-                var centerY = middleLineYSs + i;
-                var staffLine = new Line2D.Double(0, centerY, lineWidth, centerY);
+                var centerYSs = middleLineYSs + i;
+                var staffLine = new Line2D.Double(0, centerYSs, lineWidthSs, centerYSs);
                 GraphicUtils.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
             }
         }
@@ -390,23 +390,23 @@ class LineRenderer {
         // reaches the left or right of the line would otherwise have its
         // border cut off there. Keep the drawn path inset horizontally by that half-width so
         // the full stroke always lands inside the line.
-        var minX = halfStrokeWidthViewPx;
-        var maxX = lc.getWidth() - 1 - halfStrokeWidthViewPx;
+        var minXViewPx = halfStrokeWidthViewPx;
+        var maxXViewPx = lc.getWidth() - 1 - halfStrokeWidthViewPx;
 
         // Sub-pixel on purpose: the shape drawn is a RoundRectangle2D.Double, and rounding the
         // edges would make the band's two axes disagree about where they sit.
-        var left = Math.max(viewScale.toViewPx(band.leftSs()).value(), minX);
-        var right = Math.min(viewScale.toViewPx(band.rightSs()).value(), maxX);
-        var width = Math.max(MIN_BAND_WIDTH_VIEW_PX, right - left);
+        var leftViewPx = Math.max(viewScale.toViewPx(band.leftSs()).value(), minXViewPx);
+        var rightViewPx = Math.min(viewScale.toViewPx(band.rightSs()).value(), maxXViewPx);
+        var widthViewPx = Math.max(MIN_BAND_WIDTH_VIEW_PX, rightViewPx - leftViewPx);
 
         // The band's vertical extent is the staff's own, not the drag's: it straddles the top
         // and bottom staff lines however the mouse moves. Unlike the horizontal edges, those
         // are well inside the component, so no inset is needed to keep the stroke from clipping.
-        var top = viewScale.toViewPx(lc.getStaffTopYSs()).value();
-        var bottom = viewScale.toViewPx(lc.getStaffBottomYSs()).value();
+        var topViewPx = viewScale.toViewPx(lc.getStaffTopYSs()).value();
+        var bottomViewPx = viewScale.toViewPx(lc.getStaffBottomYSs()).value();
 
         var roundRect = new RoundRectangle2D.Double(
-                left, top, width, bottom - top, arcViewPx, arcViewPx);
+                leftViewPx, topViewPx, widthViewPx, bottomViewPx - topViewPx, arcViewPx, arcViewPx);
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(new BasicStroke((float) strokeWidthViewPx));

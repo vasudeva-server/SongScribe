@@ -77,14 +77,14 @@ final class BalancedWrap {
         return lines;
     }
 
-    private static List<String> wrapSegment(String segment, FontMetrics metrics, int maxWidth) {
+    private static List<String> wrapSegment(String segment, FontMetrics metrics, int maxWidthViewPx) {
         var stripped = segment.strip();
 
         if (stripped.isEmpty()) {
             return List.of();
         }
 
-        var widths = WordWidths.measure(stripped, metrics, maxWidth);
+        var widths = WordWidths.measure(stripped, metrics, maxWidthViewPx);
         var breaks = balancedBreaks(widths, widths.greedyLineCount());
         var lines = new ArrayList<String>(breaks.size());
         var from = 0;
@@ -98,39 +98,39 @@ final class BalancedWrap {
     }
 
     /**
-     * {@code widthUpTo[i]} is the width of the first {@code i} words on one line, each followed
+     * {@code widthUpToViewPx[i]} is the width of the first {@code i} words on one line, each followed
      * by a space.
      */
-    private record WordWidths(List<String> words, int[] widthUpTo, int spaceWidth, int maxWidth) {
+    private record WordWidths(List<String> words, int[] widthUpToViewPx, int spaceWidthViewPx, int maxWidthViewPx) {
 
-        private static WordWidths measure(String strippedText, FontMetrics metrics, int maxWidth) {
+        private static WordWidths measure(String strippedText, FontMetrics metrics, int maxWidthViewPx) {
             var words = List.of(WHITESPACE_RUN_PATTERN.split(strippedText));
-            var spaceWidth = metrics.stringWidth(" ");
-            var widthUpTo = new int[words.size() + 1];
+            var spaceWidthViewPx = metrics.stringWidth(" ");
+            var widthUpToViewPx = new int[words.size() + 1];
 
             for (var i = 0; i < words.size(); i++) {
-                widthUpTo[i + 1] = widthUpTo[i] + metrics.stringWidth(words.get(i)) + spaceWidth;
+                widthUpToViewPx[i + 1] = widthUpToViewPx[i] + metrics.stringWidth(words.get(i)) + spaceWidthViewPx;
             }
 
-            return new WordWidths(words, widthUpTo, spaceWidth, maxWidth);
+            return new WordWidths(words, widthUpToViewPx, spaceWidthViewPx, maxWidthViewPx);
         }
 
         private int count() {
             return words.size();
         }
 
-        private int lineWidth(int from, int to) {
-            return widthUpTo[to] - widthUpTo[from] - spaceWidth;
+        private int lineWidthViewPx(int from, int to) {
+            return widthUpToViewPx[to] - widthUpToViewPx[from] - spaceWidthViewPx;
         }
 
         /** A single word too wide to fit still occupies one line. */
         private boolean fits(int from, int to) {
-            return to - from == 1 || lineWidth(from, to) <= maxWidth;
+            return to - from == 1 || lineWidthViewPx(from, to) <= maxWidthViewPx;
         }
 
         /** Floored at zero so an over-wide single word counts as a full line. */
-        private long slack(int from, int to) {
-            return Math.max(0, maxWidth - lineWidth(from, to));
+        private long slackViewPx(int from, int to) {
+            return Math.max(0, maxWidthViewPx - lineWidthViewPx(from, to));
         }
 
         private int greedyLineCount() {
@@ -178,8 +178,8 @@ final class BalancedWrap {
                         continue;
                     }
 
-                    var slack = widths.slack(i, j);
-                    var candidate = rest + slack * slack;
+                    var slackViewPx = widths.slackViewPx(i, j);
+                    var candidate = rest + slackViewPx * slackViewPx;
 
                     // Not-worse rather than better, so a tie goes to the longest first
                     // line: equally even splits are equally balanced, and a centered title

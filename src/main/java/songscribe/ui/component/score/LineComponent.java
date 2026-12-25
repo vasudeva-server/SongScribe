@@ -83,7 +83,7 @@ import songscribe.util.UIUtils.ToolTipSection;
 public class LineComponent extends ScoreComponent
     implements MouseMotionListener {
 
-    private static final int LINT_MARK_MARGIN = 10;
+    private static final int LINT_MARK_MARGIN_VIEW_PX = 10;
 
     private final Line line;
 
@@ -115,15 +115,15 @@ public class LineComponent extends ScoreComponent
     private final LineRenderer lineRenderer = new LineRenderer(this);
 
     /**
-     * The stored mark answers for a point only while the point equals {@code viewPoint} and the
+     * The stored mark answers for a point only while the point equals {@code pointViewPx} and the
      * lint report, line layout and zoom are the very instances stored. Each is replaced, never
      * mutated, so any edit, script change or zoom forces a new lookup.
      *
-     * @param viewPoint a copy, so later changes to the event's point do not reach it
+     * @param pointViewPx a copy, so later changes to the event's point do not reach it
      * @param hit       {@code null} when the point is on no mark
      */
     private record PointerMark(
-        Point viewPoint,
+        Point pointViewPx,
         LintReport report,
         LayoutResult layoutResult,
         ViewScale viewScale,
@@ -402,8 +402,8 @@ public class LineComponent extends ScoreComponent
     @Override
     public void mouseMoved(MouseEvent e) {
         // Before every early return: the tooltip methods read the mark stored here in every mode.
-        var point = e.getPoint();
-        var pointerHit = lookUpPointer(point);
+        var pointViewPx = e.getPoint();
+        var pointerHit = lookUpPointer(pointViewPx);
 
         if (getGraceModeManager().mouseMoved(this, e)) {
             return;
@@ -415,7 +415,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        if (refusesPreview(point, pointerHit)) {
+        if (refusesPreview(pointViewPx, pointerHit)) {
             clearPreviewElement();
             return;
         }
@@ -423,12 +423,12 @@ public class LineComponent extends ScoreComponent
         PreviewElementManager.trackMouse(this, e);
     }
 
-    boolean refusesPreviewAt(Point viewPoint) {
-        return refusesPreview(viewPoint, selectionHandler.hitTestViewPoint(viewPoint));
+    boolean refusesPreviewAt(Point pointViewPx) {
+        return refusesPreview(pointViewPx, selectionHandler.hitTestViewPoint(pointViewPx));
     }
 
-    /** @param pointerHit what is under {@code viewPoint}, or {@code null} for no target */
-    private boolean refusesPreview(Point viewPoint, @Nullable HitTarget pointerHit) {
+    /** @param pointerHit what is under {@code pointViewPx}, or {@code null} for no target */
+    private boolean refusesPreview(Point pointViewPx, @Nullable HitTarget pointerHit) {
         // No preview anywhere in the clef/key signature column or over the lyrics, since a click
         // there selects rather than inserting an element.
         //
@@ -441,7 +441,7 @@ public class LineComponent extends ScoreComponent
         // handleEditModePress). A "?" drawn where a lyric is missing counts as lyric text: a
         // double-click on it opens the lyric editor there.
         return getScoreView().getMode() == Mode.EDIT
-            && (selectionHandler.isWithinHeaderX(viewPoint)
+            && (selectionHandler.isWithinHeaderX(pointViewPx)
                 || isLyricOrMissingLyric(pointerHit));
     }
 
@@ -774,21 +774,21 @@ public class LineComponent extends ScoreComponent
     @Override
     public @Nullable Point getToolTipLocation(MouseEvent event) {
         var lintMarkHit = lintMarkAtPointer(event.getPoint());
-        return lintMarkHit == null ? null : placeLintToolTip(lintMarkHit).locationIn(this);
+        return lintMarkHit == null ? null : placeLintToolTip(lintMarkHit).locationInViewPx(this);
     }
 
     /**
      * @return {@code null} when the point is on no target
      */
-    private @Nullable HitTarget lookUpPointer(Point viewPoint) {
+    private @Nullable HitTarget lookUpPointer(Point pointViewPx) {
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
-        var pointerHit = selectionHandler.hitTestViewPoint(viewPoint);
+        var pointerHit = selectionHandler.hitTestViewPoint(pointViewPx);
         var hit = selectionHandler.lintMarkAt(pointerHit, report, layout);
         var previous = pointerMark;
         var previousHit = previous == null ? null : previous.hit();
 
-        pointerMark = new PointerMark(new Point(viewPoint), report, layout, getViewScale(), hit);
+        pointerMark = new PointerMark(new Point(pointViewPx), report, layout, getViewScale(), hit);
 
         if (hit != null && (previousHit == null || !previousHit.mark().equals(hit.mark()))) {
             MessageCenter.post(new LintMarkWasHoveredNotification());
@@ -800,19 +800,19 @@ public class LineComponent extends ScoreComponent
     /**
      * @return {@code null} when the point is on no mark
      */
-    private LineSelectionHandler.@Nullable LintMarkHit lintMarkAtPointer(Point viewPoint) {
+    private LineSelectionHandler.@Nullable LintMarkHit lintMarkAtPointer(Point pointViewPx) {
         var stored = pointerMark;
         var layout = requireLayoutResult();
 
         if (stored != null
-            && stored.viewPoint().equals(viewPoint)
+            && stored.pointViewPx().equals(pointViewPx)
             && stored.report() == getScoreView().getLintReport()
             && stored.layoutResult() == layout
             && stored.viewScale() == getViewScale()) {
             return stored.hit();
         }
 
-        lookUpPointer(viewPoint);
+        lookUpPointer(pointViewPx);
 
         var looked = pointerMark;
         return looked == null ? null : looked.hit();
@@ -820,13 +820,13 @@ public class LineComponent extends ScoreComponent
 
     LintToolTipPlacement.Placed revealLintMark(LintMark mark) {
         var lintMarkHit = selectionHandler.lintMarkHit(mark);
-        var markBounds = viewBounds(lintMarkHit.boundsSs());
+        var markBoundsViewPx = toBoundsViewPx(lintMarkHit.boundsSs());
 
-        markBounds.grow(LINT_MARK_MARGIN, 0);
+        markBoundsViewPx.grow(LINT_MARK_MARGIN_VIEW_PX, 0);
 
         // A line is usually wider than the viewport, which then shows only the left end of a
         // rectangle that is the whole line, so the rectangle spans the mark's item across.
-        scrollRectToVisible(new Rectangle(markBounds.x, 0, markBounds.width, getHeight()));
+        scrollRectToVisible(new Rectangle(markBoundsViewPx.x, 0, markBoundsViewPx.width, getHeight()));
 
         // The placement reads where the item is on the screen, so it follows the scroll.
         return placeLintToolTip(lintMarkHit);
@@ -834,10 +834,10 @@ public class LineComponent extends ScoreComponent
 
     private LintToolTipPlacement.Placed placeLintToolTip(LineSelectionHandler.LintMarkHit lintMarkHit) {
         return LintToolTipPlacement.place(
-            viewBounds(lintMarkHit.boundsSs()), this, lintToolTipText(lintMarkHit.mark()));
+            toBoundsViewPx(lintMarkHit.boundsSs()), this, lintToolTipText(lintMarkHit.mark()));
     }
 
-    private Rectangle viewBounds(Rectangle2D boundsSs) {
+    private Rectangle toBoundsViewPx(Rectangle2D boundsSs) {
         var viewScale = getViewScale();
         var middleLineYSs = getMiddleLineYSs();
         var leftXViewPx = viewScale.toViewPx(new Ss(boundsSs.getMinX())).positionPx();

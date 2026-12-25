@@ -98,15 +98,15 @@ public class TextPanel extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        var underLyricsSize = underLyricsComponent.getPreferredSize();
-        var banglaLyricsSize = banglaLyricsComponent.getPreferredSize();
-        var translationSize = translationComponent.getPreferredSize();
+        var underLyricsSizeViewPx = underLyricsComponent.getPreferredSize();
+        var banglaLyricsSizeViewPx = banglaLyricsComponent.getPreferredSize();
+        var translationSizeViewPx = translationComponent.getPreferredSize();
 
         var widthViewPx = Math.max(
-            underLyricsSize.width,
-            Math.max(banglaLyricsSize.width, translationSize.width)
+            underLyricsSizeViewPx.width,
+            Math.max(banglaLyricsSizeViewPx.width, translationSizeViewPx.width)
         );
-        var heightViewPx = underLyricsSize.height + banglaLyricsSize.height + translationSize.height;
+        var heightViewPx = underLyricsSizeViewPx.height + banglaLyricsSizeViewPx.height + translationSizeViewPx.height;
 
         return new Dimension(widthViewPx, heightViewPx);
     }

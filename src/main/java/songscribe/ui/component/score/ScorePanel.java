@@ -34,9 +34,11 @@ import songscribe.ui.FlatLafProps;
 
 public class ScorePanel extends JPanel implements Scrollable {
 
-    static final int VERTICAL_BLOCK_DECREMENT = 10;
+    private static final int UNIT_INCREMENT_VIEW_PX = 30;
 
-    static final int HORIZONTAL_BLOCK_DECREMENT = 20;
+    private static final int VERTICAL_BLOCK_DECREMENT_VIEW_PX = 10;
+
+    private static final int HORIZONTAL_BLOCK_DECREMENT_VIEW_PX = 20;
 
     private final Component content;
 
@@ -63,15 +65,15 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     @Override
     public Dimension getPreferredSize() {
-        var contentSize = content.getPreferredSize();
-        var parentSize = getParent().getSize();
-        var minWidth = contentSize.width + 2 * minHorizontalPaddingViewPx;
-        var width = Math.max(minWidth, parentSize.width);
+        var contentSizeViewPx = content.getPreferredSize();
+        var parentSizeViewPx = getParent().getSize();
+        var minWidthViewPx = contentSizeViewPx.width + 2 * minHorizontalPaddingViewPx;
+        var widthViewPx = Math.max(minWidthViewPx, parentSizeViewPx.width);
 
         // Not stretched to the viewport height as the width is: the layout centers the content,
         // and a page shorter than the viewport stays at its top.
-        var height = contentSize.height + 2 * minVerticalPaddingViewPx;
-        return new Dimension(width, height);
+        var heightViewPx = contentSizeViewPx.height + 2 * minVerticalPaddingViewPx;
+        return new Dimension(widthViewPx, heightViewPx);
     }
 
     @Override
@@ -90,7 +92,7 @@ public class ScorePanel extends JPanel implements Scrollable {
         int orientation,
         int direction
     ) {
-        return 30;
+        return UNIT_INCREMENT_VIEW_PX;
     }
 
     @Override
@@ -100,8 +102,8 @@ public class ScorePanel extends JPanel implements Scrollable {
         int direction
     ) {
         return (orientation == SwingConstants.VERTICAL)
-            ? (visibleRect.height - VERTICAL_BLOCK_DECREMENT)
-            : (visibleRect.width - HORIZONTAL_BLOCK_DECREMENT);
+            ? (visibleRect.height - VERTICAL_BLOCK_DECREMENT_VIEW_PX)
+            : (visibleRect.width - HORIZONTAL_BLOCK_DECREMENT_VIEW_PX);
     }
 
     @Override

@@ -92,9 +92,9 @@ public class StaffPanel extends JPanel {
      * @return null if point is not in any line
      */
     @Nullable
-    public LinePanel getLinePanelAt(Point point) {
+    public LinePanel getLinePanelAt(Point pointViewPx) {
         for (var linePanel : linePanels) {
-            if (linePanel.getBounds().contains(point)) {
+            if (linePanel.getBounds().contains(pointViewPx)) {
                 return linePanel;
             }
         }

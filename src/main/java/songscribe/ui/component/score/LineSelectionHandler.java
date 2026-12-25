@@ -113,9 +113,9 @@ class LineSelectionHandler {
     /**
      * @return {@code null} when the point landed on nothing clickable
      */
-    @Nullable HitTarget hitTestViewPoint(Point viewPoint) {
+    @Nullable HitTarget hitTestViewPoint(Point pointViewPx) {
         var registry = lc.requireLayoutResult().getHitRegistry();
-        return registry.hitTest(layoutPointSs(viewPoint));
+        return registry.hitTest(layoutPointSs(pointViewPx));
     }
 
     /**
@@ -126,16 +126,16 @@ class LineSelectionHandler {
         return lc.getViewScale().toSs(new ViewPx(viewPx)).value();
     }
 
-    double layoutXSs(Point viewPoint) {
-        return toSs(viewPoint.x);
+    double layoutXSs(Point pointViewPx) {
+        return toSs(pointViewPx.x);
     }
 
-    private double layoutYSs(Point viewPoint) {
-        return toSs(viewPoint.y) - lc.getMiddleLineYSs();
+    private double layoutYSs(Point pointViewPx) {
+        return toSs(pointViewPx.y) - lc.getMiddleLineYSs();
     }
 
-    private Point2D.Double layoutPointSs(Point viewPoint) {
-        return new Point2D.Double(layoutXSs(viewPoint), layoutYSs(viewPoint));
+    private Point2D.Double layoutPointSs(Point pointViewPx) {
+        return new Point2D.Double(layoutXSs(pointViewPx), layoutYSs(pointViewPx));
     }
 
     /**
@@ -238,8 +238,8 @@ class LineSelectionHandler {
     /**
      * Covers the whole header column, since no element can be inserted anywhere in it.
      */
-    boolean isWithinHeaderX(Point viewPoint) {
-        return isWithinHeaderXSs(layoutXSs(viewPoint));
+    boolean isWithinHeaderX(Point pointViewPx) {
+        return isWithinHeaderXSs(layoutXSs(pointViewPx));
     }
 
     void handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
@@ -485,8 +485,8 @@ class LineSelectionHandler {
      * The band sweeps by horizontal position alone, so a gesture starting off the staff could
      * not be aimed. Both staff lines count as on it.
      */
-    private boolean isWithinStaffY(Point viewPoint) {
-        return Math.abs(layoutYSs(viewPoint)) <= Staff.STAFF_HALF_SS;
+    private boolean isWithinStaffY(Point pointViewPx) {
+        return Math.abs(layoutYSs(pointViewPx)) <= Staff.STAFF_HALF_SS;
     }
 
     /**

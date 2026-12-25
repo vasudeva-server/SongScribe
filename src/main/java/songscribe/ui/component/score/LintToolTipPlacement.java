@@ -50,10 +50,10 @@ final class LintToolTipPlacement {
 
     record Placed(JToolTip toolTip, Point locationOnScreenViewPx) {
 
-        Point locationIn(Component component) {
-            var location = new Point(locationOnScreenViewPx);
-            SwingUtilities.convertPointFromScreen(location, component);
-            return location;
+        Point locationInViewPx(Component component) {
+            var locationViewPx = new Point(locationOnScreenViewPx);
+            SwingUtilities.convertPointFromScreen(locationViewPx, component);
+            return locationViewPx;
         }
     }
 
@@ -67,17 +67,17 @@ final class LintToolTipPlacement {
     record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, Rectangle usableScreenViewPx) { }
 
     static Placed place(Rectangle itemBoundsViewPx, JComponent component, String text) {
-        var itemOrigin = itemBoundsViewPx.getLocation();
-        SwingUtilities.convertPointToScreen(itemOrigin, component);
-        var itemOnScreenViewPx = new Rectangle(itemOrigin, itemBoundsViewPx.getSize());
+        var itemOriginViewPx = itemBoundsViewPx.getLocation();
+        SwingUtilities.convertPointToScreen(itemOriginViewPx, component);
+        var itemOnScreenViewPx = new Rectangle(itemOriginViewPx, itemBoundsViewPx.getSize());
 
         var toolTip = component.createToolTip();
         toolTip.setTipText(text);
 
-        var location = arrange(new Request(
+        var locationOnScreenViewPx = arrange(new Request(
             itemOnScreenViewPx, toolTip.getPreferredSize(), usableScreenViewPx(component)));
 
-        return new Placed(toolTip, location);
+        return new Placed(toolTip, locationOnScreenViewPx);
     }
 
     /**
@@ -97,16 +97,17 @@ final class LintToolTipPlacement {
      *            is not moved
      */
     static Point arrange(Request request) {
-        var item = request.itemOnScreenViewPx();
-        var size = request.toolTipSizeViewPx();
-        var usable = request.usableScreenViewPx();
-        var itemBottomYViewPx = item.y + item.height;
-        var usableBottomYViewPx = usable.y + usable.height;
-        var fitsBelow = itemBottomYViewPx + size.height <= usableBottomYViewPx;
-        var unpushedYViewPx = fitsBelow ? itemBottomYViewPx : item.y - size.height;
+        var itemViewPx = request.itemOnScreenViewPx();
+        var sizeViewPx = request.toolTipSizeViewPx();
+        var usableViewPx = request.usableScreenViewPx();
+        var itemBottomYViewPx = itemViewPx.y + itemViewPx.height;
+        var usableBottomYViewPx = usableViewPx.y + usableViewPx.height;
+        var fitsBelow = itemBottomYViewPx + sizeViewPx.height <= usableBottomYViewPx;
+        var unpushedYViewPx = fitsBelow ? itemBottomYViewPx : itemViewPx.y - sizeViewPx.height;
 
-        var xViewPx = pushOnto(item.x, usable.x, usable.x + usable.width - size.width);
-        var yViewPx = pushOnto(unpushedYViewPx, usable.y, usableBottomYViewPx - size.height);
+        var xViewPx = pushOnto(
+            itemViewPx.x, usableViewPx.x, usableViewPx.x + usableViewPx.width - sizeViewPx.width);
+        var yViewPx = pushOnto(unpushedYViewPx, usableViewPx.y, usableBottomYViewPx - sizeViewPx.height);
 
         return new Point(xViewPx, yViewPx);
     }
@@ -119,12 +120,12 @@ final class LintToolTipPlacement {
     private static Rectangle usableScreenViewPx(Component component) {
         var configuration = component.getGraphicsConfiguration();
         var screenViewPx = configuration.getBounds();
-        var screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
+        var screenInsetsViewPx = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
 
         return new Rectangle(
-            screenViewPx.x + screenInsets.left,
-            screenViewPx.y + screenInsets.top,
-            screenViewPx.width - screenInsets.left - screenInsets.right,
-            screenViewPx.height - screenInsets.top - screenInsets.bottom);
+            screenViewPx.x + screenInsetsViewPx.left,
+            screenViewPx.y + screenInsetsViewPx.top,
+            screenViewPx.width - screenInsetsViewPx.left - screenInsetsViewPx.right,
+            screenViewPx.height - screenInsetsViewPx.top - screenInsetsViewPx.bottom);
     }
 }

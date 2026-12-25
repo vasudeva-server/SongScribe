@@ -71,6 +71,6 @@ public final class TitleComponent extends ScoreComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return titleText.preferredSize(block());
+        return titleText.preferredSizeViewPx(block());
     }
 }
