@@ -384,6 +384,19 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   widened field, no relaxed visibility, no reflection.
 - **Serena's `jet_brains_*` tools for all Java exploration and refactoring**, per
   `.claude/rules/ide.md`.
+- **Open the worktree in IntelliJ yourself when it is not open there.** The `worktree`
+  command opens it, but it does not report a project that failed to open. When a
+  `jet_brains_*` or `ide_*` tool reports that the project of the worktree is not open,
+  run this command in Bash, and never ask the user to open the project:
+
+  ```bash
+  idea <absolute path of the worktree>
+  ```
+
+  The project is open when `ide_sync_files` succeeds with that path as `project_path`
+  and `["CLAUDE.md"]` as `paths`. IntelliJ can take a minute to load it, so try that
+  call again for up to two minutes before you go on. Only when it still fails, stop,
+  and say what `idea` and the tool printed.
 - **Commit four times**, with the record's status changes in the same commit:
   - at the end of **step 3**: the work of steps 1 to 3, the record, the findings
     documents, and the register lines that step 0 claimed;
