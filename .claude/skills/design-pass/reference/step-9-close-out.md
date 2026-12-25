@@ -1,5 +1,8 @@
 ## Step 9: Close out
 
+**First do what the register's *Lanes* states for a close out**: the register on
+this branch must hold each close out that `develop` holds.
+
 **Harvest, and delete the record** — `plans/design-pass-register.md` states
 why under *The record is working memory*. Three things leave the record first:
 

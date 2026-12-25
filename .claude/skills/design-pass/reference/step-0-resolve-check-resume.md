@@ -15,15 +15,58 @@ first that is ⏳. The table order is a dependency fact, so it decides.
 **A number below the register's next free number that has no row is a completed
 pass.** Say so and stop.
 
-**With no row number, take the work already open**, in this order:
+**With no row number, take the work already open, or otherwise the next row**, in
+this order:
 
 1. **A row marked 🔄 resumes.** Its record holds the state; open it and continue
    at the first step not marked ✅. Where more than one row is 🔄, take the first
    in table order.
-2. **Otherwise the first ⏳ row in table order starts.** The ordering is a
-   dependency fact, not a preference, so nothing further down is ready before it.
-   Suffixed rows sort inside their number — `14a`, `14b`, then `15`.
-3. **No ⏳ row left means the regime is done.** Say so; do not invent a target.
+2. **Otherwise the first ⏳ row in table order that is free, starts.** List the
+   open passes first, as *Open passes* below states. Then go down the table, and
+   pass over each row that is not free. Suffixed rows sort inside their number —
+   `14a`, `14b`, then `15`.
+3. **⏳ rows are left, and none is free.** Name each open pass with its lane, and
+   the first row that each lane holds back, and stop.
+4. **No ⏳ row left means the regime is done.** Say so; do not invent a target.
+
+### Open passes
+
+**A pass is open where its record directory exists**, in the tree of a worktree or
+on a local branch that `develop` does not hold. Step 0 makes the directory before
+any other work, and step 9 deletes it. List the rows:
+
+```bash
+git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r w; do (cd "$w" && ls plans | sed -n "s|^design-pass-\([0-9].*\)|$w \1|p"); done
+```
+
+```bash
+git for-each-ref --no-merged develop --format='%(refname:short)' refs/heads | while IFS= read -r b; do git ls-tree -d --name-only "$b" plans/ | sed -n "s|^plans/design-pass-\([0-9].*\)|$b \1|p"; done
+```
+
+**A worktree on a branch `design-pass-<row>` is an open pass on that row**, also
+before its record exists:
+
+```bash
+git worktree list --porcelain | sed -n 's|^branch refs/heads/design-pass-||p'
+```
+
+Leave out the tree and the branch of this session, and each row that the register
+does not hold, which is a completed pass. The *Lane* column gives the lane of each
+row that is left.
+
+**A ⏳ row is free when the register's *Lanes* lets it start beside the open
+passes.** Apply each rule of that section:
+
+- the row carries the *Independent* mark;
+- no open pass is in its lane;
+- no open pass is on a row that its *Notes* cell names *Up the table*, and no open
+  pass names it so;
+- it is not one of the rows that run alone while a pass is open, and no open pass
+  is on such a row.
+
+**A row number does not override this.** A ⏳ row that the user names and that is
+not free does not start: name the rule and the open pass that holds it back, and
+stop.
 
 ### The `check-passed` argument
 
@@ -45,10 +88,54 @@ read the record:
   and commit, as step 8 does for a round that needs no fix. Continue with step 9.
 - **Step 8 is ✅ already.** Continue with step 9, from where its row stands.
 
+### The worktree of the pass
+
+**A pass runs in its own worktree, on the branch `design-pass-<row>`, off
+`develop`.** A pass commits at every step, and on a base branch those commits land
+in the history every other branch builds on. Run
+`git rev-parse --abbrev-ref HEAD`.
+
+- **Another branch than `develop` or `main`.** This session runs the pass. Go on
+  with *Read the row*.
+- **`develop` or `main`, and the row is an open pass.** Name its worktree, and
+  stop.
+- **`develop` or `main`, and the row starts.** No step of the pass runs in this
+  session. Say which row starts, as *Read the row* states. Then make the worktree
+  and start a session in it:
+
+  1. **Make the worktree in the user's Terminal panel.** Call
+     `mcp__terminal__run_in_terminal` with the root of this checkout as `cwd`, the
+     title `design pass <row>`, and this command:
+
+     ```bash
+     worktree --base develop create design pass <row>
+     ```
+
+     The command asks no question when the checkout is clean. A question that it
+     asks shows in that tab: tell the user to answer it there.
+  2. **Wait for the worktree.** Call `mcp__terminal__read_terminal` with the
+     `tab_id` and `wait_for_output_ms`, again until the tab shows
+     `Worktree created:`. The `Path:` line below it is the directory. A tab that
+     is back at its prompt without that text made no worktree: say what it
+     printed, and stop.
+  3. **Start the session.** Call `mcp__ccd_session__start_session` with
+     `initiation` `user_asked`, `context` `fresh`, the directory as `cwd`,
+     `use_worktree` `false`, the title `Design pass <row>`, and the `model` and
+     the `effort` that the frontmatter of `SKILL.md` names. The `prompt` is:
+     "Read `.claude/skills/design-pass/SKILL.md` and run the design pass that it
+     states, with `<row>` as `$ARGUMENTS`." The `background` names the register,
+     the row, its *System* and its *Lane*.
+  4. **Stop.** Name the session that runs the pass.
+
+  A tool that is deferred is loaded with `ToolSearch` first. **In a session that
+  has none of these tools**, give the user the command above, tell them to start a
+  session in the new directory with `/design-pass <row>`, and stop.
+
 ### Read the row
 
 Say which row you took, and whether you resumed it or started it, before touching
-anything.
+anything. For a row that step 0 chose, name also each row above it that it passed
+over, with the open pass or the rule that held that row back.
 
 Read that row. Its *System* column names the pass; its *Where* column names the
 target, which is **a set of types, not a directory**. The register's *The unit is
@@ -127,13 +214,7 @@ to be translated into a filename to be found again.
      the pass's own work past that snapshot or someone else's, and only the
      user can say which. With no such snapshot, nothing explains the
      uncommitted files, and only the user can say whose they are.
-4. **Verify the branch, and stop if it is a base branch.** A pass runs on its
-   own branch, off `develop`. If `git rev-parse --abbrev-ref HEAD` says
-   `develop` or `main`, **say so and stop** — do not offer to branch, and do not
-   proceed while waiting for an answer. A pass commits at every step, and on a
-   base branch those commits land in the history every other branch builds
-   on.
-5. **Write the target into the record's *Target*** before touching anything.
+4. **Write the target into the record's *Target*** before touching anything.
    Skip this on a resume. *Target* lists every resolved production and test
    path, because a new session and every delegated agent read the target from
    there.
