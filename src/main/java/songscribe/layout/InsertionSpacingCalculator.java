@@ -113,6 +113,9 @@ public final class InsertionSpacingCalculator {
      * The whole batch is projected in one solve, so the verdict accounts for the slides' cumulative
      * demand; asking about each candidate separately would accept N slides that each fit alone but
      * jointly overrun the line.
+     *
+     * @param sourceIndices not empty; each is that of a note of {@code line} that does not have
+     *                      {@code slide}
      */
     public static boolean hasRoomForSlides(
         Line line, int[] sourceIndices, Slide slide, LyricMeasurement lyricMeasurement) {

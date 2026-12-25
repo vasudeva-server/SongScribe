@@ -35,9 +35,9 @@ import songscribe.engraving.HairpinMetrics;
 import songscribe.util.LogUtils;
 
 /**
- * Calculates horizontal X positions for note columns following Gould/Ross engraving principles:
- * spacing is non-proportional (rhythmic value does not determine distance), syllable widths
- * determine column gaps, and a beam group packs tightly unless lyrics force expansion.
+ * The horizontal solve of a line, following Gould/Ross engraving principles: spacing is
+ * non-proportional (rhythmic value does not determine distance), syllable widths determine column
+ * gaps, and a beam group packs tightly unless lyrics force expansion.
  */
 public final class HorizontalSpacingCalculator {
 
@@ -46,12 +46,6 @@ public final class HorizontalSpacingCalculator {
     private HorizontalSpacingCalculator() {
     }
 
-    /**
-     * @param columns These need not be the line's own elements in the line's own order — an
-     *                insertion preview splices a not-yet-added column in — so any line-scoped
-     *                floor must key off the pair's elements rather than off their position in
-     *                this list.
-     */
     private static List<SprungGap> buildSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
         var lineRest = line.getSong().getLineRest();
         var springs = new ArrayList<SprungGap>();
@@ -75,11 +69,6 @@ public final class HorizontalSpacingCalculator {
         return LyricLift.applyLyricLift(buildSprings(columns, line, lineEnd));
     }
 
-    /**
-     * @param columns as for a solve; a column of an element that is not on {@code line} is allowed
-     * @param lineEnd that of the line that {@code columns} measure
-     * @return one spring per gap
-     */
     private static List<Spring> buildIdealSprings(List<ElementColumn> columns, Line line, LineEnd lineEnd) {
         var corrected = OpticalSpacing.applyCorrections(buildLiftedSprings(columns, line, lineEnd));
         var springs = corrected.stream().map(SprungGap::spring).toList();
@@ -137,7 +126,10 @@ public final class HorizontalSpacingCalculator {
             };
         }
 
-        /** The length of each gap as the line is placed, from origin to origin. */
+        /**
+         * The length of each gap as the line is placed, from origin to origin. On a line that
+         * overflows the staff, each gap is on its strut.
+         */
         double[] gapLengthsSs() {
             return switch (result) {
                 case SpringSolveResult.Solved solved -> solved.gapLengthsSs();
@@ -147,7 +139,10 @@ public final class HorizontalSpacingCalculator {
         }
     }
 
-    /** A last column that stands at the end of the staff, whatever the gap before it. */
+    /**
+     * Whether the last column of a line stands at the end of the staff, whatever the gap before it,
+     * and where. Each X is that of the column's origin.
+     */
     public sealed interface LastColumnPin {
 
         /** The bar that a cautionary stands behind. */
@@ -286,19 +281,19 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * A solve that fits keeps every syllable inside the line width of the line's song, and a syllable
-     * that opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
-     * a melisma into the next line at least the melisma's minimum length inside it, because the
-     * score clips everything past the end of the staff. On a line that ends in a
-     * {@link CautionaryKeySignature}, that hyphen or melisma has its room in front of the barline before
-     * the accidentals.
-     *
-     * <p>A solve that fits gives each hairpin of {@code line} the room for a wedge of
-     * {@link HairpinMetrics#MINIMUM_LENGTH_SS}. When the line has no such room with every other gap at
-     * its narrowest, the wedges get shorter, and only as much as the line needs. A hairpin is never the
-     * reason that a line does not fit.
-     *
-     * @param columns never empty
+     * @param columns never empty. They need not be the elements of {@code line}: those of a projected
+     *                line are allowed.
+     * @invariant a solve that fits keeps every syllable inside the line width of the line's song,
+     *     because the score clips everything past the end of the staff
+     * @invariant a solve that fits keeps a syllable that opens a hyphen into the next line at least one
+     *     hyphen's width inside the line width, and one that opens a melisma into the next line at least
+     *     the melisma's minimum length inside it
+     * @invariant on a line that ends in a {@link CautionaryKeySignature}, that hyphen or melisma has its
+     *     room in front of the barline before the accidentals
+     * @invariant a solve that fits gives each hairpin of {@code line} the room for a wedge of
+     *     {@link HairpinMetrics#MINIMUM_LENGTH_SS}; when the line has no such room with every other gap
+     *     at its narrowest, the wedges get shorter, and only as much as the line needs
+     * @invariant a hairpin is never the reason that a line does not fit
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line) {
         return solveLine(columns, line, LineKeys.from(line));

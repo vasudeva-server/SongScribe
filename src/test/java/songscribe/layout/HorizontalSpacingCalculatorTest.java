@@ -71,6 +71,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -79,7 +80,9 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
  * A line whose last syllable opens a hyphen or a melisma into the next line is solved at every staff
  * width in a range, also when a rest or, for a melisma, a note with no syllable follows the
  * syllable: wherever the solve fits, the connector laid out after the syllable is at least its
- * minimum length, so it shows inside the staff that clips everything past its end. A
+ * minimum length, so it shows inside the staff that clips everything past its end. On a line
+ * that ends in a cautionary key signature, the connector has that length in front of the barline
+ * before the accidentals. A
  * grace note with no glissando and the note after it each keep room for their own syllable. A melisma
  * that a paired grace note's host ends is at least its minimum length before the next syllable. A
  * line's first note keeps the first-note gap before its ink, its accidental included, and its syllable
@@ -133,13 +136,32 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      * @param elements        makes the elements that the line holds
      * @param kind            the connector the syllable opens
      * @param minimumLengthSs the shortest the connector may be
+     * @param ending          what stands at the end of the staff after those elements
      */
     private record OpenConnectorCase(
         String description,
         Supplier<List<StaffElement>> elements,
         LyricConnectorLayout.Kind kind,
-        double minimumLengthSs
+        double minimumLengthSs,
+        Ending ending
     ) {
+
+        OpenConnectorCase(
+            String description,
+            Supplier<List<StaffElement>> elements,
+            LyricConnectorLayout.Kind kind,
+            double minimumLengthSs) {
+
+            this(description, elements, kind, minimumLengthSs, Ending.NO_CAUTIONARY);
+        }
+
+        OpenConnectorCase endingIn(Ending other) {
+            Supplier<List<StaffElement>> ended = other == Ending.CAUTIONARY_BEHIND_BAR_LINE
+                ? () -> Stream.concat(elements.get().stream(), Stream.of(singleBarline())).toList()
+                : elements;
+
+            return new OpenConnectorCase(description + ", " + other, ended, kind, minimumLengthSs, other);
+        }
 
         @Override
         public String toString() {
@@ -147,7 +169,19 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         }
     }
 
+    /** What the next line's key makes of the end of the first line. */
+    private enum Ending {
+        NO_CAUTIONARY,
+        CAUTIONARY_WITH_ITS_OWN_BAR_LINE,
+        CAUTIONARY_BEHIND_BAR_LINE
+    }
+
     static Stream<OpenConnectorCase> openConnectorCases() {
+        return baseOpenConnectorCases()
+            .flatMap(testCase -> Stream.of(Ending.values()).map(testCase::endingIn));
+    }
+
+    private static Stream<OpenConnectorCase> baseOpenConnectorCases() {
         return Stream.of(
             connectorOpeningEnds().map(HorizontalSpacingCalculatorTest::lastSyllableCase),
             connectorOpeningEnds().flatMap(HorizontalSpacingCalculatorTest::followedSyllableCases),
@@ -190,9 +224,19 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     void testAFittingLineLeavesRoomForTheConnectorAfterItsLastSyllable(OpenConnectorCase testCase) {
         var fittedLines = fittedLines(() -> buildSong(
             line -> testCase.elements().get().forEach(line::append),
-            line -> line.append(crotchet())));
+            line -> {
+                if (testCase.ending() != Ending.NO_CAUTIONARY) {
+                    line.line().setKey(Key.TWO_SHARPS);
+                }
+
+                line.append(crotchet());
+            }));
 
         for (var fitted : fittedLines) {
+            assertThat(fitted.cautionary() != null)
+                .as("the fixture reaches the case only if the line ends as the case says")
+                .isEqualTo(testCase.ending() != Ending.NO_CAUTIONARY);
+
             var connector = fitted.lyrics().connectors().stream()
                 .filter(candidate -> candidate.kind() == testCase.kind())
                 .findFirst()
@@ -566,7 +610,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 draft.line().addTie(anchor);
             }
         })).getLine(0);
-        var columns = Objects.requireNonNull(placedColumnsIfFits(line, LATIN)).columns();
+        var columns = Objects.requireNonNull(placeIfFits(line, LATIN)).lineColumns().columns();
 
         return columns.get(2).getXSs() - columns.get(1).getXSs();
     }
@@ -799,27 +843,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         return lineWidths(NARROWEST_MARGIN_SS, WIDEST_MARGIN_SS, MARGIN_STEP_SS).toArray();
     }
 
-    /**
-     * @return the columns of {@code line} where the solve puts them, or {@code null} when the line
-     *     does not fit
-     */
-    private static @Nullable LineColumns placedColumnsIfFits(Line line, LyricMeasurement lyricMeasurement) {
+    private record PlacedLine(LineColumns lineColumns, HorizontalPlacement placement) {}
+
+    /** @return {@code null} when {@code line} does not fit */
+    private static @Nullable PlacedLine placeIfFits(Line line, LyricMeasurement lyricMeasurement) {
         var lineColumns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
-        var columns = lineColumns.columns();
-        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
+        var placement = HorizontalPlacement.of(lineColumns);
 
-        if (!(solution.result() instanceof SpringSolveResult.Solved solved)) {
-            return null;
-        }
-
-        var gapLengthsSs = solved.gapLengthsSs();
-        columns.getFirst().setSpacedXSs(solution.firstXSs());
-
-        for (var i = 1; i < columns.size(); i++) {
-            columns.get(i).setSpacedXSs(columns.get(i - 1).getXSs() + gapLengthsSs[i - 1]);
-        }
-
-        return lineColumns;
+        return placement.staffFit() == StaffFit.OVERFLOWS ? null : new PlacedLine(lineColumns, placement);
     }
 
     /** The box of the syllable, or of the "?" of a missing one, under {@code column}. */
@@ -856,7 +887,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      * A line that fits, with its columns where the solve puts them and its lyrics laid out.
      */
     private record FittedLine(
-        double widthSs, Line line, List<ElementColumn> columns, LyricLayoutBuilder.Result lyrics) {}
+        double widthSs,
+        Line line,
+        List<ElementColumn> columns,
+        CautionaryKeySignature.@Nullable Placement cautionary,
+        LyricLayoutBuilder.Result lyrics
+    ) {}
 
     /**
      * The first line of the song that {@code build} answers, at each line width in the range at which
@@ -876,15 +912,18 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
         for (var widthSs : widthsSs) {
             var line = atLineWidth(widthSs, build).getLine(0);
-            var lineColumns = placedColumnsIfFits(line, lyricMeasurement);
+            var placed = placeIfFits(line, lyricMeasurement);
 
-            if (lineColumns != null) {
+            if (placed != null) {
+                var lineColumns = placed.lineColumns();
                 var columns = lineColumns.columns();
                 var header = new StaffHeader(line.getRunningKey());
+                var cautionary = placed.placement().cautionaryPlacement();
                 var edges = new LyricLayoutBuilder.LineEdges(
-                    LyricLayoutBuilder.EnteringMark.NONE, LineCrossingLimits.forLyrics(header, lineColumns, null));
+                    LyricLayoutBuilder.EnteringMark.NONE,
+                    LineCrossingLimits.forLyrics(header, lineColumns, cautionary));
                 var lyrics = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().widths(), edges);
-                fittedLines.add(new FittedLine(widthSs, line, columns, lyrics));
+                fittedLines.add(new FittedLine(widthSs, line, columns, cautionary, lyrics));
             }
         }
 

@@ -20,6 +20,7 @@ Read `HorizontalSpacingCalculator` first.
 - `SpringSpacer`
 - `SpringSolveResult`
 - `OpticalSpacing`
+- `LyricLift`
 
 ## Rules
 

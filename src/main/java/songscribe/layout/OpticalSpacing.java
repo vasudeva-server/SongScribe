@@ -41,7 +41,7 @@ import songscribe.engraving.Staff;
  * are disjoint. The correction ramps with it rather than switching on at a threshold, so spacing
  * does not jump when a pitch changes by one step.
  *
- * <p>A "knee" (a beam that changes stem direction mid-group) is not implemented.
+ * <p>A "knee" (a beam that changes stem direction mid-group) has no correction of its own.
  */
 public final class OpticalSpacing {
 
@@ -49,18 +49,18 @@ public final class OpticalSpacing {
     private static final double OPPOSITE_STEM_MAX_CORRECTION_SS = 0.5;
 
     /** From LilyPond's NoteSpacing.same-direction-correction default. */
-    static final double SAME_DIRECTION_MAX_CORRECTION_SS = 0.25;
+    private static final double SAME_DIRECTION_MAX_CORRECTION_SS = 0.25;
 
     /**
      * Vertical overlap (Ss) at which the opposite-stem and downstem-after-barline corrections reach
      * full strength; one value for both.
      */
-    static final double STEM_OVERLAP_SATURATION_SS = 3.5;
+    private static final double STEM_OVERLAP_SATURATION_SS = 3.5;
 
-    static final double SAME_DIRECTION_THRESHOLD_SS = 0.5;
+    private static final double SAME_DIRECTION_THRESHOLD_SS = 0.5;
 
     /** From LilyPond's StaffSpacing.stem-spacing-correction default. */
-    static final double DOWNSTEM_BARLINE_MAX_CORRECTION_SS = 0.4;
+    private static final double DOWNSTEM_BARLINE_MAX_CORRECTION_SS = 0.4;
 
     private OpticalSpacing() {
     }
@@ -96,7 +96,6 @@ public final class OpticalSpacing {
         return Math.clamp(overlapSs / STEM_OVERLAP_SATURATION_SS, 0.0, 1.0);
     }
 
-    /** Package-private so the per-gap debug dump can report this term on its own. */
     static double oppositeStemCorrectionSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
@@ -125,7 +124,6 @@ public final class OpticalSpacing {
         return saturation(overlapSs) * OPPOSITE_STEM_MAX_CORRECTION_SS * prevDirection.sign();
     }
 
-    /** Package-private so the per-gap debug dump can report this term on its own. */
     static double sameDirectionCorrectionSs(ColumnGap gap) {
         var prev = gap.prev();
         var curr = gap.curr();
@@ -155,8 +153,6 @@ public final class OpticalSpacing {
     /**
      * Unconditionally additive: a downstem right after a barline always gets a little more room,
      * never less.
-     *
-     * <p>Package-private so the per-gap debug dump can report this term on its own.
      */
     static double downstemAfterBarlineCorrectionSs(ColumnGap gap) {
         var curr = gap.curr();

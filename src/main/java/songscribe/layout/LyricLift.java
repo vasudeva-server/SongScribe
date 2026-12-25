@@ -37,10 +37,14 @@ public final class LyricLift {
     }
 
     /**
-     * The lift is uncapped: a lyric-heavy line loosens evenly to whatever its widest syllable
-     * needs.
-     *
      * @param sprungGaps the gaps of one line, in line order
+     * @return the same gaps in the same order
+     * @invariant a lift-exempt gap is unchanged, and its lyric requirement counts for nothing
+     * @invariant each other gap's rest grows by its weight times one lift that the whole line shares,
+     *     and is then at least its lyric requirement
+     * @invariant the lift is the most by which the lyric requirement of a gap that is not lift-exempt
+     *     exceeds its rest, the flag of the column on its left not counted, and is never below 0; it has
+     *     no upper limit
      */
     static List<SprungGap> applyLyricLift(List<SprungGap> sprungGaps) {
 

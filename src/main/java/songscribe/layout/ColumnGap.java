@@ -118,14 +118,17 @@ final class ColumnGap {
         return rightReachSs + lyricBefore.gapAfterSs() + leftReachSs;
     }
 
-    /** The spring of the gap on a line with this line rest, its strut included. */
+    /**
+     * @return with its strut set, and with no lyric lift, optical correction or yielding room
+     */
     Spring spring(LineRest lineRest) {
         return Spring.of(GapKind.from(prev, curr), lineRest, leftInkSs()).withStrutAtLeastSs(strutSs());
     }
 
     /**
      * From origin to origin on a line with room to spare, which is the farthest apart that a solve
-     * leaves a paired grace note and its host. A hairpin never widens the gap.
+     * leaves a paired grace note and its host. A hairpin never widens the gap. Only for the gap
+     * between those two: {@code prev} is the grace note.
      */
     double naturalGraceHostDistanceSs() {
         return Math.max(strutSs(), idealGraceHostDistanceSs() + OpticalSpacing.correctionSs(this));

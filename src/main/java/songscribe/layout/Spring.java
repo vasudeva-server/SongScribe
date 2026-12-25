@@ -50,7 +50,12 @@ public final class Spring {
         this.kind = kind;
     }
 
-    /** A spring with no strut and no yielding room. */
+    /**
+     * A spring with no strut and no yielding room.
+     *
+     * @param leftInkSs the glyph ink of the column on the left, which the rest is measured past and
+     *                  which is excluded from whitespace levelling
+     */
     static Spring of(GapKind kind, LineRest lineRest, double leftInkSs) {
         var spring = new Spring(kind);
 

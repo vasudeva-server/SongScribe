@@ -26,6 +26,6 @@ public sealed interface SpringSolveResult {
     /** The solved length of each gap, from origin to origin. */
     record Solved(double[] gapLengthsSs) implements SpringSolveResult {}
 
-    /** Every gap is on its strut and the line still overflows. */
+    /** The chain overflows the span with every gap on its strut. */
     record Infeasible() implements SpringSolveResult {}
 }

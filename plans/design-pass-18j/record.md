@@ -17,8 +17,10 @@ Run by `/design-pass 18j` — register row `18j`, *Horizontal spacing*.
 Tests:
 
 - `src/test/java/songscribe/layout/HorizontalSpacingCalculatorTest.java`
+- `src/test/java/songscribe/layout/SpringSpacerTest.java`
+- `src/test/java/songscribe/layout/LyricLiftTest.java`
 
-The other six production types have no test class. *Findings claimed* gives this pass the placing work of
+The other production types have no test class of their own. *Findings claimed* gives this pass the placing work of
 `src/main/java/songscribe/layout/LayoutEngine.java`, and the cases of
 `src/test/java/songscribe/layout/LayoutEngineTest.java` for a pinned bar.
 
@@ -27,9 +29,9 @@ The other six production types have no test class. *Findings claimed* gives this
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

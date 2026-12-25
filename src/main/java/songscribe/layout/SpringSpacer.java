@@ -20,22 +20,17 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
-import org.jspecify.annotations.Nullable;
-
 /**
- * How a chain of {@link Spring}s gives up or takes up length. {@link #solve} fits a chain to an
- * available span by weighted water-filling, levelling visual whitespace rather than raw
- * origin-to-origin deltas.
+ * How a chain of {@link Spring}s gives up or takes up length. What is levelled is visual whitespace,
+ * not the distance from origin to origin.
  * <p>
- * The solve is compress-only: a chain that already fits is left at its natural length, which
- * keeps lines ragged-right and preserves the even lyric lift the builder applied.
- * <p>
- * Every gap participates in the fill; a gap that must not give says so through its strut, or
- * through its yielding room while the chain has that room. The class is lyric-unaware: syllable
- * requirements are already folded into each spring.
+ * A solve only compresses: lines are ragged right. A gap that must not give says so through its
+ * strut, or through its yielding room while the chain has that room. A syllable's requirement must
+ * already be in its spring.
  */
 public final class SpringSpacer {
 
@@ -43,11 +38,20 @@ public final class SpringSpacer {
     }
 
     /**
+     * The floor of a gap is the greater of its strut and its yielding room.
+     *
      * @param springs the gaps between adjacent column origins, in left-to-right order
-     * @return {@link SpringSolveResult.Infeasible} when the chain overflows with every gap on its
-     *         strut; yielding room never makes a chain infeasible. When the chain has no room for all
-     *         the yielding room, every gap gives up the same fraction of what its yielding room adds
-     *         to its strut
+     * @return {@link SpringSolveResult.Infeasible} when the struts alone are longer than
+     *         {@code availableSpanSs}; yielding room never makes a chain infeasible
+     * @invariant a chain whose natural lengths fit the span keeps them
+     * @invariant a chain that does not fit but can be solved is as long as the span, and no gap is
+     *     longer than its natural length
+     * @invariant when the span holds every floor, no gap is shorter than its floor
+     * @invariant when the span holds every floor, one level {@code U} gives each gap that is between
+     *     its two bounds the length {@code levelOffsetSs + weight × U}; a gap on its floor would be
+     *     shorter at {@code U}, and a gap on its natural length would be longer
+     * @invariant when the span holds every strut but not every floor, each gap keeps the same fraction
+     *     of what its floor adds to its strut
      */
     public static SpringSolveResult solve(List<Spring> springs, double availableSpanSs) {
         // Fast path: the chain fits, so leave it at rest. Lines are ragged right — the solver
@@ -73,11 +77,13 @@ public final class SpringSpacer {
     }
 
     /**
-     * Gives each gap the yielding room that the chain needs to be {@code distanceSs} long. Changes
-     * nothing when the springs already hold {@code distanceSs} at their narrowest with room.
-     *
      * @param springs    replaced in place; at least one is not {@link Spring#liftExempt}
      * @param distanceSs from the first column of {@code springs} to the last
+     * @effects raises yielding room so that the floors of the gaps add up to at least
+     *     {@code distanceSs}, where the floor of a gap is the greater of its strut and its yielding room;
+     *     nothing changes when they already do
+     * @invariant no strut and no rest changes
+     * @invariant a lift-exempt gap gets no room past its natural length
      */
     static void raiseYieldingRoom(List<Spring> springs, double distanceSs) {
         if (sumSs(springs, Spring::floorWithRoomSs) >= distanceSs) {
@@ -115,8 +121,9 @@ public final class SpringSpacer {
     }
 
     /**
-     * A paired grace note's gap takes no share, because {@link ColumnGap#naturalGraceHostDistanceSs}
-     * promises the farthest that the pair stands apart.
+     * A lift-exempt gap takes no share: a key signature stands a fixed padding behind its barline,
+     * and {@link ColumnGap#naturalGraceHostDistanceSs} promises the farthest that a paired grace note
+     * and its host stand apart.
      */
     private static double[] widenedLengthsSs(List<Spring> springs, double missingSs) {
         var sharedWeight = springs.stream()
@@ -151,7 +158,7 @@ public final class SpringSpacer {
         var gapCount = springs.size();
         // Natural length per gap, kept apart from lengthsSs, which the clamps below overwrite.
         var naturalSs = naturalLengthsSs(springs);
-        var lengthsSs = naturalSs.clone();
+        var lengthsSs = new double[gapCount];
         var clamped = new boolean[gapCount];
         var freeWeight = 0.0;
         var freeOffsetSs = 0.0;
@@ -163,18 +170,18 @@ public final class SpringSpacer {
 
         var budgetSs = availableSpanSs;
 
-        // Each pass levels the still-free gaps to weight_i × U, then clamps the single gap that most
-        // violates a bound. Clamping the worst violator is always correct — it sits on that bound in
-        // the final fit — and permanently removes one gap. With every gap clamped there is no
-        // violator, so the loop ends; no pass count is needed. On that last pass U is infinite or
-        // NaN, because no free weight is left, and only code that skips clamped gaps reads it.
+        // Each pass levels the still-free gaps to weight_i × U, then clamps gaps that are past a
+        // bound. Only those past the side that dominates may be clamped: a gap past the other side
+        // can come back inside its bounds once U has moved. A pass with a gap past a bound clamps at
+        // least one, so the loop ends. With every gap clamped, U has no meaning, because the free
+        // weight is zero or a rounding residue, and only code that skips clamped gaps reads it.
         while (true) {
             // The still-free gaps' offsets are consumed off the top of the budget; only the
             // remaining whitespace is levelled by weight.
             var unitLevelSs = (budgetSs - freeOffsetSs) / freeWeight;
-            var worst = worstViolator(springs, naturalSs, clamped, unitLevelSs);
+            var violations = violations(springs, naturalSs, clamped, unitLevelSs);
 
-            if (worst == null) {
+            if (violations.isEmpty()) {
                 for (var i = 0; i < gapCount; i++) {
                     if (!clamped[i]) {
                         var spring = springs.get(i);
@@ -185,27 +192,40 @@ public final class SpringSpacer {
                 return lengthsSs;
             }
 
-            var worstGap = worst.gap();
-            var worstSpring = springs.get(worstGap);
-            lengthsSs[worstGap] = worst.atFloor() ? worstSpring.floorWithRoomSs() : naturalSs[worstGap];
+            var netCorrectionSs = violations.stream().mapToDouble(Violation::correctionSs).sum();
 
-            budgetSs -= lengthsSs[worstGap];
-            freeWeight -= worstSpring.weight();
-            freeOffsetSs -= worstSpring.levelOffsetSs();
-            clamped[worstGap] = true;
+            for (var violation : violations) {
+                // With no net correction, the clamps on the two sides cancel and all of them hold.
+                if (netCorrectionSs != 0 && Math.signum(violation.correctionSs()) != Math.signum(netCorrectionSs)) {
+                    continue;
+                }
+
+                var gap = violation.gap();
+                var spring = springs.get(gap);
+                lengthsSs[gap] = violation.boundSs();
+                budgetSs -= lengthsSs[gap];
+                freeWeight -= spring.weight();
+                freeOffsetSs -= spring.levelOffsetSs();
+                clamped[gap] = true;
+            }
         }
     }
 
-    private record Clamp(int gap, boolean atFloor) {}
+    /**
+     * A free gap that a level puts past one of its bounds.
+     *
+     * @param correctionSs what brings the gap back to {@code boundSs}: positive for its floor,
+     *                     negative for its natural length
+     */
+    private record Violation(int gap, double boundSs, double correctionSs) {}
 
-    private static @Nullable Clamp worstViolator(
+    private static List<Violation> violations(
         List<Spring> springs,
         double[] naturalSs,
         boolean[] clamped,
         double unitLevelSs) {
 
-        Clamp worst = null;
-        var worstViolationSs = 0.0;
+        var violations = new ArrayList<Violation>();
 
         for (var i = 0; i < springs.size(); i++) {
             if (clamped[i]) {
@@ -214,20 +234,15 @@ public final class SpringSpacer {
 
             var spring = springs.get(i);
             var targetSs = spring.levelOffsetSs() + spring.weight() * unitLevelSs;
-            var belowFloorSs = spring.floorWithRoomSs() - targetSs;
-            var aboveNaturalSs = targetSs - naturalSs[i];
+            var floorSs = spring.floorWithRoomSs();
 
-            if (belowFloorSs > worstViolationSs) {
-                worstViolationSs = belowFloorSs;
-                worst = new Clamp(i, true);
-            }
-
-            if (aboveNaturalSs > worstViolationSs) {
-                worstViolationSs = aboveNaturalSs;
-                worst = new Clamp(i, false);
+            if (targetSs < floorSs) {
+                violations.add(new Violation(i, floorSs, floorSs - targetSs));
+            } else if (targetSs > naturalSs[i]) {
+                violations.add(new Violation(i, naturalSs[i], naturalSs[i] - targetSs));
             }
         }
 
-        return worst;
+        return violations;
     }
 }
