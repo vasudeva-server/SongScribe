@@ -26,10 +26,11 @@ import java.util.function.ToDoubleFunction;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Solves a chain of {@link Spring}s against an available span by weighted water-filling,
- * levelling visual whitespace rather than raw origin-to-origin deltas.
+ * How a chain of {@link Spring}s gives up or takes up length. {@link #solve} fits a chain to an
+ * available span by weighted water-filling, levelling visual whitespace rather than raw
+ * origin-to-origin deltas.
  * <p>
- * The solver is compress-only: a chain that already fits is left at its natural length, which
+ * The solve is compress-only: a chain that already fits is left at its natural length, which
  * keeps lines ragged-right and preserves the even lyric lift the builder applied.
  * <p>
  * Every gap participates in the fill; a gap that must not give says so through its strut, or
@@ -43,34 +44,54 @@ public final class SpringSpacer {
 
     /**
      * @param springs the gaps between adjacent column origins, in left-to-right order
-     * @return {@link SpringSolveResult#infeasible()} when the chain overflows with every gap on its
+     * @return {@link SpringSolveResult.Infeasible} when the chain overflows with every gap on its
      *         strut; yielding room never makes a chain infeasible. When the chain has no room for all
      *         the yielding room, every gap gives up the same fraction of what its yielding room adds
      *         to its strut
      */
     public static SpringSolveResult solve(List<Spring> springs, double availableSpanSs) {
-        var lengthsSs = springs.stream().mapToDouble(Spring::naturalLengthSs).toArray();
-
         // Fast path: the chain fits, so leave it at rest. Lines are ragged right — the solver
         // never stretches.
         if (sumSs(springs, Spring::naturalLengthSs) <= availableSpanSs) {
-            return SpringSolveResult.solved(lengthsSs);
+            return new SpringSolveResult.Solved(naturalLengthsSs(springs));
         }
 
         var strutSumSs = sumSs(springs, Spring::strutSs);
         var floorSumSs = sumSs(springs, Spring::floorWithRoomSs);
 
         if (availableSpanSs < strutSumSs) {
-            return SpringSolveResult.infeasible();
+            return new SpringSolveResult.Infeasible();
         }
 
         if (availableSpanSs < floorSumSs) {
             var keptFraction = (availableSpanSs - strutSumSs) / (floorSumSs - strutSumSs);
 
-            return SpringSolveResult.solved(yieldedLengthsSs(springs, keptFraction));
+            return new SpringSolveResult.Solved(yieldedLengthsSs(springs, keptFraction));
         }
 
-        return compress(springs, lengthsSs, availableSpanSs);
+        return new SpringSolveResult.Solved(compress(springs, availableSpanSs));
+    }
+
+    /**
+     * Gives each gap the yielding room that the chain needs to be {@code distanceSs} long. Changes
+     * nothing when the springs already hold {@code distanceSs} at their narrowest with room.
+     *
+     * @param springs    replaced in place; at least one is not {@link Spring#liftExempt}
+     * @param distanceSs from the first column of {@code springs} to the last
+     */
+    static void raiseYieldingRoom(List<Spring> springs, double distanceSs) {
+        if (sumSs(springs, Spring::floorWithRoomSs) >= distanceSs) {
+            return;
+        }
+
+        var naturalSumSs = sumSs(springs, Spring::naturalLengthSs);
+        var roomsSs = naturalSumSs > distanceSs
+            ? compress(springs, distanceSs)
+            : widenedLengthsSs(springs, distanceSs - naturalSumSs);
+
+        for (var i = 0; i < springs.size(); i++) {
+            springs.set(i, springs.get(i).withYieldingRoomAtLeastSs(roomsSs[i]));
+        }
     }
 
     /**
@@ -89,6 +110,29 @@ public final class SpringSpacer {
         return sumSs;
     }
 
+    private static double[] naturalLengthsSs(List<Spring> springs) {
+        return springs.stream().mapToDouble(Spring::naturalLengthSs).toArray();
+    }
+
+    /**
+     * A paired grace note's gap takes no share, because {@link ColumnGap#naturalGraceHostDistanceSs}
+     * promises the farthest that the pair stands apart.
+     */
+    private static double[] widenedLengthsSs(List<Spring> springs, double missingSs) {
+        var sharedWeight = springs.stream()
+            .filter(spring -> !spring.liftExempt())
+            .mapToDouble(Spring::weight)
+            .sum();
+
+        return springs.stream()
+            .mapToDouble(spring -> {
+                var shareSs = spring.liftExempt() ? 0.0 : missingSs * spring.weight() / sharedWeight;
+
+                return spring.naturalLengthSs() + shareSs;
+            })
+            .toArray();
+    }
+
     private static double[] yieldedLengthsSs(List<Spring> springs, double keptFraction) {
         return springs.stream()
             .mapToDouble(spring -> {
@@ -100,17 +144,14 @@ public final class SpringSpacer {
     }
 
     /**
-     * {@code lengthsSs} enters at natural length and is mutated in place. The span holds every gap at
-     * its {@link Spring#floorWithRoomSs}.
+     * The length of each gap of a chain compressed to {@code availableSpanSs}. The span holds every
+     * gap at its {@link Spring#floorWithRoomSs}.
      */
-    private static SpringSolveResult compress(
-        List<Spring> springs,
-        double[] lengthsSs,
-        double availableSpanSs) {
-
+    private static double[] compress(List<Spring> springs, double availableSpanSs) {
         var gapCount = springs.size();
-        // Natural length per gap, captured before lengthsSs is mutated by clamps below.
-        var naturalSs = lengthsSs.clone();
+        // Natural length per gap, kept apart from lengthsSs, which the clamps below overwrite.
+        var naturalSs = naturalLengthsSs(springs);
+        var lengthsSs = naturalSs.clone();
         var clamped = new boolean[gapCount];
         var freeWeight = 0.0;
         var freeOffsetSs = 0.0;
@@ -124,8 +165,10 @@ public final class SpringSpacer {
 
         // Each pass levels the still-free gaps to weight_i × U, then clamps the single gap that most
         // violates a bound. Clamping the worst violator is always correct — it sits on that bound in
-        // the final fit — and permanently removes one gap, so the loop is bounded by gapCount passes.
-        for (var pass = 0; pass < gapCount; pass++) {
+        // the final fit — and permanently removes one gap. With every gap clamped there is no
+        // violator, so the loop ends; no pass count is needed. On that last pass U is infinite or
+        // NaN, because no free weight is left, and only code that skips clamped gaps reads it.
+        while (true) {
             // The still-free gaps' offsets are consumed off the top of the budget; only the
             // remaining whitespace is levelled by weight.
             var unitLevelSs = (budgetSs - freeOffsetSs) / freeWeight;
@@ -139,7 +182,7 @@ public final class SpringSpacer {
                     }
                 }
 
-                return SpringSolveResult.solved(lengthsSs);
+                return lengthsSs;
             }
 
             var worstGap = worst.gap();
@@ -151,12 +194,6 @@ public final class SpringSpacer {
             freeOffsetSs -= worstSpring.levelOffsetSs();
             clamped[worstGap] = true;
         }
-
-        // Unreachable, because the span holds every gap at its floor: the last free gap can then hold
-        // the remaining budget without breaking its floor, so a pass always settles above. A throw
-        // keeps a solver bug from silently mis-spacing the line.
-        throw new IllegalStateException(
-            "SpringSpacer.solve did not settle within " + gapCount + " passes");
     }
 
     private record Clamp(int gap, boolean atFloor) {}

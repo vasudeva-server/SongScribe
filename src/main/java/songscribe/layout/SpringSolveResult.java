@@ -20,34 +20,12 @@
 
 package songscribe.layout;
 
-import org.jspecify.annotations.Nullable;
+/** The outcome of a {@link SpringSpacer#solve} call. */
+public sealed interface SpringSolveResult {
 
-/**
- * The outcome of a {@link SpringSpacer#solve} call: the solved per-gap lengths, or infeasible,
- * meaning every gap is frozen at its strut and the line still overflows. Callers must branch on
- * {@link #isInfeasible()} before reading {@link #gapLengthsSs()}.
- */
-public final class SpringSolveResult {
-    private final double @Nullable [] gapLengthsSs;
+    /** The solved length of each gap, from origin to origin. */
+    record Solved(double[] gapLengthsSs) implements SpringSolveResult {}
 
-    private SpringSolveResult(double @Nullable [] gapLengthsSs) {
-        this.gapLengthsSs = gapLengthsSs;
-    }
-
-    public static SpringSolveResult solved(double[] gapLengthsSs) {
-        return new SpringSolveResult(gapLengthsSs);
-    }
-
-    public static SpringSolveResult infeasible() {
-        return new SpringSolveResult(null);
-    }
-
-    public boolean isInfeasible() {
-        return gapLengthsSs == null;
-    }
-
-    /** Null when {@link #isInfeasible()}. */
-    public double @Nullable [] gapLengthsSs() {
-        return gapLengthsSs;
-    }
+    /** Every gap is on its strut and the line still overflows. */
+    record Infeasible() implements SpringSolveResult {}
 }

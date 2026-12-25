@@ -40,15 +40,16 @@ public final class LyricLift {
      * The lift is uncapped: a lyric-heavy line loosens evenly to whatever its widest syllable
      * needs.
      *
-     * @param columns The columns those springs span; {@code springs.size() + 1} entries
+     * @param sprungGaps the gaps of one line, in line order
      */
-    public static List<Spring> applyLyricLift(List<Spring> springs, List<ElementColumn> columns) {
+    static List<SprungGap> applyLyricLift(List<SprungGap> sprungGaps) {
 
-        var requirementsSs = new double[springs.size()];
+        var requirementsSs = new double[sprungGaps.size()];
         var liftSs = NO_LIFT_SS;
 
-        for (var i = 0; i < springs.size(); i++) {
-            var spring = springs.get(i);
+        for (var i = 0; i < sprungGaps.size(); i++) {
+            var sprungGap = sprungGaps.get(i);
+            var spring = sprungGap.spring();
 
             // A lift-exempt gap (grace→host, barline→key signature) never lifts: it keeps its fixed
             // rest and imposes no lyric requirement, so it neither spikes nor drives the line-wide
@@ -58,8 +59,8 @@ public final class LyricLift {
                 continue;
             }
 
-            var gap = ColumnGap.at(columns, i);
-            var requirementSs = HorizontalSpacingCalculator.lyricGapRequirementSs(gap);
+            var gap = sprungGap.gap();
+            var requirementSs = gap.lyricRequirementSs();
             requirementsSs[i] = requirementSs;
 
             // The largest shortfall on the line becomes the even lift; a tight beam gap contributes
@@ -76,21 +77,21 @@ public final class LyricLift {
             liftSs = Math.max(liftSs, shortfallSs);
         }
 
-        var lifted = new ArrayList<Spring>(springs.size());
+        var lifted = new ArrayList<SprungGap>(sprungGaps.size());
 
-        for (var i = 0; i < springs.size(); i++) {
-            var spring = springs.get(i);
+        for (var i = 0; i < sprungGaps.size(); i++) {
+            var sprungGap = sprungGaps.get(i);
+            var spring = sprungGap.spring();
 
             if (spring.liftExempt()) {
-                lifted.add(spring);
+                lifted.add(sprungGap);
                 continue;
             }
 
-            var factor = HorizontalSpacingCalculator.restFactorFor(columns.get(i), columns.get(i + 1));
-            var evenRestSs = spring.restSs() + factor * liftSs;
+            var evenRestSs = spring.restSs() + spring.weight() * liftSs;
             var newRestSs = Math.max(evenRestSs, requirementsSs[i]);
 
-            lifted.add(spring.withRestSs(newRestSs));
+            lifted.add(new SprungGap(sprungGap.gap(), spring.withRestSs(newRestSs)));
         }
 
         return lifted;

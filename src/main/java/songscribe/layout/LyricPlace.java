@@ -188,10 +188,9 @@ record LyricPlace(ElementColumn textColumn, @Nullable ElementColumn host) {
         ToDoubleFunction<? super GraceSyllable> reachSs) {
 
         var hostNoteheadWidthSs = hostColumn.getNoteheadWidthSs();
-        var narrowestUnionSs = hostNoteheadWidthSs
-            + HorizontalSpacingCalculator.calculateMinimumPairDistanceSs(textColumn, hostColumn);
-        var widestUnionSs = hostNoteheadWidthSs
-            + HorizontalSpacingCalculator.naturalGraceHostDistanceSs(textColumn, hostColumn);
+        var pair = ColumnGap.isolated(textColumn, hostColumn);
+        var narrowestUnionSs = hostNoteheadWidthSs + pair.strutSs();
+        var widestUnionSs = hostNoteheadWidthSs + pair.naturalGraceHostDistanceSs();
         var unionsPastRuleLimitsSs = graceSyllable(widestUnionSs)
             .ruleLimitsSs()
             .map(Math::nextUp)

@@ -69,19 +69,17 @@ public final class InsertionSpacingCalculator {
             // Layout pins the terminal barline flush right, so the insertion does not shift it.
             var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
             var solution = measuredLine.solution();
-            var springs = HorizontalSpacingCalculator.buildIdealSprings(columns, line, solution.cautionary());
+            var springs = solution.springs();
 
             // Measured from where spacing put the left neighbor, not from where it is drawn: the
             // committed layout adds a stored offset to its own element only.
             double insertedElementXSs;
-            var barBeforeCautionaryXSs = insertIndex == columns.size() - 1
-                ? solution.barBeforeCautionaryXSs()
-                : null;
 
-            if (barBeforeCautionaryXSs != null) {
-                insertedElementXSs = barBeforeCautionaryXSs;
+            if (insertIndex == columns.size() - 1
+                && solution.pin() instanceof HorizontalSpacingCalculator.LastColumnPin.BarBeforeCautionary bar) {
+                insertedElementXSs = bar.xSs();
             } else if (insertIndex == 0) {
-                insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
+                insertedElementXSs = solution.firstXSs();
             } else {
                 var previousIndex = insertIndex - 1;
                 // The live element, because the projection can hold a copy of it that is in no layout.
@@ -119,25 +117,10 @@ public final class InsertionSpacingCalculator {
     public static boolean hasRoomForSlides(
         Line line, int[] sourceIndices, Slide slide, LyricMeasurement lyricMeasurement) {
 
-        var effectiveCount = line.effectiveElementCount();
         var sourcesWithSlide = new TreeMap<Integer, StaffElement>();
 
         for (var sourceIndex : sourceIndices) {
-            if (sourceIndex < 0 || sourceIndex >= effectiveCount) {
-                return false;
-            }
-
-            var sourceElement = line.noteAt(sourceIndex);
-
-            // Slide already present — it claims no further space, so the live element measures it.
-            if (sourceElement.getSlide() != slide) {
-                sourcesWithSlide.put(sourceIndex, new ElementWrite.SetSlide(slide).applied(sourceElement));
-            }
-        }
-
-        // Nothing claims space — the projection is the line as it already stands, which already fits.
-        if (sourcesWithSlide.isEmpty()) {
-            return true;
+            sourcesWithSlide.put(sourceIndex, new ElementWrite.SetSlide(slide).applied(line.noteAt(sourceIndex)));
         }
 
         return MeasuredLine

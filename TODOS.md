@@ -216,10 +216,10 @@ the `stem_spacing_correction`/`same_direction_correction` this issue ported, so
 it needs its own hand-tuned constant (source: `NoteSpacing.knee-spacing-correction`
 default in `scm/define-grobs.scm`) and its own named `*_MAX_CORRECTION_SS`
 constant alongside the existing three. Reuse the existing `verticalOverlapSs` and
-`saturatedMagnitudeSs` helpers. Note SongScribe's confirmed-monophonic model may
+`saturation` helpers. Note SongScribe's confirmed-monophonic model may
 simplify LilyPond's chord-aware version the same way `sameDirectionCorrectionSs`
-was simplified. Requires a Phase-4-style visual check plus unit tests mirroring
-`OpticalSpacingTest`.
+was simplified. Requires a Phase-4-style visual check plus unit tests of
+`OpticalSpacing`.
 
 **Depends on / blocked by:** Issue #560 (the `OpticalSpacing` pass and its knee
 guard) landing first.

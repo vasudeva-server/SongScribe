@@ -348,7 +348,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var line = lineWithFirstNote(testCase.key(), testCase.accidental(), testCase.syllable());
         var columns = new ElementColumnBuilder(LATIN).buildColumns(line).columns();
         var column = columns.getFirst();
-        var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns, line);
+        var anchorXSs = HorizontalSpacingCalculator.solveLine(columns, line).firstXSs();
         var header = new StaffHeader(line.getRunningKey());
         var gapEndXSs = header.firstInkXSs();
         var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
@@ -807,12 +807,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var lineColumns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
         var columns = lineColumns.columns();
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
-        var gapLengthsSs = solution.result().gapLengthsSs();
 
-        if (gapLengthsSs == null) {
+        if (!(solution.result() instanceof SpringSolveResult.Solved solved)) {
             return null;
         }
 
+        var gapLengthsSs = solved.gapLengthsSs();
         columns.getFirst().setSpacedXSs(solution.firstXSs());
 
         for (var i = 1; i < columns.size(); i++) {
@@ -848,8 +848,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     private static double anchorXSs(Line line) {
-        return HorizontalSpacingCalculator.calculateAnchorXSs(
-            new ElementColumnBuilder(LATIN).buildColumns(line).columns(), line);
+        return HorizontalSpacingCalculator.solveLine(
+            new ElementColumnBuilder(LATIN).buildColumns(line).columns(), line).firstXSs();
     }
 
     /**

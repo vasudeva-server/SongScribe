@@ -65,41 +65,41 @@ public final class OpticalSpacing {
     private OpticalSpacing() {
     }
 
-    /**
-     * Every gap is corrected, lift-exempt ones included.
-     *
-     * @param columns The columns those springs span; {@code springs.size() + 1} entries
-     */
-    public static List<Spring> applyCorrections(List<Spring> springs, List<ElementColumn> columns) {
-        var corrected = new ArrayList<Spring>(springs.size());
+    /** Every gap is corrected, lift-exempt ones included. */
+    static List<SprungGap> applyCorrections(List<SprungGap> sprungGaps) {
+        var corrected = new ArrayList<SprungGap>(sprungGaps.size());
 
-        for (var i = 0; i < springs.size(); i++) {
-            var spring = springs.get(i);
-            var correctionSs = correctionSs(columns.get(i), columns.get(i + 1));
+        for (var sprungGap : sprungGaps) {
+            var correctionSs = correctionSs(sprungGap.gap());
 
-            corrected.add(correctionSs == 0.0 ? spring : spring.withCorrectionSs(correctionSs));
+            corrected.add(correctionSs == 0.0
+                ? sprungGap
+                : new SprungGap(sprungGap.gap(), sprungGap.spring().withCorrectionSs(correctionSs)));
         }
 
         return corrected;
     }
 
     /** What is added to the rest of the gap between two adjacent columns. Negative when the gap narrows. */
-    static double correctionSs(ElementColumn prev, ElementColumn curr) {
-        return oppositeStemCorrectionSs(prev, curr)
-            + sameDirectionCorrectionSs(prev, curr)
-            + downstemAfterBarlineCorrectionSs(prev, curr);
+    static double correctionSs(ColumnGap gap) {
+        return oppositeStemCorrectionSs(gap)
+            + sameDirectionCorrectionSs(gap)
+            + downstemAfterBarlineCorrectionSs(gap);
     }
 
-    static double verticalOverlapSs(ElementColumn columnA, ElementColumn columnB) {
-        return columnA.absoluteBand().overlapSs(columnB.absoluteBand());
+    static double verticalOverlapSs(ColumnGap gap) {
+        return gap.prev().absoluteBand().overlapSs(gap.curr().absoluteBand());
     }
 
-    private static double saturatedMagnitudeSs(double overlapSs, double maxSs) {
-        return Math.clamp(overlapSs / STEM_OVERLAP_SATURATION_SS, 0.0, 1.0) * maxSs;
+    /** @return the fraction of a correction's maximum that this overlap earns, from 0 to 1 */
+    private static double saturation(double overlapSs) {
+        return Math.clamp(overlapSs / STEM_OVERLAP_SATURATION_SS, 0.0, 1.0);
     }
 
     /** Package-private so the per-gap debug dump can report this term on its own. */
-    static double oppositeStemCorrectionSs(ElementColumn prev, ElementColumn curr) {
+    static double oppositeStemCorrectionSs(ColumnGap gap) {
+        var prev = gap.prev();
+        var curr = gap.curr();
         var prevDirection = prev.stemDirection();
         var currDirection = curr.stemDirection();
 
@@ -116,17 +116,19 @@ public final class OpticalSpacing {
             return 0.0;
         }
 
-        var overlapSs = verticalOverlapSs(prev, curr);
+        var overlapSs = verticalOverlapSs(gap);
 
         if (overlapSs <= 0.0) {
             return 0.0;
         }
 
-        return saturatedMagnitudeSs(overlapSs, OPPOSITE_STEM_MAX_CORRECTION_SS) * prevDirection.sign();
+        return saturation(overlapSs) * OPPOSITE_STEM_MAX_CORRECTION_SS * prevDirection.sign();
     }
 
     /** Package-private so the per-gap debug dump can report this term on its own. */
-    static double sameDirectionCorrectionSs(ElementColumn prev, ElementColumn curr) {
+    static double sameDirectionCorrectionSs(ColumnGap gap) {
+        var prev = gap.prev();
+        var curr = gap.curr();
         var prevDirection = prev.stemDirection();
         var currDirection = curr.stemDirection();
 
@@ -156,8 +158,10 @@ public final class OpticalSpacing {
      *
      * <p>Package-private so the per-gap debug dump can report this term on its own.
      */
-    static double downstemAfterBarlineCorrectionSs(ElementColumn prev, ElementColumn curr) {
-        if (!prev.isBarline() || curr.stemDirection() != Direction.DOWN) {
+    static double downstemAfterBarlineCorrectionSs(ColumnGap gap) {
+        var curr = gap.curr();
+
+        if (!gap.prev().isBarline() || curr.stemDirection() != Direction.DOWN) {
             return 0.0;
         }
 
@@ -168,6 +172,6 @@ public final class OpticalSpacing {
             return 0.0;
         }
 
-        return saturatedMagnitudeSs(overlapSs, DOWNSTEM_BARLINE_MAX_CORRECTION_SS);
+        return saturation(overlapSs) * DOWNSTEM_BARLINE_MAX_CORRECTION_SS;
     }
 }

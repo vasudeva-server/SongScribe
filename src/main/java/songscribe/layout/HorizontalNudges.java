@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Beam;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -44,7 +42,7 @@ import songscribe.dom.Ss;
  * is solved, no collision pass re-runs, and the notator owns any overlap.
  *
  * <p>The exceptions are a beam and a tie. The members of a beam, nudged, stand in line order, and so do
- * the two notes of a tie, each at least {@link HorizontalSpacingCalculator#calculateMinimumColumnSpacingSs}
+ * the two notes of a tie, each at least {@link ElementColumn#minimumSpacingToSs}
  * right of the one before it. The stems of a beam then reach {@link BeamScoring#solve} strictly
  * increasing in X, as it requires, and a tie has room between its notes. Only a nudge that would carry its
  * note closer than that to the neighbor it moves toward is limited, so the note stops at that gap from the
@@ -64,8 +62,8 @@ final class HorizontalNudges {
 
     private final LineColumns lineColumns;
 
-    /** Holds every column. */
-    private final Map<ElementColumn, Nudge> nudges = new IdentityHashMap<>();
+    /** A column with no entry stands where its stored offset puts it. */
+    private final Map<ElementColumn, HeldBack> heldBackColumns = new IdentityHashMap<>();
 
     private HorizontalNudges(LineColumns lineColumns) {
         this.lineColumns = lineColumns;
@@ -87,15 +85,16 @@ final class HorizontalNudges {
     private record Link(ElementColumn left, ElementColumn right, Cause cause) {
 
         double minimumSpacingSs() {
-            return HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(left, right);
+            return left.minimumSpacingToSs(right);
         }
     }
 
     /**
-     * @param offsetSs   how far right of the X that spacing solved the column stands, negative for left
-     * @param heldBackBy {@code null} when the column stands where its stored offset puts it
+     * A column that stands short of where its stored offset would put it.
+     *
+     * @param offsetSs how far right of the X that spacing solved the column stands, negative for left
      */
-    private record Nudge(double offsetSs, @Nullable Cause heldBackBy) {}
+    private record HeldBack(double offsetSs, Cause cause) {}
 
     /**
      * @param lineColumns their spacing is solved
@@ -103,11 +102,6 @@ final class HorizontalNudges {
      */
     static HorizontalNudges of(LineColumns lineColumns, LineCrossingLimits tieLimits) {
         var horizontalNudges = new HorizontalNudges(lineColumns);
-
-        for (var column : lineColumns.columns()) {
-            horizontalNudges.nudges.put(column, new Nudge(storedNudgeSs(column), null));
-        }
-
         horizontalNudges.keepRoomForBrokenTies(tieLimits);
         horizontalNudges.keepApart(horizontalNudges.linksInLineOrder());
 
@@ -194,11 +188,11 @@ final class HorizontalNudges {
         var limitedOffsets = new ArrayList<LimitedOffset>();
 
         for (var column : lineColumns.columns()) {
-            var nudge = nudgeOf(column);
-            var cause = nudge.heldBackBy();
+            var heldBack = heldBackColumns.get(column);
 
-            if (cause != null) {
-                limitedOffsets.add(new LimitedOffset(column.getElement(), new Ss(nudge.offsetSs()), cause));
+            if (heldBack != null) {
+                limitedOffsets.add(
+                    new LimitedOffset(column.getElement(), new Ss(heldBack.offsetSs()), heldBack.cause()));
             }
         }
 
@@ -216,17 +210,9 @@ final class HorizontalNudges {
     }
 
     private double limitedNudgeSs(ElementColumn column) {
-        return nudgeOf(column).offsetSs();
-    }
+        var heldBack = heldBackColumns.get(column);
 
-    private Nudge nudgeOf(ElementColumn column) {
-        var nudge = nudges.get(column);
-
-        if (nudge == null) {
-            throw new IllegalStateException("no nudge for " + column + " in the line being laid out");
-        }
-
-        return nudge;
+        return heldBack == null ? storedNudgeSs(column) : heldBack.offsetSs();
     }
 
     private static double storedNudgeSs(ElementColumn column) {
@@ -238,7 +224,7 @@ final class HorizontalNudges {
     }
 
     private void holdBackAt(ElementColumn column, double xSs, Cause cause) {
-        nudges.put(column, new Nudge(xSs - column.getSpacedXSs(), cause));
+        heldBackColumns.put(column, new HeldBack(xSs - column.getSpacedXSs(), cause));
     }
 
     private void limitRightwardNudge(ElementColumn column, double maxXSs, Cause cause) {

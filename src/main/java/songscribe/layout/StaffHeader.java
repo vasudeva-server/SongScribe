@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.util.List;
+
 import songscribe.dom.Key;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -96,6 +98,26 @@ public record StaffHeader(Key key) {
     /** The first syllable may start no farther left than this. */
     public double firstSyllableLimitXSs() {
         return rightEdgeXSs() + FIRST_SYLLABLE_CLEARANCE_SS;
+    }
+
+    /**
+     * The first-note gap ends at the first column's leftmost ink, its accidentals included, so a
+     * note with an accidental has the same visible gap as a bare note. A first syllable starts no
+     * farther left than {@link #firstSyllableLimitXSs}, and moves the column right only when the gap
+     * alone does not give that clearance. So removing an accidental or a syllable never moves the
+     * first note right. The "?" of a missing lyric asks for no clearance.
+     *
+     * @param columns the line's columns from its first one on, never empty; when the first is a paired
+     *                grace note, its host is among them
+     * @return the X of the first column
+     */
+    double firstColumnXSs(List<ElementColumn> columns) {
+        var firstLyric = LyricPlace.startingAt(columns, 0);
+        var inkClearedXSs = firstInkXSs() - columns.getFirst().getLeftExtentSs();
+        var syllableClearedXSs = firstSyllableLimitXSs()
+            + (firstLyric.isLyricMissing() ? 0 : firstLyric.leftReachSs());
+
+        return Math.max(inkClearedXSs, syllableClearedXSs);
     }
 
     /**

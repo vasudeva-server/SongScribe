@@ -22,18 +22,28 @@ package songscribe.layout;
 
 import java.util.List;
 
+import songscribe.dom.LineRest;
+
 /**
- * The gap between two adjacent columns, with the lyric on each side of it. A gap inside a pair
- * ({@link #isInsidePair}) has no lyric on either side: the one lyric of the pair lies across it.
- *
- * @param lyricBefore ends at {@code prev}; not to be read for a gap inside a pair
- * @param lyricAfter  starts at {@code curr}; not to be read for a gap inside a pair
+ * The gap between two adjacent columns, with the lyric on each side of it. A gap between a paired
+ * grace note and its host has no lyric on either side: the one lyric of the pair lies across it.
  */
-record ColumnGap(
-    ElementColumn prev,
-    ElementColumn curr,
-    LyricPlace lyricBefore,
-    LyricPlace lyricAfter) {
+final class ColumnGap {
+
+    /** How far a compressed line may tighten a grace→host gap below {@link GapKind#GRACE_HOST_REST_SS}. */
+    private static final double GRACE_HOST_COMPRESSION_ALLOWANCE_SS = 0.5;  // 4px
+
+    private final ElementColumn prev;
+    private final ElementColumn curr;
+    private final LyricPlace lyricBefore;
+    private final LyricPlace lyricAfter;
+
+    private ColumnGap(ElementColumn prev, ElementColumn curr, LyricPlace lyricBefore, LyricPlace lyricAfter) {
+        this.prev = prev;
+        this.curr = curr;
+        this.lyricBefore = lyricBefore;
+        this.lyricAfter = lyricAfter;
+    }
 
     /**
      * @param gapIndex the index in {@code columns} of the column on the left of the gap, which is never
@@ -49,8 +59,125 @@ record ColumnGap(
             LyricPlace.startingAt(columns, currIndex));
     }
 
-    /** Whether the gap lies between a paired grace note and its host. */
-    boolean isInsidePair() {
-        return LyricPlace.startingAt(List.of(prev, curr), 0).isPair();
+    /** The gap of two columns with no other column beside them. */
+    static ColumnGap isolated(ElementColumn prev, ElementColumn curr) {
+        return at(pairOf(prev, curr), 0);
+    }
+
+    ElementColumn prev() {
+        return prev;
+    }
+
+    ElementColumn curr() {
+        return curr;
+    }
+
+    /**
+     * The smallest distance allowed between the origins of the two columns, their syllables
+     * included. It counts no hairpin between them, and no other column: when {@code prev} hosts a
+     * paired grace note, the syllable of that grace note is not counted.
+     */
+    double strutSs() {
+        return Math.max(
+            prev.minimumSpacingToSs(curr),
+            Math.max(
+                lyricRequirementSs(),
+                Math.max(
+                    glissandoReservationFloorSs(),
+                    graceCompressionFloorSs())));
+    }
+
+    /**
+     * The least distance between the two columns that keeps their lyrics apart. A lone syllable keeps
+     * its room beside a column with no lyric. Two "?" stay clear of each other with no gap, and a "?"
+     * beside a column with no text requires nothing.
+     */
+    double lyricRequirementSs() {
+        if (isInsidePair()) {
+            return 0;
+        }
+
+        var isMissingBefore = lyricBefore.isLyricMissing();
+        var isMissingAfter = lyricAfter.isLyricMissing();
+
+        if ((isMissingBefore && !lyricAfter.hasLyricText()) || (isMissingAfter && !lyricBefore.hasLyricText())) {
+            return 0;
+        }
+
+        var rightReachSs = lyricBefore.rightReachSs();
+        var leftReachSs = lyricAfter.leftReachSs();
+
+        if (rightReachSs <= 0 && leftReachSs <= 0) {
+            return 0;
+        }
+
+        if (isMissingBefore && isMissingAfter) {
+            return rightReachSs + leftReachSs;
+        }
+
+        return rightReachSs + lyricBefore.gapAfterSs() + leftReachSs;
+    }
+
+    /** The spring of the gap on a line with this line rest, its strut included. */
+    Spring spring(LineRest lineRest) {
+        return Spring.of(GapKind.from(prev, curr), lineRest, leftInkSs()).withStrutAtLeastSs(strutSs());
+    }
+
+    /**
+     * From origin to origin on a line with room to spare, which is the farthest apart that a solve
+     * leaves a paired grace note and its host. A hairpin never widens the gap.
+     */
+    double naturalGraceHostDistanceSs() {
+        return Math.max(strutSs(), idealGraceHostDistanceSs() + OpticalSpacing.correctionSs(this));
+    }
+
+    /** From origin to origin, before any optical correction. */
+    private double idealGraceHostDistanceSs() {
+        return leftInkSs() + GapKind.GRACE_HOST_REST_SS;
+    }
+
+    private boolean isInsidePair() {
+        return LyricPlace.startingAt(pairOf(prev, curr), 0).isPair();
+    }
+
+    /**
+     * The non-whitespace part of the gap's base rest, which {@link SpringSpacer} excludes from
+     * whitespace levelling. Augmentation is excluded so dots and falls never push the next column
+     * beyond the comfortable gap; the collision strut, which uses the full extents, keeps the
+     * glyphs apart.
+     */
+    private double leftInkSs() {
+        return prev.isGraceNote()
+            ? prev.rightExtentTowardSs(curr)
+            : prev.getRightExtentExcludingAugmentationSs();
+    }
+
+    private double glissandoReservationFloorSs() {
+        // A projected line still holds a glissando that its edit removes by leaving no pitched note
+        // directly after the first note.
+        if (!prev.hasGlissando() || !curr.getElement().getType().isPitchedNote()) {
+            return 0;
+        }
+
+        return prev.rightExtentTowardSs(curr)
+            - curr.getLeftExtentSs()
+            + SlideLayout.Glissando.MIN_RESERVATION_SS;
+    }
+
+    /**
+     * Allows {@link #GRACE_HOST_COMPRESSION_ALLOWANCE_SS} of give, so a fixed grace gap cannot turn
+     * an otherwise-fittable line infeasible. Measured from the <em>uncorrected</em> ideal
+     * distance, since {@link OpticalSpacing} shifts rests without touching struts.
+     */
+    private double graceCompressionFloorSs() {
+        if (!prev.isGraceNote()) {
+            return 0;
+        }
+
+        return idealGraceHostDistanceSs() - GRACE_HOST_COMPRESSION_ALLOWANCE_SS;
+    }
+
+    private static List<ElementColumn> pairOf(ElementColumn prev, ElementColumn curr) {
+        return List.of(prev, curr);
     }
 }

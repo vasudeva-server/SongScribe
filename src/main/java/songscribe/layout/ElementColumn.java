@@ -255,6 +255,43 @@ public final class ElementColumn {
         return rightExtentSs;
     }
 
+    /**
+     * The result is an origin-to-origin delta that guarantees a constant amount of clear space
+     * between the two columns' facing ink, whatever either holds — see
+     * {@link GapKind#minimumInkGapSs}.
+     * It is the closest spacing ever places two adjacent columns.
+     *
+     * <p>Ahead of a mid-line {@link KeyChangeElement} the floor is the key-signature padding,
+     * which is also that gap's rest. Behind it the ordinary floor applies, so the last accidental
+     * clears the following note's leftmost ink by that floor. The key signature's contribution is
+     * its <em>drawn</em> width, so a wider change pushes the note further.
+     *
+     * @param right a column that stands to the right of this one, not necessarily next to it
+     */
+    double minimumSpacingToSs(ElementColumn right) {
+        return rightExtentTowardSs(right)
+            + GapKind.from(this, right).minimumInkGapSs()
+            + Math.abs(right.getLeftExtentSs());
+    }
+
+    /**
+     * How far this column's ink reaches right of its origin as {@code right} meets it — the single
+     * source of truth for the left-hand ink of every gap, so the ideal rest, the collision strut,
+     * the glissando reservation and the grace–host lyric union never disagree.
+     *
+     * <p>For a grace note this is {@link #getRightExtentFacingSs} against {@code right}'s
+     * <em>left-facing</em> band, so a flag hanging well above the host is not charged. Every other
+     * column is charged its full {@link #getRightExtentSs()}; generalising the discount wants
+     * LilyPond's skyline machinery rather than a one-glyph special case.
+     */
+    double rightExtentTowardSs(ElementColumn right) {
+        if (!isGraceNote()) {
+            return getRightExtentSs();
+        }
+
+        return getRightExtentFacingSs(right.leftFacingBand());
+    }
+
     public double getLeftEdgeXSs() {
         return getXSs() + getLeftExtentSs();
     }

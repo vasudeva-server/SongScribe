@@ -5,11 +5,14 @@ Read `HorizontalSpacingCalculator` first.
 ## Membership
 
 - `HorizontalSpacingCalculator`
+- `HorizontalPlacement`
 - `InsertionSpacingCalculator`
 - `EditFitGate`
 - `ElementColumn`
 - `ElementColumnBuilder`
 - `ColumnGap`
+- `GapKind`
+- `SprungGap`
 - `LineColumns`
 - `VerticalBand`
 - `MeasuredLine`

@@ -289,7 +289,7 @@ class HorizontalNudgesTest extends UnitTest {
             assertThat(right.getXSs() - left.getXSs())
                 .as("the gap after note %d", index)
                 .isCloseTo(
-                    HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(left, right),
+                    left.minimumSpacingToSs(right),
                     within(TOLERANCE_SS));
         }
 

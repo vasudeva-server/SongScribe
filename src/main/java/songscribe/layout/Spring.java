@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import songscribe.dom.LineRest;
+
 /**
  * The horizontal spacing between two adjacent columns, as a delta-X (Ss) between their origins.
  *
@@ -36,29 +38,55 @@ package songscribe.layout;
  *       previous column's glyph ink plus any optical-spacing correction.</li>
  * </ul>
  */
-public record Spring(
-    double restSs,
-    double strutSs,
-    double yieldingRoomSs,
-    double weight,
-    boolean liftExempt,
-    double levelOffsetSs
-) {
+public final class Spring {
 
-    public static final double NORMAL_WEIGHT = 1.0;
+    private final GapKind kind;
+    private double restSs = 0;
+    private double strutSs = 0;
+    private double yieldingRoomSs = 0;
+    private double levelOffsetSs = 0;
 
-    private static final double NO_YIELDING_ROOM_SS = 0.0;
-
-    public static Spring of(double restSs, double strutSs) {
-        return of(restSs, strutSs, NORMAL_WEIGHT, false);
+    private Spring(GapKind kind) {
+        this.kind = kind;
     }
 
-    public static Spring of(double restSs, double strutSs, double weight, boolean liftExempt) {
-        return of(restSs, strutSs, weight, liftExempt, 0.0);
+    /** A spring with no strut and no yielding room. */
+    static Spring of(GapKind kind, LineRest lineRest, double leftInkSs) {
+        var spring = new Spring(kind);
+
+        // The gap's glyph-ink component becomes the spring's level offset, so the whitespace-aware
+        // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. The
+        // weight matches the reducing factor applied to the line rest in the base rest, so
+        // levelOffset + weight × lineRest reproduces the base rest exactly — whitespace levelling is
+        // a strict generalisation of the rest model, not a second spacing scheme.
+        spring.restSs = leftInkSs + kind.restSs(lineRest);
+        spring.levelOffsetSs = leftInkSs;
+
+        return spring;
     }
 
-    public static Spring of(double restSs, double strutSs, double weight, boolean liftExempt, double levelOffsetSs) {
-        return new Spring(restSs, strutSs, NO_YIELDING_ROOM_SS, weight, liftExempt, levelOffsetSs);
+    public double restSs() {
+        return restSs;
+    }
+
+    public double strutSs() {
+        return strutSs;
+    }
+
+    public double yieldingRoomSs() {
+        return yieldingRoomSs;
+    }
+
+    public double weight() {
+        return kind.weight();
+    }
+
+    public boolean liftExempt() {
+        return kind.isLiftExempt();
+    }
+
+    public double levelOffsetSs() {
+        return levelOffsetSs;
     }
 
     public double naturalLengthSs() {
@@ -71,24 +99,45 @@ public record Spring(
     }
 
     public Spring withRestSs(double newRestSs) {
-        return new Spring(newRestSs, strutSs, yieldingRoomSs, weight, liftExempt, levelOffsetSs);
+        var spring = copy();
+        spring.restSs = newRestSs;
+
+        return spring;
     }
 
     public Spring withStrutAtLeastSs(double floorSs) {
-        return new Spring(
-            restSs, Math.max(strutSs, floorSs), yieldingRoomSs, weight, liftExempt, levelOffsetSs);
+        var spring = copy();
+        spring.strutSs = Math.max(strutSs, floorSs);
+
+        return spring;
     }
 
     Spring withYieldingRoomAtLeastSs(double roomSs) {
-        return new Spring(
-            restSs, strutSs, Math.max(yieldingRoomSs, roomSs), weight, liftExempt, levelOffsetSs);
+        var spring = copy();
+        spring.yieldingRoomSs = Math.max(yieldingRoomSs, roomSs);
+
+        return spring;
     }
 
     /**
      * The correction survives compression as an offset; the strut and the yielding room are untouched.
      */
     public Spring withCorrectionSs(double correctionSs) {
-        return new Spring(
-            restSs + correctionSs, strutSs, yieldingRoomSs, weight, liftExempt, levelOffsetSs + correctionSs);
+        var spring = copy();
+        spring.restSs = restSs + correctionSs;
+        spring.levelOffsetSs = levelOffsetSs + correctionSs;
+
+        return spring;
+    }
+
+    /** A spring is changed only between this copy and its return. */
+    private Spring copy() {
+        var spring = new Spring(kind);
+        spring.restSs = restSs;
+        spring.strutSs = strutSs;
+        spring.yieldingRoomSs = yieldingRoomSs;
+        spring.levelOffsetSs = levelOffsetSs;
+
+        return spring;
     }
 }

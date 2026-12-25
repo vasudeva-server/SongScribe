@@ -62,7 +62,6 @@ public final class LayoutResult {
     private final DecorationLayouts decorationLayouts;
     private final Map<StaffElement, SlideLayout> slideLayouts;
     private final StaffHeader staffHeader;
-    private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
     private final double markDepthBelowLyricsSs;
@@ -97,7 +96,6 @@ public final class LayoutResult {
             .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
         staffHeader = builder.staffHeader;
-        cautionaryPlacement = builder.cautionaryPlacement;
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
         markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
@@ -127,7 +125,6 @@ public final class LayoutResult {
         lowestSquiggleYSs = source.lowestSquiggleYSs;
         slideLayouts = source.slideLayouts;
         staffHeader = source.staffHeader;
-        cautionaryPlacement = source.cautionaryPlacement;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
         markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
@@ -244,7 +241,7 @@ public final class LayoutResult {
 
     /** @return {@code null} when the line draws no cautionary key signature */
     public CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
-        return cautionaryPlacement;
+        return placement.cautionaryPlacement();
     }
 
     public double aboveMidlineSs() {
@@ -414,16 +411,12 @@ public final class LayoutResult {
     }
 
     /**
-     * @param cautionaryPlacement {@code null} when the line draws none
-     * @param placement  its nudges are already applied to their columns
+     * @param staffHeader that of the running key of the line that {@code placement} places
      */
     static Builder builder(
-        StaffHeader staffHeader,
-        CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
-        LyricMeasurement lyricMeasurement,
-        HorizontalPlacement placement) {
+        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
 
-        return new Builder(staffHeader, cautionaryPlacement, lyricMeasurement, placement);
+        return new Builder(staffHeader, lyricMeasurement, placement);
     }
 
     @Override
@@ -653,7 +646,6 @@ public final class LayoutResult {
         private final DecorationLayouts.Builder decorationLayouts;
         private final Map<StaffElement, SlideLayout> slideLayouts;
         private final StaffHeader staffHeader;
-        private final CautionaryKeySignature.@Nullable Placement cautionaryPlacement;
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
         private double markDepthBelowLyricsSs = 0;
@@ -663,14 +655,8 @@ public final class LayoutResult {
         private final List<LyricConnectorLayout> lyricConnectors;
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
 
-        Builder(
-            StaffHeader staffHeader,
-            CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
-            LyricMeasurement lyricMeasurement,
-            HorizontalPlacement placement) {
-
+        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
             this.staffHeader = staffHeader;
-            this.cautionaryPlacement = cautionaryPlacement;
             this.lyricMeasurement = lyricMeasurement;
             this.placement = placement;
             beamLayouts = new HashMap<>();

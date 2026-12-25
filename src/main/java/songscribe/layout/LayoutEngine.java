@@ -22,10 +22,8 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.function.Supplier;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +31,6 @@ import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
@@ -90,7 +87,7 @@ public class LayoutEngine {
      *     engine's lyric measurement
      */
     HorizontalNudges horizontalNudges(Line line) {
-        return holdingBeamDirections(line, () -> spaceLine(line).placement().nudges());
+        return holdingBeamDirections(line, () -> placeHorizontally(line).nudges());
     }
 
     private static <T> T holdingBeamDirections(Line line, Supplier<T> work) {
@@ -101,71 +98,21 @@ public class LayoutEngine {
         }
     }
 
-    /**
-     * A line whose spacing is solved and whose nudges are still to be applied.
-     *
-     * @param placement  the columns of its nudges stand at the X that spacing solved
-     * @param cautionary {@code null} when the line draws none
-     */
-    private record SpacedLine(HorizontalPlacement placement, @Nullable CautionaryKeySignature cautionary) {}
-
-    private SpacedLine spaceLine(Line line) {
-        var lineColumns = columnBuilder.buildColumns(line);
-        var columns = lineColumns.columns();
-
-        // An empty line has no chain to solve and
-        // falls straight through to the shared passes of the layout, which all resolve to no-ops or
-        // natural zeros on empty columns. It deliberately gets no special-cased layout: the
-        // extents feed inter-line spacing, so a line that invents content extents it does
-        // not have spaces itself as if it held that content.
-        if (columns.isEmpty()) {
-            return spacedLine(lineColumns, StaffFit.WITHIN_STAFF, null, CautionaryKeySignature.from(line));
-        }
-
-        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
-        var pinnedElement = placeColumnsHorizontally(lineColumns, solution);
-
-        return spacedLine(lineColumns, solution.staffFit(), pinnedElement, solution.cautionary());
-    }
-
-    private static SpacedLine spacedLine(
-        LineColumns lineColumns,
-        StaffFit staffFit,
-        @Nullable StaffElement pinnedElement,
-        @Nullable CautionaryKeySignature cautionary) {
-
-        var tieLimits = LineCrossingLimits.forTies(
-            new StaffHeader(lineColumns.line().getRunningKey()),
-            lineColumns,
-            placeCautionary(cautionary, lineColumns, staffFit));
-
-        return new SpacedLine(
-            new HorizontalPlacement(HorizontalNudges.of(lineColumns, tieLimits), staffFit, pinnedElement),
-            cautionary);
-    }
-
-    private static CautionaryKeySignature.@Nullable Placement placeCautionary(
-        @Nullable CautionaryKeySignature cautionary, LineColumns lineColumns, StaffFit staffFit) {
-        return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
+    private HorizontalPlacement placeHorizontally(Line line) {
+        return HorizontalPlacement.of(columnBuilder.buildColumns(line));
     }
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
-        var spaced = spaceLine(line);
-        var placement = spaced.placement();
-        var nudges = placement.nudges();
-
-        // The notator's horizontal nudges land on the solved columns, before anything below reads a
-        // column's X.
-        nudges.apply();
-
-        var lineColumns = nudges.lineColumns();
+        // The columns stand at their final X, so everything below can read them.
+        var placement = placeHorizontally(line);
+        var lineColumns = placement.nudges().lineColumns();
         var staffHeader = new StaffHeader(line.getRunningKey());
-        var cautionaryPlacement = placeCautionary(spaced.cautionary(), lineColumns, placement.staffFit());
+        var cautionaryPlacement = placement.cautionaryPlacement();
         var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
         var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
 
-        var builder = LayoutResult.builder(staffHeader, cautionaryPlacement, lyricMeasurement, placement);
+        var builder = LayoutResult.builder(staffHeader, lyricMeasurement, placement);
 
         calculateBeams(builder);
         calculateUnbeamedStems(builder);
@@ -201,98 +148,6 @@ public class LayoutEngine {
         }
 
         builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
-    }
-
-    /**
-     * @param lineColumns hold at least one column
-     * @param solution    the solve of {@code lineColumns}
-     * @return the {@link HorizontalPlacement#pinnedElement}
-     */
-    private static @Nullable StaffElement placeColumnsHorizontally(
-        LineColumns lineColumns, HorizontalSpacingCalculator.LineSolution solution) {
-
-        var columns = lineColumns.columns();
-        var line = lineColumns.line();
-        var staffFit = solution.staffFit();
-
-        columns.getFirst().setSpacedXSs(solution.firstXSs());
-
-        // An infeasible solve carries no lengths — the struts it could not fit are the placement.
-        var gapLengthsSs = switch (staffFit) {
-            case WITHIN_STAFF -> solution.result().gapLengthsSs();
-            case OVERFLOWS -> strutLengthsSs(solution.springs());
-        };
-
-        if (gapLengthsSs == null) {
-            throw new IllegalStateException("solve succeeded but gapLengthsSs is null");
-        }
-
-        for (var i = 1; i < columns.size(); i++) {
-            columns.get(i).setSpacedXSs(columns.get(i - 1).getSpacedXSs() + gapLengthsSs[i - 1]);
-        }
-
-        var lastColumn = columns.getLast();
-        var lastElement = lastColumn.getElement();
-
-        // Layout is the sole writer of the terminal's x position.
-        //
-        // An overflowing line is skipped: the chain above already placed the terminal on its
-        // collision floor out past the staff, which is as far left as it may legally sit, so there
-        // is no room to snap into and pulling it back toward the margin would land it on top of the
-        // content it follows. Skipping is not merely the same answer by another route — the snap
-        // recomputes the floor without the pair's outer neighbors, which understates it when the
-        // column before the terminal hosts a grace note carrying a syllable.
-        if (staffFit == StaffFit.WITHIN_STAFF
-            && line.isLast()
-            && lastElement.getType().terminalType() != null) {
-
-            positionTerminalFlushRight(columns, line.getSong());
-
-            return lastElement;
-        }
-
-        var barBeforeCautionaryXSs = solution.barBeforeCautionaryXSs();
-
-        if (barBeforeCautionaryXSs != null) {
-            // The solve kept the room of the cautionary clear, so this moves the bar only to the
-            // right, and never onto the content in front of it.
-            lastColumn.setSpacedXSs(barBeforeCautionaryXSs);
-
-            return lastElement;
-        }
-
-        return null;
-    }
-
-    private static double[] strutLengthsSs(List<Spring> springs) {
-        var lengthsSs = new double[springs.size()];
-
-        for (var i = 0; i < springs.size(); i++) {
-            lengthsSs[i] = springs.get(i).strutSs();
-        }
-
-        return lengthsSs;
-    }
-
-    /**
-     * @param columns those of the last line, where the terminal is the last element; only that
-     *                column is snapped flush-right, so interior {@code REPEAT_RIGHT}s stay in place
-     */
-    private static void positionTerminalFlushRight(List<ElementColumn> columns, Song song) {
-        var lastColumn = columns.getLast();
-        var flushRightXSs = lastColumn.getElement().getType().flushRightXSs(song.getLineWidthSs().value());
-
-        // Snapping to the margin moves the terminal independently of the solved chain, so on a
-        // line whose content already reaches the margin it could land on top of — or left of —
-        // the preceding column.
-        if (columns.size() > 1) {
-            var prevColumn = columns.get(columns.size() - 2);
-            var leftmostXSs = prevColumn.getSpacedXSs()
-                + HorizontalSpacingCalculator.calculateMinimumPairDistanceSs(prevColumn, lastColumn);
-            flushRightXSs = Math.max(flushRightXSs, leftmostXSs);
-        }
-
-        lastColumn.setSpacedXSs(flushRightXSs);
     }
 
     /**
