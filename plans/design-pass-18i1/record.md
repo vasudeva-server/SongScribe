@@ -68,8 +68,6 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 - **→ Step 5.** Step 3 added `io/musicxml/TiedNoteOffsetReadTest`. No test covers a note that ends one beam and is
   tied to the first note of the next, which `HorizontalNudges` limits as one chain, or a tie that is not drawn on a
   line that overflows (`TieLayout.of` returns null).
-- **→ Step 7b.** Step 3 added a string that the user must approve, `report.reason.tied.note.no.room`. The stop after
-  step 3 asks for it.
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
   `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
   *Reviewed* list of the register does not name `TieLayout`.

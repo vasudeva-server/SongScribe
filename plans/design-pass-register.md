@@ -1446,8 +1446,8 @@ when the user changes the decision.
 - After the song is open, a lyric script switch or an edit that brings such a note within the gap again
   only limits where the note is drawn, silently; the stored offset does not change.
 - A file whose sideways offset would leave the tie of a note no room, to the other note or to the place
-  where the tie crosses a line break, is treated in the same two ways. The reason is "The file moved a tied
-  note to where its tie has no room, so it was moved back to the smallest gap."
+  where the tie crosses a line break, is treated in the same two ways. The reason is "A tied note was
+  moved to make room for the tie."
 - On a line that a file makes too full, a tie that has no room because its note stands past the end of the
   staff is not drawn. It stays in the song.
 

@@ -182,8 +182,7 @@ offset of a beam member, and the load stores and reports the limited offset.
   reason.
 - **Names.** `dom.BeamOffsetLimits` is `dom.NoteOffsetLimits`, and `layout.OpeningBeamOffsetLimits` is
   `layout.OpeningNoteOffsetLimits`.
-- **A new reason** `TIED_NOTE_NO_ROOM`: "The file moved a tied note to where its tie has no room, so it was moved
-  back to the smallest gap."
+- **A new reason** `TIED_NOTE_NO_ROOM`: "A tied note was moved to make room for the tie."
 
 Ruled out: a second limiter for ties beside `HorizontalNudges`. The register
 (*Carry-forward findings*, 18j) keeps `HorizontalNudges.of` as the one computation that the layout and the load
