@@ -426,6 +426,13 @@ only what those rules allow. Each correction is a revision under *Stop on an e2e
 test after two failed revisions* in the same file. Write the count for each test
 into the section, and stop as that rule states.
 
+When a fix changes what the app draws on the page, run
+`./scripts/compare-rendering.sh` with the commit that the review started from, and
+judge its report by *Pixels are compared, never looked at* in
+`.claude/skills/design-pass/reference/step-7-suite-and-visual-gates.md`. Send a
+regression to the agent of the final check, as you do for an e2e failure. Only an
+intended change goes to the user, with its two images.
+
 ### Close the review
 
 Set the Status line to `Fixed`.

@@ -25,7 +25,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.util.Arrays;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.InputVerifier;
@@ -68,6 +68,7 @@ import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MyJTextArea;
 import songscribe.ui.component.MyJTextField;
+import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
@@ -266,17 +267,11 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
         );
 
-        var wordsLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_WORDS));
-        var sourceLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SOURCE));
-
-        BaseDialog.addScrolledFieldRow(section, wordsLabel, lyricistField);
-
-        // After the row above, which writes the label's geometry as well.
-        alignLabelWidths(wordsLabel, sourceLabel);
-
+        var labels = columnLabels(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE);
+        BaseDialog.addScrolledFieldRow(section, labels.first(), lyricistField);
         BaseDialog.addSeparator(section);
 
-        var sourceRow = createSourceRow(sourceLabel, lyricsSourceCombo);
+        var sourceRow = createSourceRow(labels.second(), lyricsSourceCombo);
         BaseDialog.addLargeSeparator(sourceRow);
         BaseDialog.addLargeSeparator(sourceRow);
         sourceRow.add(differentDateCheckbox);
@@ -310,18 +305,13 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         composerRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         var composerPanel = new JPanel(new BorderLayout(horizontalGap, 0));
-        var composerLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_COMPOSER));
+        var sourceLabels = columnLabels(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE);
+        var composerLabel = sourceLabels.first();
         composerLabel.setLabelFor(composerField);
 
-        var sourceLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SOURCE));
-        alignLabelWidths(composerLabel, sourceLabel);
-
-        // Match the FlowLayout leading gap of the single-field rows below. The border is on a panel
-        // around the label, because the width of the label is fixed above and leaves no room for it.
-        var composerLabelPanel = new JPanel(new BorderLayout());
-        composerLabelPanel.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
-        composerLabelPanel.add(composerLabel, BorderLayout.CENTER);
-        composerPanel.add(composerLabelPanel, BorderLayout.WEST);
+        // Match the FlowLayout leading gap of the single-field rows below.
+        composerLabel.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
+        composerPanel.add(composerLabel, BorderLayout.WEST);
         composerPanel.add(composerField, BorderLayout.CENTER);
         composerRow.add(composerPanel, BorderLayout.CENTER);
 
@@ -331,7 +321,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         composerRow.add(arrangementCheck, BorderLayout.EAST);
         section.add(composerRow);
         BaseDialog.addSeparator(section);
-        section.add(createSourceRow(sourceLabel, musicSourceCombo));
+        section.add(createSourceRow(sourceLabels.second(), musicSourceCombo));
 
         translationRow.setLayout(new BoxLayout(translationRow, BoxLayout.Y_AXIS));
         translationRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -342,21 +332,17 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         addHorizontalDivider(section);
 
-        // addLabeledField wires setLabelFor for each row below.
-        var yearLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_YEAR));
-        var placeLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_PLACE));
-
-        alignLabelWidths(yearLabel, placeLabel);
+        var dateLabels = columnLabels(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE);
 
         var datePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         datePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         section.add(datePanel);
 
-        musicDate.addTo(datePanel, yearLabel);
+        musicDate.addTo(datePanel, dateLabels.first());
 
         BaseDialog.addSeparator(section);
 
-        BaseDialog.addLabeledField(section, placeLabel, placeField);
+        BaseDialog.addLabeledField(section, dateLabels.second(), placeField);
 
         UIUtils.setFlexibleWidth(section);
         return section;
@@ -367,15 +353,14 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS)
         );
 
-        var wordsMusicLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC));
-        var datePlaceLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
-        alignLabelWidths(wordsMusicLabel, datePlaceLabel);
+        var labels = columnLabels(
+            Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE);
 
         var mainFrame = getMainFrame();
 
         section.add(FontSettingRow.create(
             mainFrame,
-            wordsMusicLabel,
+            labels.first(),
             new FontSettingRow.Spec(
                 attributionFontLabel,
                 FontKey.ATTRIBUTION,
@@ -391,7 +376,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         section.add(FontSettingRow.create(
             mainFrame,
-            datePlaceLabel,
+            labels.second(),
             new FontSettingRow.Spec(
                 subAttributionFontLabel,
                 FontKey.SUB_ATTRIBUTION,
@@ -413,12 +398,15 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             .withFont(FontKey.SUB_ATTRIBUTION, subAttributionFont.get());
     }
 
-    private static void alignLabelWidths(JLabel... labels) {
-        var texts = Arrays.stream(labels).map(JLabel::getText).toList();
+    /** The labels of two rows, one above the other, whose fields line up. */
+    private record ColumnLabels(JLabel first, JLabel second) {}
 
-        for (var label : labels) {
-            UIUtils.fixWidthToWidest(label, texts);
-        }
+    private static ColumnLabels columnLabels(String firstKey, String secondKey) {
+        var firstText = Strings.get(firstKey);
+        var secondText = Strings.get(secondKey);
+        var texts = List.of(firstText, secondText);
+
+        return new ColumnLabels(new WidestTextLabel(firstText, texts), new WidestTextLabel(secondText, texts));
     }
 
     private CreditedName getComposer() {

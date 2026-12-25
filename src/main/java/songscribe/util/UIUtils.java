@@ -79,11 +79,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.dom.ViewPx;
 import songscribe.font.LocalFonts;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.SourceSans3Font;
-import songscribe.font.TextMeasurement;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.UIAction;
@@ -446,33 +444,6 @@ public final class UIUtils {
         button.setPreferredSize(buttonSize);
         button.setMaximumSize(buttonSize);
         button.setMinimumSize(buttonSize);
-    }
-
-    /**
-     * Call after the font and the border of the label are set.
-     *
-     * @param texts none is empty
-     */
-    public static void fixWidthToWidest(JLabel label, List<String> texts) {
-        // Measure the text width with the shared screen render context, whose
-        // antialiasing and fractional metrics match how FlatLaf actually
-        // paints it. Before the label is in a realized window, the default
-        // getPreferredSize() measures without those hints and rounds down,
-        // leaving the widest text ~1px short of its locked width and
-        // triggering an ellipsis ("Place:" -> "Pla...").
-        var textWidthViewPx = 0;
-
-        for (var text : texts) {
-            textWidthViewPx = Math.max(
-                textWidthViewPx,
-                new ViewPx(TextMeasurement.textAdvance(label.getFont(), text)).sizePx());
-        }
-
-        var insets = label.getInsets();
-        var fixed = new Dimension(
-            textWidthViewPx + insets.left + insets.right, label.getPreferredSize().height);
-        label.setPreferredSize(fixed);
-        label.setMinimumSize(fixed);
     }
 
     /**

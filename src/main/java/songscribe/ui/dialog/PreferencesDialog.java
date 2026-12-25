@@ -73,6 +73,7 @@ import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.TickSlider;
+import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
@@ -468,18 +469,14 @@ public class PreferencesDialog extends BaseDialog {
                 InstrumentsTab::scaleButtonBackground
             );
 
-            var scaleLabel = new JLabel();
+            var stoppedText = scaleLabelText(false);
+            var scaleLabel = new WidestTextLabel(stoppedText, List.of(stoppedText, scaleLabelText(true)));
             scaleLabel.setName(SCALE_LABEL);
             bindings().bind(
                 Widgets.labelText(scaleLabel),
                 ScalePlayer.playing(),
                 InstrumentsTab::scaleLabelText
             );
-            UIUtils.fixWidthToWidest(scaleLabel, List.of(scaleLabelText(true), scaleLabelText(false)));
-
-            // BoxLayout gives a component no more than its maximum width, which follows the text
-            // shown until it is set.
-            scaleLabel.setMaximumSize(scaleLabel.getPreferredSize());
 
             var spaceKey = (KeyStroke) scaleAction.getValue(Action.ACCELERATOR_KEY);
             scaleButton.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(spaceKey, "playScale");

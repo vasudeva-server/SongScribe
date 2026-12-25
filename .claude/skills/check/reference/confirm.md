@@ -180,4 +180,10 @@ It names the unit test classes that cover the fixes. It also names each e2e
 method that a fix makes necessary, with the reason, by *Choosing e2e targets* in
 `.claude/rules/development.md`.
 
+It never asks the user to look for a regression. Sort each change to what the app
+draws by *Pixels are compared, never looked at* in
+`.claude/skills/design-pass/reference/step-7-suite-and-visual-gates.md`: the page
+goes to `./scripts/compare-rendering.sh`, and an overlay, a dialog or an icon goes
+to an e2e test, which a fix adds when none covers it. Name each one.
+
 Return one line: `DONE`, and the number of fixes.

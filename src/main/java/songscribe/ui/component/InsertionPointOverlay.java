@@ -20,7 +20,6 @@
 
 package songscribe.ui.component;
 
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -94,8 +93,8 @@ public final class InsertionPointOverlay extends JComponent {
             var foreground = FlatLafKey.INSERTION_POINT_OVERLAY_FOREGROUND.get();
 
             var titleLabel = new JLabel(text.title());
-            titleLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "medium");
-            titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD));
+            // A style and not setFont, because a theme change applies the style again and drops a font set by hand.
+            titleLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold $medium.font");
             titleLabel.setForeground(foreground);
             titleLabel.setAlignmentX(CENTER_ALIGNMENT);
 

@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -368,6 +369,38 @@ class PreferencesDialogTest extends E2ETest {
             .as("the window size after the scale").isEqualTo(windowSize);
         assertThat(instrumentListBoundsIn(dialog))
             .as("the instrument list after the scale").isEqualTo(listBounds);
+    }
+
+    @Test
+    void testTheScaleButtonKeepsItsPlayingColorAfterAThemeChange() {
+        appearance.restoringAppearance(() -> {
+            appearance.switchTo(Appearance.LIGHT);
+            var dialog = openInstrumentsTab();
+            clickScaleButton(dialog);
+
+            appearance.switchTo(Appearance.DARK);
+
+            assertScaleLabel(dialog, "after the theme change", Strings.LABEL_PREFS_STOP_SCALE);
+            var playingAtTheChange = captureScaleButton(dialog);
+
+            clickScaleButton(dialog);
+            var stopped = captureScaleButton(dialog);
+            clickScaleButton(dialog);
+            var startedAfterTheChange = captureScaleButton(dialog);
+
+            assertThat(samePixels(startedAfterTheChange, stopped))
+                .as("the button looks alike whether the scale plays or not").isFalse();
+            assertThat(samePixels(playingAtTheChange, startedAfterTheChange))
+                .as("the button looks as it does when the scale starts in the dark theme").isTrue();
+        });
+    }
+
+    /** Captures the button without the pointer over it, because its hover color hides its background. */
+    private BufferedImage captureScaleButton(DialogFixture dialog) {
+        app.robot().moveMouse(dialog.list(PreferencesDialog.INSTRUMENT_LIST).target());
+        app.robot().waitForIdle();
+
+        return capture(dialog.button(PreferencesDialog.SCALE_BUTTON).target());
     }
 
     @Test
