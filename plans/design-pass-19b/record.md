@@ -5,8 +5,8 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 **Status:** 🔄 in progress
 
 **Target.** Production: `src/main/java/songscribe/ui/renderer/RecordingGraphics2D.java`,
-`src/main/java/songscribe/ui/renderer/DisplayList.java`. Tests: none exist. The test package is
-`src/test/java/songscribe/ui/renderer/`.
+`src/main/java/songscribe/ui/renderer/DisplayList.java`. Tests:
+`src/test/java/songscribe/ui/renderer/DisplayListTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |

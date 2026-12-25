@@ -156,8 +156,8 @@ public final class DisplayList {
      * drew, on that graphics or on a copy made with {@code create()}, each with the transform and
      * stroke that were current when it was drawn.
      * @invariant The ink bounds cover everything that a replay paints, stroke widths included. A
-     * glyph in the music font counts as its SMuFL metadata box at the font size, the box that layout
-     * uses, and not as its outline.
+     * string that is one {@link SMuFLGlyph}, drawn in {@link BravuraFont#font()} at any size, counts
+     * as its SMuFL metadata box at that size, the box that layout uses, and not as its outline.
      */
     public static DisplayList record(Consumer<? super Graphics2D> painter) {
         var recorder = new RecordingGraphics2D();
