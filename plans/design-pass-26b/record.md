@@ -15,7 +15,7 @@ Run by `/design-pass 26b` — register row `26b`, *View scale*.
 | 4 Contracts | ✅ | n/a | — | No full contract on any member of `ViewScale`; no domain promise to confirm. |
 | 5 Tests and test-only surface | ✅ | n/a | — | The one test class of the target is discarded; no test-only surface. |
 | 6 Coverage and mutation | ✅ | n/a | — | Not run: the target has no test class. |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
