@@ -26,6 +26,8 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
 import songscribe.ui.AppearanceManager;
 
@@ -58,7 +60,7 @@ final class AppearanceDriver {
     }
 
     static Appearance current() {
-        return AppDriver.readOnEventThread(AppearanceManager::getPreference);
+        return AppDriver.readOnEventThread(() -> Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class));
     }
 
     static boolean isThemeDark() {

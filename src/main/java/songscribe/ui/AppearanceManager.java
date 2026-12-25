@@ -44,7 +44,7 @@ public final class AppearanceManager {
 
     private static final Logger LOG = LoggerFactory.getLogger(AppearanceManager.class);
 
-    private static boolean listenerRegistered = false;
+    /** Non-null exactly while the listener is registered with {@link SystemThemeDetector}. */
     private static @Nullable Consumer<Shade> osThemeListener = null;
 
     private AppearanceManager() {
@@ -91,7 +91,7 @@ public final class AppearanceManager {
         }
     }
 
-    public static Appearance getPreference() {
+    private static Appearance getPreference() {
         return Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class);
     }
 
@@ -125,14 +125,14 @@ public final class AppearanceManager {
     }
 
     private static void registerOsListener() {
-        if (listenerRegistered) {
+        if (osThemeListener != null) {
             return;
         }
 
         try {
-            osThemeListener = shade -> SwingUtilities.invokeLater(() -> applyTheme(shade));
-            SystemThemeDetector.registerListener(osThemeListener);
-            listenerRegistered = true;
+            Consumer<Shade> listener = shade -> SwingUtilities.invokeLater(() -> applyTheme(shade));
+            SystemThemeDetector.registerListener(listener);
+            osThemeListener = listener;
         } catch (RuntimeException e) {
             LOG.warn("Failed to register OS theme listener: {}", e.getMessage());
         }
@@ -141,14 +141,13 @@ public final class AppearanceManager {
     private static void unregisterOsListener() {
         var listener = osThemeListener;
 
-        if (!listenerRegistered || listener == null) {
+        if (listener == null) {
             return;
         }
 
         try {
             SystemThemeDetector.removeListener(listener);
             osThemeListener = null;
-            listenerRegistered = false;
         } catch (RuntimeException e) {
             LOG.warn("Failed to unregister OS theme listener: {}", e.getMessage());
         }

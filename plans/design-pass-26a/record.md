@@ -16,7 +16,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 `src/main/java/songscribe/ui/AppearanceManager.java`,
 `src/main/java/songscribe/util/SystemThemeDetector.java`, and the padding and the title border of
 `src/main/java/songscribe/ui/dialog/BaseDialog.java` and `FontDialog.java`. Guide:
-`guides/conventions/flatlaf-props.md`. Tests: none has a type of the target as its subject;
+`guides/conventions/flatlaf-props.md`. Tests: `src/test/java/songscribe/ui/FlatLafKeyTest.java`;
 `src/test/java/songscribe/UnitTest.java` installs the defaults that `FlatLafKey` reads.
 
 | Step | Status | Gate | Plan | Notes |
@@ -25,7 +25,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -62,8 +62,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `FlatLafKey.get` has a full contract (writing to a returned value changes no later
-  read), and no test covers it.
+- **→ Step 7a.** `AppearanceDriver.current` and the listener state of `AppearanceManager` changed,
+  and no e2e run has covered them. `SystemAppearanceTest` and the appearance case of
+  `PreferencesDialogTest` reach both.
 
 ## Domain promises decided
 
