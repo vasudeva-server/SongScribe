@@ -150,7 +150,8 @@ enum SongFixture {
         Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
 
     /** Two notes on each of more lines than the score view shows at once. */
-    MANY_LINES("many-lines", Map.of()),
+    MANY_LINES("many-lines", Map.of(
+        Place.SECOND_NOTE_OF_THIRD_LINE, onThirdLine(1))),
 
     /**
      * The song of {@link #TIE_ACROSS_LINE_BREAK} with a lyric on the last note of the first line.
@@ -355,10 +356,10 @@ enum SongFixture {
     }
 
     private static ElementLocation onSecondLine(int elementIndex) {
-        return new ElementLocation(ScoreDriver.FIRST_LINE + 1, elementIndex);
+        return new ElementLocation(ScoreDriver.SECOND_LINE,elementIndex);
     }
 
     private static ElementLocation onThirdLine(int elementIndex) {
-        return new ElementLocation(ScoreDriver.FIRST_LINE + 2, elementIndex);
+        return new ElementLocation(ScoreDriver.THIRD_LINE,elementIndex);
     }
 }

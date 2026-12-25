@@ -23,7 +23,6 @@ package songscribe.util;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.net.URI;
-import java.nio.file.Paths;
 import java.util.Calendar;
 import javax.swing.KeyStroke;
 
@@ -173,33 +172,5 @@ public final class Utils {
         }
 
         return sb.toString();
-    }
-
-    public static String getResourcePath(String resourcePath) {
-        var path = resourcePath;
-
-        if (path.startsWith("/")) {
-            path = path.substring(1);
-        }
-
-        // Look up the resource directly so it is found on whichever
-        // classpath entry contains it (important when tests run from
-        // target/test-classes while resources live in target/classes).
-        var classLoader = Utils.class.getClassLoader();
-        var resource = classLoader.getResource(path);
-
-        if (resource != null) {
-            return Paths.get(URI.create(resource.toExternalForm())).toString();
-        }
-
-        var root = classLoader.getResource("");
-
-        if (root == null) {
-            throw new IllegalArgumentException(
-                "Resource not found: " + resourcePath
-            );
-        }
-
-        return Paths.get(root.getPath(), path).toString();
     }
 }

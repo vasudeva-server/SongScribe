@@ -84,8 +84,8 @@ public interface InputHandlerCallback {
     void zoomByWheel(double preciseWheelRotation, Point viewPoint);
 
     /**
-     * {@code viewPoint} is {@code null} to anchor at the viewport center. Positive
-     * {@code magnification} zooms in, negative zooms out.
+     * A null {@code viewPoint} means no pointer. Positive {@code magnification} zooms in, negative
+     * zooms out.
      */
     void zoomByMagnification(double magnification, @Nullable Point viewPoint);
 

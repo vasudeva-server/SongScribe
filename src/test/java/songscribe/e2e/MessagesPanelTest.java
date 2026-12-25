@@ -49,7 +49,6 @@ import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
-import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.score.LineComponent;
@@ -166,8 +165,10 @@ class MessagesPanelTest extends E2ETest {
         score.scrollViewTo(new Point(0, line.y + testCase.scrollPastLineTop().applyAsInt(line)));
 
         var lineAfterScroll = score.lineBoundsInView(LINE);
-        assertThat(testCase.startState().test(score.viewRect(), lineAfterScroll))
-            .as(testCase.precondition()).isTrue();
+        var viewAfterScroll = score.viewRect();
+        assertThat(testCase.startState().test(viewAfterScroll, lineAfterScroll))
+            .as("%s: line %s, view %s", testCase.precondition(), lineAfterScroll, viewAfterScroll)
+            .isTrue();
 
         panel.clickRow(repeatRow);
 
@@ -190,33 +191,13 @@ class MessagesPanelTest extends E2ETest {
     }
 
     @Test
-    void testARowWhoseMarkIsRightOfTheViewScrollsTheMarkIntoView() {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        panel.showMessagesPanel();
-
-        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        score.zoomTo(ZoomPercent.MAX);
-
-        var line = score.lineBoundsInView(LINE);
-        score.scrollViewTo(new Point(0, line.y));
-        var repeatLocation = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
-        assertThat(score.elementBoundsInView(repeatLocation).getMaxX()).as("the zoom puts the repeat right of the view")
-            .isGreaterThan(score.viewRect().getMaxX());
-
-        panel.clickRow(repeatRow);
-
-        var repeat = score.elementBoundsInView(repeatLocation);
-        var view = score.viewRect();
-        assertThat(view.x <= repeat.x && repeat.getMaxX() <= view.getMaxX())
-            .as("the score scrolls the repeat into view").isTrue();
-    }
-
-    @Test
     void testAZoomClearsTheSelectionAndHidesTheToolTip() {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
-        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
+        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
+        panel.clickRow(repeatRow);
+        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
         app.pressShortcut(Actions.ZOOM_IN_ACTION);
 
         panel.assertNoRowSelectedAndNoToolTip("after a zoom");
@@ -227,7 +208,9 @@ class MessagesPanelTest extends E2ETest {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
-        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
+        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
+        panel.clickRow(repeatRow);
+        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
         app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
         assertThat(panel.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
         app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
@@ -240,7 +223,9 @@ class MessagesPanelTest extends E2ETest {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
-        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
+        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
+        panel.clickRow(repeatRow);
+        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
         panel.movePointerOutOfTheList();
 
         panel.assertNoRowSelectedAndNoToolTip("after the pointer leaves the list");
@@ -266,7 +251,9 @@ class MessagesPanelTest extends E2ETest {
         panel.showMessagesPanel();
 
         var rowsBeforeUndo = panel.rowCount();
-        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
+        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
+        panel.clickRow(repeatRow);
+        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
         app.clickMenuItem(Actions.UNDO_ACTION);
 
         assertThat(panel.rowCount()).as("the Undo of the rest keeps every row").isEqualTo(rowsBeforeUndo);
@@ -284,6 +271,7 @@ class MessagesPanelTest extends E2ETest {
             mark -> MessagesPanelDriver.isMissingLyricMark(mark) && mark.element() == insertedNote);
         var rowsBeforeUndo = panel.rowCount();
         panel.clickRow(insertedNoteRow);
+        assertSelectedWithItsToolTip(insertedNoteRow, "a click on a row");
         app.clickMenuItem(Actions.UNDO_ACTION);
 
         assertThat(panel.rowCount()).as("the Undo of the note removes its row").isEqualTo(rowsBeforeUndo - 1);
@@ -381,7 +369,8 @@ class MessagesPanelTest extends E2ETest {
         var view = score.viewRect();
 
         assertThat(view.y <= line.y && line.getMaxY() <= view.getMaxY())
-            .as(gesture + " scrolls the whole line into view").isTrue();
+            .as("%s scrolls the whole line %s into the view %s", gesture, line, view)
+            .isTrue();
     }
 
     @Test

@@ -213,8 +213,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     /**
-     * Rounded up because it is a size. At {@link ViewScale#NATURAL}, the scale the previews
-     * draw at, the row is as wide as the line they wrap at.
+     * At {@link ViewScale#NATURAL}, the scale the previews draw at, the row is as wide as the
+     * line they wrap at.
      */
     private static int lineWidthViewPx(Ss lineWidthSs) {
         return ViewScale.NATURAL.toViewPx(lineWidthSs).sizePx();

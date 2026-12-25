@@ -23,17 +23,13 @@ import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
-import java.awt.Image;
-import java.awt.MediaTracker;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -44,10 +40,8 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
-import java.net.URL;
 import java.util.OptionalInt;
 import javax.imageio.ImageIO;
-import javax.swing.JLabel;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
@@ -75,8 +69,6 @@ public final class GraphicUtils {
     public static final double MILLIMETERS_PER_INCH = 25.4;
 
     private static final OptionalInt physicalDpi;
-
-    private static MediaTracker mediaTracker = new MediaTracker(new JLabel());
 
     static {
         if (GraphicsEnvironment.isHeadless()) {
@@ -131,7 +123,8 @@ public final class GraphicUtils {
 
             // width is the first field of the CGSize struct (offset 0).
             return size.get(ValueLayout.JAVA_DOUBLE, 0);
-        } catch (Throwable t) {
+        } catch (Throwable throwable) {
+            LOG.warn("Could not measure the physical width of the main display", throwable);
             return 0;
         }
     }
@@ -144,10 +137,6 @@ public final class GraphicUtils {
      */
     public static OptionalInt physicalDpi() {
         return physicalDpi;
-    }
-
-    private static String getScaledImagePath(String path) {
-        return path.replace(".png", "@2x.png");
     }
 
     @Nullable
@@ -166,37 +155,6 @@ public final class GraphicUtils {
             LOG.error("Error reading image resource '{}'", path, e);
             return null;
         }
-    }
-
-    @Nullable
-    public static BufferedImage readImage(String path) {
-        return readImage(new File(Utils.getResourcePath("images/" + path)));
-    }
-
-    @Nullable
-    public static BufferedImage readImage(File file) {
-        try {
-            return ImageIO.read(file);
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    @Nullable
-    public static BufferedImage readImage(URL url) {
-        try {
-            return ImageIO.read(url);
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    public static boolean writeImage(
-        BufferedImage image,
-        String extension,
-        File file
-    ) throws IOException {
-        return ImageIO.write(image, extension, file);
     }
 
     public static void setRenderingHints(Graphics2D g2) {
@@ -222,33 +180,6 @@ public final class GraphicUtils {
         );
     }
 
-    @Nullable
-    public static Image getImage(File file) {
-        return getImage(file.getAbsolutePath());
-    }
-
-    @Nullable
-    public static Image getImage(String fileName) {
-        var lowResolution = readImage(fileName);
-
-        if (lowResolution == null) {
-            return null;
-        }
-
-        var highResolution = readImage(getScaledImagePath(fileName));
-
-        var image = highResolution != null
-            ? new BaseMultiResolutionImage(lowResolution, highResolution)
-            : (Image) lowResolution;
-
-        try {
-            mediaTracker.addImage(image, 0);
-            mediaTracker.waitForID(0);
-        } catch (InterruptedException ignored) {}
-
-        return image;
-    }
-
     public static FlatSVGIcon getScaledSVGIcon(String filename, int size) {
         return getScaledSVGIcon(new FlatSVGIcon("icons/" + filename), size);
     }
@@ -271,10 +202,6 @@ public final class GraphicUtils {
         }
 
         return icon;
-    }
-
-    public static void setMediaTracker(MediaTracker mt) {
-        mediaTracker = mt;
     }
 
     /**

@@ -216,7 +216,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   | --- | --- |
   | `ScoreView.getPreferredSize()`'s single-sheet derivation | replaced by the page stack's O(1) size |
   | `ScoreView.layoutPage` (`1084-1123`) | replaced by per-page layout |
-  | `ScoreView.applyZoomPercent` scroll anchoring (`1188-1220`) | must survive page gaps **and page-count change** |
+  | `ZoomAnchor` scroll anchoring, in `ScoreView.applyZoomPercentAndReanchor` | must survive page gaps **and page-count change** |
   
   The remaining `DocumentScale.ssToPx(lineWidthSs)` conversions in `ScoreView` are pure scale, page-independent, and untouched.
   

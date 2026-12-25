@@ -21,118 +21,69 @@
 package songscribe.ui;
 
 import java.awt.Point;
-import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.component.ScoreView;
 
 /**
  * Stateless orchestrator for changing a score's zoom level.
  * <p>
- * All mutators are EDT-only by contract; no locking.
+ * All mutators are EDT-only.
  */
 public final class ZoomController {
 
-    /** Discrete zoom stops, in ascending order. */
-    public static final List<ZoomPercent> ZOOM_LEVEL_PERCENTS = List.of(
-        ZoomPercent.MIN,
-        new ZoomPercent(100),
-        new ZoomPercent(150),
-        new ZoomPercent(200),
-        new ZoomPercent(250),
-        new ZoomPercent(300),
-        new ZoomPercent(350),
-        new ZoomPercent(400),
-        ZoomPercent.MAX
-    );
-
-    public static final ZoomPercent DEFAULT_ZOOM_PERCENT = new ZoomPercent(100);
+    public static final ZoomPercent DEFAULT_ZOOM_PERCENT = ZoomPercent.NATURAL;
 
     private static final double WHEEL_ZOOM_FACTOR_PER_NOTCH = 0.05;
 
     private ZoomController() {}
 
-    public static ZoomPercent getZoomPercent(ScoreView scoreView) {
-        return scoreView.getViewScale().getZoomPercent();
-    }
-
     public static void zoomIn(ScoreView scoreView) {
-        applyZoom(scoreView, nextLevelAbove(getZoomPercent(scoreView)), null);
+        zoomToStop(scoreView, ZoomStop.above(scoreView.zoomPercent().get()));
     }
 
     public static void zoomOut(ScoreView scoreView) {
-        applyZoom(scoreView, nextLevelBelow(getZoomPercent(scoreView)), null);
+        zoomToStop(scoreView, ZoomStop.below(scoreView.zoomPercent().get()));
     }
 
     public static void resetZoom(ScoreView scoreView) {
-        applyZoom(scoreView, DEFAULT_ZOOM_PERCENT, null);
+        scoreView.zoomTo(DEFAULT_ZOOM_PERCENT, null);
     }
 
     public static void setZoomPercent(ScoreView scoreView, ZoomPercent percent) {
-        applyZoom(scoreView, percent, null);
+        scoreView.zoomTo(percent, null);
     }
 
     /**
-     * {@code viewAnchorPoint} is in {@code scoreView}'s local coordinate space.
+     * A negative {@code preciseWheelRotation} zooms in, and a positive one zooms out. Each
+     * rotation other than zero changes the zoom, except at the limit in its direction. The point
+     * of the score at {@code viewAnchorPoint}, which is in {@code scoreView}'s coordinates,
+     * stays in place, as far as the edges of the page permit.
      */
     public static void zoomByWheel(ScoreView scoreView, double preciseWheelRotation, Point viewAnchorPoint) {
-        var currentPercent = getZoomPercent(scoreView).value();
         var scaleFactor = 1 - preciseWheelRotation * WHEEL_ZOOM_FACTOR_PER_NOTCH;
-        var newPercent = (int) Math.round(currentPercent * scaleFactor);
-
-        // A slow trackpad pinch delivers small rotations whose multiplicative change
-        // rounds back to the current percent; nudge by one step in the gesture
-        // direction so the gesture is never dead — and symmetric between in and out,
-        // which half-up rounding alone is not.
-        if (newPercent == currentPercent) {
-            newPercent -= (int) Math.signum(preciseWheelRotation);
-        }
-
-        applyZoom(scoreView, ZoomPercent.nearest(newPercent), viewAnchorPoint);
+        scoreView.zoomTo(scoreView.zoomPercent().get().scaledByAtLeastOnePercent(scaleFactor), viewAnchorPoint);
     }
 
     /**
-     * {@code viewAnchorPoint} is in {@code scoreView}'s local coordinate space; null anchors at
-     * the viewport's horizontal center and top edge.
+     * A positive {@code magnification} zooms in, and a negative one zooms out. A magnification
+     * that rounds to the present whole percent changes nothing. The point of the score at
+     * {@code viewAnchorPoint}, which is in {@code scoreView}'s coordinates, stays in place, as
+     * far as the edges of the page permit; null means that there is no pointer.
      */
     public static void zoomByMagnification(
         ScoreView scoreView,
         double magnification,
         @Nullable Point viewAnchorPoint
     ) {
-        var newPercent = (int) Math.round(getZoomPercent(scoreView).value() * (1 + magnification));
-        applyZoom(scoreView, ZoomPercent.nearest(newPercent), viewAnchorPoint);
+        scoreView.zoomTo(scoreView.zoomPercent().get().scaledBy(1 + magnification), viewAnchorPoint);
     }
 
-    static ZoomPercent nextLevelAbove(ZoomPercent percent) {
-        for (var levelPercent : ZOOM_LEVEL_PERCENTS) {
-            if (levelPercent.value() > percent.value()) {
-                return levelPercent;
-            }
+    private static void zoomToStop(ScoreView scoreView, @Nullable ZoomStop stop) {
+        if (stop != null) {
+            scoreView.zoomTo(stop.getPercent(), null);
         }
-
-        return percent;
-    }
-
-    static ZoomPercent nextLevelBelow(ZoomPercent percent) {
-        for (var levelPercent : ZOOM_LEVEL_PERCENTS.reversed()) {
-            if (levelPercent.value() < percent.value()) {
-                return levelPercent;
-            }
-        }
-
-        return percent;
-    }
-
-    private static void applyZoom(ScoreView scoreView, ZoomPercent newZoomPercent, @Nullable Point viewAnchorPoint) {
-        if (newZoomPercent.equals(getZoomPercent(scoreView))) {
-            return;
-        }
-
-        MessageCenter.post(new ZoomDidChangeNotification(newZoomPercent, viewAnchorPoint));
     }
 }

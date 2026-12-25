@@ -331,6 +331,16 @@ final class AppDriver {
         pause();
     }
 
+    /** Drags with the left button, from one screen point to another. */
+    void drag(Point from, Point to) {
+        robot.pressMouse(from, LEFT_BUTTON);
+        pause();
+        robot.moveMouse(to);
+        pause();
+        robot.releaseMouseButtons();
+        pause();
+    }
+
     void doubleClickAt(Point screenPoint) {
         clickRepeatedlyAt(screenPoint, DOUBLE_CLICK);
     }

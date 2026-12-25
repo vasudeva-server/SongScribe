@@ -64,24 +64,21 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     @Override
     public Dimension getPreferredSize() {
-        var contentSizeViewPx = content.getPreferredSize();
-        var parentSizeViewPx = getParent().getSize();
-        var minWidthViewPx = contentSizeViewPx.width + 2 * minHorizontalPaddingViewPx;
-        var widthViewPx = Math.max(minWidthViewPx, parentSizeViewPx.width);
+        // Not stretched to the viewport height, unlike the width, which
+        // getScrollableTracksViewportWidth stretches: the layout centers the content, and a page
+        // shorter than the viewport stays at its top.
+        var heightViewPx = content.getPreferredSize().height + 2 * minVerticalPaddingViewPx;
+        return new Dimension(paddedContentWidthViewPx(), heightViewPx);
+    }
 
-        // Not stretched to the viewport height as the width is: the layout centers the content,
-        // and a page shorter than the viewport stays at its top.
-        var heightViewPx = contentSizeViewPx.height + 2 * minVerticalPaddingViewPx;
-        return new Dimension(widthViewPx, heightViewPx);
+    private int paddedContentWidthViewPx() {
+        return content.getPreferredSize().width + 2 * minHorizontalPaddingViewPx;
     }
 
     @Override
     public Dimension getPreferredScrollableViewportSize() {
-        // Return the content's natural preferred size so the JScrollPane can compute its own
-        // preferred size without feedback from the current viewport width. If we delegated to
-        // getPreferredSize() here, the viewport width would be included in the scroll pane's
-        // preferred size, causing setFrameSize() to grow the window by one scroll bar width on
-        // every "Open Recent" call.
+        // Not getPreferredSize(): the main window takes its width from this size, and the padding
+        // would widen it.
         return content.getPreferredSize();
     }
 
@@ -107,7 +104,7 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     @Override
     public boolean getScrollableTracksViewportWidth() {
-        return false;
+        return getParent().getWidth() >= paddedContentWidthViewPx();
     }
 
     @Override

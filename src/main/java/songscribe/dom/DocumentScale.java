@@ -26,8 +26,9 @@ import songscribe.util.GraphicUtils;
 
 /**
  * The fixed authoring scale of a document: the mapping between staff-space units and document
- * pixels that {@link songscribe.ui.ViewScale} folds the current zoom and the display's dpi on
- * top of. One document scale holds for every document and every view.
+ * pixels. One document scale holds for every document and every view. Its values include
+ * neither the zoom nor the resolution of a display, so nothing drawn on the screen is sized from
+ * it alone.
  * <p>
  * Zoom is per-view state, never a property of the document.
  */

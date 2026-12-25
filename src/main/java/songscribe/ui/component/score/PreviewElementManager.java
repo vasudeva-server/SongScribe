@@ -28,6 +28,7 @@ import javax.swing.SwingUtilities;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.binding.Bindings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
@@ -46,9 +47,9 @@ import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.PlaybackController;
 
@@ -96,8 +97,19 @@ public final class PreviewElementManager {
 
     private static double currentMouseXSs = 0.0;
 
-    public PreviewElementManager() {
+    // Never disposed: the one instance lives for the process.
+    private final Bindings bindings = new Bindings();
+
+    public PreviewElementManager(ScoreView scoreView) {
         MessageSubscription.addProcessListener(this);
+
+        // A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
+        // PreviewHover tracks document position, so without this it stays pinned to the pre-zoom
+        // location.
+        bindings.onNotify(
+            scoreView.zoomPercent(),
+            PreviewElementManager::retargetMouseLineAndRestorePreviewElement
+        );
     }
 
     @Handler
@@ -117,16 +129,6 @@ public final class PreviewElementManager {
         } else {
             restorePreviewElement(currentMouseLine);
         }
-    }
-
-    /**
-     * A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
-     * {@link PreviewHover} tracks document position, so without this it stays pinned to the
-     * pre-zoom location. Default priority — see {@link ZoomDidChangeNotification}.
-     */
-    @Handler
-    public void zoomDidChange(ZoomDidChangeNotification message) {
-        retargetMouseLineAndRestorePreviewElement();
     }
 
     /**

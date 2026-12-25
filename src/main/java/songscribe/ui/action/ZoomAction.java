@@ -26,12 +26,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.KeyStroke;
 
-import net.engio.mbassy.listener.Handler;
-
 import songscribe.Strings;
-import songscribe.message.notification.ZoomDidChangeNotification;
+import songscribe.binding.Bindings;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.UIUtils;
@@ -43,6 +42,9 @@ public final class ZoomAction extends UIAction {
     private final Consumer<ScoreView> zoomOperation;
     private final Predicate<ZoomPercent> enabledAtPercent;
 
+    // Never disposed: the action lives for the process.
+    private final Bindings bindings = new Bindings();
+
     public static ZoomAction createZoomInAction(MainFrame mainFrame) {
         return new ZoomAction(
             mainFrame,
@@ -51,7 +53,7 @@ public final class ZoomAction extends UIAction {
                 .withCommand("zoom-in")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomIn,
-            percent -> percent.value() < ZoomPercent.MAX.value()
+            percent -> ZoomStop.above(percent) != null
         );
     }
 
@@ -63,7 +65,7 @@ public final class ZoomAction extends UIAction {
                 .withCommand("zoom-out")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomOut,
-            percent -> percent.value() > ZoomPercent.MIN.value()
+            percent -> ZoomStop.below(percent) != null
         );
     }
 
@@ -83,7 +85,9 @@ public final class ZoomAction extends UIAction {
 
         this.zoomOperation = zoomOperation;
         this.enabledAtPercent = enabledAtPercent;
-        setEnabled(enabledAtPercent.test(ZoomController.getZoomPercent(getScoreView())));
+        var zoomPercent = getScoreView().zoomPercent();
+        setEnabled(enabledAtPercent.test(zoomPercent.get()));
+        bindings.onNotify(zoomPercent, this::updateEnabledState);
     }
 
     @Override
@@ -93,11 +97,6 @@ public final class ZoomAction extends UIAction {
 
     @Override
     protected boolean enableFromOwnRule() {
-        return enabledAtPercent.test(ZoomController.getZoomPercent(getScoreView()));
-    }
-
-    @Handler
-    public void zoomDidChange(ZoomDidChangeNotification message) {
-        updateEnabledState();
+        return enabledAtPercent.test(getScoreView().zoomPercent().get());
     }
 }

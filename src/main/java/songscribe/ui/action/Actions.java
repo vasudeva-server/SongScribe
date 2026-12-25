@@ -158,7 +158,7 @@ public final class Actions {
 
     public static ZoomAction ZOOM_IN_ACTION;
     public static ZoomAction ZOOM_OUT_ACTION;
-    public static List<ZoomLevelAction> ZOOM_LEVEL_ACTIONS;
+    public static List<ZoomStopAction> ZOOM_STOP_ACTIONS;
 
     public static MinimizeWindowAction MINIMIZE_WINDOW_ACTION;
     public static ZoomWindowAction ZOOM_WINDOW_ACTION;
@@ -317,8 +317,8 @@ public final class Actions {
 
         ZOOM_IN_ACTION = register(ZoomAction.createZoomInAction(mainFrame));
         ZOOM_OUT_ACTION = register(ZoomAction.createZoomOutAction(mainFrame));
-        ZOOM_LEVEL_ACTIONS = ZoomLevelAction.createActions(mainFrame);
-        ZOOM_LEVEL_ACTIONS.forEach(Actions::register);
+        ZOOM_STOP_ACTIONS = ZoomStopAction.createActions(mainFrame);
+        ZOOM_STOP_ACTIONS.forEach(Actions::register);
 
         MINIMIZE_WINDOW_ACTION = register(MinimizeWindowAction.createAction(mainFrame));
         ZOOM_WINDOW_ACTION = register(ZoomWindowAction.createAction(mainFrame));

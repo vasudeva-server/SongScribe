@@ -38,7 +38,7 @@ import songscribe.message.notification.LintCalloutWasDismissedNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
 import songscribe.message.notification.LintMarkWasHoveredNotification;
-import songscribe.message.notification.ZoomDidChangeNotification;
+import songscribe.message.notification.ZoomWillChangeNotification;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -86,12 +86,9 @@ public final class LintCalloutController {
         }
     }
 
-    /**
-     * Runs at {@link ZoomDidChangeNotification#BEFORE_APPLY_PRIORITY} so that both tooltips hide
-     * before the zoom moves the items they point at.
-     */
-    @Handler(priority = ZoomDidChangeNotification.BEFORE_APPLY_PRIORITY)
-    public void zoomDidChange(ZoomDidChangeNotification message) {
+    /** Both tooltips must hide before the zoom moves the items that they point at. */
+    @Handler
+    public void zoomWillChange(ZoomWillChangeNotification message) {
         hideAll();
     }
 

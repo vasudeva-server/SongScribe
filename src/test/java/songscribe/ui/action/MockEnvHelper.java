@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import javax.swing.JRootPane;
 
+import songscribe.binding.ValueProperty;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -29,7 +30,7 @@ import songscribe.layout.LineLayouts;
 import songscribe.lint.Linter;
 import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
-import songscribe.ui.ViewScale;
+import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -72,9 +73,7 @@ public final class MockEnvHelper {
         when(mockFrame.getScoreViewController()).thenReturn(mockCtrl);
         when(mockFrame.getMusicEditOperations()).thenReturn(mock(MusicEditOperations.class));
         when(mockScore.getSelectionCoordinator()).thenReturn(mockCoordinator);
-        // ZoomController (reached via Actions.initialize → ZoomAction) reads the active
-        // view's zoom, so give the mock a real ViewScale rather than a null.
-        when(mockScore.getViewScale()).thenReturn(ViewScale.NATURAL);
+        when(mockScore.zoomPercent()).thenReturn(new ValueProperty<>(ZoomPercent.NATURAL));
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
         when(mockScore.getLyricMeasurement()).thenReturn(LineLayouts.LYRIC_MEASUREMENT);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);

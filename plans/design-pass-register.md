@@ -253,7 +253,7 @@ table, never up the numbers.
 | 23i | About window | `ui/dialog`: `AboutDialog` | ⏳ | Dialogs | After 25g and 25h: it reads `ActivationGate` and `SplashWindow`. It is a `JDialog` and takes no type from rows 23a to 23h. |
 | 23j | File chooser | `ui/dialog`: `PlatformFileDialog`, `PropertiesStateStore` | ⏳ | Dialogs | After 28c: `PlatformFileDialog` converts an `ExtensionFileFilter`. `MainFrame` is the only caller of both types. |
 | 26f7 | Output | `ui`: `Output` | ⏳ | UI base | *Independent.* It takes no type from another row. Above row 24a because `PrintAction`, the score view and the main window read it. |
-| 26f8 | Zoom | `ui`: `ZoomController`; `ui/platform/mac`: `PinchZoomGesture`; `message/notification`: `ZoomDidChangeNotification` | ⏳ | UI base | *Independent.* The two types read `ScoreView` and no other type of another row. `ZoomController` is the only poster of the notification. `PinchZoomGesture` is here because it changes the zoom of a `ScoreView`. Above row 24a because the zoom actions and the score components read these types. |
+| 26f8 | Zoom | `ui`: `ZoomController`, `ZoomStop`; `ui/platform/mac`: `PinchZoomGesture`; `message/notification`: `ZoomWillChangeNotification` | ⏳ | UI base | *Independent.* `ZoomController` and `PinchZoomGesture` read `ScoreView` and no other type of another row. `ScoreView` is the only poster of the notification. `PinchZoomGesture` is here because it changes the zoom of a `ScoreView`. Above row 24a because the zoom actions and the score components read these types. |
 | 24a | Action base | `ui/action`: `UIAction`, `SelectableUIAction`, `StickyUIAction`, `ActionGroup` | ⏳ | Actions | After 20, 22, 23a, 28a and 26f1: `UIAction` reads `ElementSelection`, `InsertionPointMode`, `BaseDialog`, `Prefs` and `MusicEditOperations`. *Up the table:* `ScoreViewController` (25v), `MidiController` (26f10) and `PlaybackController` (26f11). |
 | 24b | Entry mode and element type | `ui/action`: `ModeAction`, `CycleModeAction`, `RestModeAction`, `ElementTypeAction`, `FinalDoubleBarlineAction`, `DurationActionGroup`, `NonDurationActionGroup`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | Actions | After 24a. These actions post the five notifications. |
 | 24c | Note modifiers | `ui/action`: `PreviewElementAction`, `NoteOnlyAction`, `DotAction`, `AccidentalAction`, `ArticulationAction`, `DynamicMarkingAction`, `FermataAction` | ⏳ | Actions | After 24a: each of them answers a write through `UIAction.ElementModifiable`. *Up the table:* `AccidentalAction` reads `MidiController` (26f10). |
@@ -261,7 +261,7 @@ table, never up the numbers.
 | 24e | Edit commands | `ui/action`: `UndoRedoAction`, `UndoAction`, `RedoAction`, `CutAction`, `CopyAction`, `PasteAction`, `DeleteAction`, `SelectAllElementsAction`, `DeselectAction`, `InsertLineAction`, `EditLyricAction` | ⏳ | Actions | After 24a. No action imports `ui/clipboard`, so the row does not wait for 21. *Up the table:* `LyricEditor` (25p) and `ScoreViewController` (25v). |
 | 24f | Dialog openers | `ui/action`: `DialogOpenAction`, `SongSettingsOpenAction`, `PreferencesOpenAction`, `AboutOpenAction`, `AnnotationAction`, `BeatChangeAction`, `TempoChangeAction`, `KeyChangeAction` | ⏳ | Actions | After 24a, 23d, 23e, 23g, 23h and 23i: each action opens a dialog of one of those rows. *Up the table:* `InsertionPointOverlay` (25l). |
 | 24g | File commands | `ui/action`: `NewAction`, `OpenAction`, `OpenRecentAction`, `ClearRecentsAction`, `SaveAction`, `SaveAsAction`, `RevertToSavedAction`, `PrintAction`, `QuitAction`, `CloseWindowAction` | ⏳ | Actions | After 24a, 28a and 26f7: `ClearRecentsAction` reads `RecentDocumentsManager`, and `PrintAction` reads `Output`. |
-| 24h | Window and view commands | `ui/action`: `ZoomAction`, `ZoomLevelAction`, `ZoomWindowAction`, `MinimizeWindowAction`, `FocusScoreAction`, `ToggleMessagesAction` | ⏳ | Actions | After 24a and 26f8: the zoom actions read `ZoomController`. |
+| 24h | Window and view commands | `ui/action`: `ZoomAction`, `ZoomStopAction`, `ZoomWindowAction`, `MinimizeWindowAction`, `FocusScoreAction`, `ToggleMessagesAction` | ⏳ | Actions | After 24a and 26f8: the zoom actions read `ZoomController`. |
 | 24i | Launch | `ui/action`: `LaunchAction` | ⏳ | Actions | *Independent.* It extends `AbstractAction` and takes no type from rows 24a to 24h. |
 | 24j | Action registry | `ui/action`: `Actions` | ⏳ | Actions | It holds an instance of each action of rows 24a to 24h, so it is reviewed after all of them. *Up the table:* `ScoreViewController` (25v). |
 | 26f9 | Menus | `ui/menu`; `ui/platform/mac`: `MacNativeMenuController` | ⏳ | Actions | After 24j, 23a, 26f2 and 28a: the menus read `Actions`, `MenuController` reads `RecentDocumentsManager`, and `MacNativeMenuController` reads `ObjC` and handles `DialogVisibilityDidChangeNotification`. `MacNativeMenuController` is here because `MenuController` is its only reader. Above row 25i because `TupletPopupButton` reads `TupletMenuItems`, and `MainFrame` reads `MenuController`. |
@@ -270,7 +270,7 @@ table, never up the numbers.
 | 25k | Score component base | `ui/component/score`: `ScoreComponent`, `EntryGesture` | ⏳ | Score view | After 26b: `ScoreComponent` reads `ViewScale`. *Up the table:* `PlaybackController` (26f11). |
 | 25l | Overlays | `ui/component/score`: `OverlayHost`, `LineOverlayComponent`, `InsertionMarkerOverlay`; `ui/component`: `InsertionPointOverlay` | ⏳ | Score view | After 19c: `InsertionMarkerOverlay` reads `ScoreColors`. `InsertionPointOverlay` is here because `InsertionPointMode` shows it together with the marker. *Up the table:* `LineComponent` (25s). |
 | 25m | Starting mark prompt | `ui/component`: `StartingMarkPrompt` | ⏳ | Components | After 26c: it reads `LocalizedMessage` and `OptionDialogs`. |
-| 25n | Lint marks | `ui/component/score`: `LintCallout`, `LintCalloutController`, `LintToolTipPlacement`; `message/notification`: `LintCalloutWasDismissedNotification`, `LintMarkWasHoveredNotification` | ⏳ | Score view | After 26f8: `LintCalloutController` handles `ZoomDidChangeNotification`. `LintCalloutController` posts the first notification, and `LineComponent` (25s) posts the second. |
+| 25n | Lint marks | `ui/component/score`: `LintCallout`, `LintCalloutController`, `LintToolTipPlacement`; `message/notification`: `LintCalloutWasDismissedNotification`, `LintMarkWasHoveredNotification` | ⏳ | Score view | After 26f8: `LintCalloutController` handles `ZoomWillChangeNotification`. `LintCalloutController` posts the first notification, and `LineComponent` (25s) posts the second. |
 | 25o | Messages panel | `ui/component`: `ReportPanel`; `message/notification`: `LintMarkSelectionDidChangeNotification` | ⏳ | Score view | After 29 and 25n: `ReportPanel` reads `ObservableValue` and `ValueProperty`, and it handles `LintCalloutWasDismissedNotification`. |
 | 25p | Lyric editor | `ui/component`: `LyricEditor` | ⏳ | Score view | After 25a, 26c and 26e: it extends `MyJTextField` and reads `OptionDialogs` and `FitRefusals`. *Up the table:* `LineComponent` (25s). |
 | 25q | Pitch moves | `ui/component/score`: `NoteDragHandler`, `PitchShifter` | ⏳ | Score view | After 22, 26d and 28a: `NoteDragHandler` reads `EditModeManager` and `Mode`, and both types read `Prefs`. *Up the table:* `PreviewElementManager` (25r), `LineComponent` (25s) and `MidiController` (26f10). |
@@ -456,7 +456,7 @@ the reason for it is still in hand.
   instance of (25z); move overlay ownership onto `OverlayHost`/`ScoreView` so a
   discarded view takes its overlays with it (25r).
 - **→ Pass 25r.** `PreviewElementManager` subscribes in its constructor, and
-  `SongScribe.buildMainWindow` (`SongScribe.java:209`) constructs the one
+  `SongScribe.buildMainWindow` (`SongScribe.java:211`) constructs the one
   instance and drops it, since the bus holds it strongly. A headless conversion
   never calls `buildMainWindow`, so it subscribes no preview handler. The
   instance exists only to be subscribed: all of its state — `hover`,
@@ -816,8 +816,8 @@ the reason for it is still in hand.
   existence check from each, because a file can vanish between a check and the read, and each check showed
   its own alert. Do not add one back: the *Settled promises* lines on a missing file depend on it.
 - **→ Pass 25v.** *Settled promises* (*Page and display*) says that a score at 100% is life-size on
-  every display. `ViewScale.factor()` (`ui/ViewScale.java`) folds in `GraphicUtils.physicalDpi()`, the
-  physical dpi of the main display when the app started. Pass 18a made this change. A window on
+  every display. Each conversion of `ViewScale` (`ui/ViewScale.java`) holds `DISPLAY_FACTOR`, which comes
+  from `GraphicUtils.physicalDpi()`, the physical dpi of the main display when the app started. A window on
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).

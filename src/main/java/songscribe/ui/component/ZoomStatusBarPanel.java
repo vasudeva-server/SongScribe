@@ -22,9 +22,10 @@ package songscribe.ui.component;
 
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 import javax.swing.Action;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
@@ -37,14 +38,12 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.util.UIUtils;
 
-/**
- * Status-bar cluster of zoom controls. The slider changes the zoom continuously as it drags,
- * unlike the buttons and menu, which step between the discrete stops.
- */
+/** Status-bar cluster of zoom controls. */
 public final class ZoomStatusBarPanel extends JPanel {
 
     private static final int BUTTON_SIZE_VIEW_PX = 24;
@@ -57,7 +56,11 @@ public final class ZoomStatusBarPanel extends JPanel {
     private final JButton percentButton = new JButton();
     private final JPopupMenu percentMenu = new JPopupMenu();
 
-    private final Map<ZoomPercent, JCheckBoxMenuItem> levelItems = new LinkedHashMap<>();
+    private final Map<ZoomPercent, JCheckBoxMenuItem> stopItems = new HashMap<>();
+
+    // A click reverses the mark of an ungrouped check box item, even when the zoom does not change
+    // and so nothing sets the mark again. A group does not let a click clear its selected item.
+    private final ButtonGroup stopGroup = new ButtonGroup();
 
     private final JSlider zoomSlider = new JSlider(
         ZoomPercent.MIN.value(),
@@ -85,6 +88,7 @@ public final class ZoomStatusBarPanel extends JPanel {
         add(new ZoomButton(Actions.ZOOM_IN_ACTION));
 
         buildPercentMenu(scoreView);
+        percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
         percentButton.setFocusable(false);
         percentButton.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         percentButton.addActionListener(event -> percentMenu.show(percentButton, 0, percentButton.getHeight()));
@@ -94,18 +98,20 @@ public final class ZoomStatusBarPanel extends JPanel {
     }
 
     private void buildPercentMenu(ScoreView scoreView) {
-        for (var levelPercent : ZoomController.ZOOM_LEVEL_PERCENTS) {
-            var item = new JCheckBoxMenuItem(Strings.get(Strings.STATUS_ZOOM_PERCENT, levelPercent.value()));
-            item.addActionListener(event -> ZoomController.setZoomPercent(scoreView, levelPercent));
+        for (var stop : ZoomStop.values()) {
+            var stopPercent = stop.getPercent();
+            var item = new JCheckBoxMenuItem(Strings.get(Strings.STATUS_ZOOM_PERCENT, stopPercent.value()));
+            item.addActionListener(event -> ZoomController.setZoomPercent(scoreView, stopPercent));
 
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
-            Actions.ZOOM_LEVEL_ACTIONS.stream()
-                .filter(action -> action.getZoomPercent().equals(levelPercent))
+            Actions.ZOOM_STOP_ACTIONS.stream()
+                .filter(action -> action.getZoomStop() == stop)
                 .findFirst()
                 .ifPresent(action -> item.setAccelerator(action.getAccelerator()));
 
-            levelItems.put(levelPercent, item);
+            stopItems.put(stopPercent, item);
+            stopGroup.add(item);
             percentMenu.add(item);
         }
     }
@@ -113,7 +119,14 @@ public final class ZoomStatusBarPanel extends JPanel {
     private void updateState(ZoomPercent currentPercent) {
         percentButton.setText(Strings.get(Strings.STATUS_ZOOM_PERCENT, currentPercent.value()) + DROP_DOWN_ARROW);
         zoomSlider.setValue(currentPercent.value());
-        levelItems.forEach((levelPercent, item) -> item.setSelected(levelPercent.equals(currentPercent)));
+        var currentItem = stopItems.get(currentPercent);
+
+        if (currentItem == null) {
+            // A group ignores setSelected(false) on its selected item.
+            stopGroup.clearSelection();
+        } else {
+            currentItem.setSelected(true);
+        }
     }
 
     private static final class ZoomButton extends JButton {

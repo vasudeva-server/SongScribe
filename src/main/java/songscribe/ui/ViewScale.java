@@ -41,15 +41,13 @@ import songscribe.util.GraphicUtils;
  */
 public final class ViewScale {
 
-    private static final int NATURAL_ZOOM_PERCENT = 100;
-
     private static final double DISPLAY_FACTOR = displayFactor();
 
     /**
      * The scale of what is drawn on the screen outside a view, such as a dialog preview: natural
      * size, whatever zoom any view shows.
      */
-    public static final ViewScale NATURAL = new ViewScale(new ZoomPercent(NATURAL_ZOOM_PERCENT));
+    public static final ViewScale NATURAL = at(ZoomPercent.NATURAL);
 
     private final ZoomPercent zoomPercent;
 
@@ -57,13 +55,17 @@ public final class ViewScale {
      * A zoom that a view can show: any whole percent of natural size from {@link #MIN} to
      * {@link #MAX}, not only a discrete zoom stop.
      */
-    public record ZoomPercent(int value) {
+    public record ZoomPercent(int value) implements Comparable<ZoomPercent> {
 
         private static final int MIN_VALUE = 50;
+
+        private static final int NATURAL_VALUE = 100;
 
         private static final int MAX_VALUE = 800;
 
         public static final ZoomPercent MIN = new ZoomPercent(MIN_VALUE);
+
+        public static final ZoomPercent NATURAL = new ZoomPercent(NATURAL_VALUE);
 
         public static final ZoomPercent MAX = new ZoomPercent(MAX_VALUE);
 
@@ -73,7 +75,39 @@ public final class ViewScale {
             }
         }
 
-        public static ZoomPercent nearest(int percent) {
+        /**
+         * The whole percent nearest to this percent times {@code factor}, or the limit that it
+         * passes: {@link #MIN} or {@link #MAX}. A factor near 1 can give this same percent.
+         */
+        public ZoomPercent scaledBy(double factor) {
+            return nearest(Math.round(value * factor));
+        }
+
+        /**
+         * As {@link #scaledBy}, but a factor above 1 gives at least one percent more than this, and
+         * a factor below 1 at least one percent less, unless this is already the limit in that
+         * direction. A factor of 1 gives this percent.
+         */
+        public ZoomPercent scaledByAtLeastOnePercent(double factor) {
+            var scaled = scaledBy(factor);
+
+            if (scaled.equals(this)) {
+                return nearest(value + (long) Math.signum(factor - 1));
+            }
+
+            return scaled;
+        }
+
+        public double ratioTo(ZoomPercent other) {
+            return value / (double) other.value;
+        }
+
+        @Override
+        public int compareTo(ZoomPercent other) {
+            return Integer.compare(value, other.value);
+        }
+
+        private static ZoomPercent nearest(long percent) {
             return new ZoomPercent(Math.clamp(percent, MIN_VALUE, MAX_VALUE));
         }
     }
@@ -82,16 +116,16 @@ public final class ViewScale {
         this.zoomPercent = zoomPercent;
     }
 
+    public static ViewScale at(ZoomPercent zoomPercent) {
+        return new ViewScale(zoomPercent);
+    }
+
     public ZoomPercent getZoomPercent() {
         return zoomPercent;
     }
 
-    public ViewScale withZoomPercent(ZoomPercent zoomPercent) {
-        return new ViewScale(zoomPercent);
-    }
-
     private double viewPxPerDocPx() {
-        return zoomPercent.value() / (double) NATURAL_ZOOM_PERCENT * DISPLAY_FACTOR;
+        return zoomPercent.ratioTo(ZoomPercent.NATURAL) * DISPLAY_FACTOR;
     }
 
     public double viewPxPerSs() {

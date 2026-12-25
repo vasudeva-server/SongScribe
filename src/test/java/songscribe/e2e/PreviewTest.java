@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
@@ -41,6 +42,7 @@ import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
@@ -60,7 +62,8 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * pitches. The pointer reaches every staff position of a line, also where the staves are as near to
  * each other as they can be, and it reaches the outer half of the highest and the lowest position.
  * After a change of the song, the preview stands where the pointer is on the new layout, although
- * the mouse does not move after the click that makes the change.
+ * the mouse does not move after the click that makes the change. After a zoom from the keyboard, it
+ * stands where the pointer is on the zoomed staff.
  */
 class PreviewTest extends E2ETest {
 
@@ -70,7 +73,9 @@ class PreviewTest extends E2ETest {
     /** A point this far outside the center of a position is still nearer to it than to the next one. */
     private static final int INTO_OUTER_HALF_VIEW_PX = 1;
 
-    private static final StaffPosition FIRST_STEP = new StaffPosition(-1);
+    private static final StaffPosition BOTTOM_STAFF_LINE = new StaffPosition(StaffPosition.OUTERMOST_STAFF_LINE_SP);
+
+    private static final StaffPosition FIRST_STEP= new StaffPosition(-1);
     private static final StaffPosition SECOND_STEP = new StaffPosition(-2);
     private static final StaffPosition THIRD_STEP = new StaffPosition(-3);
 
@@ -170,6 +175,36 @@ class PreviewTest extends E2ETest {
         assertThat(hover.staffPosition()).as("the preview keeps the position of the click").isEqualTo(StaffPosition.MIN);
         assertThat(hover.insertionIndex()).as("the preview is at the new note").isEqualTo(newNoteIndex);
         assertThat(hover.overElementX()).as("the pointer is over the new note").isTrue();
+    }
+
+    @Test
+    void testAZoomPlacesThePreviewWhereThePointerIsOnTheZoomedStaff() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+
+        // A zoom from the keyboard keeps the top edge of the view in place. With the line at that edge,
+        // the pointer moves up by a few positions only and is still on the staff after the zoom.
+        score.zoomTo(ZoomStop.PERCENT_300);
+        var lastNoteBounds = score.elementBoundsInView(SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
+        score.scrollViewTo(new Point(
+            Math.max(0, (int) lastNoteBounds.getCenterX() - score.viewRect().width / 2),
+            score.lineBoundsInView(FIRST_LINE).y));
+
+        var pointer = score.insertionPoint(FIRST_LINE, BOTTOM_STAFF_LINE);
+        pointer.translate(CLEAR_OF_NEW_NOTE_X_VIEW_PX, 0);
+        app.robot().moveMouse(pointer);
+        app.pause();
+        assertThat(requirePreviewHover().staffPosition()).as("the preview before the zoom").isEqualTo(BOTTOM_STAFF_LINE);
+
+        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+
+        var positionAfterZoom = score.staffPositionAt(FIRST_LINE, pointer);
+        assertThat(positionAfterZoom).as("the zoom moves the staff under the pointer").isNotEqualTo(BOTTOM_STAFF_LINE);
+        assertThat(requirePreviewHover().staffPosition())
+            .as("the preview is where the pointer is on the zoomed staff")
+            .isEqualTo(positionAfterZoom);
+
+        app.restoreWindow();
     }
 
     private void assertOneElementEntered(int lineIndex, int countBefore) {

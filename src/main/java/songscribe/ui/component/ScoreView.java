@@ -27,6 +27,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
@@ -51,7 +52,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
-import songscribe.binding.ValueProperty;
+import songscribe.binding.ObservableView;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
@@ -72,7 +73,7 @@ import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
-import songscribe.message.notification.ZoomDidChangeNotification;
+import songscribe.message.notification.ZoomWillChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
@@ -123,9 +124,10 @@ public final class ScoreView
 
     private static final String DISABLED_KEY_BINDING = "none";
 
-    private ViewScale viewScale = ViewScale.NATURAL.withZoomPercent(ZoomController.DEFAULT_ZOOM_PERCENT);
+    private ViewScale viewScale = ViewScale.at(ZoomController.DEFAULT_ZOOM_PERCENT);
 
-    private final ValueProperty<ViewScale.ZoomPercent> zoomPercent = new ValueProperty<>(viewScale.getZoomPercent());
+    private final ObservableView<ViewScale.ZoomPercent> zoomPercent =
+        new ObservableView<>(() -> viewScale.getZoomPercent());
 
     // Effects this view declares on its own state. Never disposed: every ScoreView lives
     // for the process, so there is no retirement to release them at.
@@ -775,20 +777,24 @@ public final class ScoreView
     }
 
     /**
-     * Notifies after the zoom is applied and the view re-laid out; its value equals
-     * {@code getViewScale().getZoomPercent()} wherever an observer runs.
+     * Notifies after the zoom is applied and the view is laid out again.
      */
     public ObservableValue<ViewScale.ZoomPercent> zoomPercent() {
         return zoomPercent;
     }
 
     /**
-     * Runs at {@link ZoomDidChangeNotification#APPLY_PRIORITY} so the zoom is applied before
-     * other handlers react.
+     * {@code pointer} is in this view's coordinates before the zoom; null means no pointer.
      */
-    @Handler(priority = ZoomDidChangeNotification.APPLY_PRIORITY)
-    public void zoomDidChangeApplyZoom(ZoomDidChangeNotification message) {
-        applyZoomPercent(message.getNewZoomPercent(), message.getAnchorPoint());
+    public void zoomTo(ViewScale.ZoomPercent percent, @Nullable Point pointer) {
+        if (percent.equals(viewScale.getZoomPercent())) {
+            return;
+        }
+
+        MessageCenter.post(new ZoomWillChangeNotification());
+        runWithoutViewportBlit(pane -> applyZoomPercentAndReanchor(pane.getViewport(), percent, pointer));
+        repaint();
+        zoomPercent.notifyObservers();
     }
 
     @Handler
@@ -812,31 +818,15 @@ public final class ScoreView
     }
 
     /**
-     * {@code anchorPoint} is in this view's content coordinates; when null, anchors at the
-     * viewport's horizontal center and top edge.
-     */
-    private void applyZoomPercent(ViewScale.ZoomPercent newPercent, @Nullable Point anchorPoint) {
-        runWithoutViewportBlit(pane -> applyZoomPercentAndReanchor(pane, newPercent, anchorPoint));
-        repaint();
-        zoomPercent.set(viewScale.getZoomPercent());
-    }
-
-    /**
      * Leaves the scroll position alone.
      */
     private void applyZoomPercentAndRelayout(ViewScale.ZoomPercent newPercent) {
-        viewScale = viewScale.withZoomPercent(newPercent);
+        viewScale = ViewScale.at(newPercent);
 
-        // Drop every cached pixel size in the score tree first: layoutPage reads
+        // Drop every cached pixel size in the score tree first: the layout reads
         // mainPanel's preferred size, and that read must already reflect the new zoom.
         invalidateTree(this);
-
-        // Recompute the canvas's preferred size at the new zoom before re-layout.
         relayoutPage();
-
-        // Force synchronous re-layout so the new (post-zoom) sizes are realized before
-        // anything reads them; plain revalidate() is async and would leave stale sizes.
-        scorePanel.invalidate();
     }
 
     /**
@@ -858,81 +848,39 @@ public final class ScoreView
         }
     }
 
-    /**
-     * The anchor is captured before {@link #applyZoomPercentAndRelayout}, while bounds still
-     * describe the old zoom.
-     */
     private void applyZoomPercentAndReanchor(
-        JScrollPane scoreScrollPane,
+        JViewport viewport,
         ViewScale.ZoomPercent newPercent,
-        @Nullable Point anchorPoint
+        @Nullable Point pointer
     ) {
-        var viewport = scoreScrollPane.getViewport();
-        var extentSize = viewport.getExtentSize();
+        var viewportInScore = SwingUtilities.convertRectangle(
+            viewport,
+            new Rectangle(viewport.getExtentSize()),
+            this
+        );
+        var anchor = pointer == null
+            ? ZoomAnchor.withoutPointer(viewportInScore)
+            : ZoomAnchor.atPointer(pointer, viewportInScore);
+        var zoomRatio = newPercent.ratioTo(viewScale.getZoomPercent());
 
-        Point anchorViewportOffset;
-        Point anchorContentPoint;
-
-        if (anchorPoint == null) {
-            anchorViewportOffset = new Point(extentSize.width / 2, 0);
-
-            // Convert the anchor to ScoreView-content coordinates using the pre-revalidate
-            // bounds — component bounds still reflect the old zoom at this point.
-            anchorContentPoint = SwingUtilities.convertPoint(viewport, anchorViewportOffset, this);
-        } else {
-            // anchorPoint already arrives in ScoreView-content coordinates (it comes
-            // from a MouseEvent whose listener is registered directly on this view).
-            anchorContentPoint = anchorPoint;
-            anchorViewportOffset = SwingUtilities.convertPoint(this, anchorPoint, viewport);
-        }
-
-        var oldPercent = viewScale.getZoomPercent();
         applyZoomPercentAndRelayout(newPercent);
 
-        scoreScrollPane.validate();
-
-        var zoomRatio = newPercent.value() / (double) oldPercent.value();
-        var view = viewport.getView();
-
-        var contentOrigin = SwingUtilities.convertPoint(this, 0, 0, view);
-
-        var newViewPosition = computeAnchoredViewPosition(
-            anchorContentPoint,
-            zoomRatio,
-            contentOrigin,
-            anchorViewportOffset,
-            viewport.getViewSize(),
-            extentSize
-        );
-
-        viewport.setViewPosition(newViewPosition);
+        var scoreOrigin = SwingUtilities.convertPoint(this, 0, 0, viewport.getView());
+        viewport.setViewPosition(anchor.scrollPositionAfterZoom(zoomRatio, scoreOrigin, scrollRange(viewport)));
     }
 
     /**
-     * {@code anchorContentPoint} is in old-zoom content coordinates, {@code anchorViewportOffset}
-     * in viewport-local coordinates.
+     * Valid only until the next layout, which can show or hide a scroll bar and so resize the
+     * viewport.
      */
-    static Point computeAnchoredViewPosition(
-        Point anchorContentPoint,
-        double zoomRatio,
-        Point contentOrigin,
-        Point anchorViewportOffset,
-        Dimension viewSize,
-        Dimension extentSize
-    ) {
-        var scaledAnchorX = anchorContentPoint.x * zoomRatio;
-        var scaledAnchorY = anchorContentPoint.y * zoomRatio;
+    private static Dimension scrollRange(JViewport viewport) {
+        var viewSize = viewport.getViewSize();
+        var extentSize = viewport.getExtentSize();
 
-        var targetX = contentOrigin.x + scaledAnchorX - anchorViewportOffset.x;
-        var targetY = contentOrigin.y + scaledAnchorY - anchorViewportOffset.y;
-
-        var maxX = Math.max(0, viewSize.width - extentSize.width);
-        var maxY = Math.max(0, viewSize.height - extentSize.height);
-
-        var clampedX = (int) Math.round(Math.clamp(targetX, 0, maxX));
-        var clampedY = (int) Math.round(Math.clamp(targetY, 0, maxY));
-
-        return new Point(clampedX, clampedY);
+        return new Dimension(
+            Math.max(0, viewSize.width - extentSize.width),
+            Math.max(0, viewSize.height - extentSize.height)
+        );
     }
 
     @Nullable

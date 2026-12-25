@@ -55,7 +55,7 @@ import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
-import songscribe.ui.ViewScale.ZoomPercent;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
@@ -256,10 +256,10 @@ final class ScoreDriver {
         }
     }
 
-    /** @param percent a zoom stop that has a keyboard shortcut */
-    void zoomTo(ZoomPercent percent) {
-        app.pressShortcut(Actions.ZOOM_LEVEL_ACTIONS.stream()
-            .filter(action -> action.getZoomPercent().equals(percent))
+    /** @param stop one that has a keyboard shortcut */
+    void zoomTo(ZoomStop stop) {
+        app.pressShortcut(Actions.ZOOM_STOP_ACTIONS.stream()
+            .filter(action -> action.getZoomStop() == stop)
             .findFirst()
             .orElseThrow());
     }

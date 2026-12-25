@@ -205,9 +205,11 @@ public final class SongScribe {
     public static MainFrame buildMainWindow() {
         UIUtils.installEagerFonts();
 
-        // A process listener is kept by the bus, so nothing here needs to keep it.
-        new PreviewElementManager();
+        var mainFrame = MainFrame.getInstance();
 
-        return MainFrame.getInstance();
+        // A process listener is kept by the bus, so nothing here needs to keep it.
+        new PreviewElementManager(mainFrame.getScoreView());
+
+        return mainFrame;
     }
 }

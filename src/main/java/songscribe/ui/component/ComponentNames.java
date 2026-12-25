@@ -28,6 +28,7 @@ public final class ComponentNames {
     public static final String SCORE = "score";
     public static final String MODE_CYCLE_BUTTON = "btn-mode-cycle";
     public static final String LINE_PREFIX = "line-";
+    public static final String ZOOM_PERCENT_BUTTON = "btn-zoom-percent";
 
     public static String line(int index) {
         return LINE_PREFIX + index;

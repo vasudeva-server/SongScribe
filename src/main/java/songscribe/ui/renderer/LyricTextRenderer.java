@@ -22,9 +22,11 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.layout.LyricBoxLayout;
+import songscribe.ui.ViewScale;
 import songscribe.util.GraphicsState;
 
 /**
@@ -77,7 +79,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         var lyricFontMetrics = invariants.getLyricFontMetrics();
         var viewScale = invariants.getViewScale();
         var viewPxPerSs = viewScale.viewPxPerSs();
-        var yViewPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
+        var yViewPx = viewScale.toViewPx(new Ss(layoutResult.lyricBaselineYSsInLine())).positionPx();
 
         try (var _ = GraphicsState.save(g2)) {
             // Strip the staff-space → pixel transform (which also carries the current
@@ -94,18 +96,18 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
 
             for (var box : boxes) {
                 g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
-                drawBox(g2, box, viewPxPerSs, yViewPx);
+                drawBox(g2, box, viewScale, yViewPx);
             }
 
             if (placeholder != null) {
                 g2.setFont(viewScale.toViewFont(lyricFontMetrics.placeholderFont()));
                 g2.setColor(ScoreColors.getLintColor());
-                drawBox(g2, placeholder, viewPxPerSs, yViewPx);
+                drawBox(g2, placeholder, viewScale, yViewPx);
             }
         }
     }
 
-    private static void drawBox(Graphics2D g2, LyricBoxLayout box, double viewPxPerSs, int yViewPx) {
-        g2.drawString(box.text(), (int) Math.round(box.xSs() * viewPxPerSs), yViewPx);
+    private static void drawBox(Graphics2D g2, LyricBoxLayout box, ViewScale viewScale, int yViewPx) {
+        g2.drawString(box.text(), viewScale.toViewPx(new Ss(box.xSs())).positionPx(), yViewPx);
     }
 }

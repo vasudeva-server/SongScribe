@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.Arrays;
 import java.util.function.Predicate;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -30,7 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.lint.LintMark;
-import songscribe.ui.ViewScale.ZoomPercent;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,15 +47,23 @@ class LintToolTipPositionTest extends E2ETest {
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
 
     private enum Kind {
-        REPEAT(MessagesPanelDriver::isRepeatMark),
-        MISSING_LYRIC(MessagesPanelDriver::isMissingLyricMark),
-        ANNOTATION(mark -> mark instanceof LintMark.FlaggedAnnotation);
+        REPEAT(LintMark.Flagged.class, MessagesPanelDriver::isRepeatMark),
+        MISSING_LYRIC(LintMark.MissingLyric.class, MessagesPanelDriver::isMissingLyricMark),
+        ANNOTATION(LintMark.FlaggedAnnotation.class, LintMark.FlaggedAnnotation.class::isInstance);
 
+        private final Class<? extends LintMark> markClass;
         private final Predicate<LintMark> matches;
 
-        Kind(Predicate<LintMark> matches) {
+        Kind(Class<? extends LintMark> markClass, Predicate<LintMark> matches) {
+            this.markClass = markClass;
             this.matches = matches;
         }
+    }
+
+    @Test
+    void testTheKindsCoverEveryLintMark() {
+        assertThat(Arrays.stream(Kind.values()).<Class<?>>map(kind -> kind.markClass))
+            .containsExactlyInAnyOrder(LintMark.class.getPermittedSubclasses());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -84,7 +93,7 @@ class LintToolTipPositionTest extends E2ETest {
     void testAZoomedRowScrollsItsAnnotationClearOfTheViewsRightEdge() {
         load();
         var row = panel.lintRowOf(Kind.ANNOTATION.matches);
-        score.zoomTo(ZoomPercent.MAX);
+        score.zoomTo(ZoomStop.HIGHEST);
         score.scrollViewTo(new Point(0, score.lineBoundsInView(LINE).y));
         assertThat(itemOnScreen(row).getMaxX()).as("the zoom puts the annotation right of the view")
             .isGreaterThan(viewportOnScreen().getMaxX());
@@ -92,6 +101,8 @@ class LintToolTipPositionTest extends E2ETest {
         panel.clickRow(row);
 
         var item = itemOnScreen(row);
+        assertThat(item.getMinX()).as("the left edge of the annotation is in the view")
+            .isGreaterThanOrEqualTo(viewportOnScreen().getMinX());
         assertThat(item.getMaxX()).as("a space is left right of the annotation")
             .isLessThan(viewportOnScreen().getMaxX());
         assertBelow(item);
