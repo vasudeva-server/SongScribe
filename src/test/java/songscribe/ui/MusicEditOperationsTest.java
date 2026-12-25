@@ -20,19 +20,21 @@
 
 package songscribe.ui;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.Key;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -44,23 +46,14 @@ import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 
 /**
- * A beam turns as a whole when the user flips the stems of the selection or returns them to
- * automatic, also when the selection holds only a note tied to a note of the beam.
+ * When the user flips the stems of the selection or returns them to automatic, a beam turns as a
+ * whole, and a tied note turns the note at the other end of its tie when neither is in a beam. A
+ * beam and a note outside it do not turn each other, also when a tie joins them.
  */
 class MusicEditOperationsTest extends UnitTest {
 
-    private static final int BEAMED_LINE = 0;
-    private static final int LINE_AFTER_BEAMED = 1;
-
-    /** The two quavers under the beam in every song here. */
-    private static final ElementRange BEAMED = new ElementRange(0, 1);
-
-    /** The note after the beam, which the last note of the beam is tied to. */
-    private static final ElementRange TIED_ON_BEAMED_LINE = ElementRange.single(BEAMED.end() + 1);
-
-    private static final ElementRange TIED_ON_NEXT_LINE = ElementRange.single(0);
-
-    private static final String BEAM_TIED_WITHIN_LINE = "Q Q ~ Q";
+    private static final int FIRST_LINE = 0;
+    private static final int SECOND_LINE = 1;
 
     private SelectionCoordinator coordinator;
     private MusicEditOperations operations;
@@ -72,84 +65,119 @@ class MusicEditOperationsTest extends UnitTest {
         operations = new MusicEditOperations(coordinator);
     }
 
+    private record Place(int line, ElementRange range) {
+
+        List<StaffElement> elements(Song song) {
+            return song.getLine(line).getElements(range);
+        }
+    }
+
     /**
-     * A song whose first two notes a beam is to join, and a selection in it.
+     * A song of notes, and a selection in it.
      *
-     * @param description  the selection, as the test's display name
-     * @param notations    the compact notation of each line
-     * @param selectedLine the index of the line that holds the selection
-     * @param selected     the selected elements
+     * @param description the selection, as the test's display name
+     * @param notations   the compact notation of each line
+     * @param beams       the notes that each beam is to join
+     * @param selected    the selected notes
+     * @param turned      the notes that must turn; every other note must keep its stem
      */
-    private record StemCase(String description, List<String> notations, int selectedLine, ElementRange selected) {
+    private record StemCase(
+        String description, List<String> notations, List<Place> beams, Place selected, Place turned) {
 
         Song song() {
-            return compactSong(Key.NO_ACCIDENTALS, notations.toArray(String[]::new));
+            var song = compactSong(Key.NO_ACCIDENTALS, notations.toArray(String[]::new));
+
+            for (var beam : beams) {
+                addInEdit(song, () -> beamOver(song.getLine(beam.line()), beam.range()));
+            }
+
+            return song;
         }
     }
 
     static Stream<StemCase> stemCases() {
+        var firstNote = new Place(FIRST_LINE, ElementRange.single(0));
+        var firstPair = new Place(FIRST_LINE, new ElementRange(0, 1));
+        var tiedAfterBeam = new Place(FIRST_LINE, ElementRange.single(2));
+        var secondPair = new Place(FIRST_LINE, new ElementRange(2, 3));
+        var tiedOnNextLine = new Place(SECOND_LINE, ElementRange.single(0));
+
+        var tiedWithinLine = List.of("Q Q ~ Q");
+        var tiedAcrossLines = List.of("Q Q ~", "Q");
+        var firstBeam = List.of(firstPair);
+
         return Stream.of(
-            new StemCase("the beam", List.of(BEAM_TIED_WITHIN_LINE), BEAMED_LINE, BEAMED),
-            new StemCase("only a note tied to a note of the beam",
-                List.of(BEAM_TIED_WITHIN_LINE), BEAMED_LINE, TIED_ON_BEAMED_LINE),
-            new StemCase("only a note on the next line, tied to a note of the beam",
-                List.of("Q Q ~", "Q"), LINE_AFTER_BEAMED, TIED_ON_NEXT_LINE)
+            new StemCase("a beam tied to an unbeamed note", tiedWithinLine, firstBeam, firstPair, firstPair),
+            new StemCase("a beam tied to an unbeamed note on the next line",
+                tiedAcrossLines, firstBeam, firstPair, firstPair),
+            new StemCase("one note of a beam", tiedWithinLine, firstBeam, firstNote, firstPair),
+            new StemCase("an unbeamed note tied to a beam", tiedWithinLine, firstBeam, tiedAfterBeam, tiedAfterBeam),
+            new StemCase("an unbeamed note tied to a beam on the line before",
+                tiedAcrossLines, firstBeam, tiedOnNextLine, tiedOnNextLine),
+            new StemCase("a beam tied to another beam",
+                List.of("Q Q ~ Q Q"), List.of(firstPair, secondPair), firstPair, firstPair),
+            new StemCase("a beam that another beam is tied to",
+                List.of("Q Q ~ Q Q"), List.of(firstPair, secondPair), secondPair, secondPair),
+            new StemCase("one of two unbeamed tied notes", List.of("Q ~ Q"), List.of(), firstNote, firstPair)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("stemCases")
-    void testAFlipTurnsEveryNoteOfTheBeam(StemCase testCase) {
+    void testAFlipTurnsOnlyTheNotesThatTurnTogether(StemCase testCase) {
         var song = testCase.song();
-        var beam = addBeam(song);
-        var flipped = beam.direction().opposite();
-        select(song, testCase.selectedLine(), testCase.selected());
+        var original = directions(song);
+        select(song, testCase.selected());
 
         operations.flipStemDirection();
 
-        assertBeamPoints(beam, flipped);
+        assertOpposedTo(original, song, testCase.turned().elements(song));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("stemCases")
-    void testAReturnToAutomaticTurnsEveryNoteOfTheBeam(StemCase testCase) {
+    void testAReturnToAutomaticTurnsOnlyTheNotesThatTurnTogether(StemCase testCase) {
         var song = testCase.song();
-        var beam = addBeam(song);
-        var automatic = beam.direction();
-        select(song, BEAMED_LINE, BEAMED);
-        operations.flipStemDirection();
-        select(song, testCase.selectedLine(), testCase.selected());
+        flipEveryNote(song);
+        var flipped = directions(song);
+        select(song, testCase.selected());
 
         operations.autoStemDirection();
 
-        assertBeamPoints(beam, automatic);
+        assertOpposedTo(flipped, song, testCase.turned().elements(song));
     }
 
-    @Test
-    void testAFlipOfTheTiedNoteAfterAFlipOfTheBeamTurnsTheWholeBeamBack() {
-        var song = compactSong(Key.NO_ACCIDENTALS, BEAM_TIED_WITHIN_LINE);
-        var beam = addBeam(song);
-        var original = beam.direction();
-        select(song, BEAMED_LINE, BEAMED);
-        operations.flipStemDirection();
-        select(song, BEAMED_LINE, TIED_ON_BEAMED_LINE);
-
-        operations.flipStemDirection();
-
-        assertBeamPoints(beam, original);
+    private void flipEveryNote(Song song) {
+        for (var line : song.getLines()) {
+            coordinator.selectRange(line, new ElementRange(0, line.elementCount() - 1));
+            operations.flipStemDirection();
+        }
     }
 
-    private static Beam addBeam(Song song) {
-        return addInEdit(song, () -> beamOver(song.getLine(BEAMED_LINE), BEAMED));
+    private void select(Song song, Place place) {
+        coordinator.selectRange(song.getLine(place.line()), place.range());
     }
 
-    private void select(Song song, int lineIndex, ElementRange range) {
-        coordinator.selectRange(song.getLine(lineIndex), range);
+    private static Map<NoteElement, Direction> directions(Song song) {
+        var directions = new LinkedHashMap<NoteElement, Direction>();
+
+        for (var line : song.getLines()) {
+            for (var element : line.getElements()) {
+                if (element instanceof NoteElement note) {
+                    directions.put(note, note.direction());
+                }
+            }
+        }
+
+        return directions;
     }
 
-    private static void assertBeamPoints(Beam beam, Direction direction) {
-        assertThat(beam.direction()).isEqualTo(direction);
-        assertThat(beam.members()).allSatisfy(
-            member -> assertThat(member.note().direction()).isEqualTo(direction));
+    private static void assertOpposedTo(
+        Map<NoteElement, Direction> before, Song song, List<StaffElement> turned) {
+
+        var expected = new LinkedHashMap<>(before);
+        expected.replaceAll((note, direction) -> turned.contains(note) ? direction.opposite() : direction);
+
+        assertThat(directions(song)).isEqualTo(expected);
     }
 }

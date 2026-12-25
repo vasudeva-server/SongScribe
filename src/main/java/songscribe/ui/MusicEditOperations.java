@@ -363,6 +363,15 @@ public final class MusicEditOperations {
             return beam != null ? new WholeBeam(beam) : new SingleNote(note);
         }
 
+        /**
+         * A tie turns two notes together only when neither is in a beam.
+         *
+         * @param tied the group of a note that a tie joins to a note of this group
+         */
+        default boolean turnsWith(StemGroup tied) {
+            return this instanceof SingleNote && tied instanceof SingleNote;
+        }
+
         default Direction direction() {
             return switch (this) {
                 case WholeBeam(var beam) -> beam.direction();
@@ -390,22 +399,44 @@ public final class MusicEditOperations {
     }
 
     /**
-     * The groups of the selected notes and of the notes tied to them. The ties of the other notes
-     * of a beam are not followed: they turn only because the beam turns as a whole.
+     * The groups of the selected notes and of the notes that turn with them. The ties of the other
+     * notes of a beam are not followed: they turn only because the beam turns as a whole.
      */
     private static Set<StemGroup> stemGroupsOf(ElementRangeInLine elementRange) {
         var groups = new LinkedHashSet<StemGroup>();
 
         for (var element : elementRange.elements()) {
             if (element instanceof NoteElement selected && selected.acceptsStemDirection()) {
-                selected.tieChain().stream()
-                    .filter(NoteElement::acceptsStemDirection)
-                    .map(StemGroup::of)
-                    .forEach(groups::add);
+                groups.addAll(tiedGroupsTurningWith(selected));
             }
         }
 
         return groups;
+    }
+
+    /**
+     * The group of the note, and each group that its ties reach before the first one that does not
+     * turn with it.
+     *
+     * @param selected a note in a line that accepts a stem direction
+     */
+    private static List<StemGroup> tiedGroupsTurningWith(NoteElement selected) {
+        var tiedNotes = selected.tieChain().stream().filter(NoteElement::acceptsStemDirection).toList();
+        var groups = tiedNotes.stream().map(StemGroup::of).toList();
+        var selectedIndex = tiedNotes.indexOf(selected);
+        var selectedGroup = groups.get(selectedIndex);
+        var first = selectedIndex;
+        var last = selectedIndex;
+
+        while (first > 0 && selectedGroup.turnsWith(groups.get(first - 1))) {
+            first--;
+        }
+
+        while (last < groups.size() - 1 && selectedGroup.turnsWith(groups.get(last + 1))) {
+            last++;
+        }
+
+        return groups.subList(first, last + 1);
     }
 
     private static Stem changedStem(StemGroup group, StemDirectionChange change) {

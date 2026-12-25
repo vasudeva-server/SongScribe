@@ -33,6 +33,12 @@ when the user changes the decision.
 - A click with a double barline, or any other bar, on the barline that a cautionary draws replaces it, and
   a click with a single barline changes it back.
 
+**Stems**
+
+- Flip Stem and Auto Stem on a tied note also turn the note at the other end of the tie, when neither note is in
+  a beam. A tie never turns a beam: a beam turns only when one of its own notes is selected, and it then turns no
+  note outside it, also not another beam that a tie joins to it.
+
 **Hairpins**
 
 - A hairpin keeps its minimum length, 2 staff spaces, while the line has room. On a line that would otherwise
