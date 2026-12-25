@@ -32,7 +32,7 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
-import songscribe.layout.OpeningBeamOffsetLimits;
+import songscribe.layout.OpeningNoteOffsetLimits;
 
 /**
  * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
@@ -95,7 +95,7 @@ public final class Fixtures {
 
     /** What the app's loader makes of {@code file}, at the line width of the test songs. */
     public static SongLoadResult loadFile(File file) {
-        return SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
+        return SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
     }
 
     private static @Nullable Throwable causeOf(SongLoadResult result) {

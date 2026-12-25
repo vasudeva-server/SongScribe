@@ -285,24 +285,11 @@ public final class Tie {
             && left.direction() != right.direction();
     }
 
-    public boolean isAbove() {
-        return arcSign() < 0;
-    }
-
     /**
-     * The arc's sign in Y-down screen space: {@code +1} bulges downward (tie below the notes),
-     * {@code -1} upward (tie above).
-     *
-     * <p>Every reader of a tie's side takes it from here or from {@link #isAbove()}. A side
-     * computed a second time can put the drawn tie and the exported tie on different sides.
+     * The side of the notes that the tie is drawn on. Every reader takes the side from here: a side computed a
+     * second time can put the drawn tie and the exported tie on different sides.
      */
-    public int arcSign() {
-        // The one inversion from musical "above" to the arc sign. Do not derive ±1 in each
-        // branch of tieArcDirection instead.
-        return tieArcDirection().opposite().sign();
-    }
-
-    private Direction tieArcDirection() {
+    public Direction arcDirection() {
         var left = anchor();
         var right = end();
         var leftHasStem = left.getType().isNoteWithStem();

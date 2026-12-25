@@ -165,7 +165,7 @@ final class NoteSpanBuilder {
 
         var pmTied = factory.createTied();
         pmTied.setType(end == StartStop.START ? TiedType.START : TiedType.STOP);
-        pmTied.setOrientation(tie.isAbove() ? OverUnder.OVER : OverUnder.UNDER);
+        pmTied.setOrientation(tie.arcDirection().isUp() ? OverUnder.OVER : OverUnder.UNDER);
         NoteBuilder.addNotation(context, pmNote, pmTied);
     }
 

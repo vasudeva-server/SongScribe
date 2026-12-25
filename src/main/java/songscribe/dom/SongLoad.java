@@ -78,7 +78,7 @@ public final class SongLoad {
      * @invariant the song is open for editing: an edit to it records an undo entry and posts a
      *     {@link songscribe.message.notification.SongDidChangeNotification}
      * @invariant the load records nothing for undo and posts no notification
-     * @invariant each beamed note whose offset {@code offsetLimits} limits holds the limited
+     * @invariant each note whose offset {@code offsetLimits} limits holds the limited
      *     offset, and the report has one {@link ChangeHeading#NOTE_POSITIONS_CHANGED} entry for it,
      *     naming the note; the report has no such entry for any other note
      * @throws X when {@code build} throws it
@@ -92,12 +92,12 @@ public final class SongLoad {
      *     once the load stages have removed every mark that the song cannot keep
      */
     public static <X extends Exception, Y extends Exception> LoadedSong run(
-        StoredLayout storedLayout, BeamOffsetLimits offsetLimits, SongBuild<X, Y> build)
+        StoredLayout storedLayout, NoteOffsetLimits offsetLimits, SongBuild<X, Y> build)
         throws X, Y, RefusedSongException {
         var load = Song.newInLoad(storedLayout);
         var song = load.song();
 
-        new RawLoad(song, build.build(song)).settle().stamp().place().repair().limitBeamedOffsets(offsetLimits);
+        new RawLoad(song, build.build(song)).settle().stamp().place().repair().limitOffsets(offsetLimits);
         song.openForEditing();
 
         return new LoadedSong(song, load.buildReport());
@@ -225,11 +225,12 @@ public final class SongLoad {
          * Runs last, because the limit depends on the spacing of the whole line, which every removal
          * and every accidental changes.
          */
-        void limitBeamedOffsets(BeamOffsetLimits offsetLimits) {
+        void limitOffsets(NoteOffsetLimits offsetLimits) {
             for (var line : song.getLines()) {
                 for (var limited : offsetLimits.limitedOffsets(line)) {
                     var note = limited.note();
-                    song.report(RecordedChange.beamedNoteMovedBack(ElementInLine.at(line, line.getElementIndex(note))));
+                    song.report(RecordedChange.noteMovedBack(
+                        ElementInLine.at(line, line.getElementIndex(note)), limited.cause()));
                     line.write(note, new ElementWrite.SetUserXOffset(limited.offset()));
                 }
             }

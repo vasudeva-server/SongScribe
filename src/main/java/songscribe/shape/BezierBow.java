@@ -28,65 +28,133 @@ import java.awt.geom.Rectangle2D;
 /**
  * LilyPond's {@code bezier-bow.cc} bow: a cubic curve that is its own mirror image about its middle, with
  * both ends on one baseline. Y increases downward.
- *
- * @param indentSs how far each control point stands inside its end
- * @param riseSs   from the baseline to the two control points, negative for a bow that arches upward.
- *                 The curve itself reaches only {@link #APEX_RISE_FRACTION} of it
  */
-public record BezierBow(double startXSs, double endXSs, double baseYSs, double indentSs, double riseSs) {
+public final class BezierBow {
 
     /** The part of the rise that the curve reaches at its middle: 3·(1/2)³ for each of the two control points. */
     public static final double APEX_RISE_FRACTION = 0.75;
 
-    /** The Bernstein coefficient of the two interior control points of a cubic. */
-    private static final int INTERIOR_COEFFICIENT = 3;
+    private final Baseline baseline;
+    private final double indentSs;
+    private final double riseSs;
 
-    private static double f01(double x) {
-        return 2 / Math.PI * Math.atan(Math.PI * x / 2);
+    private BezierBow(Baseline baseline, double indentSs, double riseSs) {
+        this.baseline = baseline;
+        this.indentSs = indentSs;
+        this.riseSs = riseSs;
     }
 
-    public static double height(double widthSs, double ratio, double heightLimitSs) {
-        return f01(widthSs * ratio / heightLimitSs) * heightLimitSs;
+    /** The horizontal line between the two ends of a bow. Its width is more than zero. */
+    public record Baseline(double startXSs, double endXSs, double ySs) {
+
+        public Baseline {
+            if (endXSs <= startXSs) {
+                throw new IllegalArgumentException("no width from " + startXSs + " to " + endXSs);
+            }
+        }
+
+        private double widthSs() {
+            return endXSs - startXSs;
+        }
     }
 
-    public static double indent(double widthSs, double heightLimitSs, double maxFraction) {
-        var q = 2 * heightLimitSs / maxFraction;
+    /**
+     * The law by which LilyPond's {@code slur_shape} grows a bow with its width.
+     *
+     * @param heightLimitSs     {@code h_inf}, the height that a wide bow approaches
+     * @param heightRatio       {@code r_0}, the height of a narrow bow as a part of its width
+     * @param maxIndentFraction {@code max_fraction}, the indent of a narrow bow as a part of its width
+     */
+    public record SlurShape(double heightLimitSs, double heightRatio, double maxIndentFraction) {
 
-        return 2 * heightLimitSs - q * q * maxFraction / (widthSs + q);
+        private double heightSs(double widthSs) {
+            var x = widthSs * heightRatio / heightLimitSs;
+
+            return 2 / Math.PI * Math.atan(Math.PI * x / 2) * heightLimitSs;
+        }
+
+        private double indentSs(double widthSs) {
+            var q = 2 * heightLimitSs / maxIndentFraction;
+
+            return 2 * heightLimitSs - q * q * maxIndentFraction / (widthSs + q);
+        }
+    }
+
+    /** @return a bow that hangs below its baseline, as high as {@code shape} makes a bow of its width */
+    public static BezierBow slur(Baseline baseline, SlurShape shape) {
+        var widthSs = baseline.widthSs();
+
+        return new BezierBow(baseline, shape.indentSs(widthSs), shape.heightSs(widthSs));
+    }
+
+    /** @param riseSs as {@link #riseSs()} gives it */
+    public BezierBow withRiseSs(double riseSs) {
+        return new BezierBow(baseline, indentSs, riseSs);
+    }
+
+    /** @param riseDeltaSs in the sign of {@link #riseSs()}, so a negative value moves the curve up */
+    public BezierBow withRiseShiftedBy(double riseDeltaSs) {
+        return withRiseSs(riseSs + riseDeltaSs);
+    }
+
+    public double startXSs() {
+        return baseline.startXSs();
+    }
+
+    public double endXSs() {
+        return baseline.endXSs();
+    }
+
+    public double widthSs() {
+        return baseline.widthSs();
+    }
+
+    public double baseYSs() {
+        return baseline.ySs();
+    }
+
+    /**
+     * From the baseline to the two control points, negative for a bow that arches upward. The curve itself
+     * reaches only {@link #APEX_RISE_FRACTION} of it.
+     */
+    public double riseSs() {
+        return riseSs;
     }
 
     /** @param t from 0, the start of the curve, to 1, its end; X is not linear in it */
     public double xAtSs(double t) {
-        return cubicAt(t, startXSs, startControlXSs(), endControlXSs(), endXSs);
+        return new CubicAxis(startXSs(), startControlXSs(), endControlXSs(), endXSs()).at(t);
     }
 
     /** @param t from 0, the start of the curve, to 1, its end */
     public double yAtSs(double t) {
-        return cubicAt(t, baseYSs, controlYSs(), controlYSs(), baseYSs);
+        return new CubicAxis(baseYSs(), controlYSs(), controlYSs(), baseYSs()).at(t);
     }
 
-    private static double cubicAt(double t, double start, double startControl, double endControl, double end) {
-        var mt = 1.0 - t;
+    /** One coordinate of the four points of a cubic. */
+    private record CubicAxis(double start, double startControl, double endControl, double end) {
 
-        return mt * mt * mt * start
-            + INTERIOR_COEFFICIENT * mt * mt * t * startControl
-            + INTERIOR_COEFFICIENT * mt * t * t * endControl
-            + t * t * t * end;
+        /** The Bernstein coefficient of the two interior control points. */
+        private static final int INTERIOR_COEFFICIENT = 3;
+
+        double at(double t) {
+            var mt = 1.0 - t;
+
+            return mt * mt * mt * start
+                + INTERIOR_COEFFICIENT * mt * mt * t * startControl
+                + INTERIOR_COEFFICIENT * mt * t * t * endControl
+                + t * t * t * end;
+        }
     }
 
     /** The box of the ends and the control points. It is taller than the curve. */
     public Rectangle2D.Double controlHullSs() {
-        var hullSs = new Rectangle2D.Double(startXSs, baseYSs, 0, 0);
+        var hullSs = new Rectangle2D.Double(startXSs(), baseYSs(), 0, 0);
         hullSs.add(startControlXSs(), controlYSs());
         hullSs.add(endControlXSs(), controlYSs());
-        hullSs.add(endXSs, baseYSs);
+        hullSs.add(endXSs(), baseYSs());
 
         return hullSs;
-    }
-
-    /** @param riseDeltaSs in the sign of {@link #riseSs}, so a negative value moves the curve up */
-    public BezierBow withRiseShiftedBy(double riseDeltaSs) {
-        return new BezierBow(startXSs, endXSs, baseYSs, indentSs, riseSs + riseDeltaSs);
     }
 
     /**
@@ -94,8 +162,8 @@ public record BezierBow(double startXSs, double endXSs, double baseYSs, double i
      * curves share their ends, so the lens tapers to a point at each.
      */
     public Shape lensSs(double riseDeltaSs) {
-        var path = new GeneralPath(Path2D.WIND_NON_ZERO, 4);
-        path.moveTo(startXSs, baseYSs);
+        var path = new GeneralPath(Path2D.WIND_NON_ZERO);
+        path.moveTo(startXSs(), baseYSs());
         withRiseShiftedBy(riseDeltaSs).appendForwardTo(path);
         withRiseShiftedBy(-riseDeltaSs).appendReversedTo(path);
         path.closePath();
@@ -104,22 +172,22 @@ public record BezierBow(double startXSs, double endXSs, double baseYSs, double i
     }
 
     private void appendForwardTo(Path2D path) {
-        path.curveTo(startControlXSs(), controlYSs(), endControlXSs(), controlYSs(), endXSs, baseYSs);
+        path.curveTo(startControlXSs(), controlYSs(), endControlXSs(), controlYSs(), endXSs(), baseYSs());
     }
 
     private void appendReversedTo(Path2D path) {
-        path.curveTo(endControlXSs(), controlYSs(), startControlXSs(), controlYSs(), startXSs, baseYSs);
+        path.curveTo(endControlXSs(), controlYSs(), startControlXSs(), controlYSs(), startXSs(), baseYSs());
     }
 
     private double startControlXSs() {
-        return startXSs + indentSs;
+        return startXSs() + indentSs;
     }
 
     private double endControlXSs() {
-        return endXSs - indentSs;
+        return endXSs() - indentSs;
     }
 
     private double controlYSs() {
-        return baseYSs + riseSs;
+        return baseYSs() + riseSs;
     }
 }

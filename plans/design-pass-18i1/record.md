@@ -17,7 +17,7 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -60,19 +60,18 @@ Run by `/design-pass 18i1` — register row `18i1`, *Tie curve*. The branch is `
 
 ## Findings raised
 
-- **→ Step 3.** `NoteAttachedStacker.seedTieBounds` skips a tie with `spanWidthSs <= 0`. It is not known whether
-  a line can produce such a tie (the entering half starts at the header plus 1.0 and ends at the edge of the
-  first note less 0.2). If it can, what the app shows is a question for the user.
-- **→ Step 3.** `int dir` of 1 or -1 (`TieLayout.attachedXSs`) and `int arcSign` (`TieLayout.seatRowHasDot`,
-  `lineAvoidedHeightSs`) select a mode. `NoteAttachedStacker.seedTieBounds` converts `Tie.arcSign()` to a
-  `Direction`.
-- **→ Step 3.** `BezierBow` takes five adjacent `double`s, and `outerEdgeDistSs` and `heightForOuterEdgeDistSs`
-  of `TieLayout` take two.
 - **→ Step 4.** The private methods of `TieLayout` carry Javadocs and body comments that moved from
   `LayoutEngine` unchanged.
+- **→ Step 4.** The Javadoc of `layout/SpanEnd` names only a hairpin and a tuplet, and `TieLayout` reads it too.
 - **→ Step 5.** `shape` and `layout/stacking` have no test directory. `LineCrossingLimitsTest` and the e2e test
   `LyricEditorTest.java:222` read `startXSs` and `endXSs` of a tie.
+- **→ Step 5.** Step 3 added `io/musicxml/TiedNoteOffsetReadTest`. No test covers a note that ends one beam and is
+  tied to the first note of the next, which `HorizontalNudges` limits as one chain, or a tie that is not drawn on a
+  line that overflows (`TieLayout.of` returns null).
+- **→ Step 7b.** Step 3 added a string that the user must approve, `report.reason.tied.note.no.room`. The stop after
+  step 3 asks for it.
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
-  `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it.
+  `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
+  *Reviewed* list of the register does not name `TieLayout`.
 
 ## Domain promises decided

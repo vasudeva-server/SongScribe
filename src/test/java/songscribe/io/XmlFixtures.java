@@ -32,7 +32,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.musicxml.MusicXmlWriter;
-import songscribe.layout.OpeningBeamOffsetLimits;
+import songscribe.layout.OpeningNoteOffsetLimits;
 
 /**
  * Builds the XML text of test fixtures, and reads the text of a legacy one.
@@ -207,6 +207,6 @@ public final class XmlFixtures {
     public static SongLoad.LoadedSong readLegacy(String document)
         throws IOException, SAXException, RefusedSongException {
         return LegacySongLoader.read(
-            new InputSource(new StringReader(document)), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
+            new InputSource(new StringReader(document)), SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
     }
 }

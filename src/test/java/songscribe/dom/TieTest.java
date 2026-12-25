@@ -46,7 +46,7 @@ import static songscribe.dom.StaffElementFactory.semibreve;
 /**
  * The three promises of {@link Tie}: where a tie from a note ends ({@link Tie#startingOn} and
  * {@link Tie#endingOn}), whether it holds ({@link Tie#judge}), and which side of the notes it is
- * drawn on ({@link Tie#arcSign}).
+ * drawn on ({@link Tie#arcDirection}).
  */
 class TieTest extends UnitTest {
 
@@ -276,17 +276,6 @@ class TieTest extends UnitTest {
         }
     }
 
-    /** The side a tie is drawn on, with the {@link Tie#arcSign()} that stands for it. */
-    private enum TieSide {
-        ABOVE(-1), BELOW(1);
-
-        private final int arcSign;
-
-        TieSide(int arcSign) {
-            this.arcSign = arcSign;
-        }
-    }
-
     private static final int ABOVE_THE_MIDDLE_LINE = -2;
     private static final int ON_THE_MIDDLE_LINE = 0;
     private static final int BELOW_THE_MIDDLE_LINE = 2;
@@ -300,7 +289,7 @@ class TieTest extends UnitTest {
      * @param staffPosition where both notes sit
      * @param side          the side the tie is drawn on
      */
-    private record ArcCase(String description, NoteStem left, NoteStem right, int staffPosition, TieSide side) {}
+    private record ArcCase(String description, NoteStem left, NoteStem right, int staffPosition, Direction side) {}
 
     /**
      * The corpus is the arc-side rule: when both stems have one direction, or only one note has
@@ -323,8 +312,7 @@ class TieTest extends UnitTest {
         var tie = Tie.startingOn(left);
 
         assertThat(tie).isNotNull();
-        assertThat(tie.arcSign()).isEqualTo(testCase.side().arcSign);
-        assertThat(tie.isAbove()).isEqualTo(testCase.side() == TieSide.ABOVE);
+        assertThat(tie.arcDirection()).isEqualTo(testCase.side());
     }
 
     @Test
@@ -339,30 +327,30 @@ class TieTest extends UnitTest {
 
     static Stream<ArcCase> arcCases() {
         return Stream.of(
-            new ArcCase("both stems up: below", NoteStem.UP, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
-            new ArcCase("both stems down: above", NoteStem.DOWN, NoteStem.DOWN, PITCH, TieSide.ABOVE),
+            new ArcCase("both stems up: below", NoteStem.UP, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, Direction.DOWN),
+            new ArcCase("both stems down: above", NoteStem.DOWN, NoteStem.DOWN, PITCH, Direction.UP),
             new ArcCase("stem up, then stem down, above the middle line: above",
-                NoteStem.UP, NoteStem.DOWN, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
+                NoteStem.UP, NoteStem.DOWN, ABOVE_THE_MIDDLE_LINE, Direction.UP),
             new ArcCase("stem down, then stem up, above the middle line: above",
-                NoteStem.DOWN, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
+                NoteStem.DOWN, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, Direction.UP),
             new ArcCase("opposed stems, on the middle line: above",
-                NoteStem.UP, NoteStem.DOWN, ON_THE_MIDDLE_LINE, TieSide.ABOVE),
+                NoteStem.UP, NoteStem.DOWN, ON_THE_MIDDLE_LINE, Direction.UP),
             new ArcCase("stem up, then stem down, below the middle line: below",
-                NoteStem.UP, NoteStem.DOWN, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
+                NoteStem.UP, NoteStem.DOWN, BELOW_THE_MIDDLE_LINE, Direction.DOWN),
             new ArcCase("stem down, then stem up, below the middle line: below",
-                NoteStem.DOWN, NoteStem.UP, BELOW_THE_MIDDLE_LINE, TieSide.BELOW),
+                NoteStem.DOWN, NoteStem.UP, BELOW_THE_MIDDLE_LINE, Direction.DOWN),
             new ArcCase("only the anchor's stem, up: below",
-                NoteStem.UP, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
-            new ArcCase("only the anchor's stem, down: above", NoteStem.DOWN, NoteStem.NONE, PITCH, TieSide.ABOVE),
+                NoteStem.UP, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, Direction.DOWN),
+            new ArcCase("only the anchor's stem, down: above", NoteStem.DOWN, NoteStem.NONE, PITCH, Direction.UP),
             new ArcCase("only the end's stem, up: below",
-                NoteStem.NONE, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, TieSide.BELOW),
-            new ArcCase("only the end's stem, down: above", NoteStem.NONE, NoteStem.DOWN, PITCH, TieSide.ABOVE),
+                NoteStem.NONE, NoteStem.UP, ABOVE_THE_MIDDLE_LINE, Direction.DOWN),
+            new ArcCase("only the end's stem, down: above", NoteStem.NONE, NoteStem.DOWN, PITCH, Direction.UP),
             new ArcCase("no stem, above the middle line: above",
-                NoteStem.NONE, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, TieSide.ABOVE),
+                NoteStem.NONE, NoteStem.NONE, ABOVE_THE_MIDDLE_LINE, Direction.UP),
             new ArcCase("no stem, on the middle line: above",
-                NoteStem.NONE, NoteStem.NONE, ON_THE_MIDDLE_LINE, TieSide.ABOVE),
+                NoteStem.NONE, NoteStem.NONE, ON_THE_MIDDLE_LINE, Direction.UP),
             new ArcCase("no stem, below the middle line: below",
-                NoteStem.NONE, NoteStem.NONE, BELOW_THE_MIDDLE_LINE, TieSide.BELOW)
+                NoteStem.NONE, NoteStem.NONE, BELOW_THE_MIDDLE_LINE, Direction.DOWN)
         );
     }
 

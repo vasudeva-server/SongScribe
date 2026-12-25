@@ -119,17 +119,34 @@ public class LayoutEngine {
         // extents feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
         if (columns.isEmpty()) {
-            return new SpacedLine(
-                new HorizontalPlacement(HorizontalNudges.of(lineColumns), StaffFit.WITHIN_STAFF, null),
-                CautionaryKeySignature.from(line));
+            return spacedLine(lineColumns, StaffFit.WITHIN_STAFF, null, CautionaryKeySignature.from(line));
         }
 
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);
         var pinnedElement = placeColumnsHorizontally(lineColumns, solution);
 
+        return spacedLine(lineColumns, solution.staffFit(), pinnedElement, solution.cautionary());
+    }
+
+    private static SpacedLine spacedLine(
+        LineColumns lineColumns,
+        StaffFit staffFit,
+        @Nullable StaffElement pinnedElement,
+        @Nullable CautionaryKeySignature cautionary) {
+
+        var tieLimits = LineCrossingLimits.forTies(
+            new StaffHeader(lineColumns.line().getRunningKey()),
+            lineColumns,
+            placeCautionary(cautionary, lineColumns, staffFit));
+
         return new SpacedLine(
-            new HorizontalPlacement(HorizontalNudges.of(lineColumns), solution.staffFit(), pinnedElement),
-            solution.cautionary());
+            new HorizontalPlacement(HorizontalNudges.of(lineColumns, tieLimits), staffFit, pinnedElement),
+            cautionary);
+    }
+
+    private static CautionaryKeySignature.@Nullable Placement placeCautionary(
+        @Nullable CautionaryKeySignature cautionary, LineColumns lineColumns, StaffFit staffFit) {
+        return cautionary == null ? null : cautionary.placeIn(lineColumns, staffFit);
     }
 
     private LayoutResult layoutHoldingBeamDirections(
@@ -144,10 +161,7 @@ public class LayoutEngine {
 
         var lineColumns = nudges.lineColumns();
         var staffHeader = new StaffHeader(line.getRunningKey());
-        var cautionary = spaced.cautionary();
-        var cautionaryPlacement = cautionary == null
-            ? null
-            : cautionary.placeIn(lineColumns, placement.staffFit());
+        var cautionaryPlacement = placeCautionary(spaced.cautionary(), lineColumns, placement.staffFit());
         var tieLimits = LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
         var lyricLimits = LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement);
 
@@ -340,7 +354,7 @@ public class LayoutEngine {
 
             // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
             // the beam's outer edge at its left end; slope is Y-down per X.
-            var startYSs = -solvedBeam.leftYUpSs() - stemDirection.sign() * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
+            var startYSs = -solvedBeam.leftYUpSs() + stemDirection.ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
             var slope = -solvedBeam.slopeYUp();
 
             // Beam thickening: angled beams appear thinner due to raster aliasing.
@@ -428,7 +442,11 @@ public class LayoutEngine {
         var lineColumns = builder.lineColumns();
 
         for (var placement : lineColumns.line().ownedTies()) {
-            builder.addTieLayout(TieLayout.of(placement, lineColumns, crossingLimits));
+            var tieLayout = TieLayout.of(placement, lineColumns, crossingLimits);
+
+            if (tieLayout != null) {
+                builder.addTieLayout(tieLayout);
+            }
         }
     }
 

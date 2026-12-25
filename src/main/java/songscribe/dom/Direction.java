@@ -43,4 +43,9 @@ public enum Direction {
     public int sign() {
         return this == UP ? 1 : -1;
     }
+
+    /** The sign of a step in this direction in layout space and in staff positions, where Y grows downward. */
+    public int ySign() {
+        return -sign();
+    }
 }

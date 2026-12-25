@@ -32,7 +32,7 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.MutationRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.layout.OpeningBeamOffsetLimits;
+import songscribe.layout.OpeningNoteOffsetLimits;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -476,7 +476,7 @@ class SongLoadTest extends UnitTest {
     /** Loads a song of one line holding {@code elements}, at {@link #SLOW_SONG_BPM}. */
     private static SongLoad.LoadedSong loadSlowSong(List<StaffElement> elements) throws RefusedSongException {
         return SongLoad.<RuntimeException, RuntimeException>run(
-            SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
+            SongFactory.testLayout(), new OpeningNoteOffsetLimits(), song -> {
                 song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
                 addLines(song, draft -> elements.forEach(draft::append));
 
@@ -495,7 +495,7 @@ class SongLoadTest extends UnitTest {
     private static SongLoad.LoadedSong loadSongThatSeveralStagesRepair() throws RefusedSongException {
         var sameCount = ratioOf(REPAIRED_TUPLET_GRADE.number(), NoteValue.QUARTER);
 
-        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningNoteOffsetLimits(), song -> {
             addLines(song,
                 leadingLine -> leadingLine.append(crotchet()),
                 line -> {

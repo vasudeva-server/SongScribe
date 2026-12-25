@@ -309,22 +309,7 @@ public class NoteAttachedStacker {
 
     private void seedTieBounds() {
         for (var tieLayout : context.getBuilder().tieLayouts()) {
-            var tie = tieLayout.placement().tie();
-
-            var sx = tieLayout.startXSs();
-            var ex = tieLayout.endXSs();
-            var spanWidthSs = ex - sx;
-
-            if (spanWidthSs <= 0) {
-                continue;
-            }
-
-            // Reserve on the side the renderer actually draws: Tie.arcSign() > 0 ⇒ arc below
-            // (reserve on the below side); < 0 ⇒ arc above. Routing this through the shared rule
-            // keeps a conflicting-stem tie from reserving the opposite side from its bulge.
-            var arcSide = tie.arcSign() > 0 ? Direction.DOWN : Direction.UP;
-
-            seedTieArcIntoExtents(tieLayout.outerCurve(), spanWidthSs, arcSide);
+            seedTieArcIntoExtents(tieLayout.outerCurve(), tieLayout.placement().tie().arcDirection());
         }
     }
 
@@ -332,7 +317,8 @@ public class NoteAttachedStacker {
      * The reservation spans exactly the X range of the arc, and never the noteheads it joins. The chord
      * endpoints are evaluated at the same {@code t}, since {@code x} is not linear in {@code t}.
      */
-    private void seedTieArcIntoExtents(BezierBow arc, double spanWidthSs, Direction arcSide) {
+    private void seedTieArcIntoExtents(BezierBow arc, Direction arcSide) {
+        var spanWidthSs = arc.widthSs();
         var sampleCount = Math.max(TIE_BOUND_MIN_SAMPLES, (int) Math.ceil(spanWidthSs));
         var extents = noteAttachedLayer.extents();
         var startXSs = arc.xAtSs(0.0);

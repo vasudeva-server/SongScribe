@@ -195,11 +195,13 @@ public final class RecordedChange {
         return new RecordedChange(ChangeHeading.TIES_REMOVED, reason, where);
     }
 
-    static RecordedChange beamedNoteMovedBack(ElementInLine note) {
-        return new RecordedChange(
-            ChangeHeading.NOTE_POSITIONS_CHANGED,
-            ChangeReason.General.BEAMED_NOTE_TOO_CLOSE,
-            note);
+    static RecordedChange noteMovedBack(ElementInLine note, NoteOffsetLimits.Cause cause) {
+        var reason = switch (cause) {
+            case BEAM -> ChangeReason.General.BEAMED_NOTE_TOO_CLOSE;
+            case TIE -> ChangeReason.General.TIED_NOTE_NO_ROOM;
+        };
+
+        return new RecordedChange(ChangeHeading.NOTE_POSITIONS_CHANGED, reason, note);
     }
 
     static RecordedChange breathMarkRemoved(Line line) {

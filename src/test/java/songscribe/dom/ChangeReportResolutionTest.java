@@ -107,7 +107,8 @@ class ChangeReportResolutionTest extends UnitTest {
         });
         var builder = new ChangeReport.Builder();
 
-        builder.record(RecordedChange.beamedNoteMovedBack(ElementInLine.at(song.getLine(FIRST_LINE), SECOND_ELEMENT)));
+        builder.record(RecordedChange.noteMovedBack(
+            ElementInLine.at(song.getLine(FIRST_LINE), SECOND_ELEMENT), NoteOffsetLimits.Cause.BEAM));
         song.withoutMutationTracking(() -> song.insertEmptyLine(FIRST_LINE));
 
         var reported = builder.build().changes();

@@ -23,23 +23,29 @@ package songscribe.dom;
 import java.util.List;
 
 /**
- * Where layout holds a beamed note whose horizontal offset would carry it closer to a neighbor of
- * its beam than the smallest gap between two adjacent notes. Layout computes it, and {@code dom}
- * imports nothing from layout, so a load is given it.
+ * Where layout holds a note whose horizontal offset would carry it too close to a neighbor of its beam,
+ * or leave its tie no room. Layout computes it, and {@code dom} imports nothing from layout, so a load
+ * is given it.
  */
 @FunctionalInterface
-public interface BeamOffsetLimits {
+public interface NoteOffsetLimits {
+
+    /** What stops a note from standing where its offset would carry it. */
+    enum Cause {
+        BEAM,
+        TIE
+    }
 
     /**
-     * A beamed note, and the horizontal offset that puts it where layout draws it.
+     * A beamed or tied note, and the horizontal offset that puts it where layout draws it.
      */
-    record LimitedOffset(StaffElement note, Ss offset) {
+    record LimitedOffset(StaffElement note, Ss offset, Cause cause) {
     }
 
     /**
      * @param line a line of a song whose keys and accidentals are settled
-     * @return in line order, each beam member of {@code line} whose offset layout limits, as the
-     *     view lays the line out when the song opens; empty when it limits none
+     * @return in line order, each note of {@code line} whose offset layout limits, as the view lays
+     *     the line out when the song opens; empty when it limits none
      */
     List<LimitedOffset> limitedOffsets(Line line);
 }

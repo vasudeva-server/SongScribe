@@ -317,13 +317,13 @@ reviewed.
 - `ui/renderer`: `SlideRenderer`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
-- `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
+- `dom`: `NoteOffsetLimits`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
   `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `ElementAtColumn`,
   `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HorizontalNudges`, `HorizontalPlacement`,
   `LineColumns`, `LineCrossingLimits`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
-  `OpeningBeamOffsetLimits`, `PageModel`, `SlideLayout`, `StaffFit`, `StaffHeader`, `StemGeometry`,
+  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `StaffFit`, `StaffHeader`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TypesetItem`, `VerticalBand`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
@@ -908,11 +908,13 @@ the reason for it is still in hand.
   (`ElementColumn.java:383`). It answers the element that it pinned, which `HorizontalPlacement` records.
   The nudges limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
   (`HorizontalSpacingCalculator.java:85`) right of the member before it
-  (`HorizontalNudges.keepMembersApart` `:137`, `limitFacingPair` `:170`), because `BeamScoring.solve`
+  (`HorizontalNudges.keepApart`, `limitFacingPair`), because `BeamScoring.solve`
   (`LayoutEngine.java:390`) requires stems strictly increasing in X and otherwise ends the app
-  (`BeamScoring.java:693`). The placing operation keeps that limit in its nudge step, runs before
+  (`BeamScoring.java:693`). They limit the two notes of a tie in the same chains, and a note of a tie that
+  crosses a line break by the `LineCrossingLimits` of the line before the nudges, because a tie needs room
+  (see *Settled promises → Marks moved by hand*). The placing operation keeps that limit in its nudge step, runs before
   `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
-  through `LayoutEngine.horizontalNudges` (`:143`) and `OpeningBeamOffsetLimits`. `solveLine` stays the
+  through `LayoutEngine.horizontalNudges` (`:143`) and `OpeningNoteOffsetLimits`. `solveLine` stays the
   read-only solve. `MeasuredLine.solution` (`MeasuredLine.java:58`) hands it out, and
   `InsertionSpacingCalculator` reads the cautionary and the X of the bar before it from that, and builds its
   own springs (`buildIdealSprings`, `InsertionSpacingCalculator.java:72`) over the columns without the song's
@@ -1443,6 +1445,11 @@ when the user changes the decision.
   does not end.
 - After the song is open, a lyric script switch or an edit that brings such a note within the gap again
   only limits where the note is drawn, silently; the stored offset does not change.
+- A file whose sideways offset would leave the tie of a note no room, to the other note or to the place
+  where the tie crosses a line break, is treated in the same two ways. The reason is "The file moved a tied
+  note to where its tie has no room, so it was moved back to the smallest gap."
+- On a line that a file makes too full, a tie that has no room because its note stands past the end of the
+  staff is not drawn. It stays in the song.
 
 **Dragging notes**
 

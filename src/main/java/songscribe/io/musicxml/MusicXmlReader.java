@@ -23,7 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import songscribe.dom.BeamOffsetLimits;
+import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.io.DamagedDocumentException;
@@ -63,7 +63,7 @@ public final class MusicXmlReader {
      *   <li>A hidden tempo with no description is shown, and each line that held one is reported.
      *   <li>A tuplet whose ratio the document does not state keeps the ratio its beat gives, and is
      *       reported as updated.
-     *   <li>A beamed note whose offset {@code offsetLimits} limits takes the limited offset, and
+     *   <li>A note whose offset {@code offsetLimits} limits takes the limited offset, and
      *       each such note is reported.
      * </ul>
      *
@@ -71,7 +71,7 @@ public final class MusicXmlReader {
      * and one {@code <direction>} that states the song's tempo.
      *
      * <p>A song that {@link MusicXmlWriter} wrote reads back with the same marks, and with an empty
-     * report unless {@code offsetLimits} limits a beamed note's offset.
+     * report unless {@code offsetLimits} limits a note's offset.
      *
      * <p>A caller tells the refusals apart by their type; the user is shown one result for a
      * damaged document.
@@ -89,17 +89,17 @@ public final class MusicXmlReader {
      * @throws RefusedSongException if the document is well formed but states a song that the model
      *     cannot hold, as {@link SongLoad#run} states
      */
-    public static SongLoad.LoadedSong read(File file, BeamOffsetLimits offsetLimits)
+    public static SongLoad.LoadedSong read(File file, NoteOffsetLimits offsetLimits)
         throws IOException, DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
         NewerMajorVersionException, RefusedSongException {
         return read(Files.readAllBytes(file.toPath()), offsetLimits);
     }
 
     /**
-     * Reads a document already in memory, under the contract of {@link #read(File, BeamOffsetLimits)}
+     * Reads a document already in memory, under the contract of {@link #read(File, NoteOffsetLimits)}
      * except for the {@code IOException}, which it never throws.
      */
-    static SongLoad.LoadedSong read(byte[] document, BeamOffsetLimits offsetLimits)
+    static SongLoad.LoadedSong read(byte[] document, NoteOffsetLimits offsetLimits)
         throws DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
         NewerMajorVersionException, RefusedSongException {
         return SongMapper.map(MusicXmlParser.parse(document), offsetLimits);

@@ -26,7 +26,7 @@ import java.util.function.Function;
 
 import org.xml.sax.SAXException;
 
-import songscribe.dom.BeamOffsetLimits;
+import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
@@ -71,7 +71,7 @@ public final class SongFileLoader {
      *     A reader that fails on a defect in this program, not in the file, gives the damaged
      *     result of its format: {@code DamagedLegacyDocument} or {@code InvalidMusicXmlDocument}.
      */
-    public static SongLoadResult load(File file, LineWidth lineWidth, BeamOffsetLimits offsetLimits) {
+    public static SongLoadResult load(File file, LineWidth lineWidth, NoteOffsetLimits offsetLimits) {
         var format = SongFormat.of(file);
 
         if (format == null) {
@@ -120,7 +120,7 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth, BeamOffsetLimits offsetLimits)
+    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth, NoteOffsetLimits offsetLimits)
         throws IOException, SAXException, RefusedSongException {
         try {
             return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth, offsetLimits), SongFormat.LEGACY);
@@ -129,7 +129,7 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadMusicXml(File file, BeamOffsetLimits offsetLimits)
+    private static SongLoadResult loadMusicXml(File file, NoteOffsetLimits offsetLimits)
         throws IOException, DamagedDocumentException, RefusedSongException {
         try {
             return new SongLoadResult.Success(MusicXmlReader.read(file, offsetLimits), SongFormat.MUSICXML);

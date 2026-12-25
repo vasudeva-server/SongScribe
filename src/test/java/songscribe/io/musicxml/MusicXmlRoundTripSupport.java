@@ -44,7 +44,7 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DamagedDocumentException;
-import songscribe.layout.OpeningBeamOffsetLimits;
+import songscribe.layout.OpeningNoteOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.UnitTest.FIXED_CLOCK;
@@ -543,7 +543,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     static SongLoad.LoadedSong parseResult(String xml) throws Exception {
-        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8), new OpeningBeamOffsetLimits());
+        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8), new OpeningNoteOffsetLimits());
     }
 
     static Song roundTrip(Song song) throws Exception {

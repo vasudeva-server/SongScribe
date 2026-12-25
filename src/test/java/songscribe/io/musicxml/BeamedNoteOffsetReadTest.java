@@ -35,7 +35,7 @@ import songscribe.dom.Stem;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LineLayouts;
 import songscribe.layout.LyricLayoutBuilder;
-import songscribe.layout.OpeningBeamOffsetLimits;
+import songscribe.layout.OpeningNoteOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -46,7 +46,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * The load, through {@link OpeningBeamOffsetLimits}, of a document whose first beamed note carries a
+ * The load, through {@link OpeningNoteOffsetLimits}, of a document whose first beamed note carries a
  * horizontal offset: an offset that would carry it past the next note of its beam is replaced by
  * the offset that puts the note where layout draws it, and reported on the note, as
  * {@code SongLoad.run} promises; any other offset is kept and not reported.

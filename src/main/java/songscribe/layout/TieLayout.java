@@ -22,11 +22,12 @@ package songscribe.layout;
 
 import java.awt.Shape;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.dom.Direction;
 import songscribe.dom.Dots;
-import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.EngravingConstants;
@@ -47,12 +48,7 @@ public final class TieLayout {
     // spaces by ×0.5 (Tie_configuration::get_transformed_bezier translates by
     // delta_y_ + staff_space·0.5·position_). Its geometric gaps are already in staff spaces.
 
-    /** LilyPond {@code slur_shape} {@code h_inf}. */
-    private static final double HEIGHT_LIMIT_SS = 1.1;
-    /** LilyPond {@code slur_shape} {@code r_0}. */
-    private static final double HEIGHT_RATIO = 0.333;
-    /** LilyPond {@code slur_shape} {@code max_fraction}. */
-    private static final double MAX_INDENT_FRACTION = 1.0 / 3.1;
+    private static final BezierBow.SlurShape SHAPE = new BezierBow.SlurShape(1.1, 0.333, 1.0 / 3.1);
 
     /** LilyPond Tie note-head-gap: pulls both endpoints toward the span center, not a per-edge offset. */
     static final double NOTE_HEAD_GAP_SS = 0.2;
@@ -79,6 +75,12 @@ public final class TieLayout {
     private static final double APEX_THICKNESS_RATIO = 5.0 / 3.0;
     /** The width of the round pen that outlines {@link #lensSs()}, and is part of the thickness of the tie. */
     public static final double OUTLINE_THICKNESS_SS = 0.05;
+    private static final double OUTLINE_HALF_WIDTH_SS = OUTLINE_THICKNESS_SS / 2;
+    /**
+     * The least width that a sideways offset of a note leaves the half of its broken tie. It must stay
+     * below the width that spacing alone leaves on a line that fits, or no offset toward the open end is allowed.
+     */
+    private static final double MIN_HALF_WIDTH_SS = 0.5;
     /**
      * Tie lens midpoint half-thickness, solved so the rendered apex thickness equals LilyPond's
      * measured {@link #APEX_THICKNESS_RATIO} × staff line thickness.
@@ -95,54 +97,77 @@ public final class TieLayout {
         this.center = center;
     }
 
-    /** @param columns at their final X */
-    static TieLayout of(Line.TiePlacement placement, LineColumns columns, LineCrossingLimits crossingLimits) {
+    /**
+     * @param columns at their final X
+     * @return {@code null} when the two ends have no room between them, which happens only on a line that
+     *     overflows the staff
+     */
+    static @Nullable TieLayout of(
+        Line.TiePlacement placement, LineColumns columns, LineCrossingLimits crossingLimits) {
+
         var tie = placement.tie();
-
-        // Both halves of a broken tie get the same sign, because arcSign() reads the two notes of the
-        // tie and not the columns of this line. LilyPond reaches across the break for the head that a
-        // half does not have (tie.cc get_default_dir).
-        var arcSign = tie.arcSign();
-
+        var side = tie.arcDirection();
         var notePosition = tie.anchor().getStaffPosition();
         var seatSs = seatSs(placement);
-        var baseYSs = notePosition.toSs() + arcSign * seatSs;
+        var baseYSs = notePosition.toSs() + side.ySign() * seatSs;
 
-        // LilyPond samples the chord skyline at the height of the seat (get_attachment), so an end leaves
-        // the edge of the notehead for its center where the seat clears the head box.
-        //
         // LilyPond puts an open end at Axis_group_interface::staff_extent of the break column
         // (tie-formatting-problem.cc set_column_chord_outline). That is the extent of the clef and the
         // key signature, and not of the staff symbol, so a half that enters a line starts after the
         // header there too.
-        var attachment = seatSs > Staff.HALF_SPACE_SS ? Attachment.CENTER : Attachment.FACING_EDGE;
+        var attachment = Attachment.at(seatSs);
         var startXSs = placement.holdsAnchor()
-            ? attachedStartXSs(columns.require(tie.anchor()), attachment)
+            ? attachedXSs(columns.require(tie.anchor()), SpanEnd.LEFT, attachment)
             : crossingLimits.entryXSs();
         var endXSs = placement.holdsEnd()
-            ? attachedEndXSs(columns.require(tie.end()), attachment)
+            ? attachedXSs(columns.require(tie.end()), SpanEnd.RIGHT, attachment)
             : crossingLimits.exitXSs();
 
-        var widthSs = endXSs - startXSs;
-        var indentSs = BezierBow.indent(widthSs, HEIGHT_LIMIT_SS, MAX_INDENT_FRACTION);
+        if (endXSs <= startXSs) {
+            return null;
+        }
 
         // The height of a half comes from its own width and not from the width of the whole tie, as in
         // LilyPond (tie-configuration.cc get_untransformed_bezier), so the two halves can differ in height.
-        var heightSs = lineAvoidedHeightSs(
-            baseYSs, arcSign, BezierBow.height(widthSs, HEIGHT_RATIO, HEIGHT_LIMIT_SS));
-        var center = new BezierBow(startXSs, endXSs, baseYSs, indentSs, arcSign * heightSs);
+        var natural = BezierBow.slur(new BezierBow.Baseline(startXSs, endXSs, baseYSs), SHAPE);
+        var heightSs = lineAvoidedHeightSs(natural, side);
+        var center = natural.withRiseSs(side.ySign() * heightSs);
 
         if (LogUtils.isTracingTies(LOG)) {
             // LilyPond position convention (positive = up) for direct ground-truth comparison:
             // LilyPond ss is positive-up, SongScribe ss is positive-down, so negate and ×2.
             LOG.debug(
-                "tie notePos={} arcSign={} seatSs={} width={} endpointPos={} apexPos={} heightSs={}"
+                "tie notePos={} side={} seatSs={} width={} endpointPos={} apexPos={} heightSs={}"
                     + " openEdge={}",
-                notePosition, arcSign, seatSs, widthSs,
+                notePosition, side, seatSs, center.widthSs(),
                 -2 * baseYSs, -2 * (baseYSs + center.riseSs()), heightSs, placement.openEdge());
         }
 
         return new TieLayout(placement, center);
+    }
+
+    /**
+     * @param placement    a half that leaves the line
+     * @param anchorColumn the column of the note that the half starts on
+     * @return the farthest right that the column can stand with enough room for the half
+     */
+    static double maxAnchorXSs(
+        Line.TiePlacement placement, ElementColumn anchorColumn, LineCrossingLimits crossingLimits) {
+        var startXSs = attachedXSs(anchorColumn, SpanEnd.LEFT, Attachment.at(seatSs(placement)));
+
+        return anchorColumn.getXSs() + crossingLimits.exitXSs() - MIN_HALF_WIDTH_SS - startXSs;
+    }
+
+    /**
+     * @param placement a half that enters the line
+     * @param endColumn the column of the note that the half ends on
+     * @return the farthest left that the column can stand with enough room for the half
+     */
+    static double minEndXSs(
+        Line.TiePlacement placement, ElementColumn endColumn, LineCrossingLimits crossingLimits) {
+        var endXSs = attachedXSs(endColumn, SpanEnd.RIGHT, Attachment.at(seatSs(placement)));
+
+        return endColumn.getXSs() + crossingLimits.entryXSs() + MIN_HALF_WIDTH_SS - endXSs;
     }
 
     public Line.TiePlacement placement() {
@@ -168,32 +193,34 @@ public final class TieLayout {
     }
 
     private double outwardThicknessSs() {
-        return placement.tie().arcSign() * MID_THICKNESS_SS;
+        return placement.tie().arcDirection().ySign() * MID_THICKNESS_SS;
     }
 
     /** The part of a notehead that an endpoint of a tie attaches to. */
     private enum Attachment {
         FACING_EDGE,
-        CENTER
+        CENTER;
+
+        /**
+         * LilyPond samples the chord skyline at the height of the seat (get_attachment), so an end leaves
+         * the edge of the notehead for its center where the seat clears the head box.
+         */
+        private static Attachment at(double seatSs) {
+            return seatSs > Staff.HALF_SPACE_SS ? CENTER : FACING_EDGE;
+        }
     }
 
-    private static double attachedStartXSs(ElementColumn column, Attachment attachment) {
-        return attachedXSs(column.getXSs(), 1, attachment, column.getElement().getType());
-    }
+    /** @param end the end of the tie that attaches to the note of {@code column} */
+    private static double attachedXSs(ElementColumn column, SpanEnd end, Attachment attachment) {
+        var noteheadWidthSs = column.getElement().getType().getElementWidthSs();
+        var centerXSs = column.getXSs() + noteheadWidthSs / 2;
+        var edgeOffsetSs = attachment == Attachment.CENTER ? 0 : noteheadWidthSs / 2;
+        var inwardOffsetSs = edgeOffsetSs + NOTE_HEAD_GAP_SS;
 
-    private static double attachedEndXSs(ElementColumn column, Attachment attachment) {
-        return attachedXSs(column.getXSs(), -1, attachment, column.getElement().getType());
-    }
-
-    /** @param dir +1 for the left endpoint (tie extends rightward), -1 for the right endpoint */
-    private static double attachedXSs(
-        double noteLeftXSs, int dir, Attachment attachment, ElementType noteType) {
-        var noteheadWidthSs = noteType.getElementWidthSs();
-        var centerXSs = noteLeftXSs + noteheadWidthSs / 2;
-        var facingEdgeXSs = centerXSs + dir * noteheadWidthSs / 2;
-        var skylineXSs = attachment == Attachment.CENTER ? centerXSs : facingEdgeXSs;
-
-        return skylineXSs + dir * NOTE_HEAD_GAP_SS;
+        return switch (end) {
+            case LEFT -> centerXSs + inwardOffsetSs;
+            case RIGHT -> centerXSs - inwardOffsetSs;
+        };
     }
 
     /**
@@ -207,10 +234,10 @@ public final class TieLayout {
     private static double seatSs(Line.TiePlacement placement) {
         var tie = placement.tie();
         var anchorNote = tie.anchor();
-        var arcSign = tie.arcSign();
+        var side = tie.arcDirection();
 
         // The dot belongs to the anchor, so a half that enters from the left edge passes over none.
-        if (placement.holdsAnchor() && seatRowHasDot(anchorNote, arcSign)) {
+        if (placement.holdsAnchor() && seatRowHasDot(anchorNote, side)) {
             return Staff.HALF_SPACE_SS + DOT_ROW_NUDGE_SS;
         }
 
@@ -231,7 +258,7 @@ public final class TieLayout {
         // A space note seats at the head-box edge; push past the edge row when it is a staff line.
         // notePosition is off-line, so it is never MIN or MAX (both are on-line), and the
         // adjacent row stays on the grid.
-        var edgeRow = new StaffPosition(notePosition.value() + arcSign);
+        var edgeRow = new StaffPosition(notePosition.value() + side.ySign());
 
         if (edgeRow.isStaffLine()) {
             return Staff.HALF_SPACE_SS + STAFF_LINE_CLEARANCE_SS;
@@ -244,10 +271,9 @@ public final class TieLayout {
      * Only a dotted note sitting on a staff line qualifies: its dot is displaced one half-space up
      * into the space an upward arc seats in.
      *
-     * @param note    the left (anchor) note of the tie
-     * @param arcSign +1 when the arc bulges downward, -1 upward
+     * @param note the left (anchor) note of the tie
      */
-    private static boolean seatRowHasDot(NoteElement note, int arcSign) {
+    private static boolean seatRowHasDot(NoteElement note, Direction side) {
         if (note.dots() == Dots.NONE) {
             return false;
         }
@@ -257,7 +283,7 @@ public final class TieLayout {
         // Seat row = note row + one half-space in the arc direction (LilyPond position_ += dir).
         // It meets the dot row only for an upward arc into the space the dot of a note on a line
         // moves to.
-        var seatRowSp = notePosition.value() + arcSign;
+        var seatRowSp = notePosition.value() + side.ySign();
 
         return DotGeometry.dotRowSp(notePosition) == seatRowSp;
     }
@@ -269,32 +295,35 @@ public final class TieLayout {
      * through is heightened up and over it, to a fixed {@link #HEIGHTENED_INK_HEIGHT_SS}
      * independent of tie width.
      *
-     * @param arcSign +1 when the arc bulges downward, -1 upward
+     * @param natural a bow with a positive rise
+     * @param side    the side of its baseline that the arc is drawn on
      */
-    private static double lineAvoidedHeightSs(double baseYSs, int arcSign, double naturalHeightSs) {
-        var halfStrokeSs = OUTLINE_THICKNESS_SS / 2;
+    private static double lineAvoidedHeightSs(BezierBow natural, Direction side) {
+        var baseYSs = natural.baseYSs();
+        var naturalHeightSs = natural.riseSs();
 
         // The staff line nearest the natural apex centerline; only a real (in-staff) line constrains.
         var apexOutwardSs = BezierBow.APEX_RISE_FRACTION * naturalHeightSs;
-        var apexMidYSs = baseYSs + arcSign * apexOutwardSs;
+        var apexMidYSs = baseYSs + side.ySign() * apexOutwardSs;
         var nearestLineYSs = (double) Math.round(apexMidYSs);
 
         if (Math.abs(nearestLineYSs) > Staff.STAFF_HALF_SS) {
             return naturalHeightSs;
         }
 
-        var lineDistSs = arcSign * (nearestLineYSs - baseYSs);
+        var lineDistSs = side.ySign() * (nearestLineYSs - baseYSs);
 
         // Natural apex sits below the line: keep the arc under it, flattening only when its outer edge
         // would intrude on the small edge trigger. If even a flat arc cannot clear below, fall through
         // and lift it over.
         if (apexOutwardSs <= lineDistSs) {
-            if (outerEdgeDistSs(naturalHeightSs, halfStrokeSs) <= lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS) {
+            var maxOuterEdgeDistSs = lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS;
+
+            if (outerEdgeDistSs(naturalHeightSs) <= maxOuterEdgeDistSs) {
                 return naturalHeightSs;
             }
 
-            var flattenedHeightSs =
-                heightForOuterEdgeDistSs(lineDistSs - OUTER_EDGE_LINE_CLEARANCE_SS, halfStrokeSs);
+            var flattenedHeightSs = heightForOuterEdgeDistSs(maxOuterEdgeDistSs);
 
             if (flattenedHeightSs > 0) {
                 return flattenedHeightSs;
@@ -302,19 +331,18 @@ public final class TieLayout {
         }
 
         // Natural apex pokes through the line (or cannot clear below): heighten so the stroked arc stands
-        // a fixed ink height tall — from the endpoint stroke cap (halfStroke below the anchor) to the top
-        // of the apex stroke — a stable height independent of tie width; never shrink an already-taller
+        // a fixed ink height tall — from the endpoint stroke cap (half the outline below the anchor) to the
+        // top of the apex stroke — a stable height independent of tie width; never shrink an already-taller
         // natural arc. The outer edge above the anchor must therefore reach the ink height less that cap.
         return Math.max(
-            naturalHeightSs,
-            heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - halfStrokeSs, halfStrokeSs));
+            naturalHeightSs, heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS));
     }
 
-    private static double outerEdgeDistSs(double heightSs, double halfStrokeSs) {
-        return BezierBow.APEX_RISE_FRACTION * (heightSs + MID_THICKNESS_SS) + halfStrokeSs;
+    private static double outerEdgeDistSs(double heightSs) {
+        return BezierBow.APEX_RISE_FRACTION * (heightSs + MID_THICKNESS_SS) + OUTLINE_HALF_WIDTH_SS;
     }
 
-    private static double heightForOuterEdgeDistSs(double outerEdgeDistSs, double halfStrokeSs) {
-        return (outerEdgeDistSs - halfStrokeSs) / BezierBow.APEX_RISE_FRACTION - MID_THICKNESS_SS;
+    private static double heightForOuterEdgeDistSs(double outerEdgeDistSs) {
+        return (outerEdgeDistSs - OUTLINE_HALF_WIDTH_SS) / BezierBow.APEX_RISE_FRACTION - MID_THICKNESS_SS;
     }
 }
