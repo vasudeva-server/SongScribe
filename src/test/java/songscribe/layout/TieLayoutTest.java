@@ -36,20 +36,21 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.Stem;
+import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.shape.BezierBow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * Where {@link TieLayout} puts the two ends of a tie.
+ * Where {@link TieLayout} puts the two ends of a tie, and how high the tie rises from them.
  *
  * <p>The seats come from engraving rules: the distance from the notes to the ends, and whether the
  * ends attach at the sides of the noteheads or at their centers.
@@ -64,6 +65,12 @@ class TieLayoutTest extends UnitTest {
 
     /** The seat of a tie on an outer staff line or a ledger line, 1.5 half staff spaces in LilyPond. */
     private static final double LILYPOND_OUTER_LINE_SEAT_SS = 0.75;
+
+    /** The painted thickness of a LilyPond tie at its middle, 5/3 staff line thicknesses. */
+    private static final double LILYPOND_APEX_THICKNESS_SS = 5.0 / 3.0 * EngravingConstants.LILYPOND_BASE_THICKNESS_SS;
+
+    /** Far enough below the staff that a tie under the notes meets no staff line. */
+    private static final StaffPosition FAR_BELOW_STAFF = new StaffPosition(9);
 
     /** A staff too narrow to hold one note past its header. */
     private static final double OVERFULL_LINE_WIDTH_SS = 1.0;
@@ -131,17 +138,17 @@ class TieLayoutTest extends UnitTest {
             seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, StemPair.BOTH_DOWN, 5),
             // On an inner staff line.
             seatCases(LILYPOND_LINE_CLEARANCE_SS, -2, 0, 2),
-            // On an outer staff line, with the tie away from the staff.
-            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, StemPair.BOTH_DOWN, -4),
-            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, StemPair.BOTH_UP, 4)
+            // On an outer staff line.
+            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, -4, 4)
         ).flatMap(cases -> cases);
     }
 
     /**
      * The corpus is LilyPond 2.26, {@code Tie.control-points} of two undotted quarter notes with both
-     * stems forced one way. Three rules differ from its raw output. LilyPond moves a short tie by up to
-     * 0.04 staff space to center it in a space, and the corpus holds the seat before that move. A tie
-     * from the space just inside an outer staff line, toward that line, ends on the line in LilyPond;
+     * stems forced one way. Four rules differ from its raw output. A tie on an outer staff line that arcs
+     * into the staff has the seat of one that arcs away from it, where LilyPond gives it that of an inner
+     * line. LilyPond moves a short tie by up to 0.04 staff space to center it in a space, and the corpus
+     * holds the seat before that move. A tie from the space just inside an outer staff line, toward that line, ends on the line in LilyPond;
      * the corpus holds the seat of every other space next to a line. The attachment is the side of the
      * notehead up to a seat of half a staff space, and its center beyond, as LilyPond's ends are.
      */
@@ -246,14 +253,7 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("halfCases")
     void testAHalfWhoseNoteStandsAtItsFarthestXIsTheLeastWidthWide(HalfCase testCase) {
-        var position = testCase.pair().position().value();
-        var stems = testCase.pair().stems();
-        var anchor = note(position, stems.first);
-        var song = buildSong(
-            line -> line.append(anchor),
-            line -> line.append(note(position, stems.second)));
-        song.withModification(() -> song.getLine(0).addTie(anchor));
-        var line = song.getLine(testCase.half() == Half.LEAVING ? 0 : 1);
+        var line = songTiedAcrossALineBreak(testCase.pair()).getLine(testCase.half() == Half.LEAVING ? 0 : 1);
         var placement = onlyTieOf(line);
         var columns = LineLayouts.columnsOf(line);
         var column = columns.columns().getFirst();
@@ -270,6 +270,49 @@ class TieLayoutTest extends UnitTest {
         assertThat(half.outerCurve().widthSs()).isCloseTo(TieLayout.MIN_HALF_WIDTH_SS, within(TOLERANCE_SS));
     }
 
+    /**
+     * One tie of the corpus.
+     *
+     * @param heightSs from the ends to the control points of the center curve
+     */
+    private record HeightCase(double widthSs, double heightSs) {}
+
+    static Stream<HeightCase> lilyPondHeightCases() {
+        return Stream.of(
+            new HeightCase(2.4980449991346134, 0.5841435593901725),
+            new HeightCase(5.6, 0.7905636305567816),
+            new HeightCase(11.6, 0.8960148077341383),
+            new HeightCase(29.6, 0.9589397575799392)
+        );
+    }
+
+    /**
+     * The corpus is LilyPond 2.26, {@code Tie.control-points} of two tied quarter notes above the staff, set apart
+     * with {@code Tie.minimum-length}. The height does not depend on the side of the staff.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lilyPondHeightCases")
+    void testATieThatMeetsNoStaffLineIsAsHighAsInLilyPond(HeightCase testCase) {
+        var line = songTiedAcrossALineBreak(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP)).getLine(0);
+        var placement = onlyTieOf(line);
+        var columns = LineLayouts.columnsOf(line);
+        var column = columns.columns().getFirst();
+        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS);
+        var leastWidthXSs = TieLayout.maxAnchorXSs(placement, column, limits);
+        column.setXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - testCase.widthSs());
+
+        var tie = TieLayout.of(placement, columns, limits);
+
+        assertThat(tie).isNotNull();
+        var outerCurve = tie.outerCurve();
+        assertThat(outerCurve.widthSs()).as("width").isCloseTo(testCase.widthSs(), within(TOLERANCE_SS));
+        assertThat(BezierBow.APEX_RISE_FRACTION * outerCurve.riseSs() + TieLayout.OUTLINE_THICKNESS_SS / 2)
+            .as("outer edge of the ink at the middle")
+            .isCloseTo(
+                BezierBow.APEX_RISE_FRACTION * testCase.heightSs() + LILYPOND_APEX_THICKNESS_SS / 2,
+                within(TOLERANCE_SS));
+    }
+
     private static Line.TiePlacement onlyTieOf(Line line) {
         var placements = line.ownedTies();
 
@@ -279,8 +322,15 @@ class TieLayoutTest extends UnitTest {
     }
 
     private static Song songTiedAcrossALineBreak() {
-        var anchor = crotchet();
-        var song = buildSong(line -> line.append(anchor), line -> line.append(crotchet()));
+        return songTiedAcrossALineBreak(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP));
+    }
+
+    private static Song songTiedAcrossALineBreak(TiedPair pair) {
+        var position = pair.position().value();
+        var anchor = note(position, pair.stems().first);
+        var song = buildSong(
+            line -> line.append(anchor),
+            line -> line.append(note(position, pair.stems().second)));
         song.withModification(() -> song.getLine(0).addTie(anchor));
 
         return song;

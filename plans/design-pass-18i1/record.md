@@ -29,7 +29,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
@@ -75,13 +75,6 @@ Step 3 also changed these members, and they belong to the target. Production, un
 - **→ Step 7.** The e2e method that reads a tie is
   `LyricEditorTest.testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts`. It
   compiles and was not run.
-- **→ Step 7.** Question of how a tie looks: `TieLayout.SHAPE` has a height limit of 1.1 staff spaces, and
-  LilyPond's `Tie` has 1.0 (`scm/define-grobs.scm`), so a wide tie rises 5 to 10 percent more than LilyPond's.
-  No decision names the value (it came with `49d180e93`). No test asserts the height or the staff-line avoidance,
-  which have no corpus while the two differ.
-- **→ Step 7.** Question of how a tie looks: with a forced stem, a tie from an outer staff line that arcs into
-  the staff sits 0.75 staff space from the note. LilyPond 2.26 puts it at 0.225, as on an inner line. The corpus
-  of `TieLayoutTest` leaves this case out.
 - **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
   `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
   *Reviewed* list of the register does not name `TieLayout`.

@@ -49,7 +49,7 @@ public final class TieLayout {
     // delta_y_ + staff_space·0.5·position_). Its geometric gaps are already in staff spaces.
 
     // The values that LilyPond's slur_shape takes for a tie.
-    private static final BezierBow.SlurShape SHAPE = new BezierBow.SlurShape(1.1, 0.333, 1.0 / 3.1);
+    private static final BezierBow.SlurShape SHAPE = new BezierBow.SlurShape(1.0, 0.333, 1.0 / 3.1);
 
     /**
      * The gap that an end of a tie keeps to its notehead, and to the end of a line that draws no
@@ -66,7 +66,10 @@ public final class TieLayout {
     private static final double OUTER_STAFF_LINE_SEAT_SS = 0.75;
     /** The least gap between a staff line and the outer edge of an arc that stays short of the line. */
     private static final double OUTER_EDGE_LINE_CLEARANCE_SS = 0.125;
-    /** The ink height of a tie that is heightened over a staff line, whatever its width. */
+    /**
+     * The ink height of a tie that is heightened over a staff line, whatever its width. It must stay above the
+     * ink height that {@link #SHAPE} gives the widest tie, or a wide tie is lowered instead.
+     */
     private static final double HEIGHTENED_INK_HEIGHT_SS = 0.88;
 
     /** Tie apex thickness measured in LilyPond, as a multiple of staff line thickness. */
@@ -294,8 +297,7 @@ public final class TieLayout {
 
         // The ink height runs from the round cap of an end, half the outline on the note side of the baseline,
         // to the outline at the apex. So the outer edge reaches the ink height less that half.
-        return Math.max(
-            naturalHeightSs, heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS));
+        return heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS);
     }
 
     private static double heightForOuterEdgeDistSs(double outerEdgeDistSs) {
