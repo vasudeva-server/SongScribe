@@ -92,11 +92,9 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         return anchorIndex != null && Tie.holdsFrom(getElement(anchorIndex), getElement(index));
     }
 
-    @SafeVarargs
     @Override
-    public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
-                                                     ElementWrite<? super E>... rest) {
-        ElementWrite.writeDetached(element, first, rest);
+    public <E extends StaffElement> void write(E element, ElementWrite<? super E> write) {
+        ElementWrite.writeDetached(element, write);
     }
 
     @Override

@@ -441,17 +441,28 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * @throws IllegalStateException if an edit must be open and none is; nothing is written
      */
     @SafeVarargs
-    @Override
     public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
                                                      ElementWrite<? super E>... rest) {
+        writeAll(element, ElementWrite.listOf(first, rest));
+    }
+
+    /**
+     * As {@link #write(StaffElement, ElementWrite, ElementWrite[])}, with one write.
+     */
+    @Override
+    public <E extends StaffElement> void write(E element, ElementWrite<? super E> write) {
+        writeAll(element, List.of(write));
+    }
+
+    private <E extends StaffElement> void writeAll(E element, List<? extends ElementWrite<? super E>> writes) {
         var index = getElementIndex(element);
 
         // Before the clones: a sweep that removes a tie rewrites the anchor note, and both
         // clones must hold the state the sweep left, or replaying the modification would put
         // back what the sweep removed.
-        spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(ElementWrite.listOf(first, rest))));
+        spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(writes)));
 
-        song.applyWrite(index, element, first, rest);
+        song.applyWrite(index, element, writes);
     }
 
     @Override

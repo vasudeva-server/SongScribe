@@ -45,13 +45,11 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     /**
      * {@code element} is on this run.
      */
-    @SuppressWarnings("unchecked")
-    <E extends StaffElement> void write(E element, ElementWrite<? super E> first, ElementWrite<? super E>... rest);
+    <E extends StaffElement> void write(E element, ElementWrite<? super E> write);
 
     /**
      * {@code element} is on this run.
      */
-    @SuppressWarnings("unchecked")
     default void writeLyric(StaffElement element, Script script, LyricWrite lyricWrite) {
         write(element, lyricWrite.toElementWrite(script));
     }

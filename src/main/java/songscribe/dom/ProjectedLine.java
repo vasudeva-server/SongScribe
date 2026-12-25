@@ -163,12 +163,10 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
             slots.set(index, Slot.of(element, slots.get(index).lineIndex()))));
     }
 
-    @SafeVarargs
     @Override
-    public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
-                                                     ElementWrite<? super E>... rest) {
+    public <E extends StaffElement> void write(E element, ElementWrite<? super E> write) {
         var index = indexOf(element);
-        var written = ElementWrite.appliedAll(element, ElementWrite.listOf(first, rest));
+        var written = ElementWrite.appliedAll(element, write);
 
         slots.set(index, slots.get(index).withElement(written));
     }

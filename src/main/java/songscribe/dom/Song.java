@@ -670,10 +670,8 @@ public final class Song {
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; nothing is written
      */
-    <E extends StaffElement> void applyWrite(int index, E element, ElementWrite<? super E> first,
-                                             ElementWrite<? super E>[] rest) {
+    <E extends StaffElement> void applyWrite(int index, E element, List<? extends ElementWrite<? super E>> writes) {
         var line = element.requireParentLine();
-        var writes = ElementWrite.listOf(first, rest);
         var fields = ElementWrite.fieldsOf(writes);
         var record = modifications.beginWrite(line, index, element, fields);
         writes.forEach(write -> write.applyTo(element));

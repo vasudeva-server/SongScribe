@@ -23,18 +23,37 @@ import java.util.stream.Stream;
 import javax.swing.JTextArea;
 import javax.swing.text.BadLocationException;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
 import songscribe.dom.LineBudget;
+import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 class InputUtilsTest extends UnitTest {
 
     private static final LineBudget TWO_LINES = new LineBudget(2);
+
+    /** Keeps the filter's beep from sounding on the computer that runs the tests. */
+    @SuppressWarnings("NullAway.Init")
+    private MockedStatic<UIUtils> silencedUtils;
+
+    @BeforeEach
+    void silenceBeep() {
+        silencedUtils = mockStatic(UIUtils.class);
+    }
+
+    @AfterEach
+    void restoreBeep() {
+        silencedUtils.close();
+    }
 
     /** @param selected the part of {@code before} that the insertion replaces, or where it goes in when empty */
     private record InsertionCase(String description, String before, Selected selected, String inserted, String expected) {}

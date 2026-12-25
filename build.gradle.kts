@@ -109,7 +109,7 @@ val generateVersion = tasks.register("generateVersion") {
     }
 }
 
-val codegen by configurations.creating
+val codegen = configurations.create("codegen")
 
 dependencies {
     codegen(project(":codegen"))

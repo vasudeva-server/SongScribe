@@ -20,6 +20,8 @@
 
 package songscribe.dom;
 
+import java.util.List;
+
 import songscribe.message.mutation.Mutation;
 
 import static org.mockito.AdditionalAnswers.answerVoid;
@@ -46,10 +48,9 @@ public final class SongMockStubs {
     public static void runEveryChange(Song songMock) {
         doAnswer(answerVoid((Mutation mutation, Runnable mutator) -> mutator.run()))
             .when(songMock).applyChange(any(Mutation.class), any(Runnable.class));
-        doAnswer(answerVoid((Integer index, StaffElement element, ElementWrite<StaffElement> first,
-                             ElementWrite<StaffElement>[] rest) ->
-            ElementWrite.listOf(first, rest).forEach(write -> write.applyTo(element))))
-            .when(songMock).applyWrite(anyInt(), any(), any(), any());
+        doAnswer(answerVoid((Integer index, StaffElement element, List<ElementWrite<StaffElement>> writes) ->
+            writes.forEach(write -> write.applyTo(element))))
+            .when(songMock).applyWrite(anyInt(), any(), any());
     }
 
     /**
