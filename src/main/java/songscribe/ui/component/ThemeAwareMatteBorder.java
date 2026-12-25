@@ -79,11 +79,6 @@ public class ThemeAwareMatteBorder extends AbstractBorder {
     }
 
     @Override
-    public Insets getBorderInsets(@Nullable Component c) {
-        return new Insets(top, left, bottom, right);
-    }
-
-    @Override
     public Insets getBorderInsets(@Nullable Component c, Insets insets) {
         insets.set(top, left, bottom, right);
         return insets;

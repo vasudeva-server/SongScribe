@@ -125,17 +125,14 @@ public final class AppearanceManager {
     }
 
     private static void registerOsListener() {
-        if (osThemeListener != null) {
-            return;
-        }
-
-        try {
-            Consumer<Shade> listener = shade -> SwingUtilities.invokeLater(() -> applyTheme(shade));
-            SystemThemeDetector.registerListener(listener);
-            osThemeListener = listener;
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to register OS theme listener: {}", e.getMessage());
-        }
+        Consumer<Shade> listener = shade -> SwingUtilities.invokeLater(() -> {
+            // The user can choose a fixed appearance while this event waits in the queue.
+            if (getPreference() == Appearance.SYSTEM) {
+                applyTheme(shade);
+            }
+        });
+        SystemThemeDetector.registerListener(listener);
+        osThemeListener = listener;
     }
 
     private static void unregisterOsListener() {
@@ -145,11 +142,7 @@ public final class AppearanceManager {
             return;
         }
 
-        try {
-            SystemThemeDetector.removeListener(listener);
-            osThemeListener = null;
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to unregister OS theme listener: {}", e.getMessage());
-        }
+        SystemThemeDetector.removeListener(listener);
+        osThemeListener = null;
     }
 }

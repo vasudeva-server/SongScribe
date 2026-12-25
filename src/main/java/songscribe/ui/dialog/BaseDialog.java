@@ -1057,11 +1057,6 @@ public abstract class BaseDialog implements Disposable {
         }
 
         @Override
-        public Insets getBorderInsets(Component c) {
-            return getBorderInsets(c, new Insets(0, 0, 0, 0));
-        }
-
-        @Override
         public Insets getBorderInsets(Component c, Insets insets) {
             insets.left = this.insets.left;
             insets.right = this.insets.right;
@@ -1084,11 +1079,6 @@ public abstract class BaseDialog implements Disposable {
             @Override
             public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
                 delegate.paintBorder(c, g, x, y, width, height);
-            }
-
-            @Override
-            public Insets getBorderInsets(Component c) {
-                return getBorderInsets(c, new Insets(0, 0, 0, 0));
             }
 
             @Override
