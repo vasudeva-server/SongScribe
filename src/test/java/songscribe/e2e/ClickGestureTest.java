@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
@@ -35,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * When the first click of a double-click or a triple-click enters a note, a grace note or a paste,
  * the later clicks do nothing. The click that brings the application back from another one does
- * nothing else either, and the next click acts as usual.
+ * nothing else either, and the next click acts as usual. A Shift pressed after the mouse button does
+ * not turn a click into a Shift-click.
  */
 class ClickGestureTest extends E2ETest {
 
@@ -118,5 +120,27 @@ class ClickGestureTest extends E2ETest {
         app.clickAt(point);
         assertThat(score.elementCount(FIRST_LINE)).as("the next click at the same point enters a note")
             .isEqualTo(notesBefore + 1);
+    }
+
+    @Test
+    void testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var firstNote = fixture.at(Place.FIRST_NOTE);
+        var secondNote = fixture.at(Place.SECOND_NOTE);
+        var thirdNote = fixture.at(Place.THIRD_NOTE);
+        score.selectRange(firstNote, secondNote);
+        assertSelected("the Shift-click extends the selection",
+            new ElementRange(firstNote.elementIndex(), secondNote.elementIndex()));
+
+        app.clickWithShiftAfterPressAt(score.elementScreenPoint(thirdNote));
+
+        assertSelected("only the third note is selected", ElementRange.single(thirdNote.elementIndex()));
+    }
+
+    private void assertSelected(String description, ElementRange expected) {
+        var selection = score.selection();
+        assertThat(selection).as(description).isNotNull();
+        assertThat(selection.range()).as(description).isEqualTo(expected);
     }
 }

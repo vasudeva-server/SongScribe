@@ -44,19 +44,10 @@ import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 
 /**
- * The one thing selected in the score, in whichever of its two shapes.
+ * What is selected in the score, in one of three shapes: a run of elements, a whole line, or one
+ * named thing. Only a named thing spans no element.
  *
- * <p>A {@code Range} is a contiguous run of elements and names none individually; a
- * {@code Target} names exactly one thing, including the staff line, and spans nothing. Neither
- * shape can express the other.
- *
- * <p>{@link HitTarget} is wrapped rather than extended: a {@code Range} is not something a click
- * resolves to, and adding it there would put an unreachable arm in every switch on the registry
- * and renderer path. A target is narrowed to {@code Selectable}, so a kind a press never selects
- * cannot be stored.
- *
- * <p>The variants are immutable, so "the selection changed" and "the field was assigned" are
- * the same event.
+ * <p>The variants are immutable.
  */
 public sealed interface Selection {
 
@@ -75,8 +66,8 @@ public sealed interface Selection {
     Line line();
 
     /**
-     * Null for a target other than a staff line, and for a staff line with no element other than
-     * the song's terminal. A selected staff line answers every such element.
+     * Null for a target, and for a whole line with no element other than the song's terminal. A
+     * whole line answers every element but the terminal.
      */
     @Nullable ElementRangeInLine elementRange();
 
@@ -154,11 +145,6 @@ public sealed interface Selection {
      * range around it. The focus is the other end. Each is the index of an element of the line.
      * A range of several elements never reaches the song's terminal: an end given on the terminal
      * moves to the element before it.
-     * <p>
-     * {@link #after} treats {@code begin} and {@code end} with different boundary
-     * predicates: an insertion at {@code begin} slides the whole range right, while a deletion
-     * at {@code begin} is an interior shrink. Keep them as two functions; a single signed-delta
-     * helper is off by one on every insertion at {@code begin}.
      */
     record Range(Line line, int anchor, int focus) implements Selection {
 
@@ -184,7 +170,7 @@ public sealed interface Selection {
          * must read as selected too. Nothing that validates an edit may read the selection
          * through this query; every other query reports {@code begin..end} itself.
          */
-        public boolean contains(int elementIndex) {
+        public boolean showsAsSelected(int elementIndex) {
             return line.effectiveRange(range()).range().contains(elementIndex);
         }
 
@@ -242,11 +228,8 @@ public sealed interface Selection {
             return new Range(line, ends.anchor(), ends.focus());
         }
 
-        /**
-         * The switch has no default arm, so a new mutation does not compile until it is decided
-         * here.
-         */
         private @Nullable Ends splicedFor(Ends ends, Mutation mutation) {
+            // No default arm, so that a new mutation does not compile until it is decided here.
             return switch (mutation) {
                 //noinspection ObjectEquality
                 case ElementInsertion insertion when insertion.line() == line ->
@@ -254,7 +237,7 @@ public sealed interface Selection {
 
                 //noinspection ObjectEquality
                 case ElementDeletion deletion when deletion.line() == line ->
-                    ends.afterDeletion(deletion.range().begin(), deletion.range().end());
+                    ends.afterDeletion(deletion.range());
 
                 case ElementInsertion _, ElementDeletion _ -> ends;
 
@@ -272,11 +255,12 @@ public sealed interface Selection {
             }
 
             /** Null if the deletion left nothing selected. */
-            @Nullable Ends afterDeletion(int from, int to) {
+            @Nullable Ends afterDeletion(ElementRange deleted) {
                 // A deleted begin moves onto the first survivor after the hole, and a deleted end
                 // onto the last one before it.
-                var begin = shiftedByDeletion(Math.min(anchor, focus), from, to, from);
-                var end = shiftedByDeletion(Math.max(anchor, focus), from, to, from - 1);
+                var firstDeleted = deleted.begin();
+                var begin = shiftedByDeletion(Math.min(anchor, focus), deleted, firstDeleted);
+                var end = shiftedByDeletion(Math.max(anchor, focus), deleted, firstDeleted - 1);
 
                 if (end < begin) {
                     return null;
@@ -285,21 +269,32 @@ public sealed interface Selection {
                 return (anchor <= focus) ? new Ends(begin, end) : new Ends(end, begin);
             }
 
+            // Do not join the next two functions into one with a signed count: an insertion at an
+            // index moves that element, and a deletion at an index removes it.
             private static int shiftedByInsertion(int index, int at) {
                 return index >= at ? index + 1 : index;
             }
 
-            private static int shiftedByDeletion(int index, int from, int to, int indexIfDeleted) {
-                if (index < from) {
-                    return index;
+            private static int shiftedByDeletion(int index, ElementRange deleted, int indexIfDeleted) {
+                if (deleted.contains(index)) {
+                    return indexIfDeleted;
                 }
 
-                if (index > to) {
-                    return index - ((to - from) + 1);
-                }
-
-                return indexIfDeleted;
+                return index < deleted.begin() ? index : index - deleted.size();
             }
+        }
+    }
+
+    record WholeLine(Line line) implements Selection {
+
+        @Override
+        public @Nullable ElementRangeInLine elementRange() {
+            return ElementRangeInLine.allEffectiveElements(line);
+        }
+
+        @Override
+        public WholeLine after(MutationBatch batch) {
+            return this;
         }
     }
 
@@ -311,9 +306,7 @@ public sealed interface Selection {
 
         @Override
         public @Nullable ElementRangeInLine elementRange() {
-            return (target instanceof HitTarget.StaffLine)
-                ? ElementRangeInLine.allEffectiveElements(line)
-                : null;
+            return null;
         }
 
         /** Null once the target is no longer on the line; else this same target. */

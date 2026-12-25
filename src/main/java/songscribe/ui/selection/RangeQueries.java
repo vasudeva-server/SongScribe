@@ -42,9 +42,7 @@ import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
 
 /**
- * What an {@link ElementRangeInLine} may become: whether it can be beamed, tied, tupleted,
- * trilled, given a hairpin, a first/second ending or a tempo or beat change, or have its stem
- * direction changed.
+ * What a run of elements on a line may become.
  * <p>
  * Every answer is a pure function of {@code (line, begin, end)}; none reads or writes what is
  * currently selected.
@@ -57,9 +55,9 @@ public final class RangeQueries {
 
     private static final int TIE_SELECTION_SIZE_WITH_SEPARATOR = 3;
 
-    private static final int GLISSANDO_SELECTION_SIZE_WITH_TARGET = 2;
+    private static final int GLISSANDO_SELECTION_SIZE_SOURCE_AND_TARGET = 2;
 
-    private static final int GLISSANDO_SELECTION_SIZE_SOURCE_ONLY = 1;
+    private static final int GLISSANDO_SELECTION_SIZE_TARGET_ONLY = 1;
 
     private RangeQueries() {}
 
@@ -238,9 +236,9 @@ public final class RangeQueries {
         var bounds = range.range();
         int sourceIndex;
 
-        if (bounds.size() == GLISSANDO_SELECTION_SIZE_SOURCE_ONLY) {
+        if (bounds.size() == GLISSANDO_SELECTION_SIZE_TARGET_ONLY) {
             sourceIndex = bounds.begin() - 1;
-        } else if (bounds.size() == GLISSANDO_SELECTION_SIZE_WITH_TARGET) {
+        } else if (bounds.size() == GLISSANDO_SELECTION_SIZE_SOURCE_AND_TARGET) {
             sourceIndex = bounds.begin();
         } else {
             return null;
@@ -275,8 +273,7 @@ public final class RangeQueries {
 
     /**
      * Includes any element that already carries a fall, whatever its type, so one from a
-     * MusicXML import can still be toggled off. The one statement of which notes a fall applies
-     * to, shared by the predicate that offers the toggle and the kernel that performs it.
+     * MusicXML import can still be toggled off.
      */
     public static int[] fallIndices(ElementRangeInLine range) {
         var line = range.line();
@@ -429,8 +426,7 @@ public final class RangeQueries {
     }
 
     /**
-     * Resolves what the {@code kind} hairpin menu item does for {@code elementRange}. Each kind
-     * gets its own answer.
+     * The menu item of each {@code kind} gets its own answer.
      * <p>
      * The <em>joined range</em> is the selection together with every hairpin of {@code kind}
      * that overlaps it or touches it, within {@link songscribe.dom.LineSpans#SPAN_ADJACENCY_REACH}
@@ -495,12 +491,8 @@ public final class RangeQueries {
     }
 
     /**
-     * Returns the trill the toggle adds over {@code elementRange}, or the reason there is none. The
-     * selection is trimmed to its first and last pitched notes, so a rest or a barline the user
-     * selected past either end does not refuse the trill.
-     *
-     * @return {@link Trill#spanning}'s answer for the range from the first pitched note of
-     *     {@code elementRange} to its last; a refusal when {@code elementRange} holds no pitched note
+     * Rests and barlines before the first pitched note or after the last do not refuse the trill. A
+     * run with no pitched note is refused.
      */
     public static Spanning<Trill> trillOver(ElementRangeInLine elementRange) {
         var line = elementRange.line();
@@ -528,9 +520,8 @@ public final class RangeQueries {
             || elementRange.line().spanRegistry().hasTrillOverlapping(elementRange.range());
     }
 
-    /** Only notes that carry a stem qualify; rests and whole notes have none. */
     public static boolean canModifyStemDirection(ElementRangeInLine range) {
         return range.elements().stream()
-            .anyMatch(element -> element.getType().isNoteWithStem());
+            .anyMatch(element -> element instanceof NoteElement note && note.acceptsStemDirection());
     }
 }

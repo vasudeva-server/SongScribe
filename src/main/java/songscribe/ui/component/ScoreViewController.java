@@ -602,61 +602,58 @@ public final class ScoreViewController {
 
     /** The score must hold keyboard focus. */
     public void delete() {
+        switch (selectionCoordinator.selection()) {
+            case null -> endSelectionEdit();
+
+            case Selection.Range range -> {
+                // Name the undo step from the categories of the user-selected elements
+                // (computed before removal, while they are still present on the line).
+                var selectedTypes = range.elementRange().elements().stream()
+                    .map(StaffElement::getType)
+                    .toList();
+
+                deleteSelectedRange(OpNames.removeName(selectedTypes), range, () -> {
+                });
+            }
+
+            case Selection.WholeLine(var line) -> deleteSelectedLine(line);
+
+            case Selection.Target(_, HitTarget.Lyric(var element, var script)) -> {
+                // The selection layer clears a selection that is no longer live, so a selected
+                // lyric's element is in a line.
+                var line = element.requireParentLine();
+                var index = line.getElementIndex(element);
+
+                score.getSong().withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
+                    line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
+
+                endSelectionEdit();
+            }
+
+            case Selection.Target(var line, var target) -> {
+                if (deleteSelectedTarget(line, target) == EditOutcome.ACCEPTED) {
+                    endSelectionEdit();
+                }
+            }
+        }
+    }
+
+    private void deleteSelectedLine(Line line) {
+        if (!SplitWordPrompt.confirmDeletion(line)) {
+            return;
+        }
+
+        var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(line));
+
+        if (startingMarkStep == null) {
+            return;
+        }
+
         var song = score.getSong();
-
-        if (selectionCoordinator.getSelectedTarget() instanceof HitTarget.Lyric(var element, var script)) {
-            // The selection layer clears a selection that is no longer live, so a selected
-            // lyric's element is in a line.
-            var line = element.requireParentLine();
-            var index = line.getElementIndex(element);
-
-            song.withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
-                line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
-
-            score.getActionReflector().restoreSelectedActionStates();
-            score.clearSelection();
-            return;
-        }
-
-        var range = selectionCoordinator.getRange();
-
-        if (range != null) {
-            // Name the undo step from the categories of the user-selected elements
-            // (computed before removal, while they are still present on the line).
-            var selectedTypes = range.elementRange().elements().stream()
-                .map(StaffElement::getType)
-                .toList();
-
-            deleteSelectedRange(OpNames.removeName(selectedTypes), range, () -> {
-            });
-            return;
-        }
-
-        var outcome = EditOutcome.ACCEPTED;
-
-        var target = selectionCoordinator.getTarget();
-
-        // A whole-line selection is a target too, so it is tested ahead of the other targets.
-        if (selectionCoordinator.isLineSelected()) {
-            var line = selectionCoordinator.requireSelectedLine();
-
-            if (!SplitWordPrompt.confirmDeletion(line)) {
-                return;
-            }
-
-            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(line));
-
-            if (startingMarkStep == null) {
-                return;
-            }
-
-            outcome = song.edit(OpNames.removeLineName(), () -> {
-                song.deleteLine(line.index());
-                startingMarkStep.run();
-            });
-        } else if (target != null) {
-            outcome = deleteSelectedTarget(target.line(), target.target());
-        }
+        var outcome = song.edit(OpNames.removeLineName(), () -> {
+            song.deleteLine(line.index());
+            startingMarkStep.run();
+        });
 
         if (outcome == EditOutcome.ACCEPTED) {
             endSelectionEdit();
@@ -717,12 +714,9 @@ public final class ScoreViewController {
             // what Delete should do with it. A `default` would answer "nothing" silently, which
             // is the failure mode SelectionCoordinator.isSelected avoids for the same reason.
             //
-            // The staff line and a lyric are both selectable, and handleDelete owns each: it
-            // deletes the whole line for the one and the syllable for the other before reaching
-            // here. Every kind that is not selectable at all — a note head, which is selected as
-            // an index range, a grace-note glissando and the attribution — is excluded by the
-            // parameter type instead of by an arm.
-            case HitTarget.StaffLine _, HitTarget.Lyric _ -> EditOutcome.ACCEPTED;
+            // A lyric is selectable, and delete() deletes its syllable before reaching here. Every
+            // kind that is not selectable is excluded by the parameter type instead of by an arm.
+            case HitTarget.Lyric _ -> EditOutcome.ACCEPTED;
         };
     }
 

@@ -28,8 +28,7 @@ import java.awt.event.MouseEvent;
 /**
  * Cleans up after a rubber-band drag that Swing failed to finish.
  * <p>
- * During a fast drag Swing sometimes never delivers mouseReleased to the {@link LineComponent}
- * that clears the rectangle, so a global AWT listener catches the release wherever it lands.
+ * During a fast drag, Swing sometimes never delivers the release to the {@link LineComponent}.
  * It never changes the selection.
  */
 final class SelectionDragTracker {
@@ -47,7 +46,7 @@ final class SelectionDragTracker {
     }
 
     private void endDrag() {
-        selectionHandler.handleRelease();
+        selectionHandler.endBand();
         Toolkit.getDefaultToolkit().removeAWTEventListener(globalMouseReleasedListener);
     }
 

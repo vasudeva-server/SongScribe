@@ -47,7 +47,7 @@ import songscribe.ui.component.ScoreView;
 /**
  * Score-level coordinator that owns the score's one selection and the line it sits on.
  * <p>
- * The selection has two shapes (see {@link Selection}); assigning either drops the other.
+ * The selection has one of three shapes (see {@link Selection}); assigning one drops another.
  * <p>
  * Only {@link #revalidate} announces the change that it makes. A caller of any other method that
  * changes the selection calls {@link ScoreView#selectionChanged()} when its change is complete,
@@ -93,7 +93,8 @@ public final class SelectionCoordinator {
         };
     }
 
-    private @Nullable Selection selection() {
+    /** Null if nothing is selected. */
+    public @Nullable Selection selection() {
         return (state instanceof Selected(var selection)) ? selection : null;
     }
 
@@ -101,7 +102,9 @@ public final class SelectionCoordinator {
         return selection() != null;
     }
 
-    /** Null if the selection is a target or there is none; a range is never empty. */
+    /**
+     * Null if the selection is a whole line or a target, or there is none; a range is never empty.
+     */
     public Selection.@Nullable Range getRange() {
         return (selection() instanceof Selection.Range range) ? range : null;
     }
@@ -119,18 +122,10 @@ public final class SelectionCoordinator {
         return range;
     }
 
-    /**
-     * Null if the selection is a target or there is none. A selected line is a target, so it
-     * answers null here.
-     */
+    /** Null if the selection is a whole line or a target, or there is none. */
     public @Nullable ElementRangeInLine getRangeInLine() {
         var range = getRange();
         return (range != null) ? range.elementRange() : null;
-    }
-
-    /** Null if the selection is an index range or there is none. */
-    public Selection.@Nullable Target getTarget() {
-        return (selection() instanceof Selection.Target target) ? target : null;
     }
 
     /**
@@ -161,6 +156,9 @@ public final class SelectionCoordinator {
         affectedLines.forEach(scoreView::repaintLine);
     }
 
+    /**
+     * @param elementIndex the index of an element of {@code line}, which can be the song's terminal
+     */
     public void selectSingleElement(Line line, int elementIndex) {
         setSelection(new Selected(Selection.Range.single(line, elementIndex)));
     }
@@ -195,11 +193,24 @@ public final class SelectionCoordinator {
         setSelection(new Selected(new Selection.Target(line, target)));
     }
 
+    public void selectLine(Line line) {
+        setSelection(new Selected(new Selection.WholeLine(line)));
+    }
+
+    /**
+     * @param range each end is the index of an element of {@code line}, which can be the song's
+     *              terminal
+     */
     public void selectRange(Line line, ElementRange range) {
         setSelection(new Selected(new Selection.Range(line, range.begin(), range.end())));
     }
 
-    /** The caller must have a range selected. */
+    /**
+     * The caller must have a range selected.
+     *
+     * @param elementIndex the index of an element of the range's line, which can be the song's
+     *                     terminal
+     */
     public void extendSelectionTo(int elementIndex) {
         var range = requireRange();
         setSelection(new Selected(new Selection.Range(range.line(), range.anchor(), elementIndex)));
@@ -224,25 +235,21 @@ public final class SelectionCoordinator {
 
     /**
      * True also for an element paired with one that the range names, as
-     * {@link Selection.Range#contains} states.
+     * {@link Selection.Range#showsAsSelected} states.
      */
     @SuppressWarnings("ObjectEquality")
     public boolean isElementSelected(int elementIndex, Line line) {
         var range = getRange();
-        return range != null && range.line() == line && range.contains(elementIndex);
+        return range != null && range.line() == line && range.showsAsSelected(elementIndex);
     }
 
     public boolean isLineSelected() {
-        return selection() instanceof Selection.Target(_, HitTarget.StaffLine _);
+        return selection() instanceof Selection.WholeLine;
     }
 
-    /**
-     * Null if the selection is an index range or there is none. A whole-line selection reads as
-     * {@link HitTarget.StaffLine}, not null.
-     */
+    /** Null if the selection is an index range or a whole line, or there is none. */
     public HitTarget.@Nullable Selectable getSelectedTarget() {
-        var target = getTarget();
-        return (target != null) ? target.target() : null;
+        return (selection() instanceof Selection.Target(_, var target)) ? target : null;
     }
 
     /** A selected tie across a line break is selected on each of the two lines that draw it. */
@@ -257,11 +264,14 @@ public final class SelectionCoordinator {
 
                 // The index has to be derived here because the caller supplied only the element.
                 // Callers that already hold the index use isElementSelected directly, which
-                // skips this scan. A clicked element can be on a different line than the range's.
+                // skips this scan. An insertion preview is in no line, and its index lookup would
+                // throw.
                 yield range != null
                     && range.line().contains(element)
-                    && range.contains(range.line().getElementIndex(element));
+                    && range.showsAsSelected(range.line().getElementIndex(element));
             }
+
+            case HitTarget.StaffLine _ -> isLineSelected();
 
             // A grace-note glissando is refused with an explanation, and the "?" of a missing lyric,
             // the attribution and the song's tempo are double-click targets only, so none can be
@@ -271,15 +281,6 @@ public final class SelectionCoordinator {
 
             case HitTarget.Selectable _ -> target.equals(getSelectedTarget());
         };
-    }
-
-    /** False for a selected {@link HitTarget.StaffLine} and a selected {@link HitTarget.Lyric}. */
-    public boolean hasDecorationSelection() {
-        var target = getSelectedTarget();
-
-        return target != null
-            && !(target instanceof HitTarget.StaffLine)
-            && !(target instanceof HitTarget.Lyric);
     }
 
     /**
@@ -326,8 +327,8 @@ public final class SelectionCoordinator {
         setSelection(survivor == null ? new ActiveLine(selection.line()) : new Selected(survivor));
     }
 
-    /** The number of elements in the index range; 0 without one, a selected line included. */
-    public int getSelectionSize() {
+    /** 0 when no range is selected, a selected line included. */
+    public int getRangeSize() {
         var range = getRange();
         return (range != null) ? range.range().size() : 0;
     }
@@ -363,10 +364,29 @@ public final class SelectionCoordinator {
     }
 
     /**
+     * The element whose lyric the selection edits. For the host of a grace note, it is the grace
+     * note.
+     *
+     * @return null unless a range of exactly one element is selected and that element has a
+     *     syllable holder. A selected line answers null even when it has only one element.
+     */
+    public @Nullable StaffElement getSelectedSyllableHolder() {
+        var range = getRange();
+
+        if (range == null || range.singleElement() == null) {
+            return null;
+        }
+
+        var line = range.line();
+        var holderIndex = line.syllableHolderIndex(range.anchor());
+        return (holderIndex != null) ? line.getElement(holderIndex) : null;
+    }
+
+    /**
      * The caller must have a whole line selected.
      */
     public Line requireSelectedLine() {
-        if (selection() instanceof Selection.Target(var line, HitTarget.StaffLine _)) {
+        if (selection() instanceof Selection.WholeLine(var line)) {
             return line;
         }
 

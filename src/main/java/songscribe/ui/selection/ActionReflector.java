@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.StaffElement;
+import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
@@ -44,13 +45,12 @@ import songscribe.ui.component.ScoreView;
  * <p>
  * While something is selected, the actions describe the selection rather than the user's
  * standing choices, so their states are saved as a selection becomes active and restored when
- * it goes away. Reflection runs over exactly the same set of actions as the save and restore.
+ * it goes away.
  */
 public final class ActionReflector implements Disposable {
 
     private final ScoreView scoreView;
 
-    /** Read-only: nothing here changes what is selected. */
     private final SelectionCoordinator coordinator;
 
     @Nullable
@@ -65,6 +65,22 @@ public final class ActionReflector implements Disposable {
     private ElementRangeInLine lastReflectedElementRange = null;
 
     private record ActionState(boolean selected, boolean enabled) {}
+
+    /** What the selection does to the actions. */
+    private sealed interface Effect {
+
+        /** The user's choices are saved, and the actions describe the run. */
+        record DescribeRun(ElementRangeInLine run) implements Effect {}
+
+        /** The user's choices are saved, and every action is off. */
+        record TurnOff() implements Effect {}
+
+        /** The user's choices are saved, and the actions stay as they are. */
+        record Freeze() implements Effect {}
+
+        /** The user's choices come back. */
+        record Restore() implements Effect {}
+    }
 
     private final MessageSubscription subscription;
 
@@ -194,21 +210,27 @@ public final class ActionReflector implements Disposable {
         savedActionStates.clear();
     }
 
+    private Effect effectOfSelection() {
+        return switch (coordinator.selection()) {
+            case null -> new Effect.Restore();
+            case Selection.Range range -> new Effect.DescribeRun(range.elementRange());
+            case Selection.WholeLine _ -> new Effect.TurnOff();
+            case Selection.Target(_, HitTarget.Lyric _) -> new Effect.Restore();
+            case Selection.Target _ -> new Effect.Freeze();
+        };
+    }
+
     @Handler(priority = HandlerPriority.HIGH)
     public void musicSelectionDidChangeSaveRestoreActionStates(MusicSelectionDidChangeNotification message) {
-        var elementRange = coordinator.getSelectedElementRange();
-
-        if (elementRange == null) {
-            // A decoration selection nulls out the element selection, but it is still a
-            // selection — freeze the action states rather than restoring them as if the
-            // selection had been cleared.
-            if (coordinator.hasDecorationSelection()) {
-                saveActionStates();
-            } else {
-                restoreActionStates();
+        switch (effectOfSelection()) {
+            case Effect.DescribeRun(var run) -> {
+                if (!run.equals(lastReflectedElementRange)) {
+                    saveActionStates();
+                }
             }
-        } else if (!elementRange.equals(lastReflectedElementRange)) {
-            saveActionStates();
+
+            case Effect.TurnOff _, Effect.Freeze _ -> saveActionStates();
+            case Effect.Restore _ -> restoreActionStates();
         }
     }
 
@@ -219,8 +241,8 @@ public final class ActionReflector implements Disposable {
     }
 
     /**
-     * After a mutation a range equal to the last reflected one may no longer describe the same
-     * content.
+     * After a mutation, a range equal to the last reflected one may no longer describe the same
+     * content: an undo can change the elements and keep the range.
      */
     void invalidateReflectionGuard() {
         lastReflectedElementRange = null;
@@ -231,10 +253,6 @@ public final class ActionReflector implements Disposable {
         invalidateReflectionGuard();
     }
 
-    /**
-     * An undo/redo reverts attributes but leaves the range intact, so {@link #triggerReflection()}
-     * would short-circuit and leave toggle actions stuck; the guard is cleared.
-     */
     @Handler
     public void songDidChangeReflectSelection(SongDidChangeNotification message) {
         var elementRange = coordinator.getSelectedElementRange();
@@ -247,49 +265,41 @@ public final class ActionReflector implements Disposable {
             return;
         }
 
-        // Bypass the range-equality guard: the selection range is unchanged but
-        // the underlying element attributes may not be.
-        lastReflectedElementRange = null;
         triggerReflection();
     }
 
     private void triggerReflection() {
-        var actions = getReflectableActions();
-
-        // A line selection selects the line as a whole, not its content, so no action
-        // applies. getSelectedElementRange() synthesizes a full-line span for it, which would
-        // otherwise reflect as if the user had selected every element on the line.
-        if (coordinator.isLineSelected()) {
-            // Null so the next content selection always re-reflects, even when its span
-            // happens to equal the synthesized full-line span.
-            lastReflectedElementRange = null;
-
-            for (var reflectable : actions) {
-                reflectable.setSelected(false);
+        switch (effectOfSelection()) {
+            case Effect.DescribeRun(var run) -> {
+                if (!run.equals(lastReflectedElementRange)) {
+                    lastReflectedElementRange = run;
+                    reflectRun(run);
+                }
             }
 
-            updateGraceNoteActionEnabled(false);
-            return;
+            case Effect.TurnOff _ -> {
+                lastReflectedElementRange = null;
+                turnOffActions();
+            }
+
+            case Effect.Freeze _, Effect.Restore _ -> lastReflectedElementRange = null;
+        }
+    }
+
+    private void turnOffActions() {
+        for (var reflectable : getReflectableActions()) {
+            reflectable.setSelected(false);
         }
 
-        var elementRange = coordinator.getSelectedElementRange();
+        updateGraceNoteActionEnabled(false);
+    }
 
-        if (elementRange == null) {
-            lastReflectedElementRange = null;
-            return;
-        }
-
-        if (elementRange.equals(lastReflectedElementRange)) {
-            return;
-        }
-
-        lastReflectedElementRange = elementRange;
-
-        var line = elementRange.line();
-        var bounds = elementRange.range();
+    private void reflectRun(ElementRangeInLine run) {
+        var line = run.line();
+        var bounds = run.range();
         var hasGraceNote = false;
 
-        for (var reflectable : actions) {
+        for (var reflectable : getReflectableActions()) {
             var applicable = false;
             var matched = true;
 
@@ -346,12 +356,8 @@ public final class ActionReflector implements Disposable {
         return reflectable.matchesElement(admitted) ? Reflection.MATCHES : Reflection.DIFFERS;
     }
 
-    /**
-     * Grace notes can only be inserted, not applied to existing notes, so in select mode the
-     * action is disabled regardless of {@code hasGraceNote}. Package-private so tests can
-     * exercise the logic directly.
-     */
-    void updateGraceNoteActionEnabled(boolean hasGraceNote) {
+    private void updateGraceNoteActionEnabled(boolean hasGraceNote) {
+        // A grace note can only be inserted, not applied to existing notes.
         Actions.GRACE_EIGHTH_NOTE_ACTION.setEnabled(!scoreView.isInSelectMode() && hasGraceNote);
     }
 }

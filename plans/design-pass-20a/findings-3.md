@@ -80,7 +80,7 @@ Lean: A.
 
 ### C1. `Selection.Range` holds an anchor and a focus, not a range and an anchor
 
-**Decision:** As written. In the Javadoc, the clause on the two boundary predicates (`Selection.java:70-73`) stays, and the sentence on the anchor clamp of `splicedFor` (`:117-119`) goes with the guard.
+**Decision:** As written. The clause on the two boundary predicates is a comment on the two functions, `shiftedByInsertion` and `shiftedByDeletion`, not a part of the Javadoc, and the sentence on the anchor clamp of `splicedFor` (`:117-119`) goes with the guard.
 
 Structure: `record Range(Line line, int anchor, int focus)`. `range()` derives
 `ElementRange(min, max)`. The guard "the anchor lies within the range"

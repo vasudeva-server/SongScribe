@@ -130,6 +130,13 @@ public final class NoteElement extends StaffElement implements Dottable {
         };
     }
 
+    /** A grace note does not, because its stem always points up. */
+    public boolean acceptsStemDirection() {
+        var type = getType();
+
+        return type.isNoteWithStem() && !type.isGraceNote();
+    }
+
     /**
      * The <em>drawn</em> stem direction, so a grace note answers {@code UP}. Needs no layout pass
      * to have run.

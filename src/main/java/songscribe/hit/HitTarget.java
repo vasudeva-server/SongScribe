@@ -32,11 +32,10 @@ import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 
 /**
- * The complete vocabulary of things on a staff line that a click can resolve to and a selection
- * can name.
+ * The complete vocabulary of things on a staff line that a click can resolve to.
  *
- * <p>A kind outside {@link Selectable} can be resolved to and acted on, but never becomes the
- * selection.
+ * <p>A kind outside {@link Selectable} can be resolved to and acted on, but a selection never
+ * names it.
  *
  * <p>A {@code Selectable} that names notation does so by object reference, never by index: an
  * index silently names a different live element after a mutation.
@@ -192,17 +191,15 @@ public sealed interface HitTarget {
         }
     }
 
-    /** The staff line itself, selectable only from its header region at the left. */
-    record StaffLine() implements Selectable {
+    /**
+     * The staff line itself, hit only in its header region at the left. Not {@link Selectable}: a
+     * click on it selects the whole line, which {@code Selection} holds as a shape of its own.
+     */
+    record StaffLine() implements HitTarget {
 
         @Override
         public HitPriority priority() {
             return HitPriority.STAFF_LINE;
-        }
-
-        @Override
-        public boolean isLiveOn(Line line) {
-            return true;
         }
     }
 

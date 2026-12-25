@@ -484,8 +484,8 @@ public class UIAction extends AbstractAction {
     }
 
     /**
-     * A whole-line selection has size 0; {@link Flag#ENABLE_WHEN_LINE_SELECTED} actions treat it
-     * as a selection anyway.
+     * For a selected line, {@link Flag#ENABLE_WHEN_LINE_SELECTED} answers true, whatever number of
+     * elements the action needs.
      */
     protected boolean enableFromSelectionSize(ScoreView score) {
         if (hasFlag(Flag.ENABLE_WHEN_LINE_SELECTED)
@@ -493,7 +493,7 @@ public class UIAction extends AbstractAction {
             return true;
         }
 
-        var size = score.getSelectionSize();
+        var size = score.getRangeSize();
 
         if (hasFlag(Flag.REQUIRES_SELECTION)) {
             return size > 0;
@@ -654,10 +654,7 @@ public class UIAction extends AbstractAction {
         return true;
     }
 
-    /**
-     * A whole-line selection reports every element on the line as selected; actions carrying
-     * the flag opt out of that.
-     */
+    /** For a selected line, {@link Flag#DISABLE_WHEN_LINE_SELECTED} answers false. */
     protected boolean enableFromLineSelection(ScoreView scoreView) {
         return (
             !hasFlag(Flag.DISABLE_WHEN_LINE_SELECTED) ||

@@ -474,8 +474,7 @@ public final class ScoreView
 
     @Override
     public void selectionChanged() {
-        MessageCenter.post(new MusicSelectionDidChangeNotification(
-            getSelectionSize(), selectionCoordinator.getSelectedTarget()));
+        MessageCenter.post(new MusicSelectionDidChangeNotification());
     }
 
     @Override
@@ -492,30 +491,14 @@ public final class ScoreView
             return;
         }
 
-        var elementRange = selectionCoordinator.getSelectedElementRange();
+        var holder = selectionCoordinator.getSelectedSyllableHolder();
 
-        if (elementRange == null) {
+        if (holder == null) {
             return;
         }
 
-        var bounds = elementRange.range();
-
-        // EditLyricAction is disabled unless exactly one element is selected, and a
-        // selected staff line reports itself as a selection spanning the whole line.
-        // Requiring a single element keeps Return in step with the menu command rather
-        // than silently picking one note out of a range the user never singled out.
-        if (bounds.size() != 1) {
-            return;
-        }
-
-        var line = elementRange.line();
-        var targetIndex = line.syllableHolderIndex(bounds.begin());
-
-        if (targetIndex == null) {
-            return;
-        }
-
-        LyricEditor.deselectAndOpenOn(this, line, targetIndex);
+        var line = holder.requireParentLine();
+        LyricEditor.deselectAndOpenOn(this, line, line.getElementIndex(holder));
     }
 
     @Override
@@ -558,8 +541,9 @@ public final class ScoreView
         scrollPane.dispatchEvent(forwardedEvent);
     }
 
-    public int getSelectionSize() {
-        return selectionCoordinator.getSelectionSize();
+    /** 0 when no range is selected, a selected line included. */
+    public int getRangeSize() {
+        return selectionCoordinator.getRangeSize();
     }
 
     @Override

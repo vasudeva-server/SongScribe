@@ -57,21 +57,27 @@ class LineSelectionHandler {
 
     private final LineComponent lc;
 
-    private boolean dragging = false;
-    private boolean pressHandled = false;
+    /**
+     * The rubber band between one press and its release. Each x is where the mouse was, not
+     * clamped to what a drag can reach.
+     */
+    private sealed interface BandState {
+
+        record None() implements BandState { }
+
+        /** A drag from here on sweeps. */
+        record Armed(double startXSs) implements BandState { }
+
+        record Dragging(double startXSs, double endXSs) implements BandState { }
+    }
+
+    private BandState bandState = new BandState.None();
 
     /**
-     * Distinct from {@link #pressHandled}: a Shift press on an element leaves it false so the
-     * click can extend the range, yet must never sweep.
+     * What the last press left for its click: the element that a Shift-click extends the range to.
+     * Null if that press is not an extension.
      */
-    private boolean bandArmed = false;
-
-    /** Null if the press landed on nothing. */
-    private @Nullable HitTarget pressTarget = null;
-
-    private double anchorXSs = 0.0;
-
-    private double leadXSs = 0.0;
+    private @Nullable StaffElement extensionTarget = null;
 
     private final SelectionDragTracker dragTracker;
 
@@ -81,7 +87,7 @@ class LineSelectionHandler {
     }
 
     boolean isDragging() {
-        return dragging;
+        return bandState instanceof BandState.Dragging;
     }
 
     /**
@@ -102,12 +108,12 @@ class LineSelectionHandler {
      * staff spaces so a zoom mid-drag re-renders the band over the same music.
      */
     @Nullable SelectionBand getSelectionBand() {
-        if (!dragging) {
+        if (!(bandState instanceof BandState.Dragging drag)) {
             return null;
         }
 
         var sweepRange = sweepRange();
-        return sweepRange == null ? null : bandWithin(sweepRange);
+        return sweepRange == null ? null : bandWithin(sweepRange, drag);
     }
 
     /**
@@ -242,37 +248,38 @@ class LineSelectionHandler {
         return isWithinHeaderXSs(layoutXSs(pointViewPx));
     }
 
+    /**
+     * Every press on the line starts here, whichever handler then takes it. Otherwise its click
+     * could extend the selection to the element of an older press.
+     */
+    void beginPress() {
+        extensionTarget = null;
+
+        // Swing can fail to deliver the release of the last drag.
+        endBand();
+    }
+
+    /** {@link #beginPress} must have run for this press. */
     void handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
-        dragging = false;
-        pressHandled = false;
-        bandArmed = false;
-
-        // Only the press x matters: the band's vertical extent is the staff, not the mouse.
-        anchorXSs = toSs(e.getX());
-        leadXSs = anchorXSs;
-
-        pressTarget = hitTarget;
-
         var scoreView = lc.getScoreView();
         var range = scoreView.getSelectionCoordinator().getRange();
 
         // Extend is the sole reason to keep an existing selection through a press, so it is
         // the sole exception to clearing: every press that is not one starts over. It needs
         // all three conditions. Shift alone is not enough because only HitTarget.Element
-        // supports extend — handleClick resolves it via elementIndexOf — so shift over any
-        // other target, Attribution included, would otherwise preserve a selection nothing
-        // could extend, leaving the press with no visible effect. And the range must belong
-        // to the line just clicked, since an index computed against this line's elements
-        // means something different on the line the range actually names.
-        var isExtend = e.isShiftDown()
-            && hitTarget instanceof HitTarget.Element
+        // supports extend, so shift over any other target, Attribution included, would
+        // otherwise preserve a selection nothing could extend, leaving the press with no
+        // visible effect. And the range must belong to the line just clicked, since an index
+        // computed against this line's elements means something different on the line the range
+        // actually names.
+        if (e.isShiftDown()
+            && hitTarget instanceof HitTarget.Element(var element)
             && range != null
-            && range.line() == lc.getLine();
+            && range.line() == lc.getLine()) {
 
-        if (isExtend) {
-            // pressHandled stays false so the click that follows can extend the range.
-            // bandArmed was cleared at the top of this method and nothing since could have set
-            // it, so returning here is what keeps this gesture from ever sweeping a band.
+            // The click that follows extends the range. The band stays unarmed, so this gesture
+            // never sweeps.
+            extensionTarget = element;
             return;
         }
 
@@ -281,7 +288,7 @@ class LineSelectionHandler {
         // Selecting the hit element on press keeps a rubber-band drag from starting on it.
         // Every variant is spelled out rather than defaulted: what a click does to a newly
         // selectable kind of notation is a decision, and a default arm would make it silently.
-        pressHandled = switch (hitTarget) {
+        var pressHandled = switch (hitTarget) {
             case null -> false;
 
             case HitTarget.Lyric(var element, var script) -> selectLyric(element, script);
@@ -297,7 +304,7 @@ class LineSelectionHandler {
                 yield true;
             }
 
-            case HitTarget.StaffLine staffLine -> selectTarget(staffLine);
+            case HitTarget.StaffLine _ -> selectLine();
 
             case HitTarget.Slide slide -> selectTarget(slide);
             case HitTarget.Hairpin hairpin -> selectTarget(hairpin);
@@ -311,7 +318,7 @@ class LineSelectionHandler {
 
             // Double-click targets only, never selected: a press over one does exactly what a
             // press over the empty space above the staff does. Yielding false is also what leaves
-            // the rubber band armed there.
+            // the rubber band free to arm there.
             case HitTarget.MissingLyric _, HitTarget.Attribution _, HitTarget.SongTempo _ -> false;
         };
 
@@ -323,13 +330,10 @@ class LineSelectionHandler {
         // the empty space above the staff or down in the lyric row misses everything however far
         // left or right it is. Without this, such a press over the header or over the terminal
         // would arm a band anchored where a drag is not allowed to reach.
-        bandArmed = !pressHandled
-            && isWithinStaffY(e.getPoint())
-            && hasSweepableColumns();
-
-        // Erases the band of a drag whose release never reached handleRelease: the reset of
-        // dragging above ends that drag, and the selection repaints only its own lines.
-        lc.repaint();
+        if (!pressHandled && isWithinStaffY(e.getPoint()) && hasSweepableColumns()) {
+            // Only the press x matters: the band's vertical extent is the staff, not the mouse.
+            bandState = new BandState.Armed(toSs(e.getX()));
+        }
     }
 
     /**
@@ -351,26 +355,33 @@ class LineSelectionHandler {
     }
 
     void handleDrag(MouseEvent e) {
-        if (!bandArmed) {
-            return;
-        }
+        double startXSs;
 
-        if (!dragging) {
-            dragTracker.dragDidStart();
-        }
+        switch (bandState) {
+            case BandState.None _ -> {
+                return;
+            }
 
-        dragging = true;
+            case BandState.Armed(var pressXSs) -> {
+                startXSs = pressXSs;
+                dragTracker.dragDidStart();
+            }
+
+            case BandState.Dragging(var pressXSs, _) -> startXSs = pressXSs;
+        }
 
         // X is clamped to the component, which is exactly the staff's width, so columns clipped
         // off an overflowing line stay unreachable — matching what the user can actually see.
         // Y is not clamped because it is not consulted: the band survives the mouse leaving the
         // line vertically and keeps tracking x until release.
-        leadXSs = toSs(Math.clamp(e.getX(), 0, lc.getWidth() - 1));
+        var endXSs = toSs(Math.clamp(e.getX(), 0, lc.getWidth() - 1));
+        var drag = new BandState.Dragging(startXSs, endXSs);
+        bandState = drag;
 
         var sweepRange = sweepRange();
 
         if (sweepRange != null) {
-            selectSweptColumns(sweepRange, bandWithin(sweepRange));
+            selectSweptColumns(sweepRange, bandWithin(sweepRange, drag));
         }
 
         lc.repaint();
@@ -381,33 +392,30 @@ class LineSelectionHandler {
             return false;
         }
 
-        if (pressHandled) {
-            return true;
-        }
-
         var scoreView = lc.getScoreView();
 
-        if (e.isShiftDown() && scoreView.getSelectionCoordinator().getRange() != null) {
-            var elementIndex = LineComponent.elementIndexOf(pressTarget, lc.getLine());
+        if (extensionTarget != null
+            && e.isShiftDown()
+            && scoreView.getSelectionCoordinator().getRange() != null) {
 
-            if (elementIndex != null) {
-                scoreView.extendSelectionTo(elementIndex);
-                playNoteIfPitched(elementIndex);
-            }
+            var elementIndex = lc.getLine().getElementIndex(extensionTarget);
+            scoreView.extendSelectionTo(elementIndex);
+            playNoteIfPitched(elementIndex);
         }
 
         return true;
     }
 
-    void handleRelease() {
-        // Some presses never reach handlePress, such as the later ones of a taken EntryGesture. A
-        // band still armed here would let the drag of such a press sweep from an older press.
-        bandArmed = false;
+    /**
+     * Every release ends the band, whichever handler takes the release: the later press of a taken
+     * {@link EntryGesture} is dropped, and a band still armed would let its drag sweep. Does
+     * nothing if there is no band.
+     */
+    void endBand() {
+        var ended = bandState;
+        bandState = new BandState.None();
 
-        if (dragging) {
-            // The two staff-space endpoints are deliberately left alone. Every read of them is
-            // gated on dragging, which is false from here until the next press overwrites both.
-            dragging = false;
+        if (ended instanceof BandState.Dragging) {
             lc.getScoreView().selectionChanged();
             lc.repaint();
         }
@@ -424,6 +432,14 @@ class LineSelectionHandler {
     private boolean selectLyric(StaffElement element, Script script) {
         var scoreView = lc.getScoreView();
         scoreView.getSelectionCoordinator().selectLyric(element, script);
+        scoreView.selectionChanged();
+        return true;
+    }
+
+    @SuppressWarnings("SameReturnValue")
+    private boolean selectLine() {
+        var scoreView = lc.getScoreView();
+        scoreView.getSelectionCoordinator().selectLine(lc.getLine());
         scoreView.selectionChanged();
         return true;
     }
@@ -480,10 +496,7 @@ class LineSelectionHandler {
         return Math.abs(layoutYSs(pointViewPx)) <= Staff.STAFF_HALF_SS;
     }
 
-    /**
-     * An empty line and a line holding only the song's auto-maintained terminal answer false, so
-     * the press does not arm.
-     */
+    /** An empty line and a line holding only the song's auto-maintained terminal answer false. */
     private boolean hasSweepableColumns() {
         return sweepRange() != null;
     }
@@ -506,10 +519,11 @@ class LineSelectionHandler {
 
     /**
      * Each end is a bare mouse position, never widened to its column, so the edge follows the
-     * mouse continuously. Both ends are clamped.
+     * mouse continuously.
      */
-    private SelectionBand bandWithin(SweepRange sweepRange) {
-        return SelectionBand.spanning(sweepRange.clamp(anchorXSs), sweepRange.clamp(leadXSs));
+    private static SelectionBand bandWithin(SweepRange sweepRange, BandState.Dragging drag) {
+        return SelectionBand.spanning(
+            sweepRange.clamp(drag.startXSs()), sweepRange.clamp(drag.endXSs()));
     }
 
     /**

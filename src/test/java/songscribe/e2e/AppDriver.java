@@ -358,7 +358,15 @@ final class AppDriver {
      * The click is synthetic, because the robot does not reliably carry keyboard modifiers.
      */
     void shiftClickAt(Point screenPoint) {
-        dispatchSyntheticClick(screenPoint, InputEvent.SHIFT_DOWN_MASK);
+        dispatchSyntheticClick(screenPoint, ClickModifiers.heldThroughout(InputEvent.SHIFT_DOWN_MASK));
+    }
+
+    /**
+     * A click with no Shift at the press and Shift at the release. It is synthetic, as in
+     * {@link #shiftClickAt}.
+     */
+    void clickWithShiftAfterPressAt(Point screenPoint) {
+        dispatchSyntheticClick(screenPoint, new ClickModifiers(0, InputEvent.SHIFT_DOWN_MASK));
     }
 
     /**
@@ -366,10 +374,18 @@ final class AppDriver {
      * {@link #shiftClickAt}.
      */
     void menuShortcutClickAt(Point screenPoint) {
-        dispatchSyntheticClick(screenPoint, UIUtils.MENU_SHORTCUT_MASK);
+        dispatchSyntheticClick(screenPoint, ClickModifiers.heldThroughout(UIUtils.MENU_SHORTCUT_MASK));
     }
 
-    private void dispatchSyntheticClick(Point screenPoint, int modifierMask) {
+    /** The masks of the keys that are down at the press of a click, and at its release. */
+    private record ClickModifiers(int atPress, int atRelease) {
+
+        static ClickModifiers heldThroughout(int mask) {
+            return new ClickModifiers(mask, mask);
+        }
+    }
+
+    private void dispatchSyntheticClick(Point screenPoint, ClickModifiers clickModifiers) {
         GuiActionRunner.execute(() -> {
             var component = UIUtils.getDeepestComponentAt(MainFrame.getInstance(), screenPoint);
 
@@ -380,13 +396,13 @@ final class AppDriver {
 
             var local = new Point(screenPoint);
             SwingUtilities.convertPointFromScreen(local, component);
-            dispatchSyntheticClickOn(component, local, modifierMask);
+            dispatchSyntheticClickOn(component, local, clickModifiers);
         });
 
         pause();
     }
 
-    private static void dispatchSyntheticClickOn(Component component, Point point, int modifierMask) {
+    private static void dispatchSyntheticClickOn(Component component, Point point, ClickModifiers clickModifiers) {
         var now = System.currentTimeMillis();
 
         for (var id : new int[]{
@@ -396,8 +412,8 @@ final class AppDriver {
             // AWT reports the button as down in the press only, and an open dialog postpones every change of its
             // size while an event says that a button is down.
             var modifiers = id == MouseEvent.MOUSE_PRESSED
-                ? modifierMask | InputEvent.BUTTON1_DOWN_MASK
-                : modifierMask;
+                ? clickModifiers.atPress() | InputEvent.BUTTON1_DOWN_MASK
+                : clickModifiers.atRelease();
             component.dispatchEvent(new MouseEvent(
                 component, id, now, modifiers,
                 point.x, point.y, 1, false,

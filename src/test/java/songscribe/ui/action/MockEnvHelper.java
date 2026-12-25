@@ -77,7 +77,7 @@ public final class MockEnvHelper {
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
         when(mockScore.getLyricMeasurement()).thenReturn(LineLayouts.LYRIC_MEASUREMENT);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);
-        when(mockScore.getSelectionSize()).thenReturn(0);
+        when(mockScore.getRangeSize()).thenReturn(0);
         when(mockScore.getController()).thenReturn(mockCtrl);
 
         // An action may read the song and its lint report when it computes its enabled state.

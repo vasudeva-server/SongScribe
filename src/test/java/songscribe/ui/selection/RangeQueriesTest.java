@@ -21,6 +21,7 @@
 package songscribe.ui.selection;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -35,6 +36,7 @@ import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.NoteValue;
 import songscribe.dom.Song;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
@@ -51,21 +53,38 @@ import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.breathMark;
+import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.quaver;
-import static songscribe.dom.StaffElementFactory.quaverRest;
+import static songscribe.dom.StaffElementFactory.semibreve;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * The range {@link RangeQueries#trillOver} asks {@link Trill#spanning} about: the selection
- * trimmed to its first and last pitched notes. And the selections
- * {@link RangeQueries#canToggleTie} accepts: those that name one tie that holds. And what the
- * hairpin menu resolves to for a selection: a crescendo flush with the selection is extended by
- * the crescendo item over both, while the diminuendo item adds its own hairpin over the
- * selection. A selection the hairpin rule refuses for its own
+ * trimmed to its first and last pitched notes.
+ * <p>
+ * The selections {@link RangeQueries#canToggleTie} accepts: those that name one tie that holds. The
+ * tie {@link RangeQueries#boundaryTieAt} gives for the note of a one-note line: the tie in before the
+ * tie out. The selection {@link RangeQueries#tieCandidateWithPredecessor} gives for a tie that ends
+ * on a note, which never is one for a tie that starts on it.
+ * <p>
+ * The tuplets the menu offers for a selection, and the one it shows as current: a grace note at
+ * either end does not count, and part of a tuplet offers none.
+ * <p>
+ * The source of the glissando the toggle adds or removes for a selection, or that there is none.
+ * <p>
+ * What the hairpin menu resolves to for a selection: a crescendo flush with the selection is
+ * extended by the crescendo item over both, also when the selection is a single note, while the
+ * diminuendo item judges the selection alone. A selection the hairpin rule refuses for its own
  * range is ineligible; one it refuses because another hairpin is in the way, or that a same-kind
  * hairpin already covers, is blocked.
+ * <p>
+ * The selections whose stem direction can change: those that hold a note with a stem that is not
+ * a grace note.
  */
 class RangeQueriesTest extends UnitTest {
 
@@ -81,6 +100,7 @@ class RangeQueriesTest extends UnitTest {
     private static final ElementRange FIRST_ONLY = new ElementRange(FIRST_ELEMENT, FIRST_ELEMENT);
     private static final ElementRange FIRST_TWO = new ElementRange(FIRST_ELEMENT, SECOND_ELEMENT);
     private static final ElementRange FIRST_THREE = new ElementRange(FIRST_ELEMENT, THIRD_ELEMENT);
+    private static final ElementRange FIRST_FOUR = new ElementRange(FIRST_ELEMENT, THIRD_ELEMENT + 1);
 
     /** The elements of one line of a song that a test selects. */
     private record Selected(int line, ElementRange range) {}
@@ -127,12 +147,92 @@ class RangeQueriesTest extends UnitTest {
                 notated(PITCH + " ~ " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), true),
             new TieSelectionCase("a line's last note, with the same note starting the next line",
                 notated("" + PITCH, "" + PITCH), new Selected(FIRST_LINE, FIRST_ONLY), true),
+            new TieSelectionCase("the first of several notes, with the same note ending the previous line",
+                notated("" + PITCH, PITCH + " " + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY), true),
             new TieSelectionCase("a line's last note, with another staff position starting the next line",
                 notated("" + PITCH, "" + OTHER_PITCH), new Selected(FIRST_LINE, FIRST_ONLY), false),
             new TieSelectionCase("a one-note line that the previous line cannot tie into, but that ties to the next",
                 notated("" + OTHER_PITCH, "" + PITCH, "" + PITCH), new Selected(SECOND_LINE, FIRST_ONLY), true),
             new TieSelectionCase("a one-note line that neither neighboring line can tie to",
                 notated("" + OTHER_PITCH, "" + PITCH, "" + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY), false)
+        );
+    }
+
+    /**
+     * A one-note line between two others, and the tie across its edges.
+     *
+     * @param description the ties the note can take part in, as the test's display name
+     * @param song        builds the song
+     * @param anchorLine  the index of the line whose note anchors the tie, or {@code null} when there is
+     *                    no tie
+     */
+    private record BoundaryTieCase(String description, Supplier<Song> song, @Nullable Integer anchorLine) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("boundaryTieCases")
+    void testTheTieAcrossAnEdgeOfAOneNoteLineIsTheTieInBeforeTheTieOut(BoundaryTieCase testCase) {
+        var song = testCase.song().get();
+        var tie = RangeQueries.boundaryTieAt(song.getLine(SECOND_LINE), FIRST_ELEMENT);
+        var anchorLine = testCase.anchorLine();
+
+        if (anchorLine == null) {
+            assertThat(tie).isNull();
+            return;
+        }
+
+        assertThat(tie).isNotNull();
+        assertThat(tie.anchor()).isSameAs(song.getLine(anchorLine).getElement(FIRST_ELEMENT));
+        assertThat(tie.end()).isSameAs(song.getLine(anchorLine + 1).getElement(FIRST_ELEMENT));
+    }
+
+    static Stream<BoundaryTieCase> boundaryTieCases() {
+        return Stream.of(
+            new BoundaryTieCase("only a tie in",
+                notated("" + PITCH, "" + PITCH, "" + OTHER_PITCH), FIRST_LINE),
+            new BoundaryTieCase("only a tie out",
+                notated("" + OTHER_PITCH, "" + PITCH, "" + PITCH), SECOND_LINE),
+            new BoundaryTieCase("a tie in and a tie out",
+                notated("" + PITCH, "" + PITCH, "" + PITCH), FIRST_LINE),
+            new BoundaryTieCase("no tie",
+                notated("" + OTHER_PITCH, "" + PITCH, "" + OTHER_PITCH), null)
+        );
+    }
+
+    /**
+     * A note, and the selection for the tie that ends on it.
+     *
+     * @param description the case, as the test's display name
+     * @param song        builds the song
+     * @param line        the index of the note's line
+     * @param index       the index of the note in its line
+     * @param candidate   the range on the note's line, or {@code null} when no tie can end on the note
+     */
+    private record TieCandidateCase(
+        String description, Supplier<Song> song, int line, int index, @Nullable ElementRange candidate
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tieCandidateCases")
+    void testTheTieCandidateOfANoteIsForATieThatEndsOnIt(TieCandidateCase testCase) {
+        var line = testCase.song().get().getLine(testCase.line());
+        var range = testCase.candidate();
+        var expected = range == null ? null : new ElementRangeInLine(line, range);
+
+        assertThat(RangeQueries.tieCandidateWithPredecessor(line, testCase.index())).isEqualTo(expected);
+    }
+
+    static Stream<TieCandidateCase> tieCandidateCases() {
+        return Stream.of(
+            new TieCandidateCase("an adjacent pair",
+                notated(PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, FIRST_TWO),
+            new TieCandidateCase("a pair around a barline",
+                notated(PITCH + " | " + PITCH), FIRST_LINE, THIRD_ELEMENT, FIRST_THREE),
+            new TieCandidateCase("a tie back to the previous line",
+                notated("" + PITCH, "" + PITCH), SECOND_LINE, FIRST_ELEMENT, FIRST_ONLY),
+            new TieCandidateCase("only a tie forward to the next line",
+                notated("" + PITCH, "" + PITCH), FIRST_LINE, FIRST_ELEMENT, null),
+            new TieCandidateCase("a grace note",
+                notated(PITCH + " g" + PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, null)
         );
     }
 
@@ -205,46 +305,144 @@ class RangeQueriesTest extends UnitTest {
         );
     }
 
+    /** The grades that three quavers can carry under a crotchet beat. */
+    private static final Set<TupletGrade> GRADES_OF_THREE_QUAVERS = Set.of(TupletGrade.TRIPLET, TupletGrade.SEXTUPLET);
+
     /**
-     * A selected line, and whether the tuplet toggle offers the triplet for it.
+     * A selection, and what the tuplet menu shows for it.
      *
      * @param description the selection, as the test's display name
-     * @param elements    makes the line's elements, in order; the whole line is selected
-     * @param offered     whether {@link RangeQueries#tupletToggleInfo} offers a triplet
+     * @param line        builds the line
+     * @param selection   the selected elements
+     * @param offered     the grades the menu offers
+     * @param current     the grade the menu shows as current, or {@code null} for none
      */
-    private record TupletSelectionCase(String description, Supplier<List<StaffElement>> elements, boolean offered) {}
+    private record TupletSelectionCase(
+        String description,
+        Supplier<Line> line,
+        ElementRange selection,
+        Set<TupletGrade> offered,
+        @Nullable TupletGrade current
+    ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tupletSelectionCases")
-    void testATripletIsOfferedOnlyForASelectionTheStrictRulesAccept(TupletSelectionCase testCase) {
-        var elements = testCase.elements().get();
-        var line = buildSong(builder -> elements.forEach(builder::append)).getLine(FIRST_LINE);
-        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
+    void testTupletsAreOfferedForTheSelectionWithoutItsEdgeGraceNotesAndNeverForPartOfATuplet(TupletSelectionCase testCase) {
+        var selection = new ElementRangeInLine(testCase.line().get(), testCase.selection());
 
-        assertThat(RangeQueries.tupletToggleInfo(selection).validGrades().contains(TupletGrade.TRIPLET))
-            .isEqualTo(testCase.offered());
+        assertThat(RangeQueries.tupletToggleInfo(selection))
+            .isEqualTo(new TupletToggleInfo(testCase.offered(), testCase.current()));
     }
 
     static Stream<TupletSelectionCase> tupletSelectionCases() {
         return Stream.of(
             new TupletSelectionCase("three quavers",
-                () -> List.of(quaver(), quaver(), quaver()), true),
-            new TupletSelectionCase("two quaver rests and a quaver",
-                () -> List.of(quaverRest(), quaverRest(), quaver()), true),
-            new TupletSelectionCase("three quaver rests",
-                () -> List.of(quaverRest(), quaverRest(), quaverRest()), false),
+                () -> songLineOf(quaver(), quaver(), quaver()), FIRST_THREE, GRADES_OF_THREE_QUAVERS, null),
             new TupletSelectionCase("a barline between the quavers",
-                () -> List.of(quaver(), singleBarline(), quaver(), quaver()), false),
-            new TupletSelectionCase("a breath mark between the quavers",
-                () -> List.of(quaver(), breathMark(), quaver(), quaver()), false),
-            new TupletSelectionCase("a barline after three quavers",
-                () -> List.of(quaver(), quaver(), quaver(), singleBarline()), false),
-            new TupletSelectionCase("a breath mark before three quavers",
-                () -> List.of(breathMark(), quaver(), quaver(), quaver()), false)
+                () -> songLineOf(quaver(), singleBarline(), quaver(), quaver()), FIRST_FOUR, Set.of(), null),
+            new TupletSelectionCase("part of a triplet",
+                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_TWO, Set.of(), TupletGrade.TRIPLET),
+            new TupletSelectionCase("exactly one triplet",
+                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_THREE,
+                GRADES_OF_THREE_QUAVERS, TupletGrade.TRIPLET),
+            new TupletSelectionCase("a grace note before three quavers",
+                () -> songLineOf(graceQuaver(), quaver(), quaver(), quaver()), FIRST_FOUR,
+                GRADES_OF_THREE_QUAVERS, null),
+            new TupletSelectionCase("a grace note after three quavers",
+                () -> songLineOf(quaver(), quaver(), quaver(), graceQuaver()), FIRST_FOUR,
+                GRADES_OF_THREE_QUAVERS, null),
+            new TupletSelectionCase("only grace notes",
+                () -> songLineOf(graceQuaver(), graceQuaver()), FIRST_TWO, Set.of(), null)
         );
     }
 
-    /** The width of every hairpin and selection in the hairpin cases: two notes. */
+    /** The line of a new one-line song of {@code elements}, in order. */
+    private static Line songLineOf(StaffElement... elements) {
+        return buildSong(draft -> Stream.of(elements).forEach(draft::append)).getLine(FIRST_LINE);
+    }
+
+    private static Line lineWithTripletOverFirstThree() {
+        var line = songLineOf(quaver(), quaver(), quaver());
+        addInEdit(line.getSong(), () -> tripletOver(line, FIRST_THREE, NoteValue.EIGHTH));
+
+        return line;
+    }
+
+    /**
+     * A selection, and the note the glissando toggle acts on for it.
+     *
+     * @param description the selection, as the test's display name
+     * @param line        builds the line
+     * @param selection   the selected elements
+     * @param source      the index of the glissando's first note, or {@code null} when the toggle does
+     *                    not apply
+     */
+    private record GlissandoSelectionCase(
+        String description, Supplier<Line> line, ElementRange selection, @Nullable Integer source
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("glissandoSelectionCases")
+    void testAGlissandoEndsOnASelectedNoteOrJoinsASelectedPairOfTwoPitches(GlissandoSelectionCase testCase) {
+        var selection = new ElementRangeInLine(testCase.line().get(), testCase.selection());
+
+        assertThat(RangeQueries.glissandoSourceIndex(selection)).isEqualTo(testCase.source());
+    }
+
+    static Stream<GlissandoSelectionCase> glissandoSelectionCases() {
+        return Stream.of(
+            new GlissandoSelectionCase("one note with a note before it",
+                notatedLine(PITCH + " " + OTHER_PITCH), ElementRange.single(SECOND_ELEMENT), FIRST_ELEMENT),
+            new GlissandoSelectionCase("the first note of a line",
+                notatedLine(PITCH + " " + OTHER_PITCH), FIRST_ONLY, null),
+            new GlissandoSelectionCase("a pair",
+                notatedLine(PITCH + " " + OTHER_PITCH), FIRST_TWO, FIRST_ELEMENT),
+            new GlissandoSelectionCase("three notes",
+                notatedLine(PITCH + " " + OTHER_PITCH + " " + PITCH), FIRST_THREE, null),
+            new GlissandoSelectionCase("a pair of one pitch",
+                notatedLine(PITCH + " " + PITCH), FIRST_TWO, null),
+            new GlissandoSelectionCase("a rest as the source",
+                notatedLine("R " + PITCH), FIRST_TWO, null),
+            new GlissandoSelectionCase("a rest as the target",
+                notatedLine(PITCH + " R"), FIRST_TWO, null),
+            new GlissandoSelectionCase("an existing glissando between two notes of one pitch",
+                () -> songLineOf(crotchetWithGlissando(), crotchet()), FIRST_TWO, FIRST_ELEMENT)
+        );
+    }
+
+    private static Supplier<Line> notatedLine(String notation) {
+        return () -> notated(notation).get().getLine(FIRST_LINE);
+    }
+
+    /**
+     * A selected line, and whether its stem direction can change.
+     *
+     * @param description the selection, as the test's display name
+     * @param elements    makes the line's elements, in order; the whole line is selected
+     * @param accepted    whether {@link RangeQueries#canModifyStemDirection} accepts it
+     */
+    private record StemSelectionCase(String description, Supplier<List<StaffElement>> elements, boolean accepted) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stemSelectionCases")
+    void testTheStemDirectionChangesOnlyForASelectionWithAStemmedNoteThatIsNotAGraceNote(StemSelectionCase testCase) {
+        var line = lineOf(testCase.elements().get());
+        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
+
+        assertThat(RangeQueries.canModifyStemDirection(selection)).isEqualTo(testCase.accepted());
+    }
+
+    static Stream<StemSelectionCase> stemSelectionCases() {
+        return Stream.of(
+            new StemSelectionCase("a stemmed note", () -> List.of(crotchet()), true),
+            new StemSelectionCase("only a grace note", () -> List.of(graceQuaver()), false),
+            new StemSelectionCase("a grace note with a stemmed note", () -> List.of(graceQuaver(), crotchet()), true),
+            new StemSelectionCase("a whole note", () -> List.of(semibreve()), false),
+            new StemSelectionCase("a rest", () -> List.of(crotchetRest()), false)
+        );
+    }
+
+    /** The width of every crescendo in the neighbor cases, and of every selection but the single note. */
     private static final int NOTES_PER_HAIRPIN = 2;
 
     /** A selection that begins the line, where nothing comes before it for a hairpin to reach into. */
@@ -262,8 +460,15 @@ class RangeQueriesTest extends UnitTest {
      * @param description the case, as the test's display name
      * @param selection   the selected elements
      * @param crescendo   the crescendo already on the line
+     * @param diminuendo  the kind of resolution the diminuendo item gets: it adds its own hairpin
+     *                    over the selection, or the selection is ineligible
      */
-    private record NeighborCase(String description, ElementRange selection, ElementRange crescendo) {}
+    private record NeighborCase(
+        String description,
+        ElementRange selection,
+        ElementRange crescendo,
+        Class<? extends HairpinResolution> diminuendo
+    ) {}
 
     /** The crescendo that begins within reach of {@code selection}'s end. */
     private static ElementRange flushAfter(ElementRange selection) {
@@ -281,7 +486,7 @@ class RangeQueriesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("neighborCases")
-    void testACrescendoFlushWithTheSelectionExtendsWhileADiminuendoAddsOnTheSameLine(NeighborCase testCase) {
+    void testACrescendoFlushWithTheSelectionExtendsOverBothWhileADiminuendoNeedsASelectionThatCanCarryIt(NeighborCase testCase) {
         var line = lineWithCrescendo(testCase.crescendo(), new ElementRange(0, LINE_LENGTH - 1));
         var selection = testCase.selection();
         var crescendo = testCase.crescendo();
@@ -289,7 +494,14 @@ class RangeQueriesTest extends UnitTest {
             Math.min(selection.begin(), crescendo.begin()), Math.max(selection.end(), crescendo.end()));
 
         assertCarries(resolveHairpin(line, selection, Hairpin.Kind.CRESCENDO), HairpinResolution.Extend.class, joined);
-        assertCarries(resolveHairpin(line, selection, Hairpin.Kind.DIMINUENDO), HairpinResolution.Add.class, selection);
+
+        var diminuendo = resolveHairpin(line, selection, Hairpin.Kind.DIMINUENDO);
+
+        assertThat(diminuendo).isInstanceOf(testCase.diminuendo());
+
+        if (diminuendo instanceof HairpinResolution.Applicable applicable) {
+            assertThat(applicable.hairpin().range()).isEqualTo(selection);
+        }
     }
 
     /** Asserts that {@code resolution} is of {@code expected} and carries a hairpin over {@code range}. */
@@ -305,11 +517,13 @@ class RangeQueriesTest extends UnitTest {
     static Stream<NeighborCase> neighborCases() {
         return Stream.of(
             new NeighborCase("a crescendo flush after a selection at the line start",
-                AT_LINE_START, flushAfter(AT_LINE_START)),
+                AT_LINE_START, flushAfter(AT_LINE_START), HairpinResolution.Add.class),
             new NeighborCase("a crescendo flush after a selection mid-line",
-                MID_LINE, flushAfter(MID_LINE)),
+                MID_LINE, flushAfter(MID_LINE), HairpinResolution.Add.class),
             new NeighborCase("a crescendo flush before a selection mid-line",
-                MID_LINE, flushBefore(MID_LINE))
+                MID_LINE, flushBefore(MID_LINE), HairpinResolution.Add.class),
+            new NeighborCase("a crescendo flush after a single note",
+                FIRST_ONLY, flushAfter(FIRST_ONLY), HairpinResolution.Ineligible.class)
         );
     }
 

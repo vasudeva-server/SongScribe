@@ -281,19 +281,19 @@ The other structures: the tracker stays in the coordinator, with the cons that t
 bullets name. Folding its listener into `LineSelectionHandler` is equally sound; the class is kept
 because its Javadoc holds the one fact about Swing that explains the listener.
 
-### C3. What stays: `Selection` has two shapes, and wraps `HitTarget.Selectable`
+### C3. `Selection` has three shapes, and `Target` wraps `HitTarget.Selectable`
 
-**Decision:** confirmed: `Selection` stays `sealed` with two shapes over `HitTarget.Selectable`, and
-no second hierarchy is added. D3 adds the line to `Target`, which changes nothing of this.
+**Decision:** `Selection` is `sealed` with three shapes, `Range`, `WholeLine` and `Target`, and no
+hierarchy of kinds is added. D3 adds the line to `Target`, which changes nothing of this.
 
-`Selection` stays `sealed`, with `Range` and `Target(HitTarget.Selectable)`
-(`ui/selection/Selection.java:59, 71, 180`). What varies is the shape, and no second hierarchy of
-selectable kinds is added in `ui/selection`.
+`Selection` is `sealed`, with `Range`, `WholeLine(Line)` and `Target(Line, HitTarget.Selectable)`.
+What varies is the shape, and no hierarchy of selectable kinds is added in `ui/selection`. A whole
+line is a shape of its own because it answers elements, as a `Range` does and no `Target` does.
+`HitTarget.StaffLine` has no components, so the shape repeats none.
 
 Evidence: `plans/design-pass-20a/record.md`, the last item of *Findings claimed*: each kind would
 repeat the components of a `HitTarget` kind, with a conversion at each boundary
-(`ScoreView.selectionChanged`, `ui/component/ScoreView.java:472-475`, and
-`SelectionCoordinator.isSelected`, `:264-289`, pass the target through as it is).
+(`SelectionCoordinator.isSelected` passes the target through as it is).
 
 ### C4. `Selection.Range` owns "a range of more than one element never reaches the terminal"
 

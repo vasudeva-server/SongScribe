@@ -20,34 +20,8 @@
 
 package songscribe.message.notification;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.hit.HitTarget;
 import songscribe.message.Message;
 
+/** The selection in the score has changed, or is gone. */
 public class MusicSelectionDidChangeNotification extends Message {
-
-    private final int selectionSize;
-    private final HitTarget.@Nullable Selectable selectedTarget;
-
-    /** {@code selectedTarget} is {@code null} when nothing is selected by identity. */
-    public MusicSelectionDidChangeNotification(
-        int selectionSize, HitTarget.@Nullable Selectable selectedTarget
-    ) {
-        this.selectionSize = selectionSize;
-        this.selectedTarget = selectedTarget;
-    }
-
-    public int getSelectionSize() {
-        return selectionSize;
-    }
-
-    public boolean hasLyricSelection() {
-        return selectedTarget instanceof HitTarget.Lyric;
-    }
-
-    /** @return {@code null} if nothing was selected by identity */
-    public HitTarget.@Nullable Selectable getSelectedTarget() {
-        return selectedTarget;
-    }
 }

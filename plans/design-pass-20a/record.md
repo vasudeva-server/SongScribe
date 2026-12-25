@@ -27,7 +27,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Review complete, 56 findings fixed, 3 declined, no workaround. *Changed:* a whole line is a third shape of `Selection` (`HitTarget.StaffLine` is not `Selectable`); a mouse press and the rubber band have one value each; one query each for the lyric that a selection edits and for the notes that accept a stem direction; stems turn in whole stem groups. *Advisor:* the third shape; the closure of the stem groups, so a flip of a note tied into a beam turns the whole beam (tell the user in the report); 57 to 59 declined (`invalidateReflectionGuard` has no missing duty, `Range.range()` keeps its name, the check in `isSelected` is live). *For step 8:* new or changed e2e tests, not run: `SelectionActionStatesTest`, `ClickGestureTest` (Shift late in a click), `SelectAllElementsTest`, `StaffHeaderPointerTest`; new helper in `AppDriver`. No unit test was run after the fixes. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

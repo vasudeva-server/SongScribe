@@ -40,9 +40,9 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
- * Handles press/drag/release for pitch-dragging a note head in SELECT mode, driving
- * {@link PitchShifter}. A dragged note adopts whatever the song's chain walk decides is in force
- * at the staff position it lands on, once the drag is committed on release.
+ * Handles press/drag/release for pitch-dragging a note head in SELECT mode. A dragged note
+ * adopts whatever the song's chain walk decides is in force at the staff position it lands on,
+ * once the drag is committed on release.
  */
 class NoteDragHandler {
 
@@ -90,8 +90,8 @@ class NoteDragHandler {
     }
 
     /**
-     * Takes the already-resolved hit target. A lyric outranks an element, so a press on lyric
-     * text is declined and text drawn over an element's rectangle cannot start a pitch drag.
+     * A lyric outranks an element, so a press on lyric text is declined and text drawn over an
+     * element's rectangle cannot start a pitch drag.
      * <p>
      * The score does not play when this is called.
      */

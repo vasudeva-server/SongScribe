@@ -290,9 +290,6 @@ public final class ScoreInputHandler extends KeyAdapter
             }
         }
 
-        /**
-         * Stops at the line boundary — a selection never spans lines.
-         */
         private void extendSelection(SelectionCoordinator coordinator) {
             var range = coordinator.getRange();
 

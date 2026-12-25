@@ -285,7 +285,7 @@ public final class PlaybackController {
 
     /**
      * Starts playback at the beginning of the score's music selection, or at the beginning
-     * of the song when nothing is selected — which is also what a rewind leaves behind.
+     * of the song when nothing is selected.
      */
     public static void play() {
         var score = registeredScore;

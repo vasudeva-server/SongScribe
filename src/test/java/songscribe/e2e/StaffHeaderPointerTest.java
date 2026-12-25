@@ -91,9 +91,10 @@ class StaffHeaderPointerTest extends E2ETest {
             app.pause();
         }
 
-        var elementRange = AppDriver.readOnEventThread(() -> score.scoreView().getSelectedElementRange());
+        var elementRange = score.selection();
         var lastIndex = AppDriver.readOnEventThread(
             () -> score.song().getLine(FIRST_LINE).effectiveElementCount() - 1);
+        assertThat(elementRange).as("the drag selects elements").isNotNull();
         assertThat(elementRange.range().begin()).as("from the first note").isZero();
         assertThat(elementRange.range().end()).as("to the last note").isEqualTo(lastIndex);
     }

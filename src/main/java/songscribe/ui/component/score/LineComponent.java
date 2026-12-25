@@ -551,11 +551,7 @@ public class LineComponent extends ScoreComponent
         };
     }
 
-    /**
-     * {@code null} when the click landed on anything other than an element. Package-private so
-     * {@link NoteDragHandler} and {@link LineSelectionHandler} share this one definition of a
-     * hit element.
-     */
+    /** {@code null} when the click landed on anything other than an element. */
     static @Nullable Integer elementIndexOf(@Nullable HitTarget clickHit, Line line) {
         if (clickHit instanceof HitTarget.Element(var element)) {
             return line.getElementIndex(element);
@@ -660,6 +656,8 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void pressed(MouseEvent e) {
+        selectionHandler.beginPress();
+
         if (getGraceModeManager().mousePressed(this, e)) {
             return;
         }
@@ -719,6 +717,8 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void released(MouseEvent e) {
+        selectionHandler.endBand();
+
         // Capture before handleRelease() clears it. Refreshed on every release, so
         // clicked can never read a value left over from an earlier press.
         pressHitIndex = noteDragHandler.getDragElementIndex();
@@ -729,10 +729,7 @@ public class LineComponent extends ScoreComponent
 
         if (noteDragHandler.isDragActive()) {
             noteDragHandler.handleRelease();
-            return;
         }
-
-        selectionHandler.handleRelease();
     }
 
     @Override

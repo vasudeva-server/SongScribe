@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,8 +66,9 @@ import static songscribe.ui.selection.ChangeNotifications.changeOf;
 /**
  * What {@link SelectionCoordinator#revalidate} promises about the selection it leaves after a
  * change to the song, about the answers on its elements, and about announcing a change of it;
- * what a selected line offers; which actions apply to the selected elements; and which lines a
- * change of the selection repaints.
+ * what a selected line offers; whose lyric the selection edits; which actions apply to the selected
+ * elements; that the anchor stays through repeated extensions; which lines show a selected tie; and
+ * which lines a change of the selection repaints.
  */
 class SelectionCoordinatorTest extends UnitTest {
 
@@ -94,19 +96,11 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator = new SelectionCoordinator(scoreView);
     }
 
-    /**
-     * Selects {@link #SELECTED} on {@code line} in the indices it held before the edit, which is
-     * the selection {@code revalidate} finds when it runs.
-     */
-    private void selectRangeOfTheEditedLine(Line line) {
-        coordinator.selectRange(line, SELECTED);
-    }
-
     @Test
     void testRangeWhoseNotesAreDeletedIsDroppedAndAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(SELECTED)));
-        selectRangeOfTheEditedLine(line);
 
         coordinator.revalidate(notification);
 
@@ -117,8 +111,8 @@ class SelectionCoordinatorTest extends UnitTest {
     @Test
     void testRangeShiftedByAnInsertionBeforeItMovesAndIsAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.insertRun(BEFORE_SELECTED, List.of(quaver())));
-        selectRangeOfTheEditedLine(line);
 
         coordinator.revalidate(notification);
 
@@ -131,8 +125,8 @@ class SelectionCoordinatorTest extends UnitTest {
     @Test
     void testRangeUntouchedByTheChangeIsNotAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.insertRun(AFTER_SELECTED, List.of(quaver())));
-        selectRangeOfTheEditedLine(line);
 
         coordinator.revalidate(notification);
 
@@ -146,9 +140,9 @@ class SelectionCoordinatorTest extends UnitTest {
     void testStaleTargetIsDroppedAndAnnounced() {
         var lyricNote = syllable("la", SyllableEnd.WORD_END);
         var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
+        coordinator.select(line, new HitTarget.Lyric(lyricNote, Script.LATIN));
         var notification =
             changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(ElementRange.single(LYRIC_INDEX))));
-        coordinator.select(line, new HitTarget.Lyric(lyricNote, Script.LATIN));
 
         coordinator.revalidate(notification);
 
@@ -166,6 +160,59 @@ class SelectionCoordinatorTest extends UnitTest {
 
         assertThat(coordinator.getActiveLine()).isNull();
         assertThat(coordinator.hasSelection()).isFalse();
+        verify(scoreView).selectionChanged();
+    }
+
+    @Test
+    void testTheAnchorStaysThroughRepeatedExtensions() {
+        var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectSingleElement(line, SELECTED_BEGIN);
+
+        coordinator.extendSelectionTo(AFTER_SELECTED);
+
+        assertThat(coordinator.requireRange().anchor()).isEqualTo(SELECTED_BEGIN);
+        assertThat(coordinator.requireRange().range()).isEqualTo(new ElementRange(SELECTED_BEGIN, AFTER_SELECTED));
+
+        coordinator.extendSelectionTo(BEFORE_SELECTED);
+
+        assertThat(coordinator.requireRange().anchor()).isEqualTo(SELECTED_BEGIN);
+        assertThat(coordinator.requireRange().range()).isEqualTo(new ElementRange(BEFORE_SELECTED, SELECTED_BEGIN));
+    }
+
+    /**
+     * @param holderIndex null when the selection edits no lyric
+     */
+    private record SyllableHolderCase(
+        String description,
+        int noteCount,
+        BiConsumer<SelectionCoordinator, Line> select,
+        @Nullable Integer holderIndex
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<SyllableHolderCase> syllableHolderCases() {
+        return Stream.of(
+            new SyllableHolderCase("a selected line with one note", 1, SelectionCoordinator::selectLine, null),
+            new SyllableHolderCase("one selected note", LINE_LENGTH,
+                (coordinator, line) -> coordinator.selectSingleElement(line, SELECTED_BEGIN), SELECTED_BEGIN),
+            new SyllableHolderCase("two selected notes", LINE_LENGTH,
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED), null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("syllableHolderCases")
+    void testTheSelectionEditsTheLyricOfTheOneSelectedNoteOnly(SyllableHolderCase testCase) {
+        var line = lineOfQuavers(testCase.noteCount());
+        testCase.select().accept(coordinator, line);
+
+        var holderIndex = testCase.holderIndex();
+        var expected = holderIndex == null ? null : line.getElement(holderIndex);
+        assertThat(coordinator.getSelectedSyllableHolder()).isSameAs(expected);
     }
 
     @Test
@@ -225,16 +272,12 @@ class SelectionCoordinatorTest extends UnitTest {
         assertThat(coordinator.isApplicableToSelection(action)).isEqualTo(testCase.applicable());
     }
 
-    private static void selectLine(SelectionCoordinator coordinator, Line line) {
-        coordinator.select(line, new HitTarget.StaffLine());
-    }
-
     /** What is selected on a line that an edit then moves. */
     private enum SelectedOnMovedLine {
         STAFF_LINE {
             @Override
             void select(SelectionCoordinator coordinator, Line line) {
-                selectLine(coordinator, line);
+                coordinator.selectLine(line);
             }
 
             @Override
@@ -302,11 +345,21 @@ class SelectionCoordinatorTest extends UnitTest {
     }
 
     @Test
-    void testSelectedLineWithElementsCanSelectAllOfThem() {
+    void testSelectAllFromASelectedLineSelectsEveryElementFromTheFirst() {
         var line = lineOfQuavers(LINE_LENGTH);
-        selectLine(coordinator, line);
-
+        coordinator.selectLine(line);
         assertThat(coordinator.canSelectAll()).isTrue();
+
+        coordinator.selectAll();
+
+        assertThat(coordinator.getRange()).isEqualTo(new Selection.Range(line, 0, LINE_LENGTH - 1));
+    }
+
+    @Test
+    void testASelectedLineCountsAsAllOfItsElements() {
+        var line = lineOfQuavers(LINE_LENGTH);
+        coordinator.selectLine(line);
+
         var elementRange = coordinator.getSelectedElementRange();
         assertThat(elementRange).isNotNull();
         assertThat(elementRange.range()).isEqualTo(new ElementRange(0, LINE_LENGTH - 1));
@@ -315,7 +368,7 @@ class SelectionCoordinatorTest extends UnitTest {
     @Test
     void testSelectedEmptyLineCannotSelectAllAndReadsAsNoSelection() {
         var emptyLine = lineOfQuavers(LINE_LENGTH).getSong().getLine(EMPTY_LINE_INDEX);
-        selectLine(coordinator, emptyLine);
+        coordinator.selectLine(emptyLine);
 
         assertThat(coordinator.canSelectAll()).isFalse();
         assertThat(coordinator.getSelectedElementRange()).isNull();
@@ -341,12 +394,38 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator.selectLyric(song.getLine(lineIndex).getElement(0), Script.LATIN);
     }
 
-    /** Selects the tie from its half on the line of its end. */
-    private static void selectTieAcrossTheLineBreak(SelectionCoordinator coordinator, Song song) {
+    /** Three lines of one note. The first two notes have a lyric, and the last two are tied. */
+    private static Song songWithATieAcrossTheLineBreak() {
+        var song = songOfLines(List.of(
+            List.of(syllable("la", SyllableEnd.WORD_END)),
+            List.of(syllable("la", SyllableEnd.WORD_END)),
+            List.of(crotchet())));
+        var anchorLine = song.getLine(TIE_ANCHOR_LINE_INDEX);
+        song.withModification(() -> anchorLine.addTie((NoteElement) anchorLine.getElement(0)));
+        return song;
+    }
+
+    private static HitTarget.Tie tieAcrossTheLineBreak(Song song) {
         var tie = ((NoteElement) song.getLine(TIE_ANCHOR_LINE_INDEX).getElement(0)).tie();
         assertThat(tie).isNotNull();
+        return new HitTarget.Tie(tie);
+    }
 
-        coordinator.select(song.getLine(TIE_END_LINE_INDEX), new HitTarget.Tie(tie));
+    /** Selects the tie from its half on the line of its end. */
+    private static void selectTieAcrossTheLineBreak(SelectionCoordinator coordinator, Song song) {
+        coordinator.select(song.getLine(TIE_END_LINE_INDEX), tieAcrossTheLineBreak(song));
+    }
+
+    @Test
+    void testATieAcrossALineBreakIsSelectedOnBothOfItsLinesAndOnNoOther() {
+        var song = songWithATieAcrossTheLineBreak();
+        var tie = tieAcrossTheLineBreak(song);
+
+        selectTieAcrossTheLineBreak(coordinator, song);
+
+        assertThat(coordinator.isSelected(tie, song.getLine(TIE_ANCHOR_LINE_INDEX))).isTrue();
+        assertThat(coordinator.isSelected(tie, song.getLine(TIE_END_LINE_INDEX))).isTrue();
+        assertThat(coordinator.isSelected(tie, song.getLine(LINE_INDEX))).isFalse();
     }
 
     static Stream<RepaintCase> repaintCases() {
@@ -371,12 +450,7 @@ class SelectionCoordinatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("repaintCases")
     void testAChangeRepaintsExactlyTheLinesThatDrewTheOldSelectionOrDrawTheNewOne(RepaintCase testCase) {
-        var song = songOfLines(List.of(
-            List.of(syllable("la", SyllableEnd.WORD_END)),
-            List.of(syllable("la", SyllableEnd.WORD_END)),
-            List.of(crotchet())));
-        var anchorLine = song.getLine(TIE_ANCHOR_LINE_INDEX);
-        song.withModification(() -> anchorLine.addTie((NoteElement) anchorLine.getElement(0)));
+        var song = songWithATieAcrossTheLineBreak();
 
         testCase.firstSelection().accept(coordinator, song);
         clearInvocations(scoreView);

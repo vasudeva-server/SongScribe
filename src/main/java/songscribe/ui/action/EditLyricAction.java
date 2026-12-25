@@ -59,34 +59,20 @@ public final class EditLyricAction extends UIAction {
 
     @Override
     protected boolean enableFromSelection(boolean activeSelection, ScoreView scoreView) {
-        var range = scoreView.getSelectionCoordinator().getRange();
-
-        //noinspection SimplifiableIfStatement
-        if (range == null || range.singleElement() == null) {
-            return false;
-        }
-
-        return range.line().syllableHolderIndex(range.range().begin()) != null;
+        return scoreView.getSelectionCoordinator().getSelectedSyllableHolder() != null;
     }
 
     @Override
     protected void performAction(ActionEvent e) {
         var scoreView = getScoreView();
-        var element = scoreView.getSelectionCoordinator().getSingleSelectedElement();
+        var holder = scoreView.getSelectionCoordinator().getSelectedSyllableHolder();
 
-        if (element == null) {
+        if (holder == null) {
             throw new IllegalStateException(
-                "EditLyricAction fired with no selected element — REQUIRES_SINGLE_SELECTION should have prevented this");
+                "EditLyricAction fired with no lyric to edit — enableFromSelection should have prevented this");
         }
 
-        var line = element.requireParentLine();
-        var targetIndex = line.syllableHolderIndex(line.getElementIndex(element));
-
-        if (targetIndex == null) {
-            throw new IllegalStateException(
-                "EditLyricAction fired on an element with no lyric target — enableFromSelection should have prevented this");
-        }
-
-        LyricEditor.deselectAndOpenOn(scoreView, line, targetIndex);
+        var line = holder.requireParentLine();
+        LyricEditor.deselectAndOpenOn(scoreView, line, line.getElementIndex(holder));
     }
 }

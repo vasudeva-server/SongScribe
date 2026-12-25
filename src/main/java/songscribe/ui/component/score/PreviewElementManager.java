@@ -71,8 +71,7 @@ public final class PreviewElementManager {
         LineComponent line,
         int insertionIndex,
         StaffPosition staffPosition,
-        boolean overElementX,
-        boolean overElementHead) {
+        boolean overElementX) {
     }
 
     /**
@@ -481,18 +480,15 @@ public final class PreviewElementManager {
             return;
         }
 
-        // Compute new position match flags before the early-return check, so that a
-        // change in hover state (e.g., mouse slides from gap into element-head bounds at
-        // the same xIndex) is not silently dropped.
+        // Part of the hover, so that the early return below does not drop a mouse that slides
+        // from a gap onto an element at the same xIndex.
         var newXMatch = elementAtX != null;
-        var newYMatch = elementAtX != null
-            && Math.abs(staffPosition.value() - line.getElement(elementAtX).seatSp().value()) <= 1;
 
         // A breath mark never replaces an existing element, and it is not placed where a
         // glissando reaches the slot. At any such position the ghost preview is hidden, and
         // handleClick ignores the click. The red "will be replaced" highlight is separately
-        // suppressed for breath marks in getHoveredElementLocation, so newXMatch stays raw for
-        // the over-element-head check.
+        // suppressed for breath marks in getHoveredElementLocation, so newXMatch stays raw: a
+        // click reads it to tell a replacement from an insertion.
         var breathMarkBlocked = isBreathMarkInsertionBlocked(previewElement, xIndex, line, newXMatch);
 
         // Some elements may never be replaced by clicking through them with another element —
@@ -502,7 +498,7 @@ public final class PreviewElementManager {
         var replacementBlocked = elementAtX != null && previewElement != null
             && !line.canReplaceElementAt(elementAtX, previewElement.getType());
 
-        var candidate = new PreviewHover(lc, xIndex, staffPosition, newXMatch, newYMatch);
+        var candidate = new PreviewHover(lc, xIndex, staffPosition, newXMatch);
         var previous = hover;
 
         if (candidate.equals(previous)) {
@@ -512,14 +508,13 @@ public final class PreviewElementManager {
         // Split the hover's components by what they affect. The insertion index alone is
         // position: the glyphs the renderers would emit are identical, so the overlay only needs
         // a new translate. Everything else changes the drawn ink — the staff position flips the
-        // stem direction and crosses the ledger-line threshold, and the hover flags change what
+        // stem direction and crosses the ledger-line threshold, and the hover flag changes what
         // is drawn at all — so the display list has to be rebuilt. Both are step functions, so
         // rebuilds stay rare even though the mouse moves continuously.
         var configurationChanged = previous == null
             || lc != previous.line()
             || !staffPosition.equals(previous.staffPosition())
-            || newXMatch != previous.overElementX()
-            || newYMatch != previous.overElementHead();
+            || newXMatch != previous.overElementX();
 
         var previousPreviewLine = previous == null ? null : previous.line();
         hover = candidate;

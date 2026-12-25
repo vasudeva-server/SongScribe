@@ -50,7 +50,7 @@ public final class CopyAction extends ScoreFocusedEditAction {
 
     @Override
     protected boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getSelectionSize() > 0;
+        return scoreView.getRangeSize() > 0;
     }
 
     @Override

@@ -31,10 +31,6 @@ import songscribe.ui.selection.SelectionCoordinator;
 
 /**
  * Callback interface for ScoreInputHandler to communicate with ScoreView.
- * <p>
- * {@link #takeFocus()} and {@link #cancelPlacementAndDeselect()} also carry a second
- * contract: {@code ScoreComponent} calls both directly on the concrete {@code ScoreView},
- * outside this interface entirely.
  */
 public interface InputHandlerCallback {
 
@@ -54,8 +50,7 @@ public interface InputHandlerCallback {
 
     /**
      * A press on the score always gives the score focus, so callers do this before any mode or
-     * state guard: otherwise score key bindings would be typed into the lyric editor. The
-     * double-click path opens the editor after this has run.
+     * state guard: otherwise score key bindings would be typed into the lyric editor.
      */
     void takeFocus();
 
@@ -69,13 +64,16 @@ public interface InputHandlerCallback {
     void clearSelection();
 
     /**
-     * Extends the active element selection to {@code targetIndex}, keeping the anchor
-     * fixed.
+     * The caller must have a range selected. The anchor of the range stays.
+     *
+     * @param targetIndex the index of an element of the range's line, which can be the song's
+     *                    terminal
      */
     void extendSelectionTo(int targetIndex);
 
     /**
-     * A selection holding no note, and no selection at all, are no-ops.
+     * Does nothing unless the selection has a note whose lyric it edits, as
+     * {@link SelectionCoordinator#getSelectedSyllableHolder} states.
      */
     void editLyricOnSelection();
 

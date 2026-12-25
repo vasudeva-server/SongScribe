@@ -44,8 +44,8 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.quaver;
 
 /**
- * Where an arrow and a Shift+arrow land from a selection, and how a range follows its elements
- * through the edits of its line.
+ * Where an arrow and a Shift+arrow land from a selection, that a run of several elements stops before
+ * the song's terminal, and how a range follows its elements through the edits of its line.
  */
 class SelectionTest extends UnitTest {
 
@@ -73,18 +73,32 @@ class SelectionTest extends UnitTest {
     /** An element of {@link #fourLineSong} by the line it is on. */
     private record Element(int line, int index) {}
 
-    /**
-     * @param from  the anchor of the selected range
-     * @param focus the index of its other end
-     * @param to    null when the selection stays
-     */
-    private record StepCase(
-        String description,
-        Element from,
-        int focus,
-        Selection.Step step,
-        @Nullable Element to
-    ) {
+    /** Where an arrow lands from every element of the four-note line. */
+    static Stream<Arguments> collapseCases() {
+        return Stream.of(
+            Arguments.of(Selection.Step.PREVIOUS, 2),
+            Arguments.of(Selection.Step.NEXT, 1));
+    }
+
+    @ParameterizedTest
+    @MethodSource("collapseCases")
+    void testAnArrowFromSeveralElementsSelectsTheOneNextToTheEndItMovesAwayFrom(Selection.Step step, int landing) {
+        var line = fourLineSong().getLine(FOUR_NOTE_LINE);
+        var selection = new Selection.Range(line, 0, FOUR_NOTE_LINE_END);
+
+        assertThat(selection.stepped(step)).isEqualTo(Selection.Range.single(line, landing));
+    }
+
+    @ParameterizedTest
+    @MethodSource("collapseCases")
+    void testAnArrowTreatsASelectedLineAsAllOfItsElements(Selection.Step step, int landing) {
+        var line = fourLineSong().getLine(FOUR_NOTE_LINE);
+        var selection = new Selection.WholeLine(line);
+
+        assertThat(selection.stepped(step)).isEqualTo(Selection.Range.single(line, landing));
+    }
+
+    private record NeighborCase(String description, Element from, Selection.Step step, Element to) {
 
         @Override
         public String toString() {
@@ -92,63 +106,85 @@ class SelectionTest extends UnitTest {
         }
     }
 
-    private static StepCase fromOne(
-        String description, Element from, Selection.Step step, @Nullable Element to
-    ) {
-        return new StepCase(description, from, from.index(), step, to);
-    }
-
-    static Stream<StepCase> stepCases() {
+    static Stream<NeighborCase> neighborCases() {
         var previous = Selection.Step.PREVIOUS;
         var next = Selection.Step.NEXT;
 
         return Stream.of(
-            new StepCase("several, previous", new Element(FOUR_NOTE_LINE, 0), FOUR_NOTE_LINE_END, previous,
-                new Element(FOUR_NOTE_LINE, 2)),
-            new StepCase("several, next", new Element(FOUR_NOTE_LINE, 0), FOUR_NOTE_LINE_END, next,
-                new Element(FOUR_NOTE_LINE, 1)),
-            fromOne("one, previous", new Element(FOUR_NOTE_LINE, 2), previous, new Element(FOUR_NOTE_LINE, 1)),
-            fromOne("one, next", new Element(FOUR_NOTE_LINE, 1), next, new Element(FOUR_NOTE_LINE, 2)),
-            fromOne("first of a line, previous", new Element(TWO_NOTE_LINE, 0), previous,
+            new NeighborCase("previous", new Element(FOUR_NOTE_LINE, 2), previous, new Element(FOUR_NOTE_LINE, 1)),
+            new NeighborCase("next", new Element(FOUR_NOTE_LINE, 1), next, new Element(FOUR_NOTE_LINE, 2)),
+            new NeighborCase("first of a line, previous", new Element(TWO_NOTE_LINE, 0), previous,
                 new Element(FOUR_NOTE_LINE, FOUR_NOTE_LINE_END)),
-            fromOne("last of a line, next", new Element(FOUR_NOTE_LINE, FOUR_NOTE_LINE_END), next,
+            new NeighborCase("last of a line, next", new Element(FOUR_NOTE_LINE, FOUR_NOTE_LINE_END), next,
                 new Element(TWO_NOTE_LINE, 0)),
-            fromOne("first of the song, previous", new Element(FOUR_NOTE_LINE, 0), previous, null),
-            fromOne("above an empty line, next", new Element(TWO_NOTE_LINE, TWO_NOTE_LINE_END), next, null),
-            fromOne("below an empty line, previous", new Element(LAST_LINE, 0), previous, null),
-            fromOne("last note of the song, next", new Element(LAST_LINE, LAST_NOTE), next, null),
-            fromOne("the terminal, previous", new Element(LAST_LINE, TERMINAL), previous,
-                new Element(LAST_LINE, LAST_NOTE)),
-            fromOne("the terminal, next", new Element(LAST_LINE, TERMINAL), next, null));
+            new NeighborCase("the terminal, previous", new Element(LAST_LINE, TERMINAL), previous,
+                new Element(LAST_LINE, LAST_NOTE)));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("stepCases")
-    void testAnArrowSelectsTheNeighboringElement(StepCase testCase) {
+    @MethodSource("neighborCases")
+    void testAnArrowFromOneElementSelectsItsNeighbor(NeighborCase testCase) {
         var song = fourLineSong();
         var from = testCase.from();
-        var selection = new Selection.Range(song.getLine(from.line()), from.index(), testCase.focus());
-
-        var stepped = selection.stepped(testCase.step());
-
         var to = testCase.to();
-        var expected = to == null ? null : Selection.Range.single(song.getLine(to.line()), to.index());
-        assertThat(stepped).isEqualTo(expected);
+
+        var stepped = Selection.Range.single(song.getLine(from.line()), from.index()).stepped(testCase.step());
+
+        assertThat(stepped).isEqualTo(Selection.Range.single(song.getLine(to.line()), to.index()));
     }
 
-    @ParameterizedTest
-    @MethodSource("selectedLineCases")
-    void testAnArrowTreatsASelectedLineAsAllOfItsElements(Selection.Step step, int landing) {
-        var line = fourLineSong().getLine(FOUR_NOTE_LINE);
-        var selection = new Selection.Target(line, new HitTarget.StaffLine());
+    private record StayCase(String description, Element from, Selection.Step step) {
 
-        assertThat(selection.stepped(step)).isEqualTo(Selection.Range.single(line, landing));
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    static Stream<Arguments> selectedLineCases() {
+    static Stream<StayCase> stayCases() {
+        var previous = Selection.Step.PREVIOUS;
+        var next = Selection.Step.NEXT;
+
         return Stream.of(
-            Arguments.of(Selection.Step.PREVIOUS, 2),
-            Arguments.of(Selection.Step.NEXT, 1));
+            new StayCase("first of the song, previous", new Element(FOUR_NOTE_LINE, 0), previous),
+            new StayCase("above an empty line, next", new Element(TWO_NOTE_LINE, TWO_NOTE_LINE_END), next),
+            new StayCase("below an empty line, previous", new Element(LAST_LINE, 0), previous),
+            new StayCase("last note of the song, next", new Element(LAST_LINE, LAST_NOTE), next),
+            new StayCase("the terminal, next", new Element(LAST_LINE, TERMINAL), next));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stayCases")
+    void testAnArrowLeavesTheSelectionWhereThereIsNoNeighbor(StayCase testCase) {
+        var from = testCase.from();
+        var selection = Selection.Range.single(fourLineSong().getLine(from.line()), from.index());
+
+        assertThat(selection.stepped(testCase.step())).isNull();
+    }
+
+    private record TerminalCase(String description, Ends given, Ends selected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<TerminalCase> terminalCases() {
+        return Stream.of(
+            new TerminalCase("the focus on the terminal", new Ends(0, TERMINAL), new Ends(0, LAST_NOTE)),
+            new TerminalCase("the anchor on the terminal", new Ends(TERMINAL, 0), new Ends(LAST_NOTE, 0)),
+            new TerminalCase("both ends on the terminal", new Ends(TERMINAL, TERMINAL), new Ends(TERMINAL, TERMINAL)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("terminalCases")
+    void testARunOfSeveralElementsStopsBeforeTheTerminal(TerminalCase testCase) {
+        var given = testCase.given();
+
+        var range = new Selection.Range(fourLineSong().getLine(LAST_LINE), given.anchor(), given.focus());
+
+        assertThat(new Ends(range.anchor(), range.focus())).isEqualTo(testCase.selected());
     }
 
     static Stream<Arguments> selectionsOfNoElement() {
@@ -156,7 +192,7 @@ class SelectionTest extends UnitTest {
         var noteLine = song.getLine(FOUR_NOTE_LINE);
 
         return Stream.of(
-            Arguments.of(new Selection.Target(song.getLine(EMPTY_LINE), new HitTarget.StaffLine())),
+            Arguments.of(new Selection.WholeLine(song.getLine(EMPTY_LINE))),
             Arguments.of(new Selection.Target(noteLine, new HitTarget.Lyric(noteLine.getElement(0), Script.LATIN))));
     }
 

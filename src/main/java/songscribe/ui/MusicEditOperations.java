@@ -20,8 +20,10 @@
 
 package songscribe.ui;
 
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -50,8 +52,6 @@ import songscribe.ui.selection.TupletToggleInfo;
 
 /**
  * The music editing operations over the current selection, and the queries that enable them.
- * Each edit judges the selection again when it runs rather than trusting an answer a menu
- * cached.
  *
  * <p>An edit that takes no line and element index acts on the selected range. The caller must
  * have one selected, and the edit's matching {@code can…} question must hold for it.
@@ -171,7 +171,6 @@ public final class MusicEditOperations {
         return answer instanceof EditAnswer.Accepted<Boolean>(var changed) && changed;
     }
 
-    /** The one statement of "if tied, remove, else add" behind every tie toggle. */
     private static void toggleTieBetween(NoteElement anchor, NoteElement end) {
         var anchorLine = anchor.requireParentLine();
 
@@ -210,7 +209,7 @@ public final class MusicEditOperations {
         SlideOperations.toggleGlissando(requireSelectedRange(), lyricMeasurement);
     }
 
-    /** Consults no horizontal room: a line too full for the falls is refused at commit, in {@link SlideOperations#toggleFall}. */
+    /** True also when the line has no room for the falls; the toggle then refuses. */
     public boolean canToggleFall() {
         var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleFall(range);
@@ -264,7 +263,6 @@ public final class MusicEditOperations {
         });
     }
 
-    /** Adds the hairpin the resolution carries, so the menu item's wording and the edit cannot disagree. */
     public void addHairpinToSelection(Hairpin.Kind kind) {
         var elementRange = requireSelectedRange();
 
@@ -350,97 +348,81 @@ public final class MusicEditOperations {
         modifyStemDirection(StemDirectionChange.AUTO);
     }
 
-    /** A null {@code newDirection} hands the direction back to the score. */
-    private static void applyStemChange(Line line, int index, @Nullable Direction newDirection) {
-        // Rests, whole notes, and non-note elements carry no stem, and a grace note's stem is
-        // always up whatever the notator asks, so a direction change on any of them would be an
-        // invisible edit that still dirties the song and pushes an undo entry. Enforced here so
-        // it holds for every caller, including the beam-group loop.
-        if (!(line.getElement(index) instanceof NoteElement note)
-            || !note.getType().isNoteWithStem()
-            || note.getType().isGraceNote()) {
-            return;
+    /** The notes that turn together, because one beam joins them or because no beam joins the one note. */
+    private sealed interface StemGroup {
+
+        record WholeBeam(Beam beam) implements StemGroup {}
+
+        record SingleNote(NoteElement note) implements StemGroup {}
+
+        /** @param note a note in a line that accepts a stem direction */
+        static StemGroup of(NoteElement note) {
+            var line = note.requireParentLine();
+            var beam = line.spanRegistry().findBeamJoining(line.getElementIndex(note));
+
+            return beam != null ? new WholeBeam(beam) : new SingleNote(note);
         }
 
-        // Re-enabling auto on an already-auto note changes nothing. Recording a mutation
-        // anyway would mark the song modified and push an empty entry onto the undo stack.
-        if (newDirection == null && note.stem() instanceof Stem.Auto) {
-            return;
+        default Direction direction() {
+            return switch (this) {
+                case WholeBeam(var beam) -> beam.direction();
+                case SingleNote(var note) -> note.direction();
+            };
         }
 
-        var stem = newDirection == null ? Stem.AUTO : new Stem.Forced(newDirection);
-        line.write(note, new ElementWrite.SetStem(stem));
+        default List<NoteElement> notes() {
+            return switch (this) {
+                case WholeBeam(var beam) -> beam.members().stream().map(Beam.Member::note).toList();
+                case SingleNote(var note) -> List.of(note);
+            };
+        }
     }
 
     private void modifyStemDirection(StemDirectionChange change) {
         var elementRange = requireSelectedRange();
-        var line = elementRange.line();
-        var spans = line.spanRegistry();
-        var bounds = elementRange.range();
+        var newStems = new LinkedHashMap<StemGroup, Stem>();
 
-        line.getSong().withModification(() -> {
-            var processedBeams = new HashSet<Beam>();
-
-            for (var i = bounds.begin(); i <= bounds.end(); i++) {
-                // applyStemChange already ignores stemless elements. Stopping here as well
-                // keeps one from dragging its entire beam group into the edit below.
-                if (!(line.getElement(i) instanceof NoteElement note) || !note.getType().isNoteWithStem()) {
-                    continue;
-                }
-
-                // A grace note sitting inside a beam span is not a member — the beam passes
-                // over it and it keeps its own stem, so it flips on its own.
-                var beam = spans.findBeamJoining(i);
-
-                if (beam != null) {
-                    // The group's new direction is derived once from its anchor so every
-                    // member agrees.
-                    if (processedBeams.add(beam)) {
-                        var newDirection = flippedDirection(beam.getAnchorElement(), change);
-
-                        for (var member : beam.members()) {
-                            applyStemChange(line, line.getElementIndex(member.note()), newDirection);
-                        }
-                    }
-                } else {
-                    applyStemChange(line, i, flippedDirection(note, change));
-                }
-            }
-
-            var selected = new LinkedHashSet<NoteElement>();
-
-            for (var i = bounds.begin(); i <= bounds.end(); i++) {
-                if (line.getElement(i) instanceof NoteElement note) {
-                    selected.add(note);
-                }
-            }
-
-            var tiePartnersToModify = new LinkedHashSet<NoteElement>();
-
-            for (var note : selected) {
-                tiePartnersToModify.addAll(note.tieChain());
-            }
-
-            tiePartnersToModify.removeAll(selected);
-
-            for (var partner : tiePartnersToModify) {
-                var partnerLine = partner.requireParentLine();
-
-                applyStemChange(
-                    partnerLine,
-                    partnerLine.getElementIndex(partner),
-                    flippedDirection(partner, change));
-            }
-        });
-    }
-
-    /** Null when {@code change} does not need a direction. */
-    private static @Nullable Direction flippedDirection(NoteElement note, StemDirectionChange change) {
-        if (change != StemDirectionChange.FLIP) {
-            return null;
+        for (var group : stemGroupsOf(elementRange)) {
+            newStems.put(group, changedStem(group, change));
         }
 
-        return note.direction().opposite();
+        elementRange.line().getSong().withModification(() -> newStems.forEach(MusicEditOperations::writeStem));
+    }
+
+    /**
+     * The groups of the selected notes and of the notes tied to them. The ties of the other notes
+     * of a beam are not followed: they turn only because the beam turns as a whole.
+     */
+    private static Set<StemGroup> stemGroupsOf(ElementRangeInLine elementRange) {
+        var groups = new LinkedHashSet<StemGroup>();
+
+        for (var element : elementRange.elements()) {
+            if (element instanceof NoteElement selected && selected.acceptsStemDirection()) {
+                selected.tieChain().stream()
+                    .filter(NoteElement::acceptsStemDirection)
+                    .map(StemGroup::of)
+                    .forEach(groups::add);
+            }
+        }
+
+        return groups;
+    }
+
+    private static Stem changedStem(StemGroup group, StemDirectionChange change) {
+        return switch (change) {
+            case FLIP -> new Stem.Forced(group.direction().opposite());
+            case AUTO -> Stem.AUTO;
+        };
+    }
+
+    private static void writeStem(StemGroup group, Stem stem) {
+        for (var note : group.notes()) {
+            // A write of the stem the note already has would mark the song modified and push an
+            // empty entry onto the undo stack.
+            if (!note.stem().equals(stem)) {
+                note.requireParentLine().write(note, new ElementWrite.SetStem(stem));
+            }
+        }
     }
 
     public boolean canChangeTempo() {
