@@ -19,7 +19,8 @@ reviewed.
   `StartupErrorQueue`, `WidestTextLabel`,
   `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
-- `ui/component/score`: `BalancedWrap`
+- `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
+- `ui/selection`: `Selection`, `SelectionCache`, `SelectionCoordinator`
 - `ui/renderer`: `DisplayList`, `RecordingGraphics2D`, `SlideRenderer`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
@@ -67,7 +68,7 @@ reviewed.
   `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `DocumentScale.SsFont`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditAnswer`, `EditOutcome`, `EditRecorder`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
-  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
+  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementRangeInLine`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,

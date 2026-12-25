@@ -303,7 +303,31 @@ the reason for it is still in hand.
   above.
 - **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and
   `e2e/PlaybackTest.testTheButtonTogglesItsSelectedState` are untriaged: their subject is an action bound to a preference.
-- **→ Pass 20b.** `ui/selection/RangeQueriesTest` was changed by pass 14c, and is untriaged.
+- **→ Pass 20b.** The review of pass 20a rewrote or added the tuplet, tie, glissando, hairpin and stem tables
+  of `ui/selection/RangeQueriesTest`. The other cases, which pass 14c changed, are untriaged. It also added
+  `ui/MusicEditOperationsTest`, which covers only the stem edits.
+- **→ Pass 20b, Pass 24a, Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
+  `SelectionCoordinator`. `getSelectedElementRange` counts a selected line as all of its elements;
+  `getRangeInLine` answers null for a selected line. Both answer a `dom/ElementRangeInLine`, which is a run of
+  elements on one line, selected or not. An operation takes the query that states whether it accepts a selected
+  line. `RangeQueries.canChangeTempo` and `canChangeBeat` are there because a question about what a run may
+  become belongs in `RangeQueries`, and not on `ElementRangeInLine` or on the coordinator.
+  `NoteElement.acceptsStemDirection` is the one statement of which notes a stem command changes.
+  `MusicEditOperations.modifyStemDirection` turns whole stem groups: a beam, or a note that no beam joins.
+- **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
+  - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
+    `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
+    move and announces once at the release, and because `ScoreViewController.editSelection` must clear
+    the selection in silence: an announcement there restores old action states.
+  - What a mouse press leaves for the click is one value, `LineSelectionHandler.extensionTarget`, and the
+    rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
+    every early return, and ends the band at every release. A new early return in the press goes after
+    `beginPress`.
+- **→ Pass 20c.** `SelectionActionApplier.apply` clears the selection caches
+  (`SelectionCoordinator.invalidateSelectionCaches`) and the guard of the reflection
+  (`ActionReflector.invalidateReflectionGuard`) inside its bracket. The `SongDidChangeNotification` of the same
+  edit clears both again. Pass 20a kept the calls so that no behavior changed, and nobody showed that a
+  reader needs them before the notification. Decide whether they go; the two methods are package-private.
 - **→ Pass 25v.** `e2e/ScoreModeKeysTest` and four methods of `e2e/CommandUndoTest`
   (`testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt`,
   `testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt`,
@@ -756,8 +780,9 @@ the reason for it is still in hand.
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
 - **→ Pass 18p, Pass 19c, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
-  for a click and for the selection. `Selection.Target` stores its `Selectable` part, and
-  `Selectable.isLiveOn` stays on the target. Do not add a second hierarchy in `ui/selection`: each kind
+  for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
+  `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
+  `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind
   would repeat the components of a `HitTarget` kind, with a conversion at each boundary. The five span
   kinds (`Hairpin`, `Ending`, `Beam`, `Trill`, `Tuplet`) and the four kinds that name a place on an
   element (`Lyric`, `Slide`, `Articulation`, `Attachment`) have no common supertype below `Selectable`, so
