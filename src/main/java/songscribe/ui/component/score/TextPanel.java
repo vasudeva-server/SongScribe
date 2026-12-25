@@ -23,15 +23,10 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.DocumentScale;
-import songscribe.dom.Song;
-import songscribe.error.RuntimeError;
-import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -91,8 +86,7 @@ public class TextPanel extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        var g2 = (Graphics2D) g;
-        var unionWidth = calculateUnionWidth(g2);
+        var unionWidth = calculateUnionWidth(((Graphics2D) g).getFontRenderContext());
 
         if (unionWidth > 0) {
             // The union width is measured with zoom-scaled fonts, so center against
@@ -113,12 +107,12 @@ public class TextPanel extends JPanel {
         super.paintComponent(g);
     }
 
-    private double calculateUnionWidth(Graphics2D g2) {
+    private double calculateUnionWidth(FontRenderContext context) {
         double maxWidth = 0;
 
-        maxWidth = Math.max(maxWidth, underLyricsComponent.getTextWidth(g2));
-        maxWidth = Math.max(maxWidth, banglaLyricsComponent.getTextWidth(g2));
-        maxWidth = Math.max(maxWidth, translationComponent.getTextWidth(g2));
+        maxWidth = Math.max(maxWidth, underLyricsComponent.getTextWidth(context));
+        maxWidth = Math.max(maxWidth, banglaLyricsComponent.getTextWidth(context));
+        maxWidth = Math.max(maxWidth, translationComponent.getTextWidth(context));
 
         return maxWidth;
     }

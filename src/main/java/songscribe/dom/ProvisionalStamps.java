@@ -25,6 +25,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
+import com.google.errorprone.annotations.MustBeClosed;
+
 /**
  * The accidental states that an edit gives its notes, held on the notes while the edit is measured
  * and before it is made. From construction to {@link #close} each note holds its new state, and
@@ -41,6 +43,7 @@ public final class ProvisionalStamps implements AutoCloseable {
     /**
      * @param restamps names each note at most once
      */
+    @MustBeClosed
     public ProvisionalStamps(List<AccidentalChain.Restamp> restamps) {
         stamps = restamps.stream().map(AccidentalChain.Restamp::stampProvisionally).toList();
     }

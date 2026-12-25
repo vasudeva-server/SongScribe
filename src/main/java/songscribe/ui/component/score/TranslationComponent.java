@@ -24,6 +24,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
 import java.awt.geom.Point2D;
 
 import songscribe.Strings;
@@ -53,28 +54,18 @@ public class TranslationComponent extends ScoreComponent {
         return toViewPx(TRANSLATION_TOP_MARGIN_SS).positionPx();
     }
 
-    public double getTextWidth(Graphics2D g2) {
+    public double getTextWidth(FontRenderContext context) {
         var song = getSong();
 
         if (!song.hasTranslation()) {
             return 0;
         }
 
-        var translation = song.getTranslatedLyrics();
-
         var lyricsFont = zoomedFont(getFont());
 
-        double maxWidth = 0;
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(headerFont(lyricsFont));
-            maxWidth = Math.max(maxWidth, textBlockWidth(headerText(song), g2));
-
-            g2.setFont(lyricsFont);
-            maxWidth = Math.max(maxWidth, textBlockWidth(translation, g2));
-
-            return maxWidth;
-        }
+        return Math.max(
+            textBlockWidth(headerText(song), headerFont(lyricsFont), context),
+            textBlockWidth(song.getTranslatedLyrics(), lyricsFont, context));
     }
 
     @Override
@@ -97,7 +88,7 @@ public class TranslationComponent extends ScoreComponent {
             var headerText = headerText(song);
             var headerMetrics = TextMeasurement.fontMetrics(headerFont);
 
-            var x = resolveContentX(headerText, g2);
+            var x = resolveContentX(headerText, headerFont, g2.getFontRenderContext());
             var y = (float) (getMarginTop() + headerMetrics.getAscent());
 
             g2.drawString(headerText, x, y);

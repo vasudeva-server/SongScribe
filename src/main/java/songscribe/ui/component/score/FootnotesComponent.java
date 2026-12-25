@@ -63,7 +63,7 @@ public class FootnotesComponent extends ScoreComponent {
 
             var metrics = TextMeasurement.fontMetrics(font);
 
-            var textWidth = textBlockWidth(footnotes, g2);
+            var textWidth = textBlockWidth(footnotes, font, g2.getFontRenderContext());
             var x = calculateRenderX(textWidth);
             var y = (float) (getMarginTop() + metrics.getAscent());
 

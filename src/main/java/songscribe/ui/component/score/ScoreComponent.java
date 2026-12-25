@@ -26,6 +26,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.FontRenderContext;
 import java.awt.font.TextLayout;
 import java.awt.geom.Point2D;
 import javax.swing.JComponent;
@@ -186,15 +187,12 @@ public abstract class ScoreComponent extends JComponent {
         return contentXViewPx;
     }
 
-    /**
-     * @param g2 graphics context with font already set
-     */
-    protected float resolveContentX(String text, Graphics2D g2) {
+    protected float resolveContentX(String text, Font font, FontRenderContext context) {
         if (contentXViewPx != null) {
             return contentXViewPx;
         }
 
-        var textWidth = textBlockWidth(text, g2);
+        var textWidth = textBlockWidth(text, font, context);
         // The measured text width comes from a zoom-scaled font, so center it against the
         // view-scaled (zoomed) line width, not the document-pixel width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
@@ -206,14 +204,13 @@ public abstract class ScoreComponent extends JComponent {
     /**
      * The widest line's <em>advance</em>, not its ink width: centering an ink width against a
      * pen origin displaces the text by the first glyph's left side bearing. Lives here, not in
-     * {@link TextMeasurement}, because it measures in the zoom-scaled font already set on
-     * {@code g2}, whereas {@link TextMeasurement} answers in zoom-free document scale.
+     * {@link TextMeasurement}, because it measures in a zoom-scaled font at paint time, whereas
+     * {@link TextMeasurement} answers in zoom-free document scale.
      *
-     * @param g2 the paint-time graphics, with the font to measure in already set
+     * @param font    the font that draws the text, zoom included
+     * @param context from the graphics that draws the text
      */
-    protected static double textBlockWidth(String text, Graphics2D g2) {
-        var context = g2.getFontRenderContext();
-        var font = g2.getFont();
+    protected static double textBlockWidth(String text, Font font, FontRenderContext context) {
         var maxWidth = 0d;
 
         for (var line : text.split("\n")) {

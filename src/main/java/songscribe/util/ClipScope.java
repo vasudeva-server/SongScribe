@@ -24,6 +24,7 @@ import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 
+import com.google.errorprone.annotations.MustBeClosed;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -45,6 +46,7 @@ public final class ClipScope implements AutoCloseable {
     }
 
     /** @param shape in the user space of {@code g2}. The clip already set still applies. */
+    @MustBeClosed
     public static ClipScope narrow(Graphics2D g2, Shape shape) {
         var scope = new ClipScope(g2);
         g2.clip(shape);
@@ -54,7 +56,7 @@ public final class ClipScope implements AutoCloseable {
     @Override
     public void close() {
         // The saved clip is in the user space of the saved transform, so the transform goes first.
-        g2.setTransform(transform);
+        GraphicsState.restoreTransform(g2, transform);
         g2.setClip(clip);
     }
 }

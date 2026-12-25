@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
+import com.google.errorprone.annotations.MustBeClosed;
 import org.xml.sax.InputSource;
 
 /**
@@ -39,6 +40,7 @@ public final class FileInputSource extends InputSource implements Closeable {
      * A file that does not exist throws {@link java.nio.file.NoSuchFileException}, which callers
      * tell apart from every other failure to read.
      */
+    @MustBeClosed
     public FileInputSource(File file) throws IOException {
         super(Files.newInputStream(file.toPath()));
 

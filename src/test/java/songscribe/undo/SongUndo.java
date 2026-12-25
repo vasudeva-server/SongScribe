@@ -23,6 +23,7 @@ package songscribe.undo;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.errorprone.annotations.MustBeClosed;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.dom.ChangeReport;
@@ -44,6 +45,7 @@ public final class SongUndo implements AutoCloseable {
     private final MessageSubscription subscription;
     private final List<SongWasEditedNotification> edits = new ArrayList<>();
 
+    @MustBeClosed
     public SongUndo(Song song) {
         this(song, ChangeReport.EMPTY);
     }
@@ -51,6 +53,7 @@ public final class SongUndo implements AutoCloseable {
     /**
      * @param loadReport what the load of the song changed
      */
+    @MustBeClosed
     public SongUndo(Song song, ChangeReport loadReport) {
         this.song = song;
         history = new UndoHistory(song, loadReport);

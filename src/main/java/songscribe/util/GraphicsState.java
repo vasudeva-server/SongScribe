@@ -26,6 +26,8 @@ import java.awt.Paint;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 
+import com.google.errorprone.annotations.MustBeClosed;
+
 /**
  * A try-with-resources scope that leaves the paint, font, stroke and transform of a
  * {@link Graphics2D} as it found them. It restores nothing else: a clip needs a {@link ClipScope},
@@ -47,17 +49,21 @@ public final class GraphicsState implements AutoCloseable {
         transform = g2.getTransform();
     }
 
+    @MustBeClosed
     public static GraphicsState save(Graphics2D g2) {
         return new GraphicsState(g2);
     }
 
+    static void restoreTransform(Graphics2D g2, AffineTransform saved) {
+        // SunGraphics2D.setTransform drops its cached font data even when the transform is the same.
+        if (!g2.getTransform().equals(saved)) {
+            g2.setTransform(saved);
+        }
+    }
+
     @Override
     public void close() {
-        // SunGraphics2D.setTransform drops its cached font data even when the transform is the same.
-        if (!g2.getTransform().equals(transform)) {
-            g2.setTransform(transform);
-        }
-
+        restoreTransform(g2, transform);
         g2.setStroke(stroke);
         g2.setFont(font);
         g2.setPaint(paint);

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import com.google.errorprone.annotations.MustBeClosed;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -299,6 +300,7 @@ public final class Beam extends Span<NoteElement> {
      * inserted, removed or replaced inside it, and no member's stem, type or staff position
      * written. Holds do not nest: closing one releases every beam it holds.
      */
+    @MustBeClosed
     public static DirectionHold holdDirections(List<Beam> beams) {
         for (var beam : beams) {
             beam.heldDirection = beam.computeDirection();

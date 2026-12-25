@@ -24,9 +24,9 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
 import java.awt.geom.Point2D;
 
-import songscribe.dom.Ss;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
@@ -44,17 +44,14 @@ public abstract class LyricsComponent extends ScoreComponent {
 
     protected abstract Font getLyricsFont();
 
-    public double getTextWidth(Graphics2D g2) {
+    public double getTextWidth(FontRenderContext context) {
         var lyrics = getLyrics();
 
         if (lyrics.isEmpty()) {
             return 0;
         }
 
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setFont(zoomedFont(getLyricsFont()));
-            return textBlockWidth(lyrics, g2);
-        }
+        return textBlockWidth(lyrics, zoomedFont(getLyricsFont()), context);
     }
 
     @Override
@@ -70,7 +67,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             g2.setFont(font);
             g2.setColor(Color.BLACK);
 
-            var x = resolveContentX(lyrics, g2);
+            var x = resolveContentX(lyrics, font, g2.getFontRenderContext());
             var y = (float) (getMarginTop() + TextMeasurement.fontMetrics(font).getAscent());
 
             drawTextLines(lyrics, new Point2D.Float(x, y), g2);

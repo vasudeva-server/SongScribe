@@ -59,6 +59,8 @@ dependencies {
     implementation("org.jetbrains:annotations:26.1.0")
     implementation("org.jspecify:jspecify:1.0.0")
     compileOnly("com.uber.nullaway:nullaway-annotations:0.12.11")
+    compileOnly("com.google.errorprone:error_prone_annotations:2.42.0")
+    testCompileOnly("com.google.errorprone:error_prone_annotations:2.42.0")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("net.engio:mbassador:1.3.2")
     implementation("org.audiveris:proxymusic:4.0.3")
@@ -153,6 +155,7 @@ tasks.withType<JavaCompile>().configureEach {
         disableAllChecks = true
         error("NullAway")
         error("MissingCasesInEnumSwitch")
+        error("MustBeClosedChecker")
         option("NullAway:OnlyNullMarked", "true")
         option("NullAway:JSpecifyMode", "true")
         // Lets NullAway narrow a value to non-null after assertThat(x).isNotNull(),
