@@ -21,12 +21,14 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
 - `ui/selection`: `Selection`, `SelectionCache`, `SelectionCoordinator`
-- `ui/renderer`: `DisplayList`, `RecordingGraphics2D`, `SlideRenderer`
+- `ui/renderer`: `ColorPriority`, `DisplayList`, `DotRowRenderer`, `ElementFrame`, `LineHighlights`,
+  `LineInvariants`, `RecordingGraphics2D`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`
+- `layout/stacking`: `DisplacedDecorations`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
-  `CollisionRegion`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
+  `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
   `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
   `HairpinEndpoints.RequiredRoom`, `HorizontalNudges`, `HorizontalPlacement`,
   `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,

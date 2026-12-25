@@ -20,10 +20,10 @@ the reason for it is still in hand.
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
   (`io/musicxml/NoteSpanBuilder.java:108`) needs a `NONE` arm, which throws
   `IllegalStateException("a member alone in a run always has a stub")` (`:112`); `beamValues`
-  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:218-223` also
-  switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
-  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove the
-  writer's arm.
+  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:171-177` also
+  switches on `stub()`, and its `NONE` arm throws the same. A type that hands a caller a member known
+  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove
+  both arms.
 - **→ Pass 23a.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
@@ -148,7 +148,7 @@ the reason for it is still in hand.
     `KeyChangeDialogController.java:140-152` (23e); `SongSettingsController.java:101` (23g); and
     `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
-    `LyricEditor.java:810` (25p); `PreviewElementInserter.java:191` (25r).
+    `LyricEditor.java:826` (25p); `PreviewElementInserter.java:191` (25r).
   - rows 22 and 26f1: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
     then) and `ui/SlideOperations.java:115` (26f1); `ui/edit/PasteModeManager.java:92` (22).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -378,7 +378,7 @@ the reason for it is still in hand.
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/menu/MenuController.java:82` and
   `ui/platform/mac/MacNativeMenuController.java:56` (26f9), and
-  `ui/playback/PlaybackController.java:133`, the nested `PrefsListener` (26f11).
+  `ui/playback/PlaybackController.java:125`, the nested `PrefsListener` (26f11).
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
   own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:378`), and
   `invalidateLyricTextViews` filters the batch in its own loop (`:453`). Pass 14b refused a
@@ -477,7 +477,7 @@ the reason for it is still in hand.
   `:470`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:77` and
   `TrillGeometry.java:39` call `centeredOffsetSs`. Settled at the map of pass 18c.
-  `guides/subsystems/line-layout.md:29` lists `ElementAtColumn` under its membership; delete that line
+  `guides/subsystems/line-layout.md:31` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
   `NoteAttachedStacker`.
@@ -491,7 +491,7 @@ the reason for it is still in hand.
   `LayoutResult`: the two would then depend on each other. Do not move the computation of either to a class
   of its own. The constructor of `SlideLayout.Glissando` is private, and only the factory beside it stops a
   glissando that is too short to draw. The constructor of `TieLayout` is private, and only `TieLayout.of`
-  (`:115`) seats a tie and refuses one with no room. A public record `TieLayout` beside a class that computes
+  (`:116`) seats a tie and refuses one with no room. A public record `TieLayout` beside a class that computes
   it was refused: every reader and test could then build a tie that no rule seated.
   `LayoutResult.tieLayouts()` therefore holds no layout for a tie that `of` refused.
 - **→ Pass 18o, 18q.** `LineColumns.displacedBy` constructs copies from placed columns, and is not a writer of a
@@ -543,15 +543,15 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `LayoutResult` holds the `HorizontalPlacement` (the columns, with their nudges applied, the `StaffHeader`,
   the `StaffFit`, the pinned element and the placed cautionary; `HorizontalPlacement.Placed` hands out the nudges). A reader that holds a layout asks it (`staffHeader()`,
   `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:110,131`, seven
-  delegates at `:323-394`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:637,644,651`, `PreviewElementOverlay.java:81`, `InsertionMarkerOverlay.java:82`,
-  `PreviewElementManager.java:456,457`, `InsertionPointMode.java:338`. The tester reads the line from the
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:112,133`, seven
+  delegates at `:340-412`). Remove the delegation, so that its callers hold a tester:
+  `LineComponent.java:616,623,630`, `PreviewElementOverlay.java:82`, `InsertionMarkerOverlay.java:82`,
+  `PreviewElementManager.java:455,456`, `InsertionPointMode.java:338`. The tester reads the line from the
   result; give no method a line of its own again. Hit resolution (18p) comes after
-  Layout result. `LayoutResult.elementHitRectSs` (`:184-186`)
+  Layout result. `LayoutResult.elementHitRectSs` (`:190-192`)
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
-  `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
-  `ScoreDriver.java:650`, `MessagesPanelTest.java:523` and `MessagesPanelDriver.java:309`.
+  `HitRegionBuilder.java:95`, `LineSelectionHandler.java:175`, and in the e2e tree
+  `ScoreDriver.java:659`, `MessagesPanelTest.java:523` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18n.** `StackingUtils.STAFF_TOP_Y_SS` and `STAFF_BOT_Y_SS` (`layout/stacking/StackingUtils.java`)
   derive from `StaffPosition.OUTERMOST_STAFF_LINE_SP * Staff.HALF_SPACE_SS` the Y that `Staff.STAFF_HALF_SS`
   gives. `TupletGeometry` and `OpticalSpacing` read `Staff.STAFF_HALF_SS`.
@@ -569,7 +569,7 @@ the reason for it is still in hand.
 - **→ Pass 18p.** `LayoutHitTesterTest.testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast` was added by
   pass 18i3 and is untriaged.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:580-608`), and
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:629`), and
   `TupletGeometry.BracketFrame.from(…, LayoutResult)` goes. Until then `BracketFrame` is a class with a private
   constructor, because its extent and its layout both state the anchor X and the width.
   `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (reviewed) and is the type
@@ -606,7 +606,7 @@ the reason for it is still in hand.
   regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
   returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
   `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
-  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:299`,
+  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:297`,
   `SystemStacker.java:106,119,204`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
   `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
   not reorder.
@@ -632,10 +632,10 @@ the reason for it is still in hand.
     reach, and reads `ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED)`.
 - **→ Pass 18o, 18p, 19e, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
-  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:215`;
-  `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; `StaffElementRenderer.renderNoteHead`,
-  `ui/renderer/StaffElementRenderer.java:139-141`), so a pair would have to accept any `Beaming` for any note, and a
-  wrong pairing would still compile.
+  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:218`;
+  `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
+  `ElementFrame.Preview.joiningBeamLayout` answers none), so a pair would have to accept any `Beaming` for any note,
+  and a wrong pairing would still compile.
 - **→ Pass 18o.** `dom/ProvisionalInsertion` keeps its own list of provisional accidental states and does
   not use `dom/ProvisionalStamps`, because it holds the states from one user action to the next, and a
   `ProvisionalStamps` lives only inside one try-with-resources statement. Do not merge them.
@@ -670,7 +670,7 @@ the reason for it is still in hand.
 - **→ Pass 19e.** The preview element is drawn by running the real renderers under
   `DisplayList.record` (`ui/renderer/DisplayList.java:162`), by decision of pass 19b: `StaffElementRenderer`
   and `ArticulationRenderer`, with the renderers and helpers that they call for a note, a rest, a barline or
-  a breath mark (`ui/component/score/PreviewElementOverlay.java:101`). Code on that path must not set a clip,
+  a breath mark (`ui/component/score/PreviewElementOverlay.java:97`). Code on that path must not set a clip,
   so it cannot use `ClipScope.narrow`, and it must not use an image, `clearRect`, `copyArea` or attributed
   text: each throws `UnsupportedOperationException` while the pointer moves over the score
   (`ui/renderer/RecordingGraphics2D.java:470-488` for the clip). The replay paints all ink in the preview
@@ -711,8 +711,9 @@ the reason for it is still in hand.
 - **→ Pass 18q, 19e, 19g.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. A note with no stem
   must not reach them: `ElementColumn.Extents`, `LayoutEngine.calculateUnbeamedStems` and
-  `StaffElementRenderer.renderStem` check for a stem, `StemGeometry.flagBBoxLocalSs` checks for a flag, and the
-  beam code of `LayoutEngine` and `BeamGroupRenderer` passes only members of a beam.
+  `StaffElementRenderer.renderNoteHead` (before `renderStem` and `ElementFrame.stemLayoutOf`) check for a stem,
+  `StemGeometry.flagBBoxLocalSs` checks for a flag, and the beam code of `LayoutEngine` and `BeamEnds` passes only
+  members of a beam.
   Do not add a `StemmedNoteElement` subtype to carry the fact: which types have a stem would then be stated
   by the element type and again by the class that its factory builds, and every `isNoteWithStem()` check
   would stay, as an `instanceof`.
@@ -742,15 +743,15 @@ the reason for it is still in hand.
   engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionSpacingCalculatorTest`,
   `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
-- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:109`)
-  as a placeholder until `withHitRegistry` (`:134`) attaches the registry of the line. A built line always
+- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:111`)
+  as a placeholder until `withHitRegistry` (`:136`) attaches the registry of the line. A built line always
   has the region of its staff line, so nothing else needs an empty registry. Without the placeholder,
   `HitRegistry.EMPTY` has no reader: delete it.
 - **→ Pass 18p.** Until pass 18m removes it, the delegate `LayoutResult.elementHitRectSs`
-  (`layout/LayoutResult.java:184-186`) is the one caller of `ElementHitGeometry.elementHitRectSs`
+  (`layout/LayoutResult.java:190-192`) is the one caller of `ElementHitGeometry.elementHitRectSs`
   (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
-  lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
+  lint mark (`ui/component/score/LineSelectionHandler.java:175`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
 - **→ Pass 18p, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
@@ -772,12 +773,12 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:496`) and `Sloped` (`:542`)
+- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:526`) and `Sloped` (`:585`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
   must not give `Typeset` stored dimensions.
 - **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
-  box of every annotation (`LayoutResult.java:88-89`). That is an upper bound: the squiggle hangs from the
+  box of every annotation (`LayoutResult.java:91`). That is an upper bound: the squiggle hangs from the
   last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
   and it sets the spacing between staff lines (`ui/component/score/StaffLinesLayout.java:100`), so a change
   alters how songs are laid out and is a question for the user.
@@ -807,7 +808,7 @@ the reason for it is still in hand.
 - **→ Pass 25f.** Pass 26a refused a unit type on `FlatLafKey`. Every numeric theme value but one is a
   pixel count that goes to a Swing `int` parameter, and `TitleKind`
   (`ui/component/score/TitleKind.java:90`) wraps that one, `SCORE_SUBTITLE_GAP`, in `Ss`.
-- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:353`) in
+- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:316`) in
   `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
@@ -826,7 +827,7 @@ the reason for it is still in hand.
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
 - **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:316`)
-  reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:197`), which leaves out the outline. The painted
+  reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:198`), which leaves out the outline. The painted
   ink of a tie reaches `TieLayout.OUTLINE_THICKNESS_SS / 2` past that curve. State in the contract of
   `NoteAttachedStacker` that a tie reserves its painted ink, outline included, and make the reservation do
   so. A mark over a tie then stands 0.025 staff space farther away, so the visual gate of the pass covers it.
@@ -850,3 +851,34 @@ the reason for it is still in hand.
   lines show a wedge shorter than the minimum only while their notes fill a line of the fixture's page
   width; a change of spacing that gives those lines room makes them show a full wedge, and nothing reports
   it.
+- **→ Pass 19d, Pass 19e, Pass 19g, Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
+  grace-note preview is the displaced one (`LayoutEngine.displaced`, `ui/component/score/LineRenderer.java:115`).
+  So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:32`,
+  sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
+  (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
+- **→ Pass 19d, Pass 19e, Pass 19g, Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
+  none, and each caller has its own fallback. `decorationColor` takes the index of the owner element (`:345`) or
+  none (`:334`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide decide their
+  own fact and ask `LineHighlights.colorOf` for its color (`BeamGroupRenderer.java:117,121`,
+  `SlideRenderer.java:106`): do not move their rules there.
+- **→ Pass 19d, Pass 19g.** `ui/renderer/ScaledGlyph` holds the drawing of a glyph at a scale (`draw`, `:74`) and
+  the two origin conversions (`originXSs`, `:58`; `originYSs`, `:67`), and `BravuraFont.fontAt` caches the scaled
+  font. `RenderingUtils` is deleted: add no static bag again. Pass 19c changed `ui/renderer/GlyphRunTest`, which
+  is untriaged.
+- **→ Pass 18k, Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:30`) is an extent, a kind
+  and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:48`) keeps its width from
+  being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to
+  `dom/LyricChain`, and `LineHighlights` reads both.
+- **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
+  kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
+  (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:161`), and must grow
+  with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
+  (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read `getLayoutResult`.
+- **→ Pass 25p, Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
+  `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and
+  changed the playback helpers of that class. All are untriaged. The class and its lyric fixtures are the subject
+  of 25p; what stays lit during playback, which the two cases and the helpers test, is the subject of 26f11.
+- **→ Pass 22, Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
+  pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
+  that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
+  displaced, is the subject of 25r.
