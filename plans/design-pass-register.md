@@ -1199,18 +1199,19 @@ when the user changes the decision.
 
 **Ties**
 
-- A tie between two notes on ledger lines, above or below the staff, is drawn as a tie on the top or bottom
-  staff line is drawn, when the two stems have the same direction. A tie between two notes in a space
-  beyond a ledger line attaches at the sides of the noteheads.
+- A tie between two notes on ledger lines, above or below the staff, is drawn as a tie that curves out of the
+  staff from the top or bottom staff line, when the two stems have the same direction. A tie between two notes
+  in a space beyond a ledger line attaches at the sides of the noteheads, also where its ends are level with
+  the next ledger line.
 - A tie between two notes with stems in opposite directions is above the noteheads when the notes are
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
-- A tie above a dotted note on a line is drawn where the tie of an undotted note in the space of the dot
-  is drawn, as in LilyPond, and its ends are never on a staff line.
+- A tie above a dotted note on a line passes over the dot, and its ends are never on a staff line or on a ledger
+  line: they are just past the line above the dot, or 1.0 staff space above the note where no line is there.
 - A tie that meets no staff line is as high as a LilyPond tie of its width, which approaches 1.0 staff space.
-- A tie on the top or bottom staff line that curves into the staff, because the stems are flipped, starts and
-  ends at the centers of the noteheads, 0.75 staff space from the line, as one that curves out of the staff.
+- A tie between undotted notes on the top or bottom staff line that curves into the staff, because the stems are
+  flipped, is drawn as on an inner staff line: beside the noteheads, and completely in the space next to the line.
 - A tie, a hyphen and a melisma line that continue on the next line all stop 0.25 staff space before the
   barline in front of the accidentals, when the line ends in a cautionary key signature.
 - A tie and a melisma line that continue from the line before start 1.0 staff space right of the staff

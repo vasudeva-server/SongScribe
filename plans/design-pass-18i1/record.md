@@ -86,5 +86,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 - Two tied notes on a line keep at least the smallest gap between two notes, whatever offset a file holds.
 - The part of a tie at a line break keeps at least 0.5 staff space, whatever offset a file holds, on a line
   that fits.
-- A tie above a dotted note on a line is drawn where the tie of an undotted note in the space of the dot is
-  drawn.
+- A tie above a dotted note on a line passes over the dot, and its ends are never on a staff line or on a ledger
+  line.
+- A tie between undotted notes on the top or bottom staff line that curves into the staff is drawn as on an inner
+  staff line.

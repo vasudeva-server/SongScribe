@@ -74,13 +74,13 @@ class TieLayoutTest extends UnitTest {
     /** The seat of a tie from a note in a space next to a staff line, toward that line. */
     private static final double LILYPOND_SPACE_BY_LINE_SEAT_SS = Staff.HALF_SPACE_SS + LILYPOND_LINE_CLEARANCE_SS;
 
-    /** The seat of a tie on an outer staff line or a ledger line, 1.5 half staff spaces in LilyPond. */
-    private static final double LILYPOND_OUTER_LINE_SEAT_SS = 0.75;
+    /** The seat of a tie from a line with its ends outside the staff, 1.5 half staff spaces in LilyPond. */
+    private static final double LILYPOND_LINE_SEAT_OUTSIDE_STAFF_SS = 0.75;
 
-    /** The seat of a tie over the dot of a note on a line, when no staff line is next above the dot. */
+    /** The seat of a tie over the dot of a note on a line, when no line is drawn next above the dot. */
     private static final double LILYPOND_DOT_SEAT_SS = 1.0;
 
-    /** The seat of a tie over the dot of a note on a line, when a staff line is next above the dot. */
+    /** The seat of a tie over the dot of a note on a line, when a staff line or a ledger line is next above the dot. */
     private static final double LILYPOND_DOT_BY_LINE_SEAT_SS = 1.225;
 
     /** The painted thickness of a LilyPond tie at its middle, 5/3 staff line thicknesses. */
@@ -139,9 +139,10 @@ class TieLayoutTest extends UnitTest {
     private record Seat(double ss, Attachment attachment) {}
 
     private static final Seat HALF_SPACE_SEAT = new Seat(Staff.HALF_SPACE_SS, Attachment.HEAD_SIDES);
-    private static final Seat INNER_LINE_SEAT = new Seat(LILYPOND_LINE_CLEARANCE_SS, Attachment.HEAD_SIDES);
+    private static final Seat LINE_SEAT_IN_STAFF = new Seat(LILYPOND_LINE_CLEARANCE_SS, Attachment.HEAD_SIDES);
     private static final Seat SPACE_BY_LINE_SEAT = new Seat(LILYPOND_SPACE_BY_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
-    private static final Seat OUTER_LINE_SEAT = new Seat(LILYPOND_OUTER_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
+    private static final Seat LINE_SEAT_OUTSIDE_STAFF =
+        new Seat(LILYPOND_LINE_SEAT_OUTSIDE_STAFF_SS, Attachment.HEAD_CENTERS);
     private static final Seat DOT_SEAT = new Seat(LILYPOND_DOT_SEAT_SS, Attachment.HEAD_CENTERS);
     private static final Seat DOT_BY_LINE_SEAT = new Seat(LILYPOND_DOT_BY_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
 
@@ -177,29 +178,34 @@ class TieLayoutTest extends UnitTest {
     static Stream<SeatCase> lilyPondSeatCases() {
         return Stream.of(
             seatCasesInASpace(Dots.NONE),
-            // On an inner staff line.
-            seatCases(INNER_LINE_SEAT, Dots.NONE, -2, 0, 2),
-            // On an outer staff line.
-            seatCases(OUTER_LINE_SEAT, Dots.NONE, -4, 4),
+            seatCasesOnALineWithTheTieBelow(Dots.NONE),
+            // On a staff line, into the staff.
+            seatCases(LINE_SEAT_IN_STAFF, Dots.NONE, StemPair.BOTH_DOWN, -2, 0, 2, 4),
+            // On a ledger line, or on the top line out of the staff.
+            seatCases(LINE_SEAT_OUTSIDE_STAFF, Dots.NONE, StemPair.BOTH_DOWN, -10, -8, -6, -4, 6, 8, 10, 12),
             // The dot is level with the note, or on the other side of it from the tie.
             seatCasesInASpace(Dots.ONE),
-            seatCases(INNER_LINE_SEAT, Dots.ONE, StemPair.BOTH_UP, -2, 0, 2),
-            seatCases(OUTER_LINE_SEAT, Dots.ONE, StemPair.BOTH_UP, -10, -8, -6, -4, 4, 6, 8, 10, 12),
+            seatCasesOnALineWithTheTieBelow(Dots.ONE),
             // The tie goes over the dot.
-            seatCases(DOT_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -10, -8, -6, -4, 8, 10, 12),
-            seatCases(DOT_BY_LINE_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -2, 0, 2, 4, 6)
+            seatCases(DOT_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -10, -8, -6, -4),
+            seatCases(DOT_BY_LINE_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -2, 0, 2, 4, 6, 8, 10, 12)
         ).flatMap(cases -> cases);
+    }
+
+    private static Stream<SeatCase> seatCasesOnALineWithTheTieBelow(Dots dots) {
+        return Stream.concat(
+            seatCases(LINE_SEAT_IN_STAFF, dots, StemPair.BOTH_UP, -4, -2, 0, 2),
+            seatCases(LINE_SEAT_OUTSIDE_STAFF, dots, StemPair.BOTH_UP, -10, -8, -6, 4, 6, 8, 10, 12));
     }
 
     /**
      * The corpus is LilyPond 2.26, {@code Tie.control-points} of two quarter notes with both stems forced one
-     * way, the first note with and without a dot. Four rules differ from its raw output. A tie on an outer
-     * staff line that arcs into the staff has the seat of one that arcs away from it, where LilyPond gives it
-     * that of an inner line. LilyPond moves a short tie by up to 0.04 staff space to center it in a space, and
-     * the corpus holds the seat before that move. A tie from the space just inside an outer staff line, toward
-     * that line, ends on the line in LilyPond; the corpus holds the seat of every other space next to a line. A
-     * tie over a dot has a seat of {@value #LILYPOND_DOT_SEAT_SS} staff space in LilyPond at positions -2 and 6,
-     * and at 0 to 4 when it is wide, which puts its ends on a staff line; the corpus holds
+     * way, the first note with and without a dot. Three rules differ from its raw output. LilyPond moves a short
+     * tie by up to 0.04 staff space to center it in a space, and the corpus holds the seat before that move. A tie
+     * from the space just inside an outer staff line, toward that line, ends on the line in LilyPond; the corpus
+     * holds the seat of every other space next to a line. A tie over a dot has a seat of
+     * {@value #LILYPOND_DOT_SEAT_SS} staff space in LilyPond at positions -2 and 6 to 12, and at 0 to 4 when it is
+     * wide, which puts its ends on a staff line or a ledger line; the corpus holds
      * {@value #LILYPOND_DOT_BY_LINE_SEAT_SS} there.
      *
      * <p>In LilyPond, a tie with a seat of {@value Staff#HALF_SPACE_SS} or {@value #LILYPOND_LINE_CLEARANCE_SS}
@@ -217,8 +223,8 @@ class TieLayoutTest extends UnitTest {
     }
 
     @Test
-    void testTheSeatCasesCoverEveryUndottedPositionThatIsNotALedgerLine() {
-        var positions = staffPositions().filter(position -> !isLedgerLine(position)).map(StaffPosition::value).toList();
+    void testTheSeatCasesCoverEveryUndottedPosition() {
+        var positions = staffPositions().map(StaffPosition::value).toList();
 
         for (var stems : List.of(StemPair.BOTH_UP, StemPair.BOTH_DOWN)) {
             assertThat(seatCasePositions(Dots.NONE, stems)).as("%s", stems).containsAll(positions);
@@ -242,10 +248,6 @@ class TieLayoutTest extends UnitTest {
         return position.isOnLine() && position.isBeyondStaff();
     }
 
-    static Stream<TiedPair> pairsOnLedgerLinesWithStemsAlike() {
-        return tiedPairs(TieLayoutTest::isLedgerLine, StemPair.BOTH_UP, StemPair.BOTH_DOWN);
-    }
-
     static Stream<TiedPair> pairsBeyondTheStaffWithOpposedStems() {
         return tiedPairs(StaffPosition::isBeyondStaff, StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
     }
@@ -254,18 +256,6 @@ class TieLayoutTest extends UnitTest {
         return tiedPairs(
             position -> isLedgerLine(position) && !position.isBelowMiddleLine(),
             StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP);
-    }
-
-    /** The corpus is the engraving rule: a tie on a ledger line sits as on the outer staff line when the stems are not opposed. */
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("pairsOnLedgerLinesWithStemsAlike")
-    void testATieOnALedgerLineSeatsAsOneOnTheOuterStaffLineWhenItsStemsAreNotOpposed(TiedPair pair) {
-        var outerStaffLine = new StaffPosition(
-            Integer.signum(pair.position().value()) * StaffPosition.OUTERMOST_STAFF_LINE_SP);
-
-        assertThat(layOutTie(pair, Dots.NONE).seatSs())
-            .isCloseTo(
-                layOutTie(new TiedPair(outerStaffLine, pair.stems()), Dots.NONE).seatSs(), within(TOLERANCE_SS));
     }
 
     /** The corpus is the engraving rule: with opposed stems, a tie beyond the staff attaches at the sides of the noteheads. */

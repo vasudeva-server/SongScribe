@@ -64,8 +64,10 @@ public final class TieLayout {
 
     /** From a staff line to an end of a tie, on the side of the arc (LilyPond tip-staff-line-clearance). */
     private static final double STAFF_LINE_CLEARANCE_SS = 0.225;
-    /** The seat of a tie on an outer staff line or a ledger line, 1.5 staff positions in LilyPond. */
-    private static final double OUTER_STAFF_LINE_SEAT_SS = 0.75;
+    /** The seat of a tie from a space, past the line at the edge of the space. */
+    private static final double SEAT_PAST_SPACE_EDGE_SS = Staff.HALF_SPACE_SS + STAFF_LINE_CLEARANCE_SS;
+    /** The seat of a tie from a line with its ends outside the staff, 1.5 staff positions in LilyPond. */
+    private static final double LINE_SEAT_OUTSIDE_STAFF_SS = 0.75;
     /** The least gap between a staff line and the outer edge of an arc that stays short of the line. */
     private static final double OUTER_EDGE_LINE_CLEARANCE_SS = 0.125;
     /**
@@ -238,36 +240,29 @@ public final class TieLayout {
 
         // The dot belongs to the anchor, so a half that enters from the left edge passes over none.
         if (placement.holdsAnchor() && seatRowHasDot(anchorNote, side)) {
-            return Staff.HALF_SPACE_SS + seatFromSpaceSs(DotGeometry.dotRowSp(notePosition), side);
+            // The tie is above the dot. Every line up to the top staff line is drawn there: below the staff, the
+            // note has a ledger line at each of them.
+            var edgeRowSp = DotGeometry.dotRowSp(notePosition) + side.ySign();
+            var edgeIsDrawn = edgeRowSp >= -StaffPosition.OUTERMOST_STAFF_LINE_SP;
+
+            // LilyPond leaves the ends on the line in some of these cases. That is a defect there, so do not copy it.
+            return Staff.HALF_SPACE_SS + (edgeIsDrawn ? SEAT_PAST_SPACE_EDGE_SS : Staff.HALF_SPACE_SS);
         }
 
         if (tie.hasOpposedStems() && notePosition.isBeyondStaff()) {
             return Staff.HALF_SPACE_SS;
         }
 
-        if (notePosition.isOnLine()) {
-            var seatsOutside = notePosition.isOuterStaffLine() || notePosition.isBeyondStaff();
+        var nextRowSp = notePosition.value() + side.ySign();
+        var nextRowIsInStaff = Math.abs(nextRowSp) <= StaffPosition.OUTERMOST_STAFF_LINE_SP;
 
-            return seatsOutside ? OUTER_STAFF_LINE_SEAT_SS : STAFF_LINE_CLEARANCE_SS;
+        if (notePosition.isOnLine()) {
+            return nextRowIsInStaff ? STAFF_LINE_CLEARANCE_SS : LINE_SEAT_OUTSIDE_STAFF_SS;
         }
 
-        return seatFromSpaceSs(notePosition.value(), side);
-    }
-
-    /**
-     * @param spaceRowSp the row of a space, counted like a {@link StaffPosition}; it can lie outside the range of one
-     * @return the distance from the center of the space to the ends of a tie that is drawn from it toward
-     *     {@code side}
-     */
-    private static double seatFromSpaceSs(int spaceRowSp, Direction side) {
-        // The row next to a space is a line, so it is a staff line when it is not beyond the staff.
-        var edgeRowSp = spaceRowSp + side.ySign();
-        var edgeIsStaffLine = Math.abs(edgeRowSp) <= StaffPosition.OUTERMOST_STAFF_LINE_SP;
-
-        // LilyPond leaves the ends on the staff line in some of these cases: from the space of a note or of a
-        // dot next to an outer staff line, toward that line, and for a wide tie over a dot. That is a defect
-        // there, so do not copy it.
-        return edgeIsStaffLine ? Staff.HALF_SPACE_SS + STAFF_LINE_CLEARANCE_SS : Staff.HALF_SPACE_SS;
+        // Toward an outer staff line from the space inside it, LilyPond leaves the ends on the line. That is a
+        // defect there, so do not copy it. The ends that stay level with a ledger line are correct, as there.
+        return nextRowIsInStaff ? SEAT_PAST_SPACE_EDGE_SS : Staff.HALF_SPACE_SS;
     }
 
     private static boolean seatRowHasDot(NoteElement anchorNote, Direction side) {

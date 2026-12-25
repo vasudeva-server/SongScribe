@@ -90,10 +90,6 @@ public record StaffPosition(int value) {
         return value > MIDDLE_LINE.value;
     }
 
-    public boolean isOuterStaffLine() {
-        return Math.abs(value) == OUTERMOST_STAFF_LINE_SP;
-    }
-
     public boolean isBeyondStaff() {
         return Math.abs(value) > OUTERMOST_STAFF_LINE_SP;
     }
