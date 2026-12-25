@@ -908,14 +908,6 @@ public class LineComponent extends ScoreComponent
         return lineRenderer.buildInvariants();
     }
 
-    public boolean isDraggingSelection() {
-        return selectionHandler.isDragging();
-    }
-
-    public void clearSelectionBand() {
-        selectionHandler.handleRelease();
-    }
-
     LineSelectionHandler getSelectionHandler() {
         return selectionHandler;
     }

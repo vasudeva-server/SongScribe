@@ -18,21 +18,39 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.selection;
+package songscribe.dom;
 
-import songscribe.dom.ElementLocation;
-import songscribe.dom.Line;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
  * A run of elements within a staff line, named by index.
  *
- * @param range the selected elements as the user chose them, not widened over paired elements
+ * @param range not widened over paired elements
  */
-public record ElementSelection(Line line, ElementRange range) {
+public record ElementRangeInLine(Line line, ElementRange range) {
 
-    public static ElementSelection single(Line line, int elementIndex) {
-        return new ElementSelection(line, ElementRange.single(elementIndex));
+    public static ElementRangeInLine single(Line line, int elementIndex) {
+        return new ElementRangeInLine(line, ElementRange.single(elementIndex));
+    }
+
+    /** Every element of {@code line} but the song's terminal; null if there is none. */
+    public static @Nullable ElementRangeInLine allEffectiveElements(Line line) {
+        var elementCount = line.effectiveElementCount();
+
+        if (elementCount == 0) {
+            return null;
+        }
+
+        return new ElementRangeInLine(line, new ElementRange(0, elementCount - 1));
+    }
+
+    /** A live view, as {@link Line#getElements(ElementRange)} is. */
+    public List<StaffElement> elements() {
+        return line.getElements(range);
     }
 
     public ElementLocation startLocation() {

@@ -86,6 +86,6 @@ public final class InsertLineAction extends UIAction {
     @Override
     protected boolean enableFromOwnRule() {
         return !placement.requiresLineSelection() ||
-            getScoreView().getSelectionCoordinator().hasLineSelection();
+            getScoreView().getSelectionCoordinator().isLineSelected();
     }
 }

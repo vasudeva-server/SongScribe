@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import net.engio.mbassy.listener.Handler;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.OpName;
@@ -33,7 +32,6 @@ import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
 
 /**
@@ -69,7 +67,7 @@ public final class TrillAction extends ToggleUIAction {
             return true;
         }
 
-        var range = selectedRangeOf(scoreView);
+        var range = scoreView.getSelectionCoordinator().getRangeInLine();
 
         return range != null && RangeQueries.canToggleTrill(range);
     }
@@ -94,7 +92,7 @@ public final class TrillAction extends ToggleUIAction {
     }
 
     private void refreshSelectedState() {
-        var range = selectedRangeOf(getScoreView());
+        var range = getScoreView().getSelectionCoordinator().getRangeInLine();
 
         if (range == null) {
             setSelected(false);
@@ -106,7 +104,7 @@ public final class TrillAction extends ToggleUIAction {
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        var range = selectedRangeOf(getScoreView());
+        var range = getScoreView().getSelectionCoordinator().getRangeInLine();
 
         if (range == null) {
             return;
@@ -123,11 +121,5 @@ public final class TrillAction extends ToggleUIAction {
                 line.spanRegistry().removeOverlapping(Trill.class, range.range());
             }
         });
-    }
-
-    private static @Nullable ElementSelection selectedRangeOf(ScoreView scoreView) {
-        var range = scoreView.getSelectionCoordinator().getRange();
-
-        return (range != null) ? range.toElementSelection() : null;
     }
 }

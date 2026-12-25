@@ -43,7 +43,6 @@ import songscribe.lint.LintReport;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
@@ -74,8 +73,11 @@ class LineSelectionHandler {
 
     private double leadXSs = 0.0;
 
+    private final SelectionDragTracker dragTracker;
+
     LineSelectionHandler(LineComponent lc) {
         this.lc = lc;
+        dragTracker = new SelectionDragTracker(this);
     }
 
     boolean isDragging() {
@@ -354,8 +356,7 @@ class LineSelectionHandler {
         }
 
         if (!dragging) {
-            var coordinator = lc.getScoreView().getSelectionCoordinator();
-            coordinator.getDragTracker().dragDidStart(lc);
+            dragTracker.dragDidStart();
         }
 
         dragging = true;
@@ -416,12 +417,7 @@ class LineSelectionHandler {
         // A press is refused while the score plays, but playback can start between a press and the
         // drag that follows it.
         return !PlaybackController.isPlaying()
-            && (lc.getScoreView().getMode() == Mode.SELECT || e.isAltDown());
-    }
-
-    private void prepareSelection() {
-        lc.getScoreView().clearSelection();
-        lc.getScoreView().getSelectionCoordinator().activateLine(lc.getLine());
+            && (lc.getScoreView().isInSelectMode() || e.isAltDown());
     }
 
     @SuppressWarnings("SameReturnValue")
@@ -434,10 +430,8 @@ class LineSelectionHandler {
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectTarget(HitTarget.Selectable target) {
-        prepareSelection();
-
         var scoreView = lc.getScoreView();
-        scoreView.getSelectionCoordinator().select(target);
+        scoreView.getSelectionCoordinator().select(lc.getLine(), target);
         scoreView.selectionChanged();
         return true;
     }
@@ -525,15 +519,13 @@ class LineSelectionHandler {
      */
     private void selectSweptColumns(SweepRange sweepRange, SelectionBand band) {
         var coordinator = lc.getScoreView().getSelectionCoordinator();
-        coordinator.activateLine(lc.getLine());
-
         var touched = sweepRange.overlapping(band.leftSs().value(), band.rightSs().value());
 
         if (touched == null) {
-            coordinator.clearActiveSelection();
+            coordinator.activateLine(lc.getLine());
             return;
         }
 
-        coordinator.selectRange(touched);
+        coordinator.selectRange(lc.getLine(), touched);
     }
 }

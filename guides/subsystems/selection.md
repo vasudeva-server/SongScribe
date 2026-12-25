@@ -11,6 +11,8 @@ Read `SelectionCoordinator` first.
 - `LayoutHitTester`
 - `SweepRange`
 - `LineSelectionHandler`
+- `SelectionDragTracker`
+- `ElementRangeInLine`
 - `MusicSelectionDidChangeNotification`
 - `DeselectAction`
 - `SelectAllElementsAction`

@@ -35,7 +35,6 @@ import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.Mode;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
@@ -99,7 +98,7 @@ class NoteDragHandler {
     boolean handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
         var scoreView = lc.getScoreView();
 
-        if (scoreView.getMode() != Mode.SELECT) {
+        if (!scoreView.isInSelectMode()) {
             return false;
         }
 

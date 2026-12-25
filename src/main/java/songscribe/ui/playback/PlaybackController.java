@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.PlayOrder;
@@ -53,7 +54,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineInvariants;
-import songscribe.ui.selection.ElementSelection;
 
 /**
  * Controls the playback of the score.
@@ -99,7 +99,7 @@ public final class PlaybackController {
     private static @Nullable HighlightedLines highlightedLines = null;
 
     @Nullable
-    private static ElementSelection activeSelection = null;
+    private static ElementRangeInLine activeSelection = null;
 
     public static PlayStopAction PLAY_STOP_ACTION;
     public static RewindAction REWIND_ACTION;
@@ -294,7 +294,7 @@ public final class PlaybackController {
             return;
         }
 
-        var noteSelection = score.getSelection();
+        var noteSelection = score.getSelectedElementRange();
 
         try {
             SequencePlayer.start(
@@ -354,7 +354,7 @@ public final class PlaybackController {
         }
     }
 
-    private static SequencePlayer.Passes passesFor(@Nullable ElementSelection noteSelection) {
+    private static SequencePlayer.Passes passesFor(@Nullable ElementRangeInLine noteSelection) {
         var canLoop = noteSelection == null || noteSelection.range().size() > 1;
 
         return canLoop && Prefs.getBoolean(PrefsKey.LOOP_PLAYBACK)
@@ -364,9 +364,9 @@ public final class PlaybackController {
 
     private static Sequence buildSequenceForSelection(
         Song song,
-        @Nullable ElementSelection selection
+        @Nullable ElementRangeInLine elementRange
     ) throws InvalidMidiDataException {
-        var start = selection == null ? ElementLocation.SONG_START : selection.startLocation();
+        var start = elementRange == null ? ElementLocation.SONG_START : elementRange.startLocation();
 
         return MidiSequenceBuilder.build(song, chosenSettings(), start);
     }

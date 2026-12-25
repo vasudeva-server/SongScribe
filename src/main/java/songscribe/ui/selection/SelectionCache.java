@@ -24,22 +24,24 @@ import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementRangeInLine;
+
 /**
  * A value derived from one selection, kept until a different selection asks for it or the
  * owner invalidates it.
  */
 final class SelectionCache<V> {
 
-    private record Entry<V>(ElementSelection selection, V value) {}
+    private record Entry<V>(ElementRangeInLine elementRange, V value) {}
 
     private @Nullable Entry<V> entry = null;
 
-    /** The cached value when {@code selection} equals the one it came from, else a fresh one from {@code derive}. */
-    V get(ElementSelection selection, Function<? super ElementSelection, ? extends V> derive) {
+    /** The cached value when {@code elementRange} equals the one it came from, else a fresh one from {@code derive}. */
+    V get(ElementRangeInLine elementRange, Function<? super ElementRangeInLine, ? extends V> derive) {
         var current = entry;
 
-        if (current == null || !current.selection().equals(selection)) {
-            current = new Entry<>(selection, derive.apply(selection));
+        if (current == null || !current.elementRange().equals(elementRange)) {
+            current = new Entry<>(elementRange, derive.apply(elementRange));
             entry = current;
         }
 

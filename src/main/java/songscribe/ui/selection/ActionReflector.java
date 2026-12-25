@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.StaffElement;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
@@ -36,6 +37,7 @@ import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.component.ScoreView;
 
 /**
  * Keeps the toolbar actions in step with the score's selection.
@@ -45,6 +47,8 @@ import songscribe.ui.action.UIAction;
  * it goes away. Reflection runs over exactly the same set of actions as the save and restore.
  */
 public final class ActionReflector implements Disposable {
+
+    private final ScoreView scoreView;
 
     /** Read-only: nothing here changes what is selected. */
     private final SelectionCoordinator coordinator;
@@ -58,13 +62,14 @@ public final class ActionReflector implements Disposable {
     private final Map<UIAction, ActionState> savedActionStates = new IdentityHashMap<>();
 
     @Nullable
-    private ElementSelection lastReflectedSelection = null;
+    private ElementRangeInLine lastReflectedElementRange = null;
 
     private record ActionState(boolean selected, boolean enabled) {}
 
     private final MessageSubscription subscription;
 
-    ActionReflector(SelectionCoordinator coordinator) {
+    public ActionReflector(ScoreView scoreView, SelectionCoordinator coordinator) {
+        this.scoreView = scoreView;
         this.coordinator = coordinator;
         subscription = new MessageSubscription(this);
     }
@@ -191,9 +196,9 @@ public final class ActionReflector implements Disposable {
 
     @Handler(priority = HandlerPriority.HIGH)
     public void musicSelectionDidChangeSaveRestoreActionStates(MusicSelectionDidChangeNotification message) {
-        var selection = coordinator.getSelection();
+        var elementRange = coordinator.getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             // A decoration selection nulls out the element selection, but it is still a
             // selection — freeze the action states rather than restoring them as if the
             // selection had been cleared.
@@ -202,7 +207,7 @@ public final class ActionReflector implements Disposable {
             } else {
                 restoreActionStates();
             }
-        } else if (!selection.equals(lastReflectedSelection)) {
+        } else if (!elementRange.equals(lastReflectedElementRange)) {
             saveActionStates();
         }
     }
@@ -214,11 +219,16 @@ public final class ActionReflector implements Disposable {
     }
 
     /**
-     * Called with {@link SelectionCoordinator}'s cache invalidation: after a mutation a range
-     * equal to the last reflected one may no longer describe the same content.
+     * After a mutation a range equal to the last reflected one may no longer describe the same
+     * content.
      */
     void invalidateReflectionGuard() {
-        lastReflectedSelection = null;
+        lastReflectedElementRange = null;
+    }
+
+    @Handler(priority = HandlerPriority.HIGH)
+    public void songDidChangeInvalidateReflectionGuard(SongDidChangeNotification message) {
+        invalidateReflectionGuard();
     }
 
     /**
@@ -227,19 +237,19 @@ public final class ActionReflector implements Disposable {
      */
     @Handler
     public void songDidChangeReflectSelection(SongDidChangeNotification message) {
-        var selection = coordinator.getSelection();
+        var elementRange = coordinator.getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             return;
         }
 
-        if (!message.getBatch().linesTouched().contains(selection.line())) {
+        if (!message.getBatch().linesTouched().contains(elementRange.line())) {
             return;
         }
 
         // Bypass the range-equality guard: the selection range is unchanged but
         // the underlying element attributes may not be.
-        lastReflectedSelection = null;
+        lastReflectedElementRange = null;
         triggerReflection();
     }
 
@@ -247,12 +257,12 @@ public final class ActionReflector implements Disposable {
         var actions = getReflectableActions();
 
         // A line selection selects the line as a whole, not its content, so no action
-        // applies. getSelection() synthesizes a full-line span for it, which would
+        // applies. getSelectedElementRange() synthesizes a full-line span for it, which would
         // otherwise reflect as if the user had selected every element on the line.
         if (coordinator.isLineSelected()) {
             // Null so the next content selection always re-reflects, even when its span
             // happens to equal the synthesized full-line span.
-            lastReflectedSelection = null;
+            lastReflectedElementRange = null;
 
             for (var reflectable : actions) {
                 reflectable.setSelected(false);
@@ -262,21 +272,21 @@ public final class ActionReflector implements Disposable {
             return;
         }
 
-        var selection = coordinator.getSelection();
+        var elementRange = coordinator.getSelectedElementRange();
 
-        if (selection == null) {
-            lastReflectedSelection = null;
+        if (elementRange == null) {
+            lastReflectedElementRange = null;
             return;
         }
 
-        if (selection.equals(lastReflectedSelection)) {
+        if (elementRange.equals(lastReflectedElementRange)) {
             return;
         }
 
-        lastReflectedSelection = selection;
+        lastReflectedElementRange = elementRange;
 
-        var line = selection.line();
-        var bounds = selection.range();
+        var line = elementRange.line();
+        var bounds = elementRange.range();
         var hasGraceNote = false;
 
         for (var reflectable : actions) {
@@ -342,6 +352,6 @@ public final class ActionReflector implements Disposable {
      * exercise the logic directly.
      */
     void updateGraceNoteActionEnabled(boolean hasGraceNote) {
-        Actions.GRACE_EIGHTH_NOTE_ACTION.setEnabled(!coordinator.isInSelectMode() && hasGraceNote);
+        Actions.GRACE_EIGHTH_NOTE_ACTION.setEnabled(!scoreView.isInSelectMode() && hasGraceNote);
     }
 }

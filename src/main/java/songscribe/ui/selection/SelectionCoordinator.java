@@ -27,94 +27,80 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
-import songscribe.lifecycle.Disposable;
-import songscribe.message.HandlerPriority;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
 
 /**
  * Score-level coordinator that owns the score's one selection and the line it sits on.
  * <p>
- * The selection lives in one field and has two shapes (see {@link Selection}); assigning either
- * drops the other. Nothing hands out a mutable selection for a caller to change behind this
- * class's back.
- * <p>
- * The song's auto-maintained terminal is reachable by a click ({@link #selectSingleElement})
- * and by nothing else: every other assignment goes through {@link #setRange}, whose clamp keeps
- * it out of any multi-element range. {@link Selection.Range} does not enforce this, so code
- * that passes a new range to {@link #setSelection} without {@code setRange} re-opens the hole.
+ * The selection has two shapes (see {@link Selection}); assigning either drops the other. Nothing
+ * hands out a mutable selection for a caller to change behind this class's back.
  * <p>
  * Each line that drew the old selection, and each line that draws the new one, is repainted by the
  * change itself. A tie across a line break is drawn by two lines.
  * <p>
  * The selection stays on its line when an edit, an undo or a redo moves that line to another place
  * in the song.
- *
- * <h2>Lifecycle</h2>
- * Constructing a coordinator puts two listeners on the message bus: itself and its
- * {@link ActionReflector}. The owner calls {@link #dispose()} when the {@link ScoreView} is
- * retired, which removes both; the coordinator must not be used afterwards.
  */
-public final class SelectionCoordinator implements Disposable {
+public final class SelectionCoordinator {
+
+    private sealed interface State { }
+
+    private record NoLine() implements State { }
+
+    /** A line with nothing selected on it. */
+    private record ActiveLine(Line line) implements State { }
+
+    private record Selected(Selection selection) implements State { }
 
     private final ScoreView scoreView;
 
-    /** Null if no line is active. */
-    private @Nullable Line activeLine = null;
-
-    /** On {@code activeLine}; null if nothing is selected. */
-    @Nullable
-    private Selection selected = null;
-
-    private final SelectionDragTracker dragTracker = new SelectionDragTracker();
-
-    private final ActionReflector actionReflector = new ActionReflector(this);
+    private State state = new NoLine();
 
     private final SelectionCache<SelectionContent> contentCache = new SelectionCache<>();
 
     private final SelectionCache<Map<UIAction.Reflectable<?>, Boolean>> applicabilityCache =
         new SelectionCache<>();
 
-    private final MessageSubscription subscription;
-
     public SelectionCoordinator(ScoreView scoreView) {
         this.scoreView = scoreView;
-        subscription = new MessageSubscription(this);
-    }
-
-    /** Idempotent. The coordinator must not be used afterwards. */
-    @Override
-    public void dispose() {
-        subscription.dispose();
-        actionReflector.dispose();
     }
 
     /** Null if no line is active. */
     @Nullable
     public Line getActiveLine() {
-        return activeLine;
+        return switch (state) {
+            case NoLine _ -> null;
+            case ActiveLine(var line) -> line;
+            case Selected(var selection) -> selection.line();
+        };
+    }
+
+    private @Nullable Selection selection() {
+        return (state instanceof Selected(var selection)) ? selection : null;
+    }
+
+    public boolean hasSelection() {
+        return selection() != null;
     }
 
     /** Null if the selection is a target or there is none; a range is never empty. */
     public Selection.@Nullable Range getRange() {
-        return (selected instanceof Selection.Range range) ? range : null;
+        return (selection() instanceof Selection.Range range) ? range : null;
     }
 
     /**
@@ -131,6 +117,20 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
+     * Null if the selection is a target or there is none. A selected line is a target, so it
+     * answers null here.
+     */
+    public @Nullable ElementRangeInLine getRangeInLine() {
+        var range = getRange();
+        return (range != null) ? range.elementRange() : null;
+    }
+
+    /** Null if the selection is an index range or there is none. */
+    public Selection.@Nullable Target getTarget() {
+        return (selection() instanceof Selection.Target target) ? target : null;
+    }
+
+    /**
      * Must accept a tie with a note that an edit has removed: such a note is in no line, and the
      * selection is cleared only after the edit.
      */
@@ -141,19 +141,18 @@ public final class SelectionCoordinator implements Disposable {
                 .collect(Collectors.toSet());
         }
 
-        var line = selected == null ? null : activeLine;
-        return line == null ? Set.of() : Set.of(line);
+        var selection = selection();
+        return selection == null ? Set.of() : Set.of(selection.line());
     }
 
     /**
-     * No other code assigns {@link #activeLine} or {@link #selected}: a line that draws the
-     * old or the new selection would keep the wrong color.
+     * No other code assigns {@link #state}: a line that draws the old or the new selection
+     * would keep the wrong color.
      */
-    private void setSelection(@Nullable Line line, @Nullable Selection selection) {
+    private void setSelection(State next) {
         var affectedLines = new HashSet<>(linesDrawingSelection());
 
-        activeLine = line;
-        selected = selection;
+        state = next;
 
         affectedLines.addAll(linesDrawingSelection());
         affectedLines.forEach(scoreView::repaintLine);
@@ -161,62 +160,48 @@ public final class SelectionCoordinator implements Disposable {
 
     /** Each caller handles its own notification. */
     public void selectSingleElement(Line line, int elementIndex) {
-        setSelection(line, Selection.Range.single(line, elementIndex));
+        setSelection(new Selected(Selection.Range.single(line, elementIndex)));
+    }
+
+    /**
+     * Moves the selection as an arrow in the direction of {@code step} does. Each caller handles
+     * its own notification.
+     *
+     * @return false if the selection stays as it is
+     */
+    public boolean moveSelection(Selection.Step step) {
+        var selection = selection();
+        var next = (selection != null) ? selection.stepped(step) : null;
+
+        if (next == null) {
+            return false;
+        }
+
+        setSelection(new Selected(next));
+        return true;
     }
 
     /** Clears the selection even when the line is already active. */
     public void activateLine(Line line) {
-        setSelection(line, null);
+        setSelection(new ActiveLine(line));
     }
 
     public void clearSelection() {
-        setSelection(null, null);
+        setSelection(new NoLine());
     }
 
-    /** Leaves its line active, so the next selection lands on it without being reactivated. */
-    public void clearActiveSelection() {
-        setSelection(activeLine, null);
+    public void select(Line line, HitTarget.Selectable target) {
+        setSelection(new Selected(new Selection.Target(line, target)));
     }
 
-    /** The caller has activated the target's line first. */
-    public void select(HitTarget.Selectable target) {
-        setSelection(activeLine, new Selection.Target(target));
+    public void selectRange(Line line, ElementRange range) {
+        setSelection(new Selected(new Selection.Range(line, range.begin(), range.end())));
     }
 
-    /** Clamped so a multi-element range never reaches the song's auto-maintained terminal. */
-    private void setRange(Line line, ElementRange range, int anchor) {
-        var clamped = range;
-
-        if (range.size() > 1) {
-            clamped = new ElementRange(range.begin(), Math.min(range.end(), line.effectiveElementCount() - 1));
-            anchor = Math.min(anchor, clamped.end());
-        }
-
-        setSelection(line, new Selection.Range(line, clamped, anchor));
-    }
-
-    public void selectRange(ElementRange range) {
-        var line = getActiveLine();
-
-        if (line == null) {
-            return;
-        }
-
-        setRange(line, range, range.begin());
-    }
-
+    /** The caller must have a range selected. */
     public void extendSelectionTo(int elementIndex) {
-        var range = getRange();
-
-        if (range == null) {
-            return;
-        }
-
-        var anchor = range.anchor();
-        setRange(
-            range.line(),
-            new ElementRange(Math.min(anchor, elementIndex), Math.max(anchor, elementIndex)),
-            anchor);
+        var range = requireRange();
+        setSelection(new Selected(new Selection.Range(range.line(), range.anchor(), elementIndex)));
     }
 
     /** {@link #canSelectAll()} must be true. */
@@ -227,16 +212,13 @@ public final class SelectionCoordinator implements Disposable {
             throw RuntimeError.exit("no selectable element on the active line");
         }
 
-        setRange(allElements.line(), allElements.range(), 0);
+        var lastIndex = allElements.range().end();
+        setSelection(new Selected(new Selection.Range(allElements.line(), 0, lastIndex)));
     }
 
     /** Activates the lyric's line itself; the caller need not. */
     public void selectLyric(StaffElement element, Script script) {
-        setSelection(element.requireParentLine(), new Selection.Target(new HitTarget.Lyric(element, script)));
-    }
-
-    public boolean isInSelectMode() {
-        return scoreView.getMode() == Mode.SELECT;
+        select(element.requireParentLine(), new HitTarget.Lyric(element, script));
     }
 
     @SuppressWarnings("ObjectEquality")
@@ -246,7 +228,7 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     public boolean isLineSelected() {
-        return selected instanceof Selection.Target(HitTarget.StaffLine _);
+        return selection() instanceof Selection.Target(_, HitTarget.StaffLine _);
     }
 
     /**
@@ -254,7 +236,8 @@ public final class SelectionCoordinator implements Disposable {
      * {@link HitTarget.StaffLine}, not null.
      */
     public HitTarget.@Nullable Selectable getSelectedTarget() {
-        return (selected instanceof Selection.Target(var target)) ? target : null;
+        var target = getTarget();
+        return (target != null) ? target.target() : null;
     }
 
     /**
@@ -313,82 +296,35 @@ public final class SelectionCoordinator implements Disposable {
      *     change of the selection
      */
     public void revalidate(SongDidChangeNotification notification) {
-        var found = selected;
+        invalidateSelectionCaches();
+
+        var found = selection();
         repairSelection(notification);
 
-        if (!Objects.equals(selected, found)) {
+        if (!Objects.equals(selection(), found)) {
             scoreView.selectionChanged();
         }
     }
 
     private void repairSelection(SongDidChangeNotification notification) {
         var line = getActiveLine();
-        var target = getSelectedTarget();
+        var batch = notification.getBatch();
 
         // The elements of a deleted line still name it as their parent, so a liveness test
         // against it answers true. The deletion is therefore tested first.
-        if (line != null && notification.getBatch().deletes(line)) {
+        if (line != null && batch.deletes(line)) {
             clearSelection();
             return;
         }
 
-        spliceElementRange(notification);
+        var selection = selection();
 
-        if (line == null || target == null || target.isLiveOn(line)) {
+        if (selection == null) {
             return;
         }
 
-        clearActiveSelection();
-    }
-
-    /**
-     * Mutations are folded front-to-back: each record's indices are relative to the state the
-     * previous record left behind. The final end-of-range check is a backstop for structural
-     * changes that never reached the mutation record; do not remove it as unreachable.
-     */
-    private void spliceElementRange(SongDidChangeNotification notification) {
-        var range = getRange();
-
-        if (range == null) {
-            return;
-        }
-
-        for (var mutation : notification.getBatch().mutations()) {
-            range = range.splicedFor(mutation);
-
-            if (range == null) {
-                clearActiveSelection();
-                return;
-            }
-        }
-
-        if (range.range().end() >= range.line().elementCount()) {
-            clearActiveSelection();
-            return;
-        }
-
-        setSelection(range.line(), range);
-    }
-
-    /** Deleting the sole remaining line is allowed. */
-    public boolean canDeleteLine() {
-        return getSelectedLine() != null;
-    }
-
-    public boolean canChangeTempo() {
-        return isSingleElementWhere(Line::takesTempoChangeAt);
-    }
-
-    public boolean canChangeBeat() {
-        return isSingleElementWhere(Line::takesBeatChangeAt);
-    }
-
-    private boolean isSingleElementWhere(BiPredicate<Line, Integer> lineAllowsAt) {
-        var selection = getRange();
-
-        return selection != null
-            && selection.singleElement() != null
-            && lineAllowsAt.test(selection.line(), selection.range().begin());
+        var survivor = selection.after(batch);
+        setSelection(survivor == null ? new ActiveLine(selection.line()) : new Selected(survivor));
     }
 
     public int getSelectionSize() {
@@ -397,34 +333,19 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
-     * Null if nothing spanning is selected. A whole-line selection is reported as a span over
-     * every element on the line; an empty line reads as no selection.
+     * Null if no element is selected. A selected line counts as every element on it but the song's
+     * terminal, so a line with no other element answers null.
      */
     @Nullable
-    public ElementSelection getSelection() {
-        if (isLineSelected()) {
-            return allSelectableElementsOfActiveLine();
-        }
-
-        var range = getRange();
-        return (range != null) ? range.toElementSelection() : null;
+    public ElementRangeInLine getSelectedElementRange() {
+        var selection = selection();
+        return (selection != null) ? selection.elementRange() : null;
     }
 
     @Nullable
-    private ElementSelection allSelectableElementsOfActiveLine() {
+    private ElementRangeInLine allSelectableElementsOfActiveLine() {
         var line = getActiveLine();
-
-        if (line == null) {
-            return null;
-        }
-
-        var elementCount = line.effectiveElementCount();
-
-        if (elementCount == 0) {
-            return null;
-        }
-
-        return new ElementSelection(line, new ElementRange(0, elementCount - 1));
+        return (line != null) ? ElementRangeInLine.allEffectiveElements(line) : null;
     }
 
     public boolean canSelectAll() {
@@ -438,40 +359,24 @@ public final class SelectionCoordinator implements Disposable {
         return (range != null) ? range.singleElement() : null;
     }
 
-    /** Null if no line is selected. */
-    public @Nullable Line getSelectedLine() {
-        return isLineSelected() ? activeLine : null;
-    }
-
     /**
      * The caller must have a whole line selected.
      */
     public Line requireSelectedLine() {
-        var selectedLine = getSelectedLine();
-
-        if (selectedLine == null) {
-            throw RuntimeError.exit("no line selected");
+        if (selection() instanceof Selection.Target(var line, HitTarget.StaffLine _)) {
+            return line;
         }
 
-        return selectedLine;
-    }
-
-    public boolean hasLineSelection() {
-        return getSelectedLine() != null;
+        throw RuntimeError.exit("no line selected");
     }
 
     public List<StaffElement> getSelectedElements() {
-        var selection = getSelection();
-
-        if (selection == null) {
-            return List.of();
-        }
-
-        return new ArrayList<>(selection.line().getElements(selection.range()));
+        var elementRange = getSelectedElementRange();
+        return (elementRange != null) ? new ArrayList<>(elementRange.elements()) : List.of();
     }
 
-    public boolean hasActiveSelection() {
-        return getSelection() != null;
+    public boolean hasSelectedElements() {
+        return getSelectedElementRange() != null;
     }
 
     public boolean isTerminalSelected() {
@@ -490,20 +395,16 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     private @Nullable SelectionContent selectionContent() {
-        if (!hasActiveSelection()) {
-            return null;
-        }
-
-        var selection = getSelection();
-        return selection == null ? null : contentCache.get(selection, SelectionContent::from);
+        var elementRange = getSelectedElementRange();
+        return elementRange == null ? null : contentCache.get(elementRange, SelectionContent::from);
     }
 
     private record SelectionContent(boolean hasDurations, boolean hasRests) {
 
-        static SelectionContent from(ElementSelection selection) {
+        static SelectionContent from(ElementRangeInLine elementRange) {
             var hasDurations = false;
 
-            for (var element : selection.line().getElements(selection.range())) {
+            for (var element : elementRange.elements()) {
                 var elementType = element.getType();
 
                 if (elementType.isRest()) {
@@ -521,13 +422,13 @@ public final class SelectionCoordinator implements Disposable {
 
     /** True when any selected element can, as in {@link #isApplicableToSelection}. */
     public boolean selectionCanCarryAnnotation() {
-        var selection = getSelection();
+        var elementRange = getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             return false;
         }
 
-        return selection.line().getElements(selection.range()).stream()
+        return elementRange.elements().stream()
             .anyMatch(element -> element.getType().canHold(AttachmentKind.ANNOTATION));
     }
 
@@ -536,17 +437,17 @@ public final class SelectionCoordinator implements Disposable {
      * {@link UIAction.Reflectable#canToggle} holds for every element it admits.
      */
     public <E extends StaffElement> boolean isApplicableToSelection(UIAction.Reflectable<E> action) {
-        var selection = getSelection();
+        var elementRange = getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             return false;
         }
 
-        var applicability = applicabilityCache.get(selection, ignored -> new IdentityHashMap<>());
+        var applicability = applicabilityCache.get(elementRange, ignored -> new IdentityHashMap<>());
 
         return applicability.computeIfAbsent(action, ignored -> {
-            var line = selection.line();
-            var bounds = selection.range();
+            var line = elementRange.line();
+            var bounds = elementRange.range();
             var applicable = false;
 
             for (var i = bounds.begin(); i <= bounds.end(); i++) {
@@ -565,28 +466,15 @@ public final class SelectionCoordinator implements Disposable {
         });
     }
 
-    public ActionReflector getActionReflector() {
-        return actionReflector;
-    }
-
-    public SelectionDragTracker getDragTracker() {
-        return dragTracker;
-    }
-
     /**
      * The caches are keyed by line and index range, and an index names a different element
-     * once a mutation shifts or removes what was there. Runs ahead of
-     * {@link UIAction#songDidChange}, which re-derives each action's enabled state from them.
+     * once a mutation shifts or removes what was there.
+     * <p>
+     * Package-private so {@link SelectionActionApplier} can call it inside its modification
+     * bracket.
      */
-    @Handler(priority = HandlerPriority.HIGH)
-    public void songDidChangeInvalidateCaches(SongDidChangeNotification message) {
-        invalidateSelectionCaches();
-    }
-
-    /** Package-private so {@link SelectionActionApplier} can call it inside its modification bracket. */
     void invalidateSelectionCaches() {
         contentCache.invalidate();
         applicabilityCache.invalidate();
-        actionReflector.invalidateReflectionGuard();
     }
 }

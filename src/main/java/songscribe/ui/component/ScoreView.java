@@ -53,6 +53,7 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
@@ -96,7 +97,7 @@ import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.platform.mac.PinchZoomGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.SelectionProvider;
-import songscribe.ui.selection.ElementSelection;
+import songscribe.ui.selection.ActionReflector;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
@@ -148,6 +149,8 @@ public final class ScoreView
 
     private final SelectionCoordinator selectionCoordinator;
 
+    private final ActionReflector actionReflector;
+
     private final ClipboardManager clipboardManager;
 
     private final MainPanel mainPanel;
@@ -175,8 +178,9 @@ public final class ScoreView
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
+        actionReflector = new ActionReflector(this, selectionCoordinator);
         clipboardManager = new ClipboardManager();
-        EditModeManager.init(selectionCoordinator, this, this);
+        EditModeManager.init(this, this);
 
         inputHandler = new ScoreInputHandler(this);
         setLayout(new BorderLayout());
@@ -463,7 +467,7 @@ public final class ScoreView
             insertionPointMode.cancel();
         }
 
-        if (selectionCoordinator.isInSelectMode()) {
+        if (isInSelectMode()) {
             clearSelection();
         }
     }
@@ -476,7 +480,6 @@ public final class ScoreView
 
     @Override
     public void extendSelectionTo(int targetIndex) {
-        // A target selection has no anchor to extend from, and extendSelectionTo no-ops on it.
         selectionCoordinator.extendSelectionTo(targetIndex);
         selectionChanged();
     }
@@ -489,13 +492,13 @@ public final class ScoreView
             return;
         }
 
-        var selection = selectionCoordinator.getSelection();
+        var elementRange = selectionCoordinator.getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             return;
         }
 
-        var bounds = selection.range();
+        var bounds = elementRange.range();
 
         // EditLyricAction is disabled unless exactly one element is selected, and a
         // selected staff line reports itself as a selection spanning the whole line.
@@ -505,7 +508,7 @@ public final class ScoreView
             return;
         }
 
-        var line = selection.line();
+        var line = elementRange.line();
         var targetIndex = line.syllableHolderIndex(bounds.begin());
 
         if (targetIndex == null) {
@@ -700,9 +703,18 @@ public final class ScoreView
         return selectionCoordinator;
     }
 
+    public ActionReflector getActionReflector() {
+        return actionReflector;
+    }
+
     @Override
     public Mode getMode() {
         return viewState.getMode();
+    }
+
+    @Override
+    public boolean isInSelectMode() {
+        return getMode() == Mode.SELECT;
     }
 
     @Override
@@ -892,16 +904,12 @@ public final class ScoreView
     }
 
     @Nullable
-    public ElementSelection getSelection() {
-        return selectionCoordinator.getSelection();
+    public ElementRangeInLine getSelectedElementRange() {
+        return selectionCoordinator.getSelectedElementRange();
     }
 
     public int getClipboardSize() {
         return clipboardManager.getSize();
-    }
-
-    public boolean canDeleteLine() {
-        return selectionCoordinator.canDeleteLine();
     }
 
     public LyricFontMetrics getLyricFontMetrics() {

@@ -29,6 +29,7 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.EditAnswer;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
@@ -43,7 +44,6 @@ import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
 import songscribe.error.RuntimeError;
 import songscribe.layout.LyricMeasurement;
-import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
@@ -64,19 +64,12 @@ public final class MusicEditOperations {
         this.coordinator = coordinator;
     }
 
-    /** {@code null} when no element range is selected: nothing is, or a target is. */
-    private @Nullable ElementSelection selectedRange() {
-        var range = coordinator.getRange();
-
-        return (range != null) ? range.toElementSelection() : null;
-    }
-
-    private ElementSelection requireSelectedRange() {
-        return coordinator.requireRange().toElementSelection();
+    private ElementRangeInLine requireSelectedRange() {
+        return coordinator.requireRange().elementRange();
     }
 
     public boolean canToggleBeaming() {
-        var range = selectedRange();
+        var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleBeaming(range);
     }
 
@@ -85,10 +78,10 @@ public final class MusicEditOperations {
      * {@link #toggleBeamWithPredecessor}, which breaks it.
      */
     public void toggleBeaming() {
-        var selection = requireSelectedRange();
-        var song = selection.line().getSong();
+        var elementRange = requireSelectedRange();
+        var song = elementRange.line().getSong();
 
-        switch (RangeQueries.beamToggle(selection)) {
+        switch (RangeQueries.beamToggle(elementRange)) {
             case RangeQueries.BeamToggle.Add(var beam) -> song.withModification(beam::addTo);
             case RangeQueries.BeamToggle.Remove(var beam) -> song.withModification(beam::removeFrom);
             case RangeQueries.BeamToggle.Ineligible() -> throw RuntimeError.exit("the selection cannot be beamed");
@@ -112,7 +105,7 @@ public final class MusicEditOperations {
             return false;
         }
 
-        var pair = new ElementSelection(line, new ElementRange(predecessorIndex, elementIndex));
+        var pair = new ElementRangeInLine(line, new ElementRange(predecessorIndex, elementIndex));
         var song = line.getSong();
 
         return switch (RangeQueries.beamToggle(pair)) {
@@ -147,7 +140,7 @@ public final class MusicEditOperations {
     }
 
     public boolean canToggleTie() {
-        var range = selectedRange();
+        var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleTie(range);
     }
 
@@ -156,7 +149,7 @@ public final class MusicEditOperations {
     }
 
     /** Applies no eligibility rule: the caller has consulted {@link RangeQueries#canToggleTie}. */
-    private static boolean toggleTieInRange(ElementSelection range) {
+    private static boolean toggleTieInRange(ElementRangeInLine range) {
         var line = range.line();
 
         // A tie joins the two notes the selection begins and ends on, and any separator
@@ -209,7 +202,7 @@ public final class MusicEditOperations {
     }
 
     public boolean canToggleGlissando() {
-        var range = selectedRange();
+        var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleGlissando(range);
     }
 
@@ -219,7 +212,7 @@ public final class MusicEditOperations {
 
     /** Consults no horizontal room: a line too full for the falls is refused at commit, in {@link SlideOperations#toggleFall}. */
     public boolean canToggleFall() {
-        var range = selectedRange();
+        var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleFall(range);
     }
 
@@ -228,8 +221,8 @@ public final class MusicEditOperations {
     }
 
     public TupletToggleInfo tupletToggleInfo() {
-        var selection = selectedRange();
-        return (selection != null) ? RangeQueries.tupletToggleInfo(selection) : TupletToggleInfo.NONE;
+        var elementRange = coordinator.getRangeInLine();
+        return (elementRange != null) ? RangeQueries.tupletToggleInfo(elementRange) : TupletToggleInfo.NONE;
     }
 
     /**
@@ -273,13 +266,13 @@ public final class MusicEditOperations {
 
     /** Adds the hairpin the resolution carries, so the menu item's wording and the edit cannot disagree. */
     public void addHairpinToSelection(Hairpin.Kind kind) {
-        var selection = requireSelectedRange();
+        var elementRange = requireSelectedRange();
 
-        if (!(RangeQueries.resolveHairpin(selection, kind) instanceof RangeQueries.HairpinResolution.Applicable applicable)) {
+        if (!(RangeQueries.resolveHairpin(elementRange, kind) instanceof RangeQueries.HairpinResolution.Applicable applicable)) {
             throw RuntimeError.exit("the selection cannot take a hairpin");
         }
 
-        var line = selection.line();
+        var line = elementRange.line();
         var hairpin = applicable.hairpin();
 
         line.getSong().withModification(OpName.of(applicable.nameKey()), () -> {
@@ -314,28 +307,28 @@ public final class MusicEditOperations {
     }
 
     public RangeQueries.HairpinResolution resolveHairpinAction(Hairpin.Kind kind) {
-        var selection = selectedRange();
+        var elementRange = coordinator.getRangeInLine();
 
-        return (selection != null)
-            ? RangeQueries.resolveHairpin(selection, kind)
+        return (elementRange != null)
+            ? RangeQueries.resolveHairpin(elementRange, kind)
             : new RangeQueries.HairpinResolution.Ineligible(kind);
     }
 
     public boolean canMakeFirstSecondEnding() {
-        var selection = selectedRange();
+        var elementRange = coordinator.getRangeInLine();
 
-        return (selection != null)
-            && RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>;
+        return (elementRange != null)
+            && RangeQueries.firstSecondEnding(elementRange) instanceof Spanning.Spanned<Ending>;
     }
 
     public void makeFirstSecondEnding() {
-        var selection = requireSelectedRange();
+        var elementRange = requireSelectedRange();
 
-        if (!(RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>(var ending, var _))) {
+        if (!(RangeQueries.firstSecondEnding(elementRange) instanceof Spanning.Spanned<Ending>(var ending, var _))) {
             throw RuntimeError.exit("the selection cannot form an ending");
         }
 
-        selection.line().getSong().withModification(ending::addTo);
+        elementRange.line().getSong().withModification(ending::addTo);
     }
 
 
@@ -345,7 +338,7 @@ public final class MusicEditOperations {
     }
 
     public boolean canModifyStemDirection() {
-        var range = selectedRange();
+        var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canModifyStemDirection(range);
     }
 
@@ -380,10 +373,10 @@ public final class MusicEditOperations {
     }
 
     private void modifyStemDirection(StemDirectionChange change) {
-        var selection = requireSelectedRange();
-        var line = selection.line();
+        var elementRange = requireSelectedRange();
+        var line = elementRange.line();
         var spans = line.spanRegistry();
-        var bounds = selection.range();
+        var bounds = elementRange.range();
 
         line.getSong().withModification(() -> {
             var processedBeams = new HashSet<Beam>();
@@ -451,10 +444,12 @@ public final class MusicEditOperations {
     }
 
     public boolean canChangeTempo() {
-        return coordinator.canChangeTempo();
+        var range = coordinator.getRangeInLine();
+        return range != null && RangeQueries.canChangeTempo(range);
     }
 
     public boolean canChangeBeat() {
-        return coordinator.canChangeBeat();
+        var range = coordinator.getRangeInLine();
+        return range != null && RangeQueries.canChangeBeat(range);
     }
 }

@@ -24,7 +24,6 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
-import songscribe.hit.HitTarget;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -42,8 +41,7 @@ public final class DeleteAction extends ScoreFocusedEditAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DELETE)).withCommand("edit-delete"),
             Flag.DISABLE_WHEN_PLAYING,
             // In grace mode a lyric is the only selectable thing, so this deletes a syllable
-            // and leaves every element index in place; canDeleteLine is false without a
-            // staff-line selection.
+            // and leaves every element index in place.
             Flag.ENABLED_IN_GRACE_MODE
         );
         var keystrokes = new KeyStroke[] {
@@ -69,11 +67,6 @@ public final class DeleteAction extends ScoreFocusedEditAction {
 
     @Override
     protected boolean hasOperand(ScoreView scoreView) {
-        var selection = scoreView.getSelectionCoordinator();
-
-        return selection.getSelectedTarget() instanceof HitTarget.Lyric ||
-            selection.hasActiveSelection() ||
-            selection.hasDecorationSelection() ||
-            scoreView.canDeleteLine();
+        return scoreView.getSelectionCoordinator().hasSelection();
     }
 }

@@ -23,13 +23,13 @@ package songscribe.ui;
 import java.util.Arrays;
 
 import songscribe.Strings;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.Slide;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.undo.OpNames;
 
@@ -42,7 +42,7 @@ public final class SlideOperations {
     }
 
     public static EditResult toggleGlissando(
-        ElementSelection range, LyricMeasurement lyricMeasurement) {
+        ElementRangeInLine range, LyricMeasurement lyricMeasurement) {
 
         var sourceIndex = RangeQueries.glissandoSourceIndex(range);
 
@@ -64,7 +64,7 @@ public final class SlideOperations {
             return EditResult.REFUSED;
         }
 
-        var sourceIndex = RangeQueries.glissandoSourceIndex(ElementSelection.single(line, elementIndex));
+        var sourceIndex = RangeQueries.glissandoSourceIndex(ElementRangeInLine.single(line, elementIndex));
 
         if (sourceIndex == null) {
             return EditResult.REFUSED;
@@ -73,7 +73,7 @@ public final class SlideOperations {
         return applySlides(line, new int[] { sourceIndex }, Slide.GLISSANDO, lyricMeasurement);
     }
 
-    public static EditResult toggleFall(ElementSelection range, LyricMeasurement lyricMeasurement) {
+    public static EditResult toggleFall(ElementRangeInLine range, LyricMeasurement lyricMeasurement) {
         return applySlides(range.line(), RangeQueries.fallIndices(range), Slide.FALL, lyricMeasurement);
     }
 
@@ -84,7 +84,7 @@ public final class SlideOperations {
             return EditResult.REFUSED;
         }
 
-        var range = ElementSelection.single(line, elementIndex);
+        var range = ElementRangeInLine.single(line, elementIndex);
 
         return applySlides(line, RangeQueries.fallIndices(range), Slide.FALL, lyricMeasurement);
     }

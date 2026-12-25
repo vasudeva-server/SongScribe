@@ -22,6 +22,7 @@ package songscribe.ui.selection;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -36,6 +37,7 @@ import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
 import songscribe.message.mutation.TieAddition;
@@ -58,31 +60,110 @@ import songscribe.message.mutation.TieRemoval;
  */
 public sealed interface Selection {
 
+    /** A direction along a staff line. */
+    enum Step {
+        PREVIOUS(-1),
+        NEXT(1);
+
+        private final int indexOffset;
+
+        Step(int indexOffset) {
+            this.indexOffset = indexOffset;
+        }
+    }
+
+    /** The line the selection is on. */
+    Line line();
+
+    /**
+     * Null for a target other than a staff line, and for a staff line with no element other than
+     * the song's terminal. A selected staff line answers every such element.
+     */
+    @Nullable ElementRangeInLine elementRange();
+
+    /**
+     * The selection that stands after {@code batch}, or null if nothing of it survives. The batch
+     * must not delete the line of the selection.
+     */
+    @Nullable Selection after(MutationBatch batch);
+
+    /**
+     * The one element that an arrow in the direction of {@code step} selects.
+     *
+     * @return null if no element is selected, or the selection stays where it is
+     */
+    default @Nullable Range stepped(Step step) {
+        var elements = elementRange();
+
+        if (elements == null) {
+            return null;
+        }
+
+        var line = elements.line();
+        var bounds = elements.range();
+
+        if (bounds.size() > 1) {
+            // Collapses toward the arrow, landing one step in from the trailing edge.
+            var trailingEdge = (step == Step.PREVIOUS) ? bounds.end() : bounds.begin();
+            return Range.single(line, trailingEdge + step.indexOffset);
+        }
+
+        var current = bounds.begin();
+
+        // A current index past the last element before the terminal is the terminal itself.
+        // Without it in the bound, a step forward from there would leave the line.
+        var boundary = (step == Step.PREVIOUS)
+            ? 0
+            : Math.max(current, line.effectiveElementCount() - 1);
+
+        if (current != boundary) {
+            return Range.single(line, current + step.indexOffset);
+        }
+
+        var adjacentIndex = line.index() + step.indexOffset;
+        var song = line.getSong();
+
+        if (adjacentIndex < 0 || adjacentIndex >= song.lineCount()) {
+            return null;
+        }
+
+        var adjacentLine = song.getLine(adjacentIndex);
+        var elementCount = adjacentLine.effectiveElementCount();
+
+        if (elementCount == 0) {
+            return null;
+        }
+
+        return Range.single(adjacentLine, (step == Step.PREVIOUS) ? elementCount - 1 : 0);
+    }
+
     /**
      * An index range on one line. The anchor is the element a plain click or drag selected
      * from; it stays there until the next plain click or drag, however Shift-extension grows the
-     * range around it.
+     * range around it. The focus is the other end. A range of several elements never reaches the
+     * song's terminal.
      * <p>
-     * {@link #splicedFor} treats {@code begin} and {@code end} with different boundary
+     * {@link #after} treats {@code begin} and {@code end} with different boundary
      * predicates: an insertion at {@code begin} slides the whole range right, while a deletion
      * at {@code begin} is an interior shrink. Keep them as two functions; a single signed-delta
      * helper is off by one on every insertion at {@code begin}.
      */
-    record Range(Line line, ElementRange range, int anchor) implements Selection {
+    record Range(Line line, int anchor, int focus) implements Selection {
 
-        /**
-         * The anchor lies within the range, and a range that selects nothing is never constructed
-         * (the coordinator holds null for that).
-         */
         public Range {
-            if (!range.contains(anchor)) {
-                throw new IllegalArgumentException(
-                    "Selection.Range anchor " + anchor + " must lie within " + range);
+            if (anchor != focus) {
+                var lastIndex = line.effectiveElementCount() - 1;
+                anchor = Math.min(anchor, lastIndex);
+                focus = Math.min(focus, lastIndex);
             }
         }
 
         public static Range single(Line line, int elementIndex) {
-            return new Range(line, ElementRange.single(elementIndex), elementIndex);
+            return new Range(line, elementIndex, elementIndex);
+        }
+
+        public ElementRange range() {
+            return new ElementRange(Math.min(anchor, focus), Math.max(anchor, focus));
         }
 
         /**
@@ -92,90 +173,127 @@ public sealed interface Selection {
          * through this query; every other query reports {@code begin..end} itself.
          */
         public boolean contains(int elementIndex) {
-            return line.effectiveRange(range).range().contains(elementIndex);
+            return line.effectiveRange(range()).range().contains(elementIndex);
         }
 
         /** The single selected element, or null if the range covers more than one. */
         public @Nullable StaffElement singleElement() {
-            return (range.size() == 1) ? line.getElement(range.begin()) : null;
+            return (anchor == focus) ? line.getElement(anchor) : null;
         }
 
-        public ElementSelection toElementSelection() {
-            return new ElementSelection(line, range);
+        @Override
+        public ElementRangeInLine elementRange() {
+            return new ElementRangeInLine(line, range());
         }
 
         /**
-         * Null if nothing of it survives. Comes back unchanged for song-scoped mutations,
-         * including a {@link songscribe.message.mutation.LineDeletion} of this range's own line:
-         * {@link SelectionCoordinator#revalidate} intercepts that, and any other
-         * caller folding a batch must do the same.
+         * The index that the focus moves to when the range is extended by {@code step}.
          *
-         * <p>A deleted anchor is clamped forward onto the first survivor after the hole, as
-         * {@code begin} is; the clamp is required because the constructor enforces the anchor
-         * invariant.
-         *
-         * <p>The switch has no default arm, so a new mutation does not compile until it is decided
+         * @return null if the focus is at that end of the line
+         */
+        public @Nullable Integer extensionTarget(Step step) {
+            var target = focus + step.indexOffset;
+            var onLine = (step == Step.PREVIOUS)
+                ? target >= 0
+                : target <= line.effectiveElementCount() - 1;
+
+            return onLine ? target : null;
+        }
+
+        @Override
+        public @Nullable Range after(MutationBatch batch) {
+            var ends = new Ends(anchor, focus);
+
+            // Only the final indices are on the line as it now is, so the Range, which reads the
+            // line, is constructed after the last mutation.
+            for (var mutation : batch.mutations()) {
+                ends = splicedFor(ends, mutation);
+
+                if (ends == null) {
+                    return null;
+                }
+            }
+
+            return new Range(line, ends.anchor(), ends.focus());
+        }
+
+        /**
+         * The switch has no default arm, so a new mutation does not compile until it is decided
          * here.
          */
-        public @Nullable Range splicedFor(Mutation mutation) {
+        private @Nullable Ends splicedFor(Ends ends, Mutation mutation) {
             return switch (mutation) {
                 //noinspection ObjectEquality
-                case ElementInsertion insertion when insertion.line() == line -> spliced(
-                    afterInsertion(range.begin(), insertion.index()),
-                    afterInsertion(range.end(), insertion.index()),
-                    afterInsertion(anchor, insertion.index()));
+                case ElementInsertion insertion when insertion.line() == line ->
+                    ends.afterInsertion(insertion.index());
 
                 //noinspection ObjectEquality
                 case ElementDeletion deletion when deletion.line() == line ->
-                    splicedForDeletion(deletion.range().begin(), deletion.range().end());
+                    ends.afterDeletion(deletion.range().begin(), deletion.range().end());
 
-                case ElementInsertion _, ElementDeletion _ -> this;
+                case ElementInsertion _, ElementDeletion _ -> ends;
 
                 case ElementReplacement _, ElementModification _, LineInsertion _, LineDeletion _, LineKeyChange _,
                      SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _, AccidentalRestamp _,
-                     DocumentMutation _ -> this;
+                     DocumentMutation _ -> ends;
             };
         }
 
-        private static int afterInsertion(int x, int at) {
-            return x >= at ? x + 1 : x;
-        }
+        /** The two ends of a range between two mutations of a batch. */
+        private record Ends(int anchor, int focus) {
 
-        private static int afterDeletion(int x, int from, int to, boolean isRangeStart) {
-            if (x < from) {
-                return x;
+            Ends afterInsertion(int at) {
+                return new Ends(shiftedByInsertion(anchor, at), shiftedByInsertion(focus, at));
             }
 
-            if (x > to) {
-                return x - ((to - from) + 1);
+            /** Null if the deletion left nothing selected. */
+            @Nullable Ends afterDeletion(int from, int to) {
+                // A deleted begin moves onto the first survivor after the hole, and a deleted end
+                // onto the last one before it.
+                var begin = shiftedByDeletion(Math.min(anchor, focus), from, to, from);
+                var end = shiftedByDeletion(Math.max(anchor, focus), from, to, from - 1);
+
+                if (end < begin) {
+                    return null;
+                }
+
+                return (anchor <= focus) ? new Ends(begin, end) : new Ends(end, begin);
             }
 
-            return isRangeStart ? from : from - 1;
-        }
-
-        private @Nullable Range splicedForDeletion(int from, int to) {
-            return spliced(
-                afterDeletion(range.begin(), from, to, true),
-                afterDeletion(range.end(), from, to, false),
-                afterDeletion(anchor, from, to, true));
-        }
-
-        /** Null if the splice left nothing selected. */
-        private @Nullable Range spliced(int splicedBegin, int splicedEnd, int splicedAnchor) {
-            if (splicedEnd < splicedBegin) {
-                return null;
+            private static int shiftedByInsertion(int index, int at) {
+                return index >= at ? index + 1 : index;
             }
 
-            return new Range(
-                line,
-                new ElementRange(splicedBegin, splicedEnd),
-                Math.clamp(splicedAnchor, splicedBegin, splicedEnd));
+            private static int shiftedByDeletion(int index, int from, int to, int indexIfDeleted) {
+                if (index < from) {
+                    return index;
+                }
+
+                if (index > to) {
+                    return index - ((to - from) + 1);
+                }
+
+                return indexIfDeleted;
+            }
         }
     }
 
     /**
-     * Carries no line of its own: {@link SelectionCoordinator#getActiveLine()} is the one source
-     * of truth for it, and {@link HitTarget.StaffLine} has no owner to ask.
+     * @param line the line that the target was selected on. A tie across a line break is drawn on
+     *             a second line too.
      */
-    record Target(HitTarget.Selectable target) implements Selection { }
+    record Target(Line line, HitTarget.Selectable target) implements Selection {
+
+        @Override
+        public @Nullable ElementRangeInLine elementRange() {
+            return (target instanceof HitTarget.StaffLine)
+                ? ElementRangeInLine.allEffectiveElements(line)
+                : null;
+        }
+
+        @Override
+        public @Nullable Target after(MutationBatch batch) {
+            return target.isLiveOn(line) ? this : null;
+        }
+    }
 }

@@ -50,7 +50,7 @@ import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.selection.SelectionCoordinator;
+import songscribe.ui.selection.ActionReflector;
 
 import static songscribe.message.MessageCenter.post;
 
@@ -72,7 +72,7 @@ public final class GraceModeManager {
     @Nullable
     private static GraceModeManager instance = null;
 
-    private final SelectionCoordinator selectionCoordinator;
+    private final ActionReflector actionReflector;
 
     /** A grace note entry in progress. Each phase of the entry is a type of its own. */
     private sealed interface ActiveGrace {
@@ -197,8 +197,8 @@ public final class GraceModeManager {
 
     private boolean pendingConnect = false;
 
-    public GraceModeManager(SelectionCoordinator selectionCoordinator) {
-        this.selectionCoordinator = selectionCoordinator;
+    public GraceModeManager(ActionReflector actionReflector) {
+        this.actionReflector = actionReflector;
         instance = this;
     }
 
@@ -476,7 +476,7 @@ public final class GraceModeManager {
         NoteElement previewNote,
         MouseEvent e
     ) {
-        selectionCoordinator.getActionReflector().saveActionStates();
+        actionReflector.saveActionStates();
 
         var accepted = PreviewElementManager.acceptGraceNote(lineComponent, previewNote);
 
@@ -627,7 +627,7 @@ public final class GraceModeManager {
             // Runs after the glissando: the pair must be established for the sync to converge.
             line.normalizeGracePair(graceNoteIndex);
 
-            line.getSong().whenAccepted(() -> selectionCoordinator.getActionReflector().reflectElement(hostNote));
+            line.getSong().whenAccepted(() -> actionReflector.reflectElement(hostNote));
         });
 
         commit();
@@ -650,7 +650,7 @@ public final class GraceModeManager {
     }
 
     private void resetState() {
-        selectionCoordinator.getActionReflector().restoreEnabledStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
+        actionReflector.restoreEnabledStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
 
         // Grace mode must be over before the message is posted, so that
         // enableFromGraceModeState() enables the actions lacking ENABLED_IN_GRACE_MODE again.

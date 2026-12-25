@@ -38,13 +38,13 @@ import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
-import songscribe.dom.Line;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.ui.Mode;
 import songscribe.ui.action.ToggleNotationAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PitchShifter;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.selection.ElementSelection;
+import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.util.UIUtils;
 
@@ -125,7 +125,7 @@ public final class ScoreInputHandler extends KeyAdapter
                 // First Escape cancels the pending placement and leaves any selection intact;
                 // a second Escape then falls through to the deselect below.
                 EditModeManager.getInsertionPointMode().cancel();
-            } else if (callback.getMode() == Mode.SELECT) {
+            } else if (callback.isInSelectMode()) {
                 var window = callback.getWindow();
 
                 if (window == null || !UIUtils.isEditingTextIn(window)) {
@@ -244,10 +244,6 @@ public final class ScoreInputHandler extends KeyAdapter
         /** Signed staff-position delta that lowers a pitch by one position (down on the staff). */
         private static final int LOWER_PITCH_DELTA_SP = 1;
 
-        private static final int MOVE_LEFT = -1;
-
-        private static final int MOVE_RIGHT = 1;
-
         private final InputHandlerCallback callback;
         private final int code;
         private final boolean shift;
@@ -276,12 +272,12 @@ public final class ScoreInputHandler extends KeyAdapter
             }
 
             var coordinator = callback.getSelectionCoordinator();
-            var selection = coordinator.getSelection();
+            var elementRange = coordinator.getSelectedElementRange();
 
             // Shift+Left/Right extend the active selection; with no selection there is
             // nothing to extend.
             if (shift) {
-                if (selection != null) {
+                if (elementRange != null) {
                     extendSelection(coordinator);
                 }
 
@@ -289,8 +285,8 @@ public final class ScoreInputHandler extends KeyAdapter
             }
 
             // With an active selection, arrow keys control that selection.
-            if (selection != null) {
-                handleSelectionArrow(coordinator, selection);
+            if (elementRange != null) {
+                handleSelectionArrow(coordinator, elementRange);
             }
         }
 
@@ -304,37 +300,23 @@ public final class ScoreInputHandler extends KeyAdapter
                 return;
             }
 
-            var anchor = range.anchor();
-            var bounds = range.range();
-            var movingEnd = (anchor == bounds.begin()) ? bounds.end() : bounds.begin();
-            int target;
+            var target = range.extensionTarget(
+                (code == KeyEvent.VK_LEFT) ? Selection.Step.PREVIOUS : Selection.Step.NEXT);
 
-            if (code == KeyEvent.VK_LEFT) {
-                target = movingEnd - 1;
-
-                if (target < 0) {
-                    return;
-                }
-            } else {
-                target = movingEnd + 1;
-
-                if (target > range.line().effectiveElementCount() - 1) {
-                    return;
-                }
+            if (target != null) {
+                callback.extendSelectionTo(target);
             }
-
-            callback.extendSelectionTo(target);
         }
 
-        private void handleSelectionArrow(SelectionCoordinator coordinator, ElementSelection selection) {
-            var line = selection.line();
-            var bounds = selection.range();
+        private void handleSelectionArrow(SelectionCoordinator coordinator, ElementRangeInLine elementRange) {
+            var line = elementRange.line();
+            var bounds = elementRange.range();
 
             switch (code) {
                 case KeyEvent.VK_UP -> PitchShifter.shiftPitch(line, bounds, RAISE_PITCH_DELTA_SP);
                 case KeyEvent.VK_DOWN -> PitchShifter.shiftPitch(line, bounds, LOWER_PITCH_DELTA_SP);
-                case KeyEvent.VK_LEFT -> moveSelection(coordinator, selection, MOVE_LEFT);
-                case KeyEvent.VK_RIGHT -> moveSelection(coordinator, selection, MOVE_RIGHT);
+                case KeyEvent.VK_LEFT -> moveSelection(coordinator, Selection.Step.PREVIOUS);
+                case KeyEvent.VK_RIGHT -> moveSelection(coordinator, Selection.Step.NEXT);
                 default -> { }
             }
 
@@ -342,58 +324,10 @@ public final class ScoreInputHandler extends KeyAdapter
             // Left/Right repaint through the selection coordinator.
         }
 
-        private void moveSelection(SelectionCoordinator coordinator, ElementSelection selection, int direction) {
-            var line = selection.line();
-            var bounds = selection.range();
-            var begin = bounds.begin();
-            var end = bounds.end();
-
-            if (end > begin) {
-                // Collapse the range toward the arrow, landing one step in from the trailing edge.
-                var trailingEdge = (direction == MOVE_LEFT) ? end : begin;
-                selectSingle(coordinator, line, trailingEdge + direction);
-                return;
+        private void moveSelection(SelectionCoordinator coordinator, Selection.Step step) {
+            if (coordinator.moveSelection(step)) {
+                callback.selectionChanged();
             }
-
-            // Single element: the boundary is index 0 going left, and going right the last
-            // selectable element — or the current index when it is already past that, which is
-            // the case sitting on the terminal. Without folding in the current
-            // index, Right on the terminal would compute a boundary behind the cursor and step
-            // off the end of the line.
-            var current = begin;
-            var boundary = (direction == MOVE_LEFT) ? 0 : Math.max(current, line.effectiveElementCount() - 1);
-
-            if (current != boundary) {
-                selectSingle(coordinator, line, current + direction);
-                return;
-            }
-
-            crossToAdjacentLine(coordinator, line, direction);
-        }
-
-        private void crossToAdjacentLine(SelectionCoordinator coordinator, Line line, int direction) {
-            var adjacentIndex = line.index() + direction;
-            var song = line.getSong();
-
-            if (adjacentIndex < 0 || adjacentIndex >= song.lineCount()) {
-                return;
-            }
-
-            var adjacentLine = song.getLine(adjacentIndex);
-            var elementCount = adjacentLine.effectiveElementCount();
-
-            if (elementCount == 0) {
-                return;
-            }
-
-            // Land on the element nearest the boundary just crossed: the last going left, first going right.
-            var landingIndex = (direction == MOVE_LEFT) ? elementCount - 1 : 0;
-            selectSingle(coordinator, adjacentLine, landingIndex);
-        }
-
-        private void selectSingle(SelectionCoordinator coordinator, Line line, int elementIndex) {
-            coordinator.selectSingleElement(line, elementIndex);
-            callback.selectionChanged();
         }
     }
 }

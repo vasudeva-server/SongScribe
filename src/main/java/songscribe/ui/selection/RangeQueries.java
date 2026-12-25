@@ -21,7 +21,6 @@
 package songscribe.ui.selection;
 
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -29,12 +28,12 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Beam;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Spanning;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
@@ -43,8 +42,9 @@ import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
 
 /**
- * What an {@link ElementSelection} may become: whether it can be beamed, tied, tupleted,
- * trilled, given a hairpin or a first/second ending, or have its stem direction changed.
+ * What an {@link ElementRangeInLine} may become: whether it can be beamed, tied, tupleted,
+ * trilled, given a hairpin, a first/second ending or a tempo or beat change, or have its stem
+ * direction changed.
  * <p>
  * Every answer is a pure function of {@code (line, begin, end)}; none reads or writes what is
  * currently selected.
@@ -62,6 +62,14 @@ public final class RangeQueries {
     private static final int GLISSANDO_SELECTION_SIZE_SOURCE_ONLY = 1;
 
     private RangeQueries() {}
+
+    public static boolean canChangeTempo(ElementRangeInLine range) {
+        return range.range().size() == 1 && range.line().takesTempoChangeAt(range.range().begin());
+    }
+
+    public static boolean canChangeBeat(ElementRangeInLine range) {
+        return range.range().size() == 1 && range.line().takesBeatChangeAt(range.range().begin());
+    }
 
     /**
      * The tie across an edge of {@code line} that the note at {@code index} can take part in. The
@@ -113,9 +121,9 @@ public final class RangeQueries {
         record Ineligible() implements BeamToggle {}
     }
 
-    public static BeamToggle beamToggle(ElementSelection selection) {
-        var line = selection.line();
-        var joined = line.nonGraceRange(selection.range());
+    public static BeamToggle beamToggle(ElementRangeInLine range) {
+        var line = range.line();
+        var joined = line.nonGraceRange(range.range());
 
         if (joined == null || !(Beam.spanning(line, joined) instanceof Spanning.Spanned<Beam>(var beam, var _))) {
             return new BeamToggle.Ineligible();
@@ -134,8 +142,8 @@ public final class RangeQueries {
         return new BeamToggle.Add(beam);
     }
 
-    public static boolean canToggleBeaming(ElementSelection selection) {
-        return !(beamToggle(selection) instanceof BeamToggle.Ineligible);
+    public static boolean canToggleBeaming(ElementRangeInLine elementRange) {
+        return !(beamToggle(elementRange) instanceof BeamToggle.Ineligible);
     }
 
     /**
@@ -145,7 +153,7 @@ public final class RangeQueries {
      * no beam holds both notes of that tie. A single selected element is accepted when
      * {@link #boundaryTieAt} gives a tie for it. Every other selection is refused.
      */
-    public static boolean canToggleTie(ElementSelection range) {
+    public static boolean canToggleTie(ElementRangeInLine range) {
         var bounds = range.range();
         var selectionSize = bounds.size();
 
@@ -180,7 +188,7 @@ public final class RangeQueries {
      * is accepted only when the boundary tie runs backward into {@code index}, never forward to
      * a note on the next line.
      */
-    public static @Nullable ElementSelection tieCandidateWithPredecessor(Line line, int index) {
+    public static @Nullable ElementRangeInLine tieCandidateWithPredecessor(Line line, int index) {
         if (!line.hasIndex(index)) {
             return null;
         }
@@ -201,21 +209,21 @@ public final class RangeQueries {
 
         //noinspection ObjectEquality
         if (boundaryTie != null && boundaryTie.end() == line.getElement(index)) {
-            return ElementSelection.single(line, index);
+            return ElementRangeInLine.single(line, index);
         }
 
         return null;
     }
 
     /** {@code null} when the range runs off the front of the line or {@link #canToggleTie} refuses it. */
-    private static @Nullable ElementSelection tieCandidateEndingAt(Line line, int index, int size) {
+    private static @Nullable ElementRangeInLine tieCandidateEndingAt(Line line, int index, int size) {
         var begin = index - (size - 1);
 
         if (begin < 0) {
             return null;
         }
 
-        var candidate = new ElementSelection(line, new ElementRange(begin, index));
+        var candidate = new ElementRangeInLine(line, new ElementRange(begin, index));
 
         return canToggleTie(candidate) ? candidate : null;
     }
@@ -225,7 +233,7 @@ public final class RangeQueries {
      * glissando's target (its source is the element before it), a pair as source and target in
      * order. Removing an existing glissando is never blocked.
      */
-    public static @Nullable Integer glissandoSourceIndex(ElementSelection range) {
+    public static @Nullable Integer glissandoSourceIndex(ElementRangeInLine range) {
         var line = range.line();
         var bounds = range.range();
         int sourceIndex;
@@ -261,7 +269,7 @@ public final class RangeQueries {
         return line.isSamePitchAsFollower(sourceIndex) ? null : sourceIndex;
     }
 
-    public static boolean canToggleGlissando(ElementSelection range) {
+    public static boolean canToggleGlissando(ElementRangeInLine range) {
         return glissandoSourceIndex(range) != null;
     }
 
@@ -270,7 +278,7 @@ public final class RangeQueries {
      * MusicXML import can still be toggled off. The one statement of which notes a fall applies
      * to, shared by the predicate that offers the toggle and the kernel that performs it.
      */
-    public static int[] fallIndices(ElementSelection range) {
+    public static int[] fallIndices(ElementRangeInLine range) {
         var line = range.line();
         var bounds = range.range();
 
@@ -280,7 +288,7 @@ public final class RangeQueries {
             .toArray();
     }
 
-    public static boolean canToggleFall(ElementSelection range) {
+    public static boolean canToggleFall(ElementRangeInLine range) {
         return fallIndices(range).length > 0;
     }
 
@@ -298,11 +306,11 @@ public final class RangeQueries {
      * A tuplet never begins or ends on a grace note, so the site spans the first to the last
      * non-grace element.
      *
-     * @return {@code null} when every element of {@code selection} is a grace note
+     * @return {@code null} when every element of {@code elementRange} is a grace note
      */
-    public static Tuplet.@Nullable Site tupletSite(ElementSelection selection) {
-        var line = selection.line();
-        var grouped = line.nonGraceRange(selection.range());
+    public static Tuplet.@Nullable Site tupletSite(ElementRangeInLine elementRange) {
+        var line = elementRange.line();
+        var grouped = line.nonGraceRange(elementRange.range());
 
         return (grouped != null) ? Tuplet.Site.at(line, grouped) : null;
     }
@@ -333,8 +341,8 @@ public final class RangeQueries {
      * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. A selection
      * holding part of a tuplet offers none, since a new tuplet would destroy it.
      */
-    public static TupletToggleInfo tupletToggleInfo(ElementSelection selection) {
-        var site = tupletSite(selection);
+    public static TupletToggleInfo tupletToggleInfo(ElementRangeInLine elementRange) {
+        var site = tupletSite(elementRange);
 
         if (site == null) {
             return TupletToggleInfo.NONE;
@@ -421,7 +429,7 @@ public final class RangeQueries {
     }
 
     /**
-     * Resolves what the {@code kind} hairpin menu item does for {@code selection}. Each kind
+     * Resolves what the {@code kind} hairpin menu item does for {@code elementRange}. Each kind
      * gets its own answer.
      * <p>
      * The <em>joined range</em> is the selection together with every hairpin of {@code kind}
@@ -456,13 +464,13 @@ public final class RangeQueries {
      *       {@link HairpinResolution.Ineligible}, since a hairpin never ends on a rest.</li>
      * </ul>
      *
-     * @param selection the elements the hairpin would cover
+     * @param elementRange the elements the hairpin would cover
      * @param kind      the hairpin kind the menu item adds
      */
-    public static HairpinResolution resolveHairpin(ElementSelection selection, Hairpin.Kind kind) {
-        var range = selection.range();
+    public static HairpinResolution resolveHairpin(ElementRangeInLine elementRange, Hairpin.Kind kind) {
+        var range = elementRange.range();
 
-        return switch (Hairpin.spanning(selection.line(), kind, range)) {
+        return switch (Hairpin.spanning(elementRange.line(), kind, range)) {
             case Spanning.Spanned<Hairpin>(var hairpin, var absorbed) -> {
                 if (absorbed.isEmpty()) {
                     yield new HairpinResolution.Add(hairpin);
@@ -482,21 +490,21 @@ public final class RangeQueries {
         };
     }
 
-    public static Spanning<Ending> firstSecondEnding(ElementSelection selection) {
-        return Ending.spanningContentOf(selection.line(), selection.range());
+    public static Spanning<Ending> firstSecondEnding(ElementRangeInLine elementRange) {
+        return Ending.spanningContentOf(elementRange.line(), elementRange.range());
     }
 
     /**
-     * Returns the trill the toggle adds over {@code selection}, or the reason there is none. The
+     * Returns the trill the toggle adds over {@code elementRange}, or the reason there is none. The
      * selection is trimmed to its first and last pitched notes, so a rest or a barline the user
      * selected past either end does not refuse the trill.
      *
      * @return {@link Trill#spanning}'s answer for the range from the first pitched note of
-     *     {@code selection} to its last; a refusal when {@code selection} holds no pitched note
+     *     {@code elementRange} to its last; a refusal when {@code elementRange} holds no pitched note
      */
-    public static Spanning<Trill> trillOver(ElementSelection selection) {
-        var line = selection.line();
-        var range = selection.range();
+    public static Spanning<Trill> trillOver(ElementRangeInLine elementRange) {
+        var line = elementRange.line();
+        var range = elementRange.range();
         var begin = range.begin();
         var end = range.end();
 
@@ -515,18 +523,14 @@ public final class RangeQueries {
      * True also for a selection {@link #trillOver} refuses that overlaps a trill, because the
      * toggle must still remove that trill.
      */
-    public static boolean canToggleTrill(ElementSelection selection) {
-        return trillOver(selection) instanceof Spanning.Spanned<Trill>
-            || selection.line().spanRegistry().hasTrillOverlapping(selection.range());
-    }
-
-    private static List<StaffElement> selectedElements(ElementSelection range) {
-        return range.line().getElements(range.range());
+    public static boolean canToggleTrill(ElementRangeInLine elementRange) {
+        return trillOver(elementRange) instanceof Spanning.Spanned<Trill>
+            || elementRange.line().spanRegistry().hasTrillOverlapping(elementRange.range());
     }
 
     /** Only notes that carry a stem qualify; rests and whole notes have none. */
-    public static boolean canModifyStemDirection(ElementSelection range) {
-        return selectedElements(range).stream()
+    public static boolean canModifyStemDirection(ElementRangeInLine range) {
+        return range.elements().stream()
             .anyMatch(element -> element.getType().isNoteWithStem());
     }
 }

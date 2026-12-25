@@ -18,16 +18,12 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.selection;
+package songscribe.ui.component.score;
 
 import java.awt.AWTEvent;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.MouseEvent;
-
-import org.jspecify.annotations.Nullable;
-
-import songscribe.ui.component.score.LineComponent;
 
 /**
  * Cleans up after a rubber-band drag that Swing failed to finish.
@@ -36,30 +32,26 @@ import songscribe.ui.component.score.LineComponent;
  * that clears the rectangle, so a global AWT listener catches the release wherever it lands.
  * It never changes the selection.
  */
-public final class SelectionDragTracker {
+final class SelectionDragTracker {
 
-    /** The LineComponent that currently has an active rubber-band drag, or null. */
-    @Nullable
-    private LineComponent draggingLine = null;
+    private final LineSelectionHandler selectionHandler;
 
     private final AWTEventListener globalMouseReleasedListener = event -> {
         if (event instanceof MouseEvent me && me.getID() == MouseEvent.MOUSE_RELEASED) {
-            if (draggingLine != null) {
-                if (draggingLine.isDraggingSelection()) {
-                    draggingLine.clearSelectionBand();
-                }
-
-                draggingLine = null;
-            }
-
-            Toolkit.getDefaultToolkit().removeAWTEventListener(this.globalMouseReleasedListener);
+            endDrag();
         }
     };
 
-    SelectionDragTracker() {}
+    SelectionDragTracker(LineSelectionHandler selectionHandler) {
+        this.selectionHandler = selectionHandler;
+    }
 
-    public void dragDidStart(LineComponent lineComponent) {
-        draggingLine = lineComponent;
+    private void endDrag() {
+        selectionHandler.handleRelease();
+        Toolkit.getDefaultToolkit().removeAWTEventListener(globalMouseReleasedListener);
+    }
+
+    void dragDidStart() {
         Toolkit.getDefaultToolkit().addAWTEventListener(
             globalMouseReleasedListener, AWTEvent.MOUSE_EVENT_MASK
         );

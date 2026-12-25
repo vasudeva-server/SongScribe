@@ -27,7 +27,6 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import net.engio.mbassy.listener.Handler;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,20 +81,11 @@ class SelectionCoordinatorTest extends UnitTest {
     private ScoreView scoreView;
     private SelectionCoordinator coordinator;
 
-    /**
-     * The coordinator subscribes to the bus, and {@link #disposeCoordinator} ends that after each
-     * test; the class's one instance serves every test, so each needs a coordinator and a score
-     * view of its own.
-     */
+    /** The class's one instance serves every test, so each needs a coordinator and a score view of its own. */
     @BeforeEach
     void createCoordinator() {
         scoreView = mock(ScoreView.class);
         coordinator = new SelectionCoordinator(scoreView);
-    }
-
-    @AfterEach
-    void disposeCoordinator() {
-        coordinator.dispose();
     }
 
     /** Takes the notification of the one edit that {@link #changeOf} makes. */
@@ -110,12 +100,6 @@ class SelectionCoordinatorTest extends UnitTest {
         }
     }
 
-    /**
-     * Edits {@code line}'s song. When the edit changes the elements of a line, nothing on that
-     * line may be selected yet: the coordinator's own listeners read a selection on a changed
-     * line when the notification arrives, and in the application {@code revalidate} runs ahead
-     * of them.
-     */
     private static SongDidChangeNotification changeOf(Line line, Consumer<Line> edit) {
         var recorder = new ChangeRecorder();
 
@@ -134,8 +118,7 @@ class SelectionCoordinatorTest extends UnitTest {
      * the selection {@code revalidate} finds when it runs.
      */
     private void selectRangeOfTheEditedLine(Line line) {
-        coordinator.activateLine(line);
-        coordinator.selectRange(SELECTED);
+        coordinator.selectRange(line, SELECTED);
     }
 
     @Test
@@ -146,7 +129,7 @@ class SelectionCoordinatorTest extends UnitTest {
 
         coordinator.revalidate(notification);
 
-        assertThat(coordinator.hasActiveSelection()).isFalse();
+        assertThat(coordinator.hasSelectedElements()).isFalse();
         verify(scoreView).selectionChanged();
     }
 
@@ -184,8 +167,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
         var notification =
             changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(ElementRange.single(LYRIC_INDEX))));
-        coordinator.activateLine(line);
-        coordinator.select(new HitTarget.Lyric(lyricNote, Script.LATIN));
+        coordinator.select(line, new HitTarget.Lyric(lyricNote, Script.LATIN));
 
         coordinator.revalidate(notification);
 
@@ -194,8 +176,7 @@ class SelectionCoordinatorTest extends UnitTest {
     }
 
     private static void selectLine(SelectionCoordinator coordinator, Line line) {
-        coordinator.activateLine(line);
-        coordinator.select(new HitTarget.StaffLine());
+        coordinator.select(line, new HitTarget.StaffLine());
     }
 
     /** What is selected on a line that an edit then moves. */
@@ -249,10 +230,6 @@ class SelectionCoordinatorTest extends UnitTest {
                 song -> song.deleteLine(LINE_ABOVE_MOVED_INDEX))));
     }
 
-    /**
-     * The line above is not the song's first: the deletion of a first line writes a key on the line
-     * after it, and that line is the selected one, which {@link #changeOf} may not change.
-     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("movedLineCases")
     void testTheSelectionStaysOnItsLineWhenAnEditAboveMovesTheLine(MovedLineCase testCase) {
@@ -280,9 +257,9 @@ class SelectionCoordinatorTest extends UnitTest {
         selectLine(coordinator, line);
 
         assertThat(coordinator.canSelectAll()).isTrue();
-        var selection = coordinator.getSelection();
-        assertThat(selection).isNotNull();
-        assertThat(selection.range()).isEqualTo(new ElementRange(0, LINE_LENGTH - 1));
+        var elementRange = coordinator.getSelectedElementRange();
+        assertThat(elementRange).isNotNull();
+        assertThat(elementRange.range()).isEqualTo(new ElementRange(0, LINE_LENGTH - 1));
     }
 
     @Test
@@ -291,7 +268,7 @@ class SelectionCoordinatorTest extends UnitTest {
         selectLine(coordinator, emptyLine);
 
         assertThat(coordinator.canSelectAll()).isFalse();
-        assertThat(coordinator.getSelection()).isNull();
+        assertThat(coordinator.getSelectedElementRange()).isNull();
     }
 
     /**
@@ -319,8 +296,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var tie = ((NoteElement) song.getLine(TIE_ANCHOR_LINE_INDEX).getElement(0)).tie();
         assertThat(tie).isNotNull();
 
-        coordinator.activateLine(song.getLine(TIE_END_LINE_INDEX));
-        coordinator.select(new HitTarget.Tie(tie));
+        coordinator.select(song.getLine(TIE_END_LINE_INDEX), new HitTarget.Tie(tie));
     }
 
     static Stream<RepaintCase> repaintCases() {

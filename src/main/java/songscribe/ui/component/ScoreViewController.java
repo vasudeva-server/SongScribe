@@ -506,7 +506,7 @@ public final class ScoreViewController {
         // here rather than being reached into from the playback controller. Guarded because
         // clearSelection() posts a MusicSelectionDidChangeNotification even when there was
         // nothing selected.
-        if (state == PlaybackState.REWOUND && score.getSelection() != null) {
+        if (state == PlaybackState.REWOUND && score.getSelectedElementRange() != null) {
             score.clearSelection();
         }
 
@@ -518,7 +518,7 @@ public final class ScoreViewController {
         // Selecting music after a rewind means the next Play should start at that selection
         // rather than at the top of the song. Ignore the cleared case, which is the rewind
         // itself reaching this handler via clearSelection() above.
-        if (score.getSelection() != null) {
+        if (score.getSelectedElementRange() != null) {
             PlaybackController.selectionDidChange();
         }
     }
@@ -589,7 +589,7 @@ public final class ScoreViewController {
      * them would latch both duration action groups empty.
      */
     private void endSelectionEdit() {
-        selectionCoordinator.getActionReflector().restoreSelectedActionStates();
+        score.getActionReflector().restoreSelectedActionStates();
         score.clearSelection();
     }
 
@@ -613,25 +613,17 @@ public final class ScoreViewController {
             song.withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
                 line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
-            selectionCoordinator.getActionReflector().restoreSelectedActionStates();
+            score.getActionReflector().restoreSelectedActionStates();
             score.clearSelection();
             return;
         }
 
         var range = selectionCoordinator.getRange();
 
-        // hasDecorationSelection() rather than a null check on the target: a whole-line
-        // selection is also a target now, and it is deleted by the canDeleteLine branch
-        // below rather than by deleteSelectedTarget.
-        var selectedTarget = selectionCoordinator.hasDecorationSelection()
-            ? selectionCoordinator.getSelectedTarget()
-            : null;
-        var targetLine = selectionCoordinator.getActiveLine();
-
         if (range != null) {
             // Name the undo step from the categories of the user-selected elements
             // (computed before removal, while they are still present on the line).
-            var selectedTypes = range.line().getElements(range.range()).stream()
+            var selectedTypes = range.elementRange().elements().stream()
                 .map(StaffElement::getType)
                 .toList();
 
@@ -642,9 +634,10 @@ public final class ScoreViewController {
 
         var outcome = EditOutcome.ACCEPTED;
 
-        if (selectedTarget != null && targetLine != null) {
-            outcome = deleteSelectedTarget(targetLine, selectedTarget);
-        } else if (score.canDeleteLine()) {
+        var target = selectionCoordinator.getTarget();
+
+        // A whole-line selection is a target too, so it is tested ahead of the other targets.
+        if (selectionCoordinator.isLineSelected()) {
             var line = selectionCoordinator.requireSelectedLine();
 
             if (!SplitWordPrompt.confirmDeletion(line)) {
@@ -661,6 +654,8 @@ public final class ScoreViewController {
                 song.deleteLine(line.index());
                 startingMarkStep.run();
             });
+        } else if (target != null) {
+            outcome = deleteSelectedTarget(target.line(), target.target());
         }
 
         if (outcome == EditOutcome.ACCEPTED) {

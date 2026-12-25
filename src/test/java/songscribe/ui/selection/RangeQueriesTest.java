@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
@@ -99,7 +100,7 @@ class RangeQueriesTest extends UnitTest {
     void testTheTieToggleAcceptsASelectionThatNamesOneTieThatHolds(TieSelectionCase testCase) {
         var song = testCase.song().get();
         var selected = testCase.selected();
-        var selection = new ElementSelection(song.getLine(selected.line()), selected.range());
+        var selection = new ElementRangeInLine(song.getLine(selected.line()), selected.range());
 
         assertThat(RangeQueries.canToggleTie(selection)).isEqualTo(testCase.accepted());
     }
@@ -170,7 +171,7 @@ class RangeQueriesTest extends UnitTest {
     @MethodSource("trillSelectionCases")
     void testATrillCoversTheSelectionFromItsFirstPitchedNoteToItsLast(TrillSelectionCase testCase) {
         var line = lineOf(testCase.elements().get().toArray(StaffElement[]::new));
-        var selection = new ElementSelection(line, wholeRangeOf(line));
+        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
         var answer = RangeQueries.trillOver(selection);
         var trilled = testCase.trilled();
 
@@ -218,7 +219,7 @@ class RangeQueriesTest extends UnitTest {
     void testATripletIsOfferedOnlyForASelectionTheStrictRulesAccept(TupletSelectionCase testCase) {
         var elements = testCase.elements().get();
         var line = buildSong(builder -> elements.forEach(builder::append)).getLine(FIRST_LINE);
-        var selection = new ElementSelection(line, wholeRangeOf(line));
+        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
 
         assertThat(RangeQueries.tupletToggleInfo(selection).validGrades().contains(TupletGrade.TRIPLET))
             .isEqualTo(testCase.offered());
@@ -370,7 +371,7 @@ class RangeQueriesTest extends UnitTest {
     }
 
     private static HairpinResolution resolveHairpin(Line line, ElementRange selection, Hairpin.Kind kind) {
-        return RangeQueries.resolveHairpin(new ElementSelection(line, selection), kind);
+        return RangeQueries.resolveHairpin(new ElementRangeInLine(line, selection), kind);
     }
 
     /** A line of quavers long enough for {@code extent}, holding a crescendo over {@code crescendo}. */

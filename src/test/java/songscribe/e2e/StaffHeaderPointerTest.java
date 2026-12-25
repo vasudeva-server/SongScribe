@@ -91,10 +91,10 @@ class StaffHeaderPointerTest extends E2ETest {
             app.pause();
         }
 
-        var selection = AppDriver.readOnEventThread(() -> score.scoreView().getSelection());
+        var elementRange = AppDriver.readOnEventThread(() -> score.scoreView().getSelectedElementRange());
         var lastIndex = AppDriver.readOnEventThread(
             () -> score.song().getLine(FIRST_LINE).effectiveElementCount() - 1);
-        assertThat(selection.range().begin()).as("from the first note").isZero();
-        assertThat(selection.range().end()).as("to the last note").isEqualTo(lastIndex);
+        assertThat(elementRange.range().begin()).as("from the first note").isZero();
+        assertThat(elementRange.range().end()).as("to the last note").isEqualTo(lastIndex);
     }
 }

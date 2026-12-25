@@ -32,6 +32,7 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementChange;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
@@ -62,7 +63,6 @@ import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionActionApplier;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
@@ -167,9 +167,9 @@ public class UIAction extends AbstractAction {
          * Mutates nothing: the line changes only when the plan's mutation runs.
          *
          * @return the plan, or {@code null} when the action changes no element of
-         *     {@code selection}
+         *     {@code elementRange}
          */
-        SelectionActionApplier.@Nullable Plan plan(ElementSelection selection, Toggle toggle);
+        SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle);
 
         default boolean widensColumn() {
             return false;
@@ -185,12 +185,12 @@ public class UIAction extends AbstractAction {
         ElementWrite<? super E> writeFor(Line line, int index, E element, Toggle toggle);
 
         @Override
-        default SelectionActionApplier.@Nullable Plan plan(ElementSelection selection, Toggle toggle) {
-            var line = selection.line();
+        default SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle) {
+            var line = elementRange.line();
             var changes = new ArrayList<SelectionActionApplier.PendingChange>();
             var plannedWrites = new ArrayList<Runnable>();
 
-            forEachAdmitted(this, selection, (admitted, index) -> {
+            forEachAdmitted(this, elementRange, (admitted, index) -> {
                 var write = writeFor(line, index, admitted, toggle);
                 changes.add(new SelectionActionApplier.PendingChange(index, write.applied(admitted)));
                 plannedWrites.add(() -> line.write(admitted, write));
@@ -232,7 +232,7 @@ public class UIAction extends AbstractAction {
         StaffElement createReplacement(E element);
 
         @Override
-        default SelectionActionApplier.@Nullable Plan plan(ElementSelection selection, Toggle toggle) {
+        default SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle) {
             if (toggle == Toggle.REMOVE) {
                 return null;
             }
@@ -240,13 +240,13 @@ public class UIAction extends AbstractAction {
             var newElements = new TreeMap<Integer, StaffElement>();
 
             forEachAdmitted(
-                this, selection, (admitted, index) -> newElements.put(index, createReplacement(admitted)));
+                this, elementRange, (admitted, index) -> newElements.put(index, createReplacement(admitted)));
 
             if (newElements.isEmpty()) {
                 return null;
             }
 
-            var line = selection.line();
+            var line = elementRange.line();
             var replacement = new ElementChange.Replacement(line, newElements);
             var changes = newElements.entrySet().stream()
                 .map(pair -> new SelectionActionApplier.PendingChange(pair.getKey(), pair.getValue()))
@@ -261,10 +261,10 @@ public class UIAction extends AbstractAction {
     }
 
     private static <E extends StaffElement> void forEachAdmitted(
-        Reflectable<E> action, ElementSelection selection, ObjIntConsumer<E> visit) {
+        Reflectable<E> action, ElementRangeInLine elementRange, ObjIntConsumer<E> visit) {
 
-        var line = selection.line();
-        var bounds = selection.range();
+        var line = elementRange.line();
+        var bounds = elementRange.range();
 
         for (var i = bounds.begin(); i <= bounds.end(); i++) {
             var admitted = action.admit(line.getElement(i));
@@ -442,7 +442,7 @@ public class UIAction extends AbstractAction {
         // If an action is going to be enabled based on a single flag,
         // we have to check the entire context to see if the action can in fact be enabled.
         var scoreView = getScoreView();
-        var activeSelection = hasActiveSelection();
+        var activeSelection = hasSelectedElements();
         var enable =
             enableFromInsertionPointMode() &&
                 enableInSelectMode(scoreView) &&
@@ -472,7 +472,7 @@ public class UIAction extends AbstractAction {
     protected boolean enableInSelectMode(ScoreView score) {
         return (
             !hasFlag(Flag.DISABLE_IN_SELECT_MODE) ||
-                !score.getSelectionCoordinator().isInSelectMode()
+                !score.isInSelectMode()
         );
     }
 
@@ -489,7 +489,7 @@ public class UIAction extends AbstractAction {
      */
     protected boolean enableFromSelectionSize(ScoreView score) {
         if (hasFlag(Flag.ENABLE_WHEN_LINE_SELECTED)
-                && score.getSelectionCoordinator().hasLineSelection()) {
+                && score.getSelectionCoordinator().isLineSelected()) {
             return true;
         }
 
@@ -661,7 +661,7 @@ public class UIAction extends AbstractAction {
     protected boolean enableFromLineSelection(ScoreView scoreView) {
         return (
             !hasFlag(Flag.DISABLE_WHEN_LINE_SELECTED) ||
-                !scoreView.getSelectionCoordinator().hasLineSelection()
+                !scoreView.getSelectionCoordinator().isLineSelected()
         );
     }
 
@@ -700,20 +700,20 @@ public class UIAction extends AbstractAction {
         }
 
         var score = getScoreView();
-        var selection = score.getSelectionCoordinator().getSelection();
+        var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
 
-        if (selection == null) {
+        if (elementRange == null) {
             return false;
         }
 
-        SelectionActionApplier.apply(score, selection, applicable, Toggle.of(applicable.isSelected()));
+        SelectionActionApplier.apply(score, elementRange, applicable, Toggle.of(applicable.isSelected()));
         return true;
     }
 
-    private boolean hasActiveSelection() {
+    private boolean hasSelectedElements() {
         return getScoreView()
             .getSelectionCoordinator()
-            .hasActiveSelection();
+            .hasSelectedElements();
     }
 
     /**

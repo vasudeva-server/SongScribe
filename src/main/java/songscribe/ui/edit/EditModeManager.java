@@ -48,7 +48,6 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
-import songscribe.ui.selection.SelectionCoordinator;
 
 /**
  * Manages edit mode state for the ScoreView.
@@ -62,12 +61,8 @@ public final class EditModeManager {
     private static EditModeManager INSTANCE = null;
 
     /** Must be called exactly once, during ScoreView construction. */
-    public static void init(
-        SelectionCoordinator selectionCoordinator,
-        ScoreActions scoreActions,
-        ScoreView scoreView
-    ) {
-        INSTANCE = new EditModeManager(selectionCoordinator, scoreActions, scoreView);
+    public static void init(ScoreActions scoreActions, ScoreView scoreView) {
+        INSTANCE = new EditModeManager(scoreActions, scoreView);
     }
 
     private static EditModeManager instance() {
@@ -98,13 +93,9 @@ public final class EditModeManager {
     @Nullable
     private Insertion lastInsertion = null;
 
-    private EditModeManager(
-        SelectionCoordinator selectionCoordinator,
-        ScoreActions scoreActions,
-        ScoreView scoreView
-    ) {
+    private EditModeManager(ScoreActions scoreActions, ScoreView scoreView) {
         this.scoreActions = scoreActions;
-        graceModeManager = new GraceModeManager(selectionCoordinator);
+        graceModeManager = new GraceModeManager(scoreView.getActionReflector());
         insertionPointMode = new InsertionPointMode(scoreView);
         pasteModeManager = new PasteModeManager(scoreView, insertionPointMode);
         MessageSubscription.addProcessListener(this);

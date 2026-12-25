@@ -44,6 +44,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Fixtures;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -70,7 +71,6 @@ import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
-import songscribe.ui.selection.ElementSelection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -277,8 +277,8 @@ final class ScoreDriver {
     }
 
     /** Null when no element is selected. */
-    @Nullable ElementSelection selection() {
-        return GuiActionRunner.execute(() -> scoreView().getSelection());
+    @Nullable ElementRangeInLine selection() {
+        return GuiActionRunner.execute(() -> scoreView().getSelectedElementRange());
     }
 
     void deselectAll() {

@@ -229,9 +229,6 @@ the reason for it is still in hand.
   package one by one.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
-- **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
-  switch over `Mutation` with no `default` arm. A new mutation that moves element indices compiles
-  there only after the selection pass decides how it splices.
 - **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
   (`ui/action/UIAction.java:186`) answers an `ElementWrite<? super E>` for an element; `plan`
   applies it to a stand-in clone through `ElementWrite.applied`, and the plan's mutation lands it
@@ -306,10 +303,7 @@ the reason for it is still in hand.
   above.
 - **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and
   `e2e/PlaybackTest.testTheButtonTogglesItsSelectedState` are untriaged: their subject is an action bound to a preference.
-- **→ Pass 20.** `ui/selection/SelectionCoordinatorTest` and `e2e/SelectAllElementsTest` were added
-  by pass 14c, and `ui/selection/RangeQueriesTest` was changed by it. Pass 18d added the cases of the
-  redraw and of a line that moves to `SelectionCoordinatorTest`. The other cases are untriaged: their
-  subject is the selection.
+- **→ Pass 20b.** `ui/selection/RangeQueriesTest` was changed by pass 14c, and is untriaged.
 - **→ Pass 25v.** `e2e/ScoreModeKeysTest` and four methods of `e2e/CommandUndoTest`
   (`testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt`,
   `testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt`,
@@ -323,21 +317,15 @@ the reason for it is still in hand.
   `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
   written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
   `ui/component/TupletPopupButton.java:78` (`LOW`), `ui/action/TrillAction.java:91` (`LOW`),
-  `ui/action/TupletAction.java:105` (`LOW`), `ui/selection/SelectionCoordinator.java:582` (`HIGH`)
-  and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
+  `ui/action/TupletAction.java:105` (`LOW`)
+  and `ActionReflector.songDidChangeReflectSelection` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
-- **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
-  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:223`), so
-  `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
-  `Disposable` (`lifecycle/Disposable.java:26-27` bars that). The owner decides whether each has an
-  owner, and whether it stays reachable.
-- **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:349`)
-  folds the selected range over `notification.getBatch().mutations()` with
-  `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the
-  fold, including the end-of-range backstop the method's Javadoc keeps. It belongs on `Range`,
-  which pass 20 owns, and not on `MutationBatch`, which would then depend on `ui/selection`.
-- **→ Pass 20.** `RangeQueries.trillOver` (`ui/selection/RangeQueries.java:497`) narrows the selection to
+- **→ Pass 20c.** `ActionReflector` looks like a process-lifetime class implementing `Disposable`
+  (`lifecycle/Disposable.java:26-27` bars that): `ScoreView`, which constructs and holds it, is a
+  process listener (`MessageSubscription.addProcessListener` in its constructor). Decide whether
+  `ActionReflector` has an owner, and whether it stays reachable.
+- **→ Pass 20b.** `RangeQueries.trillOver` (`ui/selection/RangeQueries.java:497`) narrows the selection to
   its first and last pitched note with two loops of its own, then calls `Trill.spanning`. Which selected
   elements a span covers is a rule of the span: `RangeQueries.firstSecondEnding` (`:485`) only delegates
   to `Ending.spanningContentOf` (`dom/Ending.java:150`), which narrows with
@@ -723,7 +711,7 @@ the reason for it is still in hand.
 - **→ Pass 19f.** `StaffHeader` and `CautionaryKeySignature` have no common supertype, by decision of pass 18h:
   add none for the two renderers. `StaffHeaderRenderer` does not implement `ElementRenderer`, because the header
   is no element. The metrics of the header are private to `StaffHeader`; the renderer reads its positions.
-- **→ Pass 20, 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
+- **→ Pass 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
   the preview, a pending paste and a drag over the staff header.
 - **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
   is untriaged: its subject is the click that replaces the barline of a cautionary.
@@ -767,7 +755,7 @@ the reason for it is still in hand.
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:169`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
-- **→ Pass 18p, Pass 19c, Pass 19e, Pass 19g, Pass 19h, Pass 20, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 18p, Pass 19c, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part, and
   `Selectable.isLiveOn` stays on the target. Do not add a second hierarchy in `ui/selection`: each kind
   would repeat the components of a `HitTarget` kind, with a conversion at each boundary. The five span

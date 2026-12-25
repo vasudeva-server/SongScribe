@@ -301,7 +301,7 @@ public final class PreviewElementManager {
             return null;
         }
 
-        if (lc.getScoreView().getMode() == Mode.SELECT || !lc.isPreviewElementVisible()) {
+        if (lc.getScoreView().isInSelectMode() || !lc.isPreviewElementVisible()) {
             return null;
         }
 

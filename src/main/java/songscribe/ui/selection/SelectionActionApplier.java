@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.TreeMap;
 
 import songscribe.Strings;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
@@ -76,17 +77,17 @@ public final class SelectionActionApplier {
      */
     public static void apply(
         ScoreView score,
-        ElementSelection selection,
+        ElementRangeInLine elementRange,
         UIAction.SelectionApplicable<?> action,
         UIAction.Toggle toggle) {
 
-        var plan = action.plan(selection, toggle);
+        var plan = action.plan(elementRange, toggle);
 
         if (plan == null) {
             return;
         }
 
-        var line = selection.line();
+        var line = elementRange.line();
 
         if (plan.widensColumn()) {
             var verdict = EditFitGate.judge(projectedEdit(line, plan.changes()), score.getLyricMeasurement());
@@ -100,7 +101,10 @@ public final class SelectionActionApplier {
 
         song.withModification(() -> {
             plan.mutation().run();
-            song.whenAccepted(score.getSelectionCoordinator()::invalidateSelectionCaches);
+            song.whenAccepted(() -> {
+                score.getSelectionCoordinator().invalidateSelectionCaches();
+                score.getActionReflector().invalidateReflectionGuard();
+            });
         });
     }
 

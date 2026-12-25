@@ -42,8 +42,9 @@ public interface InputHandlerCallback {
 
     Mode getMode();
 
-    ScoreViewController getController();
+    boolean isInSelectMode();
 
+    ScoreViewController getController();
 
     @Nullable Window getWindow();
 
