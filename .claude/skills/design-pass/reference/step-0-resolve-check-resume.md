@@ -83,8 +83,15 @@ Find the row as *With no row number* above states, with the open passes listed a
 - each row above it that is not free, with the open pass or the rule that holds
   that row back.
 
+**End with the command that runs the row**, alone in a code block tagged `text`,
+so that the user can copy it. Leave out the `/` at its start:
+
+```text
+design-pass <row>
+```
+
 Where no row is free, or no ⏳ row is left, say what items 3 and 4 of that list
-state.
+state, and show no command.
 
 **Change nothing.** Make no record, no worktree and no session, claim nothing from
 the register, and do not ask whether to start the row. `next` with `check-passed`
