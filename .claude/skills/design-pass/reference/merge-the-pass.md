@@ -35,10 +35,10 @@ changes `develop`. Load a deferred tool with `ToolSearch` first.
 3. **Close the IDE project.** The argument is the name of the directory of the worktree:
 
    ```bash
-   osascript scripts/close-ide-project.scpt design-pass-<row>
+   osascript scripts/close-ide-project.applescript design-pass-<row>
    ```
 
-   The script brings IntelliJ IDEA to the front. It reports no error when it finds no
+   The script brings IntelliJ IDEA to the front for a moment. It reports no error when it finds no
    window of that project. When it prints an error, say what it printed, and stop.
 4. **Merge.**
 
