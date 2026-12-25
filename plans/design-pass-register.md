@@ -121,8 +121,8 @@ decides which free row of a lane is taken first. It does not make a row wait.
 
 - it extends or implements a type of that row: a subclass, or a type that is a
   `PrefsValue`;
-- the pass of that row moves code into or out of its types, as row 18n waits for
-  row 18i4;
+- the pass of that row moves code into or out of its types, as row 25v waits for
+  row 25r;
 - it is an aggregate, which holds or starts every system above it: rows 18q, 24j,
   25z, 28e and 30.
 
@@ -220,8 +220,8 @@ was split belongs to its parts: each part's pass takes the findings about its ty
 
 **A merge joins the numbers; it never drops one.** The *#* cell of a row that holds
 several systems holds each of their numbers, joined with ` + `, as in
-`18i3 + 18i4 + 18i5`. The first number names the pass: `/design-pass 18i3`, with its
-record in `plans/design-pass-18i3/`. Any number of the cell resolves to the row, in a
+`18o + 18p`. The first number names the pass: `/design-pass 18o`, with its
+record in `plans/design-pass-18o/`. Any number of the cell resolves to the row, in a
 command and in a *Notes* cell, and the pass claims the findings of `carry-forward.md`
 that are tagged with any of them. A split of such a row deals its numbers out to the
 new rows, and suffixes a number only where its own system splits.
@@ -236,17 +236,16 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18i3 + 18i4 + 18i5 | Span mark geometry | `layout`: `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | 🔄 | Layout | *Independent.* |
 | 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | Layout | *Independent.* |
 | 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | Layout | *Independent.* |
 | 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | Layout | *Independent.* |
-| 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | Layout | After 18i5, which takes the right edge of an ending's ink out of `LayoutResult.DecorationLayout.Volta`. |
-| 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | After 18i4, which takes the slope and the clearance of the tuplet bracket out of `StructuralStacker`. |
+| 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | Layout | *Independent.* |
+| 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | *Independent.* |
 | 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. `InsertionSpacingCalculator.calculateInsertion` reads a `LayoutResult` (18m). |
-| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18i3 to 18p: it takes every system of row 18. |
+| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18j to 18p: it takes every system of row 18. |
 | 19c | Render context | `ui/renderer`: `LineInvariants`, `ElementFrame`, `ColorPriority`, `ScoreColors`, `SelectionProvider`, `ElementRenderer`, `RenderingUtils` | ⏳ | Renderers | *Independent.* `LineInvariants` reads `LayoutResult` (18m), and `ElementFrame` reads `DecorationLayouts` (18m) and `NoteAttachedStacker` (18n). |
 | 19e + 19f | Element and staff end renderers | `ui/renderer`: `StaffElementRenderer`, `RestRenderer`, `BarRenderer`, `ArticulationRenderer`, `StaffHeaderRenderer`, `KeySignatureRenderer`; `shape`: `AccentShape` | ⏳ | Renderers | After 19c: the four element renderers implement `ElementRenderer`. `StaffHeaderRenderer` and `KeySignatureRenderer` read the render context (19c), and they draw a `StaffHeader` and a `CautionaryKeySignature`. `AccentShape` is here because it is the ink of the accent articulation; no renderer names it. |
-| 19d + 19g | Glyph run and span renderers | `ui/renderer`: `GlyphRun`, `ScaledGlyph`, `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | *Independent.* `GlyphRun` reads `RenderingUtils.MUSIC_FONT` (19c), and the renderers read the span geometry types (18i3 to 18i5). |
+| 19d + 19g | Glyph run and span renderers | `ui/renderer`: `GlyphRun`, `ScaledGlyph`, `BeamGroupRenderer`, `TieRenderer`, `HairpinRenderer`, `TrillRenderer`, `TupletRenderer`, `EndingRenderer`; `shape`: `HairpinShape`, `TupletBracketShape`, `EndingBracketShape` | ⏳ | Renderers | *Independent.* `GlyphRun` reads `RenderingUtils.MUSIC_FONT` (19c). |
 | 19h + 19i + 19j | Attachment, lyric and attribution renderers | `ui/renderer`: `AttachmentRenderer`, `PlacedAttachment`, `DecorationContentRenderer`, `AnnotationRenderer`, `MetronomeRenderer`, `TempoChangeRenderer`, `BeatChangeRenderer`, `SongTempoMarkRenderer`, `DynamicMarkingRenderer`, `FermataRenderer`, `LyricTextRenderer`, `LyricConnectorRenderer`, `AttributionRenderer` | ⏳ | Renderers | After 19c: `LyricTextRenderer` implements `ElementRenderer`. The renderers read the render context (19c). Each attachment renderer reads a `DecorationLayout` (18m), and the two lyric renderers read `LyricBoxLayout` and `LyricConnectorLayout` (18k). |
 | 20a | Selection | `ui/selection`: `Selection`, `ElementSelection`, `SelectionCoordinator`, `SelectionCache`, `SelectionDragTracker` | ⏳ | Actions | *Independent.* `SelectionCoordinator` reads `Mode` (26d). *Up the table:* `ActionReflector` (20c), `UIAction` (24a) and `LineComponent` (25s). |
 | 20b + 26f1 | Range eligibility and edit operations | `ui/selection`: `RangeQueries`, `TupletToggleInfo`; `ui`: `MusicEditOperations`, `SlideOperations`, `EditResult` | ⏳ | Actions | *Independent.* The operations read `ElementSelection` and `SelectionCoordinator` (20a). Above row 24a because the actions and the score view read these types. |

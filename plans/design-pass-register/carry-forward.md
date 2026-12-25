@@ -575,11 +575,29 @@ the reason for it is still in hand.
   delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
   `HitRegionBuilder.java:95`, `LineSelectionHandler.java:169`, and in the e2e tree
   `ScoreDriver.java:650`, `MessagesPanelTest.java:523` and `MessagesPanelDriver.java:309`.
+- **→ Pass 18n.** `StackingUtils.STAFF_TOP_Y_SS` and `STAFF_BOT_Y_SS` (`layout/stacking/StackingUtils.java`)
+  derive from `StaffPosition.OUTERMOST_STAFF_LINE_SP * Staff.HALF_SPACE_SS` the Y that `Staff.STAFF_HALF_SS`
+  gives. `TupletGeometry` and `OpticalSpacing` read `Staff.STAFF_HALF_SS`.
+- **→ Pass 18n.** `StructuralStacker.stackTuplets` gathers what each column presents
+  (`TupletGeometry.ColumnObstacle`) and passes the list to `BracketExtent.clearanceChord`, which owns the slope
+  and the clearance together. Do not split it into two operations: a rise computed from other obstacles or over
+  another width would then compile. The list leaves out rests only. A barline, a breath mark or a key change
+  inside a loaded tuplet stays in it, because the bracket clears it; the slope reads the notes only. The list
+  always holds a note, because `TupletValidator` requires one, so add no guard for an empty list.
+- **→ Pass 18p, Pass 19g.** The ink of a span mark has one owner in `layout`, and the renderer and the hit region
+  both read it: `TupletGeometry.BracketExtent.inkFootprint`, `BracketFrame.armInkBottomYAtSs` and
+  `numberCenterXSs`; `BracketRange.outlineSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
+  `BeamEnds`, which gives the extent of a beam from the outer edge of its first stem to that of its last. Add no
+  half stroke, arm depth or stem offset in a reader.
+- **→ Pass 18p.** `LayoutHitTesterTest.testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast` was added by
+  pass 18i3 and is untriaged.
 - **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
   `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:614-642`), and
-  `TupletGeometry.BracketFrame.from(…, LayoutResult)` goes.
-  `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (18i4) and is the type
-  that the layout entry stores. The stacker (18n) writes the edges when it places the tuplet, and the
+  `TupletGeometry.BracketFrame.from(…, LayoutResult)` goes. Until then `BracketFrame` is a class with a private
+  constructor, because its extent and its layout both state the anchor X and the width.
+  `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (reviewed) and is the type
+  that the layout entry stores. It is a class with a private constructor too: a record would accept a run
+  narrower than the least width, by which `clearanceChord` and `Sloped.topYAtSs` divide. The stacker (18n) writes the edges when it places the tuplet, and the
   renderer and the hit region read them.
   The entry takes its highest Y over the ink of the bracket (`BracketExtent.inkFootprint`).
   `LayoutResult.DecorationLayout.Sloped.highestYSs` reads the height only over the run, so for a steep rising
