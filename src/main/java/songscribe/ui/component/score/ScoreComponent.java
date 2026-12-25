@@ -187,12 +187,16 @@ public abstract class ScoreComponent extends JComponent {
         return contentXViewPx;
     }
 
-    protected float resolveContentX(String text, Font font, FontRenderContext context) {
+    /**
+     * @param font    the font that draws the text, zoom included
+     * @param context from the graphics that draws the text
+     */
+    protected float resolveContentXViewPx(String text, Font font, FontRenderContext context) {
         if (contentXViewPx != null) {
             return contentXViewPx;
         }
 
-        var textWidth = textBlockWidth(text, font, context);
+        var textWidth = textBlockWidthViewPx(text, font, context);
         // The measured text width comes from a zoom-scaled font, so center it against the
         // view-scaled (zoomed) line width, not the document-pixel width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
@@ -203,14 +207,12 @@ public abstract class ScoreComponent extends JComponent {
 
     /**
      * The widest line's <em>advance</em>, not its ink width: centering an ink width against a
-     * pen origin displaces the text by the first glyph's left side bearing. Lives here, not in
-     * {@link TextMeasurement}, because it measures in a zoom-scaled font at paint time, whereas
-     * {@link TextMeasurement} answers in zoom-free document scale.
+     * pen origin displaces the text by the first glyph's left side bearing.
      *
      * @param font    the font that draws the text, zoom included
      * @param context from the graphics that draws the text
      */
-    protected static double textBlockWidth(String text, Font font, FontRenderContext context) {
+    protected static double textBlockWidthViewPx(String text, Font font, FontRenderContext context) {
         var maxWidth = 0d;
 
         for (var line : text.split("\n")) {
@@ -226,7 +228,7 @@ public abstract class ScoreComponent extends JComponent {
      * Draws each {@code \n}-separated line of {@code text} at the x of {@code firstBaseline}. The
      * first line's baseline is at the y of {@code firstBaseline}, and each later line's baseline
      * is one {@link TextMeasurement#fontMetrics} line height below the one before it, so the
-     * block fills exactly {@link #textLinesHeight} for the same text and font.
+     * block fills exactly {@link #textLinesHeightViewPx} for the same text and font.
      *
      * @param g2 the paint-time graphics, with the font to draw in already set
      */
@@ -243,7 +245,7 @@ public abstract class ScoreComponent extends JComponent {
     /**
      * The height that {@link #drawTextLines} fills with {@code text} set in {@code font}.
      */
-    protected static int textLinesHeight(String text, Font font) {
+    protected static int textLinesHeightViewPx(String text, Font font) {
         return TextMeasurement.fontMetrics(font).getHeight() * text.split("\n").length;
     }
 

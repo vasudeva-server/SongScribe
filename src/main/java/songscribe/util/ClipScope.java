@@ -28,8 +28,9 @@ import com.google.errorprone.annotations.MustBeClosed;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A try-with-resources scope in which a {@link Graphics2D} paints only inside a shape. It leaves
- * the clip and the transform as it found them.
+ * A scope in which a {@link Graphics2D} paints only where both a shape and the clip it already had
+ * allow. It leaves the clip and the transform as it found them. It restores nothing else: paint,
+ * font and stroke need a {@link GraphicsState}.
  */
 public final class ClipScope implements AutoCloseable {
 
@@ -45,7 +46,7 @@ public final class ClipScope implements AutoCloseable {
         clip = g2.getClip();
     }
 
-    /** @param shape in the user space of {@code g2}. The clip already set still applies. */
+    /** @param shape in the user space of {@code g2} */
     @MustBeClosed
     public static ClipScope narrow(Graphics2D g2, Shape shape) {
         var scope = new ClipScope(g2);

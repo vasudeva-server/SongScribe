@@ -13,7 +13,7 @@ Tests: none exists (`src/test/java/songscribe/util/` holds no test of them).
 | 1 Map | ✅ | ✅ | — | One system, *Paint state*: `GraphicsState`. No order to state, and no ownership question. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -27,9 +27,12 @@ None. *Carry-forward findings* held no item for row 19a.
 
 ## Findings raised
 
-- **→ Step 4.** The compiler now refuses a scope outside a try-with-resources (`MustBeClosedChecker`), so
-  these sentences state what the code holds: `dom/ProvisionalStamps.java`, "Use it only in a
-  try-with-resources statement", and the class Javadoc of `src/test/java/songscribe/undo/SongUndo.java`.
+- **→ Step 5.** The promises of the target are in the two class Javadocs: what `GraphicsState` and
+  `ClipScope` leave as found, and that `ClipScope` paints only inside both the shape and the earlier
+  clip. Each spans the opening call and `close`. No method has a contract of its own.
+- **→ The score view rows.** Spatial locals and parameters in `ui/component/score` lack a unit suffix
+  (`textWidth`, `maxWidth`, `unionWidth` among them). Waits for the pass that reads every member of
+  the package.
 - **→ Step 7b.** The paint of the partial beams changed: `BeamGroupRenderer` narrows the clip for a stub
   and does not replace it. Every renderer paints in the new scope.
 - **→ Pass 19b.** `RecordingGraphics2D.recordFill` (`:162-164`) ignores the clip, so a partial beam can
@@ -38,7 +41,7 @@ None. *Carry-forward findings* held no item for row 19a.
   sets that same color. Its other callers are not read.
 - **→ The score view rows.** `ScoreComponent.contentXViewPx` is null only while no text section has
   content, because `TextPanel.paintComponent` sets it before it paints its children. The centering
-  branch of `ScoreComponent.resolveContentX` then centers nothing. The x of the block can be a
+  branch of `ScoreComponent.resolveContentXViewPx` then centers nothing. The x of the block can be a
   value that `TextPanel` owns, with no `@Nullable` field on every `ScoreComponent`.
 - **→ The score view rows.** `ScoreComponent.java:263`, `TitlePreview.java:67` and
   `SongSettingsAttributionTab.java:603` set hints on Swing's own graphics and do not restore them,

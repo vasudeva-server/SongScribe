@@ -54,7 +54,8 @@ public class TranslationComponent extends ScoreComponent {
         return toViewPx(TRANSLATION_TOP_MARGIN_SS).positionPx();
     }
 
-    public double getTextWidth(FontRenderContext context) {
+    /** @param context from the graphics that draws the text */
+    public double getTextWidthViewPx(FontRenderContext context) {
         var song = getSong();
 
         if (!song.hasTranslation()) {
@@ -64,8 +65,8 @@ public class TranslationComponent extends ScoreComponent {
         var lyricsFont = zoomedFont(getFont());
 
         return Math.max(
-            textBlockWidth(headerText(song), headerFont(lyricsFont), context),
-            textBlockWidth(song.getTranslatedLyrics(), lyricsFont, context));
+            textBlockWidthViewPx(headerText(song), headerFont(lyricsFont), context),
+            textBlockWidthViewPx(song.getTranslatedLyrics(), lyricsFont, context));
     }
 
     @Override
@@ -88,7 +89,7 @@ public class TranslationComponent extends ScoreComponent {
             var headerText = headerText(song);
             var headerMetrics = TextMeasurement.fontMetrics(headerFont);
 
-            var x = resolveContentX(headerText, headerFont, g2.getFontRenderContext());
+            var x = resolveContentXViewPx(headerText, headerFont, g2.getFontRenderContext());
             var y = (float) (getMarginTop() + headerMetrics.getAscent());
 
             g2.drawString(headerText, x, y);
@@ -116,7 +117,7 @@ public class TranslationComponent extends ScoreComponent {
         var headerMetrics = TextMeasurement.fontMetrics(headerFont(lyricsFont));
         var height = (float) getMarginTop() + headerMetrics.getHeight();
         height += headerGap(lyricsFont);
-        height += textLinesHeight(translation, lyricsFont);
+        height += textLinesHeightViewPx(translation, lyricsFont);
 
         return new Dimension(
             toViewPx(song.getLineWidthSs()).sizePx(),

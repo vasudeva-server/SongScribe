@@ -34,9 +34,6 @@ import songscribe.message.notification.SongWasEditedNotification;
 /**
  * The undo history of a song that no window shows, with the edits that song delivers, in
  * arrival order. An edit of another song on the bus is not collected.
- *
- * <p>It is subscribed to the message bus until {@link #close()}, so a test closes it in a
- * {@code finally} block or a try-with-resources statement.
  */
 public final class SongUndo implements AutoCloseable {
 

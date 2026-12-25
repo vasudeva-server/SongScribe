@@ -86,7 +86,7 @@ public class TextPanel extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        var unionWidth = calculateUnionWidth(((Graphics2D) g).getFontRenderContext());
+        var unionWidth = calculateUnionWidthViewPx(((Graphics2D) g).getFontRenderContext());
 
         if (unionWidth > 0) {
             // The union width is measured with zoom-scaled fonts, so center against
@@ -107,12 +107,12 @@ public class TextPanel extends JPanel {
         super.paintComponent(g);
     }
 
-    private double calculateUnionWidth(FontRenderContext context) {
+    private double calculateUnionWidthViewPx(FontRenderContext context) {
         double maxWidth = 0;
 
-        maxWidth = Math.max(maxWidth, underLyricsComponent.getTextWidth(context));
-        maxWidth = Math.max(maxWidth, banglaLyricsComponent.getTextWidth(context));
-        maxWidth = Math.max(maxWidth, translationComponent.getTextWidth(context));
+        maxWidth = Math.max(maxWidth, underLyricsComponent.getTextWidthViewPx(context));
+        maxWidth = Math.max(maxWidth, banglaLyricsComponent.getTextWidthViewPx(context));
+        maxWidth = Math.max(maxWidth, translationComponent.getTextWidthViewPx(context));
 
         return maxWidth;
     }

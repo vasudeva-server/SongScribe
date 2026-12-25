@@ -31,9 +31,6 @@ import com.google.errorprone.annotations.MustBeClosed;
  * The accidental states that an edit gives its notes, held on the notes while the edit is measured
  * and before it is made. From construction to {@link #close} each note holds its new state, and
  * closing gives back the old state of every note that was not released. Nothing is recorded.
- *
- * <p>Use it only in a try-with-resources statement, because no undo step can take back a state that
- * is left on a note.
  */
 public final class ProvisionalStamps implements AutoCloseable {
 

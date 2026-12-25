@@ -63,8 +63,8 @@ public class FootnotesComponent extends ScoreComponent {
 
             var metrics = TextMeasurement.fontMetrics(font);
 
-            var textWidth = textBlockWidth(footnotes, font, g2.getFontRenderContext());
-            var x = calculateRenderX(textWidth);
+            var textWidth = textBlockWidthViewPx(footnotes, font, g2.getFontRenderContext());
+            var x = calculateRenderXViewPx(textWidth);
             var y = (float) (getMarginTop() + metrics.getAscent());
 
             drawTextLines(footnotes, new Point2D.Float(x, y), g2);
@@ -75,7 +75,7 @@ public class FootnotesComponent extends ScoreComponent {
      * The text width is capped at {@code MAX_WIDTH_PERCENTAGE} of the line width before
      * centering, so the result is never negative.
      */
-    private float calculateRenderX(double textWidth) {
+    private float calculateRenderXViewPx(double textWidth) {
         // The text width is measured with a zoom-scaled font, so center against the
         // view-scaled (zoomed) line width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
@@ -95,7 +95,7 @@ public class FootnotesComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var height = getMarginTop() + textLinesHeight(footnotes, zoomedFont(getFont()));
+        var height = getMarginTop() + textLinesHeightViewPx(footnotes, zoomedFont(getFont()));
 
         return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), height);
     }

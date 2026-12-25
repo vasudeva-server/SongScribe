@@ -44,14 +44,15 @@ public abstract class LyricsComponent extends ScoreComponent {
 
     protected abstract Font getLyricsFont();
 
-    public double getTextWidth(FontRenderContext context) {
+    /** @param context from the graphics that draws the text */
+    public double getTextWidthViewPx(FontRenderContext context) {
         var lyrics = getLyrics();
 
         if (lyrics.isEmpty()) {
             return 0;
         }
 
-        return textBlockWidth(lyrics, zoomedFont(getLyricsFont()), context);
+        return textBlockWidthViewPx(lyrics, zoomedFont(getLyricsFont()), context);
     }
 
     @Override
@@ -67,7 +68,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             g2.setFont(font);
             g2.setColor(Color.BLACK);
 
-            var x = resolveContentX(lyrics, font, g2.getFontRenderContext());
+            var x = resolveContentXViewPx(lyrics, font, g2.getFontRenderContext());
             var y = (float) (getMarginTop() + TextMeasurement.fontMetrics(font).getAscent());
 
             drawTextLines(lyrics, new Point2D.Float(x, y), g2);
@@ -82,7 +83,7 @@ public abstract class LyricsComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var height = getMarginTop() + textLinesHeight(lyrics, zoomedFont(getLyricsFont()));
+        var height = getMarginTop() + textLinesHeightViewPx(lyrics, zoomedFont(getLyricsFont()));
 
         return new Dimension(toViewPx(getSong().getLineWidthSs()).sizePx(), height);
     }

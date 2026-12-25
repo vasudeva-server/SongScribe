@@ -303,13 +303,8 @@ public final class GraphicUtils {
      *
      * @param points at least two points, open path. The first two and the last two should
      *               differ, or that end's round cap bulges half a width past the endpoint.
-     *               Fewer than two points draws nothing.
      */
     public static void drawPath(Graphics2D g2, Point2D[] points, double thicknessSs) {
-        if (points.length < 2) {
-            return;
-        }
-
         var halfWidthSs = thicknessSs / 2.0;
         var lastIndex = points.length - 1;
         var startSs = capInset(points[0], points[1], halfWidthSs);

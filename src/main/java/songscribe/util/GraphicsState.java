@@ -29,9 +29,9 @@ import java.awt.geom.AffineTransform;
 import com.google.errorprone.annotations.MustBeClosed;
 
 /**
- * A try-with-resources scope that leaves the paint, font, stroke and transform of a
- * {@link Graphics2D} as it found them. It restores nothing else: a clip needs a {@link ClipScope},
- * and rendering hints need a copy of the graphics.
+ * A scope that leaves the paint, font, stroke and transform of a {@link Graphics2D} as it found
+ * them. It restores nothing else: a clip needs a {@link ClipScope}, and rendering hints need a
+ * copy of the graphics.
  */
 public final class GraphicsState implements AutoCloseable {
 
