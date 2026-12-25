@@ -734,7 +734,10 @@ public abstract class BaseDialog implements Disposable {
         return true;
     }
 
-    /** The component that gets the standard padding in a dialog with no sidebar. */
+    /**
+     * The component that gets the standard padding in a dialog with no sidebar. Showing the dialog
+     * replaces the border of this component.
+     */
     protected JComponent getPaddedComponent() {
         return contentPanel;
     }
@@ -1019,6 +1022,7 @@ public abstract class BaseDialog implements Disposable {
         }
     }
 
+    /** The titled border of a section of a dialog. */
     protected static class StandardTitledBorder extends TitledBorder {
 
         private Insets insets = FlatLafKey.DIALOG_TITLED_BORDER_PADDING.get();
@@ -1066,6 +1070,7 @@ public abstract class BaseDialog implements Disposable {
             return insets;
         }
 
+        /** A border that paints as another one does, with a left inset of its own. */
         private static class LeftAdjustedBorder extends AbstractBorder {
 
             private final Border delegate;

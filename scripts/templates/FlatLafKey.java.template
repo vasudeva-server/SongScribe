@@ -11,7 +11,8 @@ import songscribe.error.RuntimeError;
 /**
  * A custom theme property of {@code FlatLaf.properties}, with the type of its value.
  *
- * <p>A value belongs to the look and feel that is installed. Read it again after the look and feel
+ * <p>A key can be read only while a look and feel of {@link songscribe.lookandfeel.AppLookAndFeel}
+ * is installed. A value belongs to that look and feel, so read it again after the look and feel
  * changes.
  */
 public final class FlatLafKey<T> {
@@ -26,6 +27,9 @@ public final class FlatLafKey<T> {
         this.type = type;
     }
 
+    /**
+     * @invariant writing to a returned value changes no later read
+     */
     public T get() {
         var value = UIManager.get(key);
 

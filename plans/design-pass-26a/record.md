@@ -24,7 +24,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 | 1 Map | ✅ | ✅ | — | One system, *Theme properties*: `FlatLafProps`, `FlatLafKey`, `FlatLaf.properties`, the generator script, its template and its Gradle task; no order; no unclear owner. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -62,9 +62,8 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4.** The Javadocs of `AppLookAndFeel`, `FlatLafKey` (in its template),
-  `ThemeAwareMatteBorder` and `UnitTest.installFlatLafDefaults` describe the tree of step 2: read each
-  against what step 3 builds.
+- **→ Step 5.** `FlatLafKey.get` has a full contract (writing to a returned value changes no later
+  read), and no test covers it.
 
 ## Domain promises decided
 

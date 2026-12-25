@@ -24,7 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
-/** Fails when no source file reads a constant of a {@link ConstantClass}. */
+/**
+ * Fails when the production sources do not read a constant of a {@link ConstantClass}. A read is the
+ * text {@code ClassName.CONSTANT} in a Java file, so a constant read only through a static import
+ * fails the build.
+ */
 final class CheckConstantUse {
 
     private CheckConstantUse() {}

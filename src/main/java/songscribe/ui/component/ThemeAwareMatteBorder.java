@@ -34,6 +34,7 @@ import songscribe.ui.FlatLafKey;
 /** A matte border whose color follows a change of the look and feel. */
 public class ThemeAwareMatteBorder extends AbstractBorder {
 
+    /** A side of a component that can get a line. */
     public enum Side { TOP, LEFT, BOTTOM, RIGHT }
 
     private static final int LINE_WIDTH_VIEW_PX = 1;

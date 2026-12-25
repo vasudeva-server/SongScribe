@@ -95,10 +95,10 @@ enum ConstantClass {
 
     abstract Set<String> keys(Path propertiesFile) throws IOException;
 
-    /** Maps the name of each constant to its declaration. */
+    /** @return the declaration of each constant, by the name of the constant */
     abstract SortedMap<String, String> declarations(Path propertiesFile) throws IOException;
 
-    /** Maps the name of each constant to its key. */
+    /** @return the key of each constant, by the name of the constant */
     SortedMap<String, String> constants(Path propertiesFile) throws IOException {
         var constants = new TreeMap<String, String>();
 

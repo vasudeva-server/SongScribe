@@ -50,10 +50,12 @@ final class FlatLafKeys {
 
     private FlatLafKeys() {}
 
+    /** @param key a custom key, which begins with {@value #PREFIX} */
     static String withoutPrefix(String key) {
         return key.substring(PREFIX.length());
     }
 
+    /** @return the custom keys of the file, without their selectors */
     static Set<String> read(Path propertiesFile) throws IOException {
         var keys = new TreeSet<String>();
 

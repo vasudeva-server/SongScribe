@@ -141,12 +141,8 @@ public abstract class UnitTest {
     }
 
     /**
-     * Installs a FlatLaf theme and registers the production FlatLaf.properties,
-     * making all {@code SongScribe.*} properties available via {@code UIManager}
-     * (and therefore via {@link songscribe.ui.FlatLafKey#get}).
-     *
-     * <p>Without it {@code FlatLafKey.get} treats the property as a missing resource and
-     * exits. Safe to call more than once; only the first call does the work.
+     * A test that reads a {@link songscribe.ui.FlatLafKey}, itself or through the code under test,
+     * calls this first. Safe to call more than once.
      */
     protected static void installFlatLafDefaults() throws Exception {
         if (flatLafInstalled) {

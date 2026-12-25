@@ -67,6 +67,7 @@ public final class AppearanceManager {
         }
     }
 
+    /** When the look and feel cannot be installed, the stored preference stays as it was. */
     public static void switchTheme(Appearance preference) {
         var currentPreference = getPreference();
 
@@ -107,9 +108,15 @@ public final class AppearanceManager {
 
         try {
             FlatAnimatedLafChange.showSnapshot();
-            UIManager.setLookAndFeel(lookAndFeel);
-            FlatLaf.updateUI();
-            FlatAnimatedLafChange.hideSnapshotWithAnimation();
+
+            // The snapshot covers each window until it is hidden, also when the change fails.
+            try {
+                UIManager.setLookAndFeel(lookAndFeel);
+                FlatLaf.updateUI();
+            } finally {
+                FlatAnimatedLafChange.hideSnapshotWithAnimation();
+            }
+
             return true;
         } catch (UnsupportedLookAndFeelException | RuntimeException e) {
             LOG.warn("Failed to switch theme: {}", e.getMessage());
