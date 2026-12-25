@@ -6,7 +6,8 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 
 **Target.** Production: `src/main/java/songscribe/ui/renderer/RecordingGraphics2D.java`,
 `src/main/java/songscribe/ui/renderer/DisplayList.java`. Tests:
-`src/test/java/songscribe/ui/renderer/DisplayListTest.java`.
+`src/test/java/songscribe/ui/renderer/DisplayListTest.java`,
+`src/test/java/songscribe/e2e/LineOverlayTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -17,7 +18,7 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -37,8 +38,5 @@ Run by `/design-pass 19b` — register row `19b`, *Ink recording*.
   clip or records the clipped ink.
 
 ## Findings raised
-
-- **→ Step 7.** The suite gate must run the e2e steps that show the preview element, the preview glissando of
-  a grace note, the insertion marker and the hit region of a fall. Step 3 changed the code of each.
 
 ## Domain promises decided

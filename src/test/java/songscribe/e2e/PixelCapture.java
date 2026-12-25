@@ -80,6 +80,22 @@ final class PixelCapture {
         return false;
     }
 
+    /** The smallest rectangle that holds every painted pixel, empty when none is painted. */
+    static Rectangle inkBounds(BufferedImage image) {
+        // A union ignores a rectangle only when its size is negative; an empty one adds its corner.
+        var bounds = new Rectangle(-1, -1);
+
+        for (var y = 0; y < image.getHeight(); y++) {
+            for (var x = 0; x < image.getWidth(); x++) {
+                if (new Color(image.getRGB(x, y), true).getAlpha() > 0) {
+                    bounds = bounds.union(new Rectangle(x, y, 1, 1));
+                }
+            }
+        }
+
+        return bounds;
+    }
+
     static boolean samePixels(BufferedImage first, BufferedImage second) {
         if (first.getWidth() != second.getWidth() || first.getHeight() != second.getHeight()) {
             return false;
