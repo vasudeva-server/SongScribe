@@ -43,11 +43,11 @@ public final class RestRenderer implements ElementRenderer<RestElement> {
         RestElement element,
         Graphics2D g2
     ) {
-        var restX = frame.resolveElementXSs(element, invariants);
-        var restY = calculateRestYSs(element, invariants.getMiddleLineYSs());
+        var restXSs = frame.resolveElementXSs(element, invariants);
+        var restYSs = calculateRestYSs(element, invariants.getMiddleLineYSs());
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(restX, restY);
+            g2.translate(restXSs, restYSs);
             g2.setFont(RenderingUtils.MUSIC_FONT);
             // Note: Don't set color here - respect the color set by the caller
             // (e.g., blue for insertion notes, black for song notes)

@@ -22,6 +22,7 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
@@ -44,39 +45,6 @@ public final class TrillRenderer {
         return INSTANCE;
     }
 
-    /**
-     * The layout's bounds are the trill's ink extent ({@link TrillGeometry#inkExtentSs}).
-     *
-     * @param g2          Graphics context with scale transform
-     * @param layout      the trill's layout, with offsets already applied
-     */
-    private void renderTrill(
-        Graphics2D g2,
-        Trill trill,
-        LayoutResult.DecorationLayout layout,
-        double trillTopYSs,
-        Color color
-    ) {
-        // SMuFL ornamentTrill glyph origin is at the baseline (bottom of glyph).
-        // trillTopYSs is the top, so offset down by the glyph height.
-        var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL);
-        var y = trillTopYSs + bbox.heightSs();
-        var xSs = layout.xSs();
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, xSs, y);
-
-            if (!TrillGeometry.isSingleNote(trill)) {
-                GlyphRun.startingAt(
-                    ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
-                    new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, xSs + layout.widthSs()),
-                    y
-                ).draw(g2);
-            }
-        }
-    }
-
     public void renderTrillsFromLine(
         Graphics2D g2,
         LineInvariants invariants,
@@ -92,8 +60,42 @@ public final class TrillRenderer {
                 new HitTarget.Trill(trill), trill.getAnchorElement(), invariants, frame);
             var trillTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
 
-            renderTrill(g2, trill, layout, trillTopYSs, color);
+            new TrillDrawing(g2, trill, layout, trillTopYSs, color).draw();
         }
     }
 
+    /**
+     * @param g2     graphics context, with the scale transform applied
+     * @param layout the trill's layout, with offsets applied; its bounds are the trill's ink extent
+     *               ({@link TrillGeometry#inkExtentSs})
+     */
+    private record TrillDrawing(
+        Graphics2D g2,
+        Trill trill,
+        LayoutResult.DecorationLayout layout,
+        double trillTopYSs,
+        Color color
+    ) {
+
+        void draw() {
+            // SMuFL ornamentTrill glyph origin is at the baseline (bottom of glyph).
+            // trillTopYSs is the top, so offset down by the glyph height.
+            var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL);
+            var ySs = trillTopYSs + bbox.heightSs();
+            var xSs = layout.xSs();
+
+            try (var _ = GraphicsState.save(g2)) {
+                g2.setColor(color);
+                RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.ORNAMENT_TRILL, new Point2D.Double(xSs, ySs));
+
+                if (!TrillGeometry.isSingleNote(trill)) {
+                    GlyphRun.startingAt(
+                        ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
+                        new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, xSs + layout.widthSs()),
+                        ySs
+                    ).draw(g2);
+                }
+            }
+        }
+    }
 }

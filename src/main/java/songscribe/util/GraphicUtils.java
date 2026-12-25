@@ -27,6 +27,7 @@ import java.awt.Image;
 import java.awt.MediaTracker;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
@@ -281,17 +282,15 @@ public final class GraphicUtils {
      * {@code [start, end]}, at any angle. Connected multi-segment paths use {@link #drawPath};
      * butt-capped lines must use neither.
      */
-    public static void drawRoundedLine(
-        Graphics2D g2, double x1, double y1, double x2, double y2, double thicknessSs
-    ) {
-        var dxSs = x2 - x1;
-        var dySs = y2 - y1;
+    public static void drawRoundedLine(Graphics2D g2, Line2D line, double thicknessSs) {
+        var dxSs = line.getX2() - line.getX1();
+        var dySs = line.getY2() - line.getY1();
         var lengthSs = Math.hypot(dxSs, dySs);
         var lineShape = new RoundRectangle2D.Double(
             0, -thicknessSs / 2.0, lengthSs, thicknessSs, thicknessSs, thicknessSs);
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(x1, y1);
+            g2.translate(line.getX1(), line.getY1());
             g2.rotate(Math.atan2(dySs, dxSs));
             g2.fill(lineShape);
         }

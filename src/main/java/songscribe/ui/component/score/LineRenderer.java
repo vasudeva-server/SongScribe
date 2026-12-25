@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 
 import songscribe.dom.Beam;
@@ -168,7 +169,8 @@ class LineRenderer {
             //               middleLineYSs + 1, middleLineYSs + 2
             for (var i = -2; i <= 2; i++) {
                 var centerY = middleLineYSs + i;
-                GraphicUtils.drawRoundedLine(g2, 0, centerY, lineWidth, centerY, staffLineThicknessSs);
+                var staffLine = new Line2D.Double(0, centerY, lineWidth, centerY);
+                GraphicUtils.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
             }
         }
     }

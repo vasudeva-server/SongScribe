@@ -23,6 +23,8 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -137,16 +139,6 @@ public final class RenderingUtils {
         return getDecorationColor(owner, invariants, frame);
     }
 
-    static void applyDecorationColor(
-        Graphics2D g2,
-        HitTarget target,
-        @Nullable StaffElement owner,
-        LineInvariants invariants,
-        ElementFrame frame
-    ) {
-        g2.setColor(decorationColor(target, owner, invariants, frame));
-    }
-
     static double layoutYToComponentYSs(double layoutYSs, LineInvariants invariants) {
         return layoutYToComponentYSs(layoutYSs, invariants.getMiddleLineYSs());
     }
@@ -159,7 +151,8 @@ public final class RenderingUtils {
         // Color is intentionally not set — inherited from caller so insertion notes
         // draw ledger lines in their own color.
         var thicknessSs = LedgerLine.THICKNESS_SS;
-        GraphicUtils.drawRoundedLine(g2, extent.leftSs(), ySs, extent.rightSs(), ySs, thicknessSs);
+        var line = new Line2D.Double(extent.leftSs(), ySs, extent.rightSs(), ySs);
+        GraphicUtils.drawRoundedLine(g2, line, thicknessSs);
     }
 
     /**
@@ -168,12 +161,11 @@ public final class RenderingUtils {
     static void drawBravuraGlyph(
         Graphics2D g2,
         SMuFLGlyph glyph,
-        double xSs,
-        double ySs
+        Point2D originSs
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setFont(MUSIC_FONT);
-            g2.drawString(glyph.asString(), (float) xSs, (float) ySs);
+            g2.drawString(glyph.asString(), (float) originSs.getX(), (float) originSs.getY());
         }
     }
 
@@ -184,7 +176,7 @@ public final class RenderingUtils {
      */
     static void drawDots(Graphics2D g2, DotRow row) {
         for (var dotXSs : row.xsSs()) {
-            drawBravuraGlyph(g2, SMuFLGlyph.AUGMENTATION_DOT, dotXSs, row.yOffsetSs());
+            drawBravuraGlyph(g2, SMuFLGlyph.AUGMENTATION_DOT, new Point2D.Double(dotXSs, row.yOffsetSs()));
         }
     }
 

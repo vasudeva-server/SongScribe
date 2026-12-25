@@ -21,6 +21,7 @@
 package songscribe.ui.component.score;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
@@ -120,7 +121,8 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(ScoreColors.getPreviewElementColor());
-            GraphicUtils.drawRoundedLine(g2, xSs, topYSs, xSs, bottomYSs, INSERTION_POINT_THICKNESS_SS);
+            var line = new Line2D.Double(xSs, topYSs, xSs, bottomYSs);
+            GraphicUtils.drawRoundedLine(g2, line, INSERTION_POINT_THICKNESS_SS);
         }
     }
 }

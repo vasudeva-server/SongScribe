@@ -28,18 +28,14 @@ None. *Carry-forward findings* held no item for row 19a.
 
 ## Findings raised
 
-- **→ The score view rows.** Spatial locals and parameters in `ui/component/score` lack a unit suffix
-  (`textWidth`, `maxWidth`, `unionWidth` among them). Waits for the pass that reads every member of
-  the package.
+- **→ The score view rows.** Spatial names in the rest of `ui/component/score`, such as `width` and
+  `height` in `MainPanel.getPreferredSize`, lack a unit suffix. Waits for the pass that reads every
+  member of the package.
 - **→ Pass 19b.** `RecordingGraphics2D.recordFill` (`:162-164`) ignores the clip, so a partial beam can
   record the whole beam shape as ink. Not verified.
 - **→ Pass 19c.** `SlideRenderer.java:159` passes `g2.getColor()` to `drawGlissando`, which saves and
   sets that same color. Its other callers are not read.
-- **→ The score view rows.** `ScoreComponent.contentXViewPx` is null only while no text section has
-  content, because `TextPanel.paintComponent` sets it before it paints its children. The centering
-  branch of `ScoreComponent.resolveContentXViewPx` then centers nothing. The x of the block can be a
-  value that `TextPanel` owns, with no `@Nullable` field on every `ScoreComponent`.
-- **→ The score view rows.** `ScoreComponent.java:263`, `TitlePreview.java:67` and
+- **→ The score view rows.** `ScoreComponent.initGraphics`, `TitlePreview.java:67` and
   `SongSettingsAttributionTab.java:603` set hints on Swing's own graphics and do not restore them,
   where `LineOverlayComponent` paints on a copy.
 

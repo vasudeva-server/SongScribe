@@ -22,6 +22,8 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
 
 import org.jspecify.annotations.Nullable;
 
@@ -211,12 +213,12 @@ public final class SlideRenderer {
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
-            GraphicUtils.drawRoundedLine(g2,
+            var line = new Line2D.Double(
                 glissando.startXSs(),
                 RenderingUtils.layoutYToComponentYSs(glissando.startYSs(), middleLineYSs),
                 glissando.endXSs(),
-                RenderingUtils.layoutYToComponentYSs(glissando.endYSs(), middleLineYSs),
-                GLISSANDO_STROKE_WIDTH_SS);
+                RenderingUtils.layoutYToComponentYSs(glissando.endYSs(), middleLineYSs));
+            GraphicUtils.drawRoundedLine(g2, line, GLISSANDO_STROKE_WIDTH_SS);
         }
     }
 
@@ -234,7 +236,8 @@ public final class SlideRenderer {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
-            RenderingUtils.drawBravuraGlyph(g2, SlideLayout.Fall.GLYPH, fall.originXSs(), originYSs);
+            RenderingUtils.drawBravuraGlyph(
+                g2, SlideLayout.Fall.GLYPH, new Point2D.Double(fall.originXSs(), originYSs));
         }
     }
 

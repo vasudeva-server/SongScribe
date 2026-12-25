@@ -24,8 +24,8 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
-import java.awt.font.FontRenderContext;
 import java.awt.geom.Point2D;
+import java.util.function.DoubleSupplier;
 
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
@@ -36,23 +36,27 @@ import songscribe.util.GraphicsState;
  */
 public abstract class LyricsComponent extends ScoreComponent {
 
-    protected LyricsComponent(ScoreView scoreView) {
+    private final DoubleSupplier blockLeftViewPx;
+
+    protected LyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
         super(scoreView);
+        this.blockLeftViewPx = blockLeftViewPx;
     }
 
     protected abstract String getLyrics();
 
     protected abstract Font getLyricsFont();
 
-    /** @param context from the graphics that draws the text */
-    public double getTextWidthViewPx(FontRenderContext context) {
+    protected abstract int marginTopViewPx();
+
+    public double getTextWidthViewPx() {
         var lyrics = getLyrics();
 
         if (lyrics.isEmpty()) {
             return 0;
         }
 
-        return textBlockWidthViewPx(lyrics, zoomedFont(getLyricsFont()), context);
+        return TextMeasurement.widestLineAdvance(zoomedFont(getLyricsFont()), lyrics);
     }
 
     @Override
@@ -68,10 +72,10 @@ public abstract class LyricsComponent extends ScoreComponent {
             g2.setFont(font);
             g2.setColor(Color.BLACK);
 
-            var x = resolveContentXViewPx(lyrics, font, g2.getFontRenderContext());
-            var y = (float) (getMarginTop() + TextMeasurement.fontMetrics(font).getAscent());
+            var xViewPx = (float) blockLeftViewPx.getAsDouble();
+            var yViewPx = (float) (marginTopViewPx() + TextMeasurement.fontMetrics(font).getAscent());
 
-            drawTextLines(lyrics, new Point2D.Float(x, y), g2);
+            drawTextLines(lyrics, new Point2D.Float(xViewPx, yViewPx), g2);
         }
     }
 
@@ -83,8 +87,8 @@ public abstract class LyricsComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var height = getMarginTop() + textLinesHeightViewPx(lyrics, zoomedFont(getLyricsFont()));
+        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(lyrics, zoomedFont(getLyricsFont()));
 
-        return new Dimension(toViewPx(getSong().getLineWidthSs()).sizePx(), height);
+        return new Dimension(toViewPx(getSong().getLineWidthSs()).sizePx(), heightViewPx);
     }
 }

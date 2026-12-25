@@ -35,7 +35,7 @@ import songscribe.util.GraphicsState;
  */
 public class FootnotesComponent extends ScoreComponent {
 
-    public static final Ss FOOTNOTES_MIN_MARGIN_TOP_SS = new Ss(5.0);
+    private static final Ss FOOTNOTES_MIN_MARGIN_TOP_SS = new Ss(5.0);
     private static final double MAX_WIDTH_PERCENTAGE = 2.0 / 3.0;
 
     public FootnotesComponent(ScoreView scoreView) {
@@ -43,8 +43,7 @@ public class FootnotesComponent extends ScoreComponent {
     }
 
     /** Recomputed per layout so it tracks the current zoom. */
-    @Override
-    public int getMarginTop() {
+    private int marginTopViewPx() {
         return toViewPx(FOOTNOTES_MIN_MARGIN_TOP_SS).positionPx();
     }
 
@@ -63,27 +62,23 @@ public class FootnotesComponent extends ScoreComponent {
 
             var metrics = TextMeasurement.fontMetrics(font);
 
-            var textWidth = textBlockWidthViewPx(footnotes, font, g2.getFontRenderContext());
-            var x = calculateRenderXViewPx(textWidth);
-            var y = (float) (getMarginTop() + metrics.getAscent());
+            var textWidthViewPx = TextMeasurement.widestLineAdvance(font, footnotes);
+            var xViewPx = calculateRenderXViewPx(textWidthViewPx);
+            var yViewPx = (float) (marginTopViewPx() + metrics.getAscent());
 
-            drawTextLines(footnotes, new Point2D.Float(x, y), g2);
+            drawTextLines(footnotes, new Point2D.Float(xViewPx, yViewPx), g2);
         }
     }
 
-    /**
-     * The text width is capped at {@code MAX_WIDTH_PERCENTAGE} of the line width before
-     * centering, so the result is never negative.
-     */
-    private float calculateRenderXViewPx(double textWidth) {
+    private float calculateRenderXViewPx(double textWidthViewPx) {
         // The text width is measured with a zoom-scaled font, so center against the
         // view-scaled (zoomed) line width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
         // half a pixel of centering, and drawString takes a float anyway.
         var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
-        var maxWidth = lineWidthViewPx * MAX_WIDTH_PERCENTAGE;
-        var actualWidth = Math.min(textWidth, maxWidth);
-        return (float) ((lineWidthViewPx - actualWidth) / 2);
+        var maxWidthViewPx = lineWidthViewPx * MAX_WIDTH_PERCENTAGE;
+        var cappedWidthViewPx = Math.min(textWidthViewPx, maxWidthViewPx);
+        return (float) ((lineWidthViewPx - cappedWidthViewPx) / 2);
     }
 
     @Override
@@ -95,8 +90,8 @@ public class FootnotesComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var height = getMarginTop() + textLinesHeightViewPx(footnotes, zoomedFont(getFont()));
+        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(footnotes, zoomedFont(getFont()));
 
-        return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), height);
+        return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), heightViewPx);
     }
 }

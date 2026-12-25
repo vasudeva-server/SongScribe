@@ -65,108 +65,109 @@ public final class TupletRenderer {
             var tuplet = entry.getKey();
             var bracketFrame = TupletGeometry.BracketFrame.from(tuplet, entry.getValue(), layoutResult);
 
-            renderTuplet(g2, invariants, frame, tuplet, bracketFrame);
+            new TupletDrawing(g2, invariants, frame, tuplet, bracketFrame).draw();
         }
     }
 
-
     /**
-     * @param g2           graphics context (scale transform already applied)
-     * @param tuplet      the tuplet being drawn, as a click would address it
+     * @param g2           graphics context, with the scale transform applied
      * @param bracketFrame the tuplet's bracket edges and sloped top, in layout space
      */
-    private void renderTuplet(
+    private record TupletDrawing(
         Graphics2D g2,
         LineInvariants invariants,
         ElementFrame frame,
         Tuplet tuplet,
         TupletGeometry.BracketFrame bracketFrame
     ) {
-        var grade = tuplet.getGrade().number();
-        var style = TupletGeometry.Style.from(tuplet);
-        var leftXSs = bracketFrame.leftEdgeXSs();
-        var rightXSs = bracketFrame.rightEdgeXSs();
-        var centerXSs = bracketFrame.centerXSs();
 
-        // Shape the number once; its bounds drive both the bracket gap and centering
-        var glyphVector = TupletGeometry.TUPLET_FONT.createGlyphVector(
-            g2.getFontRenderContext(), String.valueOf(grade));
-        var inkBounds = glyphVector.getVisualBounds();
-        var halfGapSs = glyphVector.getLogicalBounds().getWidth() / 2.0 + TUPLET_NUMBER_GAP_SS;
+        void draw() {
+            var grade = tuplet.getGrade().number();
+            var style = TupletGeometry.Style.from(tuplet);
+            var leftXSs = bracketFrame.leftEdgeXSs();
+            var rightXSs = bracketFrame.rightEdgeXSs();
+            var centerXSs = bracketFrame.centerXSs();
 
-        // With a bracket, shift the gap center rightward to account for italic slant
-        var gapCenterXSs = switch (style) {
-            case NUMBER_ONLY -> centerXSs;
-            case BRACKETED -> centerXSs + TUPLET_GAP_ITALIC_CORRECTION_SS / 2.0;
-        };
+            // Shape the number once; its bounds drive both the bracket gap and centering
+            var glyphVector = TupletGeometry.TUPLET_FONT.createGlyphVector(
+                g2.getFontRenderContext(), String.valueOf(grade));
+            var inkBounds = glyphVector.getVisualBounds();
+            var halfGapSs = glyphVector.getLogicalBounds().getWidth() / 2.0 + TUPLET_NUMBER_GAP_SS;
 
-        var thicknessSs = TUPLET_BRACKET_SS;
+            // With a bracket, shift the gap center rightward to account for italic slant
+            var gapCenterXSs = switch (style) {
+                case NUMBER_ONLY -> centerXSs;
+                case BRACKETED -> centerXSs + TUPLET_GAP_ITALIC_CORRECTION_SS / 2.0;
+            };
 
-        try (var _ = GraphicsState.save(g2)) {
-            // A tuplet spans notes rather than hanging off one, so it has no owner whose color it
-            // could take: it is plain black unless it is itself the selection.
-            g2.setColor(RenderingUtils.decorationColor(
-                new HitTarget.Tuplet(tuplet), null, invariants, frame));
+            var thicknessSs = TUPLET_BRACKET_SS;
 
-            double numberBaselineYSs;
+            try (var _ = GraphicsState.save(g2)) {
+                // A tuplet spans notes rather than hanging off one, so it has no owner whose color
+                // it could take: it is plain black unless it is itself the selection.
+                g2.setColor(RenderingUtils.decorationColor(
+                    new HitTarget.Tuplet(tuplet), null, invariants, frame));
 
-            if (style == TupletGeometry.Style.NUMBER_ONLY) {
-                // Number-only: no arms, but the box top is reserved sloped, so evaluate it at the
-                // gap center along the slope. Placing the ink top at the flat left-endpoint Y instead
-                // drops the number onto an ascending beam at the center.
-                var boxTopAtCenterYSs = RenderingUtils.layoutYToComponentYSs(
-                    bracketFrame.boxTopYAtSs(gapCenterXSs), invariants);
-                numberBaselineYSs = boxTopAtCenterYSs - inkBounds.getY();
-            } else {
-                // Bracketed: the bracket line sits inside the box at inkH/2 from the top, then
-                // tilts by the slope. Evaluate the line at each corner X.
-                // LilyPond's arm is a line of BRACKET_ARM_HEIGHT_SS from the bracket line's
-                // centerline whose round cap bulges a further half line-width past that end
-                // (bracket.cc, make_bracket). drawPath instead lands ink exactly on the endpoint it
-                // is given, so ask it for the cap-inclusive tip to reach the same ink extent.
-                var armHeightSs = TupletMetrics.BRACKET_ARM_HEIGHT_SS + thicknessSs / 2.0;
+                double numberBaselineYSs;
 
-                var gapLeftXSs = gapCenterXSs - halfGapSs;
-                var gapRightXSs = gapCenterXSs + halfGapSs;
+                if (style == TupletGeometry.Style.NUMBER_ONLY) {
+                    // Number-only: no arms, but the box top is reserved sloped, so evaluate it at
+                    // the gap center along the slope. Placing the ink top at the flat left-endpoint
+                    // Y instead drops the number onto an ascending beam at the center.
+                    var boxTopAtCenterYSs = RenderingUtils.layoutYToComponentYSs(
+                        bracketFrame.boxTopYAtSs(gapCenterXSs), invariants);
+                    numberBaselineYSs = boxTopAtCenterYSs - inkBounds.getY();
+                } else {
+                    // Bracketed: the bracket line sits inside the box at inkH/2 from the top, then
+                    // tilts by the slope. Evaluate the line at each corner X.
+                    // LilyPond's arm is a line of BRACKET_ARM_HEIGHT_SS from the bracket line's
+                    // centerline whose round cap bulges a further half line-width past that end
+                    // (bracket.cc, make_bracket). drawPath instead lands ink exactly on the
+                    // endpoint it is given, so ask it for the cap-inclusive tip to reach the same
+                    // ink extent.
+                    var armHeightSs = TupletMetrics.BRACKET_ARM_HEIGHT_SS + thicknessSs / 2.0;
 
-                // The layout-to-component conversion is a pure translation, so converting each Y
-                // the frame gives keeps the line straight.
-                DoubleUnaryOperator lineYAtSs = xSs -> RenderingUtils.layoutYToComponentYSs(
-                    bracketFrame.bracketLineYAtSs(xSs), invariants);
+                    var gapLeftXSs = gapCenterXSs - halfGapSs;
+                    var gapRightXSs = gapCenterXSs + halfGapSs;
 
-                var leftBracketYSs = lineYAtSs.applyAsDouble(leftXSs);
-                var rightBracketYSs = lineYAtSs.applyAsDouble(rightXSs);
-                var gapLeftYSs = lineYAtSs.applyAsDouble(gapLeftXSs);
-                var gapRightYSs = lineYAtSs.applyAsDouble(gapRightXSs);
+                    // The layout-to-component conversion is a pure translation, so converting each
+                    // Y the frame gives keeps the line straight.
+                    DoubleUnaryOperator lineYAtSs = xSs -> RenderingUtils.layoutYToComponentYSs(
+                        bracketFrame.bracketLineYAtSs(xSs), invariants);
 
-                // Each vertical arm hangs straight down from its own sloped corner.
-                var leftArmBottomYSs = leftBracketYSs + armHeightSs;
-                var rightArmBottomYSs = rightBracketYSs + armHeightSs;
+                    var leftBracketYSs = lineYAtSs.applyAsDouble(leftXSs);
+                    var rightBracketYSs = lineYAtSs.applyAsDouble(rightXSs);
+                    var gapLeftYSs = lineYAtSs.applyAsDouble(gapLeftXSs);
+                    var gapRightYSs = lineYAtSs.applyAsDouble(gapRightXSs);
 
-                // Each side is a single path so its arm corner joins cleanly: down the vertical
-                // arm, up to the corner, then across to the number gap. The number gap splits the
-                // bracket into two separate paths.
-                GraphicUtils.drawPath(g2,
-                    TupletBracketShape.leftArm(
-                        new Line2D.Double(leftXSs, leftBracketYSs, gapLeftXSs, gapLeftYSs),
-                        leftArmBottomYSs),
-                    thicknessSs);
+                    // Each vertical arm hangs straight down from its own sloped corner.
+                    var leftArmBottomYSs = leftBracketYSs + armHeightSs;
+                    var rightArmBottomYSs = rightBracketYSs + armHeightSs;
 
-                GraphicUtils.drawPath(g2,
-                    TupletBracketShape.rightArm(
-                        new Line2D.Double(gapRightXSs, gapRightYSs, rightXSs, rightBracketYSs),
-                        rightArmBottomYSs),
-                    thicknessSs);
+                    // Each side is a single path so its arm corner joins cleanly: down the vertical
+                    // arm, up to the corner, then across to the number gap. The number gap splits
+                    // the bracket into two separate paths.
+                    GraphicUtils.drawPath(g2,
+                        TupletBracketShape.leftArm(
+                            new Line2D.Double(leftXSs, leftBracketYSs, gapLeftXSs, gapLeftYSs),
+                            leftArmBottomYSs),
+                        thicknessSs);
 
-                // Number is centered on the sloped line at the gap center (off the geometric
-                // midpoint by the italic correction), so it sits on the bracket as it tilts.
-                var numberYSs = lineYAtSs.applyAsDouble(gapCenterXSs);
-                numberBaselineYSs = numberYSs - inkBounds.getCenterY();
+                    GraphicUtils.drawPath(g2,
+                        TupletBracketShape.rightArm(
+                            new Line2D.Double(gapRightXSs, gapRightYSs, rightXSs, rightBracketYSs),
+                            rightArmBottomYSs),
+                        thicknessSs);
+
+                    // Number is centered on the sloped line at the gap center (off the geometric
+                    // midpoint by the italic correction), so it sits on the bracket as it tilts.
+                    var numberYSs = lineYAtSs.applyAsDouble(gapCenterXSs);
+                    numberBaselineYSs = numberYSs - inkBounds.getCenterY();
+                }
+
+                var numberXSs = (float) (gapCenterXSs - inkBounds.getWidth() / 2.0);
+                g2.drawGlyphVector(glyphVector, numberXSs, (float) numberBaselineYSs);
             }
-
-            var numberXSs = (float) (gapCenterXSs - inkBounds.getWidth() / 2.0);
-            g2.drawGlyphVector(glyphVector, numberXSs, (float) numberBaselineYSs);
         }
     }
-
 }

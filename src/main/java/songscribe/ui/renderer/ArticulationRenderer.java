@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 
 import songscribe.dom.ArticulationInk;
 import songscribe.dom.NoteElement;
@@ -71,8 +72,8 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
                 // Each articulation is selectable on its own, so the color is decided per
                 // articulation rather than once for the note. Neither glyph helper sets a
                 // color, so this is the only place it can be set.
-                RenderingUtils.applyDecorationColor(
-                    g2, new HitTarget.Articulation(note, articulation.getType()), element, invariants, frame);
+                g2.setColor(RenderingUtils.decorationColor(
+                    new HitTarget.Articulation(note, articulation.getType()), element, invariants, frame));
 
                 switch (articulation.getType().ink()) {
                     case ArticulationInk.Glyphs glyphs ->
@@ -102,9 +103,9 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
 
         var bbox = SMuFLMetadata.bboxSs(glyph);
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var x = centeredInLayoutBoxXSs(layout, bbox.leftSs(), bbox.widthSs());
-        var y = RenderingUtils.glyphOriginYFromLayoutTop(componentTopYSs, glyph);
-        RenderingUtils.drawBravuraGlyph(g2, glyph, x, y);
+        var xSs = centeredInLayoutBoxXSs(layout, bbox.leftSs(), bbox.widthSs());
+        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(componentTopYSs, glyph);
+        RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
     }
 
     private static void drawOutline(
@@ -116,9 +117,9 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         var bounds = outline.getBounds2D();
 
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var x = centeredInLayoutBoxXSs(layout, bounds.getMinX(), bounds.getWidth());
-        var y = componentTopYSs - bounds.getMinY();
+        var xSs = centeredInLayoutBoxXSs(layout, bounds.getMinX(), bounds.getWidth());
+        var ySs = componentTopYSs - bounds.getMinY();
 
-        g2.fill(AffineTransform.getTranslateInstance(x, y).createTransformedShape(outline));
+        g2.fill(AffineTransform.getTranslateInstance(xSs, ySs).createTransformedShape(outline));
     }
 }

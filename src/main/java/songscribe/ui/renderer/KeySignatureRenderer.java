@@ -21,11 +21,11 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 import java.util.List;
 
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
-import songscribe.dom.Line;
 import songscribe.engraving.Staff;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.util.GraphicsState;
@@ -70,7 +70,7 @@ public final class KeySignatureRenderer {
 
             if (placement instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
                 BarRenderer.drawSingleBarLine(
-                    g2, withBarLine.barLineXSs(), invariants.getMiddleLineYSs());
+                    g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.getMiddleLineYSs()));
             }
 
             drawRun(g2, placement.extent().accidentals(), placement.accidentalsXSs(), invariants);
@@ -98,11 +98,11 @@ public final class KeySignatureRenderer {
 
             for (var i = 0; i < accidentals.size(); i++) {
                 var accidental = accidentals.get(i);
-                var y = middleLineYSs + accidental.staffPositionSp() * Staff.HALF_SPACE_SS;
+                var ySs = middleLineYSs + accidental.staffPositionSp() * Staff.HALF_SPACE_SS;
                 var next = i + 1 < accidentals.size() ? accidentals.get(i + 1) : null;
 
                 penXSs += accidental.leadingGapSs();
-                g2.drawString(accidental.glyph().asString(), (float) penXSs, (float) y);
+                g2.drawString(accidental.glyph().asString(), (float) penXSs, (float) ySs);
                 penXSs += accidental.advanceSs(next);
             }
         }

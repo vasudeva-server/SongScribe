@@ -21,6 +21,7 @@
 package songscribe.ui.component.score;
 
 import java.awt.Font;
+import java.util.function.DoubleSupplier;
 
 import songscribe.ui.component.ScoreView;
 
@@ -29,8 +30,8 @@ import songscribe.ui.component.ScoreView;
  */
 public class UnderLyricsComponent extends LyricsComponent {
 
-    public UnderLyricsComponent(ScoreView scoreView) {
-        super(scoreView);
+    public UnderLyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
+        super(scoreView, blockLeftViewPx);
     }
 
     @Override
@@ -41,5 +42,10 @@ public class UnderLyricsComponent extends LyricsComponent {
     @Override
     protected Font getLyricsFont() {
         return getFont();
+    }
+
+    @Override
+    protected int marginTopViewPx() {
+        return 0;
     }
 }

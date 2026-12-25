@@ -21,6 +21,7 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.layout.StaffHeader;
 import songscribe.smufl.SMuFLGlyph;
@@ -49,7 +50,8 @@ public final class StaffHeaderRenderer {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(RenderingUtils.ELEMENT_COLOR);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.G_CLEF, header.clefXSs(), clefBaselineYSs);
+            RenderingUtils.drawBravuraGlyph(
+                g2, SMuFLGlyph.G_CLEF, new Point2D.Double(header.clefXSs(), clefBaselineYSs));
             KeySignatureRenderer.drawRun(
                 g2, header.key().signatureAccidentals(), header.keySignatureXSs(), invariants);
         }

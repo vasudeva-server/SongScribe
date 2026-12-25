@@ -44,9 +44,17 @@ final class RenderingComparison {
     /** One line for each strip of a page that painted outside its clip. */
     static final String STRAY_STRIPS_FILE = "stray-strips.txt";
 
-    private static final int DIFFERENCE_FOUND_STATUS = 1;
+    /**
+     * Not 1, because the Java launcher exits with 1 after an uncaught exception, and the script could not tell that
+     * from a difference. {@code scripts/compare-rendering.sh} holds the same value.
+     */
+    private static final int DIFFERENCE_FOUND_STATUS = 3;
 
     private RenderingComparison() {
+    }
+
+    /** The same thing as the base has it and as the current code has it. */
+    private record Sides<T>(T base, T current) {
     }
 
     /** @param args the folder of the base images, then the folder of the current images */
@@ -63,7 +71,7 @@ final class RenderingComparison {
         var differences = new ArrayList<String>();
 
         for (var name : names) {
-            var difference = difference(base.resolve(name), current.resolve(name));
+            var difference = difference(new Sides<>(base.resolve(name), current.resolve(name)));
 
             if (difference != null) {
                 differences.add(name + ": " + difference);
@@ -73,12 +81,17 @@ final class RenderingComparison {
         var strayStrips = Files.readAllLines(current.resolve(STRAY_STRIPS_FILE));
         print(differences);
         print(strayStrips);
+        var refusedSongs = new Sides<>(
+            Files.readAllLines(base.resolve(REFUSED_SONGS_FILE)),
+            Files.readAllLines(current.resolve(REFUSED_SONGS_FILE)));
+        printRefused(refusedSongs.base(), "in the base");
+        printRefused(refusedSongs.current(), "now");
         System.out.printf(
             "%d images compared, %d differ. Songs that did not open: %d in the base, %d now.%n",
-            names.size(), differences.size(), lineCount(base, REFUSED_SONGS_FILE), lineCount(current, REFUSED_SONGS_FILE));
+            names.size(), differences.size(), refusedSongs.base().size(), refusedSongs.current().size());
         System.out.printf(
             "Strips that paint outside their clip: %d in the base, %d now.%n",
-            lineCount(base, STRAY_STRIPS_FILE), strayStrips.size());
+            Files.readAllLines(base.resolve(STRAY_STRIPS_FILE)).size(), strayStrips.size());
 
         if (!differences.isEmpty() || !strayStrips.isEmpty()) {
             System.exit(DIFFERENCE_FOUND_STATUS);
@@ -89,8 +102,8 @@ final class RenderingComparison {
         lines.forEach(System.out::println);
     }
 
-    private static int lineCount(Path folder, String fileName) throws IOException {
-        return Files.readAllLines(folder.resolve(fileName)).size();
+    private static void printRefused(Collection<String> songNames, String side) {
+        songNames.forEach(name -> System.out.println(name + ": did not open " + side));
     }
 
     private static List<String> imageNames(Path folder) throws IOException {
@@ -102,7 +115,10 @@ final class RenderingComparison {
     }
 
     /** Null when the two images are the same. */
-    private static @Nullable String difference(Path base, Path current) throws IOException {
+    private static @Nullable String difference(Sides<Path> paths) throws IOException {
+        var base = paths.base();
+        var current = paths.current();
+
         if (!Files.exists(base)) {
             return "only the current code renders it";
         }
@@ -116,10 +132,12 @@ final class RenderingComparison {
             return null;
         }
 
-        return pixelDifference(ImageIO.read(base.toFile()), ImageIO.read(current.toFile()));
+        return pixelDifference(new Sides<>(ImageIO.read(base.toFile()), ImageIO.read(current.toFile())));
     }
 
-    private static @Nullable String pixelDifference(BufferedImage base, BufferedImage current) {
+    private static @Nullable String pixelDifference(Sides<BufferedImage> images) {
+        var base = images.base();
+        var current = images.current();
         var width = base.getWidth();
         var height = base.getHeight();
 
@@ -146,6 +164,6 @@ final class RenderingComparison {
         }
 
         return "%d pixels differ, in x %d to %d, y %d to %d"
-            .formatted(count, bounds.x, bounds.x + bounds.width, bounds.y, bounds.y + bounds.height);
+            .formatted(count, bounds.x, bounds.x + bounds.width - 1, bounds.y, bounds.y + bounds.height - 1);
     }
 }

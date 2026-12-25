@@ -21,6 +21,7 @@
 package songscribe.ui.component.score;
 
 import java.awt.Font;
+import java.util.function.DoubleSupplier;
 
 import songscribe.dom.Ss;
 import songscribe.ui.component.ScoreView;
@@ -32,13 +33,13 @@ public class BanglaLyricsComponent extends LyricsComponent {
 
     private static final Ss BANGLA_LYRICS_TOP_MARGIN_SS = new Ss(2.0);
 
-    public BanglaLyricsComponent(ScoreView scoreView) {
-        super(scoreView);
+    public BanglaLyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
+        super(scoreView, blockLeftViewPx);
     }
 
     /** Recomputed per layout so it tracks the current zoom. */
     @Override
-    public int getMarginTop() {
+    protected int marginTopViewPx() {
         return toViewPx(BANGLA_LYRICS_TOP_MARGIN_SS).positionPx();
     }
 

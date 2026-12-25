@@ -87,10 +87,10 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         // Note: Don't set color here - respect the color set by the caller
         // (e.g., blue for insertion notes, black for song notes)
         try (var _ = GraphicsState.save(g2)) {
-            var noteX = frame.resolveElementXSs(element, invariants);
-            var noteY = invariants.getMiddleLineYSs() + element.getStaffPosition().toSs();
+            var noteXSs = frame.resolveElementXSs(element, invariants);
+            var noteYSs = invariants.getMiddleLineYSs() + element.getStaffPosition().toSs();
 
-            g2.translate(noteX, noteY);
+            g2.translate(noteXSs, noteYSs);
             g2.setFont(RenderingUtils.MUSIC_FONT);
 
             renderNoteHead(g2, element, noteBeaming(element, invariants), invariants);
@@ -105,14 +105,14 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         LineInvariants invariants,
         ElementFrame frame
     ) {
-        var noteX = frame.resolveElementXSs(element, invariants);
+        var breathXSs = frame.resolveElementXSs(element, invariants);
 
         // The glyph and its seat both come from the element's type, and the hit rect is built
         // from that same staff position, so the drawn glyph and its clickable area cannot
         // disagree.
-        var breathY = invariants.getMiddleLineYSs() + element.seatSp().toSs();
+        var breathYSs = invariants.getMiddleLineYSs() + element.seatSp().toSs();
 
-        RenderingUtils.drawBravuraGlyph(g2, element.glyph(), noteX, breathY);
+        RenderingUtils.drawBravuraGlyph(g2, element.glyph(), new Point2D.Double(breathXSs, breathYSs));
     }
 
     private void renderNoteHead(
@@ -130,10 +130,10 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
         }
 
         // Beamed notes need their stems to connect to the beams.
-        var stemTip = renderStem(g2, note, beaming, invariants);
+        var stemTipSs = renderStem(g2, note, beaming, invariants);
 
         if (beaming == Beaming.UNBEAMED) {
-            renderFlags(g2, note, stemTip);
+            renderFlags(g2, note, stemTipSs);
         }
 
         RenderingUtils.drawDots(g2, DotGeometry.dotRow(note, beaming));
@@ -171,16 +171,16 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
         var layoutResult = invariants.getLayoutResult();
         var stemLayout = layoutResult.getStemLayout(note);
-        double stemTipY;
+        double stemTipYSs;
         int frenchShorteningLevels;
 
         // The insertion preview is the one stemmed note with no stem layout: it is not an element
         // of the line. It shows the stem that the note gets when it is inserted in no beam.
         if (stemLayout == null) {
-            stemTipY = StemGeometry.unbeamedStemTipYSs(note);
+            stemTipYSs = StemGeometry.unbeamedStemTipYSs(note);
             frenchShorteningLevels = 0;
         } else {
-            stemTipY = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
+            stemTipYSs = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
             frenchShorteningLevels = stemLayout.frenchShorteningLevels();
         }
 
@@ -202,7 +202,7 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
 
         // The tip is measured from the notehead's center (y=0); the anchor only sets where the
         // drawn stem attaches to the notehead.
-        var anchorY = geom.anchorYSs();
+        var anchorYSs = geom.anchorYSs();
 
         // For beamed notes, shorten the rendered stem by half the (thickened) beam
         // so it tucks inside the beam rather than peeking past the outer edge
@@ -221,33 +221,34 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
                 + frenchShorteningLevels * BeamMetrics.beamTranslationSs(beamThickeningSs);
         }
 
-        double drawTop;
-        double drawBottom;
-        var arcDiameter = stemWidthSs * STEM_ARC_RATIO;
+        double drawTopYSs;
+        double drawBottomYSs;
+        var arcDiameterSs = stemWidthSs * STEM_ARC_RATIO;
 
         if (upper) {
-            drawTop = stemTipY + beamInsetSs;
-            drawBottom = anchorY;
+            drawTopYSs = stemTipYSs + beamInsetSs;
+            drawBottomYSs = anchorYSs;
         } else {
-            drawTop = anchorY;
-            drawBottom = stemTipY - beamInsetSs;
+            drawTopYSs = anchorYSs;
+            drawBottomYSs = stemTipYSs - beamInsetSs;
         }
 
         g2.fill(new RoundRectangle2D.Double(
-            stemLeftXSs, drawTop, stemWidthSs, drawBottom - drawTop,
-            arcDiameter, arcDiameter));
-        return new Point2D.Double(stemLeftXSs, stemTipY);
+            stemLeftXSs, drawTopYSs, stemWidthSs, drawBottomYSs - drawTopYSs,
+            arcDiameterSs, arcDiameterSs
+        ));
+        return new Point2D.Double(stemLeftXSs, stemTipYSs);
     }
 
     /**
      * Called only for an unbeamed note: a beamed one carries its beams instead.
      *
      * @param g2      the graphics, translated to the note's origin
-     * @param stemTip the stem's flag attachment point as {@link #renderStem} answered it (x = stem
-     *                left edge, y = stem tip), or {@code null} when the note has no stem
+     * @param stemTipSs the stem's flag attachment point as {@link #renderStem} answered it (x = stem
+     *                  left edge, y = stem tip), or {@code null} when the note has no stem
      */
-    private void renderFlags(Graphics2D g2, NoteElement note, Point2D.@Nullable Double stemTip) {
-        if (stemTip == null) {
+    private void renderFlags(Graphics2D g2, NoteElement note, Point2D.@Nullable Double stemTipSs) {
+        if (stemTipSs == null) {
             return;
         }
 
@@ -258,14 +259,14 @@ public final class StaffElementRenderer implements ElementRenderer<StaffElement>
             return;
         }
 
-        // SMuFL flag glyphs have their origin at the left edge of the stem, so stemTip.x is
+        // SMuFL flag glyphs have their origin at the left edge of the stem, so stemTipSs.x is
         // already the left edge.
-        var flagX = (float) StemGeometry.flagOriginXSs(noteType, stemTip.x);
-        var flagY = (float) stemTip.y;
+        var flagXSs = (float) StemGeometry.flagOriginXSs(noteType, stemTipSs.x);
+        var flagYSs = (float) stemTipSs.y;
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setFont(RenderingUtils.musicFontAt(noteType.partScales().flag()));
-            g2.drawString(flagGlyph.asString(), flagX, flagY);
+            g2.drawString(flagGlyph.asString(), flagXSs, flagYSs);
         }
     }
 

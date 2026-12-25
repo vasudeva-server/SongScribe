@@ -20,6 +20,7 @@
 
 package songscribe.font;
 
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.geom.Rectangle2D;
 import java.util.function.BiFunction;
@@ -37,11 +38,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link TextMeasurement#extraInkAbove}, {@link TextMeasurement#extraInkBelow} and
- * {@link TextMeasurement#textBlockHeight}: the ink-overshoot and line-height formulas that
- * neither call into the graphics environment nor need a system font to exercise.
+ * The measurements of {@link TextMeasurement} that apply a formula or a choice of their own to
+ * what the font answers.
  */
 class TextMeasurementTest extends UnitTest {
+
+    private static final int FONT_SIZE = 12;
+
+    private static final Font FONT = new Font(Font.SERIF, Font.PLAIN, FONT_SIZE);
+
+    private static final String NARROW_LINE = "i";
+
+    private static final String WIDE_LINE = "WWWW";
 
     private record OvershootCase(
         String description,
@@ -113,5 +121,31 @@ class TextMeasurementTest extends UnitTest {
         var expected = lineCount * (ascent + descent) + (lineCount - 1) * leading;
 
         assertThat(TextMeasurement.textBlockHeight(metrics, lineCount)).isEqualTo(expected);
+    }
+
+    private record WidestLineCase(String description, String text, double expectedAdvance) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("widestLineCases")
+    void testWidestLineAdvance(WidestLineCase testCase) {
+        assertThat(TextMeasurement.widestLineAdvance(FONT, testCase.text()))
+            .isEqualTo(testCase.expectedAdvance());
+    }
+
+    static Stream<WidestLineCase> widestLineCases() {
+        var wideAdvance = TextMeasurement.textAdvance(FONT, WIDE_LINE);
+
+        return Stream.of(
+            new WidestLineCase(
+                "the widest line is not the first",
+                NARROW_LINE + "\n" + WIDE_LINE + "\n" + NARROW_LINE, wideAdvance
+            ),
+            new WidestLineCase(
+                "an empty line stands between two others",
+                NARROW_LINE + "\n\n" + WIDE_LINE, wideAdvance
+            ),
+            new WidestLineCase("the text is empty", "", 0),
+            new WidestLineCase("the text holds only line breaks", "\n\n", 0)
+        );
     }
 }

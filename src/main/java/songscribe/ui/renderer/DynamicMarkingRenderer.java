@@ -21,6 +21,7 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.dom.DynamicAttachment;
 import songscribe.layout.LayoutResult.DecorationLayout;
@@ -49,15 +50,15 @@ public final class DynamicMarkingRenderer {
         var dynamicTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
         var dynamicBBox = SMuFLMetadata.bboxSs(glyph);
         // Layout xSs is already centered over the notehead by the stacking calculator
-        var x = decorationLayout.xSs() - dynamicBBox.leftSs();
-        var y = RenderingUtils.glyphOriginYFromLayoutTop(dynamicTopYSs, glyph);
+        var xSs = decorationLayout.xSs() - dynamicBBox.leftSs();
+        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(dynamicTopYSs, glyph);
 
         try (var _ = GraphicsState.save(g2)) {
             // The dynamic is selectable on its own, so the color is keyed on the attachment
             // rather than on the note it hangs off.
-            RenderingUtils.applyDecorationColor(
-                g2, placed.hitTarget(), placed.element(), invariants, frame);
-            RenderingUtils.drawBravuraGlyph(g2, glyph, x, y);
+            g2.setColor(RenderingUtils.decorationColor(
+                placed.hitTarget(), placed.element(), invariants, frame));
+            RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
         }
     }
 }

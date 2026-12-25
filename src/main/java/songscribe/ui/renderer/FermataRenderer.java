@@ -21,6 +21,7 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
 import songscribe.dom.FermataAttachment;
 import songscribe.layout.LayoutResult.DecorationLayout;
@@ -32,9 +33,6 @@ public final class FermataRenderer {
 
     private static final double FERMATA_BBOX_LEFT_SS =
         SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).leftSs();
-
-    private static final double FERMATA_WIDTH_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).widthSs();
 
     private static final FermataRenderer INSTANCE = new FermataRenderer();
 
@@ -57,14 +55,14 @@ public final class FermataRenderer {
         // The decoration layout's x is the glyph's visual left edge (already centered on the
         // notehead by the stacker), so draw from it directly. Shifting by the bbox left offset
         // turns that visual-left into the glyph origin drawString expects.
-        var x = decorationLayout.xSs() - FERMATA_BBOX_LEFT_SS;
+        var xSs = decorationLayout.xSs() - FERMATA_BBOX_LEFT_SS;
 
-        var y = RenderingUtils.glyphOriginYFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
+        var ySs = RenderingUtils.glyphOriginYFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
 
         try (var _ = GraphicsState.save(g2)) {
-            RenderingUtils.applyDecorationColor(
-                g2, placed.hitTarget(), placed.element(), invariants, frame);
-            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, x, y);
+            g2.setColor(RenderingUtils.decorationColor(
+                placed.hitTarget(), placed.element(), invariants, frame));
+            RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, new Point2D.Double(xSs, ySs));
         }
     }
 }

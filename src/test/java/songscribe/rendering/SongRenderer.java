@@ -42,21 +42,23 @@ import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import songscribe.UnitTest;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 
 /**
- * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and the unit
- * suite does not run it. The script also compiles it against older code, so it uses only the API of
- * {@link ScoreView} and of the types that it returns.
+ * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and a run
+ * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles it
+ * against older code, so it uses only the API of {@link ScoreView} and of the types that it returns.
  */
+@EnabledIfEnvironmentVariable(named = SongRenderer.TARGET_VARIABLE, matches = ".+")
 class SongRenderer extends UnitTest {
 
     /** The song folders, separated by {@link File#pathSeparator}. */
     private static final String SOURCE_VARIABLE = "RENDER_SONGS_FROM";
-    private static final String TARGET_VARIABLE = "RENDER_SONGS_TO";
+    static final String TARGET_VARIABLE = "RENDER_SONGS_TO";
 
     private static final String SONG_EXTENSION = ".musicxml";
     private static final int[] ZOOM_PERCENTS = {100, 173};
@@ -88,17 +90,21 @@ class SongRenderer extends UnitTest {
 
         for (var i = 0; i < folders.length; i++) {
             var folder = Path.of(folders[i]);
-            var prefix = i + "-";
 
             try (var paths = Files.walk(folder)) {
-                paths.filter(path -> path.toString().endsWith(SONG_EXTENSION))
+                var files = paths.filter(path -> path.toString().endsWith(SONG_EXTENSION))
                     .sorted()
-                    .map(path -> new Song(
-                        prefix + folder.relativize(path).toString()
-                            .replace(SONG_EXTENSION, "")
-                            .replaceAll("[^A-Za-z0-9]+", "-"),
-                        path.toFile()))
-                    .forEach(songs::add);
+                    .toList();
+
+                for (var j = 0; j < files.size(); j++) {
+                    var path = files.get(j);
+                    var readablePath = folder.relativize(path).toString()
+                        .replace(SONG_EXTENSION, "")
+                        .replaceAll("[^A-Za-z0-9]+", "-");
+
+                    // The readable part alone can be the same for two songs: it drops non-Latin letters.
+                    songs.add(new Song(i + "-" + j + "-" + readablePath, path.toFile()));
+                }
             }
         }
 
@@ -169,7 +175,7 @@ class SongRenderer extends UnitTest {
 
         var page = view.getMainPanel();
         writes.add(writer.write(name, paint(page, null)));
-        paintStrips(page, name);
+        recordStrayStrips(page, name);
 
         for (var line : view.getSong().getLines()) {
             var lineName = name + "-line" + line.index();
@@ -187,8 +193,7 @@ class SongRenderer extends UnitTest {
         }
     }
 
-    /** Paints the page strip by strip, as Swing repaints a part of it. */
-    private void paintStrips(Component page, String name) {
+    private void recordStrayStrips(Component page, String name) {
         var width = page.getWidth();
 
         for (var stripX = 0; stripX < width; stripX += STRIP_WIDTH) {
@@ -203,8 +208,9 @@ class SongRenderer extends UnitTest {
             }
 
             if (strayPixels > 0) {
+                var lastColumn = Math.min(stripX + STRIP_WIDTH, width) - 1;
                 strayStrips.add("%s: %d pixels outside the strip at x %d to %d"
-                    .formatted(name, strayPixels, stripX, stripX + STRIP_WIDTH));
+                    .formatted(name, strayPixels, stripX, lastColumn));
             }
         }
     }

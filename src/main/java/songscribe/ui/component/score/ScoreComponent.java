@@ -26,12 +26,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.font.FontRenderContext;
-import java.awt.font.TextLayout;
 import java.awt.geom.Point2D;
 import javax.swing.JComponent;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -99,14 +95,6 @@ public abstract class ScoreComponent extends JComponent {
      */
     protected final ScoreView scoreView;
 
-    protected int marginTop = 0;
-    protected int marginRight = 0;
-    protected int marginBottom = 0;
-    protected int marginLeft = 0;
-
-    /** Null when this component centers on its own width. */
-    private @Nullable Float contentXViewPx = null;
-
     protected ScoreComponent(ScoreView scoreView) {
         this.scoreView = scoreView;
         setOpaque(false);
@@ -129,116 +117,19 @@ public abstract class ScoreComponent extends JComponent {
         return scoreView.getSong();
     }
 
-    public void setMargin(int margin) {
-        marginTop = margin;
-        marginRight = margin;
-        marginBottom = margin;
-        marginLeft = margin;
-    }
-
-    public void setMargin(int top, int right, int bottom, int left) {
-        marginTop = top;
-        marginRight = right;
-        marginBottom = bottom;
-        marginLeft = left;
-    }
-
-    public int getMarginTop() {
-        return marginTop;
-    }
-
-    public void setMarginTop(int marginTop) {
-        this.marginTop = marginTop;
-    }
-
-    public int getMarginRight() {
-        return marginRight;
-    }
-
-    public void setMarginRight(int marginRight) {
-        this.marginRight = marginRight;
-    }
-
-    public int getMarginBottom() {
-        return marginBottom;
-    }
-
-    public void setMarginBottom(int marginBottom) {
-        this.marginBottom = marginBottom;
-    }
-
-    public int getMarginLeft() {
-        return marginLeft;
-    }
-
-    public void setMarginLeft(int marginLeft) {
-        this.marginLeft = marginLeft;
-    }
-
     /**
-     * @param contentX null to center based on own width
-     */
-    public void setContentX(@Nullable Float contentX) {
-        contentXViewPx = contentX;
-    }
-
-    /** Null when this component centers on its own width. */
-    public @Nullable Float getContentX() {
-        return contentXViewPx;
-    }
-
-    /**
-     * @param font    the font that draws the text, zoom included
-     * @param context from the graphics that draws the text
-     */
-    protected float resolveContentXViewPx(String text, Font font, FontRenderContext context) {
-        if (contentXViewPx != null) {
-            return contentXViewPx;
-        }
-
-        var textWidth = textBlockWidthViewPx(text, font, context);
-        // The measured text width comes from a zoom-scaled font, so center it against the
-        // view-scaled (zoomed) line width, not the document-pixel width.
-        // A centering bound, not a size: rounding it to a whole pixel would throw away
-        // half a pixel of centering, and drawString takes a float anyway.
-        var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
-        return (float) ((lineWidthViewPx - textWidth) / 2);
-    }
-
-    /**
-     * The widest line's <em>advance</em>, not its ink width: centering an ink width against a
-     * pen origin displaces the text by the first glyph's left side bearing.
+     * The block of lines fills exactly {@link #textLinesHeightViewPx} for the same text and font.
      *
-     * @param font    the font that draws the text, zoom included
-     * @param context from the graphics that draws the text
-     */
-    protected static double textBlockWidthViewPx(String text, Font font, FontRenderContext context) {
-        var maxWidth = 0d;
-
-        for (var line : text.split("\n")) {
-            if (!line.isEmpty()) {
-                maxWidth = Math.max(maxWidth, new TextLayout(line, font, context).getAdvance());
-            }
-        }
-
-        return maxWidth;
-    }
-
-    /**
-     * Draws each {@code \n}-separated line of {@code text} at the x of {@code firstBaseline}. The
-     * first line's baseline is at the y of {@code firstBaseline}, and each later line's baseline
-     * is one {@link TextMeasurement#fontMetrics} line height below the one before it, so the
-     * block fills exactly {@link #textLinesHeightViewPx} for the same text and font.
-     *
+     * @param firstBaseline the start of the first line's baseline
      * @param g2 the paint-time graphics, with the font to draw in already set
      */
     protected static void drawTextLines(String text, Point2D.Float firstBaseline, Graphics2D g2) {
-        var lineHeight = TextMeasurement.fontMetrics(g2.getFont()).getHeight();
-        var y = firstBaseline.y;
+        var lineHeightViewPx = TextMeasurement.fontMetrics(g2.getFont()).getHeight();
+        var yViewPx = firstBaseline.y;
 
         for (var line : text.split("\n")) {
-            g2.drawString(line, firstBaseline.x, y);
-            y += lineHeight;
+            g2.drawString(line, firstBaseline.x, yViewPx);
+            yViewPx += lineHeightViewPx;
         }
     }
 

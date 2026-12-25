@@ -187,7 +187,8 @@ public final class BeamGroupRenderer {
             if (run.isSingle()) {
                 drawStub(members.get(run.first()), level);
             } else {
-                drawBeam(members.get(run.first()).note(), members.get(run.last()).note(), BeamType.FULL, level);
+                var ends = new BeamEnds(members.get(run.first()).note(), members.get(run.last()).note());
+                drawBeam(ends, BeamType.FULL, level);
             }
 
             var innerLevel = level.next();
@@ -215,13 +216,17 @@ public final class BeamGroupRenderer {
          */
         private void drawStub(Beam.Member member, BeamLevel level) {
             switch (member.stub()) {
-                case LEFT -> drawBeam(members.getFirst().note(), member.note(), BeamType.ATTACH_RIGHT, level);
-                case RIGHT -> drawBeam(member.note(), members.getLast().note(), BeamType.ATTACH_LEFT, level);
+                case LEFT -> drawBeam(
+                    new BeamEnds(members.getFirst().note(), member.note()), BeamType.ATTACH_RIGHT, level);
+                case RIGHT -> drawBeam(
+                    new BeamEnds(member.note(), members.getLast().note()), BeamType.ATTACH_LEFT, level);
                 case NONE -> throw new IllegalStateException("a member alone in a run always has a stub");
             }
         }
 
-        private void drawBeam(NoteElement beginNote, NoteElement endNote, BeamType type, BeamLevel level) {
+        private void drawBeam(BeamEnds ends, BeamType type, BeamLevel level) {
+            var firstNote = ends.first();
+            var lastNote = ends.last();
             var isUpper = direction.isUp();
 
             var effectiveBeamDepthSs = BeamMetrics.BEAM_THICKNESS_SS + thickeningSs;
@@ -232,12 +237,12 @@ public final class BeamGroupRenderer {
             var innerBeamOffsetSs =
                 BeamMetrics.beamTranslationSs(thickeningSs) * translationsFromTip * (isUpper ? 1 : -1);
 
-            var firstXSs = stemCenterXSs(beginNote) - StemMetrics.halfWidthSs();
-            var firstOuterYSs = middleLineYSs + outerEdgeYSs(beginNote, firstXSs) + innerBeamOffsetSs;
+            var firstXSs = stemCenterXSs(firstNote) - StemMetrics.halfWidthSs();
+            var firstOuterYSs = middleLineYSs + outerEdgeYSs(firstNote, firstXSs) + innerBeamOffsetSs;
             var firstInnerYSs = firstOuterYSs + beamDepthSs;
 
-            var lastXSs = stemCenterXSs(endNote) + StemMetrics.halfWidthSs();
-            var lastOuterYSs = middleLineYSs + outerEdgeYSs(endNote, lastXSs) + innerBeamOffsetSs;
+            var lastXSs = stemCenterXSs(lastNote) + StemMetrics.halfWidthSs();
+            var lastOuterYSs = middleLineYSs + outerEdgeYSs(lastNote, lastXSs) + innerBeamOffsetSs;
             var lastInnerYSs = lastOuterYSs + beamDepthSs;
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward
@@ -283,6 +288,10 @@ public final class BeamGroupRenderer {
                 g2.draw(beamShape);
             }
         }
+    }
+
+    /** The notes at the two ends of one drawn beam. */
+    private record BeamEnds(NoteElement first, NoteElement last) {
     }
 
     private enum BeamType {

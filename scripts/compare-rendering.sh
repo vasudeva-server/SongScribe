@@ -10,28 +10,38 @@
 # no selection, with a whole line selected and with one element selected. Each page is also painted
 # in clipped strips, as Swing repaints a part of it.
 #
-# It reports each image that differs, with the area of the difference, and each strip that paints
-# outside its clip. The images stay in build/compare-rendering/base and
-# build/compare-rendering/current, under the same names.
+# It reports each image that differs, with the area of the difference, each strip that paints
+# outside its clip, and each song that did not open. The images stay in build/compare-rendering/base
+# and build/compare-rendering/current, under the same names.
 #
 # Only the page is rendered: no overlay, such as the note preview, and no dialog.
 #
-# Exit status: 0 when nothing differs, 1 when something does, 2 when the comparison did not run.
+# Exit status:
+#   0  nothing differs, and no strip of the current code paints outside its clip
+#   1  an image differs, or a strip of the current code paints outside its clip
+#   2  the comparison did not run
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-RENDERER_PATH="src/test/java/songscribe/rendering"
-OUTPUT_DIR="$PROJECT_DIR/build/compare-rendering"
+DIFFERENCE_FOUND=1
 COULD_NOT_RUN=2
-
-source "$SCRIPT_DIR/set-java-home.sh"
 
 die() {
   printf '%s\n' "$@" >&2
   exit "$COULD_NOT_RUN"
 }
+
+trap 'exit "$COULD_NOT_RUN"' ERR
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+RENDERER_PATH="src/test/java/songscribe/rendering"
+OUTPUT_DIR="$PROJECT_DIR/build/compare-rendering"
+
+# The value of DIFFERENCE_FOUND_STATUS in RenderingComparison.
+JAVA_DIFFERENCE_FOUND=3
+
+source "$SCRIPT_DIR/set-java-home.sh"
 
 song_folders="$PROJECT_DIR/src/test/resources/fixtures"
 base_ref=""
@@ -63,9 +73,10 @@ fi
 temp_dir="$(mktemp -d)"
 base_tree="$temp_dir/base"
 
+# A command that fails in an EXIT trap replaces the exit status of the script.
 remove_base_tree() {
   git -C "$PROJECT_DIR" worktree remove --force "$base_tree" 2>/dev/null || true
-  rm -rf "$temp_dir"
+  rm -rf "$temp_dir" || true
 }
 
 trap remove_base_tree EXIT
@@ -111,5 +122,12 @@ if [[ ! -d "$OUTPUT_DIR/base" || ! -d "$OUTPUT_DIR/current" ]]; then
   die "A run rendered nothing. See $OUTPUT_DIR/base.log and $OUTPUT_DIR/current.log"
 fi
 
+java_status=0
 "$JAVA_HOME/bin/java" -Djava.awt.headless=true -cp "$PROJECT_DIR/build/classes/java/test" \
-  songscribe.rendering.RenderingComparison "$OUTPUT_DIR/base" "$OUTPUT_DIR/current"
+  songscribe.rendering.RenderingComparison "$OUTPUT_DIR/base" "$OUTPUT_DIR/current" || java_status=$?
+
+case "$java_status" in
+  0) ;;
+  "$JAVA_DIFFERENCE_FOUND") exit "$DIFFERENCE_FOUND" ;;
+  *) die "The comparison failed." ;;
+esac

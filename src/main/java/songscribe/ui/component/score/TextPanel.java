@@ -21,9 +21,6 @@
 package songscribe.ui.component.score;
 
 import java.awt.Dimension;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.font.FontRenderContext;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 
@@ -47,13 +44,13 @@ public class TextPanel extends JPanel {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setOpaque(false);
 
-        underLyricsComponent = new UnderLyricsComponent(scoreView);
+        underLyricsComponent = new UnderLyricsComponent(scoreView, this::blockLeftViewPx);
         underLyricsComponent.setAlignmentX(LEFT_ALIGNMENT);
 
-        banglaLyricsComponent = new BanglaLyricsComponent(scoreView);
+        banglaLyricsComponent = new BanglaLyricsComponent(scoreView, this::blockLeftViewPx);
         banglaLyricsComponent.setAlignmentX(LEFT_ALIGNMENT);
 
-        translationComponent = new TranslationComponent(scoreView);
+        translationComponent = new TranslationComponent(scoreView, this::blockLeftViewPx);
         translationComponent.setAlignmentX(LEFT_ALIGNMENT);
 
         add(underLyricsComponent);
@@ -61,11 +58,7 @@ public class TextPanel extends JPanel {
         add(translationComponent);
     }
 
-    /**
-     * Call after the score view installs a new song.
-     *
-     * @effects every child measures the new song at the next layout
-     */
+    /** Call after the score view installs a new song. */
     void songDidChange() {
         underLyricsComponent.invalidate();
         banglaLyricsComponent.invalidate();
@@ -84,37 +77,23 @@ public class TextPanel extends JPanel {
         return translationComponent;
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        var unionWidth = calculateUnionWidthViewPx(((Graphics2D) g).getFontRenderContext());
-
-        if (unionWidth > 0) {
-            // The union width is measured with zoom-scaled fonts, so center against
-            // the view-scaled (zoomed) line width.
-            // A centering bound, not a size: rounding it to a whole pixel would throw away
-            // half a pixel of centering, and setContentX takes a float anyway.
-            var lineWidthViewPx = scoreView.getViewScale().toViewPx(scoreView.getSong().getLineWidthSs()).value();
-            var contentX = (float) ((lineWidthViewPx - unionWidth) / 2);
-            underLyricsComponent.setContentX(contentX);
-            banglaLyricsComponent.setContentX(contentX);
-            translationComponent.setContentX(contentX);
-        } else {
-            underLyricsComponent.setContentX(null);
-            banglaLyricsComponent.setContentX(null);
-            translationComponent.setContentX(null);
-        }
-
-        super.paintComponent(g);
+    private double blockLeftViewPx() {
+        // The union width is measured with zoom-scaled fonts, so center against
+        // the view-scaled (zoomed) line width.
+        // A centering bound, not a size: rounding it to a whole pixel would throw away
+        // half a pixel of centering, and drawString takes a float anyway.
+        var lineWidthViewPx = scoreView.getViewScale().toViewPx(scoreView.getSong().getLineWidthSs()).value();
+        return (lineWidthViewPx - calculateUnionWidthViewPx()) / 2;
     }
 
-    private double calculateUnionWidthViewPx(FontRenderContext context) {
-        double maxWidth = 0;
+    private double calculateUnionWidthViewPx() {
+        double maxWidthViewPx = 0;
 
-        maxWidth = Math.max(maxWidth, underLyricsComponent.getTextWidthViewPx(context));
-        maxWidth = Math.max(maxWidth, banglaLyricsComponent.getTextWidthViewPx(context));
-        maxWidth = Math.max(maxWidth, translationComponent.getTextWidthViewPx(context));
+        maxWidthViewPx = Math.max(maxWidthViewPx, underLyricsComponent.getTextWidthViewPx());
+        maxWidthViewPx = Math.max(maxWidthViewPx, banglaLyricsComponent.getTextWidthViewPx());
+        maxWidthViewPx = Math.max(maxWidthViewPx, translationComponent.getTextWidthViewPx());
 
-        return maxWidth;
+        return maxWidthViewPx;
     }
 
     @Override
@@ -123,13 +102,13 @@ public class TextPanel extends JPanel {
         var banglaLyricsSize = banglaLyricsComponent.getPreferredSize();
         var translationSize = translationComponent.getPreferredSize();
 
-        var width = Math.max(
+        var widthViewPx = Math.max(
             underLyricsSize.width,
             Math.max(banglaLyricsSize.width, translationSize.width)
         );
-        var height = underLyricsSize.height + banglaLyricsSize.height + translationSize.height;
+        var heightViewPx = underLyricsSize.height + banglaLyricsSize.height + translationSize.height;
 
-        return new Dimension(width, height);
+        return new Dimension(widthViewPx, heightViewPx);
     }
 
     @Override
