@@ -34,11 +34,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Everything {@link KeyChangeDialog} is not allowed to know: which line the notator pointed at,
- * what key is in effect there, whether the change will still fit, and which commit route writes it.
- *
- * <p>Each of the key-editing gestures has its own entry point, and a {@link KeyChangeSite} names
- * the place the change is bound to.
+ * Decides and writes a key change for {@link KeyChangeDialog}.
  *
  * <p><strong>An edit that cannot be drawn is refused before it is written.</strong> A key change
  * claims horizontal space on every line it re-keys, and can add accidentals to other lines. The
@@ -97,9 +93,10 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
-     * Refuses a key change that will not fit, and takes no other view of the notator's choice.
-     * The refusal names the line with no room: "this line" only for the line that holds the key
-     * change, and "another line" for a line whose key the change does not move.
+     * A key change that does not fit is refused. The refusal says "this line" when the line of an
+     * inserted or existing key change is full. It says that the change pushes one or more lines past
+     * the margin when a line whose key is changed at its start is full, or when another line that
+     * takes the new key is full. It says "another line" when the full line keeps its key.
      */
     @Override
     protected ValidationResult validate(Key values) {
@@ -107,7 +104,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
             case FITS -> ValidationResult.valid();
             case EDITED_LINE_FULL -> refusal(editedLineFull());
             case OTHER_LINE_FULL -> refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_KEY_CHANGE));
-            case LINE_IN_SAME_KEY_FULL ->refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
+            case LINE_IN_SAME_KEY_FULL -> refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         };
     }
 
@@ -124,6 +121,9 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
+     * A commit is one undo step. Undo names it "Add" when it gives the song a key change, or a line
+     * its own key, and "Change" when it changes one that exists.
+     *
      * @param values the key the notator chose, already known to fit
      */
     @Override
@@ -133,10 +133,6 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         return AfterCommit.from(site.line().getSong().edit(label(), edit::apply));
     }
 
-    /**
-     * The name of the edit in the Undo menu: "Add" when the commit gives the song a key change or a
-     * line its own key, "Change" when it changes one that exists.
-     */
     private OpName label() {
         return switch (site) {
             case KeyChangeSite.LineKey(var line) -> lineKeyName(line);

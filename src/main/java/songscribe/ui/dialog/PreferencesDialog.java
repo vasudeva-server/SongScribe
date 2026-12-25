@@ -53,6 +53,8 @@ import javax.swing.ListSelectionModel;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.binding.Transform;
@@ -92,6 +94,8 @@ import songscribe.util.UIUtils;
  */
 @TestName("preferences")
 public class PreferencesDialog extends BaseDialog {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PreferencesDialog.class);
 
     public static final String LETTER_RADIO = "letter-radio";
     public static final String A4_RADIO = "a4-radio";
@@ -622,6 +626,7 @@ public class PreferencesDialog extends BaseDialog {
             try {
                 ScalePlayer.start(MidiController.chosenProgram());
             } catch (InvalidMidiDataException e) {
+                LOG.error("Failed to play the scale", e);
                 OptionDialogs.showErrorMessage(
                     getMainFrame(),
                     Strings.ALERT_TITLE_PLAYBACK_ERROR,

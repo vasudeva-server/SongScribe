@@ -56,6 +56,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.StartupError;
 
 @SuppressWarnings("StaticNonFinalField")
 public final class MidiController {
@@ -141,7 +142,7 @@ public final class MidiController {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
-            MainFrame.enqueueStartupError(new MainFrame.StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
+            MainFrame.reportStartupError(new StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
             publishInstruments(new InstrumentState.Unavailable());
             return;
         }
@@ -165,7 +166,7 @@ public final class MidiController {
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
             closeDevices(openedReceiver, openedSequencer, openedSynthesizer);
-            MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
+            MainFrame.reportStartupError(new StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED)
             ));
@@ -360,31 +361,27 @@ public final class MidiController {
             gmOn.setMessage(GENERAL_MIDI_SYSTEM_ON, GENERAL_MIDI_SYSTEM_ON.length);
             receiver.send(gmOn, NO_TIMESTAMP);
 
-            for (var channel = 0; channel < MIDI_CHANNEL_COUNT; channel++) {
-                initChannel(receiver, channel);
-            }
+            sendToEveryChannel(receiver, ControlChange.BANK_SELECT_MSB, MidiProgram.GENERAL_MIDI_BANK);
+            sendToEveryChannel(receiver, ControlChange.BANK_SELECT_LSB, MidiProgram.GENERAL_MIDI_BANK);
+            sendToEveryChannel(receiver, ControlChange.VOLUME, DEFAULT_VOLUME);
+            sendToEveryChannel(receiver, ControlChange.PAN, CENTER_PAN);
+            sendToEveryChannel(receiver, ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
+            sendToEveryChannel(receiver, ControlChange.REVERB_SEND, DEFAULT_REVERB_SEND);
+            sendToEveryChannel(receiver, ControlChange.CHORUS_SEND, DEFAULT_CHORUS_SEND);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to initialize MIDI channels", e);
         }
     }
 
-    private static void initChannel(Receiver receiver, int channel)
-            throws InvalidMidiDataException {
-        cc(receiver, channel, ControlChange.BANK_SELECT_MSB, MidiProgram.GENERAL_MIDI_BANK);
-        cc(receiver, channel, ControlChange.BANK_SELECT_LSB, MidiProgram.GENERAL_MIDI_BANK);
-        cc(receiver, channel, ControlChange.VOLUME, DEFAULT_VOLUME);
-        cc(receiver, channel, ControlChange.PAN, CENTER_PAN);
-        cc(receiver, channel, ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
-        cc(receiver, channel, ControlChange.REVERB_SEND, DEFAULT_REVERB_SEND);
-        cc(receiver, channel, ControlChange.CHORUS_SEND, DEFAULT_CHORUS_SEND);
-    }
-
-    private static void cc(
-            Receiver receiver, int channel, ControlChange controller, int value
+    private static void sendToEveryChannel(
+            Receiver receiver, ControlChange controller, int value
     ) throws InvalidMidiDataException {
-        var msg = new ShortMessage();
-        msg.setMessage(ShortMessage.CONTROL_CHANGE, channel, controller.number(), value);
-        receiver.send(msg, NO_TIMESTAMP);
+        for (var channel = 0; channel < MIDI_CHANNEL_COUNT; channel++) {
+            receiver.send(
+                new ShortMessage(ShortMessage.CONTROL_CHANGE, channel, controller.number(), value),
+                NO_TIMESTAMP
+            );
+        }
     }
 
     /**
@@ -407,9 +404,7 @@ public final class MidiController {
         var midiValue = Math.round(volume.percent() / FULL_PERCENT * MIDI_DATA_MAX);
 
         try {
-            for (var channel = 0; channel < MIDI_CHANNEL_COUNT; channel++) {
-                cc(midiReceiver, channel, ControlChange.VOLUME, midiValue);
-            }
+            sendToEveryChannel(midiReceiver, ControlChange.VOLUME, midiValue);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to set playback volume", e);
         }

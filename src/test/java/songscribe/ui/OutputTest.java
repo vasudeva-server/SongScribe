@@ -62,7 +62,7 @@ class OutputTest extends UnitTest {
 
     @ParameterizedTest
     @MethodSource("confirmCases")
-    void testASaveNeedsConsentAndAPrintNeedsNoFinding(ConfirmCase testCase) {
+    void testWithDialogsSuppressedAFindingAllowsASaveAndRefusesAPrint(ConfirmCase testCase) {
         var report = reportWith(testCase.findings());
 
         assertThat(testCase.output().confirm(new JPanel(), report)).isEqualTo(testCase.allowed());

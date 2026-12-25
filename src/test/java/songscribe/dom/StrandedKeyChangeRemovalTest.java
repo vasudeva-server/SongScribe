@@ -43,14 +43,18 @@ import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * An edit that strands a key change behind a bar that the user wrote removes the key change and
- * keeps the bar, reports nothing, and is undone in one step. Which bars those are is the subject of
- * {@link StaffElementRunTest.RestatedKeyChanges}.
+ * An edit that strands a key change removes it, reports nothing, and is undone in one step. A plain
+ * barline in front of the key change goes with it, and any other bar stays. Which bars those are is
+ * the subject of {@link StaffElementRunTest.RestatedKeyChanges}.
  */
 class StrandedKeyChangeRemovalTest extends UnitTest {
 
     /** Stands in a notation for the bar in front of the key change that the edit strands. */
     private static final String BAR = "BAR";
+
+    private static final String PLAIN_BARLINE = "|";
+
+    private static final List<String> BARS_THAT_STAY = List.of(":|", "||", "|a");
 
     private static final String EMPTY_LINE = "";
 
@@ -81,6 +85,10 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
                 edit.notations().stream().map(notation -> notation.replace(BAR, bar)).toArray(String[]::new));
         }
 
+        boolean barStays() {
+            return BARS_THAT_STAY.contains(bar);
+        }
+
         @Override
         public String toString() {
             return edit.description() + ", behind " + bar;
@@ -89,7 +97,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("removalCases")
-    void testTheKeyChangeGoesAndTheBarStaysUnreportedAndOneUndoRestoresTheSong(RemovalCase testCase) {
+    void testTheKeyChangeGoesWithOnlyAPlainBarlineUnreportedAndOneUndoRestoresTheSong(RemovalCase testCase) {
         var song = testCase.song();
         var line = song.getLine(testCase.edit().barLineIndex());
         var stranded = line.getElements().stream()
@@ -104,7 +112,8 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
             BatchRecorder.whileRecording(song, batchRecorder -> {
                 song.withModification(() -> testCase.edit().edit().accept(song));
 
-                assertThat(line.getElements()).contains(bar).doesNotContain(stranded);
+                assertThat(line.getElements()).doesNotContain(stranded);
+                assertThat(line.getElements().contains(bar)).as("the bar stays").isEqualTo(testCase.barStays());
                 assertThat(bar.findAttachment(AttachmentKind.ANNOTATION)).isSameAs(annotation);
                 assertThat(reportRecorder.reports()).isEmpty();
                 assertThat(batchRecorder.edits()).hasSize(1);
@@ -117,9 +126,8 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
     }
 
     static Stream<RemovalCase> removalCases() {
-        var bars = List.of(":|", "||", "|a");
-
-        return editCases().flatMap(edit -> bars.stream().map(bar -> new RemovalCase(edit, bar)));
+        return editCases().flatMap(edit -> Stream.concat(Stream.of(PLAIN_BARLINE), BARS_THAT_STAY.stream())
+                                                 .map(bar -> new RemovalCase(edit, bar)));
     }
 
     private static Stream<EditCase> editCases() {

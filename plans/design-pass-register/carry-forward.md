@@ -67,13 +67,10 @@ the reason for it is still in hand.
   out) wants to be a static `readRecents` function, not a constructor step. The
   extraction is still there, now with its test justification removed from the
   Javadoc rather than acted on.
-- **→ Pass 25r, Pass 25z.** `MainFrame.clearStartupErrorsForTest` and
-  `PreviewElementManager.resetOverlaysForTest` are deleted, along with seven
-  more dead members on `PreviewElementManager` and two on
-  `PreviewOverlayRegistry`. The state they reached is untouched and still
-  process-global: extract a `StartupErrorQueue` that `MainFrame` owns an
-  instance of (25z); move overlay ownership onto `OverlayHost`/`ScoreView` so a
-  discarded view takes its overlays with it (25r).
+- **→ Pass 25r.** The overlay state of `PreviewElementManager` and
+  `PreviewOverlayRegistry` is process-global. Move its ownership onto
+  `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
+  it.
 - **→ Pass 25r.** `PreviewElementManager` subscribes in its constructor, and
   `SongScribe.buildMainWindow` (`SongScribe.java:211`) constructs the one
   instance and drops it, since the bus holds it strongly. A headless conversion

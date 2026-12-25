@@ -20,6 +20,7 @@
 
 package songscribe.ui.dialog;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -36,8 +37,11 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
+import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
+import songscribe.layout.KeyEditFitCalculator;
+import songscribe.layout.KeyEditFitCalculator.Verdict;
 import songscribe.ui.LocalizedMessage;
 import songscribe.undo.SongUndo;
 
@@ -49,18 +53,16 @@ import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
- * {@link KeyChangeDialogController}: what each commit route writes, and that each is one undo step.
- *
- * <p>A key change that does not fit is refused at every kind of site. The refusal says "this line"
- * only when the line that holds the key change is full. It names the key change when the new key
- * signature fills a line, and the accidentals when only the accidentals that the edit adds to another
- * line do not fit.
+ * {@link KeyChangeDialogController}: what each commit writes, that it is one undo step, and what a
+ * refusal says.
  */
 class KeyChangeDialogControllerTest extends UnitTest {
 
     private static final Key DOCUMENT_KEY = Key.NO_ACCIDENTALS;
 
     private static final Key OTHER_KEY = Key.ONE_SHARP;
+
+    private static final Key THIRD_KEY = Key.TWO_SHARPS;
 
     /** Its key signature is the widest there is, and it alters every note. */
     private static final Key WIDEST_KEY = Key.SEVEN_SHARPS;
@@ -83,9 +85,6 @@ class KeyChangeDialogControllerTest extends UnitTest {
     private static final String TWO_NOTES = "N N";
 
     private static final String TWO_NOTES_AND_A_BARLINE = "N | N";
-
-    private static final String TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY =
-        "N N | K:" + OTHER_KEY.name() + " N";
 
     private static final int FULL_LINE_NOTE_COUNT = 24;
 
@@ -137,7 +136,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
      * @param key      the key the commit writes
      * @param expected the line after the commit
      */
-    private record StrandingCase(
+    private record KeyWriteCase(
         String description, String notation, Function<Line, KeyChangeSite> site, Key key, LineContents expected) {
 
         @Override
@@ -146,28 +145,21 @@ class KeyChangeDialogControllerTest extends UnitTest {
         }
     }
 
-    static Stream<StrandingCase> strandingCases() {
-        var onlyNotes = List.<Object>of(ElementType.CROTCHET, ElementType.CROTCHET);
-
+    static Stream<KeyWriteCase> keyWriteCases() {
         return Stream.of(
-            new StrandingCase("a line key change strands the key change behind it",
-                KEY_CHANGE_TO_OTHER_KEY, KeyChangeSite.LineKey::new, OTHER_KEY,
-                new LineContents(OTHER_KEY, onlyNotes)),
-            new StrandingCase("a key change set to the key before it",
+            new KeyWriteCase("a key at the start of a line",
+                TWO_NOTES, KeyChangeSite.LineKey::new, OTHER_KEY,
+                new LineContents(OTHER_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET))),
+            new KeyWriteCase("an existing key change",
                 KEY_CHANGE_TO_OTHER_KEY,
-                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, KEY_CHANGE_INDEX)), DOCUMENT_KEY,
-                new LineContents(DOCUMENT_KEY, onlyNotes)),
-            new StrandingCase("an inserted key change strands a later one",
-                TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY,
-                line -> new KeyChangeSite.NewPosition(line, BETWEEN_TWO_NOTES), OTHER_KEY,
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, KEY_CHANGE_INDEX)), THIRD_KEY,
                 new LineContents(DOCUMENT_KEY, List.of(
-                    ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY,
-                    ElementType.CROTCHET, ElementType.CROTCHET))));
+                    ElementType.CROTCHET, ElementType.SINGLE_BARLINE, THIRD_KEY, ElementType.CROTCHET))));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("strandingCases")
-    void testACommitThatStrandsAKeyChangeRemovesItWithItsBarlineInOneUndoStep(StrandingCase testCase) {
+    @MethodSource("keyWriteCases")
+    void testACommitWritesTheChosenKeyAtItsPlaceAndOneUndoTakesItBack(KeyWriteCase testCase) {
         var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
 
@@ -205,7 +197,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
             new UndoLabelCase("an edited key change is named Change",
                 () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY),
                 song -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX)),
-                Key.TWO_SHARPS, Strings.ACTION_EDIT_OP_CHANGE_KEY)
+                THIRD_KEY, Strings.ACTION_EDIT_OP_CHANGE_KEY)
         );
     }
 
@@ -235,10 +227,11 @@ class KeyChangeDialogControllerTest extends UnitTest {
      * @param song          builds the song
      * @param site          builds the site on the first line
      * @param fullLineIndex the line that has no room to spare before the edit
+     * @param verdict       why the edit does not fit
      */
     private record RefusalCase(
         String description, Supplier<Song> song, Function<Line, KeyChangeSite> site, int fullLineIndex,
-        LocalizedMessage expected) {
+        Verdict verdict, LocalizedMessage expected) {
 
         KeyChangeSite siteIn(Song builtSong) {
             return site.apply(builtSong.getLine(FIRST_LINE));
@@ -249,6 +242,8 @@ class KeyChangeDialogControllerTest extends UnitTest {
             return description;
         }
     }
+
+    private record SiteVerdict(Class<?> siteType, Verdict verdict) {}
 
     static Stream<RefusalCase> refusalCases() {
         Function<Line, KeyChangeSite> existingKeyChange =
@@ -263,24 +258,31 @@ class KeyChangeDialogControllerTest extends UnitTest {
         return Stream.of(
             new RefusalCase("a line key change on a full line",
                 () -> compactSong(DOCUMENT_KEY, TWO_NOTES), KeyChangeSite.LineKey::new, FIRST_LINE,
-                keyChangeOverflows),
+                Verdict.EDITED_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a swapped key change on a full line",
                 () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY), existingKeyChange, FIRST_LINE,
-                noRoomOnThisLine),
+                Verdict.EDITED_LINE_FULL, noRoomOnThisLine),
             new RefusalCase("an inserted key change on a full line",
-                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), newPosition, FIRST_LINE, noRoomOnThisLine),
+                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), newPosition, FIRST_LINE,
+                Verdict.EDITED_LINE_FULL, noRoomOnThisLine),
+            new RefusalCase("a line key change before a full line that inherits the key",
+                () -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
+                Verdict.OTHER_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a swapped key change before a full line that inherits the key",
                 () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY, MANY_NOTES), existingKeyChange, SECOND_LINE,
-                keyChangeOverflows),
-            new RefusalCase("a swapped key change before a full line that only gains an accidental",
-                () -> songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY), existingKeyChange,
-                SECOND_LINE, noRoomForAccidentals),
-            new RefusalCase("an inserted key change before a full line that only gains an accidental",
-                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), newPosition, SECOND_LINE,
-                noRoomForAccidentals),
+                Verdict.OTHER_LINE_FULL, keyChangeOverflows),
+            new RefusalCase("an inserted key change before a full line that inherits the key",
+                () -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES), newPosition, SECOND_LINE,
+                Verdict.OTHER_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a line key change before a full line that only gains an accidental",
                 () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
-                noRoomForAccidentals));
+                Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals),
+            new RefusalCase("a swapped key change before a full line that only gains an accidental",
+                () -> songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY), existingKeyChange,
+                SECOND_LINE, Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals),
+            new RefusalCase("an inserted key change before a full line that only gains an accidental",
+                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), newPosition, SECOND_LINE,
+                Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals));
     }
 
     /**
@@ -293,17 +295,26 @@ class KeyChangeDialogControllerTest extends UnitTest {
     }
 
     @Test
-    void testRefusalCasesCoverEveryKindOfSite() {
-        assertThat(refusalCases().<Class<?>>map(testCase -> testCase.siteIn(testCase.song().get()).getClass()))
-            .containsAll(List.of(KeyChangeSite.class.getPermittedSubclasses()));
+    void testRefusalCasesCoverEveryKindOfSiteWithEveryVerdictThatRefuses() {
+        var refusingVerdicts = EnumSet.complementOf(EnumSet.of(Verdict.FITS));
+        var everyPair = Stream.of(KeyChangeSite.class.getPermittedSubclasses())
+                              .flatMap(site -> refusingVerdicts.stream().map(verdict -> new SiteVerdict(site, verdict)))
+                              .toList();
+
+        assertThat(refusalCases().map(
+            testCase -> new SiteVerdict(testCase.siteIn(testCase.song().get()).getClass(), testCase.verdict())))
+            .containsAll(everyPair);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusalCases")
     void testAKeyChangeThatDoesNotFitIsRefusedNamingWhatHasNoRoom(RefusalCase testCase) {
-        var song = narrowestSongToFit(testCase.song(), testCase.fullLineIndex());
+        var site = testCase.siteIn(narrowestSongToFit(testCase.song(), testCase.fullLineIndex()));
 
-        assertThat(opsAt(testCase.siteIn(song)).validate().apply(WIDEST_KEY))
+        assertThat(KeyEditFitCalculator.judge(KeyEdit.of(site, WIDEST_KEY), LYRIC_MEASUREMENT))
+            .as("why the edit does not fit")
+            .isEqualTo(testCase.verdict());
+        assertThat(opsAt(site).validate().apply(WIDEST_KEY))
             .isEqualTo(ValidationResult.invalid(
                 new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected())));
     }

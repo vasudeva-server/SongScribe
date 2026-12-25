@@ -29,8 +29,7 @@ import songscribe.ui.LocalizedMessage;
  * <p><strong>It touches no document</strong>: a prompt that wrote the score would commit an edit
  * the user has not yet accepted in the dialog they are still standing in.
  *
- * <p>Constructed per gesture, by the combo whose {@code Other…} row was chosen, and discarded with
- * the dialog.
+ * <p>One instance serves one dialog.
  */
 final class OtherValueController extends DialogController<OtherValue, String> {
 

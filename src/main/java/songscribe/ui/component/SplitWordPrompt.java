@@ -40,7 +40,10 @@ final class SplitWordPrompt {
 
     static boolean confirmInsertion(Song song, int index) {
         return SplitWords.ofLineInsertion(song, index).place() == null
-            || confirm(Strings.CONFIRM_TITLE_INSERT_LINE, Strings.CONFIRM_INSERT_LINE_SPLITS_WORD);
+            || confirm(
+                Strings.CONFIRM_TITLE_INSERT_LINE,
+                LocalizedMessage.of(Strings.CONFIRM_INSERT_LINE_SPLITS_WORD)
+            );
     }
 
     static boolean confirmDeletion(Line line) {
@@ -50,17 +53,19 @@ final class SplitWordPrompt {
             return true;
         }
 
-        return confirm(Strings.CONFIRM_TITLE_DELETE_LINE, switch (place) {
+        var message = LocalizedMessage.of(switch (place) {
             case END_OF_PREVIOUS_LINE -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS;
             case START_OF_NEXT_LINE -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT;
             case BOTH -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_BOTH;
         });
+
+        return confirm(Strings.CONFIRM_TITLE_DELETE_LINE, message);
     }
 
-    private static boolean confirm(String titleKey, String messageKey) {
+    private static boolean confirm(String titleKey, LocalizedMessage message) {
         var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
             titleKey,
-            LocalizedMessage.of(messageKey),
+            message,
             OptionDialogs.MessageType.QUESTION,
             Strings.BUTTON_CONTINUE,
             false

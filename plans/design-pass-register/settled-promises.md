@@ -150,6 +150,9 @@ when the user changes the decision.
   lint errors has Save and Cancel, and Revert to Saved has Revert and Cancel.
 - In every question, Cancel stands on the same side, the usual one of the platform: on the Mac it is left of
   the buttons that go ahead, and on Windows and Linux it is the rightmost button.
+- When the app finds after its window is open that the file of instrument sounds is missing or cannot be read,
+  it shows "A sound resource is missing. Please reinstall the application." and quits, as at startup. It asks
+  no question about unsaved changes.
 
 **Fonts**
 

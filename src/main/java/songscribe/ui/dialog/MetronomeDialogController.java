@@ -65,24 +65,30 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
         var tempoMap = TempoMap.withMark(target.line().getSong(), location, markOf(values));
 
         if (!tempoMap.quarterNotesPerMinuteAt(location).isInRange()) {
-            return refusal(Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE, Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE);
+            return refusal(
+                Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
+                LocalizedMessage.of(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE)
+            );
         }
 
         var redundantLocations = tempoMap.redundantMarks().stream().map(TempoMap.PlacedMark::location).toList();
 
         if (redundantLocations.contains(location)) {
-            return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, redundantMessageKey());
+            return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, LocalizedMessage.of(redundantMessageKey()));
         }
 
         if (!redundantLocations.isEmpty()) {
-            return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT);
+            return refusal(
+                Strings.ALERT_TITLE_REDUNDANT_MARK,
+                LocalizedMessage.of(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)
+            );
         }
 
         return ValidationResult.valid();
     }
 
-    private static ValidationResult refusal(String titleKey, String messageKey) {
-        return ValidationResult.invalid(new ValidationFailure(titleKey, LocalizedMessage.of(messageKey)));
+    private static ValidationResult refusal(String titleKey, LocalizedMessage message) {
+        return ValidationResult.invalid(new ValidationFailure(titleKey, message));
     }
 
     @Override

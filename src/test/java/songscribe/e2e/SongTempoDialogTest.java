@@ -117,10 +117,10 @@ class SongTempoDialogTest extends E2ETest {
         descriptions.selectItem(Strings.get(Strings.LABEL_OTHER));
 
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
-        dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, NO_BREAK_SPACE);
+        dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), NO_BREAK_SPACE);
         dialogs.button(prompt, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 
-        dialogs.enterText(prompt, OtherValueDialog.VALUE_FIELD, ENTERED_DESCRIPTION);
+        dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), ENTERED_DESCRIPTION);
         dialogs.pressOk(prompt);
 
         descriptions.requireSelection(ENTERED_DESCRIPTION);

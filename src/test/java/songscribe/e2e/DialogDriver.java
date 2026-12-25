@@ -41,6 +41,7 @@ import org.assertj.swing.fixture.AbstractContainerFixture;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.JButtonFixture;
 import org.assertj.swing.fixture.JOptionPaneFixture;
+import org.assertj.swing.fixture.JTextComponentFixture;
 
 import songscribe.Strings;
 import songscribe.checks.TestNames;
@@ -146,7 +147,6 @@ final class DialogDriver {
             .using(app.robot());
     }
 
-    /** Presses the OK button of an alert. */
     void dismissAlert(JOptionPaneFixture alert) {
         alert.okButton().click();
         app.robot().waitForIdle();
@@ -176,24 +176,31 @@ final class DialogDriver {
         app.pause();
     }
 
+    void pressButtonWithKey(AbstractContainerFixture<?, ?, ?> window, String buttonKey) {
+        pressButton(window, Strings.get(buttonKey));
+    }
+
     void pressSave(JOptionPaneFixture alert) {
-        pressButton(alert, Strings.get(Strings.BUTTON_SAVE));
+        pressButtonWithKey(alert, Strings.BUTTON_SAVE);
     }
 
     void pressRevert(JOptionPaneFixture alert) {
-        pressButton(alert, Strings.get(Strings.BUTTON_REVERT));
-    }
-
-    void pressAlertCancel(JOptionPaneFixture alert) {
-        pressButton(alert, Strings.get(Strings.BUTTON_CANCEL));
+        pressButtonWithKey(alert, Strings.BUTTON_REVERT);
     }
 
     void pressOk(AbstractContainerFixture<?, ?, ?> window) {
-        pressButton(window, Strings.get(Strings.DIALOG_BUTTON_OK));
+        pressButtonWithKey(window, Strings.DIALOG_BUTTON_OK);
     }
 
     void pressCancel(AbstractContainerFixture<?, ?, ?> window) {
-        pressButton(window, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        pressButtonWithKey(window, Strings.BUTTON_CANCEL);
+    }
+
+    void pressEscape(JOptionPaneFixture alert) {
+        GuiActionRunner.execute(
+            () -> app.sendKey(alert.target(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)));
+        app.robot().waitForIdle();
+        app.pause();
     }
 
     /** Waits for the alert that the dialog's button with {@code text} opens. */
@@ -217,12 +224,11 @@ final class DialogDriver {
         return awaitDialogFromMenu(Actions.SONG_SETTINGS_ACTION, SongSettingsDialog.class);
     }
 
-    /** Focuses the field with a click and replaces its text. */
-    void enterText(DialogFixture dialog, String fieldName, String text) {
-        var field = dialog.textBox(fieldName).target();
-        app.robot().click(field);
+    void enterText(JTextComponentFixture field, String text) {
+        var target = field.target();
+        app.robot().click(target);
         app.pause();
-        replaceText(field, text);
+        replaceText(target, text);
     }
 
     /**

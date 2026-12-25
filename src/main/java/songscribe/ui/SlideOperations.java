@@ -34,11 +34,7 @@ import songscribe.ui.selection.RangeQueries;
 import songscribe.undo.OpNames;
 
 /**
- * Toggles glissandos and falls on notes, for both the select-mode toggle actions and the
- * edit-mode keys. Both modes use the same {@link RangeQueries} eligibility predicate, so they
- * never disagree about what is eligible.
- *
- * <p>A mixed selection always adds; it never clears.
+ * Toggles glissandos and falls on notes. A mixed selection always adds; it never clears.
  */
 public final class SlideOperations {
 
@@ -58,9 +54,8 @@ public final class SlideOperations {
     }
 
     /**
-     * {@code elementIndex} is the note just inserted, not the glissando's source (the note
-     * before it). The caller keeps pointing the key at the inserted note, so a second press
-     * toggles the same pair back off.
+     * {@code elementIndex} is the note that the glissando ends on, not its source, which is the
+     * note before it. A second call with the same index removes the glissando.
      */
     public static EditResult toggleGlissandoWithPredecessor(
         Line line, int elementIndex, LyricMeasurement lyricMeasurement) {

@@ -102,7 +102,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         // done. A dialog that states no rule is always valid and its OK never disables.
         bindings().bind(Widgets.enabled(okButton), valid);
 
-        cancelButton = new JButton(Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
         cancelButton.addActionListener(_ -> setVisible(false));
         dismissWithoutVerifying(cancelButton);
 

@@ -208,13 +208,8 @@ public final class ScoreViewController {
     }
 
     /**
-     * {@code MODIFIED} re-points the key at the element just acted on, so a second press toggles
-     * the same pair back off; {@code REFUSED} beeps; {@code REPORTED} is silent because an error
-     * dialog is already on screen.
-     *
-     * <p>{@code targetAction} supplies the undo label, because these key bindings bypass
-     * {@code UIAction} and would otherwise label the edit differently from the menu action that
-     * also performs it.
+     * @param targetAction the menu action whose Undo name the edit takes, because the key does not
+     *                     go through that action
      */
     private void editLastInsertion(
         UIAction targetAction,
@@ -417,11 +412,6 @@ public final class ScoreViewController {
         }
     }
 
-    /**
-     * Runs whatever the staff branch decided, since a batch can carry a metadata change beside a
-     * line-scoped one. The last arm lists the mutations that no metadata view shows, so a new
-     * {@code DocumentMutation} record compiles only after it is classified.
-     */
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
         var firstLineAffected = false;
 
@@ -437,6 +427,8 @@ public final class ScoreViewController {
 
                 case FootnotesChange _ -> invalidate(mainPanel.getFootnotesComponent());
 
+                // Lists every other kind of change, so that a new kind does not compile until
+                // someone classifies it.
                 case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _,
                      LineInsertion _, LineDeletion _, LineKeyChange _, SpanAddition _, SpanRemoval _,
                      TieAddition _, TieRemoval _, AccidentalRestamp _, RowHeightAdjustmentChange _,
@@ -677,11 +669,6 @@ public final class ScoreViewController {
     }
 
     /**
-     * Each variant is deleted in its own modification bracket so the undo step is named after
-     * what was deleted, through the tracked removal API that owns it, so Delete and the
-     * object's toolbar toggle cannot disagree. The two remaining selectable kinds are
-     * deliberately a no-op rather than falling through to the whole-line delete.
-     *
      * @param target live on {@code line}
      */
     private EditOutcome deleteSelectedTarget(Line line, HitTarget.Selectable target) {

@@ -43,7 +43,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
@@ -155,10 +154,7 @@ public class MainFrame extends JFrame {
 
     private final JSplitPane contentSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
 
-    /**
-     * The theme's divider size, restored when the Messages panel is shown; hiding the panel sets
-     * the pane's to 0.
-     */
+    /** The theme's divider size for a shown Messages panel. */
     private int messagesDividerSize = 0;
 
     private static final int MACOS_TAHOE_VERSION = 26;
@@ -181,34 +177,24 @@ public class MainFrame extends JFrame {
 
     private static final int MAC_TITLE_FONT_SIZE = 13;
 
-    /**
-     * A fatal error exits through {@link RuntimeError#exit(String)} before the window appears;
-     * non-fatal errors are shown as warnings after it is revealed.
-     */
-    public sealed interface StartupError {
+    // Static because MIDI can report an error before the frame exists.
+    private static final StartupErrorQueue STARTUP_ERRORS =
+        new StartupErrorQueue(MainFrame::showStartupError);
 
-        /** @param userMessage resolved text, because {@link RuntimeError} shows the text it is given */
-        record Fatal(String userMessage) implements StartupError {}
-
-        record Warning(String titleKey, LocalizedMessage message) implements StartupError {}
+    /** Can be called on any thread. */
+    public static void reportStartupError(StartupError error) {
+        STARTUP_ERRORS.report(error);
     }
 
-    private static final ConcurrentLinkedQueue<StartupError> STARTUP_ERRORS =
-        new ConcurrentLinkedQueue<>();
+    private static void showStartupError(StartupError error) {
+        hideSplash();
 
-    public static void enqueueStartupError(StartupError error) {
-        STARTUP_ERRORS.add(error);
-    }
-
-    /** {@code null} if no fatal error is queued. */
-    private static StartupError.@Nullable Fatal firstFatal() {
-        for (var error : STARTUP_ERRORS) {
-            if (error instanceof StartupError.Fatal fatal) {
-                return fatal;
-            }
+        switch (error) {
+            case StartupError.Fatal(var userMessage) ->
+                throw RuntimeError.exit("Fatal startup error", userMessage);
+            case StartupError.Warning(var titleKey, var message) ->
+                OptionDialogs.showWarningMessage(null, titleKey, message);
         }
-
-        return null;
     }
 
     public MainFrame() {
@@ -302,32 +288,8 @@ public class MainFrame extends JFrame {
             startStartupGate();
         } catch (Exception e) {
             LOG.error("Application startup failed", e);
-            enqueueStartupError(new StartupError.Fatal("Application startup failed"));
-            drainStartupErrors();
-        }
-    }
-
-    /**
-     * Must be called on the EDT. The splash is hidden before any dialog is shown.
-     */
-    static void drainStartupErrors() {
-        var fatal = firstFatal();
-
-        if (fatal != null) {
-            hideSplash();
-            throw RuntimeError.exit("Fatal startup error", fatal.userMessage());
-        }
-
-        if (!STARTUP_ERRORS.isEmpty()) {
-            hideSplash();
-
-            for (var error : STARTUP_ERRORS) {
-                if (error instanceof StartupError.Warning warning) {
-                    OptionDialogs.showWarningMessage(null, warning.titleKey(), warning.message());
-                }
-            }
-
-            STARTUP_ERRORS.clear();
+            reportStartupError(new StartupError.Fatal("Application startup failed"));
+            SwingUtilities.invokeLater(STARTUP_ERRORS::reveal);
         }
     }
 
@@ -363,7 +325,7 @@ public class MainFrame extends JFrame {
     }
 
     private void reveal() {
-        drainStartupErrors();
+        STARTUP_ERRORS.reveal();
 
         hideSplash();
         showWindow();
@@ -508,11 +470,6 @@ public class MainFrame extends JFrame {
         }
     }
 
-    /**
-     * Cancels a pending insertion-point placement, whatever was going to be placed. Both
-     * background paths (Desktop {@code appMovedToBackground} and the {@code windowDeactivated}
-     * fallback) call here.
-     */
     private void cancelPendingPlacement() {
         EditModeManager.getInsertionPointMode().cancel();
     }

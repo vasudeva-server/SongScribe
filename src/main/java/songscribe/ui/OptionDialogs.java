@@ -46,8 +46,10 @@ import songscribe.util.UIUtils;
  *
  * <p>A dialog is suppressed while the environment is headless, or after
  * {@code setSuppressDialogs(true)}: no window is shown. A suppressed choice dialog answers its
- * {@link Choice#suppressedAnswer()}, so code that runs with dialogs suppressed takes only the path
- * of that answer.
+ * {@link Choice#suppressedAnswer()}.
+ *
+ * <p>An error alert that is shown beeps, and the message of every alert is logged at the level of
+ * its kind, so a caller does neither.
  *
  * <p><strong>A title and a button label are {@code Strings} keys, not text.</strong> A key is a
  * {@code String}, so passing literal text compiles and then fails to resolve. The exception takes
@@ -75,11 +77,11 @@ public final class OptionDialogs {
     }
 
     public static void showInfoMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.INFORMATION);
+        showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.INFORMATION);
     }
 
     public static void showErrorMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.ERROR);
+        showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.ERROR);
     }
 
     /**
@@ -87,11 +89,11 @@ public final class OptionDialogs {
      * string resources are missing.
      */
     public static void showFatalErrorMessage(String message) {
-        showMessageDialog(null, FATAL_ERROR_TITLE, message, Alert.ERROR);
+        showMessageDialog(null, new AlertText(FATAL_ERROR_TITLE, message), Alert.ERROR);
     }
 
     public static void showWarningMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
-        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), Alert.WARNING);
+        showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.WARNING);
     }
 
     /**
@@ -137,13 +139,8 @@ public final class OptionDialogs {
         return choice.cancelAnswer();
     }
 
-    private static void showMessageDialog(
-        @Nullable Component parent,
-        String title,
-        String message,
-        Alert alert
-    ) {
-        alert.log.accept(message);
+    private static void showMessageDialog(@Nullable Component parent, AlertText text, Alert alert) {
+        alert.log.accept(text.message());
 
         if (isSuppressed()) {
             return;
@@ -153,8 +150,8 @@ public final class OptionDialogs {
             UIUtils.beep();
         }
 
-        var pane = new JOptionPane(message, alert.icon);
-        showOptionPane(pane, parent, title);
+        var pane = new JOptionPane(text.message(), alert.icon);
+        showOptionPane(pane, parent, text.title());
     }
 
     private static @Nullable Window defaultParent() {
@@ -241,8 +238,8 @@ public final class OptionDialogs {
      * button besides its actions, so no action is one. Pressing Cancel and dismissing the window
      * both answer {@code cancelAnswer}.
      *
-     * <p>Every question lists its actions, in their stated order, and then Cancel. The platform
-     * decides the direction of that list, so Cancel stands on the same side in every question.
+     * <p>The actions stand in their stated order, then Cancel, and Cancel is on the same side in
+     * every question.
      */
     public record Choice<A>(
         String titleKey,
@@ -259,7 +256,7 @@ public final class OptionDialogs {
         }
 
         /**
-         * A question that does one action or cancels it. The action is the default button.
+         * The action is the default button.
          *
          * @return the question, which answers {@code true} for the action
          */
@@ -300,6 +297,14 @@ public final class OptionDialogs {
 
         MessageType(int value) {
             this.value = value;
+        }
+    }
+
+    /** The resolved text of an alert. */
+    private record AlertText(String title, String message) {
+
+        private static AlertText resolve(String titleKey, LocalizedMessage message) {
+            return new AlertText(Strings.get(titleKey), message.resolve());
         }
     }
 

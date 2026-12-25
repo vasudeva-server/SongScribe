@@ -56,11 +56,7 @@ import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.selection.ElementSelection;
 
 /**
- * <h2>Lifecycle</h2>
- * {@link #initialize(MainFrame)} constructs the four playback action constants against one
- * owner frame, and a listener for changes of the preferences; each subscribes itself to the
- * message bus and lives for the process. A caller that replaces them must first have retired the
- * bus they joined.
+ * Controls the playback of the score.
  */
 // The playback action constants are @NonNull but populated lazily by initialize() (which
 // needs the MainFrame, unavailable at class-load), mirroring the Actions holder. NullAway.Init
@@ -114,9 +110,8 @@ public final class PlaybackController {
     }
 
     /**
-     * Called once per process, by the {@link MainFrame} constructor, before any constant in this
-     * class is first referenced. The constants this replaces keep their bus
-     * registrations, so a second call must first retire the bus they joined.
+     * Call it once, before any constant of this class is read. A second call must first retire the
+     * message bus that the earlier constants joined.
      */
     public static void initialize(MainFrame mainFrame) {
         PLAY_STOP_ACTION = PlayStopAction.createAction(mainFrame);

@@ -45,7 +45,7 @@ class SplitWordPromptTest extends E2ETest {
         score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
         var cleanTitle = undo.cleanTitle();
 
-        answer(insertALineAfterTheFirst(), Strings.BUTTON_CONTINUE);
+        dialogs.pressButtonWithKey(insertALineAfterTheFirst(), Strings.BUTTON_CONTINUE);
 
         assertThat(score.lineCount()).as("the line is inserted").isEqualTo(LINE_COUNT + 1);
         assertNoLyricsOn(ScoreDriver.FIRST_LINE, "the line before");
@@ -59,7 +59,7 @@ class SplitWordPromptTest extends E2ETest {
         score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
         var cleanTitle = undo.cleanTitle();
 
-        answer(insertALineAfterTheFirst(), Strings.BUTTON_CANCEL);
+        dialogs.pressCancel(insertALineAfterTheFirst());
 
         assertThat(score.lineCount()).as("no line is inserted").isEqualTo(LINE_COUNT);
         undo.assertUnmodified(cleanTitle, "after Cancel");
@@ -70,7 +70,7 @@ class SplitWordPromptTest extends E2ETest {
         score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
         var cleanTitle = undo.cleanTitle();
 
-        answer(
+        dialogs.pressButtonWithKey(
             deleteLine(ScoreDriver.SECOND_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS), Strings.BUTTON_CONTINUE);
 
         assertThat(score.lineCount()).as("the line is deleted").isEqualTo(LINE_COUNT - 1);
@@ -87,8 +87,7 @@ class SplitWordPromptTest extends E2ETest {
         score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
         var cleanTitle = undo.cleanTitle();
 
-        answer(
-            deleteLine(ScoreDriver.FIRST_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT), Strings.BUTTON_CANCEL);
+        dialogs.pressCancel(deleteLine(ScoreDriver.FIRST_LINE, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT));
 
         assertThat(score.lineCount()).as("no line is deleted").isEqualTo(LINE_COUNT);
         undo.assertUnmodified(cleanTitle, "after Cancel");
@@ -111,10 +110,6 @@ class SplitWordPromptTest extends E2ETest {
         assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(messageKey));
 
         return prompt;
-    }
-
-    private void answer(JOptionPaneFixture prompt, String buttonKey) {
-        dialogs.pressButton(prompt, Strings.get(buttonKey));
     }
 
     private void assertNoLyricsOn(int lineIndex, String description) {

@@ -72,6 +72,12 @@ enum SongFixture {
     BELOW_STAFF_ANNOTATION("below-staff-annotation", Map.of(
         Place.FIRST_NOTE, onFirstLine(0))),
 
+    /** A note, a breath mark, and a note on another pitch. */
+    BREATH_MARK_BETWEEN_NOTES("breath-mark-between-notes", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.BREATH_MARK, onFirstLine(1),
+        Place.LAST_NOTE, onFirstLine(2))),
+
     /**
      * Three notes; the composer and the lyricist are Rabindranath Tagore; the music date is
      * March 14, 2008, and the words have no separate date.
@@ -300,6 +306,7 @@ enum SongFixture {
 
         BARLINE,
         BEAT_CHANGE_NOTE,
+        BREATH_MARK,
         DYNAMIC_NOTE,
         FALL_NOTE,
         FAST_NOTE,
@@ -312,6 +319,7 @@ enum SongFixture {
         HOST_NOTE,
         KEY_CHANGE_OF_SECOND_LINE,
         KEY_CHANGE_OF_THIRD_LINE,
+        LAST_NOTE,
         LAST_NOTE_BEFORE_REPEAT,
         LAST_NOTE_OF_FIRST_LINE,
         MARKED_NOTE,

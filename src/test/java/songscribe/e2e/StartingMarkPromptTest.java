@@ -99,7 +99,7 @@ class StartingMarkPromptTest extends E2ETest {
         score.loadFixture(testCase.fixture());
         var before = markedSong(testCase);
 
-        answer(deleteTheFirstNote(testCase), Strings.LABEL_BUTTON_REMOVE);
+        dialogs.pressButtonWithKey(deleteTheFirstNote(testCase), Strings.LABEL_BUTTON_REMOVE);
 
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the first note is deleted")
             .isEqualTo(NOTE_COUNT - 1);
@@ -117,7 +117,7 @@ class StartingMarkPromptTest extends E2ETest {
         var expected = testCase.updated().apply(before.songTempo(), statedTempo);
         assertThat(expected).as("Update has a tempo to change").isNotEqualTo(before.songTempo());
 
-        answer(deleteTheFirstNote(testCase), Strings.BUTTON_UPDATE);
+        dialogs.pressButtonWithKey(deleteTheFirstNote(testCase), Strings.BUTTON_UPDATE);
 
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the first note is deleted")
             .isEqualTo(NOTE_COUNT - 1);
@@ -136,7 +136,7 @@ class StartingMarkPromptTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
         var before = markedSong(testCase);
 
-        answer(deleteTheFirstNote(testCase), Strings.BUTTON_CANCEL);
+        dialogs.pressCancel(deleteTheFirstNote(testCase));
 
         assertUnchanged(testCase, before, cleanTitle, "after Cancel");
     }
@@ -169,10 +169,5 @@ class StartingMarkPromptTest extends E2ETest {
             .contains(Strings.get(Strings.CONFIRM_STARTING_TEMPO, Strings.get(testCase.markNameKey())));
 
         return prompt;
-    }
-
-    private void answer(JOptionPaneFixture prompt, String buttonKey) {
-        prompt.buttonWithText(Strings.get(buttonKey)).click();
-        app.robot().waitForIdle();
     }
 }

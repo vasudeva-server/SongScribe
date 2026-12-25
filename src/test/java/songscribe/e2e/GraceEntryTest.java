@@ -73,6 +73,9 @@ class GraceEntryTest extends E2ETest {
     /** How far left of the press a drag ends, enough to leave the slot it pressed in. */
     private static final int DRAG_LEFT_VIEW_PX = 40;
 
+    /** How far the mouse moves during a press that still counts as a click. */
+    private static final int MOVE_WITHIN_A_CLICK_VIEW_PX = 1;
+
     private static final int NOTES_IN_A_PAIR = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
@@ -248,6 +251,22 @@ class GraceEntryTest extends E2ETest {
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();
         assertThat(isButtonSelected(Actions.QUARTER_NOTE_ACTION)).as("the toolbar shows the current duration").isTrue();
+    }
+
+    @Test
+    void testTheFirstClickPlacesTheHostAfterAPressDuringWhichTheMouseMovedSlightly() {
+        score.newSong();
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        app.drag(press, new Point(press.x + MOVE_WITHIN_A_CLICK_VIEW_PX, press.y));
+        score.awaitHostCanBePlaced();
+
+        app.clickAt(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
+
+        assertThat(lineNotes())
+            .as("one click after the grace note places its host")
+            .extracting(StaffElement::getType)
+            .containsExactly(ElementType.GRACE_QUAVER, ElementType.CROTCHET);
     }
 
     @Test

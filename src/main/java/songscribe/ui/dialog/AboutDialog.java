@@ -24,6 +24,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
@@ -33,6 +34,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 import java.awt.event.MouseEvent;
+import java.io.IOException;
+import java.net.URI;
 import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -43,6 +46,8 @@ import javax.swing.UIManager;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.checks.TestName;
@@ -50,12 +55,12 @@ import songscribe.checks.TestNames;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.LocalizedMessage;
+import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.ActivationGate;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SplashWindow;
-import songscribe.util.DesktopUtils;
 import songscribe.util.UIUtils;
-import songscribe.util.Utils;
 
 /**
  * The splash artwork shown on demand, with the web and acknowledgement links added below it.
@@ -74,6 +79,8 @@ import songscribe.util.Utils;
  */
 @TestName("about")
 public final class AboutDialog extends JDialog {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AboutDialog.class);
 
     public static final String WEB = "https://www.songscribe.org";
     private static final String ACKNOWLEDGEMENTS_URL =
@@ -223,7 +230,7 @@ public final class AboutDialog extends JDialog {
     private static JLabel createLink(String text, String url) {
         var label = new JLabel(text);
 
-        if (DesktopUtils.isDesktopSupported()) {
+        if (canOpenWebPages()) {
             label.setForeground(UIManager.getColor("Component.linkColor"));
             label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
@@ -232,11 +239,26 @@ public final class AboutDialog extends JDialog {
             label.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    Utils.openWebPage(url);
+                    openWebPage(url);
                 }
             });
         }
 
         return label;
+    }
+
+    private static boolean canOpenWebPages() {
+        // getDesktop throws when the desktop is not supported.
+        return Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE);
+    }
+
+    private static void openWebPage(String url) {
+        try {
+            Desktop.getDesktop().browse(URI.create(url));
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Could not open '{}'", url, e);
+            OptionDialogs.showErrorMessage(
+                null, Strings.ALERT_TITLE_BROWSER_ERROR, LocalizedMessage.of(Strings.ERROR_WEBPAGE_OPEN));
+        }
     }
 }

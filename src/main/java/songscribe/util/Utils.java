@@ -22,15 +22,10 @@ package songscribe.util;
 
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.net.URI;
 import java.util.Calendar;
 import javax.swing.KeyStroke;
 
 import com.formdev.flatlaf.util.SystemInfo;
-
-import songscribe.Strings;
-import songscribe.ui.LocalizedMessage;
-import songscribe.ui.OptionDialogs;
 
 public final class Utils {
 
@@ -49,10 +44,6 @@ public final class Utils {
         }
 
         return str.trim().split("\n").length;
-    }
-
-    public static double roundToTwoDecimalPlaces(double value) {
-        return Math.round(value * 100.0) / 100.0;
     }
 
     public static int getCurrentYear() {
@@ -75,46 +66,6 @@ public final class Utils {
         }
 
         return 0;
-    }
-
-    @FunctionalInterface
-    public interface DesktopOperation {
-        @SuppressWarnings("ProhibitedExceptionDeclared") // Can't know in advance what perform will throw
-        void perform(DesktopUtils desktop) throws Exception;
-    }
-
-    public static void withDesktop(DesktopOperation operation, String titleKey, LocalizedMessage message) {
-        if (!DesktopUtils.isDesktopSupported()) {
-            return;
-        }
-
-        var desktop = DesktopUtils.getDesktop();
-
-        if (desktop == null) {
-            return;
-        }
-
-        try {
-            operation.perform(desktop);
-        } catch (Exception e) {
-            OptionDialogs.showErrorMessage(null, titleKey, message);
-        }
-    }
-
-    public static void openWebPage(String webPage) {
-        withDesktop(
-            desktop -> desktop.browse(new URI(webPage)),
-            Strings.ALERT_TITLE_BROWSER_ERROR,
-            LocalizedMessage.of(Strings.ERROR_WEBPAGE_OPEN)
-        );
-    }
-
-    public static void openEmail(String email) {
-        withDesktop(
-            desktop -> desktop.mail(new URI("mailto", email, null)),
-            Strings.ALERT_TITLE_EMAIL_ERROR,
-            LocalizedMessage.of(Strings.ERROR_EMAIL_OPEN)
-        );
     }
 
     public static String getPlatformModifiersString(KeyStroke key) {

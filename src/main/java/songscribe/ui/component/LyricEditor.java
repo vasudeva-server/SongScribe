@@ -113,16 +113,40 @@ public final class LyricEditor extends MyJTextField {
     private static final String HYPHEN_TEXT = "-";
     private static final String UNDERSCORE_TEXT = "_";
 
-    // The long a Alt-A inserts and the capital Alt-Shift-A inserts. Transliterated Sanskrit
-    // lyrics need them constantly and no keyboard layout in common use types them directly.
-    static final String LONG_A = "ā";
-    static final String LONG_A_CAPITAL = "Ā";
+    /**
+     * A letter that lyrics need and that a keyboard layout does not type directly.
+     */
+    private enum AccentedLetter {
+        /**
+         * Transliterated Sanskrit lyrics need it constantly, and no keyboard layout in common use
+         * types it directly.
+         */
+        LONG_A("key ALT-A", "ā", "Ā"),
 
-    // The n with tilde Alt-N inserts and the capital Alt-Shift-N inserts. Transliterated
-    // Bengali lyrics need it, and on the US macOS layout Option-N is a dead key that
-    // waits for a second keystroke instead of typing the character directly.
-    static final String N_TILDE = "ñ";
-    static final String N_TILDE_CAPITAL = "Ñ";
+        /**
+         * Transliterated Bengali lyrics need it, and on the US macOS layout Option-N is a dead key
+         * that waits for a second keystroke instead of typing the character directly.
+         */
+        N_TILDE("key ALT-N", "ñ", "Ñ");
+
+        private final String logLabel;
+        private final String small;
+        private final String capital;
+
+        AccentedLetter(String logLabel, String small, String capital) {
+            this.logLabel = logLabel;
+            this.small = small;
+            this.capital = capital;
+        }
+    }
+
+    /**
+     * Why the editor closes, which decides whether the app is told that text editing ended.
+     */
+    enum Closing {
+        EDITING_ENDS,
+        MOVES_TO_ANOTHER_LYRIC
+    }
 
     private static final Ss EDITOR_VERTICAL_PADDING_SS = new Ss(0.25);
 
@@ -384,8 +408,8 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * Gives the paint clip one extra pixel on the left so glyph edges are not clipped; the
-     * original text allocation is restored so caret placement and lyric alignment do not shift.
+     * The paint clip has one extra pixel on the left, so that the edges of the glyphs are not
+     * clipped. The caret and the alignment of the lyric do not shift.
      */
     static final class LeadingSlackFieldView extends FieldView {
         boolean paintingWithLeadingSlack;
@@ -410,35 +434,33 @@ public final class LyricEditor extends MyJTextField {
 
         @Override
         protected @Nullable Shape adjustAllocation(@Nullable Shape a) {
-            Shape adjusted;
-
             if (paintingWithLeadingSlack && a != null) {
                 var textAllocation = a.getBounds();
                 textAllocation.x += LEADING_PAINT_SLACK_VIEW_PX;
                 textAllocation.width -= LEADING_PAINT_SLACK_VIEW_PX;
-                adjusted = super.adjustAllocation(textAllocation);
-                return keepAllocationAtContentOrigin(textAllocation, adjusted);
+                return adjustFromContentOrigin(textAllocation);
             }
 
-            adjusted = super.adjustAllocation(a);
-            return keepAllocationAtContentOrigin(a, adjusted);
+            return adjustFromContentOrigin(a);
         }
-    }
 
-    static @Nullable Shape keepAllocationAtContentOrigin(@Nullable Shape input, @Nullable Shape adjusted) {
-        if (input == null || adjusted == null) {
+        private @Nullable Shape adjustFromContentOrigin(@Nullable Shape allocation) {
+            var adjusted = super.adjustAllocation(allocation);
+
+            if (allocation == null || adjusted == null) {
+                return adjusted;
+            }
+
+            var allocationBounds = allocation.getBounds();
+            var adjustedBounds = adjusted.getBounds();
+
+            if (adjustedBounds.x < allocationBounds.x) {
+                adjustedBounds.x = allocationBounds.x;
+                return adjustedBounds;
+            }
+
             return adjusted;
         }
-
-        var inputBounds = input.getBounds();
-        var adjustedBounds = adjusted.getBounds();
-
-        if (adjustedBounds.x < inputBounds.x) {
-            adjustedBounds.x = inputBounds.x;
-            return adjustedBounds;
-        }
-
-        return adjusted;
     }
 
     public StaffElement getActiveElement() {
@@ -454,10 +476,6 @@ public final class LyricEditor extends MyJTextField {
         return new LyricFocusDelegate();
     }
 
-    /**
-     * Trace only, kept deliberately: with the {@code raw} traces in the key listener and document
-     * filter it shows a dead key's whole path. Stays until Alt-N is tried on Windows and Linux.
-     */
     @Override
     protected void processInputMethodEvent(InputMethodEvent event) {
         trace("raw processInputMethodEvent: {} sel={}..{} caret={}",
@@ -508,7 +526,7 @@ public final class LyricEditor extends MyJTextField {
                 throws BadLocationException {
                 trace("filter insertString: offset={} string='{}' sel={}..{} caret={}",
                     offset, string, getSelectionStart(), getSelectionEnd(), getCaretPosition());
-                var filtered = filterInsertion(fb.getDocument().getLength(), 0, string);
+                var filtered = filterInsertion(fb.getDocument().getLength(), string);
 
                 if (filtered != null) {
                     super.insertString(fb, offset, filtered, attr);
@@ -530,7 +548,7 @@ public final class LyricEditor extends MyJTextField {
                     return;
                 }
 
-                var filtered = filterInsertion(fb.getDocument().getLength(), length, text);
+                var filtered = filterInsertion(fb.getDocument().getLength() - length, text);
 
                 if (filtered != null) {
                     super.replace(fb, offset, length, filtered, attrs);
@@ -568,9 +586,9 @@ public final class LyricEditor extends MyJTextField {
                 dropNextTypedChar = false;
 
                 if (isLongAKeyPress(e)) {
-                    insertAccentedLetter(e, "key ALT-A", LONG_A, LONG_A_CAPITAL);
+                    insertAccentedLetter(e, AccentedLetter.LONG_A);
                 } else if (isNTildeKeyPress(e)) {
-                    insertAccentedLetter(e, "key ALT-N", N_TILDE, N_TILDE_CAPITAL);
+                    insertAccentedLetter(e, AccentedLetter.N_TILDE);
                 }
             }
 
@@ -610,16 +628,19 @@ public final class LyricEditor extends MyJTextField {
 
     /**
      * Returns {@code null} when the insertion is rejected (past {@link #MAX_LENGTH_CHARS}).
+     *
+     * @param remainingLength the length of the field text without the text that the insertion
+     *     replaces
      */
     @Nullable
-    private static String filterInsertion(int currentLength, int replacedLength, String text) {
+    private static String filterInsertion(int remainingLength, String text) {
         if (text.isEmpty()) {
             return text;
         }
 
         var candidate = text.length() > 1 ? firstWordOf(text) : text;
 
-        if (currentLength - replacedLength + candidate.length() > MAX_LENGTH_CHARS) {
+        if (remainingLength + candidate.length() > MAX_LENGTH_CHARS) {
             trace("reject: inserting '{}' would exceed {} characters", candidate, MAX_LENGTH_CHARS);
             UIUtils.beep();
             return null;
@@ -633,11 +654,11 @@ public final class LyricEditor extends MyJTextField {
         return matcher.find() ? matcher.group(1) : "";
     }
 
-    private void insertAccentedLetter(KeyEvent event, String logLabel, String letter, String capitalLetter) {
+    private void insertAccentedLetter(KeyEvent event, AccentedLetter letter) {
         event.consume();
         dropNextTypedChar = true;
-        logState(logLabel);
-        replaceSelection(event.isShiftDown() ? capitalLetter : letter);
+        logState(letter.logLabel);
+        replaceSelection(event.isShiftDown() ? letter.capital : letter.small);
     }
 
     /**
@@ -664,13 +685,15 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void installKeyBindings() {
-        bindKey(KeyEvent.VK_TAB, 0, ACTION_KEY_TAB, () -> { logState("key TAB"); advance(); });
-        bindKey(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK, ACTION_KEY_SHIFT_TAB,
+        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), ACTION_KEY_TAB,
+            () -> { logState("key TAB"); advance(); });
+        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK), ACTION_KEY_SHIFT_TAB,
             () -> { logState("key SHIFT-TAB"); retreat(); });
 
-        bindKey(KeyEvent.VK_ENTER, ACTION_KEY_ENTER, () -> { logState("key ENTER"); finish(); });
+        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), ACTION_KEY_ENTER,
+            () -> { logState("key ENTER"); finish(); });
 
-        bindKey(KeyEvent.VK_ESCAPE, ACTION_KEY_ESCAPE, () -> {
+        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), ACTION_KEY_ESCAPE, () -> {
             logState("key ESCAPE");
 
             // The typed text is discarded, but a word that the commit before this editor left open
@@ -680,7 +703,7 @@ public final class LyricEditor extends MyJTextField {
                 commitEdit(new LyricEdit.Write(new LyricWrite.Erase()));
             }
 
-            dismiss(true);
+            dismiss(Closing.EDITING_ENDS);
         });
     }
 
@@ -709,17 +732,10 @@ public final class LyricEditor extends MyJTextField {
         Toolkit.getDefaultToolkit().addAWTEventListener(outsideClickListener, AWTEvent.MOUSE_EVENT_MASK);
     }
 
-    private void bindKey(int keyCode, String actionKey, Runnable handler) {
-        bindKey(keyCode, 0, actionKey, handler);
+    private void bindKey(KeyStroke keyStroke, String actionKey, Runnable handler) {
+        UIUtils.bindKey(this, WHEN_FOCUSED, keyStroke, actionKey, handler);
     }
 
-    private void bindKey(int keyCode, int modifiers, String actionKey, Runnable handler) {
-        UIUtils.bindKey(this, WHEN_FOCUSED, KeyStroke.getKeyStroke(keyCode, modifiers), actionKey, handler);
-    }
-
-    /**
-     * The width formula is the renderer's.
-     */
     public void recomputeBounds() {
         var layoutResult = lineComponent.getLayoutResult();
 
@@ -951,10 +967,10 @@ public final class LyricEditor extends MyJTextField {
         }
 
         if (target != null) {
-            dismiss(false);
+            dismiss(Closing.MOVES_TO_ANOTHER_LYRIC);
             openOn(score, target.run(), target.element());
         } else {
-            dismiss(true);
+            dismiss(Closing.EDITING_ENDS);
         }
     }
 
@@ -964,8 +980,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * Entry for a user gesture, whose own selection must be cleared first. Tab navigation within
-     * an open editor calls {@link #openOn} directly.
+     * Entry for a user gesture, whose own selection must be cleared first.
      */
     public static void deselectAndOpenOn(ScoreView score, Line line, int index) {
         score.clearSelection();
@@ -1110,11 +1125,11 @@ public final class LyricEditor extends MyJTextField {
         }
 
         commitEdit(edit);
-        dismiss(true);
+        dismiss(Closing.EDITING_ENDS);
         return true;
     }
 
-    public void dismiss(boolean isDoneEditing) {
+    void dismiss(Closing closing) {
         if (outsideClickListener != null) {
             Toolkit.getDefaultToolkit().removeAWTEventListener(outsideClickListener);
             outsideClickListener = null;
@@ -1137,9 +1152,7 @@ public final class LyricEditor extends MyJTextField {
         parent.repaint(bounds.x, bounds.y, bounds.width, bounds.height);
         repaintHyphenChainPreview();
 
-        // We want to notify actions that editing has ended so they can update their enabled state,
-        // but only when not advancing to another lyric editor.
-        if (isDoneEditing) {
+        if (closing == Closing.EDITING_ENDS) {
             MessageCenter.post(new TextEditingDidChangeNotification(false));
         }
     }

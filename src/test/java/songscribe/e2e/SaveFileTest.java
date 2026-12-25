@@ -37,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.FileExtensions;
 import songscribe.Strings;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.NewAction;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
@@ -47,11 +48,17 @@ import songscribe.ui.dialog.SongSettingsDialog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Saving a song.
+ * Saving a song, and the questions that protect unsaved changes.
  * <p>
  * A real click inserts a note with no lyric, the linter reports it, and Save, Save As and the close
- * of the window then ask before they write. "Cancel" writes nothing, leaves the window's current file
- * as it was and keeps the Messages panel's rows; "Save" writes the file. The checks are unit-tested.
+ * of the window then ask first. Cancel at Save and at the close of the window writes nothing. Cancel
+ * at Save and at Save As keeps the current file and the modified state. Cancel at each of the three
+ * keeps the rows of the Messages panel. "Save" at Save writes the file. The lint checks are
+ * unit-tested.
+ * <p>
+ * Cancel and Escape at Revert to Saved keep the edit made after the save, the modified mark and the
+ * undo step. Cancel at the question that File > New asks about unsaved changes keeps the song open
+ * and modified.
  * <p>
  * The unsaved-changes mark in the window title and the state of Revert to Saved follow a save, an
  * Undo past it, a Redo back to it and a revert; which positions in the undo history are clean is
@@ -93,13 +100,10 @@ class SaveFileTest extends E2ETest {
         var file = openAFileWithANoteWithNoLyric(directory);
         var rows = panel.rowCount();
 
-        dialogs.pressAlertCancel(confirmationOf(SaveAction.class));
+        dialogs.pressCancel(confirmationOf(SaveAction.class));
 
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
-        assertThat(score.scoreView().getDocument().getFile()).as("the current file is unchanged")
-            .isEqualTo(file.toFile());
-        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
-        assertThat(panel.rowCount()).as("Cancel on Save keeps the rows").isEqualTo(rows);
+        requireUnsavedWithRows(file, rows);
     }
 
     @Test
@@ -113,14 +117,21 @@ class SaveFileTest extends E2ETest {
     }
 
     @Test
-    void testCancelOnSaveAsWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
+    void testCancelOnSaveAsKeepsTheCurrentFileTheModifiedStateAndTheRows(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
         var rows = panel.rowCount();
 
-        dialogs.pressAlertCancel(confirmationOf(SaveAsAction.class));
+        dialogs.pressCancel(confirmationOf(SaveAsAction.class));
 
-        assertThat(Files.readString(file)).as("Cancel on Save As writes nothing").isEqualTo(UNTOUCHED_CONTENT);
-        assertThat(panel.rowCount()).as("Cancel on Save As keeps the rows").isEqualTo(rows);
+        requireUnsavedWithRows(file, rows);
+    }
+
+    private void requireUnsavedWithRows(Path file, int rows) {
+        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getDocument().getFile()))
+            .as("the current file is unchanged")
+            .isEqualTo(file.toFile());
+        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
+        assertThat(panel.rowCount()).as("the Messages panel keeps its rows").isEqualTo(rows);
     }
 
     @Test
@@ -136,7 +147,7 @@ class SaveFileTest extends E2ETest {
         dialogs.pressSave(saveChanges);
         var closeAlert = dialogs.awaitAlert();
         closeAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
-        dialogs.pressAlertCancel(closeAlert);
+        dialogs.pressCancel(closeAlert);
 
         assertThat(Files.readString(file)).as("Cancel on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(panel.rowCount()).as("Cancel on the close keeps the rows").isEqualTo(rows);
@@ -192,6 +203,54 @@ class SaveFileTest extends E2ETest {
 
     @Test
     void testRevertToSavedAfterASaveAndALaterEditBringsBackTheSavedSong(@TempDir Path directory) {
+        var cleanTitle = editAfterASave(directory);
+
+        dialogs.pressRevert(revertConfirmation());
+
+        assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
+        requireClean(cleanTitle, "Revert to Saved");
+        assertThat(undo.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
+    }
+
+    @Test
+    void testCancelOnRevertToSavedKeepsTheEditTheModifiedMarkAndTheUndoStep(@TempDir Path directory) {
+        var cleanTitle = editAfterASave(directory);
+
+        dialogs.pressCancel(revertConfirmation());
+
+        requireTheEditAfterTheSave(cleanTitle, "Cancel on Revert to Saved");
+    }
+
+    @Test
+    void testEscapeOnRevertToSavedKeepsTheEditTheModifiedMarkAndTheUndoStep(@TempDir Path directory) {
+        var cleanTitle = editAfterASave(directory);
+
+        dialogs.pressEscape(revertConfirmation());
+
+        requireTheEditAfterTheSave(cleanTitle, "Escape on Revert to Saved");
+    }
+
+    @Test
+    void testCancelOnTheUnsavedChangesQuestionOfNewKeepsTheSongAndItsModifiedState() {
+        score.newSong();
+        commitPlace(UNSAVED_PLACE);
+        var song = AppDriver.readOnEventThread(score::song);
+
+        var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
+        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        dialogs.pressCancel(saveChanges);
+
+        assertThat(AppDriver.readOnEventThread(score::song)).as("the same song is open").isSameAs(song);
+        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
+    }
+
+    /**
+     * Saves a song whose place is {@link #SAVED_PLACE}, then changes the place to
+     * {@link #UNSAVED_PLACE}.
+     *
+     * @return the title of the window when the song is unmodified
+     */
+    private CleanTitle editAfterASave(Path directory) {
         var file = directory.resolve("saved.musicxml").toFile();
         score.newSong(file);
         var cleanTitle = undo.cleanTitle();
@@ -202,13 +261,24 @@ class SaveFileTest extends E2ETest {
         commitPlace(UNSAVED_PLACE);
         requireModified(cleanTitle, "an edit after the save");
 
-        var revert = dialogs.awaitAlertFromMenu(REVERT_TO_SAVED, SaveFileTest::isRevertToSaved);
-        revert.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
-        dialogs.pressRevert(revert);
+        return cleanTitle;
+    }
 
-        assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
-        requireClean(cleanTitle, "Revert to Saved");
-        assertThat(undo.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
+    private JOptionPaneFixture revertConfirmation() {
+        var confirmation = dialogs.awaitAlertFromMenu(REVERT_TO_SAVED, SaveFileTest::isRevertToSaved);
+        confirmation.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
+
+        return confirmation;
+    }
+
+    /** Takes the edit back with Undo, which shows that its undo step was still there. */
+    private void requireTheEditAfterTheSave(CleanTitle cleanTitle, String after) {
+        assertThat(place()).as(after + ": the edit remains").isEqualTo(UNSAVED_PLACE);
+        requireModified(cleanTitle, after);
+
+        undo.undo();
+        assertThat(place()).as(after + ": the undo step of the edit remains").isEqualTo(SAVED_PLACE);
+        requireClean(cleanTitle, after + ", then Undo");
     }
 
     private void save(File file) {
@@ -250,8 +320,8 @@ class SaveFileTest extends E2ETest {
     void testSaveAsOfANewSongSuggestsItsNumberAndTitle() {
         score.newSong();
         var dialog = dialogs.openSongSettings();
-        dialogs.enterText(dialog, SongSettingsDialog.TITLE_FIELD, TITLE);
-        dialogs.enterText(dialog, SongSettingsDialog.NUMBER_FIELD, NUMBER);
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TITLE);
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.NUMBER_FIELD), NUMBER);
         dialogs.pressOk(dialog);
 
         // The panel holds the event thread until it closes.

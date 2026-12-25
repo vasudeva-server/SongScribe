@@ -39,8 +39,7 @@ import songscribe.ui.component.MainFrame;
  * <p>Holds no document of its own: the dialog is reached from a cached menu action and outlives
  * every document, so the song and the view are resolved afresh on each call.
  *
- * <p><strong>The line width is read but never written.</strong> It belongs to page setup;
- * {@link #read} hands it over for the Title tab's previews to wrap at.
+ * <p><strong>The line width is read but never written.</strong> It belongs to page setup.
  */
 public final class SongSettingsController extends DocumentDialogController<SongSettingsInput, SongSettingsOutput> {
 
@@ -110,10 +109,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
      * Refuses a wider lyrics font that pushes a fitting line past the staff margin.
      *
      * <p><strong>A line that already overflows never refuses the change</strong>, so a narrower
-     * font stays reachable from a document that is already broken. It is the same rule
-     * {@code LyricEditor} applies to a widening syllable edit.
-     *
-     * <p>An unchanged font is accepted without measuring anything.
+     * font stays reachable from a document that is already broken.
      */
     private static boolean lyricsFit(Song song, Script activeScript, LyricsFontChange lyricsFont) {
         var currentFont = lyricsFont.current();

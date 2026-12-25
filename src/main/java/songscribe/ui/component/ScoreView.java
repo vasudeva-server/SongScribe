@@ -559,6 +559,7 @@ public final class ScoreView
         return selectionCoordinator.getSelectionSize();
     }
 
+    @Override
     public ScoreViewController getController() {
         return controller;
     }
@@ -658,7 +659,7 @@ public final class ScoreView
         cancelWaitingElement();
 
         if (activeLyricEditor != null) {
-            activeLyricEditor.dismiss(true);
+            activeLyricEditor.dismiss(LyricEditor.Closing.EDITING_ENDS);
         }
     }
 
@@ -667,7 +668,6 @@ public final class ScoreView
         EditModeManager.getInsertionPointMode().cancel();
     }
 
-    /** Tells every subscriber that the document is in place. */
     void announceDocument() {
         selectionChanged();
         MessageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
@@ -719,6 +719,7 @@ public final class ScoreView
      * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
      * never records a document mutation or undo entry.
      */
+    @Override
     public void relayoutPage() {
         var verticalMarginViewPx = verticalMarginViewPx();
         var horizontalMarginViewPx = viewScale
@@ -913,7 +914,6 @@ public final class ScoreView
         return lyricFontMetrics;
     }
 
-    /** How the lyrics that the score shows are measured. */
     public LyricMeasurement getLyricMeasurement() {
         return new LyricMeasurement(getLyricFontMetrics(), getActiveScript());
     }

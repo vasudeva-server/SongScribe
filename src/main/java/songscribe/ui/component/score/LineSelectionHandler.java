@@ -35,7 +35,6 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
-import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.SweepRange;
@@ -53,8 +52,7 @@ import songscribe.ui.playback.PlaybackController;
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
 /**
- * Handles selection, hit-testing, and drag logic for a {@link LineComponent}. Hit testing itself
- * lives in the line's {@link HitRegistry}.
+ * Handles selection, hit-testing, and drag logic for a {@link LineComponent}.
  */
 class LineSelectionHandler {
 
@@ -333,16 +331,15 @@ class LineSelectionHandler {
     }
 
     /**
-     * A lyric is the <b>only</b> thing selectable in EDIT mode, because insertion cannot reach it
-     * anyway: {@code mouseMoved} clears the insertion preview over a lyric box. The
-     * {@link LineComponent#hasPreviewElement()} guard is only for a layout that changes with no
-     * song change, which can put lyric text under the preview; insertion wins there.
+     * A lyric is the <b>only</b> thing selectable in Edit mode.
      * <p>
      * The score does not play when this is called.
      *
      * @param target {@code null} when the press landed on nothing
      */
     boolean handleEditModePress(@Nullable HitTarget target) {
+        // A layout can change with no song change and put lyric text under the preview, and
+        // insertion wins there.
         if (lc.hasPreviewElement()) {
             return false;
         }

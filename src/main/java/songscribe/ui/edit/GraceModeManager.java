@@ -179,6 +179,9 @@ public final class GraceModeManager {
     /** A grace note that waits for its host, with the place that the host gets on the same line. */
     public record HostPreview(int graceIndex, double hostXSs) {}
 
+    /** Where the host that the grace note joins comes from. */
+    private enum HostSource { ON_LINE, NEW }
+
     /** Null when no grace note entry is in progress. */
     @Nullable
     private ActiveGrace activeGrace = null;
@@ -188,7 +191,7 @@ public final class GraceModeManager {
 
     private long mouseDownTime;
 
-    private boolean justEnteredInsert = false;
+    private boolean pressedWhileAwaitingHost = false;
 
     private boolean pendingCancel = false;
 
@@ -291,7 +294,11 @@ public final class GraceModeManager {
         return switch (activeGrace) {
             case null -> pressToPlaceGraceNote(lineComponent, e);
             case ButtonHeld _ -> false;
-            case AwaitingHost _, Pairing _ -> true;
+            case AwaitingHost _ -> {
+                pressedWhileAwaitingHost = true;
+                yield true;
+            }
+            case Pairing _ -> true;
         };
     }
 
@@ -355,12 +362,10 @@ public final class GraceModeManager {
         var dx = e.getXOnScreen() - mouseDownPoint.x;
         var dy = e.getYOnScreen() - mouseDownPoint.y;
         var isDrag = isHeldForDrag(e);
-
-        // Swing fires mouseClicked in the same click cycle, so the transition suppresses it.
         var clickSlop = CLICK_SLOP.value();
 
         if (!isDrag || (Math.abs(dx) < clickSlop && Math.abs(dy) < clickSlop)) {
-            enterGraceNoteInsert(grace, true);
+            enterGraceNoteInsert(grace);
             return;
         }
 
@@ -370,12 +375,11 @@ public final class GraceModeManager {
         }
 
         if (pendingConnect) {
-            enterGraceNotePaired(grace, true, lineComponent);
+            enterGraceNotePaired(grace, HostSource.ON_LINE, lineComponent);
             return;
         }
 
-        // No mouseClicked follows a drag, so there is none to suppress.
-        enterGraceNoteInsert(grace, false);
+        enterGraceNoteInsert(grace);
     }
 
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
@@ -432,10 +436,9 @@ public final class GraceModeManager {
     }
 
     private void clickToPlaceHost(AwaitingHost grace, LineComponent lineComponent, MouseEvent e) {
-        // Suppress the mouseClicked that fires as part of the same click cycle
-        // that triggered the ButtonHeld -> AwaitingHost transition.
-        if (justEnteredInsert) {
-            justEnteredInsert = false;
+        // The platform can send a click event for the press that placed the grace note. macOS sends
+        // none when the mouse moved during that press (LWWindowPeer.notifyMouseEvent in the JDK).
+        if (!pressedWhileAwaitingHost) {
             return;
         }
 
@@ -448,7 +451,7 @@ public final class GraceModeManager {
             return;
         }
 
-        enterGraceNotePaired(grace, false, lineComponent);
+        enterGraceNotePaired(grace, HostSource.NEW, lineComponent);
     }
 
     public void keyPressed(KeyEvent e) {
@@ -524,10 +527,10 @@ public final class GraceModeManager {
         return e.getWhen() - mouseDownTime >= MIN_DRAG_MILLIS;
     }
 
-    private void enterGraceNoteInsert(ButtonHeld held, boolean suppressNextClick) {
+    private void enterGraceNoteInsert(ButtonHeld held) {
         var grace = new AwaitingHost(held);
         activeGrace = grace;
-        justEnteredInsert = suppressNextClick;
+        pressedWhileAwaitingHost = false;
 
         var hostInsertion = grace.hostInsertion();
 
@@ -549,7 +552,7 @@ public final class GraceModeManager {
         PreviewElementManager.restorePreviewElement(grace.component());
     }
 
-    private void enterGraceNotePaired(Unpaired grace, boolean connectNext, LineComponent lineComponent) {
+    private void enterGraceNotePaired(Unpaired grace, HostSource hostSource, LineComponent lineComponent) {
         var note = grace.note();
         var line = grace.line();
         var component = grace.component();
@@ -562,7 +565,7 @@ public final class GraceModeManager {
         boolean samePitch;
         @Nullable NoteElement previewNote = null;
 
-        if (connectNext) {
+        if (hostSource == HostSource.ON_LINE) {
             if (hostNoteIndex >= line.elementCount()
                 || !(line.getElement(hostNoteIndex) instanceof NoteElement)) {
                 abort(grace);
@@ -641,7 +644,7 @@ public final class GraceModeManager {
         resetState();
     }
 
-    /** Records nothing: {@link #enterGraceNotePaired}'s modification bracket already did. */
+    /** The edit must already be recorded, because this method records nothing. */
     private void commit() {
         resetState();
     }
@@ -654,7 +657,7 @@ public final class GraceModeManager {
         activeGrace = null;
         mouseDownPoint = null;
         mouseDownTime = 0;
-        justEnteredInsert = false;
+        pressedWhileAwaitingHost = false;
         pendingCancel = false;
         pendingConnect = false;
 
