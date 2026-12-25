@@ -594,7 +594,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     /** The syllable box of the line's first note, laid out after the first column is placed. */
     private static LyricBoxLayout firstSyllableBox(List<ElementColumn> columns, Line line, double headerRightEdgeXSs) {
         var edges = new LyricLayoutBuilder.LineEdges(
-            LyricLayoutBuilder.EnteringMark.NONE, new LineCrossingLimits(headerRightEdgeXSs, WIDEST_MARGIN_SS));
+            LyricLayoutBuilder.EnteringMark.NONE,
+            new LineCrossingLimits(headerRightEdgeXSs, WIDEST_MARGIN_SS, LineEndAnchor.STAFF));
         var result = LyricLayoutBuilder.build(columns, LYRIC_FONT_METRICS.widths(), edges);
 
         var boxes = result.boxes().get(line.getElement(0));

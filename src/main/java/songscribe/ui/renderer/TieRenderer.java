@@ -66,8 +66,8 @@ public final class TieRenderer {
     }
 
     /**
-     * A tie takes the color of a note that it joins, so that a selected range of notes colors the ties
-     * inside it.
+     * The color of a note that the tie joins comes before the tie's own, so that a selected range of
+     * notes colors the ties inside it.
      */
     private static Color determineTieColor(Line.TiePlacement placement, LineInvariants invariants) {
         var range = placement.range();

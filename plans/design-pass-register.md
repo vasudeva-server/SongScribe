@@ -324,7 +324,7 @@ reviewed.
   `LineColumns`, `LineCrossingLimits`, `LineKeys`, `LineStack`, `LyricFontMetrics`, `LyricMeasurement`,
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
   `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `StaffFit`, `StaffHeader`, `StemGeometry`,
-  `TextBlock`, `TextItem`, `TypesetItem`, `VerticalBand`
+  `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -577,7 +577,7 @@ the reason for it is still in hand.
   `testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore`,
   `testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView`,
   `testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable`,
-  `testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts` and
+  `testAnUnderscoreOnTheLastNoteDrawsAMelismaOnTheNextLine` and
   `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
   `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
   place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
@@ -906,6 +906,9 @@ the reason for it is still in hand.
   `positionTerminalFlushRight` (`:318`) and `HorizontalNudges.apply` (`HorizontalNudges.java:100`, called at
   `LayoutEngine.java:194`) do today through the package-private `ElementColumn.setXSs`
   (`ElementColumn.java:383`). It answers the element that it pinned, which `HorizontalPlacement` records.
+  The operation computes the place of the cautionary and the `LineCrossingLimits` of the ties once. The limit
+  of the offsets and `TieLayout.of` read the same values, so the result of a layout step no longer depends on
+  whether it runs before or after `HorizontalNudges.apply`.
   The nudges limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
   (`HorizontalSpacingCalculator.java:85`) right of the member before it
   (`HorizontalNudges.keepApart`, `limitFacingPair`), because `BeamScoring.solve`
@@ -1203,6 +1206,8 @@ when the user changes the decision.
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
+- A tie above a dotted note on a line is drawn where the tie of an undotted note in the space of the dot
+  is drawn, as in LilyPond, and its ends are never on a staff line.
 - A tie that meets no staff line is as high as a LilyPond tie of its width, which approaches 1.0 staff space.
 - A tie on the top or bottom staff line that curves into the staff, because the stems are flipped, starts and
   ends at the centers of the noteheads, 0.75 staff space from the line, as one that curves out of the staff.

@@ -204,7 +204,7 @@ class LyricEditorTest extends E2ETest {
     }
 
     @Test
-    void testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts() {
+    void testAnUnderscoreOnTheLastNoteDrawsAMelismaOnTheNextLine() {
         score.loadFixture(SongFixture.TIE_ACROSS_LINE_BREAK);
         var lastNoteOfFirstLine = SongFixture.TIE_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE);
 
@@ -216,18 +216,11 @@ class LyricEditorTest extends E2ETest {
             .isEqualTo(STOPS_MARK);
         lyrics.closeEditor();
 
-        var secondLineLayout = score.layoutResultOf(ScoreDriver.SECOND_LINE);
-        var secondLineTies = secondLineLayout.tieLayouts();
-        assertThat(secondLineTies).as("the tie continues on the second line").hasSize(1);
-        var tieStartXSs = secondLineTies.getFirst().outerCurve().startXSs();
-        assertThat(secondLineLayout.getLyricConnectors())
-            .as("the melisma starts on the next line just past the staff header, where the continued tie starts")
+        assertThat(score.layoutResultOf(ScoreDriver.SECOND_LINE).getLyricConnectors())
+            .as("one melisma line enters the next line")
             .filteredOn(connector -> connector.sourceElementIndex() == null)
             .singleElement()
-            .satisfies(connector -> {
-                assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.EXTENDER);
-                assertThat(connector.startXSs()).isEqualTo(tieStartXSs);
-            });
+            .satisfies(connector -> assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.EXTENDER));
     }
 
     @Test

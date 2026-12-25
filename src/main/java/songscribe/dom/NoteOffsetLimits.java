@@ -43,6 +43,9 @@ public interface NoteOffsetLimits {
     }
 
     /**
+     * An offset that a save wrote at the limit is not limited again, although the file rounds it. A
+     * song would otherwise open modified every time.
+     *
      * @param line a line of a song whose keys and accidentals are settled
      * @return in line order, each note of {@code line} whose offset layout limits, as the view lays
      *     the line out when the song opens; empty when it limits none

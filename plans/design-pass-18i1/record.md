@@ -18,7 +18,7 @@ Step 3 also changed these members, and they belong to the target. Production, un
 `6af4409a6` changed in `dom/Direction.java`, `dom/ChangeReason.java`, `dom/RecordedChange.java`,
 `dom/SongLoad.java`, `layout/LayoutEngine.java`, `layout/LayoutResult.java` and
 `layout/LineCrossingLimits.java`. Tests, under `src/test/java/songscribe/`:
-`io/musicxml/TiedNoteOffsetReadTest.java`, `io/musicxml/BeamedNoteOffsetReadTest.java`, `dom/TieTest.java`,
+`io/musicxml/NoteOffsetReadTest.java`, `dom/TieTest.java`,
 `layout/HorizontalNudgesTest.java`, and the tie cases of `layout/LineCrossingLimitsTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
@@ -69,11 +69,22 @@ Step 3 also changed these members, and they belong to the target. Production, un
 ## Findings raised
 
 - **→ Step 7.** The unit test classes of the target are `TieLayoutTest`, `BezierBowTest`, `HorizontalNudgesTest`,
-  `LineCrossingLimitsTest`, `TieTest`, `TiedNoteOffsetReadTest` and `BeamedNoteOffsetReadTest`.
+  `LineCrossingLimitsTest`, `TieTest` and `NoteOffsetReadTest`.
 - **→ Step 9.** For pass 18n, which owns `NoteAttachedStacker`: `TieLayoutTest` asserts that a fermata and an
   accent clear the tie of their note by their padding (`NoteAttachedStacker.seedTieArcIntoExtents`).
-- **→ Step 9.** `guides/subsystems/line-layout.md` does not list `TieLayout` in its membership, and
-  `guides/subsystems/ties.md` does not name `BezierBow`, although `CLAUDE.md` sends a reader there for it. The
-  *Reviewed* list of the register does not name `TieLayout`.
+  - Move the fermata test and the accent test of `TieLayoutTest` to a new `NoteAttachedStackerTest`.
+  - State in the contract of `NoteAttachedStacker` that a mark clears the tie of its note by its padding.
+  - Add rows for a staccato and for a trill, which clear a tie by the same rule and have no test.
+  - State in the contract that a tie reserves its painted ink, the outline included, which reaches
+    `TieLayout.OUTLINE_THICKNESS_SS / 2` past `outerCurve()`, and make the reservation do so. The moved rows
+    measure from that edge. A mark over a tie then stands 0.025 staff space farther away, so the visual gate
+    of pass 18n covers it.
 
 ## Domain promises decided
+
+- Neither the middle of a tie nor either end touches a staff line.
+- Two tied notes on a line keep at least the smallest gap between two notes, whatever offset a file holds.
+- The part of a tie at a line break keeps at least 0.5 staff space, whatever offset a file holds, on a line
+  that fits.
+- A tie above a dotted note on a line is drawn where the tie of an undotted note in the space of the dot is
+  drawn.

@@ -31,12 +31,14 @@ import org.jspecify.annotations.Nullable;
  * place, {@link #CAUTIONARY_GAP_SS} from the barline. At the end of a line with no cautionary, a tie
  * keeps the gap that it keeps to a notehead, and a hyphen and a melisma line keep none.
  *
- * @param entryXSs where a tie or a melisma line that enters through the line's left edge begins,
- *                 {@value #HEADER_GAP_SS} staff spaces right of the staff header
- * @param exitXSs  where a mark that exits through the line's right edge stops, its gap to the barline
- *                 or the margin included
+ * @param entryXSs   where a tie or a melisma line that enters through the line's left edge begins,
+ *                   {@value #HEADER_GAP_SS} staff spaces right of the staff header
+ * @param exitXSs    where a mark that exits through the line's right edge stops, its gap to the barline
+ *                   or the margin included
+ * @param exitAnchor what {@code exitXSs} is positioned from. When it is {@link LineEndAnchor#MUSIC},
+ *                   {@code exitXSs} holds only while no note moves
  */
-public record LineCrossingLimits(double entryXSs, double exitXSs) {
+public record LineCrossingLimits(double entryXSs, double exitXSs, LineEndAnchor exitAnchor) {
 
     /**
      * From the staff header's right edge to a mark that enters the line. Not a LilyPond port, which
@@ -55,7 +57,8 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
     /**
      * @param columns             the limits are those of the columns as they stand, which can be before the
      *                            sideways offsets of their elements are applied
-     * @param cautionaryPlacement {@code null} when the line draws none
+     * @param cautionaryPlacement {@code null} when the line draws none. A tie then stops
+     *                            {@value TieLayout#NOTE_HEAD_GAP_SS} staff space before the end of the line
      */
     static LineCrossingLimits forTies(
         StaffHeader header,
@@ -86,15 +89,17 @@ public record LineCrossingLimits(double entryXSs, double exitXSs) {
         CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
         double lineEndGapSs) {
 
-        var exitXSs = switch (cautionaryPlacement) {
-            case CautionaryKeySignature.Placement.WithBarLine withBarLine ->
-                withBarLine.barLineXSs() - CAUTIONARY_GAP_SS;
-            case CautionaryKeySignature.Placement.AccidentalsOnly _ ->
-                lineColumns.columns().getLast().getXSs() - CAUTIONARY_GAP_SS;
-            case null -> lineEndXSs(lineColumns) - lineEndGapSs;
-        };
+        var entryXSs = header.rightEdgeXSs() + HEADER_GAP_SS;
 
-        return new LineCrossingLimits(header.rightEdgeXSs() + HEADER_GAP_SS, exitXSs);
+        return switch (cautionaryPlacement) {
+            case CautionaryKeySignature.Placement.WithBarLine withBarLine -> new LineCrossingLimits(
+                entryXSs, withBarLine.barLineXSs() - CAUTIONARY_GAP_SS, withBarLine.anchor());
+            // The barline is an element of the line, and no file gives a barline a sideways offset.
+            case CautionaryKeySignature.Placement.AccidentalsOnly _ -> new LineCrossingLimits(
+                entryXSs, lineColumns.columns().getLast().getXSs() - CAUTIONARY_GAP_SS, LineEndAnchor.STAFF);
+            case null -> new LineCrossingLimits(
+                entryXSs, lineEndXSs(lineColumns) - lineEndGapSs, LineEndAnchor.STAFF);
+        };
     }
 
     private static double lineEndXSs(LineColumns lineColumns) {

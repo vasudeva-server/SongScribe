@@ -34,10 +34,11 @@ class BezierBowTest extends UnitTest {
 
     private static final double HEIGHT_LIMIT_SS = 2.0;
     private static final double HEIGHT_RATIO = 0.25;
-    private static final double MAX_INDENT_FRACTION = 0.3;
 
-    private static final BezierBow.SlurShape SHAPE =
-        new BezierBow.SlurShape(HEIGHT_LIMIT_SS, HEIGHT_RATIO, MAX_INDENT_FRACTION);
+    private static final BezierBow.SlurShape SHAPE = new BezierBow.SlurShape(HEIGHT_LIMIT_SS, HEIGHT_RATIO);
+
+    /** LilyPond's {@code max_fraction}. */
+    private static final double NARROW_INDENT_FRACTION = 1.0 / 3.1;
 
     /** The indent of a wide bow approaches this many times its height limit. */
     private static final int WIDE_INDENT_HEIGHTS = 2;
@@ -70,19 +71,23 @@ class BezierBowTest extends UnitTest {
     private static final double WIDTH_SS = 8.0;
 
     private static BezierBow bowOfWidth(double widthSs) {
-        return BezierBow.slur(new BezierBow.Baseline(START_XSS, START_XSS + widthSs, BASE_YSS), SHAPE);
+        return BezierBow.shapedBy(new BezierBow.Baseline(START_XSS, START_XSS + widthSs, BASE_YSS), SHAPE);
     }
 
     private static double indentSs(BezierBow bow) {
         return (bow.xAtSs(START_STEP) - bow.startXSs()) / (CUBIC_START_SPEED * START_STEP);
     }
 
+    /**
+     * Corpus for the indent: {@code max_fraction} in {@code get_slur_indent_height} of LilyPond's
+     * {@code lily/bezier-bow.cc}, which holds for every bow.
+     */
     @Test
     void testANarrowBowRisesAndIndentsByItsPartsOfTheWidth() {
         var bow = bowOfWidth(NARROW_WIDTH_SS);
 
         assertThat(bow.riseSs() / NARROW_WIDTH_SS).isCloseTo(HEIGHT_RATIO, within(LIMIT_TOLERANCE));
-        assertThat(indentSs(bow) / NARROW_WIDTH_SS).isCloseTo(MAX_INDENT_FRACTION, within(LIMIT_TOLERANCE));
+        assertThat(indentSs(bow) / NARROW_WIDTH_SS).isCloseTo(NARROW_INDENT_FRACTION, within(LIMIT_TOLERANCE));
     }
 
     @Test
@@ -114,16 +119,23 @@ class BezierBowTest extends UnitTest {
         }
     }
 
-    @Test
-    void testALensHoldsWhatLiesBetweenTheTwoShiftedCurves() {
-        var center = bowOfWidth(WIDTH_SS).withRiseSs(RISE_SS);
+    @ParameterizedTest
+    @ValueSource(doubles = {-RISE_SS, RISE_SS})
+    void testALensHoldsWhatLiesBetweenTheTwoShiftedCurves(double riseSs) {
+        var center = bowOfWidth(WIDTH_SS).withRiseSs(riseSs);
         var lens = center.lensSs(RISE_DELTA_SS);
         var middleXSs = center.xAtSs(MIDDLE);
-        var innerApexYSs = center.withRiseShiftedBy(-RISE_DELTA_SS).yAtSs(MIDDLE);
-        var outerApexYSs = center.withRiseShiftedBy(RISE_DELTA_SS).yAtSs(MIDDLE);
+        // Y from the baseline toward the apex of this bow.
+        var outward = Math.signum(riseSs);
+        var innerApexYSs = center.withRiseShiftedBy(-outward * RISE_DELTA_SS).yAtSs(MIDDLE);
+        var outerApexYSs = center.withRiseShiftedBy(outward * RISE_DELTA_SS).yAtSs(MIDDLE);
 
         assertThat(lens.contains(middleXSs, center.yAtSs(MIDDLE))).as("on the center curve").isTrue();
-        assertThat(lens.contains(middleXSs, innerApexYSs - PROBE_SS)).as("inside the inner curve").isFalse();
-        assertThat(lens.contains(middleXSs, outerApexYSs + PROBE_SS)).as("past the outer curve").isFalse();
+        assertThat(lens.contains(middleXSs, innerApexYSs + outward * PROBE_SS)).as("just past the inner edge").isTrue();
+        assertThat(lens.contains(middleXSs, outerApexYSs - outward * PROBE_SS))
+            .as("just short of the outer edge")
+            .isTrue();
+        assertThat(lens.contains(middleXSs, innerApexYSs - outward * PROBE_SS)).as("inside the inner curve").isFalse();
+        assertThat(lens.contains(middleXSs, outerApexYSs + outward * PROBE_SS)).as("past the outer curve").isFalse();
     }
 }

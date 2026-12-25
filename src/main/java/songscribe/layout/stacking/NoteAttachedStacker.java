@@ -98,7 +98,7 @@ public class NoteAttachedStacker {
     //
     // The wedge is symmetric about its horizontal axis, so the two profiles are mirror images;
     // deriving each from the outline rather than flipping one keeps that an observation, not a
-    // premise. Asserted in ShapeProfileTest.
+    // premise.
     private static final StaffExtents.Profile ACCENT_PROFILE_ABOVE =
         ShapeProfile.innerEdge(AccentShape.accent(), true);
 
@@ -130,7 +130,6 @@ public class NoteAttachedStacker {
     //
     // Worth 0.168 * (1 + m - sqrt(1 + m*m)) = 0.038 ss to the accent for a true circle, where 0.168 ss
     // is the dot's radius and m = 0.2594 the accent arm's slope; the chorded reservation gives 0.044.
-    // Derived and asserted in AccentOverStaccatoTest.
     private static final StaffExtents.Profile STACCATO_RESERVE_PROFILE_ABOVE =
         ShapeProfile.outerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ARTIC_STACCATO_ABOVE), true,
             STACCATO_OUTLINE_FLATNESS_SS);
@@ -309,7 +308,7 @@ public class NoteAttachedStacker {
 
     private void seedTieBounds() {
         for (var tieLayout : context.getBuilder().tieLayouts()) {
-            seedTieArcIntoExtents(tieLayout.outerCurve(), tieLayout.placement().tie().arcDirection());
+            seedTieArcIntoExtents(tieLayout.outerCurve(), tieLayout.side());
         }
     }
 

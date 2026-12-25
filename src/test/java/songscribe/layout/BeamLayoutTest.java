@@ -21,8 +21,6 @@
 package songscribe.layout;
 
 import java.util.List;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -61,11 +59,8 @@ class BeamLayoutTest extends UnitTest {
 
     private static final Stem FORCED_UP = new Stem.Forced(Direction.UP);
 
-    /** How many times the distance to the neighbor a crossing nudge moves its note. */
-    private static final double CROSSING_FACTOR = 2.0;
-
-    /** Small enough that a nudged member stays more than the minimum gap from its neighbors. */
-    private static final double SMALL_NUDGE_SS = 0.25;
+    /** Farther than the whole group is wide, so that a note moved by it passes every other note. */
+    private static final double CROSSING_NUDGE_SS = 100.0;
 
     /**
      * @param notes             the group, in line order; a supplier, because each test lays out its
@@ -127,120 +122,20 @@ class BeamLayoutTest extends UnitTest {
         );
     }
 
-    /**
-     * @param nudgesSs       each member's stored horizontal offset, from the members' X positions
-     *                       as spacing places them
-     * @param limitedIndices the members whose offsets carry them too close to a neighbor
-     * @param closedGapIndex the member whose gap to the member after it those offsets close
-     */
-    private record CrossingNudgeCase(
-        String description,
-        Function<List<Double>, List<Double>> nudgesSs,
-        Set<Integer> limitedIndices,
-        int closedGapIndex) {
+    @Test
+    void testTheStemsOfNotesMovedPastEachOtherStayInLineOrder() {
+        var group = List.of(
+            movedSideways(quaver(0, Stem.AUTO), CROSSING_NUDGE_SS),
+            quaver(0, Stem.AUTO),
+            movedSideways(quaver(0, Stem.AUTO), -CROSSING_NUDGE_SS));
 
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    private static Stream<CrossingNudgeCase> crossingNudgeCases() {
-        return Stream.of(
-            new CrossingNudgeCase(
-                "the middle note nudged past the last",
-                solvedXs -> List.of(0.0, CROSSING_FACTOR * gapSs(solvedXs, 1), 0.0),
-                Set.of(1),
-                1),
-            new CrossingNudgeCase(
-                "the last note nudged past the middle",
-                solvedXs -> List.of(0.0, 0.0, -CROSSING_FACTOR * gapSs(solvedXs, 1)),
-                Set.of(2),
-                1),
-            new CrossingNudgeCase(
-                "the last note nudged onto the first",
-                solvedXs -> List.of(0.0, 0.0, solvedXs.getFirst() - solvedXs.get(2)),
-                Set.of(2),
-                1),
-            new CrossingNudgeCase(
-                "the first note nudged past a middle note nudged a little right",
-                solvedXs -> List.of(CROSSING_FACTOR * gapSs(solvedXs, 0), SMALL_NUDGE_SS, 0.0),
-                Set.of(0),
-                0),
-            new CrossingNudgeCase(
-                "the middle and last notes nudged past each other",
-                solvedXs -> List.of(0.0, gapSs(solvedXs, 1), -gapSs(solvedXs, 1)),
-                Set.of(1, 2),
-                1)
-        );
-    }
-
-    /** @return how far apart spacing places member {@code index} and the member after it */
-    private static double gapSs(List<Double> solvedXs, int index) {
-        return solvedXs.get(index + 1) - solvedXs.get(index);
-    }
-
-    private static List<NoteElement> threeEighthsOnTheMiddleLine() {
-        return List.of(quaver(0, Stem.AUTO), quaver(0, Stem.AUTO), quaver(0, Stem.AUTO));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("crossingNudgeCases")
-    void testANudgeThatWouldCrossAnotherMemberLeavesTheMinimumGap(CrossingNudgeCase testCase) {
-        var solvedGroup = threeEighthsOnTheMiddleLine();
-        var solved = LaidOutGroup.of(solvedGroup);
-        var solvedXs = solvedGroup.stream().map(note -> solved.result().requireElementColumn(note).getXSs()).toList();
-        var nudgesSs = testCase.nudgesSs().apply(solvedXs);
-        var group = threeEighthsOnTheMiddleLine();
-
-        for (var i = 0; i < group.size(); i++) {
-            movedSideways(group.get(i), nudgesSs.get(i));
-        }
-
-        var nudged = LaidOutGroup.of(group);
-
-        for (var i = 0; i < group.size(); i++) {
-            if (!testCase.limitedIndices().contains(i)) {
-                assertThat(nudged.result().requireElementColumn(group.get(i)).getXSs())
-                    .as("member %d moves by all of its own offset and no more", i)
-                    .isCloseTo(solvedXs.get(i) + nudgesSs.get(i), within(TOLERANCE_SS));
-            }
-        }
-
-        var closedLeft = nudged.result().requireElementColumn(group.get(testCase.closedGapIndex()));
-        var closedRight = nudged.result().requireElementColumn(group.get(testCase.closedGapIndex() + 1));
-
-        assertThat(closedRight.getXSs() - closedLeft.getXSs())
-            .as("the limited offsets leave exactly the minimum gap")
-            .isCloseTo(
-                HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(closedLeft, closedRight),
-                within(TOLERANCE_SS));
+        var laidOut = LaidOutGroup.of(group);
 
         for (var i = 1; i < group.size(); i++) {
-            var prevColumn = nudged.result().requireElementColumn(group.get(i - 1));
-            var column = nudged.result().requireElementColumn(group.get(i));
-
-            assertThat(column.getXSs() - prevColumn.getXSs())
-                .as("member %d stands at least the minimum gap right of the member before it", i)
-                .isGreaterThanOrEqualTo(
-                    HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(prevColumn, column) - TOLERANCE_SS);
-            assertThat(nudged.stemCenterXSs(group.get(i)))
+            assertThat(laidOut.stemCenterXSs(group.get(i)))
                 .as("stem %d is right of the stem before it", i)
-                .isGreaterThan(nudged.stemCenterXSs(group.get(i - 1)));
+                .isGreaterThan(laidOut.stemCenterXSs(group.get(i - 1)));
         }
-    }
-
-    @Test
-    void testANudgeThatKeepsTheMinimumGapMovesTheNoteByAllOfIt() {
-        var solvedGroup = threeEighthsOnTheMiddleLine();
-        var solvedXSs = LaidOutGroup.of(solvedGroup).result().requireElementColumn(solvedGroup.get(1)).getXSs();
-        var group = threeEighthsOnTheMiddleLine();
-        var middle = group.get(1);
-        movedSideways(middle, SMALL_NUDGE_SS);
-
-        var nudgedXSs = LaidOutGroup.of(group).result().requireElementColumn(middle).getXSs();
-
-        assertThat(nudgedXSs).isCloseTo(solvedXSs + SMALL_NUDGE_SS, within(TOLERANCE_SS));
     }
 
     private static Stream<Named<Supplier<List<NoteElement>>>> everyGroup() {

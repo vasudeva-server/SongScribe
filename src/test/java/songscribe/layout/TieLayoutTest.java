@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -76,6 +77,12 @@ class TieLayoutTest extends UnitTest {
     /** The seat of a tie on an outer staff line or a ledger line, 1.5 half staff spaces in LilyPond. */
     private static final double LILYPOND_OUTER_LINE_SEAT_SS = 0.75;
 
+    /** The seat of a tie over the dot of a note on a line, when no staff line is next above the dot. */
+    private static final double LILYPOND_DOT_SEAT_SS = 1.0;
+
+    /** The seat of a tie over the dot of a note on a line, when a staff line is next above the dot. */
+    private static final double LILYPOND_DOT_BY_LINE_SEAT_SS = 1.225;
+
     /** The painted thickness of a LilyPond tie at its middle, 5/3 staff line thicknesses. */
     private static final double LILYPOND_APEX_THICKNESS_SS = 5.0 / 3.0 * EngravingConstants.LILYPOND_BASE_THICKNESS_SS;
 
@@ -128,16 +135,39 @@ class TieLayoutTest extends UnitTest {
             .flatMap(position -> Stream.of(stemPairs).map(stems -> new TiedPair(position, stems)));
     }
 
-    /** The seat of an undotted tie, and the staff positions that have it with the tie on either side. */
-    private record SeatCase(int position, StemPair stems, double seatSs) {}
+    /** The seat of the ends of a tie in the corpus, and where they attach at that seat. */
+    private record Seat(double ss, Attachment attachment) {}
 
-    private static Stream<SeatCase> seatCases(double seatSs, StemPair stems, int... positions) {
-        return Arrays.stream(positions).mapToObj(position -> new SeatCase(position, stems, seatSs));
+    private static final Seat HALF_SPACE_SEAT = new Seat(Staff.HALF_SPACE_SS, Attachment.HEAD_SIDES);
+    private static final Seat INNER_LINE_SEAT = new Seat(LILYPOND_LINE_CLEARANCE_SS, Attachment.HEAD_SIDES);
+    private static final Seat SPACE_BY_LINE_SEAT = new Seat(LILYPOND_SPACE_BY_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
+    private static final Seat OUTER_LINE_SEAT = new Seat(LILYPOND_OUTER_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
+    private static final Seat DOT_SEAT = new Seat(LILYPOND_DOT_SEAT_SS, Attachment.HEAD_CENTERS);
+    private static final Seat DOT_BY_LINE_SEAT = new Seat(LILYPOND_DOT_BY_LINE_SEAT_SS, Attachment.HEAD_CENTERS);
+
+    /** @param dots the dots of the first note */
+    private record SeatCase(int position, StemPair stems, Dots dots, Seat seat) {}
+
+    private static Stream<SeatCase> seatCases(Seat seat, Dots dots, StemPair stems, int... positions) {
+        return Arrays.stream(positions).mapToObj(position -> new SeatCase(position, stems, dots, seat));
     }
 
-    private static Stream<SeatCase> seatCases(double seatSs, int... positions) {
+    private static Stream<SeatCase> seatCases(Seat seat, Dots dots, int... positions) {
         return Stream.of(StemPair.BOTH_UP, StemPair.BOTH_DOWN)
-            .flatMap(stems -> seatCases(seatSs, stems, positions));
+            .flatMap(stems -> seatCases(seat, dots, stems, positions));
+    }
+
+    private static Stream<SeatCase> seatCasesInASpace(Dots dots) {
+        return Stream.of(
+            // Beyond the staff, and in the space just outside it with the tie away from the staff.
+            seatCases(HALF_SPACE_SEAT, dots, -9, -7, 7, 9, 11),
+            seatCases(HALF_SPACE_SEAT, dots, StemPair.BOTH_DOWN, -5),
+            seatCases(HALF_SPACE_SEAT, dots, StemPair.BOTH_UP, 5),
+            // Next to a staff line, toward it.
+            seatCases(SPACE_BY_LINE_SEAT, dots, -3, -1, 1, 3),
+            seatCases(SPACE_BY_LINE_SEAT, dots, StemPair.BOTH_UP, -5),
+            seatCases(SPACE_BY_LINE_SEAT, dots, StemPair.BOTH_DOWN, 5)
+        ).flatMap(cases -> cases);
     }
 
     /**
@@ -146,48 +176,66 @@ class TieLayoutTest extends UnitTest {
      */
     static Stream<SeatCase> lilyPondSeatCases() {
         return Stream.of(
-            // In a space beyond the staff, and in the space just outside it with the tie away from the staff.
-            seatCases(Staff.HALF_SPACE_SS, -9, -7, 7, 9, 11),
-            seatCases(Staff.HALF_SPACE_SS, StemPair.BOTH_DOWN, -5),
-            seatCases(Staff.HALF_SPACE_SS, StemPair.BOTH_UP, 5),
-            // In a space next to a staff line, toward it.
-            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, -3, -1, 1, 3),
-            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, StemPair.BOTH_UP, -5),
-            seatCases(LILYPOND_SPACE_BY_LINE_SEAT_SS, StemPair.BOTH_DOWN, 5),
+            seatCasesInASpace(Dots.NONE),
             // On an inner staff line.
-            seatCases(LILYPOND_LINE_CLEARANCE_SS, -2, 0, 2),
+            seatCases(INNER_LINE_SEAT, Dots.NONE, -2, 0, 2),
             // On an outer staff line.
-            seatCases(LILYPOND_OUTER_LINE_SEAT_SS, -4, 4)
+            seatCases(OUTER_LINE_SEAT, Dots.NONE, -4, 4),
+            // The dot is level with the note, or on the other side of it from the tie.
+            seatCasesInASpace(Dots.ONE),
+            seatCases(INNER_LINE_SEAT, Dots.ONE, StemPair.BOTH_UP, -2, 0, 2),
+            seatCases(OUTER_LINE_SEAT, Dots.ONE, StemPair.BOTH_UP, -10, -8, -6, -4, 4, 6, 8, 10, 12),
+            // The tie goes over the dot.
+            seatCases(DOT_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -10, -8, -6, -4, 8, 10, 12),
+            seatCases(DOT_BY_LINE_SEAT, Dots.ONE, StemPair.BOTH_DOWN, -2, 0, 2, 4, 6)
         ).flatMap(cases -> cases);
     }
 
     /**
-     * The corpus is LilyPond 2.26, {@code Tie.control-points} of two undotted quarter notes with both
-     * stems forced one way. Four rules differ from its raw output. A tie on an outer staff line that arcs
-     * into the staff has the seat of one that arcs away from it, where LilyPond gives it that of an inner
-     * line. LilyPond moves a short tie by up to 0.04 staff space to center it in a space, and the corpus
-     * holds the seat before that move. A tie from the space just inside an outer staff line, toward that line, ends on the line in LilyPond;
-     * the corpus holds the seat of every other space next to a line. The attachment is the side of the
-     * notehead up to a seat of half a staff space, and its center beyond, as LilyPond's ends are.
+     * The corpus is LilyPond 2.26, {@code Tie.control-points} of two quarter notes with both stems forced one
+     * way, the first note with and without a dot. Four rules differ from its raw output. A tie on an outer
+     * staff line that arcs into the staff has the seat of one that arcs away from it, where LilyPond gives it
+     * that of an inner line. LilyPond moves a short tie by up to 0.04 staff space to center it in a space, and
+     * the corpus holds the seat before that move. A tie from the space just inside an outer staff line, toward
+     * that line, ends on the line in LilyPond; the corpus holds the seat of every other space next to a line. A
+     * tie over a dot has a seat of {@value #LILYPOND_DOT_SEAT_SS} staff space in LilyPond at positions -2 and 6,
+     * and at 0 to 4 when it is wide, which puts its ends on a staff line; the corpus holds
+     * {@value #LILYPOND_DOT_BY_LINE_SEAT_SS} there.
+     *
+     * <p>In LilyPond, a tie with a seat of {@value Staff#HALF_SPACE_SS} or {@value #LILYPOND_LINE_CLEARANCE_SS}
+     * staff space attaches at the sides of the noteheads, and every tie with a larger seat attaches at their
+     * centers.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("lilyPondSeatCases")
-    void testAnUndottedTieSeatsAndAttachesAsLilyPondDoes(SeatCase testCase) {
+    void testATieSeatsAndAttachesAsLilyPondDoes(SeatCase testCase) {
         var position = new StaffPosition(testCase.position());
-        var tie = layOutTie(new TiedPair(position, testCase.stems()), Dots.NONE);
-        var headWidthSs = tie.layout().placement().tie().anchor().getType().getElementWidthSs();
-        var atSides = testCase.seatSs() <= Staff.HALF_SPACE_SS;
-        var insetSs = (atSides ? headWidthSs : headWidthSs / 2) + TieLayout.NOTE_HEAD_GAP_SS;
+        var tie = layOutTie(new TiedPair(position, testCase.stems()), testCase.dots());
 
-        assertThat(tie.seatSs()).as("seat").isCloseTo(testCase.seatSs(), within(TOLERANCE_SS));
-        var curve = tie.layout().outerCurve();
+        assertThat(tie.seatSs()).as("seat").isCloseTo(testCase.seat().ss(), within(TOLERANCE_SS));
+        assertEndsAttach(tie, testCase.seat().attachment());
+    }
 
-        assertThat(curve.startXSs())
-            .as("start")
-            .isCloseTo(tie.anchorXSs() + insetSs, within(TOLERANCE_SS));
-        assertThat(curve.endXSs())
-            .as("end")
-            .isCloseTo(tie.endXSs() + headWidthSs - insetSs, within(TOLERANCE_SS));
+    @Test
+    void testTheSeatCasesCoverEveryUndottedPositionThatIsNotALedgerLine() {
+        var positions = staffPositions().filter(position -> !isLedgerLine(position)).map(StaffPosition::value).toList();
+
+        for (var stems : List.of(StemPair.BOTH_UP, StemPair.BOTH_DOWN)) {
+            assertThat(seatCasePositions(Dots.NONE, stems)).as("%s", stems).containsAll(positions);
+        }
+    }
+
+    @Test
+    void testTheSeatCasesCoverEveryDottedPositionOnALineWithTheTieAbove() {
+        var positions = staffPositions().filter(StaffPosition::isOnLine).map(StaffPosition::value).toList();
+
+        assertThat(seatCasePositions(Dots.ONE, StemPair.BOTH_DOWN)).containsAll(positions);
+    }
+
+    private static Stream<Integer> seatCasePositions(Dots dots, StemPair stems) {
+        return lilyPondSeatCases()
+            .filter(testCase -> testCase.dots() == dots && testCase.stems() == stems)
+            .map(SeatCase::position);
     }
 
     private static boolean isLedgerLine(StaffPosition position) {
@@ -224,7 +272,10 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairsBeyondTheStaffWithOpposedStems")
     void testATieWithOpposedStemsSeatsAtTheSidesOfTheNoteheadsBeyondTheStaff(TiedPair pair) {
-        assertThat(layOutTie(pair, Dots.NONE).seatSs()).isCloseTo(Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
+        var tie = layOutTie(pair, Dots.NONE);
+
+        assertThat(tie.seatSs()).as("seat").isCloseTo(Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
+        assertEndsAttach(tie, Attachment.HEAD_SIDES);
     }
 
     /**
@@ -243,6 +294,26 @@ class TieLayoutTest extends UnitTest {
             .isGreaterThan(Staff.HALF_SPACE_SS + TOLERANCE_SS);
     }
 
+    static Stream<TiedPair> pairsOnLinesWithTheTieAbove() {
+        return tiedPairs(StaffPosition::isOnLine, StemPair.BOTH_DOWN);
+    }
+
+    /** The corpus is the engraving rule: the dot stays on the line before, so the half that enters a line passes over none. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsOnLinesWithTheTieAbove")
+    void testTheHalfThatEntersALineSeatsAsUndottedWhenItsFirstNoteIsDotted(TiedPair pair) {
+        assertThat(enteringHalfBaseYSs(pair, Dots.ONE))
+            .isCloseTo(enteringHalfBaseYSs(pair, Dots.NONE), within(TOLERANCE_SS));
+    }
+
+    private static double enteringHalfBaseYSs(TiedPair pair, Dots firstNoteDots) {
+        var tieLayouts = LineLayouts.layOut(songTiedAcrossALineBreak(pair, firstNoteDots).getLine(1)).tieLayouts();
+
+        assertThat(tieLayouts).as("the half that enters the line").hasSize(1);
+
+        return tieLayouts.getFirst().outerCurve().baseYSs();
+    }
+
     @Test
     void testAHalfWithNoRoomOnAnOverfullLineIsNotDrawn() {
         var fitting = atLineWidth(FITTING_LINE_WIDTH_SS, TieLayoutTest::songTiedAcrossALineBreak);
@@ -252,6 +323,12 @@ class TieLayoutTest extends UnitTest {
         assertThat(LineLayouts.layOut(fitting.getLine(0)).tieLayouts()).as("on a line that fits").hasSize(1);
         assertThat(overfullLayout.overflowsStaffWidth()).as("the line is overfull").isTrue();
         assertThat(overfullLayout.tieLayouts()).as("on the overfull line").isEmpty();
+    }
+
+    /** Where on its noteheads the ends of a tie attach. */
+    private enum Attachment {
+        HEAD_SIDES,
+        HEAD_CENTERS
     }
 
     /** Which note of a tie across a line break a half is drawn on. */
@@ -275,7 +352,7 @@ class TieLayoutTest extends UnitTest {
         var placement = onlyTieOf(line);
         var columns = LineLayouts.columnsOf(line);
         var column = columns.columns().getFirst();
-        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS);
+        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS, LineEndAnchor.STAFF);
 
         var farthestXSs = switch (testCase.half()) {
             case LEAVING -> TieLayout.maxAnchorXSs(placement, column, limits);
@@ -311,7 +388,8 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lilyPondHeightCases")
     void testATieThatMeetsNoStaffLineIsAsHighAsInLilyPond(HeightCase testCase) {
-        var outerCurve = halfOfWidth(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP), testCase.widthSs());
+        var outerCurve = halfOfWidth(
+            new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP), Dots.NONE, testCase.widthSs());
 
         assertThat(outerInkRiseSs(outerCurve))
             .isCloseTo(
@@ -319,19 +397,19 @@ class TieLayoutTest extends UnitTest {
                 within(TOLERANCE_SS));
     }
 
-    private record WidthCase(TiedPair pair, double widthSs) {}
+    private record WidthCase(TiedPair pair, Dots firstNoteDots, double widthSs) {}
 
-    static Stream<WidthCase> widthsOnAndNearTheStaff() {
-        return tiedPairs(position -> !isLedgerLine(position), StemPair.BOTH_UP, StemPair.BOTH_DOWN)
-            .flatMap(pair -> IntStream.rangeClosed(1, WIDTH_STEPS)
-                .mapToObj(step -> new WidthCase(pair, step * TieLayout.MIN_HALF_WIDTH_SS)));
+    static Stream<WidthCase> widthsAtEveryPosition() {
+        return Stream.of(Dots.NONE, Dots.ONE)
+            .flatMap(dots -> tiedPairs(_ -> true, StemPair.BOTH_UP, StemPair.BOTH_DOWN)
+                .flatMap(pair -> IntStream.rangeClosed(1, WIDTH_STEPS)
+                    .mapToObj(step -> new WidthCase(pair, dots, step * TieLayout.MIN_HALF_WIDTH_SS))));
     }
 
-    /** An invariant of every seat and width: a tie that lies along a staff line cannot be read. */
     @ParameterizedTest(name = "{0}")
-    @MethodSource("widthsOnAndNearTheStaff")
+    @MethodSource("widthsAtEveryPosition")
     void testTheMiddleAndTheEndsOfATieTouchNoStaffLine(WidthCase testCase) {
-        var outerCurve = halfOfWidth(testCase.pair(), testCase.widthSs());
+        var outerCurve = halfOfWidth(testCase.pair(), testCase.firstNoteDots(), testCase.widthSs());
         var ySign = Math.signum(outerCurve.riseSs());
         var outerInkYSs = outerCurve.baseYSs() + ySign * outerInkRiseSs(outerCurve);
         var innerInkYSs = outerInkYSs - ySign * LILYPOND_APEX_THICKNESS_SS;
@@ -355,12 +433,12 @@ class TieLayoutTest extends UnitTest {
     }
 
     /** @return the outer curve of the half that leaves the line, drawn {@code widthSs} wide */
-    private static BezierBow halfOfWidth(TiedPair pair, double widthSs) {
-        var line = songTiedAcrossALineBreak(pair).getLine(0);
+    private static BezierBow halfOfWidth(TiedPair pair, Dots firstNoteDots, double widthSs) {
+        var line = songTiedAcrossALineBreak(pair, firstNoteDots).getLine(0);
         var placement = onlyTieOf(line);
         var columns = LineLayouts.columnsOf(line);
         var column = columns.columns().getFirst();
-        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS);
+        var limits = new LineCrossingLimits(ENTRY_XSS, EXIT_XSS, LineEndAnchor.STAFF);
         var leastWidthXSs = TieLayout.maxAnchorXSs(placement, column, limits);
         column.setXSs(leastWidthXSs + TieLayout.MIN_HALF_WIDTH_SS - widthSs);
 
@@ -417,7 +495,7 @@ class TieLayoutTest extends UnitTest {
         var result = layOutTieWithMark(pair, new ElementWrite.PutArticulation(accent));
         var accentRectSs = result.decorationLayouts().requireDecorationLayout(accent).inkRectSs();
         var tie = result.tieLayouts().getFirst();
-        var towardNoteYSign = -tie.placement().tie().arcDirection().ySign();
+        var towardNoteYSign = -tie.side().ySign();
         var wedge = AccentShape.accent();
         var wedgeBoundsSs = wedge.getBounds2D();
 
@@ -460,8 +538,12 @@ class TieLayoutTest extends UnitTest {
     }
 
     private static Song songTiedAcrossALineBreak(TiedPair pair) {
+        return songTiedAcrossALineBreak(pair, Dots.NONE);
+    }
+
+    private static Song songTiedAcrossALineBreak(TiedPair pair, Dots firstNoteDots) {
         var position = pair.position().value();
-        var anchor = note(position, pair.stems().first);
+        var anchor = noteOfType(ElementType.CROTCHET, position, pair.stems().first, firstNoteDots);
         var song = buildSong(
             line -> line.append(anchor),
             line -> line.append(note(position, pair.stems().second)));
@@ -476,6 +558,20 @@ class TieLayoutTest extends UnitTest {
      * @param seatSs the distance from the notes to the ends, positive on the side the tie is drawn on
      */
     private record LaidOutTie(TieLayout layout, double anchorXSs, double endXSs, double seatSs) {}
+
+    private static void assertEndsAttach(LaidOutTie tie, Attachment attachment) {
+        var headWidthSs = tie.layout().placement().tie().anchor().getType().getElementWidthSs();
+        var reachSs = attachment == Attachment.HEAD_SIDES ? headWidthSs : headWidthSs / 2;
+        var insetSs = reachSs + TieLayout.NOTE_HEAD_GAP_SS;
+        var curve = tie.layout().outerCurve();
+
+        assertThat(curve.startXSs())
+            .as("start")
+            .isCloseTo(tie.anchorXSs() + insetSs, within(TOLERANCE_SS));
+        assertThat(curve.endXSs())
+            .as("end")
+            .isCloseTo(tie.endXSs() + headWidthSs - insetSs, within(TOLERANCE_SS));
+    }
 
     private static LaidOutTie layOutTie(TiedPair pair, Dots firstNoteDots) {
         var position = pair.position();
@@ -494,7 +590,7 @@ class TieLayoutTest extends UnitTest {
         assertThat(tieLayouts).as("the two notes are tied").hasSize(1);
 
         var layout = tieLayouts.getFirst();
-        var ySign = layout.placement().tie().arcDirection().ySign();
+        var ySign = layout.side().ySign();
 
         return new LaidOutTie(
             layout,

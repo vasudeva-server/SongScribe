@@ -8,6 +8,7 @@ Read `LayoutEngine` first.
 - `LayoutResult`
 - `StaffHeader`
 - `LineCrossingLimits`
+- `LineEndAnchor`
 - `StaffFit`
 - `BeamScoring`
 - `HorizontalNudges`
@@ -29,6 +30,7 @@ Read `LayoutEngine` first.
 - `DecorationContent`
 - `TypesetItem`
 - `LineStack`
+- `TieLayout`
 
 ## Rules
 

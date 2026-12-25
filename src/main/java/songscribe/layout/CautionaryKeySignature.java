@@ -91,8 +91,8 @@ public abstract sealed class CautionaryKeySignature {
         }
 
         @Override
-        Placement placedAt(double accidentalsXSs) {
-            return new Placement.WithBarLine(accidentalsXSs, this);
+        Placement placedAt(double accidentalsXSs, LineEndAnchor anchor) {
+            return new Placement.WithBarLine(accidentalsXSs, anchor, this);
         }
     }
 
@@ -120,7 +120,7 @@ public abstract sealed class CautionaryKeySignature {
         }
 
         @Override
-        Placement placedAt(double accidentalsXSs) {
+        Placement placedAt(double accidentalsXSs, LineEndAnchor anchor) {
             return new Placement.AccidentalsOnly(accidentalsXSs, this);
         }
     }
@@ -149,7 +149,9 @@ public abstract sealed class CautionaryKeySignature {
             return xSs >= startXSs && xSs <= startXSs + extent().widthSs();
         }
 
-        record WithBarLine(double accidentalsXSs, WithOwnBarLine cautionary) implements Placement {
+        /** @param anchor what the barline and the accidentals are positioned from */
+        record WithBarLine(double accidentalsXSs, LineEndAnchor anchor, WithOwnBarLine cautionary)
+            implements Placement {
 
             /** The left edge of the barline. */
             public double barLineXSs() {
@@ -206,7 +208,8 @@ public abstract sealed class CautionaryKeySignature {
     /** From the right extent of the music to the first accidental, the barline it may draw included. */
     abstract double leadInSs();
 
-    abstract Placement placedAt(double accidentalsXSs);
+    /** @param anchor what {@code accidentalsXSs} is positioned from */
+    abstract Placement placedAt(double accidentalsXSs, LineEndAnchor anchor);
 
     /**
      * The X of the first accidental on a line that overflows the staff.
@@ -244,10 +247,11 @@ public abstract sealed class CautionaryKeySignature {
      *                when {@code staffFit} is {@link StaffFit#OVERFLOWS}
      */
     Placement placeIn(LineColumns columns, StaffFit staffFit) {
-        return placedAt(switch (staffFit) {
-            case WITHIN_STAFF ->
-                columns.line().getSong().getLineWidthSs().value() - accidentalsToStaffEndSs();
-            case OVERFLOWS -> overflowAccidentalsXSs(columns);
-        });
+        return switch (staffFit) {
+            case WITHIN_STAFF -> placedAt(
+                columns.line().getSong().getLineWidthSs().value() - accidentalsToStaffEndSs(),
+                LineEndAnchor.STAFF);
+            case OVERFLOWS -> placedAt(overflowAccidentalsXSs(columns), LineEndAnchor.MUSIC);
+        };
     }
 }

@@ -687,7 +687,8 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static LyricLayoutBuilder.LineEdges lineEdges(
         LyricLayoutBuilder.EnteringMark entering, double entryXSs) {
 
-        return new LyricLayoutBuilder.LineEdges(entering, new LineCrossingLimits(entryXSs, FAR_EXIT_LIMIT_XSS));
+        return new LyricLayoutBuilder.LineEdges(
+            entering, new LineCrossingLimits(entryXSs, FAR_EXIT_LIMIT_XSS, LineEndAnchor.STAFF));
     }
 
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns) {

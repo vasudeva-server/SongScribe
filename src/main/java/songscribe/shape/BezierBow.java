@@ -31,7 +31,8 @@ import java.awt.geom.Rectangle2D;
  */
 public final class BezierBow {
 
-    /** The part of the rise that the curve reaches at its middle: 3·(1/2)³ for each of the two control points. */
+    /** The part of the rise that the curve reaches at its middle. */
+    // At the middle, each of the two control points weighs 3·(1/2)³.
     public static final double APEX_RISE_FRACTION = 0.75;
 
     private final Baseline baseline;
@@ -61,11 +62,17 @@ public final class BezierBow {
     /**
      * The law by which LilyPond's {@code slur_shape} grows a bow with its width. Each value is more than zero.
      *
-     * @param heightLimitSs     {@code h_inf}, the height that a wide bow approaches
-     * @param heightRatio       {@code r_0}, the height of a narrow bow as a part of its width
-     * @param maxIndentFraction {@code max_fraction}, the indent of a narrow bow as a part of its width
+     * @param heightLimitSs {@code h_inf}, the height that a wide bow approaches. The indent of a wide bow
+     *                      approaches twice this value.
+     * @param heightRatio   {@code r_0}, the height of a narrow bow as a part of its width
      */
-    public record SlurShape(double heightLimitSs, double heightRatio, double maxIndentFraction) {
+    public record SlurShape(double heightLimitSs, double heightRatio) {
+
+        /**
+         * {@code max_fraction} of LilyPond's {@code bezier-bow.cc}: the indent of a narrow bow as a part of its
+         * width.
+         */
+        private static final double MAX_INDENT_FRACTION = 1.0 / 3.1;
 
         private double heightSs(double widthSs) {
             var x = widthSs * heightRatio / heightLimitSs;
@@ -74,14 +81,14 @@ public final class BezierBow {
         }
 
         private double indentSs(double widthSs) {
-            var q = 2 * heightLimitSs / maxIndentFraction;
+            var q = 2 * heightLimitSs / MAX_INDENT_FRACTION;
 
-            return 2 * heightLimitSs - q * q * maxIndentFraction / (widthSs + q);
+            return 2 * heightLimitSs - q * q * MAX_INDENT_FRACTION / (widthSs + q);
         }
     }
 
     /** @return a bow that hangs below its baseline, with the rise and the indent that {@code shape} gives its width */
-    public static BezierBow slur(Baseline baseline, SlurShape shape) {
+    public static BezierBow shapedBy(Baseline baseline, SlurShape shape) {
         var widthSs = baseline.widthSs();
 
         return new BezierBow(baseline, shape.indentSs(widthSs), shape.heightSs(widthSs));

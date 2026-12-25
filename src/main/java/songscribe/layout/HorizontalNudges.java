@@ -20,16 +20,20 @@
 
 package songscribe.layout;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Beam;
+import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.NoteOffsetLimits.Cause;
+import songscribe.dom.NoteOffsetLimits.LimitedOffset;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 
 /**
@@ -50,7 +54,8 @@ import songscribe.dom.StaffElement;
  * are limited, each in proportion to its nudge, so the pair ends at that gap.
  *
  * <p>A note whose tie crosses a line break is limited by the place where the tie enters or leaves the
- * line, so that the half keeps at least {@value TieLayout#MIN_HALF_WIDTH_SS} staff space. No nudge is
+ * line, so that the half keeps at least {@value TieLayout#MIN_HALF_WIDTH_SS} staff space. Where the tie
+ * leaves the line, the note is limited only when that place does not move with the music. No nudge is
  * limited to the far side of where spacing put the note.
  *
  * <p>The limit holds whenever a line is laid out, not only when a file opens, because a script
@@ -60,117 +65,145 @@ final class HorizontalNudges {
 
     private final LineColumns lineColumns;
 
-    private final Map<ElementColumn, Double> limitedNudgesSs = new IdentityHashMap<>();
-
-    /**
-     * What limits a rightward and a leftward nudge of a column. A note is in one beam at most, and the app
-     * never beams the two notes of a tie together, so a column has at most one cause on each side.
-     */
-    private final Map<ElementColumn, Cause> rightwardCauses = new IdentityHashMap<>();
-    private final Map<ElementColumn, Cause> leftwardCauses = new IdentityHashMap<>();
+    /** Holds every column. */
+    private final Map<ElementColumn, Nudge> nudges = new IdentityHashMap<>();
 
     private HorizontalNudges(LineColumns lineColumns) {
         this.lineColumns = lineColumns;
     }
 
     /**
+     * The notes of one beam or one tie that stand in one line.
+     *
+     * @param notes in line order; a single note when the tie crosses a line break
+     * @param cause which of the two joins them
+     */
+    private record JoinedNotes(List<NoteElement> notes, Cause cause) {}
+
+    /**
+     * Two columns that a beam or a tie keeps in line order.
+     *
+     * @param cause which of the two links them
+     */
+    private record Link(ElementColumn left, ElementColumn right, Cause cause) {
+
+        double minimumSpacingSs() {
+            return HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(left, right);
+        }
+    }
+
+    /**
+     * @param offsetSs   how far right of the X that spacing solved the column stands, negative for left
+     * @param heldBackBy {@code null} when the column stands where its stored offset puts it
+     */
+    private record Nudge(double offsetSs, @Nullable Cause heldBackBy) {}
+
+    /**
      * @param lineColumns each at the X that spacing solved, with no nudge applied
      * @param tieLimits   what {@link LineCrossingLimits#forTies} gives for {@code lineColumns} as they stand
      */
     static HorizontalNudges of(LineColumns lineColumns, LineCrossingLimits tieLimits) {
-        var nudges = new HorizontalNudges(lineColumns);
+        var horizontalNudges = new HorizontalNudges(lineColumns);
 
         for (var column : lineColumns.columns()) {
-            nudges.limitedNudgesSs.put(column, storedNudgeSs(column));
+            horizontalNudges.nudges.put(column, new Nudge(storedNudgeSs(column), null));
         }
 
-        var nextColumns = nudges.linkBeamedAndTiedColumns();
-        nudges.keepRoomForBrokenTies(tieLimits);
+        horizontalNudges.keepRoomForBrokenTies(tieLimits);
+        horizontalNudges.keepApart(horizontalNudges.linksInLineOrder());
 
-        for (var chain : chainsOf(lineColumns.columns(), nextColumns)) {
-            nudges.keepApart(chain);
-        }
-
-        return nudges;
+        return horizontalNudges;
     }
 
-    /** @return the next column that each column must stay left of */
-    private Map<ElementColumn, ElementColumn> linkBeamedAndTiedColumns() {
-        var nextColumns = new IdentityHashMap<ElementColumn, ElementColumn>();
-        var line = lineColumns.line();
+    /** @return whether a stored offset moves a note of {@code line} that a beam or a tie can hold back */
+    static boolean hasNudgedJoinedNote(Line line) {
+        return joinedNotes(line)
+            .flatMap(joined -> joined.notes().stream())
+            .anyMatch(note -> note.getUserXOffset().value() != 0);
+    }
 
-        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            var members = beam.members().stream().map(member -> lineColumns.require(member.note())).toList();
+    /** Every note that a limit can touch is in one of these, so a line with no nudged note here has no limit. */
+    private static Stream<JoinedNotes> joinedNotes(Line line) {
+        var beams = line.spanRegistry().findSpans(Beam.class).stream()
+            .map(beam -> new JoinedNotes(beam.members().stream().map(Beam.Member::note).toList(), Cause.BEAM));
+        var ties = line.ownedTies().stream()
+            .map(placement -> new JoinedNotes(notesHeldBy(placement), Cause.TIE));
 
-            for (var i = 1; i < members.size(); i++) {
-                link(nextColumns, members.get(i - 1), members.get(i), Cause.BEAM);
+        return Stream.concat(beams, ties);
+    }
+
+    private static List<NoteElement> notesHeldBy(Line.TiePlacement placement) {
+        var tie = placement.tie();
+
+        if (!placement.holdsEnd()) {
+            return List.of(tie.anchor());
+        }
+
+        if (!placement.holdsAnchor()) {
+            return List.of(tie.end());
+        }
+
+        return List.of(tie.anchor(), tie.end());
+    }
+
+    /** @return the links in the line order of their left columns, at most one for each left column */
+    private List<Link> linksInLineOrder() {
+        var linksByLeftColumn = new IdentityHashMap<ElementColumn, Link>();
+
+        // No column gets a second link here, because the app never beams the two notes of a tie together.
+        joinedNotes(lineColumns.line()).forEach(joined -> {
+            var columns = joined.notes().stream().map(lineColumns::require).toList();
+
+            for (var i = 1; i < columns.size(); i++) {
+                var left = columns.get(i - 1);
+                linksByLeftColumn.put(left, new Link(left, columns.get(i), joined.cause()));
             }
-        }
+        });
 
-        for (var placement : line.ownedTies()) {
-            if (placement.holdsAnchor() && placement.holdsEnd()) {
-                var tie = placement.tie();
-                link(nextColumns, lineColumns.require(tie.anchor()), lineColumns.require(tie.end()), Cause.TIE);
-            }
-        }
-
-        return nextColumns;
-    }
-
-    private void link(
-        Map<ElementColumn, ElementColumn> nextColumns, ElementColumn column, ElementColumn next, Cause cause) {
-        nextColumns.put(column, next);
-        rightwardCauses.put(column, cause);
-        leftwardCauses.put(next, cause);
-    }
-
-    /**
-     * Must run before {@link #keepApart}, which reads the final place of the note at each end of a chain. On a
-     * line that overflows, spacing can put a note past the bound, and no nudge carries it farther.
-     */
-    private void keepRoomForBrokenTies(LineCrossingLimits tieLimits) {
-        for (var placement : lineColumns.line().ownedTies()) {
-            if (!placement.holdsEnd()) {
-                var column = lineColumns.require(placement.tie().anchor());
-                rightwardCauses.put(column, Cause.TIE);
-
-                if (storedNudgeSs(column) > 0) {
-                    var maxXSs = Math.max(column.getXSs(), TieLayout.maxAnchorXSs(placement, column, tieLimits));
-                    placeAt(column, Math.min(nudgedXSs(column), maxXSs));
-                }
-            } else if (!placement.holdsAnchor()) {
-                var column = lineColumns.require(placement.tie().end());
-                leftwardCauses.put(column, Cause.TIE);
-
-                if (storedNudgeSs(column) < 0) {
-                    var minXSs = Math.min(column.getXSs(), TieLayout.minEndXSs(placement, column, tieLimits));
-                    placeAt(column, Math.max(nudgedXSs(column), minXSs));
-                }
-            }
-        }
-    }
-
-    /** @return each longest run of linked columns, in line order */
-    private static List<List<ElementColumn>> chainsOf(
-        List<ElementColumn> columns, Map<ElementColumn, ElementColumn> nextColumns) {
-        Set<ElementColumn> followers = Collections.newSetFromMap(new IdentityHashMap<>());
-        followers.addAll(nextColumns.values());
-
-        return columns.stream()
-            .filter(column -> nextColumns.containsKey(column) && !followers.contains(column))
-            .map(first -> Stream.iterate(first, Objects::nonNull, nextColumns::get).toList())
+        return lineColumns.columns().stream()
+            .flatMap(column -> Stream.ofNullable(linksByLeftColumn.get(column)))
             .toList();
     }
 
     /**
-     * @param element an element whose stored offset these nudges limit
-     * @return what limits it
+     * Must run before {@link #keepApart}, which reads the final place of the note at each end of a run of
+     * links. On a line that overflows, spacing can put a note past the bound, and no nudge carries it farther.
      */
-    Cause limitCause(StaffElement element) {
-        var column = lineColumns.require(element);
-        var causes = storedNudgeSs(column) > 0 ? rightwardCauses : leftwardCauses;
+    private void keepRoomForBrokenTies(LineCrossingLimits tieLimits) {
+        for (var placement : lineColumns.line().ownedTies()) {
+            if (!placement.holdsEnd()) {
+                if (tieLimits.exitAnchor() == LineEndAnchor.MUSIC) {
+                    continue;
+                }
 
-        return Objects.requireNonNull(causes.get(column), () -> "nothing limits the nudge of " + column);
+                var column = lineColumns.require(placement.tie().anchor());
+                var maxXSs = Math.max(column.getXSs(), TieLayout.maxAnchorXSs(placement, column, tieLimits));
+                limitRightwardNudge(column, maxXSs, Cause.TIE);
+            } else if (!placement.holdsAnchor()) {
+                var column = lineColumns.require(placement.tie().end());
+                var minXSs = Math.min(column.getXSs(), TieLayout.minEndXSs(placement, column, tieLimits));
+                limitLeftwardNudge(column, minXSs, Cause.TIE);
+            }
+        }
+    }
+
+    /**
+     * @return in line order, each note that stands short of where its stored offset would put it, however
+     *     little
+     */
+    List<LimitedOffset> limitedOffsets() {
+        var limitedOffsets = new ArrayList<LimitedOffset>();
+
+        for (var column : lineColumns.columns()) {
+            var nudge = nudgeOf(column);
+            var cause = nudge.heldBackBy();
+
+            if (cause != null) {
+                limitedOffsets.add(new LimitedOffset(column.getElement(), new Ss(nudge.offsetSs()), cause));
+            }
+        }
+
+        return limitedOffsets;
     }
 
     LineColumns lineColumns() {
@@ -188,8 +221,6 @@ final class HorizontalNudges {
 
     /**
      * Call it once, on columns that still stand at the X that spacing solved.
-     *
-     * @effects each column stands its limited nudge right of where it stood
      */
     void apply() {
         for (var column : lineColumns.columns()) {
@@ -198,13 +229,17 @@ final class HorizontalNudges {
     }
 
     private double limitedNudgeSs(ElementColumn column) {
-        var nudgeSs = limitedNudgesSs.get(column);
+        return nudgeOf(column).offsetSs();
+    }
 
-        if (nudgeSs == null) {
+    private Nudge nudgeOf(ElementColumn column) {
+        var nudge = nudges.get(column);
+
+        if (nudge == null) {
             throw new IllegalStateException("no nudge for " + column + " in the line being laid out");
         }
 
-        return nudgeSs;
+        return nudge;
     }
 
     private static double storedNudgeSs(ElementColumn column) {
@@ -215,8 +250,20 @@ final class HorizontalNudges {
         return column.getXSs() + limitedNudgeSs(column);
     }
 
-    private void placeAt(ElementColumn column, double xSs) {
-        limitedNudgesSs.put(column, xSs - column.getXSs());
+    private void holdBackAt(ElementColumn column, double xSs, Cause cause) {
+        nudges.put(column, new Nudge(xSs - column.getXSs(), cause));
+    }
+
+    private void limitRightwardNudge(ElementColumn column, double maxXSs, Cause cause) {
+        if (storedNudgeSs(column) > 0 && nudgedXSs(column) > maxXSs) {
+            holdBackAt(column, maxXSs, cause);
+        }
+    }
+
+    private void limitLeftwardNudge(ElementColumn column, double minXSs, Cause cause) {
+        if (storedNudgeSs(column) < 0 && nudgedXSs(column) < minXSs) {
+            holdBackAt(column, minXSs, cause);
+        }
     }
 
     /**
@@ -226,33 +273,19 @@ final class HorizontalNudges {
      * its left. A rightward column never faces a leftward column to its left, since those move
      * apart, which no gap can close.
      *
-     * @param chain linked columns in line order
+     * @param links in line order
      */
-    private void keepApart(List<ElementColumn> chain) {
-        for (var i = 1; i < chain.size(); i++) {
-            limitFacingPair(chain.get(i - 1), chain.get(i));
+    private void keepApart(List<Link> links) {
+        for (var link : links) {
+            limitFacingPair(link);
         }
 
-        for (var i = chain.size() - 2; i >= 0; i--) {
-            var column = chain.get(i);
-
-            if (storedNudgeSs(column) > 0) {
-                var nextColumn = chain.get(i + 1);
-                var maxXSs = nudgedXSs(nextColumn)
-                    - HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(column, nextColumn);
-                placeAt(column, Math.min(nudgedXSs(column), maxXSs));
-            }
+        for (var link : links.reversed()) {
+            limitRightwardNudge(link.left(), nudgedXSs(link.right()) - link.minimumSpacingSs(), link.cause());
         }
 
-        for (var i = 1; i < chain.size(); i++) {
-            var column = chain.get(i);
-
-            if (storedNudgeSs(column) < 0) {
-                var prevColumn = chain.get(i - 1);
-                var minXSs = nudgedXSs(prevColumn)
-                    + HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(prevColumn, column);
-                placeAt(column, Math.max(nudgedXSs(column), minXSs));
-            }
+        for (var link : links) {
+            limitLeftwardNudge(link.right(), nudgedXSs(link.left()) + link.minimumSpacingSs(), link.cause());
         }
     }
 
@@ -261,23 +294,24 @@ final class HorizontalNudges {
      * carried back past where spacing put it: the pair stood at least the gap apart there, so the
      * shortfall is never more than the two nudges together.
      */
-    private void limitFacingPair(ElementColumn leftColumn, ElementColumn rightColumn) {
-        var leftNudgeSs = storedNudgeSs(leftColumn);
-        var rightNudgeSs = storedNudgeSs(rightColumn);
+    private void limitFacingPair(Link link) {
+        var left = link.left();
+        var right = link.right();
+        var leftNudgeSs = storedNudgeSs(left);
+        var rightNudgeSs = storedNudgeSs(right);
 
         if (leftNudgeSs <= 0 || rightNudgeSs >= 0) {
             return;
         }
 
-        var shortfallSs = HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(leftColumn, rightColumn)
-            - (nudgedXSs(rightColumn) - nudgedXSs(leftColumn));
+        var shortfallSs = link.minimumSpacingSs() - (nudgedXSs(right) - nudgedXSs(left));
 
         if (shortfallSs <= 0) {
             return;
         }
 
         var approachSs = leftNudgeSs - rightNudgeSs;
-        placeAt(leftColumn, nudgedXSs(leftColumn) - shortfallSs * leftNudgeSs / approachSs);
-        placeAt(rightColumn, nudgedXSs(rightColumn) - shortfallSs * rightNudgeSs / approachSs);
+        holdBackAt(left, nudgedXSs(left) - shortfallSs * leftNudgeSs / approachSs, link.cause());
+        holdBackAt(right, nudgedXSs(right) - shortfallSs * rightNudgeSs / approachSs, link.cause());
     }
 }

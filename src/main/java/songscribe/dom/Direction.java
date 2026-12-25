@@ -40,6 +40,7 @@ public enum Direction {
         return this == UP ? DOWN : UP;
     }
 
+    /** +1 for up, the sign in pitch and in a space where Y grows upward. Layout space takes {@link #ySign()}. */
     public int sign() {
         return this == UP ? 1 : -1;
     }
