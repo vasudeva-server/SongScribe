@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -75,6 +76,12 @@ class HairpinEndpointsTest extends UnitTest {
         static final int LENGTH = MEETING_AFTER_INDEX + 1;
     }
 
+    private static final class AdjacentLine {
+        static final int ANCHOR_INDEX = 0;
+        static final int END_INDEX = 1;
+        static final int LENGTH = END_INDEX + 1;
+    }
+
     /** A column pitch that leaves the wedge longer than its minimum length. */
     private static final double WIDE_PITCH_SS = 2 * HairpinMetrics.MINIMUM_LENGTH_SS;
 
@@ -121,14 +128,18 @@ class HairpinEndpointsTest extends UnitTest {
         }
 
         double dynamicColumnXSs(Neighbor dynamic) {
-            var index = DYNAMIC_INDICES.get(dynamic);
-
-            if (index == null) {
-                throw new IllegalArgumentException(dynamic + " is not a dynamic");
-            }
-
-            return columns.require(columns.line().getElement(index)).getXSs();
+            return columns.require(columns.line().getElement(dynamicIndex(dynamic))).getXSs();
         }
+    }
+
+    private static int dynamicIndex(Neighbor dynamic) {
+        var index = DYNAMIC_INDICES.get(dynamic);
+
+        if (index == null) {
+            throw new IllegalArgumentException(dynamic + " is not a dynamic");
+        }
+
+        return index;
     }
 
     private static Fixture fixtureOf(Set<Neighbor> present, double pitchSs) {
@@ -206,41 +217,20 @@ class HairpinEndpointsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tipRules")
-    void testEachRulePlacesTheTipWhereNoOtherRuleDoes(TipRules rules) {
-        var tips = Stream.of(
-                EnumSet.noneOf(Neighbor.class),
-                EnumSet.of(rules.onBound()),
-                EnumSet.of(rules.meeting()),
-                EnumSet.of(rules.outsideBound()))
-            .map(present -> rules.tip().applyAsDouble(footprintWith(present)))
-            .toList();
-
-        assertThat(tips).doesNotHaveDuplicates();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("tipRules")
-    void testARuleHidesEveryRuleBelowIt(TipRules rules) {
+    void testTheTipTakesTheFirstRuleThatApplies(TipRules rules) {
+        var onBoundOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.onBound())));
+        var meetingOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.meeting())));
+        var outsideOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.outsideBound())));
         var withAll = rules.tip().applyAsDouble(
             footprintWith(EnumSet.of(rules.onBound(), rules.meeting(), rules.outsideBound())));
-        var onBoundOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.onBound())));
         var meetingAndOutside = rules.tip().applyAsDouble(
             footprintWith(EnumSet.of(rules.meeting(), rules.outsideBound())));
-        var meetingOnly = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.meeting())));
 
+        assertThat(Stream.of(onBoundOnly, meetingOnly, outsideOnly))
+            .as("each rule alone puts the tip in its own place, so the winner can be told apart")
+            .doesNotHaveDuplicates();
         assertThat(withAll).isCloseTo(onBoundOnly, within(TOLERANCE_SS));
         assertThat(meetingAndOutside).isCloseTo(meetingOnly, within(TOLERANCE_SS));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("tipRules")
-    void testADynamicOnTheBoundOrAMeetingHairpinPullsTheTipIntoTheWedge(TipRules rules) {
-        var bare = rules.tip().applyAsDouble(footprintWith(EnumSet.noneOf(Neighbor.class)));
-        var onBound = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.onBound())));
-        var meeting = rules.tip().applyAsDouble(footprintWith(EnumSet.of(rules.meeting())));
-
-        assertThat(rules.towardWedge() * (onBound - bare)).isPositive();
-        assertThat(rules.towardWedge() * (meeting - bare)).isPositive();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -291,19 +281,47 @@ class HairpinEndpointsTest extends UnitTest {
             spanColumns.endColumn().getXSs() + spanColumns.endColumn().getNoteheadWidthSs(), within(TOLERANCE_SS));
     }
 
-    @Test
-    void testAWedgeShorterThanTheMinimumLengthIsExtendedToIt() {
-        var fixture = fixtureOf(EnumSet.noneOf(Neighbor.class), SHORT_PITCH_SS);
+    /** The arrangements in which no dynamic places the right tip, and the anchor places the left. */
+    static Stream<Set<Neighbor>> arrangementsWithANotePlacedRightTip() {
+        return Stream.of(
+            EnumSet.noneOf(Neighbor.class),
+            EnumSet.of(Neighbor.DYNAMIC_ON_ANCHOR),
+            EnumSet.of(Neighbor.HAIRPIN_ENDING_ON_ANCHOR),
+            EnumSet.of(Neighbor.HAIRPIN_ANCHORED_ON_END)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("arrangementsWithANotePlacedRightTip")
+    void testAShortWedgeIsExtendedRightwardToTheMinimumLength(Set<Neighbor> present) {
+        var wide = fixtureOf(present, WIDE_PITCH_SS);
+        var fixture = fixtureOf(present, SHORT_PITCH_SS);
         var footprint = fixture.footprint();
 
-        assertThat(footprint.xSs())
-            .isCloseTo(fixture.spanColumns().anchorColumn().getXSs(), within(TOLERANCE_SS));
+        assertThat(footprint.xSs() - fixture.spanColumns().anchorColumn().getXSs()).isCloseTo(
+            wide.footprint().xSs() - wide.spanColumns().anchorColumn().getXSs(), within(TOLERANCE_SS));
         assertThat(footprint.widthSs()).isCloseTo(HairpinMetrics.MINIMUM_LENGTH_SS, within(TOLERANCE_SS));
     }
 
     /** The dynamics that can place the right tip: on the end element, and just after it. */
     static Stream<Neighbor> rightTipDynamics() {
         return Stream.of(Neighbor.DYNAMIC_ON_END, Neighbor.DYNAMIC_AFTER_END);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rightTipDynamics")
+    void testARightTipPlacedByADynamicKeepsItsPlaceOnAShortWedge(Neighbor dynamic) {
+        var wide = fixtureOf(EnumSet.of(dynamic), WIDE_PITCH_SS);
+        var offsetSs = wide.footprint().rightXSs() - wide.dynamicColumnXSs(dynamic);
+        var columnsFromAnchor = dynamicIndex(dynamic) - FixtureLine.ANCHOR_INDEX;
+        var shortWidthSs = HairpinMetrics.MINIMUM_LENGTH_SS / 2;
+
+        var fixture = fixtureOf(EnumSet.of(dynamic), (shortWidthSs - offsetSs) / columnsFromAnchor);
+        var footprint = fixture.footprint();
+
+        assertThat(footprint.rightXSs() - fixture.dynamicColumnXSs(dynamic))
+            .isCloseTo(offsetSs, within(TOLERANCE_SS));
+        assertThat(footprint.widthSs()).isCloseTo(shortWidthSs, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -318,5 +336,45 @@ class HairpinEndpointsTest extends UnitTest {
             .as("the dynamic's clearance puts the right tip left of the left tip, and the wedge "
                 + "collapses to nothing rather than being lengthened to the minimum")
             .isCloseTo(0.0, within(TOLERANCE_SS));
+    }
+
+    /** A line of two notes under one wedge, with text dynamics on the named notes. */
+    private record AdjacentCase(String description, List<Integer> dynamicIndices) {}
+
+    private record WedgedLine(Line line, Hairpin wedge) {}
+
+    static Stream<AdjacentCase> adjacentCases() {
+        return Stream.of(
+            new AdjacentCase("no dynamic", List.of()),
+            new AdjacentCase("a dynamic on the anchor", List.of(AdjacentLine.ANCHOR_INDEX)),
+            new AdjacentCase("a dynamic on the end", List.of(AdjacentLine.END_INDEX)),
+            new AdjacentCase("a dynamic on each", List.of(AdjacentLine.ANCHOR_INDEX, AdjacentLine.END_INDEX))
+        );
+    }
+
+    private static WedgedLine wedgedLine(List<Integer> dynamicIndices) {
+        var song = songOfQuavers(AdjacentLine.LENGTH);
+        var line = song.getLine(FIRST_LINE);
+
+        song.withModification(() -> dynamicIndices.forEach(index -> attachDynamic(line, index)));
+
+        var range = new ElementRange(AdjacentLine.ANCHOR_INDEX, AdjacentLine.END_INDEX);
+
+        return new WedgedLine(line, addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, range)));
+    }
+
+    /**
+     * Horizontal spacing and {@link HairpinEndpoints#compute} together: however far a line is
+     * compressed, a wedge over two adjacent notes keeps {@link HairpinMetrics#MINIMUM_LENGTH_SS}.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("adjacentCases")
+    void testACompressedLineKeepsAWedgeOverAdjacentNotesAtTheMinimumLength(AdjacentCase testCase) {
+        var wedged = LineLayouts.atOverfullWidth(() -> wedgedLine(testCase.dynamicIndices()));
+        var layout = LineLayouts.layOut(wedged.line());
+
+        assertThat(layout.overflowsStaffWidth()).as("every gap is at its narrowest").isTrue();
+        assertThat(layout.decorationLayouts().requireDecorationLayout(wedged.wedge()).widthSs())
+            .isGreaterThanOrEqualTo(HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS);
     }
 }

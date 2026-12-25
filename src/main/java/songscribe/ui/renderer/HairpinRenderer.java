@@ -49,7 +49,7 @@ public final class HairpinRenderer {
         return INSTANCE;
     }
 
-    static Line2D.Double[] computeHairpinLines(
+    private static Line2D.Double[] computeHairpinLines(
         LayoutResult.DecorationLayout layout,
         Hairpin.Kind kind,
         LineInvariants invariants

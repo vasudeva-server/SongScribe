@@ -16,7 +16,7 @@ test class.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -63,11 +63,5 @@ acts on. A finding for a later step goes in *Findings raised*, not here.
   of row 18i.
 
 ## Findings raised
-
-- **→ Step 5.** `HairpinRenderer.computeHairpinLines` (`:54`) is package-private and static. Check whether
-  only tests call it.
-- **→ Step 5.** `HairpinEndpointsTest` builds against `compute` and `spanColumns`
-  (`src/test/java/songscribe/layout/HairpinEndpointsTest.java:116,120`). Check it for a case that depends on
-  a hairpin of one element.
 
 ## Domain promises decided
