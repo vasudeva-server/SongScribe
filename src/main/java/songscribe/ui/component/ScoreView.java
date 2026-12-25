@@ -80,6 +80,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
+import songscribe.ui.PinchZoom;
 import songscribe.ui.ViewScale;
 import songscribe.ui.ZoomController;
 import songscribe.ui.clipboard.ClipboardManager;
@@ -128,6 +129,8 @@ public final class ScoreView
 
     private final ObservableView<ViewScale.ZoomPercent> zoomPercent =
         new ObservableView<>(() -> viewScale.getZoomPercent());
+
+    private final PinchZoom pinchZoom = new PinchZoom();
 
     // Effects this view declares on its own state. Never disposed: every ScoreView lives
     // for the process, so there is no retirement to release them at.
@@ -517,9 +520,13 @@ public final class ScoreView
         ZoomController.zoomByWheel(this, preciseWheelRotation, viewPoint);
     }
 
-    @Override
+    /**
+     * One step of a trackpad pinch, by the contract of {@link PinchZoom#step}. The point of the
+     * score at {@code viewPoint} stays in place, as far as the edges of the page permit; null
+     * means that there is no pointer.
+     */
     public void zoomByMagnification(double magnification, @Nullable Point viewPoint) {
-        ZoomController.zoomByMagnification(this, magnification, viewPoint);
+        zoomTo(pinchZoom.step(viewScale.getZoomPercent(), magnification), viewPoint);
     }
 
     @Override

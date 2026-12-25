@@ -45,15 +45,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import songscribe.UnitTest;
-import songscribe.ui.ZoomController;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 
 /**
  * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and a run
  * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles it
- * against older code, so it uses only the API of {@link ScoreView}, of the types that it returns, and
- * the pinch gesture of {@link ZoomController}.
+ * against older code, so it uses only the API of {@link ScoreView} and of the types that it returns.
  */
 @EnabledIfEnvironmentVariable(named = SongRenderer.TARGET_VARIABLE, matches = ".+")
 class SongRenderer extends UnitTest {
@@ -162,7 +160,7 @@ class SongRenderer extends UnitTest {
         for (var song : songs) {
             if (view.openFile(song.file())) {
                 render(view, song.name() + "-default", writer);
-                ZoomController.zoomByMagnification(view, MAGNIFICATION, null);
+                view.zoomByMagnification(MAGNIFICATION, null);
                 render(view, song.name() + "-magnified", writer);
             } else {
                 refusedSongs.add(song.name());

@@ -32,7 +32,7 @@ import songscribe.ui.ViewScale.ZoomPercent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-/** The arithmetic that a zoom gesture does on a percent. */
+/** The arithmetic that the zoom gestures do on a percent. */
 class ZoomPercentTest extends UnitTest {
 
     private static final List<ZoomPercent> PERCENTS = List.of(
@@ -73,46 +73,33 @@ class ZoomPercentTest extends UnitTest {
         return casesOf(FACTORS_BELOW_1);
     }
 
-    private static Stream<ScaleCase> casesNear1() {
-        return casesOf(List.of(BARELY_BELOW_1, 1.0, BARELY_ABOVE_1));
-    }
-
     private static Stream<ScaleCase> allCases() {
-        return Stream.of(casesBelow1(), casesNear1(), casesAbove1()).flatMap(cases -> cases).distinct();
+        return Stream.of(casesBelow1(), casesOf(List.of(1.0)), casesAbove1()).flatMap(cases -> cases);
     }
 
     private static Stream<ZoomPercent> percents() {
         return PERCENTS.stream();
     }
 
+    private static ZoomPercent nearestToTheProduct(ScaleCase testCase) {
+        return ZoomPercent.nearestTo(testCase.percent().value() * testCase.factor());
+    }
+
     @ParameterizedTest
     @MethodSource("allCases")
-    void testScaledByGivesTheNearestWholePercentWithinTheLimits(ScaleCase testCase) {
+    void testNearestToGivesTheNearestWholePercentWithinTheLimits(ScaleCase testCase) {
         var product = testCase.percent().value() * testCase.factor();
         var productWithinTheLimits = Math.clamp(product, ZoomPercent.MIN.value(), ZoomPercent.MAX.value());
 
-        assertThat((double) testCase.percent().scaledBy(testCase.factor()).value())
+        assertThat((double) ZoomPercent.nearestTo(product).value())
             .isCloseTo(productWithinTheLimits, within(HALF_A_PERCENT + FLOATING_POINT_ERROR));
-    }
-
-    @ParameterizedTest
-    @MethodSource("percents")
-    void testScaledByStopsAtTheLimitThatItPasses(ZoomPercent percent) {
-        assertThat(percent.scaledBy(PAST_THE_HIGHEST)).isEqualTo(ZoomPercent.MAX);
-        assertThat(percent.scaledBy(PAST_THE_LOWEST)).isEqualTo(ZoomPercent.MIN);
-    }
-
-    @ParameterizedTest
-    @MethodSource("casesNear1")
-    void testScaledByAFactorNear1GivesTheSamePercent(ScaleCase testCase) {
-        assertThat(testCase.percent().scaledBy(testCase.factor())).isEqualTo(testCase.percent());
     }
 
     @ParameterizedTest
     @MethodSource("casesAbove1")
     void testAFactorAbove1GivesAtLeastOnePercentMoreUpToTheHighest(ScaleCase testCase) {
         var percent = testCase.percent();
-        var scaled = percent.scaledBy(testCase.factor());
+        var scaled = nearestToTheProduct(testCase);
         var expected = Math.min(ZoomPercent.MAX.value(), Math.max(scaled.value(), percent.value() + 1));
 
         assertThat(percent.scaledByAtLeastOnePercent(testCase.factor())).isEqualTo(new ZoomPercent(expected));
@@ -122,7 +109,7 @@ class ZoomPercentTest extends UnitTest {
     @MethodSource("casesBelow1")
     void testAFactorBelow1GivesAtLeastOnePercentLessDownToTheLowest(ScaleCase testCase) {
         var percent = testCase.percent();
-        var scaled = percent.scaledBy(testCase.factor());
+        var scaled = nearestToTheProduct(testCase);
         var expected = Math.max(ZoomPercent.MIN.value(), Math.min(scaled.value(), percent.value() - 1));
 
         assertThat(percent.scaledByAtLeastOnePercent(testCase.factor())).isEqualTo(new ZoomPercent(expected));

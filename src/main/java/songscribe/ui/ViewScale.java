@@ -75,24 +75,22 @@ public final class ViewScale {
             }
         }
 
-        /**
-         * The whole percent nearest to this percent times {@code factor}, or the limit that it
-         * passes: {@link #MIN} or {@link #MAX}. A factor near 1 can give this same percent.
-         */
-        public ZoomPercent scaledBy(double factor) {
-            return nearest(Math.round(value * factor));
+        /** A {@code percent} past a limit gives the limit: {@link #MIN} or {@link #MAX}. */
+        public static ZoomPercent nearestTo(double percent) {
+            return new ZoomPercent(Math.clamp(Math.round(percent), MIN_VALUE, MAX_VALUE));
         }
 
         /**
-         * As {@link #scaledBy}, but a factor above 1 gives at least one percent more than this, and
-         * a factor below 1 at least one percent less, unless this is already the limit in that
-         * direction. A factor of 1 gives this percent.
+         * The percent {@linkplain #nearestTo nearest to} this one times {@code factor}, but a factor
+         * above 1 gives at least one percent more than this, and a factor below 1 at least one
+         * percent less, unless this is already the limit in that direction. A factor of 1 gives
+         * this percent.
          */
         public ZoomPercent scaledByAtLeastOnePercent(double factor) {
-            var scaled = scaledBy(factor);
+            var scaled = nearestTo(value * factor);
 
             if (scaled.equals(this)) {
-                return nearest(value + (long) Math.signum(factor - 1));
+                return nearestTo(value + Math.signum(factor - 1));
             }
 
             return scaled;
@@ -105,10 +103,6 @@ public final class ViewScale {
         @Override
         public int compareTo(ZoomPercent other) {
             return Integer.compare(value, other.value);
-        }
-
-        private static ZoomPercent nearest(long percent) {
-            return new ZoomPercent(Math.clamp(percent, MIN_VALUE, MAX_VALUE));
         }
     }
 

@@ -67,20 +67,6 @@ public final class ZoomController {
         scoreView.zoomTo(scoreView.zoomPercent().get().scaledByAtLeastOnePercent(scaleFactor), viewAnchorPoint);
     }
 
-    /**
-     * A positive {@code magnification} zooms in, and a negative one zooms out. A magnification
-     * that rounds to the present whole percent changes nothing. The point of the score at
-     * {@code viewAnchorPoint}, which is in {@code scoreView}'s coordinates, stays in place, as
-     * far as the edges of the page permit; null means that there is no pointer.
-     */
-    public static void zoomByMagnification(
-        ScoreView scoreView,
-        double magnification,
-        @Nullable Point viewAnchorPoint
-    ) {
-        scoreView.zoomTo(scoreView.zoomPercent().get().scaledBy(1 + magnification), viewAnchorPoint);
-    }
-
     private static void zoomToStop(ScoreView scoreView, @Nullable ZoomStop stop) {
         if (stop != null) {
             scoreView.zoomTo(stop.getPercent(), null);

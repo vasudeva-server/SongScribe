@@ -84,12 +84,6 @@ public interface InputHandlerCallback {
     void zoomByWheel(double preciseWheelRotation, Point viewPoint);
 
     /**
-     * A null {@code viewPoint} means no pointer. Positive {@code magnification} zooms in, negative
-     * zooms out.
-     */
-    void zoomByMagnification(double magnification, @Nullable Point viewPoint);
-
-    /**
      * A {@code MouseWheelListener} on this view makes AWT stop its ancestor search here instead
      * of reaching the {@code JScrollPane}, so ordinary scrolling needs this forward.
      */
