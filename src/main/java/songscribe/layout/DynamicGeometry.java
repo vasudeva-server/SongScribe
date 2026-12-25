@@ -50,6 +50,17 @@ public final class DynamicGeometry {
         return NoteGeometry.centeredOffsetSs(element, widthSs(dynamic));
     }
 
+    /** The left edge of the advance box, which is the glyph origin, as an offset from the column origin. */
+    static double advanceLeftOffsetSs(StaffElement element, DynamicAttachment dynamic) {
+        return inkLeftOffsetSs(element, dynamic) - inkSs(dynamic).leftSs();
+    }
+
+    /** The right edge of the advance box, as an offset from the column origin. */
+    static double advanceRightOffsetSs(StaffElement element, DynamicAttachment dynamic) {
+        return advanceLeftOffsetSs(element, dynamic)
+            + SMuFLMetadata.advanceWidthSs(dynamic.getType().getGlyph());
+    }
+
     public static Footprint footprint(ElementColumn column, DynamicAttachment dynamic) {
         return new Footprint(
             column.getXSs() + inkLeftOffsetSs(column.getElement(), dynamic),

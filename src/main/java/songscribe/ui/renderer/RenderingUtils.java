@@ -189,4 +189,12 @@ public final class RenderingUtils {
         return layoutTopYSs - bbox.topSs();
     }
 
+    /**
+     * Layout positions are the left edge of the bounding box, but SMuFL glyphs are drawn from their
+     * origin, and the ink of a glyph can start to the left or to the right of it.
+     */
+    static double glyphOriginXFromLayoutLeft(double layoutLeftXSs, SMuFLGlyph glyph) {
+        return layoutLeftXSs - SMuFLMetadata.bboxSs(glyph).leftSs();
+    }
+
 }

@@ -25,7 +25,6 @@ import java.awt.geom.Point2D;
 
 import songscribe.dom.DynamicAttachment;
 import songscribe.layout.LayoutResult.DecorationLayout;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 public final class DynamicMarkingRenderer {
@@ -48,9 +47,7 @@ public final class DynamicMarkingRenderer {
         var glyph = placed.attachment().getType().getGlyph();
         var decorationLayout = placed.layout();
         var dynamicTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-        var dynamicBBox = SMuFLMetadata.bboxSs(glyph);
-        // Layout xSs is already centered over the notehead by the stacking calculator
-        var xSs = decorationLayout.xSs() - dynamicBBox.leftSs();
+        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(decorationLayout.xSs(), glyph);
         var ySs = RenderingUtils.glyphOriginYFromLayoutTop(dynamicTopYSs, glyph);
 
         try (var _ = GraphicsState.save(g2)) {

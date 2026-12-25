@@ -29,7 +29,6 @@ import songscribe.dom.Line;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.HairpinMetrics;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Resolves the drawn horizontal endpoints of a {@link Hairpin}, a port of the left/right loop in
@@ -79,16 +78,11 @@ public final class HairpinEndpoints {
      * @invariant the footprint's width is not negative
      */
     public static Footprint compute(Hairpin hairpin, LineColumns lineColumns) {
-        var range = hairpin.range();
-        var spanColumns = lineColumns.spanColumns(hairpin);
-        var anchorColumn = spanColumns.anchorColumn();
-        var endColumn = spanColumns.endColumn();
-
-        var x1Ss = leftEndpointXSs(hairpin, lineColumns, anchorColumn, range.begin());
-        var rightTip = rightEndpoint(hairpin, lineColumns, endColumn, range.end());
+        var x1Ss = tip(hairpin, lineColumns, SpanEnd.LEFT).xSs();
+        var rightTip = tip(hairpin, lineColumns, SpanEnd.RIGHT);
         var x2Ss = rightTip.xSs();
 
-        if (rightTip.placedByDynamic()) {
+        if (rightTip.placedBy() == Placer.DYNAMIC) {
             // Widening moves the right tip and nothing else, so here it would drive the wedge
             // straight back under the glyph the padding just cleared. LilyPond does not widen at
             // all — it warns and collapses a negative width (hairpin.cc:292-298) — so do only that
@@ -106,16 +100,80 @@ public final class HairpinEndpoints {
         return Footprint.spanning(x1Ss, x2Ss);
     }
 
-    private record RightTip(double xSs, boolean placedByDynamic) {
+    private enum Placer {
+        DYNAMIC,
+        MEETING_HAIRPIN,
+        COLUMN
+    }
+
+    private record Tip(double xSs, Placer placedBy) {
     }
 
     /**
-     * The edges are the glyph's <em>advance</em> box, not its ink. Deliberately unclamped — the
-     * result may legitimately fall outside the hairpin's own columns. Serves both the own-bound
-     * and adjacent-element callers; do not split it into two variants. An index outside the line
-     * yields empty, so callers may pass {@code anchorIndex - 1} and {@code endIndex + 1} unchecked.
+     * @param meetsHere matches a hairpin whose opposite end is on this bound
      */
-    private static OptionalDouble dynamicTipXSs(LineColumns lineColumns, int index, SpanEnd side) {
+    private record Bound(int index, ElementColumn column, Span.RangePredicate meetsHere) {
+
+        static Bound of(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
+            var range = hairpin.range();
+            var spanColumns = lineColumns.spanColumns(hairpin);
+
+            return switch (end) {
+                case LEFT -> new Bound(
+                    range.begin(), spanColumns.anchorColumn(), Span.endingAt(range.begin()));
+                case RIGHT -> new Bound(
+                    range.end(), spanColumns.endColumn(), Span.anchoredAt(range.end()));
+            };
+        }
+    }
+
+    /**
+     * @return 1 when the wedge is to the right of {@code end}, and -1 when it is to the left
+     */
+    private static int intoWedge(SpanEnd end) {
+        return switch (end) {
+            case LEFT -> 1;
+            case RIGHT -> -1;
+        };
+    }
+
+    private static Tip tip(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
+        var bound = Bound.of(hairpin, lineColumns, end);
+        var column = bound.column();
+        var intoWedge = intoWedge(end);
+
+        // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond checks
+        // the bound's text interface (hairpin.cc:216) before the adjacent-spanners scan (:222), so
+        // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
+        var ownBound = dynamicTipXSs(lineColumns, bound.index(), end);
+
+        if (ownBound.isPresent()) {
+            return new Tip(ownBound.getAsDouble(), Placer.DYNAMIC);
+        }
+
+        if (hasOtherHairpin(hairpin, lineColumns.line(), bound.meetsHere())) {
+            // hairpin.cc:257 — x_points[d] = e.center() - d * padding / 3, with d == LEFT == -1.
+            return new Tip(
+                column.getNoteheadCenterXSs() + intoWedge * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
+                Placer.MEETING_HAIRPIN);
+        }
+
+        var outsideBound = dynamicTipXSs(lineColumns, bound.index() - intoWedge, end);
+
+        if (outsideBound.isPresent()) {
+            return new Tip(outsideBound.getAsDouble(), Placer.DYNAMIC);
+        }
+
+        return new Tip(column.getXSs() + bareTipOffsetSs(column.getElement(), end), Placer.COLUMN);
+    }
+
+    /**
+     * Deliberately unclamped — the result may legitimately fall outside the hairpin's own columns.
+     * Serves both the own-bound and adjacent-element callers; do not split it into two variants.
+     * An index outside the line yields empty, so callers may pass an index one outside the bound
+     * unchecked.
+     */
+    private static OptionalDouble dynamicTipXSs(LineColumns lineColumns, int index, SpanEnd end) {
         var line = lineColumns.line();
 
         if (!line.hasIndex(index)) {
@@ -129,62 +187,8 @@ public final class HairpinEndpoints {
             return OptionalDouble.empty();
         }
 
-        var offsetSs = side == SpanEnd.LEFT
-            ? dynamicLeftTipOffsetSs(element, dynamic)
-            : dynamicRightTipOffsetSs(element, dynamic);
-
-        return OptionalDouble.of(lineColumns.require(element).getXSs() + offsetSs);
-    }
-
-    private static double leftEndpointXSs(
-        Hairpin hairpin,
-        LineColumns lineColumns,
-        ElementColumn anchorColumn,
-        int anchorIndex
-    ) {
-        // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond checks
-        // the bound's text interface (hairpin.cc:216) before the adjacent-spanners scan (:222), so
-        // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-        var ownBound = dynamicTipXSs(lineColumns, anchorIndex, SpanEnd.LEFT);
-
-        if (ownBound.isPresent()) {
-            return ownBound.getAsDouble();
-        }
-
-        if (hasOtherHairpin(hairpin, lineColumns.line(), Span.endingAt(anchorIndex))) {
-            // hairpin.cc:257 — x_points[d] = e.center() - d * padding / 3, with d == LEFT == -1.
-            return anchorColumn.getNoteheadCenterXSs() + HairpinMetrics.BACK_TO_BACK_PADDING_SS;
-        }
-
-        return dynamicTipXSs(lineColumns, anchorIndex - 1, SpanEnd.LEFT)
-            .orElse(anchorColumn.getXSs());
-    }
-
-    private static RightTip rightEndpoint(
-        Hairpin hairpin,
-        LineColumns lineColumns,
-        ElementColumn endColumn,
-        int endIndex
-    ) {
-        // Own bound first, for the same reason as on the left.
-        var ownBound = dynamicTipXSs(lineColumns, endIndex, SpanEnd.RIGHT);
-
-        if (ownBound.isPresent()) {
-            return new RightTip(ownBound.getAsDouble(), true);
-        }
-
-        if (hasOtherHairpin(hairpin, lineColumns.line(), Span.anchoredAt(endIndex))) {
-            return new RightTip(
-                endColumn.getNoteheadCenterXSs() - HairpinMetrics.BACK_TO_BACK_PADDING_SS, false);
-        }
-
-        var next = dynamicTipXSs(lineColumns, endIndex + 1, SpanEnd.RIGHT);
-
-        if (next.isPresent()) {
-            return new RightTip(next.getAsDouble(), true);
-        }
-
-        return new RightTip(endColumn.getNoteheadRightEdgeXSs(), false);
+        return OptionalDouble.of(
+            lineColumns.require(element).getXSs() + dynamicTipOffsetSs(element, dynamic, end));
     }
 
     /**
@@ -198,27 +202,42 @@ public final class HairpinEndpoints {
     }
 
     /**
-     * A hairpin pads away from the advance box, not the ink box, because that is the box LilyPond
-     * measures. An offset from the column origin rather than an absolute X, so
-     * {@code HorizontalSpacingCalculator}, which builds its springs before columns have positions,
-     * can reserve room for the same pullback.
+     * The offset of a tip from the origin of its own element's column, where that element alone
+     * decides the tip: beside its text dynamic, and otherwise at the element's own edge. An offset
+     * and not an absolute X, so that it can be read before the columns have positions.
+     *
+     * @param element the element on the bound at {@code end}
      */
-    private static double advanceLeftEdgeOffsetSs(
-        StaffElement element,
-        DynamicAttachment dynamic
-    ) {
-        return DynamicGeometry.inkLeftOffsetSs(element, dynamic)
-            - DynamicGeometry.inkSs(dynamic).leftSs();
+    static double ownTipOffsetSs(StaffElement element, SpanEnd end) {
+        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
+
+        if (dynamic == null) {
+            return bareTipOffsetSs(element, end);
+        }
+
+        return dynamicTipOffsetSs(element, dynamic, end);
     }
 
-    static double dynamicLeftTipOffsetSs(StaffElement element, DynamicAttachment dynamic) {
-        return advanceLeftEdgeOffsetSs(element, dynamic)
-            + SMuFLMetadata.advanceWidthSs(dynamic.getType().getGlyph())
-            + HairpinMetrics.BOUND_PADDING_SS;
+    private static double bareTipOffsetSs(StaffElement element, SpanEnd end) {
+        return switch (end) {
+            case LEFT -> 0;
+            case RIGHT -> element.getGlyphWidthSs();
+        };
     }
 
-    static double dynamicRightTipOffsetSs(StaffElement element, DynamicAttachment dynamic) {
-        return advanceLeftEdgeOffsetSs(element, dynamic) - HairpinMetrics.BOUND_PADDING_SS;
+    /**
+     * A hairpin pads away from the advance box, not the ink box, because that is the box LilyPond
+     * measures.
+     */
+    private static double dynamicTipOffsetSs(
+        StaffElement element, DynamicAttachment dynamic, SpanEnd end) {
+
+        var facingEdgeOffsetSs = switch (end) {
+            case LEFT -> DynamicGeometry.advanceRightOffsetSs(element, dynamic);
+            case RIGHT -> DynamicGeometry.advanceLeftOffsetSs(element, dynamic);
+        };
+
+        return facingEdgeOffsetSs + intoWedge(end) * HairpinMetrics.BOUND_PADDING_SS;
     }
 
 }

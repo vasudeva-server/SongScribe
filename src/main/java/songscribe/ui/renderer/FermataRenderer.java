@@ -26,13 +26,9 @@ import java.awt.geom.Point2D;
 import songscribe.dom.FermataAttachment;
 import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 public final class FermataRenderer {
-
-    private static final double FERMATA_BBOX_LEFT_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).leftSs();
 
     private static final FermataRenderer INSTANCE = new FermataRenderer();
 
@@ -51,12 +47,7 @@ public final class FermataRenderer {
     ) {
         var decorationLayout = placed.layout();
         var fermataTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
-
-        // The decoration layout's x is the glyph's visual left edge (already centered on the
-        // notehead by the stacker), so draw from it directly. Shifting by the bbox left offset
-        // turns that visual-left into the glyph origin drawString expects.
-        var xSs = decorationLayout.xSs() - FERMATA_BBOX_LEFT_SS;
-
+        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(decorationLayout.xSs(), SMuFLGlyph.FERMATA_ABOVE);
         var ySs = RenderingUtils.glyphOriginYFromLayoutTop(fermataTopYSs, SMuFLGlyph.FERMATA_ABOVE);
 
         try (var _ = GraphicsState.save(g2)) {

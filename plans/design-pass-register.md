@@ -199,7 +199,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | ⏳ | Layout | *Independent.* Before 18i4, which reads `SpanEnd`. |
+| 18i2 | Hairpin geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd` | 🔄 | Layout | *Independent.* Before 18i4, which reads `SpanEnd`. |
 | 18i3 | Trill geometry | `layout`: `TrillGeometry` | ⏳ | Layout | |
 | 18i4 | Tuplet geometry | `layout`: `TupletGeometry`; `layout/stacking`: the tuplet slope and clearance of `StructuralStacker`, with `BracketLine` and `ScriptObstacle` | ⏳ | Layout | After 18i2: the tuplet reads `SpanEnd`. |
 | 18i5 | Ending geometry | `layout`: `EndingBracketGeometry`, `BracketRange` | ⏳ | Layout | |
@@ -822,14 +822,14 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18i2, 18i3, 18i4, 18i5, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
+- **→ Pass 18i3, 18i4, 18i5, 18l, 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
   line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
   not make `CollisionRegion` a `BBox`: `BBox` is glyph ink about a glyph origin, and a region is a
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
-- **→ Pass 18i2, 18i3, 18i4, 18i5, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
+- **→ Pass 18i3, 18i4, 18i5, 18l, 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
   `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
   `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
@@ -867,17 +867,10 @@ the reason for it is still in hand.
   too. Today `EndingBracketGeometry.inkLeftXSs` gives the left edge, and
   `LayoutResult.DecorationLayout.Volta.widthSs` (`layout/LayoutResult.java:632-635`) computes the right edge
   from the second bracket and `HALF_STROKE_SS`. `Volta` reads the footprint. Settled at the map of row 18i.
-- **→ Pass 18i2, 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
+- **→ Pass 18i4.** `SpanEnd` stays one type, in the hairpin system. Its three readers are
   `HairpinEndpoints.dynamicTipXSs` (`HairpinEndpoints.java:118`), the tuplet's
   `StructuralStacker.boundEdgeXSs` (`layout/stacking/StructuralStacker.java:331,357`) and
   `TieLayout.attachedXSs` (`layout/TieLayout.java:221`). Settled at the map of row 18i.
-- **→ Pass 18i2.** `HairpinEndpoints` owns the offset of a wedge tip from its own element: the origin of the
-  anchor column, the right edge of the end notehead, and the tip beside a text dynamic.
-  `HorizontalSpacingCalculator.hairpinLeftTipOffsetSs` and `hairpinRightTipOffsetSs`
-  (`layout/HorizontalSpacingCalculator.java:660-681`) state the same rules again, with equal values, and read
-  `HairpinEndpoints` instead. A tip that a meeting hairpin or the dynamic of a neighbor column decides
-  (`HairpinEndpoints.java:159,181`) is not an offset from one element, so it stays apart. Settled at the map
-  of row 18i.
 - **→ Pass 18j.** `HorizontalSpacingCalculator.hairpinReservationFloorSs` (`:641`) ignores a hairpin that
   meets another hairpin and the dynamic of a neighbor column, which `HairpinEndpoints` obeys, so the floor
   reserves too little there. A correction changes the spacing of a line.

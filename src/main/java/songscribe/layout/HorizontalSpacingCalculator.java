@@ -27,14 +27,12 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.dom.AttachmentKind;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
 import songscribe.dom.Span;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.HairpinMetrics;
@@ -654,30 +652,8 @@ public final class HorizontalSpacingCalculator {
         }
 
         return HairpinMetrics.MINIMUM_LENGTH_SS
-            + hairpinLeftTipOffsetSs(anchorElement)
-            - hairpinRightTipOffsetSs(endElement, curr.getNoteheadWidthSs());
-    }
-
-    private static double hairpinLeftTipOffsetSs(StaffElement anchorElement) {
-        var dynamic = anchorElement.findAttachment(AttachmentKind.DYNAMIC);
-
-        if (dynamic == null) {
-            return 0;
-        }
-
-        return HairpinEndpoints.dynamicLeftTipOffsetSs(anchorElement, dynamic);
-    }
-
-    private static double hairpinRightTipOffsetSs(
-        StaffElement endElement, double noteheadWidthSs) {
-
-        var dynamic = endElement.findAttachment(AttachmentKind.DYNAMIC);
-
-        if (dynamic == null) {
-            return noteheadWidthSs;
-        }
-
-        return HairpinEndpoints.dynamicRightTipOffsetSs(endElement, dynamic);
+            + HairpinEndpoints.ownTipOffsetSs(anchorElement, SpanEnd.LEFT)
+            - HairpinEndpoints.ownTipOffsetSs(endElement, SpanEnd.RIGHT);
     }
 
     private static boolean bothShorterThanEighth(ElementColumn prev, ElementColumn curr) {

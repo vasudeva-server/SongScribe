@@ -89,10 +89,8 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
      * The box is sized from the above-staff glyph's bbox, so centering, not drawing flush left,
      * keeps a glyph whose own bbox differs on the note's axis.
      */
-    private static double centeredInLayoutBoxXSs(
-        LayoutResult.DecorationLayout layout, double glyphBBoxLeftSs, double glyphWidthSs) {
-
-        return layout.xSs() + (layout.widthSs() - glyphWidthSs) / 2.0 - glyphBBoxLeftSs;
+    private static double centeredInkLeftXSs(LayoutResult.DecorationLayout layout, double inkWidthSs) {
+        return layout.xSs() + (layout.widthSs() - inkWidthSs) / 2.0;
     }
 
     private static void drawArticulationGlyph(
@@ -101,9 +99,9 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         LineInvariants invariants,
         SMuFLGlyph glyph) {
 
-        var bbox = SMuFLMetadata.bboxSs(glyph);
+        var inkLeftXSs = centeredInkLeftXSs(layout, SMuFLMetadata.bboxSs(glyph).widthSs());
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var xSs = centeredInLayoutBoxXSs(layout, bbox.leftSs(), bbox.widthSs());
+        var xSs = RenderingUtils.glyphOriginXFromLayoutLeft(inkLeftXSs, glyph);
         var ySs = RenderingUtils.glyphOriginYFromLayoutTop(componentTopYSs, glyph);
         RenderingUtils.drawBravuraGlyph(g2, glyph, new Point2D.Double(xSs, ySs));
     }
@@ -117,7 +115,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
         var bounds = outline.getBounds2D();
 
         var componentTopYSs = RenderingUtils.layoutYToComponentYSs(layout.ySs(), invariants);
-        var xSs = centeredInLayoutBoxXSs(layout, bounds.getMinX(), bounds.getWidth());
+        var xSs = centeredInkLeftXSs(layout, bounds.getWidth()) - bounds.getMinX();
         var ySs = componentTopYSs - bounds.getMinY();
 
         g2.fill(AffineTransform.getTranslateInstance(xSs, ySs).createTransformedShape(outline));
