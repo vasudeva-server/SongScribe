@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.SlideRenderer;
 
@@ -40,27 +41,27 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 
     @Override
     protected @Nullable InkSource inkSource(LineComponent line) {
-        var graceIndex = PreviewElementManager.graceHostPreviewSourceIndexOn(line);
-
-        if (graceIndex == null) {
-            return null;
-        }
-
-        var lockedXSs = line.getGraceModeLockedXSs();
+        var shownPreview = PreviewElementManager.shownPreviewOn(line);
 
         // The preview a grace note awaits is its host note, so a preview element of any other
         // class means there is nothing to connect to.
-        if (!(line.getPreviewElement() instanceof NoteElement previewElement) || lockedXSs == null) {
+        if (shownPreview == null || !(shownPreview.element() instanceof NoteElement hostNote)) {
+            return null;
+        }
+
+        var hostPreview = EditModeManager.getGraceModeManager().hostPreviewOn(line);
+
+        if (hostPreview == null) {
             return null;
         }
 
         // The glissando is drawn at the X of its notes, so the recording is already in place.
         return new InkSource(0, () -> {
             // A preview element is not on the line, so no beam can span it.
-            var hostAnchors = SlideLayout.NoteAnchors.of(previewElement, lockedXSs, Beaming.UNBEAMED);
+            var hostAnchors = SlideLayout.NoteAnchors.of(hostNote, hostPreview.hostXSs(), Beaming.UNBEAMED);
 
             return DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
-                g2, graceIndex, hostAnchors, line.previewInvariants()));
+                g2, hostPreview.graceIndex(), hostAnchors, line.previewInvariants()));
         });
     }
 }

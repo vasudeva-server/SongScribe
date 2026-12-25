@@ -24,7 +24,6 @@ import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.font.FontRenderContext;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
@@ -38,7 +37,7 @@ import songscribe.util.UIUtils;
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
  * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
- * Each overlay is a child of an {@link OverlayHost}, sized to exactly the ink it draws.
+ * Each overlay is a child of an {@link OverlayHost}, sized to cover the ink it draws.
  *
  * <h2>No mouse listeners</h2>
  * This class registers no mouse or mouse-motion listeners: a listener-free component is never
@@ -50,7 +49,7 @@ public abstract class LineOverlayComponent extends JComponent {
     /**
      * Covers {@code STROKE_NORMALIZE} grid snapping and glyph hinting, which can nudge ink by up
      * to half a device pixel. Stroke width is <b>geometry, not antialiasing</b>: it is folded
-     * into the recorded ink bounds, and this pad must never be relied on to absorb it.
+     * into {@link PlacedInk#boundsSs}, and this pad must never be relied on to absorb it.
      */
     private static final int INK_PAD_VIEW_PX = 1;
 
@@ -67,12 +66,29 @@ public abstract class LineOverlayComponent extends JComponent {
 
     private double lastViewPxPerSs;
 
+    /** Null while the overlay is hidden. */
     @Nullable
-    private BBox lastInkBoundsSs;
+    private PlacedInk lastPlacedInk;
 
     private final Point lineOriginInComponentViewPx = new Point();
 
     private boolean hidesCursor;
+
+    /** What an overlay shows on its target line: the size of the ink, and its drawing. */
+    protected interface PlacedInk {
+
+        /**
+         * In staff spaces, from the origin of the target line. Must cover every pixel that
+         * {@link #paint} touches, stroke width included.
+         */
+        BBox boundsSs();
+
+        /**
+         * {@code g2} is in the staff-space coordinates of the target line, with the zoom applied. Do
+         * not apply the zoom factor again.
+         */
+        void paint(Graphics2D g2);
+    }
 
     protected LineOverlayComponent(OverlayHost host) {
         this.host = host;
@@ -127,51 +143,29 @@ public abstract class LineOverlayComponent extends JComponent {
         return targetLine;
     }
 
-    /** Detaches the overlay when {@code line} is null. */
-    public final void setTargetLine(@Nullable LineComponent line) {
-        if (line == targetLine) {
-            return;
-        }
-
+    /**
+     * Hides the overlay when {@code line} is null. Call it also when only the ink changed and the
+     * line is the same.
+     */
+    protected final void showOn(@Nullable LineComponent line) {
         targetLine = line;
         forgetCachedGeometry();
         updateBounds();
     }
 
-    /**
-     * Null while the overlay is hidden. Current whenever {@link #renderOverlay(Graphics2D)} runs.
-     */
-    protected final @Nullable BBox getLastInkBoundsSs() {
-        return lastInkBoundsSs;
-    }
+    /** Null when there is nothing to show on {@code line}, which hides the overlay. */
+    protected abstract @Nullable PlacedInk placedInk(LineComponent line);
 
-    /**
-     * Null when there is nothing to draw. In staff spaces relative to the origin of {@code line};
-     * must cover every pixel {@link #renderOverlay(Graphics2D)} touches, <b>including stroke
-     * width</b>.
-     *
-     * @param line the target line
-     */
-    protected abstract @Nullable BBox getInkBoundsSs(LineComponent line);
-
-    /**
-     * Draws in the line's staff-space coordinates; {@link #paintComponent(Graphics)} has applied
-     * the hints, scale and translate, so implementations must not re-apply the zoom factor.
-     */
-    protected abstract void renderOverlay(Graphics2D g2);
-
-    /**
-     * Both this component's cursor and the host's must be set: the host covers the line
-     * underneath, but over this overlay's own ink it is the deepest component under the pointer,
-     * and Swing resolves the cursor from it regardless of mouse listeners. Package-private:
-     * driven by the managers that own the overlays.
-     */
     final void setHidesCursor(boolean hides) {
         if (hides == hidesCursor) {
             return;
         }
 
         hidesCursor = hides;
+
+        // Both cursors are necessary: the host covers the line, but over this overlay's ink the
+        // overlay is the deepest component under the pointer, and Swing takes the cursor from it
+        // even though it has no mouse listener.
         setCursor(hides ? UIUtils.HIDDEN_CURSOR : null);
         updateHostCursor();
     }
@@ -187,7 +181,7 @@ public abstract class LineOverlayComponent extends JComponent {
 
     /**
      * Cheap enough for every validation pass. Subclasses whose ink changed must call
-     * {@link #inkDidChange()} instead.
+     * {@link #showOn} instead.
      */
     public final void updateBounds() {
         var line = targetLine;
@@ -208,12 +202,14 @@ public abstract class LineOverlayComponent extends JComponent {
             return;
         }
 
-        var inkSs = getInkBoundsSs(line);
+        var placedInk = placedInk(line);
 
-        if (inkSs == null) {
+        if (placedInk == null) {
             hideOverlay();
             return;
         }
+
+        var inkSs = placedInk.boundsSs();
 
         // Round outwards to whole device pixels before padding, so the pad is a true extra
         // pixel rather than part of the rounding.
@@ -224,7 +220,7 @@ public abstract class LineOverlayComponent extends JComponent {
 
         lastLineOriginViewPx = lineOriginViewPx;
         lastViewPxPerSs = viewPxPerSs;
-        lastInkBoundsSs = inkSs;
+        lastPlacedInk = placedInk;
 
         // Derived from the final bounds rather than from the ink origin, so the paint translate
         // carries no rounding error relative to the bounds actually set.
@@ -235,37 +231,29 @@ public abstract class LineOverlayComponent extends JComponent {
         updateHostCursor();
     }
 
-    protected final void inkDidChange() {
-        forgetCachedGeometry();
-        updateBounds();
-    }
-
-    /**
-     * Hints must come from {@link GraphicUtils#setRenderingHints}, as when a line paints itself
-     * and when a display list is recorded: glyph vectors are bound to the
-     * {@link FontRenderContext} they were created under, so differing hints shift glyph ink.
-     */
     @Override
     protected final void paintComponent(Graphics g) {
         var line = targetLine;
+        var placedInk = lastPlacedInk;
 
-        if (line == null || lastInkBoundsSs == null) {
+        if (line == null || placedInk == null) {
             return;
         }
 
         var g2 = (Graphics2D) g.create();
 
         try {
+            // InsertionMarkerOverlay draws directly on these graphics and sets no hints of its own.
             GraphicUtils.setRenderingHints(g2);
 
-            // The display list is in the line's coordinate space; this component's graphics
-            // origin is its own top-left, so shift back to where the line's origin falls.
+            // The ink is in the line's coordinate space; this component's graphics origin is its
+            // own top-left, so shift back to where the line's origin falls.
             g2.translate(lineOriginInComponentViewPx.x, lineOriginInComponentViewPx.y);
 
             var scale = line.getViewPixelsPerStaffSpace();
             g2.scale(scale, scale);
 
-            renderOverlay(g2);
+            placedInk.paint(g2);
         } finally {
             g2.dispose();
         }
@@ -317,6 +305,6 @@ public abstract class LineOverlayComponent extends JComponent {
     private void forgetCachedGeometry() {
         lastLineOriginViewPx = null;
         lastViewPxPerSs = 0;
-        lastInkBoundsSs = null;
+        lastPlacedInk = null;
     }
 }

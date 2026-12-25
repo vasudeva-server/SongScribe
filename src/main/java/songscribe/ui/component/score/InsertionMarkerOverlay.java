@@ -28,18 +28,13 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementType;
 import songscribe.engraving.StaffPosition;
 import songscribe.smufl.BBox;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
- * The insertion-point marker: a single rounded vertical line spanning every staff position a
- * note could occupy, shown at the line and index {@code InsertionPointMode} is tracking as the
- * placement target.
- * <p>
- * Exactly one instance exists for the lifetime of the owning {@link ScoreView}; it is retargeted
- * and shown or hidden by {@code InsertionPointMode}, never recreated.
+ * The insertion-point marker: a rounded vertical line that spans every staff position a note could
+ * occupy, at the place where a pending placement would go.
  */
 public final class InsertionMarkerOverlay extends LineOverlayComponent {
 
@@ -61,21 +56,16 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
      */
     public void setTarget(LineComponent line, int index) {
         targetIndex = index;
-
-        if (line == getTargetLine()) {
-            inkDidChange();
-        } else {
-            setTargetLine(line);
-        }
+        showOn(line);
     }
 
     public void clearTarget() {
         targetIndex = null;
-        setTargetLine(null);
+        showOn(null);
     }
 
     @Override
-    protected @Nullable BBox getInkBoundsSs(LineComponent line) {
+    protected @Nullable PlacedInk placedInk(LineComponent line) {
         if (targetIndex == null) {
             return null;
         }
@@ -93,29 +83,27 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             + element.getGlyphWidthSs() / 2;
 
         var middleLineYSs = line.getMiddleLineYSs();
-        var topYSs = middleLineYSs + StaffPosition.MIN.toSs();
-        var bottomYSs = middleLineYSs + StaffPosition.MAX.toSs();
-        var halfThicknessSs = INSERTION_POINT_THICKNESS_SS / 2;
 
-        return new BBox(xSs - halfThicknessSs, topYSs, xSs + halfThicknessSs, bottomYSs);
+        return new MarkerInk(
+            xSs, middleLineYSs + StaffPosition.MIN.toSs(), middleLineYSs + StaffPosition.MAX.toSs());
     }
 
-    @Override
-    protected void renderOverlay(Graphics2D g2) {
-        var boundsSs = getLastInkBoundsSs();
+    private record MarkerInk(double xSs, double topYSs, double bottomYSs) implements PlacedInk {
 
-        if (boundsSs == null) {
-            return;
+        @Override
+        public BBox boundsSs() {
+            var halfThicknessSs = INSERTION_POINT_THICKNESS_SS / 2;
+
+            return new BBox(xSs - halfThicknessSs, topYSs, xSs + halfThicknessSs, bottomYSs);
         }
 
-        var xSs = (boundsSs.leftSs() + boundsSs.rightSs()) / 2;
-        var topYSs = boundsSs.topSs();
-        var bottomYSs = boundsSs.bottomSs();
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(ScoreColors.getPreviewElementColor());
-            var line = new Line2D.Double(xSs, topYSs, xSs, bottomYSs);
-            GraphicUtils.drawRoundedLine(g2, line, INSERTION_POINT_THICKNESS_SS);
+        @Override
+        public void paint(Graphics2D g2) {
+            try (var _ = GraphicsState.save(g2)) {
+                g2.setColor(ScoreColors.getPreviewElementColor());
+                var line = new Line2D.Double(xSs, topYSs, xSs, bottomYSs);
+                GraphicUtils.drawRoundedLine(g2, line, INSERTION_POINT_THICKNESS_SS);
+            }
         }
     }
 }

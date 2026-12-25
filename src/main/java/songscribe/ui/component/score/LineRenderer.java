@@ -62,8 +62,7 @@ import songscribe.util.GraphicsState;
 /**
  * Handles all rendering for a single staff line.
  * <p>
- * Reads state from the owning LineComponent but does not mutate it
- * (except for positioning the insertion note preview before drawing).
+ * Reads state from the owning LineComponent but does not mutate it.
  */
 class LineRenderer {
 
@@ -86,7 +85,7 @@ class LineRenderer {
         // The line-level frame carries the grace-note insert preview shift (rightward
         // displacement of subsequent elements) when this is the active grace line; the
         // per-element frames built below inherit that shift.
-        var lineFrame = lc.gracePreviewLineFrame();
+        var lineFrame = lc.lineFrame();
 
         // Render in proper order (back to front)
         drawStaffLines(g2, invariants);

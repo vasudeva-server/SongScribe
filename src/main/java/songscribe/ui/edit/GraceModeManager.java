@@ -176,6 +176,9 @@ public final class GraceModeManager {
         }
     }
 
+    /** A grace note that waits for its host, with the place that the host gets on the same line. */
+    public record HostPreview(int graceIndex, double hostXSs) {}
+
     /** Null when no grace note entry is in progress. */
     @Nullable
     private ActiveGrace activeGrace = null;
@@ -268,13 +271,15 @@ public final class GraceModeManager {
         return waiting.hostIndex();
     }
 
-    /** Null when no host preview is showing on {@code lineComponent}. */
-    public @Nullable Integer hostPreviewGraceIndexOn(LineComponent lineComponent) {
-        if (activeGrace instanceof AwaitingHost waiting && lineComponent == waiting.component()) {
-            return waiting.index();
+    /** Null when no grace note on {@code lineComponent} awaits a host that can be placed. */
+    public @Nullable HostPreview hostPreviewOn(LineComponent lineComponent) {
+        if (!(activeGrace instanceof AwaitingHost waiting) || lineComponent != waiting.component()) {
+            return null;
         }
 
-        return null;
+        var hostXSs = getLockedInsertionXSs();
+
+        return hostXSs == null ? null : new HostPreview(waiting.index(), hostXSs);
     }
 
     /** Null under the conditions of {@link #getLockedInsertionXSs}. */
@@ -377,7 +382,7 @@ public final class GraceModeManager {
         return switch (activeGrace) {
             case null -> false;
             case ButtonHeld _ -> {
-                PreviewElementManager.hidePreviewElement(false);
+                PreviewElementManager.hidePreviewElement();
                 yield true;
             }
             case AwaitingHost _ -> false;
@@ -397,7 +402,7 @@ public final class GraceModeManager {
     }
 
     private void dragFromGraceNote(ButtonHeld grace, MouseEvent e) {
-        PreviewElementManager.hidePreviewElement(false);
+        PreviewElementManager.hidePreviewElement();
 
         var wasPendingCancel = pendingCancel;
         var wasPendingConnect = pendingConnect;
@@ -505,7 +510,7 @@ public final class GraceModeManager {
         // Hide the preview element that was shown by the DurationSelectedMessage
         // handler triggered by perform() above. It will be re-shown at the correct
         // locked x-position when the grace note starts to await its host.
-        PreviewElementManager.hidePreviewElement(false);
+        PreviewElementManager.hidePreviewElement();
 
         mouseDownPoint = new Point(e.getXOnScreen(), e.getYOnScreen());
         mouseDownTime = e.getWhen();

@@ -166,10 +166,6 @@ public class LineComponent extends ScoreComponent
         return lineIndex;
     }
 
-    public void setMiddleLineYSs(double middleLineYSs) {
-        this.middleLineYSs = middleLineYSs;
-    }
-
     public double getMiddleLineYSs() {
         if (!middleLineYSsValid) {
             middleLineYSs = calculateMiddleLineYSs();
@@ -898,7 +894,7 @@ public class LineComponent extends ScoreComponent
         return GraceModeManager.isPendingConnect(element);
     }
 
-    ElementFrame gracePreviewLineFrame() {
+    ElementFrame lineFrame() {
         var graceModeManager = EditModeManager.getGraceModeManager();
 
         if (graceModeManager.getGraceLineComponent() == this) {

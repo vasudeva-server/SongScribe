@@ -698,8 +698,25 @@ final class AppDriver {
             public boolean test() {
                 return focusOwner() != null && !isActivationClickSuppressed();
             }
+
+            @Override
+            protected String descriptionAddendum() {
+                return " (" + describeFocus() + ")";
+            }
         }, Timeout.timeout(APPLICATION_SWITCH_TIMEOUT_MS));
         pause();
+    }
+
+    private static String describeFocus() {
+        return readOnEventThread(() -> {
+            var focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+
+            return "focus owner: %s, focused window: %s, active window: %s, glass pane up: %s".formatted(
+                focusManager.getFocusOwner(),
+                focusManager.getFocusedWindow(),
+                focusManager.getActiveWindow(),
+                isActivationClickSuppressed());
+        });
     }
 
     /**

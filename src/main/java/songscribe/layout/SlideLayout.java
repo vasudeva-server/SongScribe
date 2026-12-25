@@ -193,7 +193,7 @@ public sealed interface SlideLayout {
             return GAP_SS + SMuFLMetadata.bboxSs(GLYPH).rightSs();
         }
 
-        public Rectangle2D.Double inkBoundsSs() {
+        public Rectangle2D.Double inkRectSs() {
             return SMuFLMetadata.bboxSs(GLYPH)
                 .translateXSs(originXSs)
                 .translateYSs(originYSs)

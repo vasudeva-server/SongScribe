@@ -25,7 +25,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 
 import songscribe.dom.Line;
-import songscribe.dom.Song;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -55,10 +54,6 @@ public class LinePanel extends JPanel {
 
     public int getLineIndex() {
         return lineComponent.getLineIndex();
-    }
-
-    public void setMiddleLineYSs(double middleLineYSs) {
-        lineComponent.setMiddleLineYSs(middleLineYSs);
     }
 
     @Override

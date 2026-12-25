@@ -146,9 +146,8 @@ public final class DisplayList {
     }
 
     /**
-     * Records what {@code painter} draws on the graphics that it receives. That graphics is valid
-     * only during the call. A replay is under another transform, so {@code painter} must not choose
-     * what to draw by reading the transform.
+     * The graphics that {@code painter} receives is valid only during the call. A replay is under
+     * another transform, so {@code painter} must not choose what to draw by reading the transform.
      *
      * @throws UnsupportedOperationException if {@code painter} sets a clip, or uses an operation that
      * is not ink: an image, {@code clearRect}, {@code copyArea} or attributed text
@@ -156,15 +155,16 @@ public final class DisplayList {
      * drew, on that graphics or on a copy made with {@code create()}, each with the transform and
      * stroke that were current when it was drawn.
      * @invariant The ink bounds cover everything that a replay paints, stroke widths included. A
-     * string that is one {@link SMuFLGlyph}, drawn in {@link BravuraFont#font()} at any size, counts
-     * as its SMuFL metadata box at that size, the box that layout uses, and not as its outline.
+     * string that is one {@link SMuFLGlyph}, drawn in {@link BravuraFont#font()}, counts as its SMuFL
+     * metadata box, the box that layout uses, and not as its outline. The box is the published one at
+     * {@link BravuraFont#SIZE_SS}, and is in proportion to the font size at any other size.
      */
     public static DisplayList record(Consumer<? super Graphics2D> painter) {
         var recorder = new RecordingGraphics2D();
 
         try {
-            // A glyph vector is bound to the FontRenderContext it was created with, so the hints must
-            // match those that LineOverlayComponent.paintComponent replays under.
+            // A glyph vector is bound to the FontRenderContext that it was made with, so the recorder
+            // needs the hints that replay() paints with.
             GraphicUtils.setRenderingHints(recorder);
             painter.accept(recorder);
 
@@ -181,16 +181,20 @@ public final class DisplayList {
 
     /**
      * All the ink is painted in {@code color}, whatever colors, paints or composites the painter set.
-     * {@code g2} must have the rendering hints of {@link GraphicUtils#setRenderingHints}, under which
-     * the ink was recorded: other hints shift glyph ink.
      */
     public void replay(Graphics2D g2, Color color) {
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(color);
+        // A copy, because GraphicsState does not restore rendering hints.
+        var replayGraphics = (Graphics2D) g2.create();
+
+        try {
+            GraphicUtils.setRenderingHints(replayGraphics);
+            replayGraphics.setColor(color);
 
             for (var drawable : drawables) {
-                drawable.paint(g2);
+                drawable.paint(replayGraphics);
             }
+        } finally {
+            replayGraphics.dispose();
         }
     }
 }

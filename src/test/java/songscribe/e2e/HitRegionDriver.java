@@ -77,7 +77,7 @@ final class HitRegionDriver {
             var fall = (SlideLayout.Fall) requireNonNull(
                 lineComponent.requireLayoutResult().getSlideLayout(note), "the note owns no drawn slide");
 
-            return score.layoutRectInLine(lineComponent, fall.inkBoundsSs());
+            return score.layoutRectInLine(lineComponent, fall.inkRectSs());
         });
     }
 

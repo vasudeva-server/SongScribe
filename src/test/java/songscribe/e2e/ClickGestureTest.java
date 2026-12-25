@@ -76,7 +76,7 @@ class ClickGestureTest extends E2ETest {
             assertThat(score.elementsOf(FIRST_LINE).get(notesBefore).getType())
                 .as("the element is the grace note")
                 .isEqualTo(ElementType.GRACE_QUAVER);
-            assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+            score.awaitHostCanBePlaced();
         } finally {
             app.pressKey(ESCAPE);
         }

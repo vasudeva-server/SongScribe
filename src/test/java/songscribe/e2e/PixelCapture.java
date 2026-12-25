@@ -22,8 +22,10 @@ package songscribe.e2e;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
 import javax.swing.Icon;
 
 /** Paints a component or an icon into an image, and compares the pixels of images. */
@@ -36,33 +38,47 @@ final class PixelCapture {
     }
 
     static BufferedImage capture(Component component) {
+        return AppDriver.readOnEventThread(
+            () -> paintedImage(component.getWidth(), component.getHeight(), component::paint));
+    }
+
+    /**
+     * The image holds the component with {@code marginViewPx} more on each side, where the paint that
+     * falls outside the component shows.
+     */
+    static BufferedImage captureWithMargin(Component component, int marginViewPx) {
         return AppDriver.readOnEventThread(() -> {
-            var image = new BufferedImage(component.getWidth(), component.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            var graphics = image.createGraphics();
+            var width = component.getWidth() + 2 * marginViewPx;
+            var height = component.getHeight() + 2 * marginViewPx;
 
-            try {
+            return paintedImage(width, height, graphics -> {
+                // JComponent.paint clips to the size of the component when the graphics has no clip,
+                // which leaves the margin empty whatever the component paints.
+                graphics.setClip(0, 0, width, height);
+                graphics.translate(marginViewPx, marginViewPx);
                 component.paint(graphics);
-            } finally {
-                graphics.dispose();
-            }
-
-            return image;
+            });
         });
     }
 
     static BufferedImage capture(Icon icon, Component host) {
-        return AppDriver.readOnEventThread(() -> {
-            var image = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
-            var graphics = image.createGraphics();
+        return AppDriver.readOnEventThread(() -> paintedImage(
+            icon.getIconWidth(),
+            icon.getIconHeight(),
+            graphics -> icon.paintIcon(host, graphics, 0, 0)));
+    }
 
-            try {
-                icon.paintIcon(host, graphics, 0, 0);
-            } finally {
-                graphics.dispose();
-            }
+    private static BufferedImage paintedImage(int width, int height, Consumer<? super Graphics2D> painter) {
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
 
-            return image;
-        });
+        try {
+            painter.accept(graphics);
+        } finally {
+            graphics.dispose();
+        }
+
+        return image;
     }
 
     static boolean containsColor(BufferedImage image, Rectangle bounds, Color color) {

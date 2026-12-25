@@ -149,7 +149,7 @@ public final class PreviewElementManager {
      */
     @Handler
     public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
-        hidePreviewElement(true);
+        clearPreviewElement();
 
         // ActivationGate swallows the press that brings the application back, so the first press
         // that the score gets can have a click count above 1.
@@ -306,22 +306,7 @@ public final class PreviewElementManager {
         return new ShownPreview(element, current, layoutResult);
     }
 
-    /**
-     * Null when no connecting glissando should be drawn there.
-     */
-    static @Nullable Integer graceHostPreviewSourceIndexOn(LineComponent lc) {
-        if (shownPreviewOn(lc) == null) {
-            return null;
-        }
-
-        return EditModeManager.getGraceModeManager().hostPreviewGraceIndexOn(lc);
-    }
-
-    public static void hidePreviewElement(boolean clear) {
-        if (clear) {
-            clearPreviewElement();
-        }
-
+    public static void hidePreviewElement() {
         EditModeManager.setPreviewElementVisible(false);
 
         // The visibility flag is part of the overlay's gate, so it has to be re-evaluated even
@@ -445,14 +430,12 @@ public final class PreviewElementManager {
 
         var staffPosition = resolvedPosition;
 
-        var layoutResult = lc.getLayoutResult();
+        var layoutResult = lc.requireLayoutResult();
         var line = lc.getLine();
 
-        if (layoutResult == null || (inGraceMode && !graceModeManager.canPlaceHost())) {
-            // Layout is being recalculated (e.g., mid-drag), or grace entry has no place for a
-            // host. A stale hover is no hover: drop it so that the next repaint does not show a
-            // highlight on the wrong element.
-            hover = null;
+        if (inGraceMode && !graceModeManager.canPlaceHost()) {
+            // A grace entry that has no place for a host shows no preview.
+            clearPreviewElement();
             return;
         }
 

@@ -1034,7 +1034,7 @@ public final class ScoreView
      * retarget on mouse motion only; without this the preview hides until the pointer moves.
      */
     void retargetOverlays() {
-        // retarget() ends in inkDidChange(), which recomputes the bounds itself.
+        // retarget() ends in showOn(), which recomputes the bounds itself.
         forEachLineOverlay(LineOverlayComponent::retarget);
     }
 

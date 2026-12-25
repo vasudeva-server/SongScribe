@@ -123,7 +123,7 @@ class GraceEntryTest extends E2ETest {
         assertThat(withGraceNote)
             .as("the grace note stands between the first and the second note")
             .containsExactlyElementsOf(expected);
-        assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+        score.awaitHostCanBePlaced();
 
         app.clickAt(score.insertionPointAfter(graceNote, HOST_STAFF_POSITION));
 
@@ -197,7 +197,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+        score.awaitHostCanBePlaced();
         assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
             .as("grace entry disables Song Settings")
             .isFalse();

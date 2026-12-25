@@ -22,7 +22,6 @@ package songscribe.ui.component.score;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
@@ -32,8 +31,6 @@ import songscribe.ui.renderer.StaffElementRenderer;
 /**
  * The hover preview element — the ghost note, rest, barline or breath mark that shows what a
  * click would place, drawn in {@link ScoreColors#getPreviewElementColor()}.
- * <p>
- * It is hidden for a slide tool, whose placeholder has no note head.
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
 
@@ -51,8 +48,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             markInkStale();
         }
 
-        setTargetLine(line);
-        inkDidChange();
+        showOn(line);
     }
 
     @Override
@@ -73,12 +69,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     }
 
     /**
-     * Grace mode uses the locked X, which already accounts for grace-note spacing. Otherwise the
-     * insertion calculation is fed the manager's last tracked mouse X, not
-     * {@code getMousePosition()}, which Swing can return null from during a repaint and would
-     * break snap-to-terminal.
-     *
-     * <p>Null in grace mode with no locked X.
+     * Null in grace mode with no locked X.
      */
     private static @Nullable Double calculateElementXSs(
         LineComponent line, PreviewElementManager.ShownPreview preview
@@ -89,6 +80,8 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
         return preview.layoutResult().previewXSs(
             preview.hover().insertionIndex(),
+            // Not getMousePosition(): Swing can return null from it during a repaint, which
+            // would break the snap to the final barline.
             PreviewElementManager.getCurrentMouseXSs(),
             preview.element());
     }
@@ -101,20 +94,16 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     private static DisplayList recordPreviewElement(
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
-        // A renderer draws the preview and never moves it, so the preview is drawn at the hover
-        // from a copy.
-        var positioned = preview.element() instanceof NoteElement previewNote
-            ? new ElementWrite.SetStaffPosition(preview.hover().staffPosition()).applied(previewNote)
-            : preview.element();
+        var element = preview.element();
         var invariants = line.previewInvariants();
-        var frame = line.gracePreviewLineFrame().withElement(null, 0);
+        var frame = line.lineFrame().withElement(null, 0);
 
         return DisplayList.record(g2 -> {
-            StaffElementRenderer.getInstance().render(invariants, frame, positioned, g2);
+            StaffElementRenderer.getInstance().render(invariants, frame, element, g2);
 
             // The override X remains set, so the articulation renderer places itself against the
             // same origin as the note head.
-            if (positioned instanceof NoteElement note && !note.getArticulations().isEmpty()) {
+            if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
                 ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
             }
         });

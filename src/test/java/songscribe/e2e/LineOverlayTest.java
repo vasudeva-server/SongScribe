@@ -22,7 +22,9 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.util.List;
+import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +39,7 @@ import songscribe.ui.component.score.PreviewElementOverlay;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.captureWithMargin;
 import static songscribe.e2e.PixelCapture.containsColor;
 import static songscribe.e2e.PixelCapture.inkBounds;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -46,17 +48,17 @@ import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
 /**
  * What lies over a line while the pointer moves, namely the preview element, the glissando to the
  * host that a grace note waits for, and the insertion marker of a paste, is painted in the preview
- * color at its place. Its ink reaches each edge of its component, so none of the ink is cut off.
+ * color at its place. Its component covers all of its ink, so none of the ink is cut off.
  */
 class LineOverlayTest extends E2ETest {
 
     private static final SongFixture SONG = SongFixture.THREE_NOTES;
 
-    /** Not the middle line, so that the glissando from a grace note there has a slope. */
+    /** Below the middle line, so that the glissando from a grace note on that line runs downward. */
     private static final StaffPosition HOST_STAFF_POSITION = new StaffPosition(2);
 
-    /** The pad of an overlay, and the rounding of its bounds and of its ink to whole pixels. */
-    private static final int MAX_EDGE_GAP_VIEW_PX = 3;
+    /** Wide enough to show ink that an overlay paints outside its size. */
+    private static final int CAPTURE_MARGIN_VIEW_PX = 50;
 
     @Test
     void testThePreviewElementIsPaintedOverTheNoteUnderThePointer() {
@@ -67,25 +69,32 @@ class LineOverlayTest extends E2ETest {
             var point = score.elementScreenPoint(SONG.at(place));
             moveTo(point);
 
-            assertThat(paintedBoundsOf(PreviewElementOverlay.class).contains(point))
-                .as("the preview is over the note at " + place).isTrue();
+            assertThat(paintedBoundsOf(PreviewElementOverlay.class))
+                .as("the preview is over the note at " + place)
+                .matches(bounds -> bounds.contains(point), "contains " + point);
         }
     }
 
     @Test
-    void testTheGlissandoToTheWaitedForHostIsPaintedPastTheGraceNote() {
+    void testTheGlissandoRunsFromTheGraceNoteToTheHost() {
         score.newSong();
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
-        assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+        score.awaitHostCanBePlaced();
 
-        moveTo(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
+        var pointer = score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION);
+        moveTo(pointer);
 
         var graceNote = score.elementScreenPoint(new ElementLocation(FIRST_LINE, 0));
         var glissando = paintedBoundsOf(GraceGlissandoPreviewOverlay.class);
         var host = paintedBoundsOf(PreviewElementOverlay.class);
         assertThat(glissando.getMinX()).as("the glissando starts past the grace note").isGreaterThan(graceNote.x);
-        assertThat(glissando.getCenterX()).as("the glissando leads to the host").isLessThan(host.getCenterX());
+        assertThat(glissando.getMaxX())
+            .as("the glissando ends nearer to the host than to the grace note, and not past the host")
+            .isBetween((graceNote.x + host.getCenterX()) / 2, host.getCenterX());
+        assertThat(glissando.getMaxY())
+            .as("the glissando descends toward the pointer")
+            .isGreaterThan((graceNote.y + pointer.y) / 2.0);
     }
 
     @Test
@@ -94,8 +103,7 @@ class LineOverlayTest extends E2ETest {
         score.copyWithShortcut(SONG.at(Place.FIRST_NOTE));
 
         try {
-            score.startPaste();
-            moveTo(score.insertionPointBefore(SONG.at(Place.BARE_NOTE), MIDDLE_STAFF_LINE));
+            startPasteWithPointerInGap();
 
             var marker = paintedBoundsOf(InsertionMarkerOverlay.class);
             assertThat(marker.getCenterX())
@@ -106,8 +114,30 @@ class LineOverlayTest extends E2ETest {
         } finally {
             score.cancelPendingPlacement();
         }
+    }
 
-        assertThat(app.showingComponentsOf(InsertionMarkerOverlay.class)).as("no marker shows after Escape").isEmpty();
+    @Test
+    void testEscapeRemovesTheMarkerOfAPaste() {
+        score.loadFixture(SONG);
+        score.copyWithShortcut(SONG.at(Place.FIRST_NOTE));
+
+        try {
+            startPasteWithPointerInGap();
+            assertThat(app.showingComponentsOf(InsertionMarkerOverlay.class)).as("one marker shows").hasSize(1);
+
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+
+            assertThat(app.showingComponentsOf(InsertionMarkerOverlay.class))
+                .as("no marker shows after Escape").isEmpty();
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    /** Starts a paste and moves the pointer to the gap in front of the bare note. */
+    private void startPasteWithPointerInGap() {
+        score.startPaste();
+        moveTo(score.insertionPointBefore(SONG.at(Place.BARE_NOTE), MIDDLE_STAFF_LINE));
     }
 
     private void moveTo(Point screenPoint) {
@@ -115,26 +145,26 @@ class LineOverlayTest extends E2ETest {
         app.pause();
     }
 
-    /** The bounds on the screen of the one overlay of {@code type} that shows, once its pixels are checked. */
+    /** Where the ink of the one overlay of {@code type} that shows is on the screen, once its pixels are checked. */
     private Rectangle paintedBoundsOf(Class<? extends LineOverlayComponent> type) {
         var showing = app.showingComponentsOf(type);
-        assertThat(showing).as("one " + type.getSimpleName() + " shows").hasSize(1);
+        assertThat(showing).as("one " + type.getSimpleName() + " shows (" + score.describePreview() + ")").hasSize(1);
         var overlay = showing.iterator().next();
 
-        var image = capture(overlay);
+        var image = captureWithMargin(overlay, CAPTURE_MARGIN_VIEW_PX);
         var whole = new Rectangle(image.getWidth(), image.getHeight());
         assertThat(containsColor(image, whole, ScoreColors.getPreviewElementColor()))
             .as("the overlay is painted in the preview color").isTrue();
 
         var ink = inkBounds(image);
-        assertThat(List.of(
-            ink.x,
-            ink.y,
-            whole.width - ink.x - ink.width,
-            whole.height - ink.y - ink.height))
-            .as("the ink reaches the left, top, right and bottom edge of its component")
-            .allSatisfy(gap -> assertThat(gap).isLessThanOrEqualTo(MAX_EDGE_GAP_VIEW_PX));
+        ink.translate(-CAPTURE_MARGIN_VIEW_PX, -CAPTURE_MARGIN_VIEW_PX);
 
-        return AppDriver.readOnEventThread(() -> new Rectangle(overlay.getLocationOnScreen(), overlay.getSize()));
+        var overlayOnScreen = AppDriver.readOnEventThread(
+            () -> new Rectangle(overlay.getLocationOnScreen(), overlay.getSize()));
+        ink.translate(overlayOnScreen.x, overlayOnScreen.y);
+        assertThat(overlayOnScreen.contains(ink))
+            .as("the overlay at " + overlayOnScreen + " covers all of its ink at " + ink).isTrue();
+
+        return ink;
     }
 }

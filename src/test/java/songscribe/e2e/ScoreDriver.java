@@ -37,6 +37,9 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.timing.Condition;
+import org.assertj.swing.timing.Pause;
+import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Fixtures;
@@ -65,6 +68,7 @@ import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.selection.ElementSelection;
@@ -108,6 +112,8 @@ final class ScoreDriver {
 
     /** How far past the clef's left edge a click on a staff header lands. */
     private static final double INTO_CLEF_SS = 1.0;
+
+    private static final int HOST_TIMEOUT_MS = 5_000;
 
     private final AppDriver app;
 
@@ -565,9 +571,36 @@ final class ScoreDriver {
         return AppDriver.readOnEventThread(InsertionPointMode::isActive);
     }
 
-    /** Whether a grace note waits for its host. */
+    /**
+     * True from the press that places a grace note, so also while the button is still down. Use
+     * {@link #awaitHostCanBePlaced} before a step that needs the grace note to wait for its host.
+     */
     boolean isGraceEntryInProgress() {
         return AppDriver.readOnEventThread(GraceModeManager::isActive);
+    }
+
+    /**
+     * Returns once a grace note waits for its host, and fails if none does in time. Until the
+     * application gets the release of the button that placed the grace note, no host can be placed
+     * and no host preview shows.
+     */
+    void awaitHostCanBePlaced() {
+        Pause.pause(new Condition("the grace note waits for its host") {
+            @Override
+            public boolean test() {
+                return AppDriver.readOnEventThread(ScoreDriver::canPlaceHost);
+            }
+        }, Timeout.timeout(HOST_TIMEOUT_MS));
+    }
+
+    private static boolean canPlaceHost() {
+        return EditModeManager.getGraceModeManager().canPlaceHost();
+    }
+
+    /** What decides whether the preview overlays show, for the description of an assertion. */
+    String describePreview() {
+        return AppDriver.readOnEventThread(() -> "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
+            canPlaceHost(), EditModeManager.isPreviewElementVisible(), PreviewElementManager.hover()));
     }
 
     Point midpoint(ElementLocation first, ElementLocation second) {

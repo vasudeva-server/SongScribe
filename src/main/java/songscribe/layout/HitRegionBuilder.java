@@ -143,7 +143,7 @@ public final class HitRegionBuilder {
             var target = HitTarget.ofSlide(note);
 
             switch (slideLayout) {
-                case SlideLayout.Fall fall -> addRegion(builder, fall.inkBoundsSs(), target);
+                case SlideLayout.Fall fall -> addRegion(builder, fall.inkRectSs(), target);
                 // A strip and not the bounding box, which for a slanted line also covers space far
                 // from the line.
                 case SlideLayout.Glissando glissando -> addRegion(

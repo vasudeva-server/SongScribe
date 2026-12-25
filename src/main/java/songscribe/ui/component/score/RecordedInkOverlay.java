@@ -43,8 +43,6 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     /** Null while the ink is stale. */
     private @Nullable DisplayList recording = null;
 
-    private double originXSs = 0;
-
     /**
      * What an overlay shows, and where.
      *
@@ -64,8 +62,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
      */
     void previewDidChange(@Nullable LineComponent line) {
         markInkStale();
-        setTargetLine(line);
-        inkDidChange();
+        showOn(line);
     }
 
     @Override
@@ -73,12 +70,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
         // The line components were recreated, so both the target and the recorded ink refer to a
         // layout that no longer exists.
         markInkStale();
-        setTargetLine(PreviewElementManager.getCurrentInsertionLine());
-
-        // Not merely setTargetLine: when the manager still points at the same component the
-        // setter returns early, and the unchanged-position early-out in updateBounds would then
-        // keep the ink recorded against the discarded layout.
-        inkDidChange();
+        showOn(PreviewElementManager.getCurrentInsertionLine());
     }
 
     protected final void markInkStale() {
@@ -89,7 +81,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     protected abstract @Nullable InkSource inkSource(LineComponent line);
 
     @Override
-    protected final @Nullable BBox getInkBoundsSs(LineComponent line) {
+    protected final @Nullable PlacedInk placedInk(LineComponent line) {
         var source = inkSource(line);
 
         if (source == null) {
@@ -103,21 +95,25 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
             recording = current;
         }
 
-        originXSs = source.originXSs();
         var inkSs = current.inkBoundsSs();
 
-        return inkSs == null ? null : inkSs.translateXSs(originXSs);
-    }
-
-    @Override
-    protected final void renderOverlay(Graphics2D g2) {
-        if (recording == null) {
-            throw new IllegalStateException("The overlay is painted with no recorded ink");
+        if (inkSs == null) {
+            return null;
         }
 
-        try (var _ = GraphicsState.save(g2)) {
-            g2.translate(originXSs, 0);
-            recording.replay(g2, ScoreColors.getPreviewElementColor());
+        var originXSs = source.originXSs();
+
+        return new ReplayedInk(current, originXSs, inkSs.translateXSs(originXSs));
+    }
+
+    private record ReplayedInk(DisplayList recording, double originXSs, BBox boundsSs) implements PlacedInk {
+
+        @Override
+        public void paint(Graphics2D g2) {
+            try (var _ = GraphicsState.save(g2)) {
+                g2.translate(originXSs, 0);
+                recording.replay(g2, ScoreColors.getPreviewElementColor());
+            }
         }
     }
 }

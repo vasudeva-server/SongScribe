@@ -64,7 +64,7 @@ import songscribe.smufl.SMuFLGlyph;
  * <p>
  * <b>State is not shadowed.</b> The state lives only in a delegate, and every drawing method reads
  * {@link #getTransform()} back from it at draw time. Caching the transform would misplace ledger
- * lines and the insertion marker, because {@code GraphicUtils.drawRoundedLine} rotates the
+ * lines and the preview glissando, because {@code GraphicUtils.drawRoundedLine} rotates the
  * transform around a single {@code fill} call.
  * <p>
  * <b>No drawing method may delegate.</b> A drawing method wired to the delegate would contribute
