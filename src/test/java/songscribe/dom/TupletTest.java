@@ -69,9 +69,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * and an insertion or a deletion of grace notes only, strictly inside the bracket. Also {@link Tuplet#performedTicks}, which
  * scales a written duration to the time it is performed in.
  *
- * <p>And the two facts the drawn bracket depends on: whether the tuplet's anchor draws an upward
- * stem ({@link Tuplet#anchorStemUp()}), and whether only the number is drawn, which needs the tuplet
- * under one beam with that stem ({@link Tuplet#isNumberOnly()}).
+ * <p>And whether only the number is drawn ({@link Tuplet#isNumberOnly()}), which needs the tuplet
+ * under one beam with an upward stem on its anchor.
  */
 class TupletTest extends UnitTest {
 
@@ -126,9 +125,6 @@ class TupletTest extends UnitTest {
     private static final long ONE_AND_A_HALF_TICKS_ROUNDED_UP = 2;
 
     private static final int NOTE_POSITION = 0;
-
-    /** The three elements of the anchor case: the anchor, then two alike that end the triplet. */
-    private static final ElementRange ANCHOR_RANGE = new ElementRange(0, 2);
 
     private static final Stem.Forced UP = new Stem.Forced(Direction.UP);
     private static final Stem.Forced DOWN = new Stem.Forced(Direction.DOWN);
@@ -439,59 +435,6 @@ class TupletTest extends UnitTest {
             new PerformedCase("a duplet's one and a half ticks round half down",
                 TupletTest::dupletOfQuavers, ONE_TICK, RoundingMode.HALF_DOWN, ONE_TICK)
         );
-    }
-
-    /**
-     * A tuplet anchor and whether it draws an upward stem. The two elements after the anchor
-     * are alike, and the triplet's share of the whole group is the value that makes the three a
-     * triplet.
-     *
-     * @param description the anchor, as the test's display name
-     * @param anchor      makes the anchor element
-     * @param follower    makes each of the two elements after the anchor
-     * @param share       the written value of one normal note of the triplet
-     * @param expected    whether the anchor draws an upward stem
-     */
-    private record AnchorCase(
-        String description,
-        Supplier<StaffElement> anchor,
-        Supplier<StaffElement> follower,
-        NoteValue share,
-        boolean expected
-    ) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("anchorCases")
-    void testOnlyAStemmedNoteWithAnUpwardStemDrawsAnUpwardStem(AnchorCase testCase) {
-        var song = buildSong(line -> {
-            line.append(testCase.anchor().get());
-            line.append(testCase.follower().get());
-            line.append(testCase.follower().get());
-        });
-        var line = song.getLine(FIRST_LINE);
-        var tuplet = addWithoutTracking(song, () -> tripletOver(line, ANCHOR_RANGE, testCase.share()));
-
-        assertThat(tuplet.anchorStemUp()).isEqualTo(testCase.expected());
-    }
-
-    static Stream<AnchorCase> anchorCases() {
-        return Stream.of(
-            new AnchorCase("a note with a forced upward stem does",
-                () -> quaver(NOTE_POSITION, UP), StaffElementFactory::quaver, NoteValue.EIGHTH, true),
-            new AnchorCase("a note with a forced downward stem does not",
-                () -> quaver(NOTE_POSITION, DOWN), StaffElementFactory::quaver, NoteValue.EIGHTH, false),
-            new AnchorCase("a rest has no stem to draw",
-                StaffElementFactory::quaverRest, StaffElementFactory::quaver, NoteValue.EIGHTH, false),
-            new AnchorCase("a semibreve has no stem to draw, whichever way it is forced",
-                TupletTest::semibreveForcedUp, StaffElementFactory::crotchet, NoteValue.HALF, false)
-        );
-    }
-
-    private static NoteElement semibreveForcedUp() {
-        var semibreve = StaffElementFactory.semibreve();
-        semibreve.setStem(UP);
-
-        return semibreve;
     }
 
     /**

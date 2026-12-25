@@ -114,14 +114,8 @@ public class StructuralStacker {
                     column, rawObstacleTopSs(column), scriptObstacles(column)))
                 .toList();
 
-            // The clearance has already folded in every spanned tip along the slope, so the box is
-            // placed against that ceiling verbatim — re-combining with the flat note skyline (the
-            // expanded extents query) would re-flatten an ascending bracket up to its peak,
-            // defeating the slope. The box geometry is inlined: the box bottom (bracketed: the bottom
-            // of the arms' ink; number-only: the number's ink bottom) sits marginSs above the tip, so the box
-            // top is a further heightSs out. Either way the box top lands at
-            // TupletMetrics.BRACKET_PADDING_SS plus half an ink height above the tip — the number's
-            // ink top.
+            // The box is placed against the clearance line verbatim: combining it with the flat note
+            // skyline (the expanded extents query) would flatten an ascending bracket up to its peak.
             var clearance = extent.clearanceChord(obstacles);
             var dySs = clearance.yEndSs() - clearance.yStartSs();
             var finalLeftYSs = clearance.yStartSs() - marginSs - heightSs;
@@ -139,7 +133,7 @@ public class StructuralStacker {
     }
 
     /** A beamed up-stem's natural stem tip sits below the beam; the beam's outer edge is the real ceiling. */
-    double rawObstacleTopSs(ElementColumn column) {
+    private double rawObstacleTopSs(ElementColumn column) {
         var element = column.getElement();
         var naturalTopYSs = column.absoluteBand().topSs();
 
@@ -178,8 +172,7 @@ public class StructuralStacker {
         return obstacles;
     }
 
-    /** Leading, trailing, and interior rests are all excluded. */
-    static List<ElementColumn> collectNonRestSpannedColumns(Tuplet tuplet, LineColumns lineColumns) {
+    private static List<ElementColumn> collectNonRestSpannedColumns(Tuplet tuplet, LineColumns lineColumns) {
         var line = lineColumns.line();
         var columns = new ArrayList<ElementColumn>();
         var range = tuplet.range();

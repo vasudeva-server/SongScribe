@@ -123,23 +123,15 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * @return {@code true} when the anchor is a note that draws an upward stem
-     */
-    public boolean anchorStemUp() {
-        return getAnchorElement() instanceof NoteElement note && note.isStemUp();
-    }
-
-    /**
-     * Returns true when only the number is drawn (no bracket): one beam covers the whole tuplet
-     * and its anchor draws an upward stem ({@link #anchorStemUp}). A beam is a contiguous range,
-     * so one beam that holds both the anchor and the end covers the tuplet; a tuplet under two
-     * beams, one at each end, draws its bracket.
-     *
-     * @return {@code true} when the bracket is omitted and only the number is drawn
+     * @return {@code true} when only the number is drawn and the bracket is omitted: one beam
+     *         covers the whole tuplet and the anchor draws an upward stem. A tuplet under two
+     *         beams, one at each end, draws its bracket.
      */
     public boolean isNumberOnly() {
+        // A beam is a contiguous range, so one beam that holds both ends covers the tuplet.
         return line().spanRegistry().sameBeamAt(requireAnchorElementIndex(), requireEndElementIndex())
-            && anchorStemUp();
+            && getAnchorElement() instanceof NoteElement anchor
+            && anchor.isStemUp();
     }
 
     /**

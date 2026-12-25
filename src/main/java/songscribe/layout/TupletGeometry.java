@@ -34,8 +34,7 @@ import songscribe.font.TextMeasurement;
 
 /**
  * Layout geometry for {@link Tuplet} brackets. {@code Tuplet} is a DOM type and may not depend on
- * {@code songscribe.layout} or hold a font, so everything that needs {@link LocalFonts} or
- * {@link TextMeasurement} lives here.
+ * {@code songscribe.layout}, so its geometry lives here.
  */
 public final class TupletGeometry {
 
@@ -47,13 +46,14 @@ public final class TupletGeometry {
         TextMeasurement.inkHeight(TextMeasurement.requireVisualBounds("3", TUPLET_FONT));
 
     /**
-     * A zero-width collision region reserves nothing, so a span whose elements have not been
-     * separated yet still claims one staff space.
+     * The least width of a bracket's run. A tuplet of one element has a run of no width, over which
+     * a bracket has no slope and reserves no room.
      */
-    private static final double MIN_SPAN_WIDTH_SS = 1.0;
+    public static final double MIN_SPAN_WIDTH_SS = 1.0;
 
     private TupletGeometry() {}
 
+    /** How a tuplet is marked: by a bracket broken for its number, or by the number alone. */
     public enum Style {
         BRACKETED,
         NUMBER_ONLY;
@@ -62,6 +62,10 @@ public final class TupletGeometry {
             return tuplet.isNumberOnly() ? NUMBER_ONLY : BRACKETED;
         }
 
+        /**
+         * @return the height of the mark's box, from the top of the number's ink to the bottom of
+         *         the mark's ink
+         */
         public double heightSs() {
             return switch (this) {
                 case BRACKETED -> bracketLineOffsetSs() + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS;
@@ -70,8 +74,11 @@ public final class TupletGeometry {
         }
 
         /**
-         * Places the bracket line {@link TupletMetrics#BRACKET_PADDING_SS} above the worst note
-         * tip for either style.
+         * The bracket line stands {@link TupletMetrics#BRACKET_PADDING_SS} above the line that the
+         * mark clears, for either style, so the number of a number-only tuplet sits where that of a
+         * bracketed one does.
+         *
+         * @return the gap from the bottom of the mark's box to the line that the mark clears
          */
         public double marginSs() {
             return switch (this) {
@@ -82,13 +89,16 @@ public final class TupletGeometry {
     }
 
     /**
-     * Measured by {@link TextMeasurement} rather than in the paint-time font render context, so
-     * it is available when hit regions are built at layout time.
+     * Must not need a paint context: hit regions are built at layout time, before anything is
+     * painted.
      */
     public static double numberInkWidthSs(TupletGrade grade) {
         return TextMeasurement.requireVisualBounds(String.valueOf(grade.number()), TUPLET_FONT).getWidth();
     }
 
+    /**
+     * @return how far the path of the bracket line lies below the top of the mark's box
+     */
     public static double bracketLineOffsetSs() {
         return TUPLET_NUMBER_INK_HEIGHT_SS / 2.0;
     }
@@ -105,7 +115,19 @@ public final class TupletGeometry {
         }
 
         /**
-         * @param elementRun from the X of the anchor element to the X of the end element
+         * The path of the left arm stands {@link TupletMetrics#ARM_EXTENSION_SS} left of the anchor
+         * element's bound edge, and that of the right arm the same distance right of the end
+         * element's. The bound edge at the left is the left edge of an up-stem, and otherwise the
+         * left edge of the note head. At the right it is the right edge of the note head. The
+         * anchor element's edge is taken at the left end of the returned {@link #run}, and the end
+         * element's at its right end, so a widened run moves the right arm out with it.
+         *
+         * @param elementRun from the X of the anchor element to the X of the end element, as the
+         *                   bracket is drawn
+         * @param columns    the columns of those two elements; the arms are placed from their head
+         *                   and stem, not at the columns' own X
+         * @return an extent whose {@link #run} starts where {@code elementRun} does and is as wide,
+         *         but never narrower than {@value TupletGeometry#MIN_SPAN_WIDTH_SS} staff spaces
          */
         public static BracketExtent of(Footprint elementRun, LineColumns.SpanColumns columns) {
             var run = new Footprint(elementRun.xSs(), Math.max(MIN_SPAN_WIDTH_SS, elementRun.widthSs()));
@@ -117,7 +139,9 @@ public final class TupletGeometry {
             return new BracketExtent(run, Footprint.spanning(leftArmXSs, rightArmXSs));
         }
 
-        /** The anchor-to-end run the slope is expressed over. */
+        /**
+         * @return the horizontal run that the slope of the bracket is expressed over
+         */
         public Footprint run() {
             return run;
         }
@@ -128,10 +152,23 @@ public final class TupletGeometry {
         }
 
         /**
-         * The sloped line over the run that the bracket must stay above, with no margin.
+         * The line that the bracket must stay above, with no margin, from the left end of
+         * {@link #run} to its right end.
+         * <p>
+         * Its slope is that of the contour from the first note to the last: the rise between the
+         * tops of their two obstacles, over the distance from the left bound edge of the first to
+         * the right bound edge of the last, as {@link #of} defines a bound edge. The line is level
+         * when those tops and the two note heads on the staff do not move in the same direction,
+         * including when either pair is level. It is never steeper than
+         * {@value TupletMetrics#MAX_SLOPE_FACTOR}.
+         * <p>
+         * The line lies as low as it can with none of these above it: the top of each obstacle at
+         * its column's X, the top of each script at the script's center X, and the tops of the first
+         * and last obstacles at the X of the left and right arm.
          *
          * @param obstacles the spanned columns that are not rests, in line order; holds at least one
          *                  column whose element is a {@link NoteElement}
+         * @invariant at least one of the tops listed above lies on the line
          */
         public Chord clearanceChord(List<ColumnObstacle> obstacles) {
             var dySs = slopeDySs(obstacles);
@@ -255,10 +292,7 @@ public final class TupletGeometry {
     /** A script that a tuplet bracket clears: its top, and the X of its center. */
     public record ScriptObstacle(double topYSs, double centerXSs) {}
 
-    /**
-     * A laid-out tuplet's bracket frame in layout space. The renderer and the hit region both read
-     * the bracket from here.
-     */
+    /** A laid-out tuplet's bracket in layout space. */
     public static final class BracketFrame {
 
         private final BracketExtent extent;
@@ -280,10 +314,16 @@ public final class TupletGeometry {
             return new BracketFrame(extent, layout);
         }
 
+        /**
+         * @return the X of the path of the left arm; its ink reaches half a stroke further
+         */
         public double leftEdgeXSs() {
             return extent.arms().xSs();
         }
 
+        /**
+         * @return the X of the path of the right arm; its ink reaches half a stroke further
+         */
         public double rightEdgeXSs() {
             return extent.arms().rightXSs();
         }

@@ -59,12 +59,8 @@ public final class EndingBracketGeometry {
     }
 
     /**
-     * Computes the two brackets of an ending: the first from the element the ending opens on to its
-     * split, the second from the split to the ending's end.
-     * <p>
-     * The stacking pass places the ending from these brackets and records them in its
-     * {@link LayoutResult.DecorationLayout.Volta}, where rendering reads them rather than deriving
-     * positions of its own.
+     * The first bracket of an ending runs from the element the ending opens on to its split, and the
+     * second from the split to the ending's end.
      * <p>
      * Each X is where the bracket's path runs, from the X rules below:
      * <ul>
@@ -80,11 +76,9 @@ public final class EndingBracketGeometry {
      * The second bracket closes at the ending's end bar when it has one, and past its end element
      * otherwise.
      *
-     * @param ending   the ending to compute brackets for
      * @param line     the line containing the ending
      * @param columnFn returns the {@link ElementColumn} of an element of {@code line}, from which
      *                 its X position and horizontal extents are read
-     * @return the ending's two brackets
      * @invariant the first bracket is always closed; the second is closed exactly when
      *            {@link Ending#isSecondBracketClosed()}
      */

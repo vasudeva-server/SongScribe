@@ -17,17 +17,19 @@ Run by `/design-pass 18i3` — register row `18i3 + 18i4 + 18i5`, *Span mark geo
 Tests:
 
 - `src/test/java/songscribe/layout/EndingBracketGeometryTest.java` (18i5)
+- `src/test/java/songscribe/layout/BracketRangeTest.java` (18i5)
+- `src/test/java/songscribe/layout/TupletGeometryTest.java` (18i4)
 
-No unit test names `TrillGeometry`, `TupletGeometry`, `BracketRange` or `StructuralStacker`.
+No unit test names `TrillGeometry` or `StructuralStacker`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -150,3 +152,5 @@ findings document rather than argued where it was found. Harvested at step 9 to
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+None: an earlier decision settles each domain promise that step 4 wrote.

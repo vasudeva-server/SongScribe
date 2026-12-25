@@ -25,8 +25,8 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * Layout geometry for {@link Trill} markings. The stacker reserves exactly the ink extent, so the
- * decoration layout is the trill's ink.
+ * Layout geometry for {@link Trill} markings. The decoration layout of a trill is exactly the
+ * trill's ink.
  */
 public final class TrillGeometry {
 

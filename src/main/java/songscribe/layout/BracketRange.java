@@ -36,6 +36,7 @@ import songscribe.shape.EndingBracketShape;
  */
 public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure closure) {
 
+    /** Which of an ending's two brackets a bracket is. */
     public enum Slot {
         FIRST("1."),
         SECOND("2.");
@@ -58,6 +59,8 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     }
 
     /**
+     * The two brackets of one ending.
+     *
      * @param first the first bracket, from the element the ending opens on to the split
      * @param second the second bracket, from the split to the ending's end
      */
@@ -71,7 +74,10 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
         }
 
         /**
-         * @return from the left edge of the ending's ink on the line to its right edge
+         * @return the horizontal extent of the ending's ink: from half a stroke
+         *         ({@link EndingBracketGeometry#HALF_STROKE_SS}) left of the first bracket's
+         *         {@link BracketRange#x1Ss} to half a stroke right of the second bracket's
+         *         {@link BracketRange#x2Ss}, whether or not that bracket is closed
          */
         public Footprint inkFootprint() {
             return Footprint.spanning(
@@ -88,7 +94,7 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
          * top of the arms' ink.
          * <p>
          * Each bracket contributes:
-         * <ol>
+         * <ul>
          *   <li>the top arm: from half a stroke left of {@link BracketRange#x1Ss} to half a stroke
          *       right of {@link BracketRange#x2Ss}, one stroke high — an open arm's capped end and a
          *       closed bracket's right leg reach the same X;</li>
@@ -100,7 +106,7 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
          *   <li>the label's ink box, drawn {@value EndingBracketGeometry#LABEL_X_INSET_SS} staff
          *       spaces right of the left leg's path and
          *       {@value EndingBracketGeometry#LABEL_Y_OFFSET_SS} below the arm's.</li>
-         * </ol>
+         * </ul>
          */
         public MarkRegions collisionRegions() {
             var firstX1Ss = first.x1Ss();
@@ -120,8 +126,9 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     }
 
     /**
-     * The end of the path, not of the ink: a closed bracket's right leg is centered on
-     * {@link #x2Ss}, so its ink reaches half a stroke past it, the same X an open arm's ink reaches.
+     * @return the X where the path of the arm ends: {@link #x2Ss} on a closed bracket, where its
+     *         right leg is centered, and half a stroke past it on an open one, so that the ink of
+     *         either arm ends at the same X
      */
     public double armEndXSs() {
         return closure == EndingBracketShape.Closure.CLOSED

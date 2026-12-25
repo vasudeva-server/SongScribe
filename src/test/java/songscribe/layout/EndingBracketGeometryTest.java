@@ -36,8 +36,6 @@ import songscribe.dom.Line;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.engraving.EngravingConstants;
-import songscribe.font.TextMeasurement;
 import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -100,26 +98,6 @@ class EndingBracketGeometryTest extends UnitTest {
 
     /** A run-on row varies only what it runs on to, so it opens on a plain barline throughout. */
     private static final ElementType RUN_ON_OPENING_TYPE = ElementType.SINGLE_BARLINE;
-
-    /** The stroke width of a bracket's path; its ink reaches half of this past the path. */
-    private static final double STROKE_SS = EngravingConstants.VOLTA_BRACKET_SS;
-
-    private static final double HALF_STROKE_SS = STROKE_SS / 2;
-
-    private static final double REGION_FIRST_X1_SS = 5.0;
-
-    private static final double REGION_SPLIT_X_SS = 10.0;
-
-    private static final double REGION_SECOND_X2_SS = 16.0;
-
-    /** How far a leg's ink hangs below the arm's top: the tick height below the arm's path, plus half the arm. */
-    private static final double LEG_INK_BOTTOM_SS = HALF_STROKE_SS + EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
-
-    /** The regions of a bracket without a closing stroke: arm, left leg, label. */
-    private static final int OPEN_REGION_COUNT = 3;
-
-    /** The regions of a bracket with a closing stroke: arm, both legs, label. */
-    private static final int CLOSED_REGION_COUNT = 4;
 
     /**
      * Checks where a bracket end lies against the column of the element it lands on, by the
@@ -190,15 +168,6 @@ class EndingBracketGeometryTest extends UnitTest {
         @Override
         public String toString() {
             return "open=%s close=%s".formatted(opening.type(), closing.type());
-        }
-    }
-
-    /** One way a bracket can be collided with: whether it has a closing stroke. */
-    private record RegionCase(String description, EndingBracketShape.Closure closure, int expectedRegionCount) {
-
-        @Override
-        public String toString() {
-            return description;
         }
     }
 
@@ -275,90 +244,6 @@ class EndingBracketGeometryTest extends UnitTest {
         assertThat(secondBracket.closure())
             .as("the bar run on to closes the bracket unless it is a single barline")
             .isEqualTo(closureOnBar(following));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("regionCases")
-    void testEachBracketReservesItsArmLegsAndLabel(RegionCase regionCase) {
-        var first = new BracketRange(REGION_FIRST_X1_SS, REGION_SPLIT_X_SS, EndingBracketShape.Closure.CLOSED);
-        var second = new BracketRange(REGION_SPLIT_X_SS, REGION_SECOND_X2_SS, regionCase.closure());
-        var brackets = new BracketRange.Pair(first, second);
-        var originXSs = brackets.inkFootprint().xSs();
-
-        var regions = brackets.collisionRegions().all();
-
-        assertThat(regions).hasSize(CLOSED_REGION_COUNT + regionCase.expectedRegionCount());
-
-        for (var slot : BracketRange.Slot.values()) {
-            var bracket = brackets.get(slot);
-
-            assertArm(regions, slot, bracket, originXSs);
-            assertLeg(regions, slot + " left leg", bracket.x1Ss() - originXSs - HALF_STROKE_SS);
-            assertLabel(regions, slot, bracket, originXSs);
-        }
-
-        assertLeg(regions, "first bracket's right leg", first.x2Ss() - originXSs - HALF_STROKE_SS);
-
-        var secondRightLegXSs = second.x2Ss() - originXSs - HALF_STROKE_SS;
-
-        if (regionCase.closure() == EndingBracketShape.Closure.CLOSED) {
-            assertLeg(regions, "second bracket's right leg", secondRightLegXSs);
-        }
-        else {
-            assertThat(regions)
-                .as("an open bracket has no right leg")
-                .noneMatch(region -> Math.abs(region.xOffsetSs() - secondRightLegXSs) < TOLERANCE_SS);
-        }
-    }
-
-    /** The arm reaches half a stroke past both of the bracket's paths and is one stroke high. */
-    private static void assertArm(
-        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
-    ) {
-        assertThat(regions).as("%s arm", slot).anySatisfy(region -> {
-            assertThat(region.xOffsetSs()).as("left edge")
-                .isCloseTo(bracket.x1Ss() - HALF_STROKE_SS - originXSs, within(TOLERANCE_SS));
-            assertThat(region.rightXSs()).as("right edge")
-                .isCloseTo(bracket.x2Ss() + HALF_STROKE_SS - originXSs, within(TOLERANCE_SS));
-            assertThat(region.yOffsetSs()).as("top edge").isCloseTo(0.0, within(TOLERANCE_SS));
-            assertThat(region.heightSs()).as("height").isCloseTo(STROKE_SS, within(TOLERANCE_SS));
-        });
-    }
-
-    /** A leg is one stroke wide, hangs from the arm's top, and ends the tick height below the arm's path. */
-    private static void assertLeg(List<CollisionRegion> regions, String description, double leftXSs) {
-        assertThat(regions).as(description).anySatisfy(region -> {
-            assertThat(region.xOffsetSs()).as("left edge").isCloseTo(leftXSs, within(TOLERANCE_SS));
-            assertThat(region.widthSs()).as("width").isCloseTo(STROKE_SS, within(TOLERANCE_SS));
-            assertThat(region.yOffsetSs()).as("top edge").isCloseTo(0.0, within(TOLERANCE_SS));
-            assertThat(region.bottomYSs()).as("bottom edge")
-                .isCloseTo(LEG_INK_BOTTOM_SS, within(TOLERANCE_SS));
-        });
-    }
-
-    /** The label's ink box sits at its inset right of the left leg's path and its offset below the arm's. */
-    private static void assertLabel(
-        List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket, double originXSs
-    ) {
-        var labelBounds = TextMeasurement.requireVisualBounds(slot.label(), EndingBracketGeometry.ENDING_FONT);
-
-        assertThat(regions).as("%s label", slot).anySatisfy(region -> {
-            assertThat(region.xOffsetSs()).as("left edge").isCloseTo(
-                bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS + labelBounds.getX() - originXSs,
-                within(TOLERANCE_SS));
-            assertThat(region.yOffsetSs()).as("top edge").isCloseTo(
-                HALF_STROKE_SS + EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
-            assertThat(region.widthSs()).as("width").isCloseTo(labelBounds.getWidth(), within(TOLERANCE_SS));
-            assertThat(region.heightSs()).as("height")
-                .isCloseTo(TextMeasurement.inkHeight(labelBounds), within(TOLERANCE_SS));
-        });
-    }
-
-    /** An open bracket has no right leg; a closed one does. */
-    static Stream<RegionCase> regionCases() {
-        return Stream.of(
-            new RegionCase("open bracket", EndingBracketShape.Closure.OPEN, OPEN_REGION_COUNT),
-            new RegionCase("closed bracket", EndingBracketShape.Closure.CLOSED, CLOSED_REGION_COUNT));
     }
 
     /** Every opening paired with every closing: the cross product of the two axes. */
