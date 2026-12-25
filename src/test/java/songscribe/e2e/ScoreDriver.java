@@ -423,6 +423,15 @@ final class ScoreDriver {
         return new ViewPx(toViewPx(elementXSs).value() + offsetViewPx);
     }
 
+    /** The box around the hit region of the element, in the pixels of its line component. */
+    Rectangle elementBoundsInLine(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = lineComponentOf(location.lineIndex());
+
+            return layoutRectInLine(lineComponent, elementHitRectSs(lineComponent, location.elementIndex()));
+        });
+    }
+
     Point elementScreenPoint(ElementLocation location) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(location.lineIndex());

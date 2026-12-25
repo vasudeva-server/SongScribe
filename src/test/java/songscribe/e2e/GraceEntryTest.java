@@ -21,10 +21,12 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -81,6 +83,9 @@ class GraceEntryTest extends E2ETest {
     private static final int MOVE_WITHIN_A_CLICK_VIEW_PX = 1;
 
     private static final int NOTES_IN_A_PAIR = 2;
+
+    /** How many pixel rows of a line's ink, from the top, hold the stroke of an ending's bracket. */
+    private static final int BRACKET_STROKE_VIEW_PX = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -385,6 +390,40 @@ class GraceEntryTest extends E2ETest {
         assertThat(undo.isModified())
             .as("the refused pairing leaves no undo step")
             .isFalse();
+    }
+
+    @Test
+    void testAnEndingFollowsItsNotesWhileTheHostIsPreviewed() {
+        score.loadFixture(SongFixture.SPAN_MARKS);
+        var endingNote = SongFixture.SPAN_MARKS.at(Place.ENDING_NOTE);
+        var lineIndex = endingNote.lineIndex();
+        var noteBeforeTheEnding = new ElementLocation(lineIndex, endingNote.elementIndex() - 1);
+        GuiActionRunner.execute(() -> {
+            var lineComponent = score.lineComponentOf(lineIndex);
+            lineComponent.scrollRectToVisible(new Rectangle(lineComponent.getSize()));
+        });
+        app.pause();
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPointAfter(noteBeforeTheEnding, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.awaitHostCanBePlaced();
+        // The grace note took the ending note's index, so the ending's first note is one further on.
+        var ending = new HitRegionDriver(score).endingTarget(new ElementLocation(lineIndex, endingNote.elementIndex() + 1));
+        var committedLeftViewPx = new HitRegionDriver(score).boundsInLine(lineIndex, ending).x;
+        app.robot().moveMouse(score.insertionPointAfter(endingNote, HOST_STAFF_POSITION));
+        app.pause();
+
+        var shiftViewPx = AppDriver.readOnEventThread(() ->
+            Objects.requireNonNull(EditModeManager.getGraceModeManager().getHostInsertionPreview())
+                .shiftForSubsequentElementsSs() * score.scoreView().getViewScale().viewPxPerSs());
+        var image = PixelCapture.capture(AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex)));
+        var inkTop = PixelCapture.inkBounds(image).y;
+        // The ending is the highest mark of the line, so the top rows hold its bracket alone.
+        var bracket = PixelCapture.inkBounds(image.getSubimage(0, inkTop, image.getWidth(), BRACKET_STROKE_VIEW_PX));
+
+        assertThat((double) bracket.x)
+            .as("the left end of the ending's bracket slides right with its first note")
+            .isGreaterThan(committedLeftViewPx + shiftViewPx / 2);
     }
 
     /** The screen point in the slot between the grace note of the loaded pair and its host. */

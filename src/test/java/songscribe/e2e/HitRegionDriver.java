@@ -166,6 +166,17 @@ final class HitRegionDriver {
         });
     }
 
+    /** The box around the hit region of the target, in the pixels of its line component. */
+    Rectangle boundsInLine(int lineIndex, HitTarget target) {
+        return AppDriver.readOnEventThread(() -> {
+            var hits = hitPixelsOnEventThread(score.lineComponentOf(lineIndex), target);
+            var bounds = new Rectangle(hits.getFirst());
+            hits.forEach(bounds::add);
+
+            return bounds;
+        });
+    }
+
     /** The selected target, or {@code null} when nothing is selected or the selection is a run of notes. */
     HitTarget.@Nullable Selectable selectedTarget() {
         return GuiActionRunner.execute(() -> score.scoreView().getSelectionCoordinator().getSelectedTarget());

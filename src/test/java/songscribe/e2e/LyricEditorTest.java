@@ -20,11 +20,14 @@
 
 package songscribe.e2e;
 
+import java.awt.Color;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -45,6 +48,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -256,6 +260,56 @@ class LyricEditorTest extends E2ETest {
         }
     }
 
+    @Test
+    void testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove() {
+        score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
+        var syllableAbove = new ElementLocation(ScoreDriver.FIRST_LINE, LAST_OF_TWO);
+
+        score.deselectAll();
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            var secondLine = readWhilePlaying(syllableAbove, "the syllable before the break",
+                () -> PixelCapture.capture(score.lineComponentOf(ScoreDriver.SECOND_LINE)));
+
+            // No note of the second line plays yet, so only the hyphen can have this color there.
+            assertThat(PixelCapture.containsColor(secondLine,
+                new Rectangle(secondLine.getWidth(), secondLine.getHeight()), playingColor()))
+                .as("the hyphen that enters the second line is lit").isTrue();
+        } finally {
+            playback.stopPlayback();
+        }
+    }
+
+    @Test
+    void testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot() {
+        score.loadFixture(SongFixture.MELISMA_ACROSS_LINE_BREAK);
+        var firstNote = SongFixture.MELISMA_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE);
+
+        score.deselectAll();
+        var noteBox = score.elementBoundsInLine(firstNote);
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            var firstLine = readWhilePlaying(
+                SongFixture.MELISMA_ACROSS_LINE_BREAK.at(Place.FIRST_NOTE_OF_SECOND_LINE), "the tied note",
+                () -> PixelCapture.capture(score.lineComponentOf(ScoreDriver.FIRST_LINE)));
+            var belowTheNote = new Rectangle(
+                noteBox.x, noteBox.y + noteBox.height, noteBox.width, firstLine.getHeight());
+
+            assertThat(PixelCapture.containsColor(firstLine, belowTheNote, playingColor()))
+                .as("the syllable under the first note of the tie is lit").isTrue();
+            assertThat(PixelCapture.containsColor(firstLine, noteBox, playingColor()))
+                .as("the first note of the tie is lit").isFalse();
+        } finally {
+            playback.stopPlayback();
+        }
+    }
+
+    private static Color playingColor() {
+        return AppDriver.readOnEventThread(ScoreColors::getPlayingNoteColor);
+    }
+
     /** The last line wholly in the score view whose next line is not. */
     private int lastFullyVisibleLineBeforeAHiddenOne() {
         var lineCount = AppDriver.readOnEventThread(() -> score.song().lineCount());
@@ -282,23 +336,28 @@ class LyricEditorTest extends E2ETest {
      * one playing, read together on the event thread.
      */
     private void assertBothLinesHighlightWhilePlaying(ElementLocation noteLocation, String note) {
-        var lineIndex = noteLocation.lineIndex();
+        var highlights = readWhilePlaying(noteLocation, note, () -> new LineHighlights.Playing[]{
+            score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
+            score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
+        });
+
+        assertThat(highlights)
+            .as("while " + note + " plays, both lines highlight it")
+            .containsOnly(highlights[noteLocation.lineIndex()]);
+    }
+
+    /**
+     * Waits until the line of the note shows it as the one playing, and answers what {@code reading}
+     * reads on the event thread at that moment.
+     */
+    private <T> T readWhilePlaying(ElementLocation noteLocation, String note, Supplier<T> reading) {
         var deadline = System.nanoTime() + PLAYBACK_TIMEOUT_NANOS;
 
         while (System.nanoTime() < deadline) {
-            var highlights = GuiActionRunner.execute(() -> new LineHighlights.Playing[]{
-                score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
-                score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
-            });
-            assertThat(highlights).isNotNull();
-            var ownLine = highlights[lineIndex];
+            var result = GuiActionRunner.execute(() -> isPlayingOnItsLine(noteLocation) ? reading.get() : null);
 
-            if (ownLine != null && ownLine.noteIndex() == noteLocation.elementIndex() && isLine(ownLine, lineIndex)) {
-                assertThat(highlights)
-                    .as("while " + note + " plays, both lines highlight it")
-                    .containsOnly(ownLine);
-
-                return;
+            if (result != null) {
+                return result;
             }
 
             try {
@@ -309,11 +368,16 @@ class LyricEditorTest extends E2ETest {
             }
         }
 
-        fail("playback never reached " + note);
+        return fail("playback never reached " + note);
     }
 
-    private boolean isLine(LineHighlights.Playing playing, int lineIndex) {
-        return AppDriver.readOnEventThread(() -> playing.line() == score.song().getLine(lineIndex));
+    /** It reads a live line component, so call it on the event thread. */
+    private boolean isPlayingOnItsLine(ElementLocation noteLocation) {
+        var playing = score.lineComponentOf(noteLocation.lineIndex()).getPlaying();
+
+        return playing != null
+            && playing.noteIndex() == noteLocation.elementIndex()
+            && playing.line() == score.song().getLine(noteLocation.lineIndex());
     }
 
     @ParameterizedTest(name = "{0}")
