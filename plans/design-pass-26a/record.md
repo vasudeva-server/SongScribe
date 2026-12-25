@@ -28,7 +28,7 @@ of `build.gradle.kts`; `gradle/libs.versions.toml`. Changed with it:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The e2e tests passed. The user has not yet done the visual check of the toolbar and status bar lines, the dialog sidebar line, the dialog padding (font dialog included) and the section titles, in light and dark. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
