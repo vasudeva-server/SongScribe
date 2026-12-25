@@ -25,6 +25,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.shape.HairpinShape;
 
 /**
  * A hairpin dynamic marking: a crescendo or a diminuendo, as its {@link Kind} says.
@@ -413,6 +414,16 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
 
         public Kind opposite() {
             return this == CRESCENDO ? DIMINUENDO : CRESCENDO;
+        }
+
+        /**
+         * @return the end at which the two lines of the wedge meet
+         */
+        public HairpinShape.Tip closedTip() {
+            return switch (this) {
+                case CRESCENDO -> HairpinShape.Tip.LEFT;
+                case DIMINUENDO -> HairpinShape.Tip.RIGHT;
+            };
         }
 
         /**

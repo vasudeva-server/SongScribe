@@ -25,10 +25,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Hairpin;
-import songscribe.dom.Line;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
@@ -65,14 +62,7 @@ public final class HairpinRenderer {
             layout.widthSs(),
             layout.heightSs());
 
-        // songscribe.shape is pure geometry and does not depend on songscribe.dom, so it takes
-        // the side the tip is on rather than the hairpin's kind.
-        var tip = switch (kind) {
-            case CRESCENDO -> HairpinShape.Tip.LEFT;
-            case DIMINUENDO -> HairpinShape.Tip.RIGHT;
-        };
-
-        return HairpinShape.lines(boundsSs, tip);
+        return HairpinShape.lines(boundsSs, kind.closedTip());
     }
 
     /**

@@ -20,10 +20,8 @@
 
 package songscribe.layout;
 
-import java.util.OptionalDouble;
+import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.AttachmentKind;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.Span;
@@ -102,103 +100,81 @@ public final class HairpinEndpoints {
 
     private enum Placer {
         DYNAMIC,
-        MEETING_HAIRPIN,
-        COLUMN
+        NOTE
     }
 
     private record Tip(double xSs, Placer placedBy) {
     }
 
     /**
-     * @param meetsHere matches a hairpin whose opposite end is on this bound
+     * @param outsideDynamic the dynamic on the element just outside the bound; null when the line
+     *                       has no such element, or that element has no dynamic
+     * @param meetsHere      matches a hairpin whose opposite end is on this bound
      */
-    private record Bound(int index, ElementColumn column, Span.RangePredicate meetsHere) {
+    private record Bound(
+        ElementColumn column,
+        @Nullable DynamicGeometry outsideDynamic,
+        Span.RangePredicate meetsHere
+    ) {
 
         static Bound of(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
             var range = hairpin.range();
             var spanColumns = lineColumns.spanColumns(hairpin);
+            var line = lineColumns.line();
 
             return switch (end) {
                 case LEFT -> new Bound(
-                    range.begin(), spanColumns.anchorColumn(), Span.endingAt(range.begin()));
+                    spanColumns.anchorColumn(),
+                    dynamicAt(line, range.begin() - 1),
+                    Span.endingAt(range.begin()));
                 case RIGHT -> new Bound(
-                    range.end(), spanColumns.endColumn(), Span.anchoredAt(range.end()));
+                    spanColumns.endColumn(),
+                    dynamicAt(line, range.end() + 1),
+                    Span.anchoredAt(range.end()));
             };
         }
-    }
 
-    /**
-     * @return 1 when the wedge is to the right of {@code end}, and -1 when it is to the left
-     */
-    private static int intoWedge(SpanEnd end) {
-        return switch (end) {
-            case LEFT -> 1;
-            case RIGHT -> -1;
-        };
+        private static @Nullable DynamicGeometry dynamicAt(Line line, int index) {
+            return line.hasIndex(index) ? DynamicGeometry.on(line.getElement(index)) : null;
+        }
     }
 
     private static Tip tip(Hairpin hairpin, LineColumns lineColumns, SpanEnd end) {
         var bound = Bound.of(hairpin, lineColumns, end);
         var column = bound.column();
-        var intoWedge = intoWedge(end);
+        var element = column.getElement();
 
         // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond checks
         // the bound's text interface (hairpin.cc:216) before the adjacent-spanners scan (:222), so
         // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-        var ownBound = dynamicTipXSs(lineColumns, bound.index(), end);
+        var ownDynamic = DynamicGeometry.on(element);
 
-        if (ownBound.isPresent()) {
-            return new Tip(ownBound.getAsDouble(), Placer.DYNAMIC);
+        if (ownDynamic != null) {
+            return new Tip(dynamicTipXSs(lineColumns, ownDynamic, end), Placer.DYNAMIC);
         }
 
-        if (hasOtherHairpin(hairpin, lineColumns.line(), bound.meetsHere())) {
+        if (lineColumns.line().spanRegistry().hasSpan(Hairpin.class, bound.meetsHere())) {
             // hairpin.cc:257 — x_points[d] = e.center() - d * padding / 3, with d == LEFT == -1.
             return new Tip(
-                column.getNoteheadCenterXSs() + intoWedge * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
-                Placer.MEETING_HAIRPIN);
+                column.getNoteheadCenterXSs()
+                    + end.inwardSign() * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
+                Placer.NOTE);
         }
 
-        var outsideBound = dynamicTipXSs(lineColumns, bound.index() - intoWedge, end);
+        var outsideDynamic = bound.outsideDynamic();
 
-        if (outsideBound.isPresent()) {
-            return new Tip(outsideBound.getAsDouble(), Placer.DYNAMIC);
+        if (outsideDynamic != null) {
+            return new Tip(dynamicTipXSs(lineColumns, outsideDynamic, end), Placer.DYNAMIC);
         }
 
-        return new Tip(column.getXSs() + bareTipOffsetSs(column.getElement(), end), Placer.COLUMN);
+        return new Tip(column.getXSs() + bareTipOffsetSs(element, end), Placer.NOTE);
     }
 
     /**
      * Deliberately unclamped — the result may legitimately fall outside the hairpin's own columns.
-     * Serves both the own-bound and adjacent-element callers; do not split it into two variants.
-     * An index outside the line yields empty, so callers may pass an index one outside the bound
-     * unchecked.
      */
-    private static OptionalDouble dynamicTipXSs(LineColumns lineColumns, int index, SpanEnd end) {
-        var line = lineColumns.line();
-
-        if (!line.hasIndex(index)) {
-            return OptionalDouble.empty();
-        }
-
-        var element = line.getElement(index);
-        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
-
-        if (dynamic == null) {
-            return OptionalDouble.empty();
-        }
-
-        return OptionalDouble.of(
-            lineColumns.require(element).getXSs() + dynamicTipOffsetSs(element, dynamic, end));
-    }
-
-    /**
-     * Taking only the first match is safe: each side queries the <em>opposite</em> bound.
-     */
-    private static boolean hasOtherHairpin(
-        Hairpin hairpin, Line line, Span.RangePredicate matches) {
-        var neighbor = line.spanRegistry().findFirstSpan(Hairpin.class, matches);
-
-        return neighbor != null && neighbor != hairpin;
+    private static double dynamicTipXSs(LineColumns lineColumns, DynamicGeometry dynamic, SpanEnd end) {
+        return lineColumns.require(dynamic.element()).getXSs() + dynamicTipOffsetSs(dynamic, end);
     }
 
     /**
@@ -209,13 +185,13 @@ public final class HairpinEndpoints {
      * @param element the element on the bound at {@code end}
      */
     static double ownTipOffsetSs(StaffElement element, SpanEnd end) {
-        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
+        var dynamic = DynamicGeometry.on(element);
 
         if (dynamic == null) {
             return bareTipOffsetSs(element, end);
         }
 
-        return dynamicTipOffsetSs(element, dynamic, end);
+        return dynamicTipOffsetSs(dynamic, end);
     }
 
     private static double bareTipOffsetSs(StaffElement element, SpanEnd end) {
@@ -229,15 +205,13 @@ public final class HairpinEndpoints {
      * A hairpin pads away from the advance box, not the ink box, because that is the box LilyPond
      * measures.
      */
-    private static double dynamicTipOffsetSs(
-        StaffElement element, DynamicAttachment dynamic, SpanEnd end) {
-
+    private static double dynamicTipOffsetSs(DynamicGeometry dynamic, SpanEnd end) {
         var facingEdgeOffsetSs = switch (end) {
-            case LEFT -> DynamicGeometry.advanceRightOffsetSs(element, dynamic);
-            case RIGHT -> DynamicGeometry.advanceLeftOffsetSs(element, dynamic);
+            case LEFT -> dynamic.advanceRightOffsetSs();
+            case RIGHT -> dynamic.advanceLeftOffsetSs();
         };
 
-        return facingEdgeOffsetSs + intoWedge(end) * HairpinMetrics.BOUND_PADDING_SS;
+        return facingEdgeOffsetSs + end.inwardSign() * HairpinMetrics.BOUND_PADDING_SS;
     }
 
 }

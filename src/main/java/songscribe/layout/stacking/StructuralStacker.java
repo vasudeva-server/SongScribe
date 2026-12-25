@@ -374,7 +374,7 @@ public class StructuralStacker {
     }
 
     /**
-     * A group of two or more is placed in two passes: every member's own demand first, then all
+     * A group is placed in two passes: every member's own demand first, then all
      * placed against the most outward. A member that reserved before its neighbours were measured
      * would push them off the shared line.
      *
@@ -384,11 +384,6 @@ public class StructuralStacker {
      */
     private void stackDynamicsGroup(DynamicGrouper.Group group, LineColumns lineColumns) {
         var members = group.members();
-
-        if (members.size() == 1) {
-            stackSoloMember(members.getFirst(), lineColumns);
-            return;
-        }
 
         // Pass 1: resolve each member's footprint and the reference line it would demand alone,
         // reserving nothing.
@@ -413,29 +408,14 @@ public class StructuralStacker {
         }
     }
 
-    private void stackSoloMember(DynamicGrouper.Member member, LineColumns lineColumns) {
-        switch (member) {
-            case DynamicGrouper.Member.OfHairpin hairpinMember ->
-                stackHairpin(hairpinMember.hairpin(), lineColumns);
-            case DynamicGrouper.Member.OfDynamic dynamicMember ->
-                stackTextDynamic(dynamicMember.dynamic(), dynamicColumn(dynamicMember, lineColumns));
-        }
-    }
-
     /** Reserves nothing. */
     private DynamicPlacement<?> resolvePlacement(DynamicGrouper.Member member, LineColumns lineColumns) {
         return switch (member) {
             case DynamicGrouper.Member.OfHairpin hairpinMember ->
                 resolveHairpinPlacement(hairpinMember.hairpin(), lineColumns);
             case DynamicGrouper.Member.OfDynamic dynamicMember ->
-                resolveDynamicPlacement(dynamicMember.dynamic(), dynamicColumn(dynamicMember, lineColumns));
+                resolveDynamicPlacement(dynamicMember.geometry(), lineColumns);
         };
-    }
-
-    private static ElementColumn dynamicColumn(
-        DynamicGrouper.Member.OfDynamic member, LineColumns lineColumns) {
-
-        return lineColumns.require(lineColumns.line().getElement(member.elementIndex()));
     }
 
     /** The wedge is centered on the group's line, so its inner edge sits half its height below it. */
@@ -456,18 +436,18 @@ public class StructuralStacker {
     }
 
     private DynamicPlacement<DynamicAttachment> resolveDynamicPlacement(
-        DynamicAttachment dynamic, ElementColumn column) {
+        DynamicGeometry geometry, LineColumns lineColumns) {
 
-        var footprint = DynamicGeometry.footprint(column, dynamic);
+        var footprint = geometry.footprint(lineColumns);
 
         // Dynamics share a baseline instead of centering on the group's line, the only alignment
         // that reads level across p, f and mf. The ink's bottom is positive because a descender
         // drops below the baseline.
-        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + DynamicGeometry.inkSs(dynamic).bottomSs();
+        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + geometry.inkSs().bottomSs();
         var innerEdgeYSs =
             structuralLayer.clampedInnerEdgeYSs(Outline.flat(footprint), DYNAMIC_SIDE);
 
-        return new DynamicPlacement<>(dynamic, footprint, DYNAMIC_SIDE.paddingSs(),
+        return new DynamicPlacement<>(geometry.dynamic(), footprint, DYNAMIC_SIDE.paddingSs(),
             innerEdgeOffsetSs, innerEdgeYSs - innerEdgeOffsetSs);
     }
 
@@ -481,18 +461,6 @@ public class StructuralStacker {
         double marginSs,
         double innerEdgeOffsetSs,
         double referenceYSs) {
-    }
-
-    /** The horizontal endpoints come from {@link HairpinEndpoints}, not from the bound columns' positions. */
-    private void stackHairpin(Hairpin hairpin, LineColumns lineColumns) {
-        var footprint = HairpinEndpoints.compute(hairpin, lineColumns);
-
-        structuralLayer.stackAtAnchor(hairpin, footprint, hairpinAnchor(hairpin));
-    }
-
-    private void stackTextDynamic(DynamicAttachment dynamic, ElementColumn column) {
-        structuralLayer.placeAndReserveClamped(
-            dynamic, Outline.flat(DynamicGeometry.footprint(column, dynamic)), DYNAMIC_SIDE);
     }
 
     private void stackEndings(LineColumns lineColumns, LayoutResult.Builder builder) {

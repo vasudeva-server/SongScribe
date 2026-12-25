@@ -14,7 +14,7 @@ test class.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, with `HairpinEndpointsTest`. `DynamicGeometry` and `SpanEnd` come before `HairpinEndpoints`. No state or operation lacks an owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -64,31 +64,18 @@ acts on. A finding for a later step goes in *Findings raised*, not here.
 
 ## Findings raised
 
-- **→ Step 3.** `StructuralStacker` computes the footprint of one wedge twice
-  (`layout/stacking/StructuralStacker.java:443` and `:488`), and builds the footprint of a dynamic in two
-  paths (`:461` and `:495`).
-- **→ Step 3.** `DynamicGeometry.widthSs` (`layout/DynamicGeometry.java:44`) is public, and
-  `ide_find_references` on it shows no caller outside its class.
-- **→ Step 3.** The direction into the wedge is a function of `SpanEnd` alone, and each site writes it:
-  `HairpinEndpoints.java:156,178,217,221` and `TieLayout.java:229-232`.
-- **→ Step 3.** `HairpinEndpoints.dynamicTipXSs` (`:118-123`) takes a raw `int index` and guards against an
-  index outside the line, so callers pass `anchorIndex - 1` and `endIndex + 1` unchecked.
-- **→ Step 3.** `HairpinEndpoints.hasOtherHairpin` (`:193-198`) has a `neighbor != hairpin` guard on a
-  first-match lookup. Name the caller that reaches it.
-- **→ Step 3.** `DynamicGeometry.inkSs` and `widthSs` (`:40-46`) are functions of
-  `DynamicAttachment.DynamicType` alone.
-- **→ Step 3.** `DynamicGeometry.inkLeftOffsetSs` (`:49`) is public, with no caller outside `layout`.
-- **→ Step 3, row 19g.** `HairpinRenderer.java:70-73` maps `Hairpin.Kind` to the closed end, a function of
-  the kind alone.
-- **→ Step 4.** The Javadoc of `DynamicGeometry` (`:29-30`) names its readers, and says that the wedge
-  clears "the same box", but the hairpin clears the advance box.
-- **→ Step 4.** The Javadoc of `HairpinEndpoints.advanceLeftEdgeOffsetSs` (`:201-205`) and the comment at
-  `:101-102` name `HorizontalSpacingCalculator`.
-- **→ Step 4.** `HairpinEndpoints.compute` (`:81`) does not state that the hairpin must be a span of the
+- **→ Step 4.** The comment in the minimum-length branch of `HairpinEndpoints.compute` names
+  `HorizontalSpacingCalculator.hairpinReservationFloorSs`.
+- **→ Step 4.** `HairpinEndpoints.compute` does not state that the hairpin must be a span of the
   line of `lineColumns`.
 - **→ Step 4, row 19g.** `HairpinRenderer.java:54-56,79-80` have `@param` tags that describe the state of
   the caller.
 - **→ Step 5.** `HairpinRenderer.computeHairpinLines` (`:57`) is package-private and static. Check whether
   only tests call it.
+- **→ Step 4.** The comment on `HairpinEndpoints.dynamicTipXSs` and the Javadoc of the members of
+  `DynamicGeometry` describe the structure before step 3. Write them against the tree that step 3 leaves.
+- **→ Step 5.** `HairpinEndpointsTest` builds against `compute` and `spanColumns`
+  (`src/test/java/songscribe/layout/HairpinEndpointsTest.java:116,120`). Check it for a case that depends on
+  a hairpin of one element.
 
 ## Domain promises decided

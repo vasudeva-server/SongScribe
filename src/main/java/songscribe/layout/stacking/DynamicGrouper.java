@@ -24,11 +24,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import songscribe.dom.AttachmentKind;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.layout.DynamicGeometry;
 
 /**
  * Partitions a line's hairpins and text dynamics into the groups that must share one vertical
@@ -81,7 +80,7 @@ public final class DynamicGrouper {
             }
         }
 
-        record OfDynamic(DynamicAttachment dynamic, int elementIndex) implements Member {
+        record OfDynamic(DynamicGeometry geometry, int elementIndex) implements Member {
 
             @Override
             public int leftIndex() {
@@ -150,13 +149,13 @@ public final class DynamicGrouper {
 
     private static void addDynamics(Line line, List<Cluster> clusters) {
         for (var i = 0; i < line.elementCount(); i++) {
-            var dynamic = line.getElement(i).findAttachment(AttachmentKind.DYNAMIC);
+            var geometry = DynamicGeometry.on(line.getElement(i));
 
-            if (dynamic == null) {
+            if (geometry == null) {
                 continue;
             }
 
-            var member = new Member.OfDynamic(dynamic, i);
+            var member = new Member.OfDynamic(geometry, i);
             Cluster target = null;
 
             for (var iterator = clusters.iterator(); iterator.hasNext(); ) {

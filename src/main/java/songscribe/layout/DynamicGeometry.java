@@ -20,50 +20,78 @@
 
 package songscribe.layout;
 
+import org.jspecify.annotations.Nullable;
+
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.smufl.BBox;
+import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * Where a {@link DynamicAttachment}'s glyph sits on its note. The structural stacker seats a
- * dynamic with it, and {@link HairpinEndpoints} stops a wedge clear of the same box.
+ * Where the glyph of the text dynamic on one element sits on that element.
  */
 public final class DynamicGeometry {
 
-    private DynamicGeometry() {}
+    private final StaffElement element;
+    private final DynamicAttachment dynamic;
+
+    private DynamicGeometry(StaffElement element, DynamicAttachment dynamic) {
+        this.element = element;
+        this.dynamic = dynamic;
+    }
+
+    /**
+     * @return null when {@code element} has no text dynamic
+     */
+    public static @Nullable DynamicGeometry on(StaffElement element) {
+        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
+
+        return dynamic == null ? null : new DynamicGeometry(element, dynamic);
+    }
+
+    StaffElement element() {
+        return element;
+    }
+
+    public DynamicAttachment dynamic() {
+        return dynamic;
+    }
+
+    private SMuFLGlyph glyph() {
+        return dynamic.getType().getGlyph();
+    }
 
     /**
      * The ink box of the dynamic's glyph, not its advance box: for the italic dynamic glyphs the
      * advance box is narrower than the ink.
      */
-    public static BBox inkSs(DynamicAttachment dynamic) {
-        return SMuFLMetadata.bboxSs(dynamic.getType().getGlyph());
-    }
-
-    public static double widthSs(DynamicAttachment dynamic) {
-        return inkSs(dynamic).widthSs();
+    public BBox inkSs() {
+        return SMuFLMetadata.bboxSs(glyph());
     }
 
     /** The left edge of the ink, as an offset from the column origin. */
-    public static double inkLeftOffsetSs(StaffElement element, DynamicAttachment dynamic) {
-        return NoteGeometry.centeredOffsetSs(element, widthSs(dynamic));
+    private double inkLeftOffsetSs() {
+        return NoteGeometry.centeredOffsetSs(element, inkSs().widthSs());
     }
 
     /** The left edge of the advance box, which is the glyph origin, as an offset from the column origin. */
-    static double advanceLeftOffsetSs(StaffElement element, DynamicAttachment dynamic) {
-        return inkLeftOffsetSs(element, dynamic) - inkSs(dynamic).leftSs();
+    double advanceLeftOffsetSs() {
+        return inkLeftOffsetSs() - inkSs().leftSs();
     }
 
     /** The right edge of the advance box, as an offset from the column origin. */
-    static double advanceRightOffsetSs(StaffElement element, DynamicAttachment dynamic) {
-        return advanceLeftOffsetSs(element, dynamic)
-            + SMuFLMetadata.advanceWidthSs(dynamic.getType().getGlyph());
+    double advanceRightOffsetSs() {
+        return advanceLeftOffsetSs() + SMuFLMetadata.advanceWidthSs(glyph());
     }
 
-    public static Footprint footprint(ElementColumn column, DynamicAttachment dynamic) {
+    /**
+     * @param lineColumns the columns of the line that holds the element
+     * @return the horizontal extent of the ink
+     */
+    public Footprint footprint(LineColumns lineColumns) {
         return new Footprint(
-            column.getXSs() + inkLeftOffsetSs(column.getElement(), dynamic),
-            widthSs(dynamic));
+            lineColumns.require(element).getXSs() + inkLeftOffsetSs(), inkSs().widthSs());
     }
 }

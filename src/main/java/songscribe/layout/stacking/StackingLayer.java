@@ -65,12 +65,6 @@ final class StackingLayer {
         return extents;
     }
 
-    <E extends OffsetMark & IntrinsicHeight> void stackAtAnchor(
-        E element, Footprint footprint, StaffAnchor anchor) {
-
-        placeAtInnerEdge(element, Outline.flat(footprint), anchoredInnerEdge(footprint, anchor));
-    }
-
     /**
      * The placement is reserved and returned, not recorded, for a caller that records it as a
      * {@link LayoutResult.DecorationLayout.Typeset}. The mark is reserved as one flat box that

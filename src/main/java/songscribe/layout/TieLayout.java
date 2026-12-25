@@ -220,15 +220,10 @@ public final class TieLayout {
     /** @param end the end of the tie that attaches to the note of {@code column} */
     private static double attachedXSs(Line.TiePlacement placement, ElementColumn column, SpanEnd end) {
         var attachment = Attachment.at(seatSs(placement));
-        var noteheadWidthSs = column.getElement().getType().getElementWidthSs();
-        var centerXSs = column.getXSs() + noteheadWidthSs / 2;
-        var edgeOffsetSs = attachment == Attachment.CENTER ? 0 : noteheadWidthSs / 2;
+        var edgeOffsetSs = attachment == Attachment.CENTER ? 0 : column.getNoteheadWidthSs() / 2;
         var inwardOffsetSs = edgeOffsetSs + NOTE_HEAD_GAP_SS;
 
-        return switch (end) {
-            case LEFT -> centerXSs + inwardOffsetSs;
-            case RIGHT -> centerXSs - inwardOffsetSs;
-        };
+        return column.getNoteheadCenterXSs() + end.inwardSign() * inwardOffsetSs;
     }
 
     /** @return the distance from the center of the tied notes to the ends of the tie, on the side of the arc */

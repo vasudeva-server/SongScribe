@@ -26,5 +26,15 @@ package songscribe.layout;
 public enum SpanEnd {
 
     LEFT,
-    RIGHT
+    RIGHT;
+
+    /**
+     * @return 1 when the span is to the right of this end, and -1 when it is to the left
+     */
+    public int inwardSign() {
+        return switch (this) {
+            case LEFT -> 1;
+            case RIGHT -> -1;
+        };
+    }
 }
