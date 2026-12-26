@@ -59,7 +59,13 @@ public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
     }
 
     /**
-     * @return the left X of the ink of each hyphen that is spread over {@code gap}, at least one
+     * @param gap the room between two syllables, which the hyphens of a word are spread over
+     * @return the left X of the ink of each hyphen, in the coordinates of {@code gap}
+     * @invariant the result holds one hyphen for each whole {@link #hyphenCellWidthSs} of the width
+     *     of the gap, and one where the gap is narrower than that
+     * @invariant the ink centers of two adjacent hyphens are {@link #hyphenCellWidthSs} apart
+     * @invariant the ink centers of the first and the last hyphen are equally far from the ends of
+     *     the gap on their side
      */
     public List<Double> spreadHyphenXSs(Footprint gap) {
         var cellWidthSs = hyphenCellWidthSs();

@@ -42,6 +42,9 @@ public final class SlideRenderer {
     private SlideRenderer() {
     }
 
+    /**
+     * Each slide takes its own color, not the one that is set on {@code g2}.
+     */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         var elementCount = invariants.line().effectiveElementCount();
 

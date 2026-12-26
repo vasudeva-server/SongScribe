@@ -29,9 +29,9 @@ import songscribe.layout.TextBlock;
 import songscribe.util.GraphicsState;
 
 /**
- * Renders text annotations attached to notes. An annotation that a lint finding names keeps its
- * own color and gets the {@link AnnotationSquiggle} in {@link ScoreColors#getLintColor()}, under
- * its last line's baseline and as wide as its widest line.
+ * Renders text annotations. Each is selectable on its own, so each takes its own color. An
+ * annotation that a lint finding names keeps that color and gets the {@link AnnotationSquiggle} in
+ * {@link ScoreColors#getLintColor()}.
  */
 public final class AnnotationRenderer {
 

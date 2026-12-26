@@ -33,7 +33,8 @@ import songscribe.layout.Footprint;
 import songscribe.util.GraphicsState;
 
 /**
- * Draws the hyphens and the melisma lines of one line of music.
+ * Draws the hyphens and the melisma lines of one line of music. Each takes its own color, not the one
+ * that is set on the graphics.
  */
 public final class LyricConnectorRenderer {
 

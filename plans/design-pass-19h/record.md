@@ -8,16 +8,17 @@ Run by `/design-pass 19h` — register row `19h + 19i + 19j`, *Attachment, lyric
 `PlacedAttachment.java`, `DecorationContentRenderer.java`, `AnnotationRenderer.java`, `MetronomeRenderer.java`,
 `SongTempoMarkRenderer.java`, `GlyphAttachmentRenderer.java`, `LyricTextRenderer.java`,
 `LyricConnectorRenderer.java`, `AttributionRenderer.java`; and `src/main/java/songscribe/dom/GlyphAttachment.java`.
-Tests: no test class names a type of the target.
+Tests: `src/test/java/songscribe/layout/LyricWidthsTest.java`
+(`LyricWidths.spreadHyphenXSs`, which step 3 placed outside the target).
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -153,9 +154,6 @@ findings document rather than argued where it was found. Harvested at step 9 to
   is reached through a public `getInstance()` from `LineRenderer.renderSlides`,
   `LineRenderer.renderPendingConnectGlissando` and `ui/component/score/GraceGlissandoPreviewOverlay.java:63`.
   `guides/conventions/singletons.md` forbids that form in a new class. It is not in the target.
-
-- **→ Step 5.** The spread of hyphens over a gap is an algorithm that no test covers. Step 3 places it on
-  `layout/LyricWidths`, outside the target.
 
 ## Domain promises decided
 

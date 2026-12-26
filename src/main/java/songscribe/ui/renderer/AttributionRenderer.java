@@ -26,9 +26,9 @@ import songscribe.layout.TextBlock;
 import songscribe.util.GraphicsState;
 
 /**
- * Draws the song's attribution block above the right end of the first line's staff. The block
- * can never be selected, hovered or played back, so it always paints in
- * {@link ScoreColors#ELEMENT_COLOR}. */
+ * Draws the song's attribution block. The block can never be selected, hovered or played back, so
+ * it always paints in {@link ScoreColors#ELEMENT_COLOR}.
+ */
 public final class AttributionRenderer {
 
     private AttributionRenderer() {
@@ -49,7 +49,7 @@ public final class AttributionRenderer {
     }
 
     /**
-     * The caller supplies the staff-space transform the score view would otherwise establish.
+     * The block's top-left corner is at the origin of {@code g2}.
      */
     public static void renderAtOrigin(TextBlock content, Graphics2D g2) {
         try (var _ = GraphicsState.save(g2)) {

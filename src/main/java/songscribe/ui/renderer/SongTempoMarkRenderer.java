@@ -25,9 +25,8 @@ import java.awt.Graphics2D;
 import songscribe.util.GraphicsState;
 
 /**
- * Draws the song's tempo at the right edge of the first line's staff header. A double-click
- * on the mark opens the tempo dialog, but the mark can never be selected, hovered or played back,
- * so it always paints in {@link ScoreColors#ELEMENT_COLOR}.
+ * Draws the song's tempo mark. The mark can never be selected, hovered or played back, so it
+ * always paints in {@link ScoreColors#ELEMENT_COLOR}.
  */
 public final class SongTempoMarkRenderer {
 

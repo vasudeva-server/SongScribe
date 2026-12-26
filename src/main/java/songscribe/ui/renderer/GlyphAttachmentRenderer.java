@@ -27,7 +27,10 @@ import songscribe.dom.GlyphAttachment;
 import songscribe.layout.DecorationLayout;
 import songscribe.util.GraphicsState;
 
-/** Draws the attachments that are one glyph each. */
+/**
+ * Draws the attachments that are one glyph each. Each is selectable on its own, so each takes its
+ * own color.
+ */
 final class GlyphAttachmentRenderer {
 
     private GlyphAttachmentRenderer() {
