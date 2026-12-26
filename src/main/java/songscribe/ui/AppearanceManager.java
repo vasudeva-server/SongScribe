@@ -20,8 +20,6 @@
 package songscribe.ui;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
@@ -34,7 +32,6 @@ import songscribe.lookandfeel.AppLookAndFeel;
 import songscribe.lookandfeel.Shade;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.util.SystemShadeDetector;
 
 /**
  * Makes the app show the appearance that the user chose.
@@ -51,8 +48,8 @@ public final class AppearanceManager {
 
     private static final Bindings PROCESS_BINDINGS = new Bindings();
 
-    private static final Runnable SYSTEM_SHADE_LISTENER =
-        () -> SwingUtilities.invokeLater(AppearanceManager::followPreference);
+    private static final SystemShadeDetector SYSTEM_SHADE =
+        new SystemShadeDetector(() -> SwingUtilities.invokeLater(AppearanceManager::followPreference));
 
     private AppearanceManager() {
     }
@@ -64,7 +61,7 @@ public final class AppearanceManager {
 
     private static void followPreference() {
         var shade = trackPreferredShade();
-        var installedShade = FlatLaf.isLafDark() ? Shade.DARK : Shade.LIGHT;
+        var installedShade = AppLookAndFeel.installedShade();
 
         if (shade != installedShade) {
             applyShade(shade);
@@ -74,19 +71,15 @@ public final class AppearanceManager {
     private static Shade trackPreferredShade() {
         var preference = PREFERENCE.get();
 
-        // Register before the read of the system's shade: a change between a read and a later
-        // registration is never reported.
+        // Start the watch before the read of the system's shade: a change between a read and a
+        // later start is never reported.
         if (preference == Appearance.SYSTEM) {
-            SystemShadeDetector.registerListener(SYSTEM_SHADE_LISTENER);
+            SYSTEM_SHADE.startWatching();
         } else {
-            SystemShadeDetector.removeListener(SYSTEM_SHADE_LISTENER);
+            SYSTEM_SHADE.stopWatching();
         }
 
-        return switch (preference) {
-            case DARK -> Shade.DARK;
-            case LIGHT -> Shade.LIGHT;
-            case SYSTEM -> SystemShadeDetector.shade();
-        };
+        return preference.shade(SYSTEM_SHADE::shade);
     }
 
     private static void applyShade(Shade shade) {
@@ -104,12 +97,7 @@ public final class AppearanceManager {
     private static void install(Shade shade) {
         var lookAndFeel = AppLookAndFeel.forPlatform(shade);
 
-        try {
-            UIManager.setLookAndFeel(lookAndFeel.create());
-        } catch (UnsupportedLookAndFeelException e) {
-            throw new IllegalStateException("Cannot install the look and feel " + lookAndFeel, e);
-        }
-
+        lookAndFeel.install();
         LOG.info("Theme: {}", lookAndFeel);
     }
 }

@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  * Every {@code msgSend*} method wraps any failure of the native call in an
  * {@link IllegalStateException} naming the signature that failed.
  */
-public final class ObjC {
+final class ObjC {
 
     private static final Linker LINKER = Linker.nativeLinker();
 
@@ -67,8 +67,6 @@ public final class ObjC {
     private static final MethodHandle MSG_SEND_RET_LONG;
 
     private static final MethodHandle MSG_SEND_RET_RECT;
-
-    private static final MethodHandle MSG_SEND_VOID;
 
     private static final MethodHandle AUTORELEASE_POOL_PUSH;
 
@@ -121,8 +119,6 @@ public final class ObjC {
             FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         MSG_SEND_RET_LONG = downcall(objc, "objc_msgSend",
             FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        MSG_SEND_VOID = downcall(objc, "objc_msgSend",
-            FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         AUTORELEASE_POOL_PUSH = downcall(objc, "objc_autoreleasePoolPush",
             FunctionDescriptor.of(ValueLayout.ADDRESS));
         AUTORELEASE_POOL_POP = downcall(objc, "objc_autoreleasePoolPop",
@@ -148,9 +144,19 @@ public final class ObjC {
      *
      * @param y bottom edge
      */
-    public record NsRect(double x, double y, double width, double height) {
-        public double maxX() {
+    record NsRect(double x, double y, double width, double height) {
+        double maxX() {
             return x + width;
+        }
+    }
+
+    /** A registered Objective-C selector, distinct in type from the object that receives it. */
+    static final class Selector {
+
+        private final MemorySegment address;
+
+        private Selector(MemorySegment address) {
+            this.address = address;
         }
     }
 
@@ -167,7 +173,7 @@ public final class ObjC {
         return LINKER.downcallHandle(symbol, descriptor);
     }
 
-    public static MemorySegment objcClass(String name) {
+    static MemorySegment objcClass(String name) {
         try (var arena = Arena.ofConfined()) {
             return (MemorySegment) OBJC_GET_CLASS.invoke(arena.allocateFrom(name));
         } catch (Throwable t) {
@@ -175,80 +181,71 @@ public final class ObjC {
         }
     }
 
-    public static MemorySegment selector(String name) {
+    static Selector selector(String name) {
         try (var arena = Arena.ofConfined()) {
-            return (MemorySegment) SEL_REGISTER_NAME.invoke(arena.allocateFrom(name));
+            return new Selector((MemorySegment) SEL_REGISTER_NAME.invoke(arena.allocateFrom(name)));
         } catch (Throwable t) {
             throw asRuntime("sel_registerName(" + name + ')', t);
         }
     }
 
-    public static MemorySegment msgSend(MemorySegment receiver, MemorySegment selector) {
+    static MemorySegment msgSend(MemorySegment receiver, Selector selector) {
         try {
-            return (MemorySegment) MSG_SEND.invoke(receiver, selector);
+            return (MemorySegment) MSG_SEND.invoke(receiver, selector.address);
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL)", t);
         }
     }
 
-    public static MemorySegment msgSend(MemorySegment receiver, MemorySegment selector, MemorySegment arg) {
+    static MemorySegment msgSend(MemorySegment receiver, Selector selector, MemorySegment arg) {
         try {
-            return (MemorySegment) MSG_SEND_ID.invoke(receiver, selector, arg);
+            return (MemorySegment) MSG_SEND_ID.invoke(receiver, selector.address, arg);
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL, id)", t);
         }
     }
 
-    public static MemorySegment msgSend(MemorySegment receiver, MemorySegment selector, long arg) {
+    static MemorySegment msgSend(MemorySegment receiver, Selector selector, long arg) {
         try {
-            return (MemorySegment) MSG_SEND_LONG.invoke(receiver, selector, arg);
+            return (MemorySegment) MSG_SEND_LONG.invoke(receiver, selector.address, arg);
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL, NSInteger)", t);
         }
     }
 
-    public static void msgSendVoid(MemorySegment receiver, MemorySegment selector, boolean flag) {
+    static void msgSendVoid(MemorySegment receiver, Selector selector, boolean flag) {
         try {
-            MSG_SEND_BOOL_ARG.invoke(receiver, selector, (byte) (flag ? 1 : 0));
+            MSG_SEND_BOOL_ARG.invoke(receiver, selector.address, (byte) (flag ? 1 : 0));
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL, BOOL)", t);
         }
     }
 
-    public static void msgSendVoid(MemorySegment receiver, MemorySegment selector) {
+    static boolean msgSendBoolean(MemorySegment receiver, Selector selector) {
         try {
-            MSG_SEND_VOID.invoke(receiver, selector);
-        } catch (Throwable t) {
-            throw asRuntime("objc_msgSend(id, SEL) -> void", t);
-        }
-    }
-
-    public static boolean msgSendBoolean(MemorySegment receiver, MemorySegment selector) {
-        try {
-            return (byte) MSG_SEND_RET_BOOL.invoke(receiver, selector) != 0;
+            return (byte) MSG_SEND_RET_BOOL.invoke(receiver, selector.address) != 0;
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL) -> BOOL", t);
         }
     }
 
-    public static long msgSendLong(MemorySegment receiver, MemorySegment selector) {
+    static long msgSendLong(MemorySegment receiver, Selector selector) {
         try {
-            return (long) MSG_SEND_RET_LONG.invoke(receiver, selector);
+            return (long) MSG_SEND_RET_LONG.invoke(receiver, selector.address);
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL) -> NSInteger", t);
         }
     }
 
-    /**
-     * Has no nil-receiver behavior a caller can test for: a nil receiver yields an undefined or
-     * empty rectangle with nothing to mark it wrong. Check the receiver first.
-     *
-     * @param receiver must not be nil
-     */
-    public static NsRect msgSendRect(MemorySegment receiver, MemorySegment selector) {
+    /** @return {@code null} when the receiver is nil */
+    static @Nullable NsRect msgSendRect(MemorySegment receiver, Selector selector) {
+        if (receiver.address() == 0) {
+            return null;
+        }
+
         try (var arena = Arena.ofConfined()) {
             var rect = (MemorySegment) MSG_SEND_RET_RECT.invoke(
-                (SegmentAllocator) arena, receiver, selector
+                (SegmentAllocator) arena, receiver, selector.address
             );
 
             return new NsRect(
@@ -263,7 +260,7 @@ public final class ObjC {
     }
 
     /** Returns {@code null} when the string pointer is {@code nil}. */
-    public static @Nullable String nsStringToJava(MemorySegment nsString) {
+    static @Nullable String nsStringToJava(MemorySegment nsString) {
         if (nsString.address() == 0) {
             return null;
         }
@@ -283,7 +280,7 @@ public final class ObjC {
      * The result is valid only within the enclosing autorelease pool (see
      * {@link #withAutoreleasePool}).
      */
-    public static MemorySegment javaToNsString(String value) {
+    static MemorySegment javaToNsString(String value) {
         try (var arena = Arena.ofConfined()) {
             return msgSend(objcClass("NSString"), selector("stringWithUTF8String:"), arena.allocateFrom(value));
         }
@@ -293,7 +290,7 @@ public final class ObjC {
      * Extract any Java values you need from native objects before returning. The body may
      * return {@code null}.
      */
-    public static <T extends @Nullable Object> T withAutoreleasePool(Supplier<T> body) {
+    static <T extends @Nullable Object> T withAutoreleasePool(Supplier<T> body) {
         MemorySegment pool;
 
         try {
@@ -306,9 +303,9 @@ public final class ObjC {
 
         try {
             result = body.get();
-        } catch (RuntimeException bodyException) {
-            popQuietly(pool, bodyException);
-            throw bodyException;
+        } catch (Throwable bodyThrowable) {
+            popQuietly(pool, bodyThrowable);
+            throw bodyThrowable;
         }
 
         try {

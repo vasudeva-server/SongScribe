@@ -25,8 +25,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
-import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -105,11 +103,7 @@ public abstract class UnitTest {
         // UIManager is process-global and work queued on the event thread outlives the test that
         // queued it, so any class can meet a control that reads the theme. A field initializer of
         // a subclass can read it too.
-        try {
-            UIManager.setLookAndFeel(AppLookAndFeel.LIGHT.create());
-        } catch (UnsupportedLookAndFeelException e) {
-            throw new ExceptionInInitializerError(e);
-        }
+        AppLookAndFeel.LIGHT.install();
     }
 
     @BeforeAll

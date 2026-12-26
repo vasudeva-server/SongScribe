@@ -47,9 +47,6 @@ public final class MacWindowControls {
      */
     private static final long NS_WINDOW_STYLE_MASK_UTILITY = 1L << 4;
 
-    /** Reported until a window exists to measure. */
-    private static final double UNMEASURED_ZOOM_CONTROL_RIGHT_EDGE = 69;
-
     /** The measured edge, or {@code null} until a measurement succeeds. */
     private static @Nullable Double measuredZoomControlRightEdge = null;
 
@@ -63,10 +60,10 @@ public final class MacWindowControls {
      *
      * <p>Call on the event dispatch thread.
      *
-     * @return the right edge in points; before any window exists to measure,
-     *         {@link #UNMEASURED_ZOOM_CONTROL_RIGHT_EDGE}
+     * @return the right edge in points, or {@code null} while the app owns no window that can be
+     *         measured
      */
-    public static double zoomControlRightEdge() {
+    public static @Nullable Double zoomControlRightEdge() {
         var edge = measuredZoomControlRightEdge;
 
         if (edge == null) {
@@ -74,7 +71,7 @@ public final class MacWindowControls {
             measuredZoomControlRightEdge = edge;
         }
 
-        return edge == null ? UNMEASURED_ZOOM_CONTROL_RIGHT_EDGE : edge;
+        return edge;
     }
 
     /**
@@ -109,10 +106,12 @@ public final class MacWindowControls {
 
                 var control = ObjC.msgSend(window, standardWindowButton, NS_WINDOW_ZOOM_BUTTON);
 
-                if (control.address() != 0) {
+                var controlFrame = ObjC.msgSendRect(control, frame);
+
+                if (controlFrame != null) {
                     // -frame is in the superview's space, whose origin is the
                     // window's corner, so the x it reports needs no conversion.
-                    return ObjC.msgSendRect(control, frame).maxX();
+                    return controlFrame.maxX();
                 }
             }
 

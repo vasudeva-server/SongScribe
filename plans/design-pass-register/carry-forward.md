@@ -357,7 +357,7 @@ the reason for it is still in hand.
   `PrefsKey.DIALOG_GEOMETRY`. `prefs/PrefsKey.DialogGeometriesKind` (`prefs/PrefsKey.java:298`) converts it, so
   `DialogGeometryStore` holds no state and no JSON name. The preference is keyed by the simple name of the
   dialog class.
-- **→ Pass 26f3, Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
+- **→ Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
   `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
   refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
   store then has no list of keys and cannot write each default.
@@ -572,13 +572,6 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 26f3.** Pass 26a rewrote `ui/AppearanceManager` and `util/SystemShadeDetector` in its check,
-  without a review of them as a system. It refused a recovery when a theme change fails
-  (`AppearanceManager.applyShade`, `:92`): a write of the old preference left the preference and the windows
-  in disagreement, so the failure goes to the handler for uncaught exceptions. It wrote no unit test for the
-  order of registration and read (`trackPreferredShade`, `:74`) or for a failed native read
-  (`SystemShadeDetector.readShade`, `:140`), because neither can be arranged through the public API.
-  `e2e/SystemAppearanceTest` and its driver `e2e/AppearanceDriver` were changed by pass 26a and are untriaged.
 - **→ Pass 23h.** `e2e/PreferencesDialogTest.testTheScaleButtonKeepsItsPlayingColorAfterAThemeChange` was
   added by pass 26a and is untriaged.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.

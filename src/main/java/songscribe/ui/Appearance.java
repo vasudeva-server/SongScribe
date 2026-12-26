@@ -19,6 +19,9 @@
 */
 package songscribe.ui;
 
+import java.util.function.Supplier;
+
+import songscribe.lookandfeel.Shade;
 import songscribe.prefs.PrefsValue;
 
 
@@ -39,6 +42,14 @@ public enum Appearance implements PrefsValue {
     @Override
     public String storedValue() {
         return key;
+    }
+
+    public Shade shade(Supplier<Shade> systemShade) {
+        return switch (this) {
+            case DARK -> Shade.DARK;
+            case LIGHT -> Shade.LIGHT;
+            case SYSTEM -> systemShade.get();
+        };
     }
 
 }

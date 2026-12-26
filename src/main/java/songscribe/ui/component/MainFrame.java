@@ -571,8 +571,6 @@ public class MainFrame extends JFrame {
             titleBarLabel.setFont(new Font(".AppleSystemUIFont", Font.BOLD, MAC_TITLE_FONT_SIZE));
 
             if (IS_MACOS_TAHOE_OR_LATER) {
-                positionTitleAfterWindowControls();
-
                 // FlatLaf republishes the control bounds when the native window
                 // appears and on every full-screen toggle. The measurement itself
                 // never changes; the indent does, because full screen hides the
@@ -753,9 +751,17 @@ public class MainFrame extends JFrame {
         var isFullScreen = FlatNativeMacLibrary.isLoaded() &&
             FlatNativeMacLibrary.isWindowFullScreen(this);
 
-        var controlsWidth = isFullScreen
-            ? 0
-            : (int) Math.round(MacWindowControls.zoomControlRightEdge());
+        var controlsWidth = 0;
+
+        if (!isFullScreen) {
+            var controlsRightEdge = MacWindowControls.zoomControlRightEdge();
+
+            if (controlsRightEdge == null) {
+                return;
+            }
+
+            controlsWidth = (int) Math.round(controlsRightEdge);
+        }
 
         titleBarLabel.setBorder(
             BorderFactory.createEmptyBorder(0, controlsWidth + MAC_TITLE_CONTROLS_GAP, 0, 0)

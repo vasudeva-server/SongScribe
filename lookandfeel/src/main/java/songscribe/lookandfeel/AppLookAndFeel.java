@@ -20,6 +20,8 @@
 package songscribe.lookandfeel;
 
 import java.util.function.Supplier;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
@@ -59,6 +61,18 @@ public enum AppLookAndFeel {
             case LIGHT -> SystemInfo.isMacOS ? MAC_LIGHT : LIGHT;
             case DARK -> SystemInfo.isMacOS ? MAC_DARK : DARK;
         };
+    }
+
+    public static Shade installedShade() {
+        return FlatLaf.isLafDark() ? Shade.DARK : Shade.LIGHT;
+    }
+
+    public void install() {
+        try {
+            UIManager.setLookAndFeel(create());
+        } catch (UnsupportedLookAndFeelException e) {
+            throw new IllegalStateException("Cannot install the look and feel " + this, e);
+        }
     }
 
     public FlatLaf create() {
