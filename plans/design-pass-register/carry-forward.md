@@ -298,7 +298,7 @@ the reason for it is still in hand.
 - **→ Pass 25v.** The state of the tuplet menu is in a `SelectionCache` of `SelectionCoordinator`
   (`ui/selection/SelectionCoordinator.java:76`, `:464`), and `invalidateSelectionCaches` (`:468`) clears it. Hold no
   answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
-  (`ui/component/ScoreViewController.java:116`) is there only so that the selection is corrected before any other
+  (`ui/component/ScoreViewController.java:118`) is there only so that the selection is corrected before any other
   handler of a song change reads it.
 - **→ Pass 25o.** Pass 20b added `testADynamicNotePastedInsideAHairpinArrivesWithoutItAndOneUndoRemovesTheNote` and
   `testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem` to `e2e/ChangeReportTest`. They are
@@ -306,8 +306,11 @@ the reason for it is still in hand.
 - **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
-    move and announces once at the release, and because `ScoreViewController.editSelection` must clear
-    the selection in silence: an announcement there restores old action states.
+    move and announces once at the release, and because `ScoreViewController.editSelection`
+    (`ui/component/ScoreViewController.java:530`) clears the selection in a `whenAccepted` follow-up, which runs
+    before the handlers of `SongDidChangeNotification` invalidate the layouts. It announces with
+    `score.clearSelection()` after the edit (`:534`). No handler that fails on an earlier announcement was
+    looked for.
   - What a mouse press leaves for the click is one value, `LineSelectionHandler.extensionTarget`, and the
     rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
     every early return, and ends the band at every release. A new early return in the press goes after
@@ -321,13 +324,12 @@ the reason for it is still in hand.
 - **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:170-171`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:96`), and
   its Javadoc (`:92-95`) needs only "after `ScoreViewController`'s handler", which runs at
-  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:123`, `:305`, `:310`). Pass 14a checked
+  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:118`, `:282`, `:283`). Pass 14a checked
   `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
   written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
-  `ui/component/TupletPopupButton.java:78` (`LOW`), `ui/action/TrillAction.java:91` (`LOW`),
-  `ui/action/TupletAction.java:105` (`LOW`)
-  and `ActionReflector.songDidChangeReflectSelection` (`LOW`, and `message/HandlerPriority.java:13-14`
-  names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
+  `ui/component/TupletPopupButton.java:78` (`LOW`), `ui/action/TrillAction.java:86` (`LOW`),
+  `ui/action/TupletAction.java:107` (`LOW`)
+  and `ActionReflector.songDidChange` (`ui/action/ActionReflector.java:142`, `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
@@ -873,3 +875,21 @@ the reason for it is still in hand.
 - **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
+- **→ Pass 22.** `ActionReflector` alone saves and restores the user's choices, and only when a selection starts and
+  goes. `GraceModeManager` calls only `reflectElement` (`ui/edit/GraceModeManager.java:627`), to show the host of a
+  grace note. It saves nothing, restores nothing, and sets the enabled state of no action: `UIAction.updateEnabledState`
+  works that out from the flags of each action. Pass 26e added
+  `testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback` to `e2e/GraceEntryTest`. It is
+  untriaged, as the rest of that class is.
+- **→ Pass 24a.** `UIAction.actionPerformed` (`ui/action/UIAction.java:460`) describes the selection again after every
+  `Reflectable` action, so no action does that for itself. `Reflectable.admittedOf` (`:173`) is the one walk over the
+  elements that an action acts on. `applyToSelectionIfActive` (`:720`) returns a `SelectionActionApplier.Outcome`,
+  because an edit that the line has no room for is not an edit that was made. A lit `StickyUIAction` stays lit when it
+  is chosen again.
+- **→ Pass 24d, Pass 26f9.** Two places give an action `DISABLE_WHEN_LINE_SELECTED`.
+  `NotationMenu.disableWhenLineSelected` (`ui/menu/NotationMenu.java:99-107`) sets it on each action that the menu holds
+  when it is built, which is the only `setFlags` call on an action that the caller does not own. `TupletAction` declares
+  it (`ui/action/TupletAction.java:73`), because its items join the menu when the submenu opens. Decide on one owner. Do
+  not delete the flag of `TupletAction` while the menu sets it on the others.
+- **→ Pass 25v.** Pass 26e added `testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack` to
+  `e2e/CommandUndoTest`. It is untriaged.

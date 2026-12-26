@@ -9,9 +9,9 @@ reviewed.
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
-- `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
-  `ScoreFocusedEditAction`, `ToggleUIAction`
-- `ui`: `EditResult`, `FlatLafKey`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
+- `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `PreferenceToggleAction`,
+  `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
+- `ui`: `EditResult`, `FitRefusals`, `FlatLafKey`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
   `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
