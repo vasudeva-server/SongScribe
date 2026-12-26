@@ -97,7 +97,7 @@ public final class SelectionActionApplier {
             }
 
             /**
-             * @param writes writes to elements of {@code line}, in index order
+             * @param writes writes to elements of {@code line}, at most one for each element
              * @return {@code null} when {@code writes} is empty
              */
             public static @Nullable Writing of(Line line, List<PlannedWrite<?>> writes) {
@@ -131,8 +131,8 @@ public final class SelectionActionApplier {
     }
 
     /**
-     * The undo step's op-name is the pending one the action set. A refusal leaves the score
-     * untouched and creates no undo step.
+     * The undo step takes the pending op-name, which the caller has set. A refusal leaves the
+     * score untouched, creates no undo step, and has already told the user.
      */
     static void apply(
         ScoreView score,

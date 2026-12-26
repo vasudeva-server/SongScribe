@@ -6,18 +6,20 @@ Run by `/design-pass 26e` — register row `26e + 20c`, *Fit refusals and action
 
 **Target.** Production: `src/main/java/songscribe/ui/FitRefusals.java`,
 `src/main/java/songscribe/ui/action/ActionReflector.java`,
-`src/main/java/songscribe/ui/action/SelectionActionApplier.java`. Tests: no test class names a type of
-the target. `src/test/java/songscribe/e2e/SelectionActionStatesTest.java` reaches it through the app.
-`src/test/java/songscribe/ui/action/ReflectableTest.java` tests `UIAction.Reflectable.appliesTo`.
+`src/main/java/songscribe/ui/action/SelectionActionApplier.java`. Tests:
+`src/test/java/songscribe/ui/action/ActionReflectorTest.java` tests `ActionReflector`.
+`src/test/java/songscribe/e2e/SelectionActionStatesTest.java` reaches the target through the app.
+`src/test/java/songscribe/ui/action/ReflectableTest.java` tests `UIAction.Reflectable.appliesTo`
+and `describes`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: it dissolves types. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

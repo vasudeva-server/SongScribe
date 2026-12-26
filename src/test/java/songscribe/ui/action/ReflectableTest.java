@@ -42,7 +42,7 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
 
 /**
- * Which runs of elements a {@link UIAction.Reflectable} applies to.
+ * Which runs of elements a {@link UIAction.Reflectable} applies to, and which it describes.
  */
 class ReflectableTest extends UnitTest {
 
@@ -51,8 +51,12 @@ class ReflectableTest extends UnitTest {
     /**
      * @param admits  the elements that the action acts on
      * @param refuses the elements that it cannot toggle
+     * @param matches the elements that have what the action gives
      */
-    private record PredicateAction(Predicate<StaffElement> admits, Predicate<StaffElement> refuses)
+    private record PredicateAction(
+        Predicate<StaffElement> admits,
+        Predicate<StaffElement> refuses,
+        Predicate<StaffElement> matches)
         implements UIAction.Reflectable<StaffElement> {
 
         @Override
@@ -62,7 +66,7 @@ class ReflectableTest extends UnitTest {
 
         @Override
         public boolean matchesElement(StaffElement element) {
-            return false;
+            return matches.test(element);
         }
 
         @Override
@@ -96,12 +100,34 @@ class ReflectableTest extends UnitTest {
         Predicate<StaffElement> none = _ -> false;
 
         return Stream.of(
-            new ApplicabilityCase("every admitted element toggles", new PredicateAction(notes, none), true),
+            new ApplicabilityCase("every admitted element toggles", new PredicateAction(notes, none, none), true),
             new ApplicabilityCase("a refusal on an element not admitted",
-                new PredicateAction(notes, element -> !notes.test(element)), true),
+                new PredicateAction(notes, element -> !notes.test(element), none), true),
             new ApplicabilityCase("one admitted element refuses",
-                new PredicateAction(notes, element -> element.getType() == ElementType.CROTCHET), false),
-            new ApplicabilityCase("nothing admitted", new PredicateAction(none, none), false));
+                new PredicateAction(notes, element -> element.getType() == ElementType.CROTCHET, none), false),
+            new ApplicabilityCase("nothing admitted", new PredicateAction(none, none, none), false));
+    }
+
+    /**
+     * @param described whether the action describes a quaver, a rest and a crotchet
+     */
+    private record DescriptionCase(String description, PredicateAction action, boolean described) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<DescriptionCase> descriptionCases() {
+        Predicate<StaffElement> notes = element -> !element.getType().isRest();
+        Predicate<StaffElement> none = _ -> false;
+
+        return Stream.of(
+            new DescriptionCase("every admitted element matches", new PredicateAction(notes, none, notes), true),
+            new DescriptionCase("one admitted element differs",
+                new PredicateAction(notes, none, element -> element.getType() == ElementType.QUAVER), false),
+            new DescriptionCase("nothing admitted", new PredicateAction(none, none, notes), false));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -111,5 +137,12 @@ class ReflectableTest extends UnitTest {
         var elementRange = Objects.requireNonNull(ElementRangeInLine.allEffectiveElements(line));
 
         assertThat(testCase.action().appliesTo(elementRange)).isEqualTo(testCase.applicable());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("descriptionCases")
+    void testAnActionDescribesElementsWhenItAdmitsOneAndEveryAdmittedOneMatches(DescriptionCase testCase) {
+        assertThat(testCase.action().describes(List.of(quaver(), crotchetRest(), crotchet())))
+            .isEqualTo(testCase.described());
     }
 }

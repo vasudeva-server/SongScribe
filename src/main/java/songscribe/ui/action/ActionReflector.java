@@ -40,11 +40,13 @@ import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
- * Keeps the toolbar actions in step with the score's selection.
+ * Keeps the toolbar actions in step with what the score describes: the selection, or in grace
+ * mode the host note.
  * <p>
- * While something is selected, the actions describe the selection rather than the user's
- * standing choices, so their states are saved as a selection becomes active and restored when
- * it goes away.
+ * While the actions describe something other than the user's standing choices, the choices are
+ * saved, and a restore brings them back. Each restore discards the whole of what was saved.
+ * <p>
+ * An instance lives for the process and cannot be disposed.
  */
 public final class ActionReflector {
 
@@ -82,6 +84,8 @@ public final class ActionReflector {
     }
 
     private <T> List<T> collectActions(Class<? extends T> type, Predicate<? super UIAction> filter) {
+        // Read the registry on each call: this object is constructed before Actions.initialize,
+        // so a list taken at construction is empty for good.
         return Actions.allActions().stream()
             .filter(action -> filter.test(action) && type.isInstance(action))
             .<T>map(type::cast)
@@ -113,6 +117,14 @@ public final class ActionReflector {
         );
     }
 
+    /**
+     * Saves the selected and enabled states of each {@link UIAction.Reflectable} action and of
+     * each action with {@link UIAction.Flag#DISABLE_WHEN_BAR_SELECTED}, for a restore to bring
+     * back.
+     *
+     * @effects while states are saved already, a call records nothing, so the states that a
+     *     restore brings back are those of the first call since the last restore
+     */
     public void saveActionStates() {
         if (!savedActionStates.isEmpty()) {
             return;
@@ -141,9 +153,13 @@ public final class ActionReflector {
     }
 
     /**
-     * The restore after a mutation such as a delete: saved enabled states are stale and
-     * re-derived, saved selected states are the user's intent and are kept. Discarding them
-     * would latch both duration action groups empty for the rest of the session.
+     * The restore for after an edit such as a delete: the saved enabled states are stale then,
+     * and the saved selected states are still the user's choice. To discard those too would
+     * latch both duration action groups empty for the rest of the session.
+     *
+     * @effects each saved selectable action gets back its saved selected state, and no enabled
+     *     state changes
+     * @effects nothing stays saved
      */
     public void restoreSelectedActionStates() {
         for (var entry : savedActionStates.entrySet()) {
@@ -157,10 +173,13 @@ public final class ActionReflector {
 
     /**
      * The restore for a mode that disables every action lacking {@code flag}, such as grace mode
-     * with {@link UIAction.Flag#ENABLED_IN_GRACE_MODE}: each such action gets back the enabled
-     * state it had when the states were saved. Selection is not restored, because the mode does
-     * not change the selection of an action it disables, and a selection it does change, such as
-     * the duration group's, is the user's current choice.
+     * with {@link UIAction.Flag#ENABLED_IN_GRACE_MODE}. Selection is not restored, because the
+     * mode does not change the selection of an action it disables, and a selection it does
+     * change, such as the duration group's, is the user's current choice.
+     *
+     * @effects each saved action that lacks {@code flag} gets back its saved enabled state, and
+     *     no selected state changes
+     * @effects nothing stays saved
      */
     public void restoreEnabledStatesLackingFlag(UIAction.Flag flag) {
         for (var entry : savedActionStates.entrySet()) {
@@ -184,7 +203,12 @@ public final class ActionReflector {
         };
     }
 
-    @Handler(priority = HandlerPriority.HIGH)
+    /**
+     * Runs before every handler that changes the state of an action, or a save records what that
+     * handler made of the new selection. {@code TupletAction} has one at
+     * {@link HandlerPriority#HIGH}.
+     */
+    @Handler(priority = HandlerPriority.ABOVE_HIGH)
     public void musicSelectionDidChangeSaveRestoreActionStates(MusicSelectionDidChangeNotification message) {
         switch (effectOfSelection()) {
             case Effect.DescribeRun(var run) -> {
@@ -198,7 +222,10 @@ public final class ActionReflector {
         }
     }
 
-    /** Fires at {@link HandlerPriority#LOW} so it runs after all UIAction handlers. */
+    /**
+     * Runs after {@code UIAction.musicSelectionDidChange}, which would otherwise overwrite the
+     * enabled state that this gives the grace note action.
+     */
     @Handler
     public void musicSelectionDidChangeReflectSelection(MusicSelectionDidChangeNotification message) {
         triggerReflection();
@@ -252,6 +279,10 @@ public final class ActionReflector {
         updateGraceNoteActionEnabled(false);
     }
 
+    /**
+     * Overwrites the selected state of each reflectable action, and saves none: call
+     * {@link #saveActionStates} first where the user's choices must come back.
+     */
     public void reflectElement(StaffElement element) {
         reflect(List.of(element));
     }
