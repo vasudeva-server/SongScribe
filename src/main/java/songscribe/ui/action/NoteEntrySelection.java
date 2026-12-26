@@ -93,6 +93,10 @@ public final class NoteEntrySelection {
         }
     }
 
+    /**
+     * @effects an element made afterwards has no dot, carries no accidental choice and no
+     *     articulation
+     */
     public static void clearNoteDecorations() {
         Actions.DOT_ACTION_GROUP.clearSelection();
         Actions.ACCIDENTAL_ACTION_GROUP.clearSelection();

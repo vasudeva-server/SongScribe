@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
+import songscribe.dom.Accidental;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
@@ -317,6 +318,28 @@ class GraceEntryTest extends E2ETest {
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();
         assertThat(isButtonSelected(Actions.QUARTER_NOTE_ACTION)).as("the toolbar shows the current duration").isTrue();
+    }
+
+    @Test
+    void testTheHostCarriesNoneOfTheAccidentalChosenForItsGraceNote() {
+        score.newSong();
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickToolbarButton(Actions.SHARP_ACTION);
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.awaitHostCanBePlaced();
+
+        app.clickAt(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
+
+        var pair = lineNotes();
+        assertThat(pair).as("the line holds one grace-host pair").hasSize(NOTES_IN_A_PAIR);
+        var graceNote = (NoteElement) pair.getFirst();
+        var host = (NoteElement) pair.getLast();
+        assertThat(AppDriver.readOnEventThread(() -> graceNote.accidentalState().drawn()))
+            .as("the grace note has the sharp that was chosen for it")
+            .isEqualTo(Accidental.SHARP);
+        assertThat(AppDriver.readOnEventThread(() -> host.accidentalState().drawn() == null))
+            .as("the host draws no accidental")
+            .isTrue();
     }
 
     @Test

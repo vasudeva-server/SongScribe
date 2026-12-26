@@ -56,7 +56,9 @@ import songscribe.ui.component.score.PreviewElementManager;
 import static songscribe.message.MessageCenter.post;
 
 /**
- * Manages the grace note pairing state machine.
+ * The entry of a grace note and its host, from the press that places the grace note until the grace
+ * note has a host: either the next note that it is dragged to, or a note that a later click places.
+ * A grace note whose entry ends without a host does not stay on the line.
  *
  * <p>A press held for less than {@value #MIN_DRAG_MILLIS} ms is a click, however far the mouse
  * moves. Only a press held for at least that time can remove or connect the grace note.
@@ -241,7 +243,10 @@ public final class GraceModeManager {
             && element == held.note();
     }
 
-    /** Render-only state: the drag never mutates the element's slide. */
+    /**
+     * The pending glissando is not on the element: the element's slide stays as it was until the
+     * release.
+     */
     public boolean isPendingConnect(StaffElement element) {
         return activeGrace instanceof ButtonHeld held
             && held.outcome() instanceof DragOutcome.Connect
@@ -315,6 +320,7 @@ public final class GraceModeManager {
         return activeGrace instanceof AwaitingHost waiting ? waiting.hostInsertion() : null;
     }
 
+    /** @return true when the event is consumed */
     public boolean mousePressed(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> pressToPlaceGraceNote(lineComponent, e);
@@ -367,6 +373,7 @@ public final class GraceModeManager {
         return true;
     }
 
+    /** @return true when the event is consumed */
     public boolean mouseReleased(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> false;
@@ -393,6 +400,7 @@ public final class GraceModeManager {
         }
     }
 
+    /** @return true when the event is consumed */
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> false;
@@ -405,6 +413,7 @@ public final class GraceModeManager {
         };
     }
 
+    /** @return true when the event is consumed */
     public boolean mouseDragged(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> false;
@@ -453,6 +462,7 @@ public final class GraceModeManager {
         return new DragOutcome.Undecided();
     }
 
+    /** @return true when the event is consumed */
     public boolean mouseClicked(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> false;

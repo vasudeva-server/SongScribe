@@ -109,10 +109,8 @@ public final class InsertionPointMode {
 
         private final Client client;
 
-        /** Names the pending operation. */
         private final InsertionPointOverlay overlay;
 
-        /** Keeps the banner full-bleed on the layered pane. */
         private final ComponentListener overlayBoundsListener;
 
         /** Null means the mouse has not reached a position the client accepts. */
@@ -132,8 +130,6 @@ public final class InsertionPointMode {
     @Nullable
     private PendingPlacement pending = null;
 
-    // The insertion-point marker. One instance for the lifetime of this mode (and thus of
-    // the owning ScoreView) — retargeted and shown/hidden below rather than recreated.
     private final InsertionMarkerOverlay insertionMarkerOverlay;
 
     public InsertionPointMode(ScoreView scoreView) {
@@ -142,8 +138,8 @@ public final class InsertionPointMode {
     }
 
     /**
-     * Not done in the constructor: this mode is built before the view has its border layout and
-     * its main panel, and an overlay needs both.
+     * Call once, after the view has its border layout and its main panel, which the overlay needs.
+     * This mode is built before the view has them.
      */
     public void installOverlay() {
         scoreView.addOverlay(insertionMarkerOverlay);
@@ -214,6 +210,7 @@ public final class InsertionPointMode {
         updateTarget(placement, lineComponent, new ViewPx(mousePosition.x));
     }
 
+    /** Does nothing when no placement is pending. */
     public void cancel() {
         var placement = pending;
 
@@ -232,7 +229,7 @@ public final class InsertionPointMode {
         placement.client.insertionPointModeDidEnd(outcome);
     }
 
-    /** Returns true (consuming the event) whenever a placement is pending. */
+    /** @return true when the event is consumed, which is whenever a placement is pending */
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
         var placement = pending;
 
@@ -259,7 +256,7 @@ public final class InsertionPointMode {
         }
     }
 
-    /** Returns true (consuming the event) whenever a placement is pending. */
+    /** @return true when the event is consumed, which is whenever a placement is pending */
     public boolean mouseClicked(LineComponent lineComponent, MouseEvent e) {
         var placement = pending;
 

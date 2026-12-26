@@ -55,9 +55,6 @@ public final class PasteModeManager implements InsertionPointMode.Client {
             Strings.get(Strings.INSERTION_MODE_PASTE_HINT));
     }
 
-    /**
-     * Every position is accepted; a refusal at a chosen position leaves the mode running.
-     */
     @Override
     public boolean acceptsInsertionIndex(Line line, int index) {
         return true;

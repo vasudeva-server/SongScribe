@@ -38,28 +38,33 @@ public final class LastInsertion {
         MessageSubscription.addProcessListener(INSTANCE);
     }
 
-    // The insertion armed by the placement code, still inside the modification bracket.
-    // It is promoted to lastInsertion when the bracket closes and the song change arrives.
     @Nullable
     private Insertion pendingInsertion = null;
 
-    // The most recent song change that was a placement, or null if the most recent
-    // song change was anything else.
     @Nullable
     private Insertion lastInsertion = null;
 
     private LastInsertion() {}
 
-    /** Null if the most recent song change was not a placement. */
+    /**
+     * @return null when the latest change of a song was neither a placement nor followed by
+     *     {@link #keep}, when the edit of a placement deleted the element that it placed, before the
+     *     first placement or {@code keep}, and after a change of mode or of document until the next
+     *     placement or {@code keep}
+     */
     @Nullable
     public static Insertion get() {
         return INSTANCE.lastInsertion;
     }
 
     /**
-     * For a caller that has already watched an edit commit, so the notification that cleared
-     * the slot has been delivered. Placement goes through {@link EditModeManager#elementWasPlaced}
-     * instead, because it has to name its target from inside the bracket.
+     * For an edit that was no placement. Call it after that edit has committed, because the change
+     * of the song that the edit reports clears an earlier call. A placement goes through
+     * {@link EditModeManager#elementWasPlaced}.
+     *
+     * @param insertion of an element that is in a line
+     * @effects {@link #get} returns {@code insertion} until the next change of a song, of the mode
+     *     or of the document
      */
     public static void keep(Insertion insertion) {
         INSTANCE.lastInsertion = insertion;

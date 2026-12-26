@@ -15,7 +15,7 @@ Run by `/design-pass 22` — register row `22`, *Edit modes*.
 `src/main/java/songscribe/message/notification/InsertionPointModeDidChangeNotification.java`,
 `src/main/java/songscribe/message/notification/PreviewElementDidChangeNotification.java`,
 `src/main/java/songscribe/ui/action/NoteEntrySelection.java`.
-Tests: `src/test/java/songscribe/ui/edit/` holds only its `package-info.java`. These reach the target
+Tests: `src/test/java/songscribe/ui/edit/LastInsertionLifetimeTest.java`. These reach the target
 through the app: `src/test/java/songscribe/e2e/GraceEntryTest.java`,
 `src/test/java/songscribe/e2e/LastInsertionTest.java`, and the manual check
 `src/test/manual/songscribe/ui/edit/GraceNoteEntry.md`.
@@ -25,9 +25,9 @@ through the app: `src/test/java/songscribe/e2e/GraceEntryTest.java`,
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | `e2e/GraceEntryTest.testTheHostCarriesNoneOfTheAccidentalChosenForItsGraceNote` is new and has not run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -121,6 +121,8 @@ for the other rows that it names, without the tag of this pass.
   `testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback` to `e2e/GraceEntryTest`. It is
   untriaged, as the rest of that class is.
 
+- Step 5 triaged `e2e/GraceEntryTest` and `e2e/LastInsertionTest`: every test is kept.
+
 ## Findings raised
 
 Anything surfaced that was not this target's to fix, and anything a step turned
@@ -139,3 +141,5 @@ findings document rather than argued where it was found. Harvested at step 9 to
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+None.

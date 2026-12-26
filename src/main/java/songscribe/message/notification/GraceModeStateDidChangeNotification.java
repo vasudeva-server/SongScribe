@@ -22,5 +22,5 @@ package songscribe.message.notification;
 
 import songscribe.message.Message;
 
-/** Posted when the grace mode state changes. */
+/** Posted when a grace note entry starts or ends. */
 public class GraceModeStateDidChangeNotification extends Message {}

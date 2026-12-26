@@ -39,14 +39,14 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
- * Manages edit mode state for the ScoreView.
+ * The edit mode of the score. Call {@link #init} before any other member.
  */
 public final class EditModeManager {
 
     @Nullable
     private static EditModeManager INSTANCE = null;
 
-    /** Must be called exactly once, during ScoreView construction. */
+    /** Call once. */
     public static void init(ScoreView scoreView) {
         INSTANCE = new EditModeManager(scoreView);
     }
@@ -92,6 +92,7 @@ public final class EditModeManager {
         return instance().previewElementIsVisible;
     }
 
+    /** Showing the preview reports no element to the status bar; {@link #previewElementDidMove} does. */
     public static void setPreviewElementVisible(boolean visible) {
         var manager = instance();
 
@@ -131,8 +132,8 @@ public final class EditModeManager {
     }
 
     /**
-     * For the preview element moved to the place the mouse hovers. Only a visible preview is
-     * reported; a hidden one leaves the status bar as {@link #setPreviewElementVisible} left it.
+     * Call once the preview element is placed where the mouse hovers. A hidden preview is not
+     * reported.
      */
     public static void previewElementDidMove() {
         var manager = instance();
@@ -146,6 +147,10 @@ public final class EditModeManager {
         return instance().previewElement != null;
     }
 
+    /**
+     * Call it while the song of a waiting grace note is still the one that the score shows, because
+     * the removal of the grace note changes that song.
+     */
     public static void cancelWaitingElement() {
         getGraceModeManager().cancel();
         getInsertionPointMode().cancel();
@@ -153,7 +158,8 @@ public final class EditModeManager {
 
     /**
      * For a placement that the edit in progress records. One that no edit records goes through
-     * {@link #elementWasPlacedProvisionally}. A refused edit leaves the preview element as it was.
+     * {@link #elementWasPlacedProvisionally}. The element becomes that of {@link LastInsertion#get}
+     * when the edit commits. A refused edit leaves the preview element as it was.
      *
      * @param elementIndex the index the placed element has now
      */
