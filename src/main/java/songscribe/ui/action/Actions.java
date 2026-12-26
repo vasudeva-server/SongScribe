@@ -171,7 +171,8 @@ public final class Actions {
 
     /**
      * Called once per process, before any constant in this class is first referenced.
-     * Requires {@code mainFrame} to hold its score view.
+     * Requires {@code mainFrame} to hold its score view, and
+     * {@link songscribe.ui.edit.EditModeManager#init} to have run.
      */
     public static void initialize(MainFrame mainFrame) {
         // Constructed here rather than in a static initializer so that merely loading this

@@ -332,6 +332,25 @@ class PlaybackTest extends E2ETest {
         assertThat(enabledStates()).as("on the rest, after playback").isEqualTo(onTheRest);
     }
 
+    @Test
+    void testTheModeButtonAndItsShortcutAreOffDuringPlayback() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            playback.awaitPlaybackStart();
+            assertThat(score.isModeCycleButtonEnabled()).as("the mode button during playback").isFalse();
+            assertThat(app.isEnabled(Actions.CYCLE_MODE_ACTION)).as("the mode shortcut during playback").isFalse();
+        } finally {
+            playback.stopPlayback();
+        }
+
+        playback.awaitPlaybackStop();
+        app.robot().waitForIdle();
+        assertThat(score.isModeCycleButtonEnabled()).as("the mode button after playback").isTrue();
+        assertThat(app.isEnabled(Actions.CYCLE_MODE_ACTION)).as("the mode shortcut after playback").isTrue();
+    }
+
     private void playAndStop() {
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
 

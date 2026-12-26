@@ -58,6 +58,7 @@ import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
+import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
 
 /**
  * Grace entry from the press that places a grace note to the click that places its host, with
@@ -272,7 +273,7 @@ class GraceEntryTest extends E2ETest {
 
         try {
             assertThat(score.isModeCycleButtonEnabled())
-                .as("the mode button is enabled while a grace note waits for its host")
+                .as("the mode button is disabled while a grace note waits for its host")
                 .isFalse();
 
             app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
@@ -285,11 +286,39 @@ class GraceEntryTest extends E2ETest {
 
             playback.awaitPlaybackStop();
             assertThat(score.isModeCycleButtonEnabled())
-                .as("the mode button is enabled after playback stops")
+                .as("the mode button stays disabled after playback stops")
                 .isFalse();
         } finally {
             pressEscape();
         }
+
+        assertThat(score.isModeCycleButtonEnabled()).as("the mode button is enabled after grace entry").isTrue();
+    }
+
+    @Test
+    void testARightClickWhileTheGraceNoteIsHeldDoesNotReleaseIt() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var before = score.elementsOf(FIRST_LINE);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        app.robot().pressMouse(press, LEFT_BUTTON);
+
+        try {
+            app.pause();
+            app.robot().pressMouse(RIGHT_BUTTON);
+            app.robot().releaseMouse(RIGHT_BUTTON);
+            app.pause();
+            holdForADrag();
+            app.robot().moveMouse(new Point(press.x - DRAG_LEFT_VIEW_PX, press.y));
+            app.pause();
+        } finally {
+            app.robot().releaseMouseButtons();
+            app.pause();
+        }
+
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the grace note is still held after the right click, so the drag away removes it")
+            .containsExactlyElementsOf(before);
     }
 
     @Test

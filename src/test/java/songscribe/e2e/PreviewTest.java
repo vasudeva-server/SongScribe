@@ -286,6 +286,37 @@ class PreviewTest extends E2ETest {
             .allSatisfy(name -> assertThat(name).isNotBlank());
     }
 
+    @Test
+    void testAChoiceMadeByKeyShowsInThePreviewUnderThePointer() {
+        score.newSong();
+        hoverAt(MIDDLE_STAFF_LINE);
+
+        app.pressShortcut(Actions.EIGHTH_NOTE_ACTION);
+        app.pressShortcut(Actions.DOT_ACTION);
+
+        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        assertThat(AppDriver.readOnEventThread(preview::getType))
+            .as("the preview takes the duration")
+            .isEqualTo(ElementType.QUAVER);
+        assertThat(AppDriver.readOnEventThread(preview::dots)).as("the preview takes the dot").isEqualTo(Dots.ONE);
+        assertThat(requirePreviewHover().staffPosition())
+            .as("the preview stays under the pointer")
+            .isEqualTo(MIDDLE_STAFF_LINE);
+    }
+
+    @Test
+    void testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader() {
+        score.newSong();
+        hoverAt(MIDDLE_STAFF_LINE);
+        var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
+        var pitchLabel = labelShowing(statusBar, DiatonicPitch.at(MIDDLE_STAFF_LINE.value()).pitchClass().name());
+
+        app.robot().moveMouse(score.staffHeaderPoint(FIRST_LINE));
+        app.pause();
+
+        assertThat(AppDriver.readOnEventThread(pitchLabel::getText)).as("the pitch name").isBlank();
+    }
+
     private JLabel labelShowing(StatusBar statusBar, String text) {
         return (JLabel) app.robot().finder().find(
             statusBar, component -> component instanceof JLabel label && label.isShowing() && text.equals(label.getText()));

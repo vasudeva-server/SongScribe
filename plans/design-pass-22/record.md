@@ -28,9 +28,9 @@ through the app: `src/test/java/songscribe/e2e/GraceEntryTest.java`,
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | `e2e/GraceEntryTest.testTheHostCarriesNoneOfTheAccidentalChosenForItsGraceNote` is new and has not run. |
-| 7 Review | ⏳ | n/a | — | Result: 36 findings confirmed, 35 fixed, and one more defect found by the fixes and fixed. `PreviewElementManager` now owns the whole preview, the press decides who gets the click (`EntryGesture`), `GraceEntry.hostPreviewOn` is the one question about the host preview, and `GraceModeManager` and `PasteModeManager` are now `GraceEntry` and `PastePlacement`. The advisor kept the `@effects` clause of `NoteEntrySelection.clearNoteDecorations` (declined finding) and made `InsertionPointMode.updateTarget` require the layout. The user decided that a click where no host preview shows removes the grace note (*Settled promises*). No finding is open. The fix for a refused paste outside macOS (`MainFrame`) was not tried on another system. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result: 36 findings confirmed, 35 fixed, and one more defect found by the fixes and fixed. `PreviewElementManager` now owns the whole preview, the press decides who gets the click (`EntryGesture`), `GraceEntry.hostPreviewOn` is the one question about the host preview, and `GraceModeManager` and `PasteModeManager` are now `GraceEntry` and `PastePlacement`. The advisor kept the `@effects` clause of `NoteEntrySelection.clearNoteDecorations` (declined finding) and made `InsertionPointMode.updateTarget` require the layout. The user decided that a click where no host preview shows removes the grace note (*Settled promises*). No finding is open. The fix for a refused paste outside macOS (`MainFrame`) was not tried on another system. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. The new, changed and affected e2e methods passed. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

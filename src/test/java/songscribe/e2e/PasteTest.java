@@ -160,6 +160,23 @@ class PasteTest extends E2ETest {
         undo.assertUnmodified(cleanTitle, "after the release");
     }
 
+    @Test
+    void testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+
+        try {
+            score.startPaste();
+
+            assertThat(score.isModeCycleButtonEnabled()).as("the mode button while the paste waits").isFalse();
+        } finally {
+            score.cancelPendingPlacement();
+        }
+
+        assertThat(score.isModeCycleButtonEnabled()).as("the mode button after the paste is cancelled").isTrue();
+    }
+
     private static boolean isPasteEnabled() {
         return AppDriver.readOnEventThread(Actions.PASTE_ACTION::isEnabled);
     }
