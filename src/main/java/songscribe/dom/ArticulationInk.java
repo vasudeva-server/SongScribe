@@ -31,20 +31,45 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public sealed interface ArticulationInk {
 
-    /**
-     * For a glyph pair it is the above-staff glyph's box, which Bravura's glyphs share on both sides.
-     */
-    BBox boundsSs();
+    /** @return the width of the ink, which is the same on both sides of the note */
+    double widthSs();
 
+    /** @return the height of the ink, which is the same on both sides of the note */
+    double heightSs();
+
+    /** @return the box of the ink that is drawn on {@code side}, around the ink's own origin */
+    BBox boundsSs(Direction side);
+
+    /** The two glyphs must have boxes of one width and one height. */
     record Glyphs(SMuFLGlyph above, SMuFLGlyph below) implements ArticulationInk {
+
+        public Glyphs {
+            var aboveBox = SMuFLMetadata.bboxSs(above);
+            var belowBox = SMuFLMetadata.bboxSs(below);
+
+            if (aboveBox.widthSs() != belowBox.widthSs() || aboveBox.heightSs() != belowBox.heightSs()) {
+                throw new IllegalArgumentException(
+                    above + " and " + below + " differ in size: " + aboveBox + ", " + belowBox);
+            }
+        }
 
         public SMuFLGlyph on(Direction side) {
             return side.isUp() ? above : below;
         }
 
         @Override
-        public BBox boundsSs() {
-            return SMuFLMetadata.bboxSs(above);
+        public double widthSs() {
+            return SMuFLMetadata.bboxSs(above).widthSs();
+        }
+
+        @Override
+        public double heightSs() {
+            return SMuFLMetadata.bboxSs(above).heightSs();
+        }
+
+        @Override
+        public BBox boundsSs(Direction side) {
+            return SMuFLMetadata.bboxSs(on(side));
         }
     }
 
@@ -52,7 +77,17 @@ public sealed interface ArticulationInk {
     record Outline(Shape shape) implements ArticulationInk {
 
         @Override
-        public BBox boundsSs() {
+        public double widthSs() {
+            return shape.getBounds2D().getWidth();
+        }
+
+        @Override
+        public double heightSs() {
+            return shape.getBounds2D().getHeight();
+        }
+
+        @Override
+        public BBox boundsSs(Direction side) {
             var bounds = shape.getBounds2D();
 
             return new BBox(bounds.getMinX(), bounds.getMinY(), bounds.getMaxX(), bounds.getMaxY());

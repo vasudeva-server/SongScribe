@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
@@ -102,7 +100,7 @@ public final class KeyChangeElement extends StructuralElement {
         return new KeySignatureExtent(previousKey(), key);
     }
 
-    public List<Key.DrawnAccidental> drawnAccidentals() {
+    public Key.AccidentalRun drawnAccidentals() {
         return extent().accidentals();
     }
 

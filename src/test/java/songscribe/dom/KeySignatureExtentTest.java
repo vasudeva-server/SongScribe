@@ -57,20 +57,11 @@ class KeySignatureExtentTest extends UnitTest {
     /** The flat key every sharp key here is reached from, for the same reason. */
     private static final Key CANCELLED_FLAT_KEY = Key.THREE_FLATS;
 
-    /** The natural whose neighbour each kerning band is read off. */
-    private static final int REFERENCE_NATURAL_SP = 0;
-
-    /** A neighbour far enough below that natural that its left edge clears the natural's right. */
-    private static final int CLEAR_NEIGHBOUR_SP = 7;
-
-    /** A neighbour one position nearer, where the two edges meet at a corner. */
-    private static final int TOUCHING_NEIGHBOUR_SP = 6;
-
     @Test
     void testRestatingTheKeyAlreadyInEffectDrawsNothing() {
         var extent = new KeySignatureExtent(Key.TWO_SHARPS, Key.TWO_SHARPS);
 
-        assertThat(extent.accidentals()).isEmpty();
+        assertThat(extent.accidentals().accidentals()).isEmpty();
         assertThat(extent.widthSs()).isZero();
     }
 
@@ -86,79 +77,95 @@ class KeySignatureExtentTest extends UnitTest {
         OVERLAPPING
     }
 
-    private static double referenceKerningSs(Kerning band) {
-        return switch (band) {
-            case NONE -> kerningSs(REFERENCE_NATURAL_SP, CLEAR_NEIGHBOUR_SP);
-            case TOUCHING -> kerningSs(REFERENCE_NATURAL_SP, TOUCHING_NEIGHBOUR_SP);
-            case OVERLAPPING -> kerningSs(REFERENCE_NATURAL_SP, REFERENCE_NATURAL_SP);
-        };
+    /**
+     * The kerning between the natural at {@code index} of the cancellation of {@code cancelledKey}
+     * and the one after it, read off the laid out run as what separates them beyond the natural's
+     * ink.
+     */
+    private static double kerningSs(Key cancelledKey, int index) {
+        var naturals = Key.NO_ACCIDENTALS.accidentalsFrom(cancelledKey).accidentals();
+
+        return naturals.get(index + 1).xSs() - naturals.get(index).xSs()
+            - Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_NATURAL);
     }
 
-    /**
-     * The kerning a natural at {@code naturalSp} owes an accidental at {@code neighbourSp}, read
-     * off {@link Key.DrawnAccidental#advanceSs} as the difference between its advance with that
-     * neighbour and its advance with none — the only way to reach the kerning amount, since
-     * {@code naturalKerningSs} is private to {@link Key.DrawnAccidental}.
-     */
-    private static double kerningSs(int naturalSp, int neighbourSp) {
-        var natural = new Key.DrawnAccidental(SMuFLGlyph.ACCIDENTAL_NATURAL, naturalSp, 0.0);
-        var neighbour = new Key.DrawnAccidental(SMuFLGlyph.ACCIDENTAL_SHARP, neighbourSp, 0.0);
-
-        return natural.advanceSs(neighbour) - natural.advanceSs(null);
+    private static double referenceKerningSs(Kerning band) {
+        return switch (band) {
+            case NONE -> kerningSs(Key.SEVEN_SHARPS, 1);
+            case TOUCHING -> kerningSs(Key.SEVEN_FLATS, 0);
+            case OVERLAPPING -> kerningSs(Key.SEVEN_FLATS, 1);
+        };
     }
 
     @Test
     void testTheThreeKerningBandsWidenAsTheNeighbourClosesIn() {
         assertThat(referenceKerningSs(Kerning.NONE))
             .as("a neighbour the natural's right edge clears is not pushed away at all")
-            .isZero();
+            .isCloseTo(0, within(TOLERANCE_SS));
 
         assertThat(referenceKerningSs(Kerning.TOUCHING))
             .as("a neighbour touching at the corners is pushed away a little")
-            .isPositive();
+            .isGreaterThan(TOLERANCE_SS);
 
         assertThat(referenceKerningSs(Kerning.OVERLAPPING))
             .as("a neighbour overlapping the natural's right edge is pushed away further")
-            .isGreaterThan(referenceKerningSs(Kerning.TOUCHING));
+            .isGreaterThan(referenceKerningSs(Kerning.TOUCHING) + TOLERANCE_SS);
     }
 
     /**
-     * One pair of neighbouring accidentals in a cancellation, the left one a natural.
+     * One pair of neighbouring naturals in a cancellation.
      *
      * @param description  the case, as the test's display name
-     * @param naturalSp    the natural's staff position
-     * @param neighbourSp  the staff position of the accidental to its right
+     * @param cancelledKey the key being cancelled
+     * @param index        the index of the left natural of the pair
      * @param expected     the band the pair falls in
      */
-    private record KerningCase(String description, int naturalSp, int neighbourSp, Kerning expected) {}
+    private record KerningCase(String description, Key cancelledKey, int index, Kerning expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     /**
-     * Three pairs a real cancellation produces, each in both orders. The reverse of a pair is a
-     * different case rather than the same one: the natural's right edge and its neighbour's left
-     * edge sit at different heights on the glyph, so swapping which of the two is the natural
-     * moves the pair to another band.
+     * Every pair of neighbours a real cancellation produces. The natural's right edge and its
+     * neighbour's left edge sit at different heights on the glyph, so a neighbour a given distance
+     * above the natural and one the same distance below it fall in different bands.
      */
     static Stream<KerningCase> kerningCases() {
         return Stream.of(
-            new KerningCase("a natural three positions below its neighbour touches it",
-                0, -3, Kerning.TOUCHING),
-            new KerningCase("the same two positions the other way round overlap",
-                -3, 0, Kerning.OVERLAPPING),
-            new KerningCase("a natural four positions below its neighbour clears it",
-                -1, -5, Kerning.NONE),
-            new KerningCase("the same two positions the other way round overlap",
-                -5, -1, Kerning.OVERLAPPING),
-            new KerningCase("a natural four positions above its neighbour overlaps it",
-                -3, 1, Kerning.OVERLAPPING),
-            new KerningCase("the same two positions the other way round clear",
-                1, -3, Kerning.NONE));
+            new KerningCase("flats B-E: a neighbor three positions above touches",
+                Key.SEVEN_FLATS, 0, Kerning.TOUCHING),
+            new KerningCase("flats E-A: a neighbor four positions below overlaps",
+                Key.SEVEN_FLATS, 1, Kerning.OVERLAPPING),
+            new KerningCase("flats A-D: a neighbor three positions above touches",
+                Key.SEVEN_FLATS, 2, Kerning.TOUCHING),
+            new KerningCase("flats D-G: a neighbor four positions below overlaps",
+                Key.SEVEN_FLATS, 3, Kerning.OVERLAPPING),
+            new KerningCase("flats G-C: a neighbor three positions above touches",
+                Key.SEVEN_FLATS, 4, Kerning.TOUCHING),
+            new KerningCase("flats C-F: a neighbor four positions below overlaps",
+                Key.SEVEN_FLATS, 5, Kerning.OVERLAPPING),
+            new KerningCase("sharps F-C: a neighbor three positions below overlaps",
+                Key.SEVEN_SHARPS, 0, Kerning.OVERLAPPING),
+            new KerningCase("sharps C-G: a neighbor four positions above is clear",
+                Key.SEVEN_SHARPS, 1, Kerning.NONE),
+            new KerningCase("sharps G-D: a neighbor three positions below overlaps",
+                Key.SEVEN_SHARPS, 2, Kerning.OVERLAPPING),
+            new KerningCase("sharps D-A: a neighbor three positions below overlaps",
+                Key.SEVEN_SHARPS, 3, Kerning.OVERLAPPING),
+            new KerningCase("sharps A-E: a neighbor four positions above is clear",
+                Key.SEVEN_SHARPS, 4, Kerning.NONE),
+            new KerningCase("sharps E-B: a neighbor three positions below overlaps",
+                Key.SEVEN_SHARPS, 5, Kerning.OVERLAPPING));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kerningCases")
     void testANaturalPushesItsNeighbourAwayByTheBandTheirEdgesFallIn(KerningCase testCase) {
-        assertThat(kerningSs(testCase.naturalSp(), testCase.neighbourSp()))
-            .isEqualTo(referenceKerningSs(testCase.expected()));
+        assertThat(kerningSs(testCase.cancelledKey(), testCase.index()))
+            .isCloseTo(referenceKerningSs(testCase.expected()), within(TOLERANCE_SS));
     }
 
     /**
@@ -199,7 +206,8 @@ class KeySignatureExtentTest extends UnitTest {
     ) {
         var sourceKey = testCase.sourceKey();
         var newKey = testCase.newKey();
-        var accidentals = newKey.accidentalsFrom(sourceKey);
+        var run = newKey.accidentalsFrom(sourceKey);
+        var accidentals = run.accidentals();
 
         if (sourceKey == newKey) {
             assertThat(accidentals).as("restating the key in effect draws nothing").isEmpty();
@@ -213,45 +221,36 @@ class KeySignatureExtentTest extends UnitTest {
             .as("the cancelling naturals, then the new key's own accidentals")
             .hasSize(naturalCount + newKey.accidentalCount());
 
-        var widthSs = 0.0;
+        var penXSs = 0.0;
 
         for (var index = 0; index < accidentals.size(); index++) {
             var accidental = accidentals.get(index);
             var isNatural = index < naturalCount;
-            var isFirstOfSecondGroup = naturalCount > 0 && index == naturalCount;
 
             assertThat(accidental.glyph())
                 .as("accidental %d is drawn as %s", index, isNatural ? "a natural" : "the key's own")
                 .isEqualTo(isNatural ? SMuFLGlyph.ACCIDENTAL_NATURAL : ownGlyph);
 
-            assertThat(accidental.leadingGapSs())
-                .as("only the first accidental past the cancellation is pushed off the group "
-                    + "before it (accidental %d)", index)
-                .isEqualTo(isFirstOfSecondGroup
-                    ? Key.DrawnAccidental.CANCELLATION_TO_KEY_GAP_SS
-                    : 0.0);
+            // Only the first accidental past the cancellation is pushed off the group before it.
+            if (naturalCount > 0 && index == naturalCount) {
+                penXSs += Key.DrawnAccidental.CANCELLATION_TO_KEY_GAP_SS;
+            }
+
+            assertThat(accidental.xSs())
+                .as("accidental %d follows the ink and the kerning of those before it", index)
+                .isCloseTo(penXSs, within(TOLERANCE_SS));
 
             // A natural is kerned only against a neighbour inside its own group: the gap that
             // separates the two groups already holds the last natural off what follows it.
-            var kerningSs = index + 1 < naturalCount
-                ? kerningSs(
-                    accidental.staffPositionSp(), accidentals.get(index + 1).staffPositionSp())
-                : 0.0;
+            var kerningSs = index + 1 < naturalCount ? kerningSs(sourceKey, index) : 0.0;
 
-            var next = index + 1 < accidentals.size() ? accidentals.get(index + 1) : null;
-
-            assertThat(accidental.advanceSs(next))
-                .as("accidental %d advances by its own ink and the kerning it owes", index)
-                .isCloseTo(
-                    Key.DrawnAccidental.inkWidthSs(accidental.glyph()) + kerningSs,
-                    within(TOLERANCE_SS));
-
-            widthSs += accidental.leadingGapSs() + accidental.advanceSs(next);
+            penXSs += Key.DrawnAccidental.inkWidthSs(accidental.glyph()) + kerningSs;
         }
 
+        assertThat(run.widthSs()).isCloseTo(penXSs, within(TOLERANCE_SS));
         assertThat(new KeySignatureExtent(sourceKey, newKey).widthSs())
             .as("the column reserved is the run laid out")
-            .isCloseTo(widthSs, within(TOLERANCE_SS));
+            .isCloseTo(penXSs, within(TOLERANCE_SS));
     }
 
     /**

@@ -40,6 +40,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
+import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitRegistry;
@@ -455,7 +456,24 @@ public final class LayoutResult {
         BeamLine line,
         Direction direction,
         double thickeningSs,
-        Map<StaffElement, StemLayout> stems) {}
+        Map<StaffElement, StemLayout> stems) {
+
+        private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
+
+        /**
+         * @param stem the layout of a member of this beam
+         * @return how far short of its tip the member's stem is drawn
+         */
+        public double stemInsetSs(StemLayout stem) {
+            // Half the thickened beam tucks the stem inside it, so it does not peek past the outer
+            // edge of an angled beam. French beaming pulls an inner stem back by one further beam
+            // translation per beam that passes straight through it, so it stops at the center of the
+            // innermost beam it carries. The translation comes from the helper BeamGroupRenderer
+            // steps its inner beams by, so the stem lands on the beam at any thickening.
+            return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
+                + stem.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(thickeningSs);
+        }
+    }
 
     /**
      * The outer edge of a beam group's outermost beam: a straight line in layout space, Y-down

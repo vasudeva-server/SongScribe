@@ -20,10 +20,13 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Graphics2D;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
+import songscribe.hit.HitTarget;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
@@ -49,6 +52,12 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
     /** @return the layout of the beam that joins the element, or {@code null} when none does */
     LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants);
 
+    /**
+     * Sets on {@code g2} the color to draw {@code part} of the element in. A preview leaves the color
+     * that the caller set.
+     */
+    void setPartColor(LineInvariants invariants, HitTarget part, Graphics2D g2);
+
     /** An element of the line, at {@code elementIndex}. */
     record InLine(int elementIndex) implements ElementFrame {
 
@@ -73,6 +82,11 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
 
             return beam == null ? null : invariants.layoutResult().requireBeamLayout(beam);
         }
+
+        @Override
+        public void setPartColor(LineInvariants invariants, HitTarget part, Graphics2D g2) {
+            g2.setColor(invariants.highlights().decorationColor(part, elementIndex));
+        }
     }
 
     /** The insertion preview, which is not in the line. It is drawn at the origin of X. */
@@ -96,6 +110,10 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         @Override
         public LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
             return null;
+        }
+
+        @Override
+        public void setPartColor(LineInvariants invariants, HitTarget part, Graphics2D g2) {
         }
     }
 }

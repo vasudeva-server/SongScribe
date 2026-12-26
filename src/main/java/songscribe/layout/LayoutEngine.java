@@ -315,7 +315,7 @@ public class LayoutEngine {
             var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
 
             // How far back French beaming pulls the drawn stem. Resolved here rather
-            // than in StaffElementRenderer so the per-paint path stays a field read.
+            // than in NoteRenderer so the per-paint path stays a field read.
             var frenchShorteningLevels = member.frenchShortening();
 
             if (LogUtils.isTracingBeams(LOG)) {

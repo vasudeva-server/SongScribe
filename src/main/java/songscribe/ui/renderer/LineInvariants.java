@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Song;
+import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricFontMetrics;
@@ -60,5 +61,9 @@ public record LineInvariants(
 
     double layoutYToComponentYSs(double layoutYSs) {
         return middleLineYSs + layoutYSs;
+    }
+
+    double staffPositionToComponentYSs(StaffPosition position) {
+        return layoutYToComponentYSs(position.toSs());
     }
 }

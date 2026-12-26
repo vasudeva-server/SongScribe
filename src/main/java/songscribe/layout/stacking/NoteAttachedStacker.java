@@ -235,20 +235,10 @@ public class NoteAttachedStacker {
         var layer = new StackingLayer(extents, decorationLayouts);
         var host = new ElementAtColumn<>(note, xSs);
 
-        Articulation staccatoArticulation = null;
-        Articulation accentArticulation = null;
-
-        for (var articulation : note.getArticulations()) {
-            switch (articulation.getType()) {
-                case STACCATO -> staccatoArticulation = articulation;
-                case ACCENT -> accentArticulation = articulation;
-            }
-        }
-
         // No tie in the preview: place the staccato, then the accent just outside it —
         // equivalent to the full pipeline with no tie seeded ahead of the two passes.
-        stackStaccatoOnly(staccatoArticulation, layer, host);
-        stackAccentAboveExtents(accentArticulation, layer, host);
+        stackStaccatoOnly(findStaccato(note), layer, host);
+        stackAccentAboveExtents(findAccent(note), layer, host);
 
         return decorationLayouts.build();
     }
@@ -398,7 +388,7 @@ public class NoteAttachedStacker {
     }
 
     private static double widthSs(Articulation articulation) {
-        return articulation.getType().ink().boundsSs().widthSs();
+        return articulation.getType().ink().widthSs();
     }
 
     /**

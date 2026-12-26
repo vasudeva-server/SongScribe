@@ -95,10 +95,10 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         var frame = new ElementFrame.Preview();
 
         return DisplayList.record(g2 -> {
-            StaffElementRenderer.getInstance().render(invariants, frame, element, g2);
+            StaffElementRenderer.render(invariants, frame, element, g2);
 
             if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
-                ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
+                ArticulationRenderer.render(invariants, frame, note, g2);
             }
         });
     }

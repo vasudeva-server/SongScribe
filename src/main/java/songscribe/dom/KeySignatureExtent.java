@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.List;
-
 /**
  * What a key signature draws, and how much room it takes.
  *
@@ -43,7 +41,7 @@ public record KeySignatureExtent(Key previousKey, Key newKey) {
      * @return the accidentals to draw, left to right; empty exactly when {@code newKey} equals
      *     {@code previousKey}, because re-stating the key already in effect draws nothing
      */
-    public List<Key.DrawnAccidental> accidentals() {
+    public Key.AccidentalRun accidentals() {
         return newKey.accidentalsFrom(previousKey);
     }
 

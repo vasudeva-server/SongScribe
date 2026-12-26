@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
+import songscribe.engraving.StaffPosition;
 import songscribe.layout.StaffHeader;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
@@ -34,26 +35,20 @@ import songscribe.util.GraphicsState;
  */
 public final class StaffHeaderRenderer {
 
-    private static final double G_LINE_BELOW_MIDDLE_SS = 1.0;
-
-    private static final StaffHeaderRenderer INSTANCE = new StaffHeaderRenderer();
+    private static final StaffPosition G_LINE = new StaffPosition(2);
 
     private StaffHeaderRenderer() {
     }
 
-    public static StaffHeaderRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(LineInvariants invariants, StaffHeader header, Graphics2D g2) {
-        var clefBaselineYSs = invariants.middleLineYSs() + G_LINE_BELOW_MIDDLE_SS;
+    public static void render(LineInvariants invariants, StaffHeader header, Graphics2D g2) {
+        var clefBaselineYSs = invariants.staffPositionToComponentYSs(G_LINE);
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(ScoreColors.ELEMENT_COLOR);
             ScaledGlyph.atDesignSize(SMuFLGlyph.G_CLEF)
                 .draw(g2, new Point2D.Double(header.clefXSs(), clefBaselineYSs));
             KeySignatureRenderer.drawRun(
-                g2, header.key().signatureAccidentals(), header.keySignatureXSs(), invariants);
+                invariants, header.key().signatureAccidentals(), header.keySignatureXSs(), g2);
         }
     }
 }

@@ -23,8 +23,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.StaffPosition;
 import songscribe.smufl.SMuFLGlyph;
@@ -82,6 +80,17 @@ public enum Key implements Copyable<Key> {
     private static final int[] SHARP_STAFF_POSITIONS = {-4, -1, -5, -2, 1, -3, 0};
 
     private static final List<Key> ALL_KEYS = List.of(values());
+
+    private static final double NATURAL_OVERLAP_KERNING_SS = 0.3;
+
+    private static final double NATURAL_TOUCHING_KERNING_SS = 0.15;
+
+    // LilyPond models each accidental's silhouette on a grid of half staff positions:
+    // on its right side the glyph runs from its descender to its upper right corner,
+    // and its left side is that same span shifted up.
+    private static final int RIGHT_EDGE_DESCENDER = -6;
+    private static final int RIGHT_EDGE_TOP_CORNER = 3;
+    private static final int LEFT_EDGE_SHIFT = 3;
 
     private final int fifths;
     private final int accidentalCount;
@@ -155,9 +164,18 @@ public enum Key implements Copyable<Key> {
     }
 
     /**
-     * One accidental of a key signature or of its cancellation, ready to be laid out.
+     * The accidentals a key signature draws, laid out left to right.
+     *
+     * @param widthSs from the left edge of the run to the pen after its last accidental
      */
-    public record DrawnAccidental(SMuFLGlyph glyph, int staffPositionSp, double leadingGapSs) {
+    public record AccidentalRun(List<DrawnAccidental> accidentals, double widthSs) {}
+
+    /**
+     * One accidental of a key signature or of its cancellation, at its place in the run.
+     *
+     * @param xSs from the left edge of the run
+     */
+    public record DrawnAccidental(SMuFLGlyph glyph, StaffPosition staffPosition, double xSs) {
 
         /**
          * Gap from a cancellation (the run of naturals) to the key signature that follows it,
@@ -165,17 +183,6 @@ public enum Key implements Copyable<Key> {
          * {@value}.
          */
         public static final double CANCELLATION_TO_KEY_GAP_SS = 0.5;
-
-        private static final double NATURAL_OVERLAP_KERNING_SS = 0.3;
-
-        private static final double NATURAL_TOUCHING_KERNING_SS = 0.15;
-
-        // LilyPond models each accidental's silhouette on a grid of half staff positions:
-        // on its right side the glyph runs from its descender to its upper right corner,
-        // and its left side is that same span shifted up.
-        private static final int RIGHT_EDGE_DESCENDER = -6;
-        private static final int RIGHT_EDGE_TOP_CORNER = 3;
-        private static final int LEFT_EDGE_SHIFT = 3;
 
         /**
          * Returns how wide an accidental's ink is, which is how far one key signature accidental
@@ -191,60 +198,6 @@ public enum Key implements Copyable<Key> {
          */
         public static double inkWidthSs(SMuFLGlyph glyph) {
             return SMuFLMetadata.bboxSs(glyph).widthSs();
-        }
-
-        /**
-         * Returns how far the pen moves after drawing this accidental, given what follows it.
-         * <p>
-         * The answer is this glyph's {@linkplain #inkWidthSs ink width}, plus — in the one case
-         * that needs it — the kerning a natural's vertical right edge needs to clear the left edge
-         * of the accidental beside it.
-         * <p>
-         * Every other case answers the plain ink width, so this is total for any {@code next}:
-         *
-         * <ul>
-         *   <li>this accidental is not a natural — a sharp and a flat have no vertical right edge
-         *       to collide with anything;</li>
-         *   <li>{@code next} is {@code null} — nothing follows, so there is nothing to clear;</li>
-         *   <li>{@code next} has a non-zero {@link #leadingGapSs} — kerning stays within a group,
-         *       because a leading gap means {@code next} opens the following group and already
-         *       stands that far off, so the kerning run ends here.</li>
-         * </ul>
-         *
-         * @param next the accidental drawn immediately to the right of this one, or {@code null}
-         *             when this is the last one drawn
-         * @return the advance in staff spaces, never less than this glyph's ink width
-         */
-        public double advanceSs(@Nullable DrawnAccidental next) {
-            var inkWidthSs = inkWidthSs(glyph);
-
-            if (next == null || glyph != SMuFLGlyph.ACCIDENTAL_NATURAL || next.leadingGapSs != 0) {
-                return inkWidthSs;
-            }
-
-            return inkWidthSs + naturalKerningSs(staffPositionSp, next.staffPositionSp);
-        }
-
-        private static double naturalKerningSs(int staffPositionSp, int nextStaffPositionSp) {
-            // SongScribe staff positions grow downward, LilyPond's grow upward.
-            var upwardSp = -staffPositionSp;
-            var nextUpwardSp = -nextStaffPositionSp;
-
-            var rightEdgeBottom = 2 * upwardSp + RIGHT_EDGE_DESCENDER;
-            var rightEdgeTop = 2 * upwardSp + RIGHT_EDGE_TOP_CORNER;
-            var nextLeftEdgeBottom = 2 * nextUpwardSp + RIGHT_EDGE_DESCENDER + LEFT_EDGE_SHIFT;
-            var nextLeftEdgeTop = 2 * nextUpwardSp + RIGHT_EDGE_TOP_CORNER + LEFT_EDGE_SHIFT;
-
-            var overlapBottom = Math.max(rightEdgeBottom, nextLeftEdgeBottom);
-            var overlapTop = Math.min(rightEdgeTop, nextLeftEdgeTop);
-
-            if (overlapTop < overlapBottom) {
-                return 0;
-            }
-
-            return overlapTop > overlapBottom
-                ? NATURAL_OVERLAP_KERNING_SS
-                : NATURAL_TOUCHING_KERNING_SS;
         }
     }
 
@@ -274,24 +227,27 @@ public enum Key implements Copyable<Key> {
      *
      * @param sourceKey the key in effect before the change
      * @return the accidentals to draw, in drawing order; empty when {@code sourceKey} is this key,
-     *         since a key that does not change draws nothing. The returned list is immutable.
+     *         since a key that does not change draws nothing. The run's list is immutable.
      */
-    public List<DrawnAccidental> accidentalsFrom(Key sourceKey) {
-        if (sourceKey == this) {
-            return List.of();
-        }
-
+    public AccidentalRun accidentalsFrom(Key sourceKey) {
         var accidentals = new ArrayList<DrawnAccidental>();
+        var penXSs = 0.0;
 
-        if (cancels(sourceKey)) {
-            accidentals.addAll(groupOf(sourceKey, SMuFLGlyph.ACCIDENTAL_NATURAL, accidentals.size()));
+        if (sourceKey != this) {
+            if (cancels(sourceKey)) {
+                penXSs = appendGroup(accidentals, sourceKey, SMuFLGlyph.ACCIDENTAL_NATURAL, penXSs);
+            }
+
+            if (this != NO_ACCIDENTALS) {
+                if (!accidentals.isEmpty()) {
+                    penXSs += DrawnAccidental.CANCELLATION_TO_KEY_GAP_SS;
+                }
+
+                penXSs = appendGroup(accidentals, this, accidentalGlyph(), penXSs);
+            }
         }
 
-        if (this != NO_ACCIDENTALS) {
-            accidentals.addAll(groupOf(this, accidentalGlyph(), accidentals.size()));
-        }
-
-        return List.copyOf(accidentals);
+        return new AccidentalRun(List.copyOf(accidentals), penXSs);
     }
 
     /**
@@ -306,7 +262,7 @@ public enum Key implements Copyable<Key> {
         return sourceKey != NO_ACCIDENTALS && Integer.signum(sourceKey.fifths) != Integer.signum(fifths);
     }
 
-    public List<DrawnAccidental> signatureAccidentals() {
+    public AccidentalRun signatureAccidentals() {
         return accidentalsFrom(NO_ACCIDENTALS);
     }
 
@@ -314,17 +270,7 @@ public enum Key implements Copyable<Key> {
      * Excludes {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}, which is the caller's to add.
      */
     public double widthSsFrom(Key sourceKey) {
-        var accidentals = accidentalsFrom(sourceKey);
-        var widthSs = 0.0;
-
-        for (var i = 0; i < accidentals.size(); i++) {
-            var accidental = accidentals.get(i);
-            var next = i + 1 < accidentals.size() ? accidentals.get(i + 1) : null;
-
-            widthSs += accidental.leadingGapSs() + accidental.advanceSs(next);
-        }
-
-        return widthSs;
+        return accidentalsFrom(sourceKey).widthSs();
     }
 
     /**
@@ -358,15 +304,50 @@ public enum Key implements Copyable<Key> {
         return isFlatKey() ? Accidental.FLAT : Accidental.SHARP;
     }
 
-    private static List<DrawnAccidental> groupOf(Key key, SMuFLGlyph glyph, int precedingCount) {
+    /**
+     * Appends the signature of {@code key}, drawn in {@code glyph}.
+     *
+     * @return the pen after the group
+     */
+    private static double appendGroup(
+        List<DrawnAccidental> accidentals, Key key, SMuFLGlyph glyph, double startXSs
+    ) {
         var staffPositions = key.isFlatKey() ? FLAT_STAFF_POSITIONS : SHARP_STAFF_POSITIONS;
-        var groupGapSs = precedingCount == 0 ? 0 : DrawnAccidental.CANCELLATION_TO_KEY_GAP_SS;
-        var group = new ArrayList<DrawnAccidental>(key.accidentalCount);
+        var penXSs = startXSs;
 
         for (var i = 0; i < key.accidentalCount; i++) {
-            group.add(new DrawnAccidental(glyph, staffPositions[i], i == 0 ? groupGapSs : 0));
+            accidentals.add(new DrawnAccidental(glyph, new StaffPosition(staffPositions[i]), penXSs));
+            penXSs += DrawnAccidental.inkWidthSs(glyph);
+
+            // Only a natural has a vertical right edge to clear, and only within its own group:
+            // the gap between two groups already holds them apart.
+            if (glyph == SMuFLGlyph.ACCIDENTAL_NATURAL && i + 1 < key.accidentalCount) {
+                penXSs += naturalKerningSs(staffPositions[i], staffPositions[i + 1]);
+            }
         }
 
-        return group;
+        return penXSs;
+    }
+
+    private static double naturalKerningSs(int staffPositionSp, int nextStaffPositionSp) {
+        // SongScribe staff positions grow downward, LilyPond's grow upward.
+        var upwardSp = -staffPositionSp;
+        var nextUpwardSp = -nextStaffPositionSp;
+
+        var rightEdgeBottom = 2 * upwardSp + RIGHT_EDGE_DESCENDER;
+        var rightEdgeTop = 2 * upwardSp + RIGHT_EDGE_TOP_CORNER;
+        var nextLeftEdgeBottom = 2 * nextUpwardSp + RIGHT_EDGE_DESCENDER + LEFT_EDGE_SHIFT;
+        var nextLeftEdgeTop = 2 * nextUpwardSp + RIGHT_EDGE_TOP_CORNER + LEFT_EDGE_SHIFT;
+
+        var overlapBottom = Math.max(rightEdgeBottom, nextLeftEdgeBottom);
+        var overlapTop = Math.min(rightEdgeTop, nextLeftEdgeTop);
+
+        if (overlapTop < overlapBottom) {
+            return 0;
+        }
+
+        return overlapTop > overlapBottom
+            ? NATURAL_OVERLAP_KERNING_SS
+            : NATURAL_TOUCHING_KERNING_SS;
     }
 }

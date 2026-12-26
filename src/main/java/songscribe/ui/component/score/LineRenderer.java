@@ -151,7 +151,7 @@ class LineRenderer {
     }
 
     private void renderLineBeginning(Graphics2D g2, LineInvariants invariants) {
-        StaffHeaderRenderer.getInstance().render(invariants, invariants.layoutResult().staffHeader(), g2);
+        StaffHeaderRenderer.render(invariants, invariants.layoutResult().staffHeader(), g2);
         renderSongTempoMark(g2, invariants);
     }
 
@@ -164,7 +164,6 @@ class LineRenderer {
     }
 
     private void renderElements(Graphics2D g2, LineInvariants invariants) {
-        var noteRenderer = StaffElementRenderer.getInstance();
         var line = invariants.line();
 
         try (var _ = GraphicsState.save(g2)) {
@@ -174,7 +173,7 @@ class LineRenderer {
                 var color = getElementColor(i, invariants);
                 g2.setColor(color);
 
-                noteRenderer.render(invariants, new ElementFrame.InLine(i), element, g2);
+                StaffElementRenderer.render(invariants, new ElementFrame.InLine(i), element, g2);
             }
         }
     }
@@ -247,7 +246,7 @@ class LineRenderer {
         var cautionaryPlacement = invariants.layoutResult().cautionaryPlacement();
 
         if (cautionaryPlacement != null) {
-            KeySignatureRenderer.getInstance().renderCautionary(g2, cautionaryPlacement, invariants);
+            KeySignatureRenderer.renderCautionary(invariants, cautionaryPlacement, g2);
         }
     }
 
@@ -278,7 +277,7 @@ class LineRenderer {
 
         // Tier 1: Articulations (near-note)
         if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
-            ArticulationRenderer.getInstance().render(invariants, frame, note, g2);
+            ArticulationRenderer.render(invariants, frame, note, g2);
         }
 
         AttachmentRenderer.getInstance().render(invariants, frame, element, g2);

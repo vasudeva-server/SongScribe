@@ -111,11 +111,14 @@ public final class StemGeometry {
     }
 
     /**
-     * @param stemLeftXSs the X of the stem's left edge
-     * @return the X of the origin a flag glyph is drawn from, in the coordinates of
-     *     {@code stemLeftXSs}
+     * @param note its type satisfies {@link ElementType#isNoteWithStem()}
+     * @return the X of the origin the note's flag glyph is drawn from, from the note's origin
      */
-    public static double flagOriginXSs(ElementType noteType, double stemLeftXSs) {
+    public static double flagOriginXSs(NoteElement note) {
+        return flagOriginXSs(note.getType(), computeBaseStem(note).stemLeftXSs());
+    }
+
+    private static double flagOriginXSs(ElementType noteType, double stemLeftXSs) {
         // The flag is drawn at its share of the full size but the stem keeps the full width, so the
         // stem edge of the flag is centered on the stem.
         return stemLeftXSs + StemMetrics.thicknessSs() * (1 - noteType.partScales().flag()) / 2;
@@ -145,7 +148,7 @@ public final class StemGeometry {
 
         return SMuFLMetadata.bboxSs(flagGlyph)
             .scale(noteType.partScales().flag())
-            .translateXSs(flagOriginXSs(noteType, computeBaseStem(note).stemLeftXSs()))
+            .translateXSs(flagOriginXSs(note))
             .translateYSs(unbeamedStemTipYSs(note));
     }
 

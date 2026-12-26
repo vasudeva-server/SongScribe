@@ -33,16 +33,10 @@ import songscribe.util.GraphicsState;
 
 public final class BarRenderer {
 
-    private static final BarRenderer INSTANCE = new BarRenderer();
-
     private BarRenderer() {
     }
 
-    public static BarRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
+    public static void render(
         LineInvariants invariants,
         ElementFrame frame,
         BarElement element,

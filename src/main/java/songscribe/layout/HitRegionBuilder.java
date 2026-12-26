@@ -164,14 +164,10 @@ public final class HitRegionBuilder {
             }
 
             for (var articulation : note.getArticulations()) {
-                var layout = decorationLayouts.getDecorationLayout(articulation);
-
-                if (layout != null) {
-                    addRegion(
-                        builder,
-                        decorationHitRectSs(layout),
-                        new HitTarget.Articulation(note, articulation.getType()));
-                }
+                addRegion(
+                    builder,
+                    decorationHitRectSs(decorationLayouts.requireDecorationLayout(articulation)),
+                    new HitTarget.Articulation(note, articulation.getType()));
             }
         }
     }

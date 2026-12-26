@@ -22,11 +22,9 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
-import java.util.List;
 
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
-import songscribe.engraving.Staff;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.util.GraphicsState;
 
@@ -37,13 +35,7 @@ import songscribe.util.GraphicsState;
  */
 public final class KeySignatureRenderer {
 
-    private static final KeySignatureRenderer INSTANCE = new KeySignatureRenderer();
-
     private KeySignatureRenderer() {
-    }
-
-    public static KeySignatureRenderer getInstance() {
-        return INSTANCE;
     }
 
     /**
@@ -51,19 +43,19 @@ public final class KeySignatureRenderer {
      * {@code ElementColumnBuilder} also sized the column from, so the glyphs fill the room layout
      * kept and the hit target sits on the ink. Painted in the color the caller set.
      */
-    public void renderMidLine(
+    public static void renderMidLine(
         LineInvariants invariants,
         ElementFrame frame,
         KeyChangeElement element,
         Graphics2D g2
     ) {
-        drawRun(g2, element.drawnAccidentals(), frame.resolveElementXSs(element, invariants), invariants);
+        drawRun(invariants, element.drawnAccidentals(), frame.resolveElementXSs(element, invariants), g2);
     }
 
-    public void renderCautionary(
-        Graphics2D g2,
+    public static void renderCautionary(
+        LineInvariants invariants,
         CautionaryKeySignature.Placement placement,
-        LineInvariants invariants
+        Graphics2D g2
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(ScoreColors.ELEMENT_COLOR);
@@ -73,7 +65,7 @@ public final class KeySignatureRenderer {
                     g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.middleLineYSs()));
             }
 
-            drawRun(g2, placement.extent().accidentals(), placement.accidentalsXSs(), invariants);
+            drawRun(invariants, placement.extent().accidentals(), placement.accidentalsXSs(), g2);
         }
     }
 
@@ -81,22 +73,16 @@ public final class KeySignatureRenderer {
      * Paints in the color the caller set.
      */
     static void drawRun(
-        Graphics2D g2,
-        List<Key.DrawnAccidental> accidentals,
-        double xPosSs,
-        LineInvariants invariants
+        LineInvariants invariants,
+        Key.AccidentalRun run,
+        double leftXSs,
+        Graphics2D g2
     ) {
-        var middleLineYSs = invariants.middleLineYSs();
-        var penXSs = xPosSs;
-
-        for (var i = 0; i < accidentals.size(); i++) {
-            var accidental = accidentals.get(i);
-            var ySs = middleLineYSs + accidental.staffPositionSp() * Staff.HALF_SPACE_SS;
-            var next = i + 1 < accidentals.size() ? accidentals.get(i + 1) : null;
-
-            penXSs += accidental.leadingGapSs();
-            ScaledGlyph.atDesignSize(accidental.glyph()).draw(g2, new Point2D.Double(penXSs, ySs));
-            penXSs += accidental.advanceSs(next);
+        for (var accidental : run.accidentals()) {
+            var originSs = new Point2D.Double(
+                leftXSs + accidental.xSs(),
+                invariants.staffPositionToComponentYSs(accidental.staffPosition()));
+            ScaledGlyph.atDesignSize(accidental.glyph()).draw(g2, originSs);
         }
     }
 }

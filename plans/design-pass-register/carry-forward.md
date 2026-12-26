@@ -599,7 +599,7 @@ the reason for it is still in hand.
     `StaffElementRun.isSyllableMissingAt`, as the slot of the committed element does. A column built for the
     preview alone would state that rule a second time. `LayoutHitTester.onHoveredElementXSs` needs only the
     reach, and reads `ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED)`.
-- **→ Pass 18o, 18p, 19e, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
+- **→ Pass 18o, 18p, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:218`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
@@ -628,7 +628,7 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/SlideOperations`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 19d, Pass 19e, Pass 19f, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
+- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
   state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
   (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
   properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
@@ -636,16 +636,6 @@ the reason for it is still in hand.
   `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
   restores rendering hints or the composite. A block that must hand those back paints on a copy of the
   graphics, as `LineOverlayComponent.paintComponent` does.
-- **→ Pass 19e.** The preview element is drawn by running the real renderers under
-  `DisplayList.record` (`ui/renderer/DisplayList.java:162`), by decision of pass 19b: `StaffElementRenderer`
-  and `ArticulationRenderer`, with the renderers and helpers that they call for a note, a rest, a barline or
-  a breath mark (`ui/component/score/PreviewElementOverlay.java:97`). Code on that path must not set a clip,
-  so it cannot use `ClipScope.narrow`, and it must not use an image, `clearRect`, `copyArea` or attributed
-  text: each throws `UnsupportedOperationException` while the pointer moves over the score
-  (`ui/renderer/RecordingGraphics2D.java:470-488` for the clip). The replay paints all ink in the preview
-  color, whatever color the renderer set. A SMuFL glyph is recorded as glyph ink only when it is drawn as a
-  string of that one glyph in the music font, at any size. Any other string or glyph vector is replayed as
-  a filled outline, and its bounds are those of the outline.
 - **→ Pass 22, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
   component of an overlay covers every pixel that the overlay paints, which is the contract of
   `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (25l) and for the preview element and
@@ -668,19 +658,16 @@ the reason for it is still in hand.
   the run did not say which. The cause is not known. The timeout message of `AppDriver.awaitReturn`
   (`src/test/java/songscribe/e2e/AppDriver.java:749`) now names the focus owner, the focused window, the
   active window and the state of the glass pane, so read it at the next failure.
-- **→ Pass 19f.** `StaffHeader` and `CautionaryKeySignature` have no common supertype, by decision of pass 18h:
-  add none for the two renderers.
-  The metrics of the header are private to `StaffHeader`; the renderer reads its positions.
 - **→ Pass 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
   the preview, a pending paste and a drag over the staff header.
 - **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
   is untriaged: its subject is the click that replaces the barline of a cautionary.
 - **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeTest` and changed
   `e2e/KeyChangeDriver`; the changes are untriaged.
-- **→ Pass 18q, 19e, 19g.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
+- **→ Pass 18q, 19g.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. A note with no stem
   must not reach them: `ElementColumn.Extents`, `LayoutEngine.calculateUnbeamedStems` and
-  `StaffElementRenderer.renderNoteHead` (before `renderStem` and `ElementFrame.stemLayoutOf`) check for a stem,
+  `NoteRenderer.renderNoteHead` (before `renderStem` and `ElementFrame.stemLayoutOf`) check for a stem,
   `StemGeometry.flagBBoxLocalSs` checks for a flag, and the beam code of `LayoutEngine` and `BeamEnds` passes only
   members of a beam.
   Do not add a `StemmedNoteElement` subtype to carry the fact: which types have a stem would then be stated
@@ -724,7 +711,7 @@ the reason for it is still in hand.
   built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
   lint mark (`ui/component/score/LineSelectionHandler.java:175`), so `HitRegionBuilder` is not its only
   reader. It cannot move to `hit`, which may not import `layout`.
-- **→ Pass 18p, Pass 19e, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 18p, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind
@@ -816,7 +803,7 @@ the reason for it is still in hand.
   dynamics group of any size by one path, `resolvePlacement` and `DynamicPlacement`; add no path for a group
   of one, because a change of a wedge's anchor or of a dynamic's side would then move a lone mark and not a
   grouped one.
-- **→ Pass 18n, Pass 19e.** `ArticulationRenderer` takes `layout.xSs()` as the left edge of the ink, which
+- **→ Pass 18n.** `ArticulationRenderer` takes `layout.xSs()` as the left edge of the ink, which
   is right only while the width of an articulation's layout is the width of `ArticulationInk.boundsSs`. No
   type carries that: a change of the width that the stacker gives an articulation must change the renderer.
 - **→ Pass 19g.** `HairpinShape.Tip` stays in `shape`, apart from `layout`'s `SpanEnd`: `shape` imports no
@@ -826,12 +813,12 @@ the reason for it is still in hand.
   lines show a wedge shorter than the minimum only while their notes fill a line of the fixture's page
   width; a change of spacing that gives those lines room makes them show a full wedge, and nothing reports
   it.
-- **→ Pass 19d, Pass 19e, Pass 19g, Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
+- **→ Pass 19d, Pass 19g, Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
   grace-note preview is the displaced one (`LayoutEngine.displaced`, `ui/component/score/LineRenderer.java:115`).
   So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:32`,
   sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
   (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
-- **→ Pass 19d, Pass 19e, Pass 19g, Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
+- **→ Pass 19d, Pass 19g, Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
   none, and each caller has its own fallback. `decorationColor` takes the index of the owner element (`:345`) or
   none (`:334`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide decide their
   own fact and ask `LineHighlights.colorOf` for its color (`BeamGroupRenderer.java:117,121`,

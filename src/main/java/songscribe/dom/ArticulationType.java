@@ -55,7 +55,7 @@ public enum ArticulationType {
         this.midiDurationPercent = midiDurationPercent;
         this.ink = ink;
 
-        intrinsicHeightSs = ink.boundsSs().heightSs();
+        intrinsicHeightSs = ink.heightSs();
     }
 
     public @Nullable Integer getMidiDurationPercent() {

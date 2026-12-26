@@ -28,23 +28,17 @@ import songscribe.util.GraphicsState;
 
 public final class RestRenderer {
 
-    private static final RestRenderer INSTANCE = new RestRenderer();
-
     private RestRenderer() {
     }
 
-    public static RestRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
+    public static void render(
         LineInvariants invariants,
         ElementFrame frame,
         RestElement element,
         Graphics2D g2
     ) {
         var restXSs = frame.resolveElementXSs(element, invariants);
-        var restYSs = calculateRestYSs(element, invariants.middleLineYSs());
+        var restYSs = invariants.staffPositionToComponentYSs(element.seatSp());
 
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(restXSs, restYSs);
@@ -53,9 +47,5 @@ public final class RestRenderer {
             ScaledGlyph.atDesignSize(element.glyph()).draw(g2, new Point2D.Double());
             DotRowRenderer.draw(g2, DotGeometry.dotRow(element));
         }
-    }
-
-    double calculateRestYSs(RestElement rest, double middleLineYSs) {
-        return middleLineYSs + rest.seatSp().toSs();
     }
 }
