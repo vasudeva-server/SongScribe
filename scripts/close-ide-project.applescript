@@ -9,9 +9,11 @@ on run argv
 
 	set projectPath to item 1 of argv
 
-	-- Remember which app was frontmost when the script was called
+	-- Remember which app was frontmost when the script was called. Keep its bundle identifier,
+	-- because a process name can differ from the name of its app: the process of IntelliJ IDEA is
+	-- "idea". For a name that matches no app, `tell application` opens a dialog and waits.
 	tell application "System Events"
-		set previousApp to name of first application process whose frontmost is true
+		set previousAppId to bundle identifier of first application process whose frontmost is true
 	end tell
 
 	-- Activate IntelliJ IDEA
@@ -46,5 +48,5 @@ on run argv
 	end tell
 
 	-- Return focus to the application that was running when the script started
-	tell application previousApp to activate
+	tell application id previousAppId to activate
 end run
