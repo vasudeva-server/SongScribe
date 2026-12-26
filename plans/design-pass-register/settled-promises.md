@@ -299,6 +299,9 @@ when the user changes the decision.
 - During playback, the hyphen at the start of a line, where a word continues from the line above, is
   highlighted for as long as the syllable on the line above is, and not with the first note of its own line. A
   selection of that first note does not color it. A continued melisma line acts the same way.
+- During playback, every articulation and decoration that lights up with a note, a slide and a tie included, is
+  drawn in the playing color while the note plays, also when the mark itself is selected. A beam, a tuplet, a
+  hairpin and an ending do not light up with a note, so a selected one keeps the selection color.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 - In Preferences, a click on the instrument that is already selected plays one note on it. While the

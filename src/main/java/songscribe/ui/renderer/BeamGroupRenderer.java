@@ -89,33 +89,26 @@ public final class BeamGroupRenderer {
      */
     private static Color beamColor(LineInvariants invariants, Beam beam) {
         var highlights = invariants.highlights();
-        var ownColor = highlights.highlightFor(new HitTarget.Beam(beam));
-
-        if (ownColor != null) {
-            return ownColor;
-        }
-
         var line = invariants.line();
-        var facts = EnumSet.noneOf(ColorPriority.class);
+        var facts = highlights.decorationFacts(new HitTarget.Beam(beam));
+        var noteFacts = EnumSet.noneOf(ColorPriority.class);
         var remainingBeamableNotes = 0;
 
         for (var i = beam.requireAnchorElementIndex(); i <= beam.requireEndElementIndex(); i++) {
             if (highlights.isElementSelected(i)) {
-                facts.add(ColorPriority.SELECTED);
+                noteFacts.add(ColorPriority.SELECTED);
             } else if (highlights.isElementHovered(i)) {
-                facts.add(ColorPriority.HOVERED);
+                noteFacts.add(ColorPriority.HOVERED);
             } else if (line.getElement(i).getType().isBeamable()) {
                 remainingBeamableNotes++;
             }
         }
 
-        if (remainingBeamableNotes >= MIN_REMAINING_BEAMED_NOTES) {
-            return ScoreColors.ELEMENT_COLOR;
+        if (remainingBeamableNotes < MIN_REMAINING_BEAMED_NOTES) {
+            facts.addAll(noteFacts);
         }
 
-        var winner = ColorPriority.decide(facts);
-
-        return winner == null ? ScoreColors.ELEMENT_COLOR : LineHighlights.colorOf(winner);
+        return LineHighlights.colorFor(facts);
     }
 
     /**

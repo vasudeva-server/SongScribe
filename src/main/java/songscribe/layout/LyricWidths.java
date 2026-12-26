@@ -73,7 +73,8 @@ public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
         var offsetSs = (gap.widthSs() - count * cellWidthSs) / 2;
 
         return IntStream.range(0, count)
-            .mapToObj(i -> gap.xSs() + offsetSs + (i + 0.5) * cellWidthSs - hyphenWidthSs / 2)
+            .mapToObj(i -> new Footprint(gap.xSs() + offsetSs + i * cellWidthSs, cellWidthSs))
+            .map(this::centeredHyphenXSs)
             .toList();
     }
 

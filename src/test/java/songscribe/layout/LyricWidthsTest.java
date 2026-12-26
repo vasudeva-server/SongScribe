@@ -62,15 +62,19 @@ class LyricWidthsTest extends UnitTest {
             new GapCase("a gap of three cells and a part", 3.5, 3));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("gapCases")
-    void testSpreadHyphenXSs_holdsOneHyphenForEachWholeCellAndAtLeastOne(GapCase testCase) {
-        assertThat(WIDTHS.spreadHyphenXSs(testCase.gap())).hasSize(testCase.expectedCount());
+    private static Stream<GapCase> multipleHyphenGapCases() {
+        return gapCases().filter(testCase -> testCase.expectedCount() > 1);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("gapCases")
-    void testSpreadHyphenXSs_spacesInkCentersOneCellApart(GapCase testCase) {
+    void testAGapHoldsOneHyphenForEachWholeCellAndAtLeastOne(GapCase testCase) {
+        assertThat(WIDTHS.spreadHyphenXSs(testCase.gap())).hasSize(testCase.expectedCount());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("multipleHyphenGapCases")
+    void testTheInkCentersOfAdjacentHyphensAreOneCellApart(GapCase testCase) {
         var xSs = WIDTHS.spreadHyphenXSs(testCase.gap());
 
         for (var i = 1; i < xSs.size(); i++) {
@@ -81,7 +85,7 @@ class LyricWidthsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("gapCases")
-    void testSpreadHyphenXSs_centersTheHyphensInTheGap(GapCase testCase) {
+    void testTheHyphensAreCenteredInTheirGap(GapCase testCase) {
         var gap = testCase.gap();
         var xSs = WIDTHS.spreadHyphenXSs(gap);
         var firstCenterXSs = xSs.getFirst() + HYPHEN_WIDTH_SS / 2;

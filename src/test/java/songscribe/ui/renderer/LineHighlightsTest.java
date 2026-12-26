@@ -20,7 +20,9 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Color;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -28,9 +30,16 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
+import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricNotes;
 import songscribe.dom.NoteElement;
@@ -38,7 +47,9 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
+import songscribe.hit.HitTarget;
 import songscribe.layout.LyricConnectorLayout.AnchorSyllable;
 import songscribe.layout.LyricConnectorLayout.OnEarlierLine;
 import songscribe.layout.LyricConnectorLayout.OnThisLine;
@@ -54,8 +65,12 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
+import static songscribe.dom.StaffElementFactory.note;
 
 class LineHighlightsTest extends UnitTest {
 
@@ -64,6 +79,9 @@ class LineHighlightsTest extends UnitTest {
     private static final int THIRD_LINE = 2;
 
     private static final AnchorSyllable ON_EARLIER_LINE = new OnEarlierLine();
+
+    /** Not the staff position of a crotchet of {@link songscribe.dom.StaffElementFactory}. */
+    private static final int GLISSANDO_TARGET_POSITION = 2;
 
     private record Place(int lineIndex, int index) {
     }
@@ -125,6 +143,80 @@ class LineHighlightsTest extends UnitTest {
         public String toString() {
             return description;
         }
+    }
+
+    /** A mark that can be selected on its own, and the color that it is drawn in. */
+    private record Mark(HitTarget target, Function<LineHighlights, Color> color) {
+    }
+
+    /**
+     * @param mark          finds the mark on the line at {@code lineIndex}
+     * @param lightingNotes the notes that the mark lights up with
+     */
+    private record MarkCase(
+        String description,
+        Supplier<Song> song,
+        int lineIndex,
+        Function<Line, Mark> mark,
+        List<Place> lightingNotes
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<MarkCase> markCases() {
+        return Stream.concat(
+            marksOfTheFirstNote(),
+            Stream.of(
+                new MarkCase("the half of a tie that leaves a line", notated("0 0 ~", "0 0"),
+                    FIRST_LINE, LineHighlightsTest::firstTieOf, List.of(first(1))),
+                new MarkCase("the half of a tie that enters a line", notated("0 0 ~", "0 0"),
+                    SECOND_LINE, LineHighlightsTest::firstTieOf, List.of(second(0))),
+                new MarkCase("a syllable",
+                    () -> songOfLines(List.of(List.of(syllable("a", SyllableEnd.WORD_END), crotchet()))),
+                    FIRST_LINE, LineHighlightsTest::firstSyllableOf, List.of(first(0))),
+                new MarkCase("a hairpin", LineHighlightsTest::hairpinSong,
+                    FIRST_LINE, LineHighlightsTest::firstHairpinOf, List.of())));
+    }
+
+    /** Marks of the first note of a song, each of which takes every highlight of that note. */
+    private static Stream<MarkCase> marksOfTheFirstNote() {
+        return Stream.of(
+            new MarkCase("an accent", () -> songOfLines(List.of(List.of(accentedCrotchet(), crotchet()))),
+                FIRST_LINE,
+                line -> markOfTheFirstNote(new HitTarget.Articulation(line.noteAt(0), ArticulationType.ACCENT)),
+                List.of(first(0))),
+            new MarkCase("a glissando",
+                () -> songOfLines(List.of(List.of(crotchetWithGlissando(), note(GLISSANDO_TARGET_POSITION)))),
+                FIRST_LINE, line -> markOfTheFirstNote(HitTarget.ofSlide(line.noteAt(0))),
+                List.of(first(0))),
+            new MarkCase("a tie in one line", notated("0 ~ 0 0"),
+                FIRST_LINE, LineHighlightsTest::firstTieOf, List.of(first(0), first(1))));
+    }
+
+    private static Mark markOfTheFirstNote(HitTarget target) {
+        return new Mark(target, highlights -> highlights.decorationColor(target, 0));
+    }
+
+    private static Mark firstTieOf(Line line) {
+        var placement = line.ownedTies().getFirst();
+
+        return new Mark(new HitTarget.Tie(placement.tie()), highlights -> highlights.tieColor(placement));
+    }
+
+    private static Mark firstSyllableOf(Line line) {
+        return new Mark(
+            new HitTarget.Lyric(line.getElement(0), Script.LATIN),
+            highlights -> highlights.getLyricColor(0, Script.LATIN));
+    }
+
+    private static Mark firstHairpinOf(Line line) {
+        var target = new HitTarget.Hairpin(line.spanRegistry().findSpans(Hairpin.class).getFirst());
+
+        return new Mark(target, highlights -> highlights.decorationColor(target));
     }
 
     private static Stream<ReachedCase> reachedCases() {
@@ -337,7 +429,7 @@ class LineHighlightsTest extends UnitTest {
             var selection = mock(SelectionProvider.class);
             when(selection.isElementSelected(0, line)).thenReturn(true);
 
-            var highlights = LineHighlights.builder(line, enteringLine, mock(LintReport.class), selection).build();
+            var highlights = builderOf(song, enteringLine, selection).build();
 
             assertThat(highlights.elementHighlight(0))
                 .as("the first note of line %d is selected", enteringLine)
@@ -346,6 +438,63 @@ class LineHighlightsTest extends UnitTest {
                 .as("the connector that enters line %d", enteringLine)
                 .isEqualTo(ScoreColors.ELEMENT_COLOR);
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markCases")
+    void testASelectedMarkHasThePlayingColorExactlyWhileItsNotePlays(MarkCase testCase) {
+        var song = testCase.song().get();
+        var line = song.getLine(testCase.lineIndex());
+        var mark = testCase.mark().apply(line);
+        var selection = selectionOf(mark, line);
+
+        assertThat(placesOf(song))
+            .as("the song also holds a note that the mark does not light up with")
+            .anySatisfy(place -> assertThat(testCase.lightingNotes()).doesNotContain(place));
+
+        for (var playingNote : placesOf(song)) {
+            var expectedColor = testCase.lightingNotes().contains(playingNote)
+                ? ScoreColors.getPlayingNoteColor()
+                : ScoreColors.getSelectionColor();
+            var highlights = highlightsOf(song, testCase.lineIndex(), playingNote, selection);
+
+            assertThat(mark.color().apply(highlights))
+                .as("the selected mark while %s plays", playingNote)
+                .isEqualTo(expectedColor);
+        }
+    }
+
+    @ParameterizedTest(name = "note {0} plays")
+    @ValueSource(ints = {0, 1})
+    void testATieHasThePlayingColorWhileOneNotePlaysAndTheOtherIsSelected(int playingIndex) {
+        var song = notated("0 ~ 0").get();
+        var line = song.getLine(FIRST_LINE);
+        var selectedIndex = 1 - playingIndex;
+        var selection = mock(SelectionProvider.class);
+        when(selection.isElementSelected(selectedIndex, line)).thenReturn(true);
+
+        var highlights = highlightsOf(song, FIRST_LINE, first(playingIndex), selection);
+
+        assertThat(highlights.elementHighlight(selectedIndex))
+            .as("the note that does not play is selected")
+            .isEqualTo(ScoreColors.getSelectionColor());
+        assertThat(firstTieOf(line).color().apply(highlights)).isEqualTo(ScoreColors.getPlayingNoteColor());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("marksOfTheFirstNote")
+    void testASelectedMarkKeepsTheSelectionColorWhereAnInsertionReplacesItsNote(MarkCase testCase) {
+        var song = testCase.song().get();
+        var line = song.getLine(FIRST_LINE);
+        var mark = testCase.mark().apply(line);
+        var highlights = builderOf(song, FIRST_LINE, selectionOf(mark, line))
+            .setReplacementTarget(new ElementLocation(FIRST_LINE, 0))
+            .build();
+
+        assertThat(highlights.elementHighlight(0))
+            .as("the note has the color of a note that an insertion replaces")
+            .isEqualTo(ScoreColors.REPLACED_ELEMENT_COLOR);
+        assertThat(mark.color().apply(highlights)).isEqualTo(ScoreColors.getSelectionColor());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -420,10 +569,24 @@ class LineHighlightsTest extends UnitTest {
     }
 
     private static LineHighlights highlightsOf(Song song, int lineIndex, Place playingNote) {
-        return LineHighlights
-            .builder(song.getLine(lineIndex), lineIndex, mock(LintReport.class), mock(SelectionProvider.class))
-            .setPlaying(playingAt(song, playingNote))
-            .build();
+        return highlightsOf(song, lineIndex, playingNote, mock(SelectionProvider.class));
+    }
+
+    private static LineHighlights highlightsOf(
+        Song song, int lineIndex, Place playingNote, SelectionProvider selection
+    ) {
+        return builderOf(song, lineIndex, selection).setPlaying(playingAt(song, playingNote)).build();
+    }
+
+    private static LineHighlights.Builder builderOf(Song song, int lineIndex, SelectionProvider selection) {
+        return LineHighlights.builder(song.getLine(lineIndex), lineIndex, mock(LintReport.class), selection);
+    }
+
+    private static SelectionProvider selectionOf(Mark mark, Line line) {
+        var selection = mock(SelectionProvider.class);
+        when(selection.isSelected(mark.target(), line)).thenReturn(true);
+
+        return selection;
     }
 
     private static Place first(int index) {
@@ -503,6 +666,21 @@ class LineHighlightsTest extends UnitTest {
 
     private static Supplier<Song> notated(String... lines) {
         return () -> compactSong(Key.NO_ACCIDENTALS, lines);
+    }
+
+    private static NoteElement accentedCrotchet() {
+        var note = crotchet();
+        ElementWrite.writeDetached(note, new ElementWrite.PutArticulation(new Articulation(ArticulationType.ACCENT)));
+
+        return note;
+    }
+
+    private static Song hairpinSong() {
+        var song = notated("0 0 0").get();
+        var line = song.getLine(FIRST_LINE);
+        addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, new ElementRange(0, 1)));
+
+        return song;
     }
 
     private static Song graceSong() {

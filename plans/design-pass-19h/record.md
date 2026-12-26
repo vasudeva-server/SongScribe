@@ -19,7 +19,7 @@ Tests: `src/test/java/songscribe/layout/LyricWidthsTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Review complete: 11 findings fixed, none open, no workaround. By the user's answer, the playing color now wins over the selection color for every mark that lights up with a note; a beam never lights up, so a selected beam keeps the selection color (tell the user in step 9). On a slide or tie, selection now also wins over the insertion preview and lint colors. The advisor declined four findings: a move of the slide's color rule, a second statement of the graphics unit, a pair type for `HorizontalNudges.Link`, and one extent for `addEnteringHyphens`. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -88,11 +88,12 @@ each turned out to be. Deleted from that file when claimed.
   So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:35`,
   sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
   (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
-- (19h) `ui/renderer/LineHighlights` owns every highlight: `null` means
-  none, and each caller has its own fallback. `decorationColor` takes the index of the owner element (`:345`) or
-  none (`:334`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide decide their
-  own fact and ask `LineHighlights.colorOf` for its color (`BeamGroupRenderer.java:117,121`,
-  `SlideRenderer.java:106`): do not move their rules there.
+- (19h) `ui/renderer/LineHighlights` owns every highlight: `elementHighlight` returns
+  `null` for none, and each caller has its own fallback. `decorationColor` takes the index of the owner element
+  (`:364`) or none (`:354`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide
+  decide their own fact: each collects its facts from `LineHighlights.decorationFacts` and asks
+  `LineHighlights.colorFor` for the color (`BeamGroupRenderer.java:93,111`, `SlideRenderer.java:84,90`): do not move
+  their rules there.
 - (19i) `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:29`) is an extent, a kind
   and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:51`) keeps its width from
   being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to

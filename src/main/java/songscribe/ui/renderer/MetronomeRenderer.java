@@ -28,8 +28,7 @@ import songscribe.layout.MetronomeContent;
 import songscribe.util.GraphicsState;
 
 /**
- * Draws the metronome-style markings: tempo changes and beat changes. Each is selectable on its
- * own, so each takes its own color.
+ * Draws the metronome-style markings.
  */
 public final class MetronomeRenderer {
 

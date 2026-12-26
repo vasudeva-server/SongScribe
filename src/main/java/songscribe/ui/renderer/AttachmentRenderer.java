@@ -35,8 +35,6 @@ public final class AttachmentRenderer {
     }
 
     /**
-     * Each attachment takes its own color, not the one that is set on {@code g2}.
-     *
      * @param frame an element of the line that {@code invariants} lays out, whose layout holds a
      *              decoration layout for each of the element's attachments
      */

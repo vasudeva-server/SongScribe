@@ -30,8 +30,7 @@ import songscribe.util.GraphicsState;
 
 /**
  * Renders per-element lyric syllable text beneath the staff, and the "?" of a missing syllable
- * exactly where a syllable of its width would stand. Each takes its own color, not the one that is
- * set on the graphics.
+ * exactly where a syllable of its width would stand.
  * <p>
  * A syllable is drawn on the same baseline on which the inline lyric editor shows it.
  */

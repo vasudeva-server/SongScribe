@@ -268,7 +268,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
         );
 
-        var labels = columnLabels(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE);
+        var labels = columnLabels(
+            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE));
         BaseDialog.addScrolledFieldRow(section, labels.first(), lyricistField);
         BaseDialog.addSeparator(section);
 
@@ -306,7 +307,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         composerRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         var composerPanel = new JPanel(new BorderLayout(horizontalGap, 0));
-        var sourceLabels = columnLabels(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE);
+        var sourceLabels = columnLabels(
+            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE));
         var composerLabel = sourceLabels.first();
         composerLabel.setLabelFor(composerField);
 
@@ -333,7 +335,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         addHorizontalDivider(section);
 
-        var dateLabels = columnLabels(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE);
+        var dateLabels = columnLabels(
+            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
 
         var datePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         datePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -354,8 +357,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS)
         );
 
-        var labels = columnLabels(
-            Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE);
+        var labels = columnLabels(new ColumnLabelKeys(
+            Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
 
         var mainFrame = getMainFrame();
 
@@ -402,9 +405,11 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     /** The labels of two rows, one above the other, whose fields line up. */
     private record ColumnLabels(JLabel first, JLabel second) {}
 
-    private static ColumnLabels columnLabels(String firstKey, String secondKey) {
-        var firstText = Strings.get(firstKey);
-        var secondText = Strings.get(secondKey);
+    private record ColumnLabelKeys(String first, String second) {}
+
+    private static ColumnLabels columnLabels(ColumnLabelKeys keys) {
+        var firstText = Strings.get(keys.first());
+        var secondText = Strings.get(keys.second());
         var texts = List.of(firstText, secondText);
 
         return new ColumnLabels(new WidestTextLabel(firstText, texts), new WidestTextLabel(secondText, texts));

@@ -25,7 +25,7 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * A mark that is one SMuFL glyph: a fermata or a dynamic.
+ * A mark that is one SMuFL glyph.
  */
 public abstract sealed class GlyphAttachment extends Attachment implements IntrinsicHeight
     permits FermataAttachment, DynamicAttachment {

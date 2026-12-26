@@ -31,7 +31,9 @@ import org.jspecify.annotations.Nullable;
  * <b>The declaration order is the priority.</b> Do not reorder the constants unless a new
  * priority is intended.
  * <p>
- * Selection outranks hover and lint because the selection is what the next Delete removes.
+ * Playing outranks selection, so that during playback every mark that lights up with a note shows
+ * it, a selected mark included. Selection outranks hover and lint because the selection is what the
+ * next Delete removes.
  */
 public enum ColorPriority {
 

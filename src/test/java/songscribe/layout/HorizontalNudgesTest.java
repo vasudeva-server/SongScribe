@@ -41,6 +41,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.StoredLayout;
@@ -59,7 +60,6 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -629,17 +629,44 @@ class HorizontalNudgesTest extends UnitTest {
             .isCloseTo(inkGapDistanceAfterSs(nudged, testCase.leftIndex()), within(TOLERANCE_SS));
     }
 
-    @Test
-    void testTheNotesOnEachSideOfARestInAMelismaStayTheMinimumInkGapApart() {
-        var nudged = layOutMoved(
-            () -> List.of(heldSyllable(), crotchetRest(), carrier(Lyric.Carrier.Kind.MELISMA_END), nextSyllable()),
-            Map.of(2, -CROSSING_NUDGE_SS));
+    /** An element that stands between two notes of a melisma and takes no syllable. */
+    private enum BetweenMelismaNotes {
+        REST(StaffElementFactory::crotchetRest),
+        BARLINE(StaffElementFactory::singleBarline);
+
+        private final Supplier<StaffElement> element;
+
+        BetweenMelismaNotes(Supplier<StaffElement> element) {
+            this.element = element;
+        }
+    }
+
+    private static List<StaffElement> melismaAround(BetweenMelismaNotes between) {
+        return List.of(
+            heldSyllable(), between.element.get(), carrier(Lyric.Carrier.Kind.MELISMA_END), nextSyllable());
+    }
+
+    @ParameterizedTest
+    @EnumSource(BetweenMelismaNotes.class)
+    void testTheNotesOnEachSideOfARestOrABarlineInAMelismaStayTheMinimumInkGapApart(BetweenMelismaNotes between) {
+        var nudged = layOutMoved(() -> melismaAround(between), Map.of(2, -CROSSING_NUDGE_SS));
         var columns = nudged.lineColumns().columns();
 
         assertThat(xSs(nudged, 2) - xSs(nudged, 0))
             .isCloseTo(
                 columns.get(0).touchingDistanceToSs(columns.get(2)) + GapKind.NORMAL.minimumInkGapSs(),
                 within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testARestInsideAMelismaMovesByItsWholeOffset() {
+        Supplier<List<StaffElement>> elements = () -> melismaAround(BetweenMelismaNotes.REST);
+        var spaced = layOutMoved(elements, Map.of());
+        var nudged = layOutMoved(elements, Map.of(1, -CROSSING_NUDGE_SS));
+
+        assertThat(movedSs(spaced, nudged, 1))
+            .as("how far the rest moved")
+            .isCloseTo(-CROSSING_NUDGE_SS, within(TOLERANCE_SS));
     }
 
     private static double firstColumnXSs(LayoutResult layout) {

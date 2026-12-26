@@ -401,7 +401,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             .as("the hyphen starts at the end of the syllable")
             .isCloseTo(syllableBoxRightXSs(opening), within(TOLERANCE_SS));
         assertThat(hyphen.extent().rightXSs())
-            .as("the hyphen is centered against the note that will carry the next syllable")
+            .as("the hyphen ends at the left edge of the note that will carry the next syllable")
             .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
     }
 

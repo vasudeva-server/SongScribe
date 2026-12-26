@@ -231,17 +231,7 @@ public final class LineHighlights {
      * @invariant a {@link Playing} whose note index is past the end of its line makes nothing playing
      */
     public @Nullable Color elementHighlight(int elementIndex) {
-        var facts = positionFacts(elementIndex);
-
-        if (isElementPlaying(elementIndex)) {
-            facts.add(ColorPriority.PLAYING);
-        }
-
-        if (isElementSelected(elementIndex)) {
-            facts.add(ColorPriority.SELECTED);
-        }
-
-        return highlightOf(facts);
+        return highlightOf(elementFacts(elementIndex));
     }
 
     /**
@@ -270,7 +260,7 @@ public final class LineHighlights {
             facts.add(ColorPriority.SELECTED);
         }
 
-        return orElementColor(highlightOf(facts));
+        return colorFor(facts);
     }
 
     /**
@@ -295,7 +285,7 @@ public final class LineHighlights {
             facts.add(ColorPriority.SELECTED);
         }
 
-        return orElementColor(highlightOf(facts));
+        return colorFor(facts);
     }
 
     private Color leadingContinuationColor(Script script) {
@@ -309,48 +299,52 @@ public final class LineHighlights {
             }
         }
 
-        return orElementColor(highlightOf(facts));
+        return colorFor(facts);
     }
 
     /**
      * @param target not a {@link HitTarget.Element}, because this answers for the selection only, and an
      *               element also plays and is hovered
-     * @return {@code null} when nothing highlights the target
+     * @return a new, mutable set
      */
-    public @Nullable Color highlightFor(HitTarget target) {
+    EnumSet<ColorPriority> decorationFacts(HitTarget target) {
         var facts = EnumSet.noneOf(ColorPriority.class);
 
         if (isSelected(target)) {
             facts.add(ColorPriority.SELECTED);
         }
 
-        return highlightOf(facts);
+        return facts;
     }
 
     /**
-     * The color of a note that the tie joins comes before the tie's own, so that a selected range of
-     * notes colors the ties inside it.
+     * @param ownerIndex the index of the note that the decoration belongs to
+     * @return a new, mutable set
+     */
+    EnumSet<ColorPriority> decorationFacts(HitTarget target, int ownerIndex) {
+        var facts = decorationFacts(target);
+        facts.addAll(elementFacts(ownerIndex));
+
+        return facts;
+    }
+
+    /**
+     * The facts that hold for each of its notes on this line hold for the tie also, so that a selected
+     * range of notes colors the ties inside it.
      */
     Color tieColor(Line.TiePlacement placement) {
         var range = placement.range();
+        var facts = decorationFacts(new HitTarget.Tie(placement.tie()));
 
         if (placement.holdsAnchor()) {
-            var anchorColor = elementHighlight(range.begin());
-
-            if (anchorColor != null) {
-                return anchorColor;
-            }
+            facts.addAll(elementFacts(range.begin()));
         }
 
         if (placement.holdsEnd()) {
-            var endColor = elementHighlight(range.end());
-
-            if (endColor != null) {
-                return endColor;
-            }
+            facts.addAll(elementFacts(range.end()));
         }
 
-        return decorationColor(new HitTarget.Tie(placement.tie()));
+        return colorFor(facts);
     }
 
     /**
@@ -358,32 +352,49 @@ public final class LineHighlights {
      * {@link #decorationColor(HitTarget, int)}.
      */
     Color decorationColor(HitTarget target) {
-        return orElementColor(highlightFor(target));
+        return colorFor(decorationFacts(target));
     }
 
     /**
-     * <b>Selection takes precedence over everything else:</b> a selected decoration draws in
-     * {@link ScoreColors#getSelectionColor()} even while its note is playing or hovered. Otherwise it
-     * takes its owner note's color, so that each of those colors the whole note, decorations included.
+     * The color of a decoration that belongs to one note. The facts that hold for the note hold for the
+     * decoration also, and {@link ColorPriority} decides between them and the decoration's own selection.
      *
-     * @param ownerIndex the index of the note whose color an unselected decoration inherits
+     * @param ownerIndex the index of the note that the decoration belongs to
      */
     Color decorationColor(HitTarget target, int ownerIndex) {
-        var targetColor = highlightFor(target);
-
-        return targetColor != null ? targetColor : orElementColor(elementHighlight(ownerIndex));
+        return colorFor(decorationFacts(target, ownerIndex));
     }
 
     public boolean isStaffLineSelected() {
         return isSelected(new HitTarget.StaffLine());
     }
 
-    private static Color orElementColor(@Nullable Color highlight) {
-        return Objects.requireNonNullElse(highlight, ScoreColors.ELEMENT_COLOR);
+    /**
+     * @return {@link ScoreColors#ELEMENT_COLOR} when no fact holds
+     */
+    static Color colorFor(EnumSet<ColorPriority> facts) {
+        return Objects.requireNonNullElse(highlightOf(facts), ScoreColors.ELEMENT_COLOR);
     }
 
     private boolean isSelected(HitTarget target) {
         return selectionProvider.isSelected(target, line);
+    }
+
+    /**
+     * Returns a new, mutable set.
+     */
+    private EnumSet<ColorPriority> elementFacts(int elementIndex) {
+        var facts = positionFacts(elementIndex);
+
+        if (isElementPlaying(elementIndex)) {
+            facts.add(ColorPriority.PLAYING);
+        }
+
+        if (isElementSelected(elementIndex)) {
+            facts.add(ColorPriority.SELECTED);
+        }
+
+        return facts;
     }
 
     /**
@@ -409,7 +420,7 @@ public final class LineHighlights {
         return winner == null ? null : colorOf(winner);
     }
 
-    static Color colorOf(ColorPriority fact) {
+    private static Color colorOf(ColorPriority fact) {
         return switch (fact) {
             case PLAYING -> ScoreColors.getPlayingNoteColor();
             case SELECTED -> ScoreColors.getSelectionColor();
