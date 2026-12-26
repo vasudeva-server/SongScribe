@@ -667,12 +667,11 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * The tie need not hold: this does not judge it. A note that is already tied is left as it
-     * is, and nothing is recorded for undo.
+     * The tie need not hold: this does not judge it.
      *
-     * @param anchor a note of this line that can carry a tie ({@link NoteElement#canCarryTie});
-     *     while the song is replaying, the note the replayed record names, whichever line holds
-     *     it at that point of the replay
+     * @param anchor a note of this line that can carry a tie ({@link NoteElement#canCarryTie})
+     *     and is not tied; while the song is replaying, the note the replayed record names,
+     *     whichever line holds it at that point of the replay
      */
     public void addTie(NoteElement anchor) {
         if (!anchor.canCarryTie()) {
@@ -680,7 +679,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
         }
 
         if (anchor.isTiedToNext()) {
-            return;
+            throw new IllegalArgumentException("the note is already tied: " + anchor);
         }
 
         applyChange(new TieAddition(this, anchor), anchor::tieToNext);

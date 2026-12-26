@@ -84,7 +84,6 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
-import songscribe.ui.SlideOperations;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.clipboard.ClipboardManager;
@@ -233,24 +232,18 @@ public final class ScoreViewController {
             targetAction.getUndoOpName(), () -> operation.apply(insertion));
 
         switch (result) {
-            case MODIFIED -> EditModeManager.setLastInsertion(insertion.line(), insertion.elementIndex());
+            case MODIFIED -> EditModeManager.setLastInsertion(insertion);
             case REFUSED -> UIUtils.beep();
             case REPORTED -> { }
         }
     }
 
     public void toggleBeamWithPrevious() {
-        editLastInsertion(
-            Actions.TOGGLE_BEAM_ACTION,
-            insertion -> EditResult.of(
-                MusicEditOperations.toggleBeamWithPredecessor(insertion.line(), insertion.elementIndex())));
+        editLastInsertion(Actions.TOGGLE_BEAM_ACTION, MusicEditOperations::toggleBeamWithPredecessor);
     }
 
     public void toggleTieWithPrevious() {
-        editLastInsertion(
-            Actions.TOGGLE_TIE_ACTION,
-            insertion -> EditResult.of(
-                MusicEditOperations.toggleTieWithPredecessor(insertion.line(), insertion.elementIndex())));
+        editLastInsertion(Actions.TOGGLE_TIE_ACTION, MusicEditOperations::toggleTieWithPredecessor);
     }
 
     public void toggleGlissando() {
@@ -264,17 +257,15 @@ public final class ScoreViewController {
     public void toggleGlissandoWithPrevious() {
         editLastInsertion(
             Actions.GLISSANDO_ACTION,
-            insertion -> SlideOperations.toggleGlissandoWithPredecessor(
-                insertion.line(), insertion.elementIndex(),
-                score.getLyricMeasurement()));
+            insertion -> MusicEditOperations.toggleGlissandoWithPredecessor(
+                insertion, score.getLyricMeasurement()));
     }
 
     public void toggleFallOnLastInsertion() {
         editLastInsertion(
             Actions.FALL_ACTION,
-            insertion -> SlideOperations.toggleFallOnLastInsertion(
-                insertion.line(), insertion.elementIndex(),
-                score.getLyricMeasurement()));
+            insertion -> MusicEditOperations.toggleFallOnLastInsertion(
+                insertion, score.getLyricMeasurement()));
     }
 
     public void toggleTuplet(TupletGrade grade) {

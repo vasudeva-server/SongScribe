@@ -19,8 +19,14 @@
  */
 package songscribe.dom;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
+import songscribe.message.mutation.DocumentMutation;
+import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -36,4 +42,28 @@ interface ModificationRule {
      * @param batch never empty
      */
     void apply(Song song, List<Mutation> batch);
+
+    /**
+     * The lines that {@code batch} touched: the line of each line-scoped mutation and of each
+     * line insertion, while that line is in {@code song}.
+     *
+     * @return the lines in the order the batch first touched them
+     */
+    static Set<Line> touchedLines(Song song, List<Mutation> batch) {
+        var touched = new LinkedHashSet<Line>();
+
+        for (var mutation : batch) {
+            var line = switch (mutation) {
+                case LineScopedMutation scoped -> scoped.line();
+                case LineInsertion insertion -> insertion.line();
+                case LineDeletion _, DocumentMutation _ -> null;
+            };
+
+            if (line != null && song.indexOfLine(line) != null) {
+                touched.add(line);
+            }
+        }
+
+        return touched;
+    }
 }

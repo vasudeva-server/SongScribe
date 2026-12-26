@@ -54,8 +54,17 @@ import songscribe.ui.playback.NotePreview;
  */
 public final class EditModeManager {
 
-    /** The line is part of the identity because an index alone is meaningless across lines. */
-    public record Insertion(Line line, int elementIndex) {}
+    /** A placed element that is in a line. */
+    public record Insertion(StaffElement element) {
+
+        public Line line() {
+            return element.requireParentLine();
+        }
+
+        public int elementIndex() {
+            return line().getElementIndex(element);
+        }
+    }
 
     @Nullable
     private static EditModeManager INSTANCE = null;
@@ -171,16 +180,16 @@ public final class EditModeManager {
      * the slot has been delivered. Placement goes through {@link #elementWasPlaced} instead,
      * because it has to name its target from inside the bracket.
      */
-    public static void setLastInsertion(Line line, int elementIndex) {
-        instance().lastInsertion = new Insertion(line, elementIndex);
+    public static void setLastInsertion(Insertion insertion) {
+        instance().lastInsertion = insertion;
     }
 
     /**
      * Only call this on a path that is certain to commit: the next song change of any kind
      * promotes an unclaimed pending insertion, which would then resurface as a stale target.
      */
-    private static void armInsertion(Line line, int elementIndex) {
-        instance().pendingInsertion = new Insertion(line, elementIndex);
+    private static void armInsertion(StaffElement element) {
+        instance().pendingInsertion = new Insertion(element);
     }
 
     void resetInsertions() {
@@ -274,7 +283,7 @@ public final class EditModeManager {
         var placedElement = line.getElement(elementIndex);
 
         line.getSong().whenAccepted(() -> {
-            armInsertion(line, elementIndex);
+            armInsertion(placedElement);
             renewPreviewElement(placedElement);
         });
     }
@@ -321,8 +330,11 @@ public final class EditModeManager {
 
     @Handler
     public void songDidChange(SongDidChangeNotification message) {
-        lastInsertion = pendingInsertion;
+        var pending = pendingInsertion;
         pendingInsertion = null;
+
+        // A rule that ran as the edit closed can have deleted the placed element.
+        lastInsertion = pending != null && pending.element().getParentLine() != null ? pending : null;
     }
 
     @Handler

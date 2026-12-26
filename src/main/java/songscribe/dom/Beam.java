@@ -136,6 +136,31 @@ public final class Beam extends Span<NoteElement> {
         return new Spanning.Spanned<>(beam, absorbed);
     }
 
+    /**
+     * Breaks this beam between the two elements of {@code pair}: removes it, then adds on each
+     * side of the pair the beam that {@link #spanning} accepts there. Elements between the two
+     * belong to neither part. This beam is on its line, and a modification bracket is open.
+     *
+     * @param pair indices of this beam's line, both inside this beam
+     */
+    public void breakBetween(ElementRange pair) {
+        var line = line();
+        var left = new ElementRange(requireAnchorElementIndex(), pair.begin());
+        var right = new ElementRange(pair.end(), requireEndElementIndex());
+
+        // The parts are judged once this beam is gone, or the factory would widen each of them
+        // back over it.
+        removeFrom();
+        addWhereAllowed(line, left);
+        addWhereAllowed(line, right);
+    }
+
+    private static void addWhereAllowed(Line line, ElementRange range) {
+        if (spanning(line, range) instanceof Spanning.Spanned<Beam>(var beam, var _)) {
+            beam.addTo();
+        }
+    }
+
     private static boolean holdsTiedPair(Line line, ElementRange range) {
         for (var index = range.begin(); index <= range.end(); index++) {
             if (line.getElement(index) instanceof NoteElement note

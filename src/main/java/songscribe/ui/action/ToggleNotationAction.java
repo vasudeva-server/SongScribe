@@ -91,7 +91,7 @@ public final class ToggleNotationAction extends UIAction {
      * single selected note pairs with the note before it. The real gate is
      * {@code MusicEditOperations.canToggleGlissando}.
      * <p>
-     * The undo-op-name key is {@code null}: {@code SlideOperations} labels its own bracket, so
+     * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
      * the action must not impose a static label.
      */
     public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame) {
@@ -115,7 +115,7 @@ public final class ToggleNotationAction extends UIAction {
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
      * fall applies to a single note. The real gate is {@code MusicEditOperations.canToggleFall}.
      * <p>
-     * The undo-op-name key is {@code null}: {@code SlideOperations} labels its own bracket, so
+     * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
      * the action must not impose a static label.
      */
     public static ToggleNotationAction createFallAction(MainFrame mainFrame) {

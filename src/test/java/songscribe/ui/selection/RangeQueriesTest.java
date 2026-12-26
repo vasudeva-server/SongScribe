@@ -36,6 +36,7 @@ import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Song;
 import songscribe.dom.Spanning;
@@ -69,7 +70,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * <p>
  * The selections {@link RangeQueries#canToggleTie} accepts: those that name one tie that holds. The
  * tie {@link RangeQueries#boundaryTieAt} gives for the note of a one-note line: the tie in before the
- * tie out. The selection {@link RangeQueries#tieCandidateWithPredecessor} gives for a tie that ends
+ * tie out. The toggle {@link RangeQueries#tieToggleWithPredecessor} gives for a tie that ends
  * on a note, which never is one for a tie that starts on it.
  * <p>
  * The tuplets the menu offers for a selection, and the one it shows as current: a grace note at
@@ -199,36 +200,40 @@ class RangeQueriesTest extends UnitTest {
     }
 
     /**
-     * A note, and the selection for the tie that ends on it.
+     * A note, and the toggle of the tie that ends on it.
      *
      * @param description the case, as the test's display name
      * @param song        builds the song
      * @param line        the index of the note's line
      * @param index       the index of the note in its line
-     * @param candidate   the range on the note's line, or {@code null} when no tie can end on the note
+     * @param anchorLine  the index of the line whose first note anchors the tie to add, or
+     *                    {@code null} when no tie can end on the note
      */
     private record TieCandidateCase(
-        String description, Supplier<Song> song, int line, int index, @Nullable ElementRange candidate
+        String description, Supplier<Song> song, int line, int index, @Nullable Integer anchorLine
     ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tieCandidateCases")
     void testTheTieCandidateOfANoteIsForATieThatEndsOnIt(TieCandidateCase testCase) {
-        var line = testCase.song().get().getLine(testCase.line());
-        var range = testCase.candidate();
-        var expected = range == null ? null : new ElementRangeInLine(line, range);
+        var song = testCase.song().get();
+        var anchorLine = testCase.anchorLine();
+        var expected = anchorLine == null
+            ? new RangeQueries.TieToggle.Ineligible()
+            : new RangeQueries.TieToggle.Add((NoteElement) song.getLine(anchorLine).getElement(FIRST_ELEMENT));
 
-        assertThat(RangeQueries.tieCandidateWithPredecessor(line, testCase.index())).isEqualTo(expected);
+        assertThat(RangeQueries.tieToggleWithPredecessor(song.getLine(testCase.line()), testCase.index()))
+            .isEqualTo(expected);
     }
 
     static Stream<TieCandidateCase> tieCandidateCases() {
         return Stream.of(
             new TieCandidateCase("an adjacent pair",
-                notated(PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, FIRST_TWO),
+                notated(PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, FIRST_LINE),
             new TieCandidateCase("a pair around a barline",
-                notated(PITCH + " | " + PITCH), FIRST_LINE, THIRD_ELEMENT, FIRST_THREE),
+                notated(PITCH + " | " + PITCH), FIRST_LINE, THIRD_ELEMENT, FIRST_LINE),
             new TieCandidateCase("a tie back to the previous line",
-                notated("" + PITCH, "" + PITCH), SECOND_LINE, FIRST_ELEMENT, FIRST_ONLY),
+                notated("" + PITCH, "" + PITCH), SECOND_LINE, FIRST_ELEMENT, FIRST_LINE),
             new TieCandidateCase("only a tie forward to the next line",
                 notated("" + PITCH, "" + PITCH), FIRST_LINE, FIRST_ELEMENT, null),
             new TieCandidateCase("a grace note",

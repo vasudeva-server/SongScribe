@@ -37,9 +37,5 @@ public enum EditResult {
     REFUSED,
 
     /** Nothing was modified and an error dialog already told the user why; the caller adds no feedback. */
-    REPORTED;
-
-    public static EditResult of(boolean modified) {
-        return modified ? MODIFIED : REFUSED;
-    }
+    REPORTED
 }

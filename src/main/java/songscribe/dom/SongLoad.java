@@ -81,6 +81,10 @@ public final class SongLoad {
      * @invariant each note whose offset {@code offsetLimits} limits holds the limited
      *     offset, and the report has one {@link ChangeHeading#NOTE_POSITIONS_CHANGED} entry for it,
      *     naming the note; the report has no such entry for any other note
+     * @invariant no element between the two ends of a hairpin has a text dynamic, and the report
+     *     has one {@link ChangeHeading#DYNAMICS_REMOVED} entry with
+     *     {@link ChangeReason.General#DYNAMIC_INSIDE_HAIRPIN} for each dynamic the load removed
+     *     for that reason
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
@@ -188,6 +192,8 @@ public final class SongLoad {
          *       or on a last element it replaces, is judged by the span sweep and reported.</li>
          *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
          *       first is removed and can leave a barline first.</li>
+         *   <li>The dynamics under a hairpin are removed after every stage that removes or replaces
+         *       an element, because such a change can move the ends of a hairpin.</li>
          *   <li>The metronome marks are settled after every stage that removes an element, because a
          *       removal can leave a mark on the song's first element. The speeds are judged there and
          *       not before, because a mark that a repair removes is no reason to refuse the file.</li>
@@ -203,6 +209,10 @@ public final class SongLoad {
             LyricLoadPass.repair(song);
             BreathMarkLoadPass.run(song);
             SongStartRule.removeLeadingBars(song);
+
+            for (var line : song.getLines()) {
+                HairpinDynamicRule.removeFrom(song, line);
+            }
 
             var outOfRange = MetronomeMarks.settle(song);
 

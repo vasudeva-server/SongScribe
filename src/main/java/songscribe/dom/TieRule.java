@@ -22,12 +22,6 @@ package songscribe.dom;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.message.mutation.DocumentMutation;
-import songscribe.message.mutation.LineDeletion;
-import songscribe.message.mutation.LineInsertion;
-import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -36,11 +30,11 @@ import songscribe.message.mutation.Mutation;
 final class TieRule implements ModificationRule {
 
     /**
-     * A line that {@code batch} touched is the line of each line-scoped mutation and each line
-     * insertion, while that line is in {@code song}.
+     * {@inheritDoc}
      *
-     * @effects afterwards, every tie with a note in a line that {@code batch} touched is one that
-     *     {@link Tie#judge} finds to hold; each other such tie is removed
+     * @effects afterwards, every tie with a note in a line that {@code batch} touched
+     *     ({@link ModificationRule#touchedLines}) is one that {@link Tie#judge} finds to hold; each
+     *     other such tie is removed
      * @effects reports the {@link Tie.Judgment.Broken#entry() entry} of each
      *     tie removed, with its reason and its lines
      * @effects afterwards, no beam holds both notes of a tie that stays; each beam removed for
@@ -50,18 +44,9 @@ final class TieRule implements ModificationRule {
     public void apply(Song song, List<Mutation> batch) {
         var judged = new LinkedHashSet<Line>();
 
-        for (var mutation : batch) {
-            var touched = touchedLine(mutation);
-
-            if (touched == null) {
-                continue;
-            }
-
-            var touchedIndex = song.indexOfLine(touched);
-
-            if (touchedIndex == null) {
-                continue;
-            }
+        // A tie into a touched line starts on the line before it.
+        for (var touched : ModificationRule.touchedLines(song, batch)) {
+            var touchedIndex = touched.index();
 
             if (touchedIndex > 0) {
                 judged.add(song.getLine(touchedIndex - 1));
@@ -73,14 +58,6 @@ final class TieRule implements ModificationRule {
         for (var line : judged) {
             judge(song, line);
         }
-    }
-
-    private static @Nullable Line touchedLine(Mutation mutation) {
-        return switch (mutation) {
-            case LineScopedMutation scoped -> scoped.line();
-            case LineInsertion insertion -> insertion.line();
-            case LineDeletion _, DocumentMutation _ -> null;
-        };
     }
 
     private static void judge(Song song, Line line) {

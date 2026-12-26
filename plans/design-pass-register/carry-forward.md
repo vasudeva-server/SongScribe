@@ -128,7 +128,7 @@ the reason for it is still in hand.
 - **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
   `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v, 26f1.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -149,8 +149,7 @@ the reason for it is still in hand.
     `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:826` (25p); `PreviewElementInserter.java:191` (25r).
-  - rows 22 and 26f1: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
-    then) and `ui/SlideOperations.java:115` (26f1); `ui/edit/PasteModeManager.java:92` (22).
+  - row 22: `ui/edit/PasteModeManager.java:92`.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
   out of `ScoreView`: a `ScoreView` with no main window, as a headless conversion makes it, must subscribe no
@@ -303,10 +302,7 @@ the reason for it is still in hand.
   above.
 - **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and
   `e2e/PlaybackTest.testTheButtonTogglesItsSelectedState` are untriaged: their subject is an action bound to a preference.
-- **→ Pass 20b.** The review of pass 20a rewrote or added the tuplet, tie, glissando, hairpin and stem tables
-  of `ui/selection/RangeQueriesTest`. The other cases, which pass 14c changed, are untriaged. It also added
-  `ui/MusicEditOperationsTest`, which covers only the stem edits.
-- **→ Pass 20b, Pass 24a, Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
+- **→ Pass 24a, Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
   `SelectionCoordinator`. `getSelectedElementRange` counts a selected line as all of its elements;
   `getRangeInLine` answers null for a selected line. Both answer a `dom/ElementRangeInLine`, which is a run of
   elements on one line, selected or not. An operation takes the query that states whether it accepts a selected
@@ -349,12 +345,6 @@ the reason for it is still in hand.
   (`lifecycle/Disposable.java:26-27` bars that): `ScoreView`, which constructs and holds it, is a
   process listener (`MessageSubscription.addProcessListener` in its constructor). Decide whether
   `ActionReflector` has an owner, and whether it stays reachable.
-- **→ Pass 20b.** `RangeQueries.trillOver` (`ui/selection/RangeQueries.java:497`) narrows the selection to
-  its first and last pitched note with two loops of its own, then calls `Trill.spanning`. Which selected
-  elements a span covers is a rule of the span: `RangeQueries.firstSecondEnding` (`:485`) only delegates
-  to `Ending.spanningContentOf` (`dom/Ending.java:150`), which narrows with
-  `StaffElementRun.firstIndexFrom`. The correct structure is a factory of `Trill` that takes the
-  selected range, to which `trillOver` delegates.
 - **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -414,14 +404,6 @@ the reason for it is still in hand.
   so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
   `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
   untriaged.
-- **→ Pass 26f1.** `Line.addTie` (`dom/Line.java:666`) returns without a change for an anchor that is already
-  tied, and its Javadoc states that. No reader reaches the return: `SpanPairing` gives one `PendingTie` for
-  each note that starts a tie, and `LineIO` holds its tie anchors in a set (`io/LineIO.java:124`). The one
-  caller that can is `MusicEditOperations.toggleTieBetween` (`ui/MusicEditOperations.java:182-190`), when
-  `toggleTie` (`:154`) runs for a range that `RangeQueries.canToggleTie` would refuse. Row 26f1, with the
-  contract of `canToggleTie` from row 20, decides whether every route to `toggleTieBetween` is gated; if so,
-  an untied anchor becomes the precondition of `addTie`, the return becomes a throw, and the Javadoc
-  sentence goes.
 - **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:281-347`) is the one
   place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
   writing its own log line and yielding `refuse(...)` (`:349`), which shows the error alert under
@@ -628,7 +610,7 @@ the reason for it is still in hand.
   the line depends on every gap. It matches only the case `LastColumnPin.BarBeforeCautionary` of the pin. The pin
   of the song's terminal is not the place of an inserted element, so the pin offers no X without its case.
   `solve()` solves again at each call; do not store a solution in `MeasuredLine`.
-  `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/SlideOperations`,
+  `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/MusicEditOperations.applySlides`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
 - **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint

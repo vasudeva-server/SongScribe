@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -392,6 +393,33 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         }
 
         return null;
+    }
+
+    /**
+     * Removes each text dynamic between the two ends of this hairpin; one on the anchor or the end
+     * element stays. Reports nothing. This hairpin is on its line, and a modification bracket is
+     * open or the song is in a load. One undo of a bracket restores what it removed.
+     *
+     * @return the dynamics removed, in line order
+     */
+    public List<Attachment> removeInteriorDynamics() {
+        var line = line();
+        var range = range();
+        var removed = new ArrayList<Attachment>();
+
+        // Not line.isInsideHairpin(index): that asks about any hairpin, not about this one.
+        for (var index = range.begin() + 1; index < range.end(); index++) {
+            var element = line.getElement(index);
+            var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
+
+            // Line.write, not StaffElement.removeAttachment, which records no mutation.
+            if (dynamic != null) {
+                line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC));
+                removed.add(dynamic);
+            }
+        }
+
+        return removed;
     }
 
     @Override

@@ -26,13 +26,11 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.dom.OpName;
-import songscribe.dom.Spanning;
 import songscribe.dom.Trill;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.selection.RangeQueries;
 
 /**
  * Checkable action that toggles a {@link Trill} over the current selection; unchecking removes
@@ -67,9 +65,7 @@ public final class TrillAction extends ToggleUIAction {
             return true;
         }
 
-        var range = scoreView.getSelectionCoordinator().getRangeInLine();
-
-        return range != null && RangeQueries.canToggleTrill(range);
+        return getMusicEditOperations().canToggleTrill();
     }
 
     @Override
@@ -92,34 +88,11 @@ public final class TrillAction extends ToggleUIAction {
     }
 
     private void refreshSelectedState() {
-        var range = getScoreView().getSelectionCoordinator().getRangeInLine();
-
-        if (range == null) {
-            setSelected(false);
-            return;
-        }
-
-        setSelected(range.line().spanRegistry().hasTrillOverlapping(range.range()));
+        setSelected(getMusicEditOperations().selectionHasTrill());
     }
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        var range = getScoreView().getSelectionCoordinator().getRangeInLine();
-
-        if (range == null) {
-            return;
-        }
-
-        var line = range.line();
-
-        line.getSong().withModification(() -> {
-            if (isSelected()) {
-                if (RangeQueries.trillOver(range) instanceof Spanning.Spanned<Trill>(var trill, var _)) {
-                    trill.addTo();
-                }
-            } else {
-                line.spanRegistry().removeOverlapping(Trill.class, range.range());
-            }
-        });
+        getMusicEditOperations().toggleTrill();
     }
 }

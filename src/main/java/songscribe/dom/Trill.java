@@ -77,6 +77,30 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     }
 
     /**
+     * The trill over the elements a user selected. Rests and barlines before the first pitched note
+     * or after the last do not refuse it.
+     *
+     * @param line     the line the trill would be on
+     * @param selected the selected elements; both of its indices are indices of {@code line}
+     * @return what {@link #spanning(Line, ElementRange)} answers for the range from the first
+     * pitched note of {@code selected} to the last; a selection with no pitched note is refused
+     */
+    public static Spanning<Trill> spanningContentOf(Line line, ElementRange selected) {
+        var begin = selected.begin();
+        var end = selected.end();
+
+        while (begin < end && !line.getElement(begin).getType().isPitchedNote()) {
+            begin++;
+        }
+
+        while (end > begin && !line.getElement(end).getType().isPitchedNote()) {
+            end--;
+        }
+
+        return spanning(line, new ElementRange(begin, end));
+    }
+
+    /**
      * The class invariant, judged over {@code elements}.
      *
      * @param range indices of {@code elements}

@@ -49,6 +49,10 @@ when the user changes the decision.
 - A hairpin between notes that were moved together by hand keeps its minimum length, or the length that
   spacing gave it on a full line. Its right end can then pass its last note and cross the next hairpin. A
   right end beside a dynamic stays in its place, so such a hairpin gets shorter.
+- A note with a dynamic that is pasted between the first and last notes of a hairpin arrives without the
+  dynamic, and the Messages panel says that the dynamic was removed. When a file opens, a dynamic between the
+  first and last notes of a hairpin is removed too, and the panel reports it with the same reason, "A dynamic
+  cannot stand between the ends of a hairpin."
 
 **Lines and the end of a song**
 
