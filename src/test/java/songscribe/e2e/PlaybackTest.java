@@ -37,6 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
@@ -46,6 +47,7 @@ import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,6 +66,7 @@ class PlaybackTest extends E2ETest {
 
     private final PlaybackDriver playback = new PlaybackDriver();
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final Map<PrefsKey<Boolean>, Boolean> startValues = new HashMap<>();
     private PlaybackTempo startTempo;
 
@@ -123,6 +126,33 @@ class PlaybackTest extends E2ETest {
         assertThat(playback.firstReachedElement())
             .as("the first element that plays")
             .isEqualTo(second);
+    }
+
+    @Test
+    void testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays() {
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+        var note = SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE);
+        var fermata = hitRegions.attachmentTarget(note, AttachmentKind.FERMATA);
+        hitRegions.selectDecoration(note.lineIndex(), fermata);
+        var markBox = hitRegions.boundsInLine(note.lineIndex(), fermata);
+        var selectionColor = AppDriver.readOnEventThread(ScoreColors::getSelectionColor);
+        var playingColor = AppDriver.readOnEventThread(ScoreColors::getPlayingNoteColor);
+        var selected = PixelCapture.capture(
+            AppDriver.readOnEventThread(() -> score.lineComponentOf(note.lineIndex())));
+        assertThat(PixelCapture.containsColor(selected, markBox, selectionColor))
+            .as("the fermata is drawn selected before playback").isTrue();
+        // Without a loop the note can stop sounding before the line is read.
+        playback.loopPlayback();
+
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        var playing = playback.readWhilePlaying(score, note, "the note of the fermata",
+            () -> PixelCapture.capture(score.lineComponentOf(note.lineIndex())));
+
+        assertThat(hitRegions.selectedTarget()).as("the fermata stays selected").isEqualTo(fermata);
+        assertThat(PixelCapture.containsColor(playing, markBox, playingColor))
+            .as("the fermata is drawn in the playing color").isTrue();
+        assertThat(PixelCapture.containsColor(playing, markBox, selectionColor))
+            .as("the fermata is not drawn in the selection color").isFalse();
     }
 
     @Test

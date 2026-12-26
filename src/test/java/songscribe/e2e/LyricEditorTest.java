@@ -25,9 +25,7 @@ import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -105,11 +103,6 @@ class LyricEditorTest extends E2ETest {
 
     /** What {@link songscribe.dom.LyricNotes#notation} writes for a carrier that stops a melisma. */
     private static final String STOPS_MARK = "|";
-
-    /** How long a note of the test songs may take to start sounding after Play. */
-    private static final long PLAYBACK_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
-
-    private static final long PLAYBACK_POLL_MILLIS = 10;
 
     /** How far apart two positions in staff spaces can be and still be the same. */
     private static final double TOLERANCE_SS = 0.0001;
@@ -276,7 +269,7 @@ class LyricEditorTest extends E2ETest {
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
 
         try {
-            var secondLine = readWhilePlaying(syllableAbove, "the syllable before the break",
+            var secondLine = playback.readWhilePlaying(score, syllableAbove, "the syllable before the break",
                 () -> PixelCapture.capture(score.lineComponentOf(ScoreDriver.SECOND_LINE)));
 
             // No note of the second line plays yet, so only the hyphen can have this color there.
@@ -298,7 +291,8 @@ class LyricEditorTest extends E2ETest {
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
 
         try {
-            var firstLine = readWhilePlaying(
+            var firstLine = playback.readWhilePlaying(
+                score,
                 SongFixture.MELISMA_ACROSS_LINE_BREAK.at(Place.FIRST_NOTE_OF_SECOND_LINE), "the tied note",
                 () -> PixelCapture.capture(score.lineComponentOf(ScoreDriver.FIRST_LINE)));
             var belowTheNote = new Rectangle(
@@ -343,7 +337,7 @@ class LyricEditorTest extends E2ETest {
      * one playing, read together on the event thread.
      */
     private void assertBothLinesHighlightWhilePlaying(ElementLocation noteLocation, String note) {
-        var highlights = readWhilePlaying(noteLocation, note, () -> new LineHighlights.Playing[]{
+        var highlights = playback.readWhilePlaying(score, noteLocation, note, () -> new LineHighlights.Playing[]{
             score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
             score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
         });
@@ -351,40 +345,6 @@ class LyricEditorTest extends E2ETest {
         assertThat(highlights)
             .as("while " + note + " plays, both lines highlight it")
             .containsOnly(highlights[noteLocation.lineIndex()]);
-    }
-
-    /**
-     * Waits until the line of the note shows it as the one playing, and answers what {@code reading}
-     * reads on the event thread at that moment.
-     */
-    private <T> T readWhilePlaying(ElementLocation noteLocation, String note, Supplier<T> reading) {
-        var deadline = System.nanoTime() + PLAYBACK_TIMEOUT_NANOS;
-
-        while (System.nanoTime() < deadline) {
-            var result = GuiActionRunner.execute(() -> isPlayingOnItsLine(noteLocation) ? reading.get() : null);
-
-            if (result != null) {
-                return result;
-            }
-
-            try {
-                Thread.sleep(PLAYBACK_POLL_MILLIS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                fail("interrupted while waiting for playback");
-            }
-        }
-
-        return fail("playback never reached " + note);
-    }
-
-    /** It reads a live line component, so call it on the event thread. */
-    private boolean isPlayingOnItsLine(ElementLocation noteLocation) {
-        var playing = score.lineComponentOf(noteLocation.lineIndex()).getPlaying();
-
-        return playing != null
-            && playing.noteIndex() == noteLocation.elementIndex()
-            && playing.line() == score.song().getLine(noteLocation.lineIndex());
     }
 
     @ParameterizedTest(name = "{0}")

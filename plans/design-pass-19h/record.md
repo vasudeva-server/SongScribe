@@ -19,9 +19,9 @@ Tests: `src/test/java/songscribe/layout/LyricWidthsTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Review complete: 11 findings fixed, none open, no workaround. By the user's answer, the playing color now wins over the selection color for every mark that lights up with a note; a beam never lights up, so a selected beam keeps the selection color (tell the user in step 9). On a slide or tie, selection now also wins over the insertion preview and lint colors. The advisor declined four findings: a move of the slide's color rule, a second statement of the graphics unit, a pair type for `HorizontalNudges.Link`, and one extent for `addEnteringHyphens`. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review complete: 11 findings fixed, none open, no workaround. By the user's answer, the playing color now wins over the selection color for every mark that lights up with a note; a beam never lights up, so a selected beam keeps the selection color (tell the user in step 9). On a slide or tie, selection now also wins over the insertion preview and lint colors. The advisor declined four findings: a move of the slide's color rule, a second statement of the graphics unit, a pair type for `HorizontalNudges.Link`, and one extent for `addEnteringHyphens`. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

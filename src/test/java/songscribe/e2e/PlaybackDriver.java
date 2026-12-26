@@ -21,7 +21,9 @@
 package songscribe.e2e;
 
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import javax.sound.midi.Sequence;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -37,12 +39,51 @@ import songscribe.prefs.PrefsKey;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.SequencerReader;
 
+import static org.assertj.core.api.Assertions.fail;
+
 /**
  * Stops playback, waits until it starts or stops, and reads what the sequencer plays.
  */
 final class PlaybackDriver {
 
     private static final int PLAYBACK_TIMEOUT_MS = 10_000;
+
+    private static final long PLAYBACK_POLL_MILLIS = 10;
+
+    /**
+     * Waits until the line of the note shows it as the one playing, and answers what {@code reading}
+     * reads on the event thread at that moment.
+     */
+    <T> T readWhilePlaying(ScoreDriver score, ElementLocation noteLocation, String note, Supplier<T> reading) {
+        var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAYBACK_TIMEOUT_MS);
+
+        while (System.nanoTime() < deadline) {
+            var result = GuiActionRunner.execute(
+                () -> isPlayingOnItsLine(score, noteLocation) ? reading.get() : null);
+
+            if (result != null) {
+                return result;
+            }
+
+            try {
+                Thread.sleep(PLAYBACK_POLL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for playback");
+            }
+        }
+
+        return fail("playback never reached " + note);
+    }
+
+    /** It reads a live line component, so call it on the event thread. */
+    private static boolean isPlayingOnItsLine(ScoreDriver score, ElementLocation noteLocation) {
+        var playing = score.lineComponentOf(noteLocation.lineIndex()).getPlaying();
+
+        return playing != null
+            && playing.noteIndex() == noteLocation.elementIndex()
+            && playing.line() == score.song().getLine(noteLocation.lineIndex());
+    }
 
     void stopPlayback() {
         GuiActionRunner.execute(PlaybackController::stop);
