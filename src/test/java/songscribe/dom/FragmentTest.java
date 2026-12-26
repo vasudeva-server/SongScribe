@@ -22,6 +22,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -42,30 +43,28 @@ import static songscribe.dom.SongFactory.lineOfNotation;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.trillOver;
-import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 
 /**
  * What a {@link Fragment} holds and does.
  *
  * <p>{@link Fragment#capture} copies a range of a line: a span goes with it only when both its
- * ends are inside, a tie or a glissando only when the note it leads to is, and a final barline is
- * normalized to a plain double one. {@link Fragment#pasteAt} lands fresh objects every time, so one
- * capture can be pasted again and again.
+ * ends are inside, and a tie or a glissando only when the note it leads to is. Every paste lands
+ * fresh objects, so one capture can be pasted again and again.
  *
- * <p>A fragment carries the key of the line it came from, not the key of the line it is pasted
- * into, so the same clipboard content is stranded in one destination and meaningful in another.
- * A paste leaves out its own key changes that arrive restating what is already running.
+ * <p>A fragment carries its own key changes, so the same content can change the key in one place
+ * and restate it in another. A paste leaves out a key change that restates the running key.
  */
 class FragmentTest extends UnitTest {
 
-    /** The key running at the insertion point in every key-change case here. */
+    /** A key that the fragment's key change does change. */
     private static final Key DESTINATION_KEY = Key.NO_ACCIDENTALS;
 
     /** The key a fragment's own key change establishes when it is meant to be a real change. */
     private static final Key FRAGMENT_KEY = Key.TWO_SHARPS;
 
     private static final String FOUR_QUAVERS = "Q Q Q Q";
+
+    private static final String BREATH_MARK_LINE = "6 B 6";
 
     /** The line a paste lands on where it must not be at the start of the song. */
     private static final int DESTINATION_LINE = 1;
@@ -260,22 +259,6 @@ class FragmentTest extends UnitTest {
     }
 
     @Test
-    void testACapturedFinalBarlineBecomesAPlainDoubleBarline() {
-        var song = buildSong(line -> {
-            line.append(crotchet());
-            line.append(finalDoubleBarline());
-        });
-        var line = song.getLine(0);
-
-        var fragment = FragmentPasteFactory.captured(line, wholeRangeOf(line));
-
-        assertThat(fragment.elements().getLast().getType()).isEqualTo(ElementType.DOUBLE_BARLINE);
-        assertThat(line.getElement(line.elementCount() - 1).getType())
-            .as("the source line keeps its final barline")
-            .isEqualTo(ElementType.FINAL_DOUBLE_BARLINE);
-    }
-
-    @Test
     void testALoneOrphanGraceNoteGivesNoFragment() {
         // A glissando between notes of one pitch is removed by the edit, so the host is another pitch.
         var line = lineWithGlissando("g1 6", 0);
@@ -316,7 +299,9 @@ class FragmentTest extends UnitTest {
                 new ElementRange(2, 3),
                 List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE, ElementType.CROTCHET)),
             new FittedRangeCase("a paired grace note at the end is left out without its note",
-                lineWithGlissando("6 g1 6", 1), new ElementRange(0, 1), List.of(ElementType.CROTCHET))
+                lineWithGlissando("6 g1 6", 1), new ElementRange(0, 1), List.of(ElementType.CROTCHET)),
+            new FittedRangeCase("a paired grace note in front of the first note is left behind",
+                lineWithGlissando("6 g1 6", 1), ElementRange.single(2), List.of(ElementType.CROTCHET))
         );
     }
 
@@ -336,13 +321,14 @@ class FragmentTest extends UnitTest {
     }
 
     /**
-     * A fragment that starts with a breath mark, a destination, and what preparing the paste gives.
+     * A fragment, a place, and what preparing the paste gives where the fragment or the place holds
+     * a breath mark.
      *
      * @param description the case, as the test's display name
      * @param source      the line captured from
-     * @param range       the range captured, which starts on a breath mark
-     * @param destination the line pasted into, the first of its song
-     * @param insertIndex where the fragment lands
+     * @param range       the range captured
+     * @param destination the line pasted into
+     * @param target      where the fragment lands
      * @param outcome     the kind of the outcome
      * @param landing     the types that would land, after the user agrees where the outcome asks
      */
@@ -350,24 +336,23 @@ class FragmentTest extends UnitTest {
         String description,
         String source,
         ElementRange range,
-        String destination,
-        int insertIndex,
+        Line destination,
+        InsertionTarget target,
         Class<? extends FragmentPaste.Outcome> outcome,
         List<ElementType> landing
     ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("breathMarkCases")
-    void testALeadingBreathMarkLandsOnlyWhereTheLineCanTakeIt(BreathMarkCase testCase) {
+    void testAPasteLeavesEveryBreathMarkDirectlyBehindANoteOrARest(BreathMarkCase testCase) {
         var fragment = FragmentPasteFactory.captured(lineOfNotation(testCase.source()), testCase.range());
-        var destination = lineOfNotation(testCase.destination());
 
-        var outcome = fragment.pasteAt(destination, new InsertionTarget.AtIndex(testCase.insertIndex()));
+        var outcome = fragment.preparePasteAt(testCase.destination(), testCase.target());
 
         List<? extends StaffElement> landing = switch (outcome) {
             case FragmentPaste.Outcome.Ready(var paste) -> paste.projectedEdit().inserted();
             case FragmentPaste.Outcome.NeedsBreathMarkRemoval(var paste) -> paste.projectedEdit().inserted();
-            case FragmentPaste.Outcome.LoneBreathMark() -> List.of();
+            case FragmentPaste.Outcome.LoneBreathMark(), FragmentPaste.Outcome.BeforeBreathMark() -> List.of();
         };
 
         assertThat(outcome).isInstanceOf(testCase.outcome());
@@ -381,20 +366,122 @@ class FragmentTest extends UnitTest {
     }
 
     static Stream<BreathMarkCase> breathMarkCases() {
+        var breathMark = ElementRange.single(1);
         var breathMarkAndNote = new ElementRange(1, 2);
+        var emptyLine = lineOfNotation(EMPTY_LINE);
+        var lineWithBreathMark = lineOfNotation(BREATH_MARK_LINE);
+        var atStart = new InsertionTarget.AtIndex(0);
+        var behindFirstNote = new InsertionTarget.AtIndex(1);
+        var overBreathMark = replacing(lineWithBreathMark, breathMark);
+        var keyChange = "K:" + FRAGMENT_KEY.name();
 
         return Stream.of(
-            new BreathMarkCase("behind a note, it lands", "6 B 6", breathMarkAndNote, "6", 1,
+            new BreathMarkCase("behind a note, a leading breath mark lands", BREATH_MARK_LINE, breathMarkAndNote,
+                lineOfNotation("6"), behindFirstNote,
                 FragmentPaste.Outcome.Ready.class, List.of(ElementType.BREATH_MARK, ElementType.CROTCHET)),
-            new BreathMarkCase("with no note in front, it can be left out", "6 B 6", breathMarkAndNote,
-                EMPTY_LINE, 0, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
-            new BreathMarkCase("with a breath mark already there, it can be left out", "6 B 6", breathMarkAndNote,
-                "6 B 6", 1, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
-            new BreathMarkCase("at the start of the song, the barline behind it is left out too", "6 B | 6",
-                new ElementRange(1, 3), EMPTY_LINE, 0, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class,
-                List.of(ElementType.CROTCHET)),
-            new BreathMarkCase("alone, with no note in front, nothing can land", "6 B 6", ElementRange.single(1),
-                EMPTY_LINE, 0, FragmentPaste.Outcome.LoneBreathMark.class, List.of())
+            new BreathMarkCase("with no note in front, a leading breath mark can be left out",
+                BREATH_MARK_LINE, breathMarkAndNote, emptyLine, atStart,
+                FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("with a breath mark already there, a leading breath mark can be left out",
+                BREATH_MARK_LINE, breathMarkAndNote, lineWithBreathMark, behindFirstNote,
+                FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("at the start of the song, the barline behind the breath mark is left out too",
+                "6 B | 6", new ElementRange(1, 3), emptyLine, atStart,
+                FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("a breath mark alone, with no note in front, cannot land",
+                BREATH_MARK_LINE, breathMark, emptyLine, atStart,
+                FragmentPaste.Outcome.LoneBreathMark.class, List.of()),
+            new BreathMarkCase("a breath mark alone can replace a breath mark",
+                BREATH_MARK_LINE, breathMark, lineWithBreathMark, overBreathMark,
+                FragmentPaste.Outcome.Ready.class, List.of(ElementType.BREATH_MARK)),
+            new BreathMarkCase("a breath mark and a note can replace a breath mark",
+                BREATH_MARK_LINE, breathMarkAndNote, lineWithBreathMark, overBreathMark,
+                FragmentPaste.Outcome.Ready.class, List.of(ElementType.BREATH_MARK, ElementType.CROTCHET)),
+            new BreathMarkCase("a note lands in front of a breath mark",
+                "6 6", ElementRange.single(0), lineWithBreathMark, behindFirstNote,
+                FragmentPaste.Outcome.Ready.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("a barline at the end cannot land in front of a breath mark",
+                "6 | 6", new ElementRange(0, 1), lineWithBreathMark, behindFirstNote,
+                FragmentPaste.Outcome.BeforeBreathMark.class, List.of()),
+            new BreathMarkCase("when both ends break the rule, the end behind decides",
+                "6 B 6 | 6", new ElementRange(1, 3), lineWithBreathMark, behindFirstNote,
+                FragmentPaste.Outcome.BeforeBreathMark.class, List.of()),
+            new BreathMarkCase("a breath mark alone cannot land in front of a breath mark",
+                BREATH_MARK_LINE, breathMark, lineWithBreathMark, behindFirstNote,
+                FragmentPaste.Outcome.LoneBreathMark.class, List.of()),
+            new BreathMarkCase("a breath mark is alone when the barline behind it cannot start the song",
+                "6 B | 6", breathMarkAndNote, emptyLine, atStart,
+                FragmentPaste.Outcome.LoneBreathMark.class, List.of()),
+            new BreathMarkCase("a breath mark is not alone when a dropped key change moves its key onto the line",
+                "6 B | " + keyChange + " 6", new ElementRange(1, 3), emptyLine, atStart,
+                FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of()),
+            new BreathMarkCase("a breath mark is alone when the key change behind it restates the running key",
+                "6 B | " + keyChange + " 6", new ElementRange(1, 3), destinationIn(FRAGMENT_KEY), atStart,
+                FragmentPaste.Outcome.LoneBreathMark.class, List.of())
+        );
+    }
+
+    private static InsertionTarget replacing(Line line, ElementRange range) {
+        return new InsertionTarget.Replacing(line.effectiveRange(range));
+    }
+
+    /**
+     * A fragment and a place where all or a part of it can land without a question.
+     *
+     * @param description the case, as the test's display name
+     * @param source      the line captured from
+     * @param range       the range captured
+     * @param destination the line pasted into
+     * @param target      where the fragment lands
+     */
+    private record ProjectionCase(
+        String description, String source, ElementRange range, Line destination, InsertionTarget target
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("projectionCases")
+    void testTheProjectedEditIsWhatThePasteLeaves(ProjectionCase testCase) {
+        var fragment = FragmentPasteFactory.captured(lineOfNotation(testCase.source()), testCase.range());
+        var line = testCase.destination();
+        var original = List.copyOf(line.getElements());
+        var paste = FragmentPasteFactory.readyPaste(fragment, line, testCase.target());
+
+        var edit = paste.projectedEdit();
+        var projectedLine = edit.projectedLine();
+        var projectedElements = IntStream.range(0, projectedLine.elementCount())
+            .mapToObj(projectedLine::getElement)
+            .toList();
+        var projectedKey = projectedLine.startKey();
+
+        // Compared before the bracket closes, because the rules that run then can change the line.
+        line.getSong().withModification(() -> {
+            paste.land();
+
+            var landed = line.getElements().stream().filter(element -> !original.contains(element)).toList();
+
+            // StaffElement does not override equals, so these compare by identity.
+            assertThat(edit.inserted()).isEqualTo(landed);
+            assertThat(projectedElements).isEqualTo(List.copyOf(line.getElements()));
+            assertThat(projectedKey).isEqualTo(line.getRunningKey());
+        });
+    }
+
+    static Stream<ProjectionCase> projectionCases() {
+        var keyChange = "K:" + FRAGMENT_KEY.name();
+        var keyChangeLine = "6 | " + keyChange + " 6";
+        var barlineToNote = new ElementRange(1, 3);
+        var replacedLine = lineOfNotation("6 R 6");
+
+        return Stream.of(
+            new ProjectionCase("a plain insertion", "R2", ElementRange.single(0),
+                lineOfNotation("6 6"), new InsertionTarget.AtIndex(1)),
+            new ProjectionCase("a replaced range", "R2", ElementRange.single(0),
+                replacedLine, replacing(replacedLine, ElementRange.single(1))),
+            new ProjectionCase("a barline and a key change dropped at the start of the song",
+                keyChangeLine, barlineToNote, lineOfNotation("6 6"), new InsertionTarget.AtIndex(0)),
+            new ProjectionCase("a pasted key change that makes a later one of the line redundant",
+                keyChangeLine, barlineToNote, lineOfNotation("6 6 | " + keyChange + " 6"),
+                new InsertionTarget.AtIndex(1))
         );
     }
 
@@ -496,17 +583,6 @@ class FragmentTest extends UnitTest {
     }
 
     @Test
-    void testAClosingRepeatStaysWhenItsKeyChangeGoes() {
-        var source = lineOfNotation("6 :| K:" + FRAGMENT_KEY.name() + " 6");
-        var fragment = FragmentPasteFactory.captured(source, wholeRangeOf(source));
-
-        var paste = FragmentPasteFactory.readyPaste(fragment, destinationIn(FRAGMENT_KEY), 0);
-
-        assertThat(typesOf(paste.projectedEdit().inserted()))
-            .containsExactly(ElementType.CROTCHET, ElementType.REPEAT_RIGHT, ElementType.CROTCHET);
-    }
-
-    @Test
     void testAFragmentThatIsOnlyARedundantKeyChangeWithItsBarlineIsReducedToNothing() {
         var source = lineOfNotation("6 | K:" + FRAGMENT_KEY.name() + " 6");
         var fragment = FragmentPasteFactory.captured(source, new ElementRange(1, 2));
@@ -576,11 +652,11 @@ class FragmentTest extends UnitTest {
         var fragment = FragmentPasteFactory.captured(lineOfNotation(testCase.source()), testCase.range());
         var destination = compactSong(FRAGMENT_KEY, EMPTY_LINE, testCase.destination(), EMPTY_LINE)
             .getLine(DESTINATION_LINE);
-        var target = new InsertionTarget.Replacing(destination.effectiveRange(testCase.replaced()));
-        var outcome = fragment.pasteAt(destination, target);
+        var paste = FragmentPasteFactory.readyPaste(
+            fragment, destination, replacing(destination, testCase.replaced()));
 
-        assertThat(outcome).isInstanceOfSatisfying(FragmentPaste.Outcome.Ready.class, ready ->
-            FragmentPasteFactory.land(ready.paste(), destination));
+        FragmentPasteFactory.land(paste, destination);
+
         assertThat(typesOf(destination.getElements()))
             .isEqualTo(typesOf(lineOfNotation(testCase.expected()).getElements()));
     }

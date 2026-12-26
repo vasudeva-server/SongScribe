@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
 
 import org.jspecify.annotations.Nullable;
 
@@ -33,8 +32,7 @@ import org.jspecify.annotations.Nullable;
  * {@link StaffElement}s and of the {@link Span}s fully contained within it, independent of the
  * {@link Line} it was captured from.
  *
- * <p>The elements of a {@code Fragment} are never on a line: each paste lands fresh clones of
- * them, so repeated pastes are independent.
+ * <p>A fragment can be pasted any number of times, and the pastes are independent.
  */
 public final class Fragment {
 
@@ -55,17 +53,14 @@ public final class Fragment {
     }
 
     /**
-     * Copies the elements that {@code range} names in {@code line}. The copy is wider than the
-     * range where the range alone could not stand where it is pasted: it takes a trailing breath
-     * mark or a key change that stands behind a barline ({@link Line#effectiveEnd}), and the
-     * barline in front of a key change ({@link Line#beginIncludingKeyChangeBarline}). It is
-     * narrower where the range ends on a paired grace note, which is not copied without its note.
+     * The copy is wider than the range where the range alone could not stand where it is pasted: it
+     * takes a trailing breath mark or a key change that stands behind a barline, and the barline in
+     * front of a key change. It is narrower where the range ends on a paired grace note, which is
+     * not copied without its note.
      *
-     * @param range as selected, not widened
+     * @param range as selected, not widened; it must not hold the song's final barline
      * @return {@code null} when nothing is left to copy, which is so when the whole range is one
      *     paired grace note
-     * @invariant a copied {@code FINAL_DOUBLE_BARLINE} is a {@code DOUBLE_BARLINE}, because only
-     *     the last line ends the song
      * @invariant repeats are copied as they are, balanced or not
      * @invariant a span is copied only when both of its ends are copied
      * @invariant a copied note keeps its tie or its glissando only when the note that it leads to
@@ -96,8 +91,7 @@ public final class Fragment {
 
         var run = ClonedRun.of(
             line.getElements().subList(effectiveBegin, effectiveEnd + 1),
-            line.spanRegistry().getSpans(),
-            Fragment::cloneForCapture);
+            line.spanRegistry().getSpans());
 
         untieClippedTies(run.originalToClone());
 
@@ -115,30 +109,27 @@ public final class Fragment {
     }
 
     /**
-     * Prepares a paste of this fragment at {@code target}. What would land is what is left after
-     * the reductions that {@link FragmentPaste} states.
+     * What would land is what is left after the reductions that {@link FragmentPaste} states. A
+     * redundant key change with its barline is left out before the breath marks are judged, so a
+     * breath mark in front of them counts as alone.
      *
      * @param line   one of its song's lines
      * @param target where the fragment lands, and the range a paste-replace deletes first;
      *               indices of {@code line} as it stands when this is called
-     * @invariant the result is {@link FragmentPaste.Outcome.LoneBreathMark} when all that is left
-     *     is a breath mark that the line cannot take there
-     * @invariant the result is {@link FragmentPaste.Outcome.NeedsBreathMarkRemoval} when such a
-     *     breath mark has other elements behind it
+     * @invariant the result is {@link FragmentPaste.Outcome.LoneBreathMark} when the fragment
+     *     starts with a breath mark that the line cannot take there, no other element is left to
+     *     land, and no key moves onto the line
+     * @invariant the result is {@link FragmentPaste.Outcome.BeforeBreathMark} when what is left to
+     *     land does not end with a note or a rest and a breath mark would stand directly behind it,
+     *     whatever the fragment starts with
+     * @invariant the result is {@link FragmentPaste.Outcome.NeedsBreathMarkRemoval} in every other
+     *     case where the fragment starts with a breath mark that the line cannot take there
      * @invariant the result is {@link FragmentPaste.Outcome.Ready} in every other case, the one
      *     where nothing is left to land included
      * @effects none; the line and this fragment are unchanged
      */
-    public FragmentPaste.Outcome pasteAt(Line line, StaffElementRun.InsertionTarget target) {
+    public FragmentPaste.Outcome preparePasteAt(Line line, StaffElementRun.InsertionTarget target) {
         return FragmentPaste.prepare(this, line, target);
-    }
-
-    private static StaffElement cloneForCapture(StaffElement original) {
-        if (original.getType() == ElementType.FINAL_DOUBLE_BARLINE) {
-            return ElementType.DOUBLE_BARLINE.newInstance();
-        }
-
-        return original.clone();
     }
 
     private static void untieClippedTies(Map<StaffElement, StaffElement> originalToClone) {
@@ -171,13 +162,12 @@ public final class Fragment {
         Map<StaffElement, StaffElement> originalToClone
     ) {
 
-        static ClonedRun of(
-            List<StaffElement> originals, List<Span<?>> source, UnaryOperator<StaffElement> cloner) {
+        static ClonedRun of(List<StaffElement> originals, List<Span<?>> source) {
             var originalToClone = new IdentityHashMap<StaffElement, StaffElement>();
             var elements = new ArrayList<StaffElement>(originals.size());
 
             for (var original : originals) {
-                var clone = cloner.apply(original);
+                var clone = original.clone();
 
                 originalToClone.put(original, clone);
                 elements.add(clone);

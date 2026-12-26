@@ -69,6 +69,7 @@ import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
@@ -114,8 +115,6 @@ class MovedMarkHeightTest extends UnitTest {
 
     /** Their stems point down, so an articulation stands above them, outside the staff. */
     private static final String HIGH_NOTES = "-6 -6 -6 -6";
-
-    private static final String EMPTY_LINE = "";
 
     /**
      * @param layOut        lays out the line with the mark where it stands, and answers the layout

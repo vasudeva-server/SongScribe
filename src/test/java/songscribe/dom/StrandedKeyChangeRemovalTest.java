@@ -33,6 +33,7 @@ import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.lineOfNotation;
@@ -50,8 +51,6 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
     private static final String PLAIN_BARLINE = "|";
 
     private static final List<String> BARS_THAT_STAY = List.of(":|", "||", "|a");
-
-    private static final String EMPTY_LINE = "";
 
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;

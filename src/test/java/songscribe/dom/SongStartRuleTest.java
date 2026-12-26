@@ -55,7 +55,7 @@ class SongStartRuleTest extends UnitTest {
      * The song-start rule as {@link SongStartRule} keeps it when an edit's modification bracket
      * closes: an edit that leaves a barline first in the song removes the barline, moves the key
      * change behind it onto the line and reports the removal. A paste at the start of the song does the
-     * same for the barlines that {@link Fragment#pasteAt} drops from its fragment.
+     * same for the barlines that {@link Fragment#preparePasteAt} drops from its fragment.
      */
     @Nested
     class Editing {

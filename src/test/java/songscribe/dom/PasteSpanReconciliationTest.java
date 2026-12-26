@@ -22,6 +22,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -41,12 +42,14 @@ import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
 import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfNotation;
+import static songscribe.dom.SpanFactory.DUPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.dupletOver;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -54,7 +57,7 @@ import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * The two rules of {@link PasteSpanReconciliation}, as the paste runs them.
+ * What {@link PasteSpanReconciliation} promises, as the paste runs it, by two rules.
  *
  * <p>The straddle rule ({@link PasteSpanReconciliation#reconcile}): a destination span that the
  * paste lands inside of is removed or kept by its kind, and the fragment's spans of the kinds
@@ -79,11 +82,18 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static final String ENDING_LINE = "6 :| 6 |";
 
     private static final String QUAVER_TOKEN = "Q";
+    private static final String TWO_QUAVERS = "Q Q";
     private static final String THREE_QUAVERS = "Q Q Q";
     private static final String FOUR_QUAVERS = "Q Q Q Q";
 
     /** The index a fragment lands at inside a destination span that covers the whole line. */
     private static final int STRADDLE_INDEX = 2;
+
+    /** In {@link #FOUR_QUAVERS}. */
+    private static final ElementRange FIRST_TWO_NOTES = new ElementRange(0, 1);
+
+    /** In {@link #FOUR_QUAVERS}. */
+    private static final ElementRange LAST_TWO_NOTES = new ElementRange(2, 3);
 
     private static final int FIRST_LINE = 0;
 
@@ -165,24 +175,50 @@ class PasteSpanReconciliationTest extends UnitTest {
     }
 
     @Test
-    void testAnEndingPastedInsideAnEndingIsDroppedAndNotCalledAStraddledSpansLoss() {
+    void testAnEndingPastedInsideAnEndingTakesBothOffTheLineAndEachHasItsReason() {
         var destination = lineOfNotation(ENDING_LINE);
-        var destinationEnding = endingOver(destination, wholeRangeOf(destination));
-        addInEdit(destination.getSong(), () -> destinationEnding);
+        addInEdit(destination.getSong(), () -> endingOver(destination, wholeRangeOf(destination)));
         var source = lineOfNotation(ENDING_LINE);
         addInEdit(source.getSong(), () -> endingOver(source, wholeRangeOf(source)));
 
         var pasted = paste(
             FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, STRADDLE_INDEX);
 
-        assertThat(pasted.spansOnLine()).allMatch(span -> span == destinationEnding);
+        assertThat(pasted.spansOnLine()).isEmpty();
         assertThat(pasted.reports())
-            .extracting(ReportedChange::reason)
-            .containsOnlyOnce(ChangeReason.General.PASTE_FRAGMENT_DROPPED)
-            .doesNotContain(ChangeReason.General.PASTE_STRADDLED);
+            .extracting(ReportedChange::heading, ReportedChange::reason)
+            .containsExactlyInAnyOrder(
+                tuple(ChangeHeading.ENDINGS_REMOVED, ChangeReason.General.ENDING_NOT_VALID),
+                tuple(ChangeHeading.ENDINGS_REMOVED, ChangeReason.General.PASTE_FRAGMENT_DROPPED));
     }
 
-    /** An ending has no row: the straddle rule does not remove one, and the tests above say what does. */
+    @ParameterizedTest
+    @EnumSource(Hairpin.Kind.class)
+    void testACrescendoAndADiminuendoPastedTogetherIntoAHairpinReplaceIt(Hairpin.Kind destinationKind) {
+        var destination = lineOfNotation(FOUR_QUAVERS);
+        var destinationHairpin = hairpin(destination, destinationKind);
+        addInEdit(destination.getSong(), () -> destinationHairpin);
+        var source = lineOfNotation(FOUR_QUAVERS);
+        addInEdit(source.getSong(), () -> hairpinOver(source, Hairpin.Kind.CRESCENDO, FIRST_TWO_NOTES));
+        addInEdit(source.getSong(), () -> hairpinOver(source, Hairpin.Kind.DIMINUENDO, LAST_TWO_NOTES));
+
+        var pasted = paste(
+            FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, STRADDLE_INDEX);
+
+        assertThat(pasted.spansOnLine().stream().filter(span -> span == destinationHairpin)).isEmpty();
+        assertThat(pasted.spansOnLine().stream()
+            .sorted(Comparator.comparingInt(Span::requireAnchorElementIndex))
+            .map(span -> ((Hairpin) span).getKind()))
+            .containsExactly(Hairpin.Kind.CRESCENDO, Hairpin.Kind.DIMINUENDO);
+        assertThat(pasted.reports())
+            .extracting(ReportedChange::reason)
+            .containsExactly(ChangeReason.General.PASTE_STRADDLED);
+    }
+
+    /**
+     * An ending has no row, because the straddle rule does not remove one: the tests above show when
+     * it stays and when its own rule removes it.
+     */
     @Test
     void testTheStraddleTableAndTheEndingTestsCoverEveryKindOfSpan() {
         assertThat(Stream.concat(
@@ -259,6 +295,18 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         assertThat(pasted.spansOnLine()).singleElement()
             .isInstanceOfSatisfying(Hairpin.class, hairpin -> assertThat(hairpin.getKind()).isEqualTo(kind));
+    }
+
+    @Test
+    void testAPastedTupletKeepsItsOwnRatio() {
+        var pasted = pasteOntoEmptyLine(new AcceptedCase("a duplet", Tuplet.class, TWO_QUAVERS,
+            line -> dupletOver(line, wholeRangeOf(line), NoteValue.EIGHTH)));
+
+        assertThat(pasted.spansOnLine()).singleElement().isInstanceOfSatisfying(Tuplet.class, tuplet -> {
+            assertThat(tuplet.getGrade()).isEqualTo(TupletGrade.DUPLET);
+            assertThat(tuplet.getRatio()).isEqualTo(ratioOf(DUPLET_NORMAL_NOTES, NoteValue.EIGHTH));
+        });
+        assertThat(pasted.reports()).isEmpty();
     }
 
     @Test
@@ -388,31 +436,6 @@ class PasteSpanReconciliationTest extends UnitTest {
         assertThat(pasted.spansOnLine()).singleElement().isInstanceOfSatisfying(Tuplet.class, tuplet ->
             assertThat(tuplet.range()).isEqualTo(FIRST_TRIPLET));
         assertOnlyTheMetronomeMarkIsReported(pasted.reports());
-    }
-
-    private static final Key RUNNING_KEY = Key.TWO_SHARPS;
-
-    /** The index of the barline in front of the key change, where the stranded span ends. */
-    private static final int BARLINE_INDEX = 3;
-
-    @Test
-    void testAnEndingEndingOnAKeyChangeBarlineTheDestinationMakesRedundantIsDroppedAndReported() {
-        var source = lineOfNotation("6 :| 6 | K:" + RUNNING_KEY.name() + " 6");
-        var range = new ElementRange(0, BARLINE_INDEX);
-        addInEdit(source.getSong(), () -> endingOver(source, range));
-
-        var song = compactSong(RUNNING_KEY, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE);
-        var destination = song.getLine(FIRST_LINE);
-
-        var pasted = paste(FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, 0);
-
-        assertThat(pasted.spansOnLine()).isEmpty();
-        assertThat(pasted.reports())
-            .extracting(ReportedChange::heading, ReportedChange::reason, ReportedChange::where)
-            .containsExactly(tuple(
-                ChangeHeading.ENDINGS_REMOVED,
-                ChangeReason.General.ENDPOINT_DELETED,
-                new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
     private static Tuplet tuplet(Line line) {

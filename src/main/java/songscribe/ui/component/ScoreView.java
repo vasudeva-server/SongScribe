@@ -835,7 +835,7 @@ public final class ScoreView
     }
 
     /**
-     * Safe to nest — each level restores the mode it found.
+     * Safe to nest.
      * <p>
      * A relayout invalidates every viewport pixel, but blit scrolling copies the stale
      * on-screen pixels to the new offset first, flashing a shifted frame of the previous
@@ -924,8 +924,7 @@ public final class ScoreView
      * <h2>Z-order contract</h2>
      * Overlays paint above the score content and <b>below</b> the active lyric editor; an overlay
      * painting over the editor is a defect. The ordering belongs to this container, not to
-     * registration order: every overlay sits directly beneath {@link #LYRIC_EDITOR_Z_ORDER},
-     * and {@link LyricEditor#openOn} reclaims that index, pushing the overlays down by one.
+     * registration order: every overlay sits directly beneath {@link #LYRIC_EDITOR_Z_ORDER}.
      */
     @Override
     public void addOverlay(JComponent overlay) {

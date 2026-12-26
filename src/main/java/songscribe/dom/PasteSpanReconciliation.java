@@ -25,27 +25,22 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Decides which spans survive a paste: the destination spans the paste lands <em>inside</em>
- * of, and the fragment spans the destination refuses where they land.
+ * Decides which spans survive a paste: the spans of the line that the paste lands inside of, and
+ * the copied spans.
  *
- * <p>The straddle rule ({@link #reconcile}) runs before the paste mutates anything; the target
- * rule ({@link #settle}) runs after the fragment's elements are in and before any of its spans
- * is added. A paste never cancels because of a span: every span it leaves out reaches the
- * paste's report, a straddled destination span through {@link Span#removeReported} and a
- * fragment span through {@link Settlement#reports}.
+ * <p>A reconciliation is for one paste into one line: {@link #reconcile} reads the line before the
+ * paste changes it, and {@link #settle} reads it after the fragment's elements are in.
  *
- * <p>A reconciliation holds for one paste into one line: {@link #reconcile} reads the line before
- * the paste changes it, and {@link #settle} after the fragment's elements are in.
+ * <p>A paste never stops because of a span, and every span that it leaves out is in the paste's
+ * report.
  *
- * <h2>The straddle rule</h2>
- *
- * <p>A span that <em>straddles</em> the paste has its anchor before the paste region and its end
- * after, so it would silently stretch over material the user never put under it
- * ({@link Span#straddling}). Straddling target spans are reconciled by kind:
+ * <p>A paste lands inside a span that begins before the paste and ends after it. A replaced range
+ * that only clips a group at its edge does not count. What such a span and the copied spans become
+ * depends on the kind:
  *
  * <table border="1">
- *   <caption>Straddle policy by span kind</caption>
- *   <tr><th>Kind</th><th>Target</th><th>Fragment</th></tr>
+ *   <caption>What a paste inside a span leaves, by the kind of the span</caption>
+ *   <tr><th>Kind</th><th>Span of the line</th><th>Copied spans of the kind</th></tr>
  *   <tr><td>{@link Tuplet}</td><td>removed</td><td>tuplets dropped</td></tr>
  *   <tr><td>{@link Beam}</td><td>removed</td><td>beams dropped</td></tr>
  *   <tr><td>{@link Trill}</td><td>removed</td><td>kept</td></tr>
@@ -53,50 +48,40 @@ import java.util.List;
  *   <tr><td>{@link Ending}</td><td>kept</td><td>endings dropped</td></tr>
  * </table>
  *
- * <p>Tuplets and beams are rhythmic groupings, so a broken group and a group pasted into its
- * wreckage are both wrong. A trill binds specific adjacent notes, so a straddled one is dropped,
- * but a fragment's own trill is kept. A tie is not a span and is judged by the tie rule when the
- * paste's modification bracket closes.
+ * <p><b>Hairpins go by type.</b> A hairpin of the line stays, and is widened by the insertion,
+ * unless the fragment holds a hairpin of a different type. Then the hairpin of the line is removed
+ * and the copied ones stay, because a diminuendo inside a crescendo is a contradiction that no
+ * widening can fix. Otherwise the copied hairpin is dropped as redundant. A paste that only meets a
+ * hairpin at its edge is not refused: hairpins of one type join, as when the user draws one flush
+ * against another, and different types stand side by side.
  *
- * <p><b>Hairpins reconcile by type.</b> A straddled destination hairpin is kept, and widened by
- * the insertion, unless the fragment carries a hairpin of a different type: then the
- * destination's is removed and the fragment's win, since a diminuendo nested inside a crescendo
- * is a contradiction no widening can fix. Otherwise the destination's wins and the fragment's
- * is dropped as redundant.
+ * <p>An ending of the line is not removed here, and the copied one is dropped, because an ending
+ * inside another is never valid.
  *
- * <p>This rule does not remove a straddling ending, and it drops the fragment's, because an
- * ending nested inside another is never valid.
- *
- * <p><b>Only a straddle counts.</b> A paste-replace that merely clips a group at its edge is not
- * one: the destination group dies in the deletion sweep, and dropping the pasted group would
- * strip beaming from a paste merely for landing next to a beamed note.
- *
- * <h2>The target rule</h2>
- *
- * <p>Every kind with a factory is judged by the same rule that judges creating it by hand where
- * it lands, and a span its factory accepts is built by the factory, never taken from the
- * fragment. A tuplet is judged with its own ratio,
- * not one re-derived from the destination's beat. A paste that merely abuts a hairpin is not a
- * refusal: same-type hairpins converge as when the user draws one flush against another, and
- * different types stand side by side.
+ * <p>A tuplet is judged with its own ratio, not with one worked out again from the destination's
+ * beat. A tie is not a span.
  */
 final class PasteSpanReconciliation {
 
+    /**
+     * The copied spans, by what a span of the line that the paste lands inside of leaves of them.
+     */
+    private record CopiedSpans(List<Span<?>> kept, List<Span<?>> dropped) {
+
+        CopiedSpans {
+            kept = List.copyOf(kept);
+            dropped = List.copyOf(dropped);
+        }
+    }
+
     private final Line line;
     private final List<Span<?>> targetSpansToRemove;
-    private final List<Span<?>> fragmentSpansKept;
-    private final List<Span<?>> fragmentSpansDropped;
+    private final CopiedSpans copiedSpans;
 
-    private PasteSpanReconciliation(
-        Line line,
-        List<Span<?>> targetSpansToRemove,
-        List<Span<?>> fragmentSpansKept,
-        List<Span<?>> fragmentSpansDropped
-    ) {
+    private PasteSpanReconciliation(Line line, List<Span<?>> targetSpansToRemove, CopiedSpans copiedSpans) {
         this.line = line;
         this.targetSpansToRemove = List.copyOf(targetSpansToRemove);
-        this.fragmentSpansKept = List.copyOf(fragmentSpansKept);
-        this.fragmentSpansDropped = List.copyOf(fragmentSpansDropped);
+        this.copiedSpans = copiedSpans;
     }
 
     List<Span<?>> targetSpansToRemove() {
@@ -104,7 +89,7 @@ final class PasteSpanReconciliation {
     }
 
     /**
-     * What the target rule leaves of the fragment's spans.
+     * What becomes of the fragment's spans.
      *
      * @param spansToAdd in the fragment's order; none of them is on a line yet
      */
@@ -117,18 +102,12 @@ final class PasteSpanReconciliation {
     }
 
     /**
-     * Reconciles {@code fragmentSpans} against the spans already on {@code line} — the
-     * straddle rule.
+     * Call this on the line before the paste changes it, because {@code target} holds indices of
+     * that line.
      *
-     * <p>Must be called on the <em>pre-mutation</em> line: {@code target} indexes the line as
-     * it stands before the paste's delete and insert.
-     *
-     * @param line          The destination line, before any paste mutation
-     * @param target        Where the fragment lands, and the range a paste-replace deletes
-     *                      first
-     * @param fragmentSpans The spans of the fresh clones that are to land
-     * @invariant {@link #targetSpansToRemove} holds the straddling spans of {@code line} that
-     *     the straddle policy removes, and no other span
+     * @param fragmentSpans the spans of the clones that are to land
+     * @invariant {@link #targetSpansToRemove} holds the spans of {@code line} that the paste lands
+     *     inside of and whose kind does not survive that, and no other span
      * @effects none; {@code line} and its span registry are unchanged
      */
     static PasteSpanReconciliation reconcile(
@@ -186,45 +165,36 @@ final class PasteSpanReconciliation {
             }
         }
 
-        return new PasteSpanReconciliation(line, toRemove, keptFragmentSpans, droppedFragmentSpans);
+        return new PasteSpanReconciliation(
+            line, toRemove, new CopiedSpans(keptFragmentSpans, droppedFragmentSpans));
     }
 
     /**
-     * Judges every fragment span that the straddle rule keeps against the line as the paste
-     * leaves it — the target rule.
-     *
-     * <p><b>Call this after the fragment's elements have been inserted into the line and
-     * before any fragment span is added.</b> Every index a judge reads, and the line a report
-     * entry names, resolves through the span's anchor element's own line, so the elements
-     * must already sit where they will finally sit. Every span is judged against the destination
-     * as it stood before any fragment span was added, so no fragment span is judged against
-     * another.
+     * Call this after the fragment's elements are on the line and before any fragment span is added.
      *
      * @invariant each fragment span given to {@link #reconcile} contributes either one span to
      *     {@link Settlement#spansToAdd} or one entry to {@link Settlement#reports}, never both
-     * @invariant the entry of a span that the straddle rule drops has the reason
-     *     {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
-     * @invariant every span is added as the span its factory built
-     *     ({@link Tuplet#spanningStated}, {@link Beam#spanning}, {@link Ending#spanning},
-     *     {@link Hairpin#spanning}, {@link Trill#spanning}), carrying
-     *     the fragment span's user state through {@link Span#copyBaseStateFrom}, never as the
-     *     fragment's
-     * @invariant a refused span is reported with the reason of its factory's
-     *     {@link Spanning.Refused}
+     * @invariant each returned span is the one that creating it by hand there would give, with the
+     *     adjustments the user made to the copied span
+     * @invariant the entry of a span that is dropped because of the span the paste lands inside of
+     *     has the reason {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
+     * @invariant the entry of a refused span has the reason that creating it by hand there would
+     *     give
      * @effects none; the line and its span registry are unchanged
      */
     Settlement settle() {
-        var spansToAdd = new ArrayList<Span<?>>(fragmentSpansKept.size());
+        var kept = copiedSpans.kept();
+        var spansToAdd = new ArrayList<Span<?>>(kept.size());
         var reports = new ArrayList<RecordedChange>();
         var song = line.getSong();
         var sections = RepeatSections.from(song);
         var tempoMap = TempoMap.from(song);
 
-        for (var dropped : fragmentSpansDropped) {
+        for (var dropped : copiedSpans.dropped()) {
             reports.add(dropped.entry(ChangeReason.General.PASTE_FRAGMENT_DROPPED));
         }
 
-        for (var span : fragmentSpansKept) {
+        for (var span : kept) {
             switch (span) {
                 case Tuplet tuplet -> settleWith(tuplet, Tuplet.spanningStated(
                     new Tuplet.Site(line, tuplet.range(), tempoMap), tuplet.getGrade(), tuplet.getRatio(),

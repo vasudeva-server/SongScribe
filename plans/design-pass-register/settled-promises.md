@@ -54,6 +54,15 @@ when the user changes the decision.
   first and last notes of a hairpin is removed too, and the panel reports it with the same reason, "A dynamic
   cannot stand between the ends of a hairpin."
 
+**Breath marks in a paste**
+
+- When the copied material starts with a breath mark that cannot stand at the place of the paste, and it
+  also cannot land in front of the breath mark that is there, the app shows only the alert "These elements
+  may not be inserted before a breath mark." It does not ask about the copied breath mark first.
+- When the copied material is a breath mark and barlines, and none of them can stand at the start of the
+  song, the app shows the alert "A breath mark cannot be placed here." Nothing changes, and a selection
+  stays.
+
 **Lines and the end of a song**
 
 - A new first line takes the key of the old first line, and the old first line keeps its key.

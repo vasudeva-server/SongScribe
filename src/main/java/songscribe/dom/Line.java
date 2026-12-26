@@ -43,21 +43,14 @@ import songscribe.message.mutation.TieRemoval;
  *
  * <p><b>Elements.</b> An edit places or takes away an element through {@link #insertRun},
  * {@link #deleteElements}, {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which
- * repair what the change breaks around it. Three other routes repair nothing, each for a caller
- * that must not repair: a {@link LineDraft} builds a line that is in no song yet, a
- * {@link ProvisionalInsertion} owes its repairs to its commit, and the {@link MutationReplayer}
- * applies a batch that already holds its repairs. An edit that took one of them would skip the
- * repairs. The last element of the last line belongs to the song, and a change that breaks this
- * throws.
+ * repair what the change breaks around it. The last element of the last line belongs to the song.
  *
  * <p><b>Ties.</b> A tie is a note's own state; the line is where it is recorded
  * ({@link #addTie}, {@link #removeTie}).
  *
  * <p><b>Key invariant.</b> A line's own {@link #getKey() key} is non-null only where a key change
  * actually takes effect at the start of the line; null means the line inherits the key in effect
- * at the end of the previous line. Line 0 of a song is always non-null, and {@link Song}
- * maintains that, both when a mutation promotes a different line to index 0 and when a document
- * is loaded. A line that belongs to no song is subject to the same rule.
+ * at the end of the previous line. The first line of a song always has a key.
  */
 public final class Line implements LyricRun<Line>, EditableRun {
 
@@ -120,10 +113,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Establishes {@code key} at the start of this line, or clears the line's own key so that it
-     * inherits again.
-     *
-     * <p><b>A no-op change normalizes to null.</b> When {@code key} equals the key this line would
+     * <b>A no-op change normalizes to null.</b> When {@code key} equals the key this line would
      * inherit, the line's own key is set to null instead, because a line holds a key only where
      * one actually changes. Keying a line to the value it already inherits looks identical — every
      * header draws its key either way — but it stops inheritance there, so a later change upstream
@@ -207,9 +197,6 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * key change surviving after the range, and otherwise the key in effect immediately before
      * it.
      *
-     * <p>Removing a mid-line key change moves the key every following line inherits, so a deletion
-     * can strand key changes on those lines, and has to know this key before it lands.
-     *
      * @param effectiveRange the elements the deletion removes
      * @return the key in effect after this line's last element once the range is gone; never null
      */
@@ -270,10 +257,6 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * {@code applyChange} mutator, so parentage moves with the recorded change. An element's
      * parent line is this line exactly when {@code elements} contains it, and null when the
      * element is in no line.
-     *
-     * <p>A span has no line pointer: its line is derived from where its endpoints sit. What hangs
-     * on a staff element, such as an attachment or an articulation, has none either: its line is
-     * its host's.
      */
     private void attach(StaffElement element) {
         element.setParentLine(this);
@@ -286,11 +269,10 @@ public final class Line implements LyricRun<Line>, EditableRun {
     /**
      * The element goes before the song's final barline when this line holds it. Nothing around the
      * element is repaired; an edit uses {@link #insertRun}. While the song tracks mutations, a
-     * modification bracket must be open.
+     * modification bracket must be open. The change must not break the song's rule for its final
+     * barline.
      *
      * @param element the element to append
-     * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
-     *     {@link TerminalMaintainer#checkTerminalPolicyForInsertion}
      */
     void addElement(StaffElement element) {
         addElement(effectiveElementCount(), element);
@@ -298,14 +280,11 @@ public final class Line implements LyricRun<Line>, EditableRun {
 
     /**
      * Nothing around the element is repaired; an edit uses {@link #insertRun}. While the song tracks
-     * mutations, a modification bracket must be open.
+     * mutations, a modification bracket must be open. The change must not break the song's rule for
+     * its final barline.
      *
      * @param index   the position {@code element} will occupy, {@code 0..}{@link #elementCount()}
      * @param element the element to insert
-     * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
-     *     {@link TerminalMaintainer#checkTerminalPolicyForInsertion}
-     * @throws IndexOutOfBoundsException if {@code index} is outside
-     *     {@code 0..}{@link #elementCount()}
      */
     void addElement(int index, StaffElement element) {
         song.terminal().checkTerminalPolicyForInsertion(element.getType());
@@ -332,10 +311,6 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * barline.
      * <p>
      * A glissando into a replaced element stays only when the new element is a pitched note.
-     * <p>
-     * A span is judged against the line with every pair applied, never against a line with only
-     * some of them applied, so no span answers for an intermediate state the edit never shows.
-     * Every span whose anchor or end was a replaced element is re-pointed at its replacement.
      *
      * @param replacement the pairs to apply, built against this line in its current state; a new
      *     element holds lyrics only when its type can bear a syllable
@@ -391,13 +366,10 @@ public final class Line implements LyricRun<Line>, EditableRun {
 
     /**
      * Replaces the element at {@code index} with {@code element}: a {@link #replace} of one
-     * pair, under all of its rules.
+     * pair, under all of its rules. The change must not break the song's rule for its final barline.
      *
      * @param index   the position of the element to replace
      * @param element the element taking its place
-     * @throws IndexOutOfBoundsException if no element stands at {@code index}
-     * @throws IllegalStateException if the replacement breaks the song's terminal policy — see
-     *     {@link TerminalMaintainer#checkTerminalPolicyForReplacement}
      */
     @Override
     public void setElement(int index, StaffElement element) {
@@ -491,20 +463,13 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Removes all elements in the contiguous {@code range} and posts a single
-     * {@link ElementDeletion} mutation.
-     * <p>
-     * The primitive beneath {@link #deleteRange}, and what replay calls: it drops the elements
-     * and repairs nothing around them. An edit deletes through {@code deleteRange}, which runs
-     * the repairs.
+     * Repairs nothing around the removed elements; an edit uses {@link #deleteRange}. The change must
+     * not break the song's rule for its final barline.
      * <p>
      * A note before {@code range} whose walk reaches an element of {@code range} is untied,
      * whatever that element is, and the change report has no entry for that untie.
      *
      * @param range the elements to remove
-     * @throws IllegalStateException if the range covers the song's auto-maintained terminal —
-     *     see {@link TerminalMaintainer#checkTerminalPolicyForRemoval}
-     * @throws IndexOutOfBoundsException if {@code range} reaches past {@link #elementCount()}
      */
     void removeRange(ElementRange range) {
         song.terminal().checkTerminalPolicyForRemoval(this, range);
@@ -682,17 +647,16 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Asked of a line before {@code range} is removed from it. The untie is not reported: the
-     * user deleted the element the tie's walk reaches. Without it the anchor would stay tied to
-     * whatever its walk reaches once {@code range} is gone. The anchor is untied whatever that
+     * Asked of a line before {@code range} is removed from it. Without it the anchor would stay tied
+     * to whatever its walk reaches once {@code range} is gone. The anchor is untied whatever that
      * element is at this point of the edit, so an edit that changes the end before it deletes it
      * leaves what a deletion of the end alone leaves.
      *
+     * <p>Afterwards no note before {@code range} whose walk reached an element of {@code range} is
+     * tied. The untie is not in the change report.
+     *
      * <p>Does nothing while the song is replaying: the replayed batch already holds the
      * removal.
-     *
-     * @effects afterwards, no note before {@code range} whose walk reached an element of
-     *     {@code range} is tied
      */
     void untieEndingIn(ElementRange range) {
         // A tie that passes over a provisional note still belongs to the note behind it, so the
@@ -707,11 +671,11 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * before ends in this line or ends nowhere, so no tie from that note stands once this line
      * is gone, whatever this line holds at that point of the edit.
      *
+     * <p>Afterwards the last note of the line before this line is not tied. The untie is not in the
+     * change report.
+     *
      * <p>Does nothing while the song is replaying: the replayed batch already holds the
      * removal.
-     *
-     * @effects afterwards, the last note of the line before this line is not tied; the change
-     *     report has no entry for that untie
      */
     void untieEntering() {
         untieAnchorBefore(0);

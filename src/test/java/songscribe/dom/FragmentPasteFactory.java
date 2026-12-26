@@ -41,7 +41,12 @@ final class FragmentPasteFactory {
 
     /** A paste of {@code fragment} at {@code insertIndex} of {@code line} that asks no question. */
     static FragmentPaste readyPaste(Fragment fragment, Line line, int insertIndex) {
-        var outcome = fragment.pasteAt(line, new StaffElementRun.InsertionTarget.AtIndex(insertIndex));
+        return readyPaste(fragment, line, new StaffElementRun.InsertionTarget.AtIndex(insertIndex));
+    }
+
+    /** A paste of {@code fragment} at {@code target} of {@code line} that asks no question. */
+    static FragmentPaste readyPaste(Fragment fragment, Line line, StaffElementRun.InsertionTarget target) {
+        var outcome = fragment.preparePasteAt(line, target);
 
         assertThat(outcome).isInstanceOf(FragmentPaste.Outcome.Ready.class);
 

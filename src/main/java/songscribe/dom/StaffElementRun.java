@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -83,18 +84,9 @@ public interface StaffElementRun {
     }
 
     /**
-     * {@code begin} extended back over the barline a key change at {@code begin} sits behind,
-     * or {@code begin} unchanged when no key change stands there. Pure query — mutates
-     * nothing.
+     * A copy must take the barline in front of a key change, because without it the copy breaks the
+     * position rule of {@link KeyChangeElement} wherever it lands.
      *
-     * <p>This is the barline half of {@link #effectiveBegin} on its own, for the caller that owes
-     * that widening but not the grace-note one: a <b>copy</b>. A key change captured without
-     * the barline in front of it is a clipboard fragment that violates
-     * {@link KeyChangeElement}'s position invariant wherever it lands, so a copy must take
-     * both. A paired grace note is the opposite case — it cannot outlive its host, so a copy
-     * beginning at a host simply leaves the grace note behind rather than reaching back for it.
-     *
-     * @param begin the first element the caller named
      * @return {@code begin - 1} when a key change at {@code begin} sits behind a barline,
      *     otherwise {@code begin}; never greater than {@code begin}
      */
@@ -134,8 +126,7 @@ public interface StaffElementRun {
     /**
      * The range a deletion or copy of {@code range} actually covers, widened at both ends by
      * {@link #effectiveBegin} and {@link #effectiveEnd}. Every query that asks about a deletion
-     * must ask about this range, not the caller's raw selection — and the ones that must are
-     * typed to take the {@link EffectiveRange} only this method creates.
+     * must ask about this range, not the caller's raw selection.
      *
      * @param range the elements the caller named
      * @return the widened range, whose {@link EffectiveRange#range()} always contains
@@ -291,11 +282,6 @@ public interface StaffElementRun {
      * Returns {@code range} narrowed to the elements that are not grace notes: the same range
      * with its ends drawn inward to the first and last non-grace element.
      *
-     * <p>Grace notes are transparent to the operations that span a range of notes — a beam or a
-     * tuplet reads over them without joining them — so a range read off a selection is narrowed
-     * through this before its ends are examined, and a selection holding nothing but grace
-     * notes has no range for those operations to act on at all.
-     *
      * @param range the range to narrow; every index in it satisfies {@link #hasIndex}
      * @return the sub-range of {@code range} from its first non-grace element to its last, or
      *     {@code null} when every element in {@code range} is a grace note
@@ -366,9 +352,8 @@ public interface StaffElementRun {
      * of {@link #canReplaceElementAt}, which answers whether the element at {@code index} may be
      * written over instead.
      *
-     * <p>Every way content lands on a line by pointing at it asks this, whatever is being placed:
-     * note entry, a pasted fragment and a mid-line key change alike. Two slots are refused,
-     * both because they sit <em>inside</em> a pair that only means anything adjacent:
+     * <p>Two slots are refused, both because they sit <em>inside</em> a pair that only means
+     * anything adjacent:
      *
      * <ul>
      *   <li>in front of a <b>mid-line key change</b>, which is the gap between it and the
@@ -410,19 +395,12 @@ public interface StaffElementRun {
      *
      * <ul>
      *   <li>the run's <b>first</b> element is a breath mark, so it needs a duration element in
-     *       front of it and no breath mark already at {@code index} — {@link #canLeadRunAt};</li>
+     *       front of it and no breath mark already at {@code index} —
+     *       {@link #canLeadRunAt(int)};</li>
      *   <li>a breath mark already stands at {@code index}, so the run's <b>last</b> element,
      *       which will stand in front of it, must be a duration element —
-     *       {@link #canTrailRunAt}.</li>
+     *       {@link #canTrailRunAt(int, ElementType)}.</li>
      * </ul>
-     *
-     * <p>Two routes ask the parts rather than this. A paste asks each breath-mark half
-     * separately, because each half has a dialog of its own to raise, and asks
-     * {@link #isSongStartAt} itself, because it drops the barlines that start its fragment
-     * there rather than refusing. {@link #canInsertKeyChangeAt} asks only {@link #canTrailRunAt}
-     * of the breath-mark halves: its run never begins with a breath mark, and the slot rules it
-     * adds are its own — index 0 among them, so its barline never lands in the song-start slot.
-     * Every other way a run lands on a line asks this.
      *
      * @param index the slot the run would be inserted at, so that its first element lands in
      *     front of the element currently at {@code index}
@@ -448,11 +426,19 @@ public interface StaffElementRun {
     }
 
     default boolean canLeadRunAt(int index) {
-        return isDurationAt(index - 1) && !isBreathMarkAt(index);
+        return canLeadRunAt(new InsertionTarget.AtIndex(index));
+    }
+
+    default boolean canLeadRunAt(InsertionTarget target) {
+        return isDurationAt(target.insertIndex() - 1) && !isBreathMarkAt(target.successorIndex());
     }
 
     default boolean canTrailRunAt(int index, ElementType last) {
-        return !isBreathMarkAt(index) || last.isDuration();
+        return canTrailRunAt(new InsertionTarget.AtIndex(index), last);
+    }
+
+    default boolean canTrailRunAt(InsertionTarget target, ElementType last) {
+        return !isBreathMarkAt(target.successorIndex()) || last.isDuration();
     }
 
     /**
@@ -479,7 +465,7 @@ public interface StaffElementRun {
      *       could be dropped directly in front of the first.</li>
      *   <li><b>The index in front of a breath mark.</b> A breath mark stands only directly after
      *       a duration element, and the inserted run ends with the key change —
-     *       {@link #canTrailRunAt}.</li>
+     *       {@link #canTrailRunAt(int, ElementType)}.</li>
      * </ul>
      *
      * @param index the slot the key change would be inserted at, so that it lands in front of the
@@ -566,7 +552,8 @@ public interface StaffElementRun {
      *     ({@link ElementType#isLegalTieSeparator})
      */
     default @Nullable Integer firstNonTieSeparatorIndexFrom(int from) {
-        return firstIndexFrom(this::getElement, from, elementCount(), type -> !type.isLegalTieSeparator());
+        return firstIndexAmong(
+            IntStream.range(from, elementCount()), this::getElement, type -> !type.isLegalTieSeparator());
     }
 
     /**
@@ -622,19 +609,15 @@ public interface StaffElementRun {
     static @Nullable Integer firstIndexFrom(
         List<? extends StaffElement> elements, int from, Predicate<ElementType> matches
     ) {
-        return firstIndexFrom(elements::get, from, elements.size(), matches);
+        return firstIndexAmong(IntStream.range(from, elements.size()), elements::get, matches);
     }
 
-    private static @Nullable Integer firstIndexFrom(
-        IntFunction<? extends StaffElement> elementAt, int from, int elementCount, Predicate<ElementType> matches
+    private static @Nullable Integer firstIndexAmong(
+        IntStream positions, IntFunction<? extends StaffElement> elementAt, Predicate<ElementType> matches
     ) {
-        for (var i = from; i < elementCount; i++) {
-            if (matches.test(elementAt.apply(i).getType())) {
-                return i;
-            }
-        }
+        var first = positions.filter(position -> matches.test(elementAt.apply(position).getType())).findFirst();
 
-        return null;
+        return first.isPresent() ? first.getAsInt() : null;
     }
 
     /**
@@ -673,15 +656,15 @@ public interface StaffElementRun {
      * a caller may compute the whole list once, before anything commits, without its own edit
      * invalidating it.
      *
+     * <p>A caller that deletes these ranges must work from the last to the first, because each
+     * deletion moves the indices behind it.
+     *
      * @param fromIndex   the lowest index to count a key change at
      * @param keyInEffect the key to suppose is in effect from {@code fromIndex} onward once the
      *                    caller's edit commits
      * @return the ranges to remove, in ascending order and pairwise disjoint. The first may begin
      *     one index below {@code fromIndex}, when a key change stands at {@code fromIndex} itself
      *     and the barline in front of it goes with it
-     * @invariant A caller deleting these itself must work from the last range to the first, since
-     *     removing an earlier range shifts the indices of every later one.
-     *     {@link Line#deleteRanges} discharges that obligation.
      */
     default List<EffectiveRange> redundantKeyChangeRanges(int fromIndex, Key keyInEffect) {
         var ranges = new ArrayList<EffectiveRange>();
@@ -707,11 +690,6 @@ public interface StaffElementRun {
     /**
      * As {@link #redundantKeyChangeRanges(int, Key)} over the whole run, with {@code keyInEffect}
      * the key the run will start in once the caller's edit commits.
-     *
-     * <p>The bounded form is what a mid-line key edit needs instead: such an edit moves the key
-     * from its own index forward and leaves the key in effect at every earlier position exactly as
-     * it was, so only the key changes after it can be stranded, and the key the run starts in is
-     * not what they are stranded against.
      *
      * @param keyInEffect the key this run will start in once the caller's edit commits
      * @return the ranges to remove, in ascending order and pairwise disjoint
@@ -813,10 +791,6 @@ public interface StaffElementRun {
     /**
      * As {@link #keyAtEndUnder(Key)}, counting only key changes at or after {@code fromIndex}.
      *
-     * <p>The bounded form is what an edit inserting a key change at {@code fromIndex} needs: the
-     * key it establishes reaches the end of the run only when no existing key change already
-     * stands after it, and {@code runningKey} is then the inserted key.
-     *
      * @param fromIndex  the lowest element index to count a key change at
      * @param runningKey the key to suppose is in effect from {@code fromIndex} onward
      * @return the key in effect after this run's last element under that supposition
@@ -848,8 +822,6 @@ public interface StaffElementRun {
     /**
      * The inclusive element range {@code [begin, end]} on a run. It says nothing about pairing:
      * {@link #effectiveRange} turns it into the range a deletion or a copy really covers.
-     *
-     * @invariant {@code 0 <= begin <= end}
      */
     record ElementRange(int begin, int end) {
 
@@ -898,9 +870,8 @@ public interface StaffElementRun {
      * stand without. The methods that delete take this type, so a range that nobody checked for
      * that cannot reach them.
      *
-     * @invariant {@link #range()} is the value that {@link #effectiveRange} or
-     *     {@link #restatingKeyChangeRange} returned on the run that produced it, possibly moved
-     *     along the run by {@link #shiftedBy}
+     * <p>It always comes from {@link StaffElementRun#effectiveRange} or
+     * {@link StaffElementRun#restatingKeyChangeRange} of the run, and can be moved along it.
      */
     final class EffectiveRange {
 
@@ -947,6 +918,12 @@ public interface StaffElementRun {
          */
         @Nullable EffectiveRange deleteRange();
 
+        /**
+         * The first index that the insertion leaves standing after itself, in the indices of the
+         * run before the insertion.
+         */
+        int successorIndex();
+
         record AtIndex(int index) implements InsertionTarget {
 
             @Override
@@ -958,11 +935,13 @@ public interface StaffElementRun {
             public @Nullable EffectiveRange deleteRange() {
                 return null;
             }
+
+            @Override
+            public int successorIndex() {
+                return index;
+            }
         }
 
-        /**
-         * @invariant {@link #insertIndex()} is {@code range.range().begin()}
-         */
         record Replacing(EffectiveRange range) implements InsertionTarget {
 
             @Override
@@ -973,6 +952,11 @@ public interface StaffElementRun {
             @Override
             public EffectiveRange deleteRange() {
                 return range;
+            }
+
+            @Override
+            public int successorIndex() {
+                return range.range().end() + 1;
             }
         }
     }

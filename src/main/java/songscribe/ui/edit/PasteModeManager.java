@@ -29,9 +29,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
 /**
- * Paste's half of the "click to place" interaction: the clipboard fragment, what counts as a
- * valid paste index, and the insertion itself. Picking the index is
- * {@link InsertionPointMode}'s, and this class is one of its clients.
+ * Paste's half of the click-to-place interaction.
  */
 public final class PasteModeManager implements InsertionPointMode.Client {
 
@@ -58,9 +56,7 @@ public final class PasteModeManager implements InsertionPointMode.Client {
     }
 
     /**
-     * Paste adds nothing to the rules the mode applies for every client. Whether the fragment
-     * fits, the breath-mark rule and the song-start rule are decided once a point is chosen, not
-     * here, and their refusals are retryable.
+     * Every position is accepted; a refusal at a chosen position leaves the mode running.
      */
     @Override
     public boolean acceptsInsertionIndex(Line line, int index) {
@@ -68,10 +64,10 @@ public final class PasteModeManager implements InsertionPointMode.Client {
     }
 
     /**
-     * A paste that the song refuses, {@code DECLINED_BY_ALERT}, declines the point: the song is
-     * as it was, so the mode stays live. A paste that lands completes the placement and retains
-     * the clipboard. {@code CANCELLED} (the user chose Cancel on a confirm) completes it too:
-     * declining is a decision about the paste, not about this insertion point.
+     * A refused paste, by an alert or by the song, leaves the song as it was and the mode
+     * running. A paste that lands completes the placement and retains the clipboard.
+     * {@code CANCELLED} (the user chose Cancel on a confirm) completes it too: declining is a
+     * decision about the paste, not about this insertion point.
      */
     @Override
     public InsertionPointMode.Placement insertionPointChosen(Line line, int index) {

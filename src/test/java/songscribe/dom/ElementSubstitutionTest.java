@@ -38,6 +38,7 @@ import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.compactElement;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.compactTokens;
@@ -54,9 +55,6 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * element.
  */
 class ElementSubstitutionTest extends UnitTest {
-
-    /** A line that follows the edited one, so that the edited line does not hold the terminal. */
-    private static final String EMPTY_LINE = "";
 
     private static final String GLISSANDO_MARK = "/";
 
@@ -305,6 +303,7 @@ class ElementSubstitutionTest extends UnitTest {
     }
 
     private static Line editableLine(String notation) {
+        // The empty line keeps the song's final barline off the edited line.
         return compactSong(
             Key.NO_ACCIDENTALS, (lineIndex, line, token) -> elementWithGlissando(token), notation, EMPTY_LINE
         ).getLine(0);

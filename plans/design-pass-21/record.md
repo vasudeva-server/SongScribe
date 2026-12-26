@@ -27,8 +27,8 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Result: 37 findings, all fixed, none declined, no workaround. `FragmentPaste.prepare` decides both halves of the breath-mark rule, from what the paste replaces; the outcome `BeforeBreathMark` is new. The user decided two cases (*Breath marks in a paste* in *Settled promises*): only the alert when both halves refuse, and an alert for a breath mark and a barline at the start of the song. The advisor decided that the reasons in the Javadoc of `ScoreViewController.editWasRefused` are comments in its body. The dead conversion of the final barline in a copy is gone. No e2e test shows either breath-mark alert of a paste. |
+| 8a Suite gate | ⏳ | n/a | — | No test ran after the review, only the compile. E2e methods that reach the changed behavior: `PasteBreathMarkPromptTest.testRemoveAndPastePastesTheNoteWithoutTheBreathMarkInOneUndoStep`, `KeyChangeTest.testAPastedKeyChangeThatChangesTheKeyLandsAndRemovesTheOneItStrandsAndOneUndoRestoresIt`, `SpeedRangeTest.testARefusedPasteOverATempoChangeKeepsItTheSelectionAndLeavesNoPasteMode`. |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 

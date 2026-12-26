@@ -55,98 +55,203 @@ public final class FragmentPaste {
          */
         record NeedsBreathMarkRemoval(FragmentPaste withoutBreathMark) implements Outcome {}
 
-        /** The only thing that would land is a breath mark that the line cannot take there. */
+        /**
+         * The fragment starts with a breath mark that the line cannot take there, and without it
+         * the paste would change nothing but the range it replaces.
+         */
         record LoneBreathMark() implements Outcome {}
+
+        /**
+         * What would land does not end with a note or a rest, and a breath mark would stand
+         * directly behind it.
+         */
+        record BeforeBreathMark() implements Outcome {}
+    }
+
+    /**
+     * What is left of a fragment to land.
+     *
+     * @param droppedLeadingBars {@code null} when none were dropped
+     * @param strandedSpans      left out because an endpoint does not land; never added to any line
+     */
+    private record Content(
+        List<StaffElement> elements,
+        List<Span<?>> spans,
+        @Nullable LeadingBars droppedLeadingBars,
+        List<Span<?>> strandedSpans
+    ) {
+
+        Content {
+            elements = List.copyOf(elements);
+            spans = List.copyOf(spans);
+            strandedSpans = List.copyOf(strandedSpans);
+        }
+
+        static Content clonedFrom(Fragment fragment) {
+            var run = Fragment.ClonedRun.of(fragment.elements(), fragment.spans());
+
+            return new Content(run.elements(), run.spans(), null, List.of());
+        }
+
+        StaffElementRun run() {
+            return new DetachedRun(elements);
+        }
+
+        boolean startsWithBreathMark() {
+            return run().isBreathMarkAt(0);
+        }
+
+        /**
+         * @return {@code null} when no dropped key change moves its key onto the line
+         */
+        @Nullable Key movedKey() {
+            return droppedLeadingBars == null ? null : droppedLeadingBars.movedKey();
+        }
+
+        Content withoutRedundantKeyChanges(Key runningKey) {
+            return without(run().redundantKeyChangeRanges(runningKey));
+        }
+
+        Content withoutLeadingBars() {
+            var leadingBars = run().leadingBars();
+
+            if (leadingBars == null) {
+                return this;
+            }
+
+            var reduced = without(leadingBars.ranges());
+
+            return new Content(reduced.elements, reduced.spans, leadingBars, reduced.strandedSpans);
+        }
+
+        Content withoutLeadingBreathMark() {
+            // A breath mark anchors no span, so every fragment span survives.
+            return new Content(elements.subList(1, elements.size()), spans, droppedLeadingBars, strandedSpans);
+        }
+
+        /** @param removed pairwise disjoint */
+        private Content without(List<StaffElementRun.EffectiveRange> removed) {
+            var removedIndices = new HashSet<Integer>();
+
+            for (var effectiveRange : removed) {
+                var range = effectiveRange.range();
+
+                for (var index = range.begin(); index <= range.end(); index++) {
+                    removedIndices.add(index);
+                }
+            }
+
+            var keptElements = new ArrayList<StaffElement>();
+
+            for (var index = 0; index < elements.size(); index++) {
+                if (!removedIndices.contains(index)) {
+                    keptElements.add(elements.get(index));
+                }
+            }
+
+            var keptSpans = new ArrayList<Span<?>>();
+            var allStrandedSpans = new ArrayList<>(strandedSpans);
+
+            for (var span : spans) {
+                // StaffElement overrides neither equals nor hashCode, so this compares by identity.
+                var anchorIndex = elements.indexOf(span.getAnchorElement());
+                var endIndex = elements.indexOf(span.getEndElement());
+
+                if (removedIndices.contains(anchorIndex) || removedIndices.contains(endIndex)) {
+                    allStrandedSpans.add(span);
+                } else {
+                    keptSpans.add(span);
+                }
+            }
+
+            return new Content(keptElements, keptSpans, droppedLeadingBars, allStrandedSpans);
+        }
     }
 
     private final Line line;
     private final StaffElementRun.InsertionTarget target;
-    private final List<StaffElement> elements;
-    private final List<Span<?>> spans;
+    private final Content content;
 
-    // Left out because an endpoint does not land; never added to any line.
-    private final List<Span<?>> strandedSpans;
-    private final @Nullable LeadingBars droppedLeadingBars;
-
-    private FragmentPaste(
-        Line line,
-        StaffElementRun.InsertionTarget target,
-        List<StaffElement> elements,
-        List<Span<?>> spans,
-        List<Span<?>> strandedSpans,
-        @Nullable LeadingBars droppedLeadingBars
-    ) {
+    private FragmentPaste(Line line, StaffElementRun.InsertionTarget target, Content content) {
         this.line = line;
         this.target = target;
-        this.elements = List.copyOf(elements);
-        this.spans = List.copyOf(spans);
-        this.strandedSpans = List.copyOf(strandedSpans);
-        this.droppedLeadingBars = droppedLeadingBars;
+        this.content = content;
     }
 
-    static Outcome prepare(Fragment content, Line line, StaffElementRun.InsertionTarget target) {
-        var run = Fragment.ClonedRun.of(content.elements(), content.spans(), StaffElement::clone);
+    static Outcome prepare(Fragment fragment, Line line, StaffElementRun.InsertionTarget target) {
         var insertIndex = target.insertIndex();
-        var paste = new FragmentPaste(line, target, run.elements(), run.spans(), List.of(), null)
-            .withoutRedundantKeyChanges();
-        var landing = paste.elements;
+        var content = Content.clonedFrom(fragment).withoutRedundantKeyChanges(line.keyBefore(insertIndex));
+        var breathMarkRefused = content.startsWithBreathMark() && !line.canLeadRunAt(target);
 
-        // A paste-replace deletes from insertIndex, so the predecessor this reads is the same
-        // before and after the deletion.
-        if (!landing.isEmpty()
-                && landing.getFirst().getType().isBreathMark()
-                && !line.canLeadRunAt(insertIndex)) {
-
-            if (landing.size() == 1) {
-                return new Outcome.LoneBreathMark();
-            }
-
-            return new Outcome.NeedsBreathMarkRemoval(
-                paste.withoutLeadingElement().withoutBarsAtSongStart());
+        if (breathMarkRefused) {
+            content = content.withoutLeadingBreathMark();
         }
 
         // Follows the breath mark, because a barline can stand behind it.
-        return new Outcome.Ready(paste.withoutBarsAtSongStart());
+        if (line.isSongStartAt(insertIndex)) {
+            content = content.withoutLeadingBars();
+        }
+
+        var landing = content.elements();
+
+        if (breathMarkRefused && landing.isEmpty()) {
+            var movedKey = content.movedKey();
+
+            if (movedKey == null || movedKey == line.getRunningKey()) {
+                return new Outcome.LoneBreathMark();
+            }
+        }
+
+        if (!landing.isEmpty() && !line.canTrailRunAt(target, landing.getLast().getType())) {
+            return new Outcome.BeforeBreathMark();
+        }
+
+        var paste = new FragmentPaste(line, target, content);
+
+        return breathMarkRefused ? new Outcome.NeedsBreathMarkRemoval(paste) : new Outcome.Ready(paste);
     }
 
     /**
-     * The line as the paste will leave it: starting in the key a dropped key change moves onto it,
-     * and without the key changes that the fragment's key makes restate the key in effect.
+     * @invariant its inserted elements are exactly the elements that {@link #land} puts on the
+     *     line, in order, and there are none when nothing is left to land
+     * @invariant its predicted line has the elements and the starting key that the line has
+     *     directly after {@link #land}, before the edit closes
      */
     public ProjectedEdit projectedEdit() {
+        var elements = content.elements();
         var deleteRange = target.deleteRange();
         var splice = (deleteRange == null)
             ? ProjectedEdit.inserting(line, target.insertIndex(), elements)
             : ProjectedEdit.replacing(line, deleteRange.range(), elements);
-        var movedKey = (droppedLeadingBars == null) ? null : droppedLeadingBars.movedKey();
+        var movedKey = content.movedKey();
         var landed = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
 
         return landed.withoutRestatedKeyChanges();
     }
 
     /**
-     * Pastes into the line, as one edit of the caller's open modification bracket, and reports
-     * every span the paste removes or leaves out.
-     *
-     * <p>The paste is not fit-gated here; the caller has already decided that it fits.
+     * An edit of the song is open, and the caller has decided that the paste fits.
      *
      * @throws IllegalStateException if the song has neither an open modification bracket nor
      *     suspended mutation tracking
      * @effects when barlines were dropped from the start of the fragment, the line's own key is
      *     the key that they moved, if they moved one, and the first entry of the report names them
      * @effects the stranded key changes are gone from every line the fragment's key reaches
-     * @effects each destination span that the straddle rule of {@link PasteSpanReconciliation}
-     *     removes is off the line
+     * @effects each span of the line that the paste lands inside of, and whose kind does not
+     *     survive that, is off the line
      * @effects the target's range, when it has one, is deleted, and the fragment's elements
      *     stand at the target's insert index
      * @effects the open bracket's change report holds one entry per fragment span that lost an
      *     endpoint to a dropped element, one per destination span removed, and one per other
      *     fragment span the paste leaves out
-     * @effects every fragment span the paste keeps is on the line, as its kind's factory
-     *     built it, carrying the fragment span's user state
+     * @effects every fragment span the paste keeps is on the line, as the span that creating it
+     *     by hand there would give, with the adjustments the user made to the copied span
      * @invariant the entry of a span that lost an endpoint names the line
      */
     public void land() {
+        var elements = content.elements();
+        var droppedLeadingBars = content.droppedLeadingBars();
+
         // The order of the steps is forced. The key of the dropped leading barlines becomes the
         // line's own key first, because every stranding is measured from the key the fragment's
         // elements sound in.
@@ -157,10 +262,9 @@ public final class FragmentPaste {
         var insertIndex = target.insertIndex();
         var deleteRange = target.deleteRange();
 
-        // The first index this paste leaves standing after itself, where the fragment's key
-        // starts to strand key changes.
-        var successorIndex = deleteRange == null ? insertIndex : deleteRange.range().end() + 1;
-        var keyAfterFragment = run().keyAtEndUnder(line.keyBefore(insertIndex));
+        // The fragment's key starts to strand key changes here.
+        var successorIndex = target.successorIndex();
+        var keyAfterFragment = content.run().keyAtEndUnder(line.keyBefore(insertIndex));
         var stranding = KeyChangeStranding.ofMidLineEdit(
             line,
             line.redundantKeyChangeRanges(successorIndex, keyAfterFragment),
@@ -180,9 +284,9 @@ public final class FragmentPaste {
 
         stranding.sweepExcept(line);
 
-        // The straddle rule and the destination removals read indices of the line as it stood
+        // The reconciliation and the destination removals read indices of the line as it stood
         // before the paste, so they precede the deletion and the insertion.
-        var reconciliation = PasteSpanReconciliation.reconcile(line, target, spans);
+        var reconciliation = PasteSpanReconciliation.reconcile(line, target, content.spans());
 
         for (var lost : reconciliation.targetSpansToRemove()) {
             lost.removeReported(ChangeReason.General.PASTE_STRADDLED);
@@ -199,7 +303,7 @@ public final class FragmentPaste {
         // paste touches when the caller's bracket closes.
         line.insertRun(insertIndex, elements);
 
-        // The target rule and the report entries read the fragment's spans through their
+        // The settlement and the report entries read the fragment's spans through their
         // anchors' line, so they follow the insertion.
         var settlement = reconciliation.settle();
         var song = line.getSong();
@@ -221,90 +325,10 @@ public final class FragmentPaste {
         stranding.sweepDeferred(line, insertIndex + elements.size() - successorIndex);
     }
 
-    private StaffElementRun run() {
-        return new DetachedRun(elements);
-    }
-
-    /**
-     * Removing these <em>before</em> the clones are inserted rather than after is what keeps a
-     * paste one mutation: the chain walk, the fit measurement and the span reconciliation all
-     * read the element list, and each of them must see the run that actually lands.
-     */
-    private FragmentPaste withoutRedundantKeyChanges() {
-        var stranded = run().redundantKeyChangeRanges(line.keyBefore(target.insertIndex()));
-
-        if (stranded.isEmpty()) {
-            return this;
-        }
-
-        return without(stranded);
-    }
-
-    private FragmentPaste withoutBarsAtSongStart() {
-        if (!line.isSongStartAt(target.insertIndex())) {
-            return this;
-        }
-
-        var leadingBars = run().leadingBars();
-
-        if (leadingBars == null) {
-            return this;
-        }
-
-        var reduced = without(leadingBars.ranges());
-
-        return new FragmentPaste(
-            line, target, reduced.elements, reduced.spans, reduced.strandedSpans, leadingBars);
-    }
-
-    private FragmentPaste withoutLeadingElement() {
-        // A breath mark anchors no span, so every fragment span survives.
-        return new FragmentPaste(
-            line, target, elements.subList(1, elements.size()), spans, strandedSpans, droppedLeadingBars);
-    }
-
-    /** @param removed pairwise disjoint */
-    private FragmentPaste without(List<StaffElementRun.EffectiveRange> removed) {
-        var removedIndices = new HashSet<Integer>();
-
-        for (var effectiveRange : removed) {
-            var range = effectiveRange.range();
-
-            for (var index = range.begin(); index <= range.end(); index++) {
-                removedIndices.add(index);
-            }
-        }
-
-        var keptElements = new ArrayList<StaffElement>();
-
-        for (var index = 0; index < elements.size(); index++) {
-            if (!removedIndices.contains(index)) {
-                keptElements.add(elements.get(index));
-            }
-        }
-
-        var keptSpans = new ArrayList<Span<?>>();
-        var allStrandedSpans = new ArrayList<>(strandedSpans);
-
-        for (var span : spans) {
-            // StaffElement overrides neither equals nor hashCode, so this compares by identity.
-            var anchorIndex = elements.indexOf(span.getAnchorElement());
-            var endIndex = elements.indexOf(span.getEndElement());
-
-            if (removedIndices.contains(anchorIndex) || removedIndices.contains(endIndex)) {
-                allStrandedSpans.add(span);
-            } else {
-                keptSpans.add(span);
-            }
-        }
-
-        return new FragmentPaste(line, target, keptElements, keptSpans, allStrandedSpans, droppedLeadingBars);
-    }
-
     private void reportStranded() {
         var song = line.getSong();
 
-        for (var stranded : strandedSpans) {
+        for (var stranded : content.strandedSpans()) {
             song.report(stranded.entryAt(ChangeReason.General.ENDPOINT_DELETED, ChangeLines.on(line)));
         }
     }

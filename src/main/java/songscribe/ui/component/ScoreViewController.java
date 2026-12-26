@@ -410,17 +410,15 @@ public final class ScoreViewController {
         component.repaint();
     }
 
-    /**
-     * Every line is laid out again, because the song holds new attachment objects after it reverses
-     * an edit, and a grace note that the edit paired is no longer on its line.
-     *
-     * <p>The alert waits for the command that made the edit to finish, because a modal alert runs the
-     * event loop, and the command has not yet put its own state back.
-     */
     @Handler
     public void editWasRefused(EditWasRefusedNotification message) {
+        // The message does not name the lines that the edit touched. Their layouts can hold an
+        // attachment that the reversal replaced with a copy, or a grace note that the reversal took
+        // off the line.
         invalidateEveryLine(score.getMainPanel().getStaffPanel());
 
+        // A modal alert runs the event loop, and the code that made the edit has not yet put its own
+        // state back, so the alert must not open until that code finishes.
         SwingUtilities.invokeLater(() -> OptionDialogs.showErrorMessage(
             null,
             Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
@@ -685,7 +683,7 @@ public final class ScoreViewController {
     /**
      * Why a paste does not go ahead. Nothing in the song changed.
      */
-    public enum FragmentInsertOutcome {
+    public enum PasteStopReason {
         CANCELLED,
         /** The user may pick another point. */
         DECLINED_BY_ALERT
@@ -697,15 +695,14 @@ public final class ScoreViewController {
     public sealed interface PastePreparation {
 
         /**
-         * @param landing makes the paste. Run it once, with the line as it was when the paste was
-         *     prepared, as one edit of the song. It can change nothing: every key change in the
-         *     fragment can restate the running key, or the fragment can hold only barlines at the
-         *     start of the song. The gesture is spent then too
+         * @param landing makes the paste. Run it once, on the line as it was when the paste was
+         *     prepared, as one edit of the song. It can change nothing, and the paste is complete
+         *     then too
          */
         record Ready(Runnable landing) implements PastePreparation {
         }
 
-        record Stopped(FragmentInsertOutcome reason) implements PastePreparation {
+        record Stopped(PasteStopReason reason) implements PastePreparation {
         }
     }
 
@@ -720,45 +717,48 @@ public final class ScoreViewController {
         return OptionDialogs.showChoiceDialog(null, choice);
     }
 
+    private static PastePreparation.Stopped declinedByPasteAlert(LocalizedMessage message) {
+        OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_PASTE, message);
+
+        return new PastePreparation.Stopped(PasteStopReason.DECLINED_BY_ALERT);
+    }
+
     /**
-     * A paste that stops has already shown any alert it needs, so the caller shows none. No
-     * modification bracket is open, so a paste that stops here leaves nothing to reverse.
-     *
-     * <p>A breath mark stands only immediately after a duration element, and no barline stands
-     * first in the song, so what lands can be less than the clipboard holds.
+     * The clipboard must hold content. A paste that stops has changed nothing in the song, and has
+     * already shown any alert it needs, so the caller shows none.
      *
      * <p>A line that a moved key leaves overflowing is <b>not</b> fit-gated.
      */
     public PastePreparation preparePaste(Line line, StaffElementRun.InsertionTarget target) {
         FragmentPaste paste;
 
-        switch (clipboardManager.requireFragment().pasteAt(line, target)) {
+        switch (clipboardManager.requireFragment().preparePasteAt(line, target)) {
             case FragmentPaste.Outcome.Ready(var ready) -> paste = ready;
             case FragmentPaste.Outcome.NeedsBreathMarkRemoval(var withoutBreathMark) -> {
                 if (!confirmRemoveLeadingBreathMark()) {
-                    return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
+                    return new PastePreparation.Stopped(PasteStopReason.CANCELLED);
                 }
 
                 paste = withoutBreathMark;
             }
             case FragmentPaste.Outcome.LoneBreathMark() -> {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_PASTE, LocalizedMessage.of(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
-                return new PastePreparation.Stopped(FragmentInsertOutcome.DECLINED_BY_ALERT);
+                return declinedByPasteAlert(LocalizedMessage.of(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
+            }
+            case FragmentPaste.Outcome.BeforeBreathMark() -> {
+                return declinedByPasteAlert(LocalizedMessage.of(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
             }
         }
 
         var edit = paste.projectedEdit();
-        var refusal = refusalToLand(edit);
 
-        if (refusal != null) {
-            return new PastePreparation.Stopped(refusal);
+        if (!hasRoomFor(edit)) {
+            return new PastePreparation.Stopped(PasteStopReason.DECLINED_BY_ALERT);
         }
 
         var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
 
         if (startingMarkStep == null) {
-            return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
+            return new PastePreparation.Stopped(PasteStopReason.CANCELLED);
         }
 
         return new PastePreparation.Ready(() -> {
@@ -768,38 +768,19 @@ public final class ScoreViewController {
     }
 
     /**
-     * A paste that is refused has already shown its alert, so the caller shows none. The line is
-     * left as it was, and a paste that can land has the accidentals of its own elements decided.
-     *
-     * @return {@code null} when the paste can land
+     * An answer of false has already shown its alert.
      */
-    private @Nullable FragmentInsertOutcome refusalToLand(ProjectedEdit edit) {
-        var line = edit.line();
-        var clones = edit.inserted();
-
+    private boolean hasRoomFor(ProjectedEdit edit) {
         // What is left of the paste is the deletion a paste-replace owes, and the key a dropped
         // key change moves.
-        if (clones.isEmpty()) {
-            return null;
+        if (edit.inserted().isEmpty()) {
+            return true;
         }
 
-        // Not asked of a paste-replace: its effective range takes a breath mark after the range into
-        // the deletion, and a breath mark at the insert index is one that it deletes.
-        if (edit.removed().isEmpty()
-                && !line.canTrailRunAt(edit.index(), clones.getLast().getType())) {
-
-
-            OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_PASTE, LocalizedMessage.of(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
-            return FragmentInsertOutcome.DECLINED_BY_ALERT;
-        }
-
-        var fits = FitRefusals.accepts(
+        return FitRefusals.accepts(
             EditFitGate.judge(edit, score.getLyricMeasurement()), null,
             () -> OptionDialogs.showErrorMessage(
                 null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
-
-        return fits ? null : FragmentInsertOutcome.DECLINED_BY_ALERT;
     }
 
     /** The score must hold keyboard focus, and the clipboard must hold at least one element. */

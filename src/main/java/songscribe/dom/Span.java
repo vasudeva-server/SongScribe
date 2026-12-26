@@ -31,9 +31,6 @@ import songscribe.message.mutation.SpanRemoval;
 
 /**
  * Abstract base class for elements that span multiple elements.
- *
- * <p>A bare {@link StaffElement} becomes an endpoint only through {@link #narrowEndpoint}, which
- * checks it against the class the kind passed to the constructor.
  */
 public abstract sealed class Span<E extends StaffElement> extends OffsetMark implements LineContent
     permits Beam, Hairpin, Tuplet, Trill, Ending {
@@ -118,11 +115,7 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
      * nothing is displaced: the recorded batch already carries the companion mutations, and
      * re-deriving them would apply them twice.
      * <p>
-     * An absorbing displacement widens this span's endpoints over the same-kind spans it absorbs,
-     * which is what a merge is. A hairpin from {@link Hairpin#spanning},
-     * added before any other span joins its line, already covers the range its absorption
-     * reaches, so the displacement moves neither of its endpoints and only removes the hairpins
-     * it absorbs.
+     * A merge widens this span over the spans it absorbs.
      *
      * @effects records one {@link SpanRemoval} per displaced span, then a {@link SpanAddition}
      *     for this span; afterwards the line holds this span and none of the displaced ones;
@@ -235,8 +228,7 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * Computed on each call, so an edit to the line between two calls can give two different
-     * ranges.
+     * An edit to the line can change the answer.
      */
     public final ElementRange range() {
         return new ElementRange(requireAnchorElementIndex(), requireEndElementIndex());
@@ -264,38 +256,23 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * A predicate matching a span whose anchor-to-end range includes {@code elementIndex}.
-     *
-     * @param elementIndex an index in the span's line
-     * @return a predicate that is {@code true} for a range containing {@code elementIndex}
+     * Both ends of the span count.
      */
     public static RangePredicate containing(int elementIndex) {
         return spanRange -> spanRange.contains(elementIndex);
     }
 
     /**
-     * A predicate matching a span sharing at least one element with {@code range}: its anchor at
-     * or before {@code range}'s last element and its end at or after {@code range}'s first.
-     *
-     * @param range the elements to test against, as indices in the span's line
-     * @return a predicate that is {@code true} for a range sharing an element with {@code range}
+     * One shared element is enough.
      */
     public static RangePredicate overlapping(ElementRange range) {
         return spanRange -> spanRange.overlaps(range);
     }
 
     /**
-     * A predicate matching a span that overlaps {@code range} by more than a single shared
-     * endpoint: its end falls past the range's first element and its anchor falls before
-     * the range's last.
-     * <p>
-     * Two hairpins may meet — one ends on the element the next begins on, and the
-     * wedges back away from that shared column (LilyPond's back-to-back rule). More
-     * than that one element in common is a genuine collision.
-     *
-     * @param range the elements to test against, as indices in the span's line
-     * @return a predicate that is {@code true} for a range overlapping {@code range} by more than
-     *     one shared endpoint
+     * One shared endpoint does not count, because two hairpins may meet: one ends on the element
+     * the next begins on, and the wedges back away from that shared column (LilyPond's
+     * back-to-back rule).
      */
     public static RangePredicate overlappingBeyondEndpoint(ElementRange range) {
         return spanRange ->
@@ -305,81 +282,40 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * A predicate matching a span that covers {@code elementIndex} strictly inside its
-     * range — the bound elements themselves do not count.
-     * <p>
-     * A text dynamic may sit on a hairpin's bound, where the wedge pads away from it, but
-     * never under the wedge, so the editor asks about the strict interior rather than the
-     * inclusive range.
-     *
-     * @param elementIndex an index in the span's line
-     * @return a predicate that is {@code true} for a range with {@code elementIndex} strictly
-     *     between its bounds
+     * The ends of the span do not count, because a text dynamic may sit on the end of a hairpin,
+     * where the wedge pads away from it, but never under the wedge.
      */
     public static RangePredicate strictlyContaining(int elementIndex) {
         return spanRange -> spanRange.containsExcludingBounds(elementIndex);
     }
 
-    /**
-     * A predicate matching a span whose anchor is exactly {@code range}'s first element and
-     * whose end is exactly its last.
-     *
-     * @param range the range to match, as indices in the span's line
-     * @return a predicate that is {@code true} for a range equal to {@code range}
-     */
     public static RangePredicate exactly(ElementRange range) {
         return spanRange -> spanRange.equals(range);
     }
 
-    /**
-     * A predicate matching a span whose anchor is the element at {@code elementIndex}.
-     *
-     * @param elementIndex an index in the span's line
-     * @return a predicate that is {@code true} for a range beginning at {@code elementIndex}
-     */
     public static RangePredicate anchoredAt(int elementIndex) {
         return spanRange -> spanRange.begin() == elementIndex;
     }
 
-    /**
-     * A predicate matching a span whose end is the element at {@code elementIndex}.
-     *
-     * @param elementIndex an index in the span's line
-     * @return a predicate that is {@code true} for a range ending at {@code elementIndex}
-     */
     public static RangePredicate endingAt(int elementIndex) {
         return spanRange -> spanRange.end() == elementIndex;
     }
 
     /**
-     * A predicate matching a span that an insertion at {@code target} lands inside: its anchor
-     * lies before the insertion index, and its end lies at or after the first element the
-     * insertion leaves standing after itself.
-     * <p>
-     * A span wholly inside {@code target}'s deleted range does not match, since the deletion
-     * takes its endpoints; neither does a span clear of the insertion.
+     * The span begins before the insertion index and ends at or after
+     * {@link StaffElementRun.InsertionTarget#successorIndex}.
      *
-     * @param target where a run is inserted, on the line as it stands before the insertion
-     * @return a predicate that is {@code true} for a range that begins before
-     *     {@code target.insertIndex()} and ends at or after the index after
-     *     {@code target}'s deleted range, or at or after {@code target.insertIndex()} when it
-     *     deletes nothing
+     * @param target indices of the line before the insertion
      */
     public static RangePredicate straddling(StaffElementRun.InsertionTarget target) {
         var insertIndex = target.insertIndex();
-        var deleteRange = target.deleteRange();
-        var firstIndexAfter = deleteRange == null ? insertIndex : deleteRange.range().end() + 1;
+        var successorIndex = target.successorIndex();
 
-        return spanRange -> spanRange.begin() < insertIndex && spanRange.end() >= firstIndexAfter;
+        return spanRange -> spanRange.begin() < insertIndex && spanRange.end() >= successorIndex;
     }
 
     /**
-     * Creates a copy of this span anchored to the given elements, carrying all of this span's
-     * user state through {@link OffsetMark#copyBaseStateFrom}. Does not copy derived caches.
-     *
-     * @param newAnchor The anchor element for the copy
-     * @param newEnd    The end element for the copy
-     * @return A new span of the same concrete type as this one, with this span's user state
+     * The result has this span's user state.
      */
     public final Span<E> copy(E newAnchor, E newEnd) {
         var copy = createCopy(newAnchor, newEnd);
@@ -388,8 +324,7 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * The new instance has the state that defines its kind and no user state, which
-     * {@link #copy} then copies through {@link OffsetMark#copyBaseStateFrom}.
+     * Set no user state on the new instance.
      */
     protected abstract Span<E> createCopy(E newAnchor, E newEnd);
 }
