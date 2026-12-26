@@ -58,13 +58,17 @@ public class SystemStacker {
     private final StackingContext context;
     private final StackingLayer systemLayer;
     private final Song song;
+    private final StaffExtents keySignExtents;
 
     /**
      * @param systemExtents holds the line's lyric band as a reservation below the staff, or a
      *                      below-staff annotation lands on the lyrics
+     * @param keySignExtents the reservations of the key signs that {@code systemExtents} holds, which
+     *                       the attribution block does not clear
      */
-    public SystemStacker(StackingContext context, StaffExtents systemExtents) {
+    public SystemStacker(StackingContext context, StaffExtents systemExtents, StaffExtents keySignExtents) {
         this.context = context;
+        this.keySignExtents = keySignExtents;
         systemLayer = new StackingLayer(systemExtents, context.getBuilder().decorationLayouts());
         song = context.getLine().getSong();
     }
@@ -110,13 +114,18 @@ public class SystemStacker {
             LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
-    /** Stacked after the column loop so that it clears every other system-tier decoration. */
+    /**
+     * Stacked after the column loop so that it clears every other system-tier decoration. It takes no
+     * room from a key sign, only from a mark that stands higher to clear one.
+     */
     private void stackAttribution(LayoutResult.Builder builder) {
         var content = TextBlock.forAttributionLines(
             song.attributionLines(), song.getFonts().attributionFonts());
         var xSs = song.getLineWidthSs().value() - content.widthSs() - AttributionMetrics.RIGHT_MARGIN_SS;
 
-        var placed = systemLayer.reserveAbove(
+        var creditsLayer = new StackingLayer(
+            systemLayer.extents().without(keySignExtents), builder.decorationLayouts());
+        var placed = creditsLayer.reserveAbove(
             content.regions(),
             xSs,
             StackingUtils.TOP_STAFF_LINE_POSITION,

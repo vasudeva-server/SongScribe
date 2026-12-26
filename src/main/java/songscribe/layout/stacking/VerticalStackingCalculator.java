@@ -21,6 +21,7 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
+import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.Staff;
 import songscribe.layout.AccidentalGeometry;
@@ -58,7 +59,13 @@ public class VerticalStackingCalculator {
         // layers also hold each mark where it stands before the user's offset moves it.
         var fixedContentExtents = new StaffExtents(lineFootprint);
         fixedContentExtents.copyTopFrom(noteAttachedExtents);
-        seedAccidentals(builder, fixedContentExtents);
+        seedNoteAccidentals(builder, fixedContentExtents);
+
+        // Key signs reserve room for marks, not for the line above: they join the layers only after
+        // the height of the line has taken its content, and the credits take them out again.
+        var keySignExtents = new StaffExtents(lineFootprint);
+        reserveKeyChangeSigns(builder, keySignExtents);
+        noteAttachedExtents.add(keySignExtents);
 
         // Tier 1: the inner, priority-less scripts
         noteAttachedStacker.stackArticulations();
@@ -79,7 +86,11 @@ public class VerticalStackingCalculator {
 
         // Must run after every script has been stacked so they all ignore accidentals, and before
         // the remaining structural elements, which do clear them.
-        seedAccidentals(builder, structuralExtents);
+        seedNoteAccidentals(builder, structuralExtents);
+        var cautionarySignExtents = new StaffExtents(lineFootprint);
+        reserveCautionarySigns(builder, cautionarySignExtents);
+        structuralExtents.add(cautionarySignExtents);
+        keySignExtents.add(cautionarySignExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
@@ -101,7 +112,7 @@ public class VerticalStackingCalculator {
         // the lyric band is the floor every below-staff annotation stacks under.
         systemExtents.copyTopFrom(structuralExtents);
         systemExtents.ySet(Direction.DOWN, lineFootprint, lyricBandBottomYSs);
-        new SystemStacker(context, systemExtents).stack();
+        new SystemStacker(context, systemExtents, keySignExtents).stack();
 
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();
@@ -122,15 +133,24 @@ public class VerticalStackingCalculator {
         builder.setMarkDepthBelowLyricsSs(markDepthBelowLyricsSs);
     }
 
-    /** The accidentals of the notes, and the signs of the cautionary when the line draws one. */
-    private static void seedAccidentals(LayoutResult.Builder builder, StaffExtents extents) {
+    private static void reserveKeyChangeSigns(LayoutResult.Builder builder, StaffExtents extents) {
+        for (var column : builder.lineColumns().columns()) {
+            if (column.getElement() instanceof KeyChangeElement keyChange) {
+                StackingUtils.reserveSignatureRun(extents, keyChange.drawnRun(), column.getXSs());
+            }
+        }
+    }
+
+    private static void reserveCautionarySigns(LayoutResult.Builder builder, StaffExtents extents) {
         var cautionaryPlacement = builder.cautionaryPlacement();
 
         if (cautionaryPlacement != null) {
             StackingUtils.reserveSignatureRun(
                 extents, cautionaryPlacement.run(), cautionaryPlacement.accidentalsXSs());
         }
+    }
 
+    private static void seedNoteAccidentals(LayoutResult.Builder builder, StaffExtents extents) {
         for (var column : builder.lineColumns().columns()) {
             if (!(column.getElement() instanceof NoteElement note)) {
                 continue;

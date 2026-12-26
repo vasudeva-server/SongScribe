@@ -141,6 +141,9 @@ when the user changes the decision.
 - A hairpin, an ending bracket, a trill line, a tempo text or an annotation clears the sharps, flats and
   naturals of a key change inside a line and of a cautionary key signature, as it clears the accidentals of
   notes. The mark then stands higher, and the lines can move farther apart.
+- The signs of a key change or of a cautionary key signature do not move the lines of a song apart, or the
+  first line down, on their own. Only a mark that goes higher to clear them does. The credits above the first
+  line ignore the signs, and so they can stand closer to a sign than to a note.
 
 **Marks SongScribe never writes**
 

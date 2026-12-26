@@ -33,6 +33,8 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -41,6 +43,7 @@ import songscribe.smufl.BBox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.SpanFactory.addInEdit;
@@ -48,10 +51,12 @@ import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * A mark above the staff stands clear of the ink of every sign under it: a hairpin and an ending over
- * the signs of a key change inside a line, and a tempo change over the signs of a cautionary.
+ * the signs of a key change inside a line, and a tempo change over the signs of a cautionary. With no
+ * mark over them, the signs add nothing to the height of their line.
  */
 class KeySignatureClearanceTest extends UnitTest {
 
@@ -62,6 +67,11 @@ class KeySignatureClearanceTest extends UnitTest {
 
     /** After the note behind the key change, a repeat and one more note follow. */
     private static final int SECOND_ENDING_NOTE_INDEX = NOTE_AFTER_KEY_CHANGE_INDEX + 2;
+
+    /** Puts the key change past the tempo mark, which would else rise over the signs, and under the credits. */
+    private static final int NOTES_BEFORE_THE_CREDITS = 6;
+
+    private static final double CREDITS_OVER_KEY_CHANGE_WIDTH_SS = 42.0;
 
     private record KeyChangeCase(Key source, Key target) {
 
@@ -134,6 +144,127 @@ class KeySignatureClearanceTest extends UnitTest {
 
         assertClear(
             regionsSs(placed.content().regions(), placed), inkSs(placement.run(), placement.accidentalsXSs()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyChangeCases")
+    void testTheSignsOfAKeyChangeWithNoMarkOverThemAddNoHeightAboveTheStaff(KeyChangeCase testCase) {
+        // Neither line is the first, whose tempo mark and credits can stand over the signs.
+        var changed = buildSong(
+            line -> {
+                line.line().setKey(testCase.source());
+                line.append(crotchet());
+            },
+            line -> notesAroundKeyChange(line, testCase.target()));
+        var unchanged = buildSong(
+            line -> {
+                line.line().setKey(testCase.source());
+                line.append(crotchet());
+            },
+            line -> {
+                line.append(crotchet());
+                line.append(singleBarline());
+                line.append(crotchet());
+            });
+
+        assertThat(LineLayouts.layOut(changed.getLine(1)).aboveMidlineSs())
+            .isEqualTo(LineLayouts.layOut(unchanged.getLine(1)).aboveMidlineSs());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyChangeCases")
+    void testTheSignsOfACautionaryWithNoMarkOverThemAddNoHeightAboveTheStaff(KeyChangeCase testCase) {
+        var changed = LineLayouts.layOut(songOfThreeLines(testCase.source(), testCase.target()).getLine(1));
+        var unchanged = LineLayouts.layOut(songOfThreeLines(testCase.source(), testCase.source()).getLine(1));
+
+        assertThat(changed.cautionaryPlacement()).isNotNull();
+        assertThat(changed.aboveMidlineSs()).isEqualTo(unchanged.aboveMidlineSs());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyChangeCases")
+    void testTheCreditsIgnoreTheSignsOfACautionaryUnderThem(KeyChangeCase testCase) {
+        var changed = firstLineWithCautionary(testCase.source(), testCase.target());
+        var unchanged = firstLineWithCautionary(testCase.source(), testCase.source());
+        var placement = changed.cautionaryPlacement();
+        assertThat(placement).isNotNull();
+
+        assertCreditsReachOver(changed, inkSs(placement.run(), placement.accidentalsXSs()));
+        assertThat(creditsOf(changed).ySs()).isEqualTo(creditsOf(unchanged).ySs());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyChangeCases")
+    void testTheCreditsIgnoreTheSignsOfAKeyChangeUnderThem(KeyChangeCase testCase) {
+        var changedLine = atLineWidth(CREDITS_OVER_KEY_CHANGE_WIDTH_SS, () -> buildSong(line -> {
+            line.line().setKey(testCase.source());
+            notesBeforeTheCredits(line);
+            notesAroundKeyChange(line, testCase.target());
+        })).getLine(0);
+        var unchangedLine = atLineWidth(CREDITS_OVER_KEY_CHANGE_WIDTH_SS, () -> buildSong(line -> {
+            line.line().setKey(testCase.source());
+            notesBeforeTheCredits(line);
+            line.append(crotchet());
+            line.append(singleBarline());
+            line.append(crotchet());
+        })).getLine(0);
+
+        var changed = LineLayouts.layOut(changedLine);
+        var keyChange = (KeyChangeElement) changedLine.getElement(NOTES_BEFORE_THE_CREDITS + MID_LINE_KEY_CHANGE_INDEX);
+
+        assertCreditsReachOver(changed, inkSs(keyChange.drawnRun(), changed.getElementXSs(keyChange)));
+        assertThat(creditsOf(changed).ySs()).isEqualTo(creditsOf(LineLayouts.layOut(unchangedLine)).ySs());
+    }
+
+    private static LayoutResult firstLineWithCautionary(Key firstKey, Key nextKey) {
+        var song = buildSong(
+            line -> {
+                line.line().setKey(firstKey);
+                line.append(crotchet());
+            },
+            line -> {
+                line.line().setKey(nextKey);
+                line.append(crotchet());
+            });
+
+        return LineLayouts.layOut(song.getLine(0));
+    }
+
+    private static void notesBeforeTheCredits(LineDraft line) {
+        for (var i = 0; i < NOTES_BEFORE_THE_CREDITS; i++) {
+            line.append(crotchet());
+        }
+    }
+
+    private static LayoutResult.DecorationLayout creditsOf(LayoutResult layout) {
+        var credits = layout.decorationLayouts().attribution();
+        assertThat(credits).isNotNull();
+
+        return credits;
+    }
+
+    private static void assertCreditsReachOver(LayoutResult layout, List<BBox> signsSs) {
+        var credits = creditsOf(layout);
+        var creditsSs = new BBox(
+            credits.xSs(), credits.ySs(), credits.xSs() + credits.widthSs(), credits.ySs() + credits.heightSs());
+
+        assertThat(signsSs)
+            .as("the fixture reaches the case only if the credits reach over a sign")
+            .anyMatch(signSs -> isOver(creditsSs, signSs));
+    }
+
+    /** One note on each line. The second line inherits the key of the first. */
+    private static Song songOfThreeLines(Key firstKey, Key lastKey) {
+        return buildSong(
+            line -> {
+                line.line().setKey(firstKey);
+                line.append(crotchet());
+            },
+            line -> line.append(crotchet()),
+            line -> {
+                line.line().setKey(lastKey);
+                line.append(crotchet());
+            });
     }
 
     /** A note, a barline, the key change, a note, a repeat that closes the section, and two notes. */

@@ -364,6 +364,27 @@ public class StaffExtents {
         return direction.isUp() ? Math::min : Math::max;
     }
 
+    /** @param source holds reservations made on the same line footprint */
+    public void add(StaffExtents source) {
+        aboveBuildings.addAll(source.aboveBuildings);
+        belowBuildings.addAll(source.belowBuildings);
+    }
+
+    /**
+     * @return a new skyline of these reservations, less one occurrence of each reservation of
+     *     {@code added}; one that these extents do not hold is ignored
+     * @invariant where a removed reservation lay over another one, the result answers for the other one
+     *     as if the removed one had never been made
+     */
+    public StaffExtents without(StaffExtents added) {
+        var remaining = new StaffExtents(lineFootprint);
+        remaining.add(this);
+        added.aboveBuildings.forEach(remaining.aboveBuildings::remove);
+        added.belowBuildings.forEach(remaining.belowBuildings::remove);
+
+        return remaining;
+    }
+
     public void copyTopFrom(StaffExtents source) {
         aboveBuildings.clear();
         aboveBuildings.addAll(source.aboveBuildings);

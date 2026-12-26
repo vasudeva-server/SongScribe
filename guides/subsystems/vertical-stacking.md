@@ -24,4 +24,9 @@ Read `VerticalStackingCalculator` first.
 - Take the height of a line above its staff from the content that no mark offset moves and from each mark
   where it is drawn, because a layer that holds a mark at its natural place leaves empty space when the
   user moves the mark.
+- Write the signs of a key change and of a cautionary key signature only into layers that marks clear,
+  never into the content that gives the height of the line, because key signs reserve room for marks and
+  not for the line above.
+- Place the attribution block against the reservations without the key signs, because it is not a mark:
+  it clears a mark that stands higher to clear a sign, and never the sign itself.
 - Never store a `Footprint` in a `CollisionRegion`, or a `CollisionRegion` in a `Footprint`.

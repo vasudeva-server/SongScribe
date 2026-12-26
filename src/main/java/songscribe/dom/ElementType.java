@@ -20,6 +20,8 @@
 
 package songscribe.dom;
 
+import java.util.stream.Stream;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -528,10 +530,15 @@ public enum ElementType {
      * gives the real one, {@link KeyChangeElement#getGlyphWidthSs()}.
      */
     private static ElementBounds computeKeySignatureBoundsSs() {
-        var narrowestAccidentalSs = Math.min(
-            Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_FLAT),
-            Key.DrawnAccidental.inkWidthSs(SMuFLGlyph.ACCIDENTAL_SHARP)
-        );
+        // A change to no accidentals draws naturals only, so a lone natural is a signature too.
+        var narrowestAccidentalSs = Stream.of(
+                SMuFLGlyph.ACCIDENTAL_FLAT,
+                SMuFLGlyph.ACCIDENTAL_SHARP,
+                SMuFLGlyph.ACCIDENTAL_NATURAL
+            )
+            .mapToDouble(Key.DrawnAccidental::inkWidthSs)
+            .min()
+            .orElseThrow();
 
         return ElementBounds.symmetric(
             new Size(narrowestAccidentalSs, Staff.STAFF_HEIGHT_SS), -Staff.STAFF_HALF_SS);

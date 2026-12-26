@@ -268,10 +268,8 @@ public class NoteAttachedStacker {
             var element = column.getElement();
             var xSs = column.getXSs();
 
-            if (element instanceof KeyChangeElement keyChange) {
-                // The signs do not reach the content extent below the staff, so the lyrics keep their
-                // place under them, as they do under the accidentals of notes.
-                StackingUtils.reserveSignatureRun(extents, keyChange.drawnRun(), xSs);
+            // Its signs are no content of the line: they must not count in the height of the line.
+            if (element instanceof KeyChangeElement) {
                 continue;
             }
 

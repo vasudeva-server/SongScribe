@@ -28,7 +28,9 @@ import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.dom.ArticulationType;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.ui.action.Actions;
@@ -39,6 +41,7 @@ import songscribe.ui.component.score.PreviewElementOverlay;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.e2e.PixelCapture.captureWithMargin;
 import static songscribe.e2e.PixelCapture.containsColor;
 import static songscribe.e2e.PixelCapture.inkBounds;
@@ -60,6 +63,11 @@ class LineOverlayTest extends E2ETest {
     /** Wide enough to show ink that an overlay paints outside its size. */
     private static final int CAPTURE_MARGIN_VIEW_PX = 50;
 
+    /** How far two edges of one mark can differ, as each is rounded to pixels on its own. */
+    private static final int PIXEL_ROUNDING_PX = 2;
+
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+
     @Test
     void testThePreviewElementIsPaintedOverTheNoteUnderThePointer() {
         score.loadFixture(SONG);
@@ -73,6 +81,39 @@ class LineOverlayTest extends E2ETest {
                 .as("the preview is over the note at " + place)
                 .matches(bounds -> bounds.contains(point), "contains " + point);
         }
+    }
+
+    @Test
+    void testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem() {
+        score.newSong();
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        app.clickMenuItem(Actions.ACCENT_ACTION);
+        app.clickMenuItem(Actions.STACCATO_ACTION);
+        var pointer = score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE);
+        moveTo(pointer);
+        var preview = paintedBoundsOf(PreviewElementOverlay.class);
+
+        app.clickAt(pointer);
+        app.pause();
+
+        var noteLocation = new ElementLocation(FIRST_LINE, 0);
+        assertThat(AppDriver.readOnEventThread(
+            () -> ((NoteElement) score.song().elementAt(noteLocation)).direction().isDown()))
+            .as("the stem is down, so the accent is the topmost ink of the note").isTrue();
+
+        var accent = hitRegions.boundsInLine(
+            FIRST_LINE, hitRegions.articulationTarget(noteLocation, ArticulationType.ACCENT));
+        var lineOrigin = AppDriver.readOnEventThread(
+            () -> score.lineComponentOf(FIRST_LINE).getLocationOnScreen());
+        // The accent raises the top of the line, which can move the staff down on the screen.
+        var staffShiftPx = score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE).y - pointer.y;
+
+        assertThat(preview.y + staffShiftPx)
+            .as("the top of the preview accent is at the height of the inserted accent")
+            .isCloseTo(lineOrigin.y + accent.y, within(PIXEL_ROUNDING_PX));
+        assertThat(preview.width)
+            .as("the preview accent, the widest mark of the preview, is not cut off")
+            .isCloseTo(accent.width, within(PIXEL_ROUNDING_PX));
     }
 
     @Test
