@@ -856,3 +856,19 @@ the reason for it is still in hand.
   `e2e/PreviewTest.testAClickOnANoteThatAnOffsetMovedAnotherNotePastReplacesThatNote`, and to
   `e2e/ScoreMarkSelectionTest` the two tests of a click between a mark and what it clears. All are untriaged. The
   fixtures `moved-marks.musicxml` and `articulation-below-note.musicxml` serve `scripts/compare-rendering.sh` too.
+- **→ Pass 22, Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
+  (`dom/Fragment.java:131`) gives a `FragmentPaste.Outcome`, and `FragmentPaste.prepare` (`dom/FragmentPaste.java:181`)
+  decides both halves of the breath-mark rule from what the paste replaces. Put no such rule back into
+  `ScoreViewController.preparePaste` (`ui/component/ScoreViewController.java:732`), which keeps only the alerts, the
+  confirm, the fit gate and the question about the starting mark.
+- **→ Pass 22, Pass 25v.** `FragmentPaste.land` and the landing of `ScoreViewController.PastePreparation.Ready`
+  (`ui/component/ScoreViewController.java:702`) run once, on the line as it was. Pass 21 kept this as a contract, with no
+  flag: each caller lands in the edit that follows the preparation. Fresh clones inside `land` are refused, because the
+  step that sets the starting mark holds an element that the preparation saw.
+- **→ Pass 22.** `PasteModeManager` does not hold the fragment that it pastes. `preparePaste` reads the clipboard, which
+  cannot change while the mode is pending, because every action is off then. A copy of the fragment in the singleton
+  needs a nullable field and a check. The reasons why a paste stops are `ScoreViewController.PasteStopReason`
+  (`ui/component/ScoreViewController.java:686`), with two values, `CANCELLED` and `DECLINED_BY_ALERT`.
+- **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
+  (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
+  `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.

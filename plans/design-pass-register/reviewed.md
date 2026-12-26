@@ -5,7 +5,7 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
-  `report`, `smufl`, `ui/binding`
+  `report`, `smufl`, `ui/binding`, `ui/clipboard`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
@@ -47,7 +47,7 @@ reviewed.
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
-- `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
+- `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`,
@@ -79,7 +79,7 @@ reviewed.
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditOutcome`, `EditRecorder`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementRangeInLine`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
-  `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
+  `FermataAttachment`, `FileDate`, `Fragment`, `FragmentPaste`, `FragmentPaste.Outcome`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `HairpinDynamicRule`, `IndexedList`, `IntrinsicHeight`, `Key`, `Key.AccidentalRun`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeyedMarks`,
   `Line`, `LineBudget`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
@@ -88,7 +88,7 @@ reviewed.
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
   `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
   `NestingCounter`, `NotatableValue`,
-  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `OpName`, `PartialDate`, `PendingBeam`, `PendingEnding`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `OpName`, `PartialDate`, `PasteSpanReconciliation`, `PendingBeam`, `PendingEnding`,
   `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `PlayOrder`, `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`, `ProvisionalStamps`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
