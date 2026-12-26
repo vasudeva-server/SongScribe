@@ -65,6 +65,8 @@ when the user changes the decision.
 - The deletion of the sole line leaves a new line in the key of the sole line, with a final double
   barline.
 - A key edit that gives a key change the key in front of it deletes that key change.
+- On a line that is too long for its staff, a mark clears only what it overlaps, also past the end of the staff.
+  The marks that are cut off there do not push a visible mark, and give the line no extra height.
 
 **Lyrics**
 
