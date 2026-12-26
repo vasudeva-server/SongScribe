@@ -24,7 +24,11 @@ import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.UserOffset;
 
-/** The positioned bounds of a single decoration. */
+/**
+ * The positioned bounds of a single decoration, in staff spaces: {@link #xSs} and {@link #ySs} are
+ * the left and top of its box, the X from the left edge of the line and the Y down from the middle
+ * staff line.
+ */
 public sealed interface DecorationLayout
     permits DecorationLayout.Plain, DecorationLayout.Typeset, DecorationLayout.Volta,
             TupletGeometry.BracketFrame {
@@ -39,7 +43,8 @@ public sealed interface DecorationLayout
 
     /**
      * The drawn box of the decoration, with nothing added. For a tuplet's
-     * {@link TupletGeometry.BracketFrame} the box does not follow the tilt.
+     * {@link TupletGeometry.BracketFrame} it is not the drawn box: it spans the run of the bracket at
+     * the height of its left end, so it neither follows the tilt nor reaches the arms.
      */
     default Rectangle2D.Double inkRectSs() {
         return new Rectangle2D.Double(xSs(), ySs(), widthSs(), heightSs());
@@ -53,12 +58,13 @@ public sealed interface DecorationLayout
         return ySs() + heightSs();
     }
 
-    /**
-     * Each member implements this itself, so a component added to one of them cannot be
-     * silently dropped here and make a nudged decoration vanish from the score.
-     */
     DecorationLayout shiftedBy(UserOffset offset);
 
+    /**
+     * The box of a mark that has an intrinsic height.
+     *
+     * @param marginSs the clearance that stacking left between the mark and what it stands clear of
+     */
     record Plain(Footprint footprint, VerticalBand band, double marginSs) implements DecorationLayout {
 
         @Override
@@ -115,15 +121,16 @@ public sealed interface DecorationLayout
             return new Typeset<>(xSs + offset.xSs().value(), ySs + offset.ySs().value(), content);
         }
 
-        /** The vertical values stay, and the width is that of the content. */
+        /** The vertical values stay. */
         public Typeset<C> movedTo(double leftXSs) {
             return new Typeset<>(leftXSs, ySs, content);
         }
     }
 
     /**
-     * The horizontal bounds are the outer edges of the brackets' ink.
+     * The layout of an ending. The horizontal bounds are the outer edges of the brackets' ink.
      *
+     * @param marginSs the clearance that stacking left between the brackets and what they stand clear of
      * @param brackets the ending's two brackets, in the line's layout space
      */
     record Volta(double ySs, double marginSs, BracketRange.Pair brackets) implements DecorationLayout {

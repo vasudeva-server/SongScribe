@@ -41,7 +41,13 @@ import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 
-/** Immutable result of laying out one line, in staff-space units. */
+/**
+ * Immutable result of laying out one line, in staff spaces.
+ * <p>
+ * An X is measured from the left edge of the line. A Y of the layout space is measured down from the
+ * middle staff line, and a Y of the painted frame down from the top of the line's painted bounds. A Y
+ * is one of the layout space unless its member says otherwise.
+ */
 public final class LayoutResult {
 
     /** The room a painted line needs above its midline for the pointer to reach every staff position. */
@@ -103,6 +109,7 @@ public final class LayoutResult {
 
     /**
      * @param element an element of the line this result lays out
+     * @return the X at which the element is drawn, its stored offset included
      */
     public double getElementXSs(StaffElement element) {
         return requireElementColumn(element).getXSs();
@@ -153,8 +160,7 @@ public final class LayoutResult {
     }
 
     /**
-     * @return in the order of {@link Line#ownedTies}, without each tie that has no room on the line;
-     *     unmodifiable
+     * @return a layout for each of {@link Line#ownedTies} that has room on the line; unmodifiable
      */
     public List<TieLayout> tieLayouts() {
         return tieLayouts;
@@ -197,11 +203,10 @@ public final class LayoutResult {
     }
 
     /**
-     * The floored counterpart of {@link #aboveMidlineSs}, which drives component bounds and the
-     * staff's placement within them. A consumer of a line's geometry uses the painted pair and a
-     * consumer of the gap between two lines' content uses the measured pair; mixing them puts the
-     * staff at a different offset than the layout manager reserved for it, which draws the line
-     * clear of its own bounds.
+     * {@link #aboveMidlineSs}, but never less than what lets the pointer reach every staff position.
+     * Size and place the component of a line with the painted pair, and measure the gap between the
+     * content of two lines with the measured pair: mixing them puts the staff at another offset than
+     * the one reserved for it, which draws the line clear of its own bounds.
      */
     public double paintAboveMidlineSs() {
         return Math.max(aboveMidlineSs(), MIN_ABOVE_MIDLINE_SS);
@@ -280,7 +285,10 @@ public final class LayoutResult {
         return staffBottomYSsInLine() + lyricRowGeometry().rowTopBelowStaffSs(heights.contentBelowStaffSs());
     }
 
-    /** The Y is the line's single lyric baseline. */
+    /**
+     * @return an anchor centered on the box of the element's syllable, or on its notehead when it has
+     *     none, at the line's one lyric baseline
+     */
     public LyricAnchor getLyricAnchor(StaffElement element) {
         var box = getLyricBox(element);
         var centerXSs = box != null
@@ -348,6 +356,8 @@ public final class LayoutResult {
     }
 
     /**
+     * The drawn geometry of one beam group.
+     *
      * @param direction  The direction every stem of the group points ({@link Beam#direction()})
      * @param thickeningSs Extra thickness, in staff spaces, that an angled beam needs to look as thick
      *                   as a level one; added symmetrically to the base depth.
@@ -389,6 +399,11 @@ public final class LayoutResult {
         }
     }
 
+    /**
+     * The place of the lyric of one element.
+     *
+     * @param baselineYSs a Y of the painted frame of the line
+     */
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
 
     /**
@@ -402,9 +417,7 @@ public final class LayoutResult {
     public record LineHeights(
         double contentAboveStaffSs, double contentBelowStaffSs, double markDepthBelowLyricsSs) {}
 
-    /**
-     * Builder for creating {@link LayoutResult} instances incrementally.
-     */
+    /** Collects the parts of one {@link LayoutResult}. */
     public static final class Builder {
 
         private final HorizontalPlacement placement;
@@ -450,6 +463,7 @@ public final class LayoutResult {
             return lyricMeasurement.metrics().rowGeometry();
         }
 
+        /** The stems of {@code beamLayout} are recorded with it. */
         public Builder putBeamLayout(Beam beam, BeamLayout beamLayout) {
             beamLayouts.put(beam, beamLayout);
             stemLayouts.putAll(beamLayout.stems());
@@ -483,7 +497,7 @@ public final class LayoutResult {
         }
 
         /**
-         * @return null if not yet computed
+         * @return null for an element that has no stem, and for a note whose stem is not yet computed
          */
         public @Nullable StemLayout getStemLayout(StaffElement element) {
             return stemLayouts.get(element);

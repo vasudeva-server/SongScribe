@@ -13,9 +13,9 @@ Run by `/design-pass 18m` — register row `18m`, *Layout result*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: its items create, move and delete types |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -123,16 +123,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-- **→ Step 3.** `LayoutResult.StemLayout(topYSs, bottomYSs, …)` takes two adjacent `double`s whose order
-  the callers keep by hand (`layout/LayoutResult.java:348`, `layout/LayoutEngine.java:328`).
-  `layout/VerticalBand` carries that order.
-- **→ Step 3.** The entry of a tuplet holds its top Y at the left end of the run and its rise as two
-  adjacent `double`s, in every structure of D2 of `findings-2.md`.
-- **→ Step 3.** The record `LayoutResult.LineHeights` states that `contentBelowStaffSs` *must never be
-  negative* and checks nothing. Its three heights are adjacent `double`s.
-- **→ Step 3.** `LayoutResult.lowestSquiggleYSs` is 0 when the line holds no annotation
-  (`layout/LayoutResult.java:61,83`): a value of the domain that stands for *absent*.
 
 ## Domain promises decided
 

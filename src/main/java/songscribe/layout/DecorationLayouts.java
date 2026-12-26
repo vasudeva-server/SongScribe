@@ -41,14 +41,7 @@ import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.DecorationLayout.Volta;
 import songscribe.layout.TupletGeometry.BracketFrame;
 
-/**
- * The decoration layouts of one line, as the stacking pass placed them. A tuplet's is always a
- * {@link BracketFrame}, an ending's a {@link Volta}, a typeset decoration's a {@link Typeset}, and every
- * other's a {@link Plain}.
- * <p>
- * The table is query-only; {@link Builder} is the only way to fill one, and nothing downstream
- * of a built result can write into it.
- */
+/** The decoration layouts of one line. Immutable. */
 public final class DecorationLayouts {
 
     private final Map<OffsetMark, DecorationLayout> layouts;
@@ -79,6 +72,7 @@ public final class DecorationLayouts {
         return require(plains, mark);
     }
 
+    /** @return a new list, in no particular order */
     public <E extends OffsetMark & IntrinsicHeight> List<Map.Entry<E, Plain>> plainsOf(Class<E> kind) {
         var result = new ArrayList<Map.Entry<E, Plain>>();
 
@@ -139,10 +133,7 @@ public final class DecorationLayouts {
         return layouts.size();
     }
 
-    /**
-     * Fills a {@link DecorationLayouts}, which {@link #build} freezes. An element is recorded
-     * through one kind of entry only.
-     */
+    /** Collects the entries of one {@link DecorationLayouts}. */
     public static final class Builder {
 
         private final Map<OffsetMark, Plain> plains = new HashMap<>();
@@ -192,8 +183,9 @@ public final class DecorationLayouts {
         }
 
         /**
-         * Must be called once, after the last layout is recorded. The user owns any overlap that
-         * results.
+         * Call at most once, after the last layout is recorded, and only on a builder whose layouts do
+         * not yet hold their marks' user offsets. A builder whose layouts already hold them must not
+         * call this. The user owns any overlap that results.
          */
         public void applyUserOffsets() {
             shiftByUserOffsets(plains, Plain::shiftedBy);
