@@ -325,6 +325,12 @@ final class AppDriver {
     }
 
     void clickAt(Point screenPoint) {
+        ensureInFront();
+        pressAndRelease(screenPoint);
+    }
+
+    /** A click in the state that the application is in, which a switch to another application needs. */
+    private void pressAndRelease(Point screenPoint) {
         robot.pressMouse(screenPoint, LEFT_BUTTON);
         pause();
         robot.releaseMouseButtons();
@@ -333,6 +339,7 @@ final class AppDriver {
 
     /** Drags with the left button, from one screen point to another. */
     void drag(Point from, Point to) {
+        ensureInFront();
         robot.pressMouse(from, LEFT_BUTTON);
         pause();
         robot.moveMouse(to);
@@ -350,6 +357,7 @@ final class AppDriver {
     }
 
     private void clickRepeatedlyAt(Point screenPoint, int clickCount) {
+        ensureInFront();
         robot.click(screenPoint, LEFT_BUTTON, clickCount);
         pause();
     }
@@ -480,7 +488,12 @@ final class AppDriver {
      *     {@link #clickBarlineButton}.
      */
     void clickToolbarButton(UIAction action) {
-        robot.click(requireButtonOf(action));
+        click(requireButtonOf(action));
+    }
+
+    void click(Component component) {
+        ensureInFront();
+        robot.click(component);
         pause();
     }
 
@@ -499,15 +512,22 @@ final class AppDriver {
      * @param description names the expected item in the failure when the popup does not show it
      */
     void openPopup(AbstractButton opener, String description, Predicate<AbstractButton> isExpectedItem) {
-        // While another application is in front, the glass pane can take the click, and a popup that
-        // does open closes when the active window changes.
+        // A popup that opens while another application is in front closes when the active window
+        // changes.
+        ensureInFront();
+        robot.click(opener);
+        awaitItemInPopup(description, isExpectedItem);
+    }
+
+    /**
+     * Another application can take the front at any time, with an alert of its own for example.
+     * The glass pane then takes the next click, and nothing reports it.
+     */
+    private void ensureInFront() {
         if (!isInFront()) {
             bringToFront();
             awaitReturn();
         }
-
-        robot.click(opener);
-        awaitItemInPopup(description, isExpectedItem);
     }
 
     private static boolean isInFront() {
@@ -718,7 +738,7 @@ final class AppDriver {
         Pause.pause(FINDER_SETTLE_DELAY_MS);
 
         try {
-            clickAt(screenPoint);
+            pressAndRelease(screenPoint);
             awaitReturn();
         } catch (Throwable e) {
             bringToFront();

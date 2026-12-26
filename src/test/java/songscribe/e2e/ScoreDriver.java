@@ -203,8 +203,7 @@ final class ScoreDriver {
     private void clickModeCycleButton() {
         var button = app.findButtonByName(AppDriver.readOnEventThread(
             () -> Actions.CYCLE_MODE_ACTION.getCurrentAction().getActionCommand()));
-        app.robot().click(button);
-        app.pause();
+        app.click(button);
     }
 
     void enterRestMode() {

@@ -30,21 +30,29 @@ import java.util.stream.Stream;
 
 import songscribe.dom.Beam;
 import songscribe.dom.ElementInLine;
+import songscribe.dom.NoteElement;
 import songscribe.dom.NoteOffsetLimits.Cause;
 import songscribe.dom.NoteOffsetLimits.LimitedOffset;
 import songscribe.dom.Ss;
 
 /**
  * The notator's horizontal nudges of a line's columns, each the element's stored offset, with the
- * nudge of a note that a beam, a tie or a melisma line holds back limited.
+ * nudge of a note that a beam, a tie or a melisma holds back limited.
  *
  * <p>A nudge moves the column, not the element within it, so the note and everything drawn with it
  * stay together. Apart from the cases below, a nudge is not checked for overlap; the notator owns it.
  *
- * <p>The exceptions are a beam, a tie and a melisma line. The members of a beam, nudged, stand in line
+ * <p>The exceptions are a beam, a tie and a melisma. The members of a beam, nudged, stand in line
  * order, and so do the two notes of a tie, each at least the minimum ink gap of {@link GapKind#NORMAL}
  * right of the ink of the one before it. The stems of a beam then reach {@link BeamScoring#solve}
- * strictly increasing in X, as it requires, and a tie has room between its notes. The note of a syllable
+ * strictly increasing in X, as it requires, and a tie has room between its notes.
+ *
+ * <p>The notes of a melisma and the first note after its end keep that order and that gap too, from the
+ * note of the held syllable, which is the host where a paired grace note holds it. This holds for the
+ * part of a melisma on this line, also one that enters or leaves it. As for a beam and a tie, only notes
+ * are kept apart: a rest or a barline between two of them neither counts nor is limited.
+ *
+ * <p>The note of a syllable
  * that starts a melisma, and the note of the next syllable, stand far enough apart that the melisma line
  * between them is at least {@value LyricWidths#MIN_MELISMA_LENGTH_SS} long, or as long as spacing left it
  * when that is shorter. A paired grace note at either end of a melisma line stays at least the least
@@ -78,7 +86,7 @@ final class HorizontalNudges {
     }
 
     /**
-     * Two columns that a beam, a tie or a melisma line keeps apart, in line order.
+     * Two columns that a beam, a tie or a melisma keeps apart, in line order.
      *
      * @param minDistanceSs from origin to origin, never more than spacing left between them
      * @param cause         which of the three links them
@@ -127,7 +135,8 @@ final class HorizontalNudges {
 
     /** @return the links in the line order of their left columns */
     private List<Link> linksInLineOrder(LyricRoom lyricRoom) {
-        var linksByLeftColumn = Stream.of(beamLinks(), tieLinks(), melismaLinks(lyricRoom))
+        var linksByLeftColumn = Stream
+            .of(beamLinks(), tieLinks(), melismaNoteLinks(lyricRoom), melismaLineLinks(lyricRoom))
             .flatMap(links -> links)
             .collect(Collectors.groupingBy(Link::left));
 
@@ -160,7 +169,57 @@ final class HorizontalNudges {
             });
     }
 
-    private Stream<Link> melismaLinks(LyricRoom lyricRoom) {
+    private Stream<Link> melismaNoteLinks(LyricRoom lyricRoom) {
+        var columns = lineColumns.columns();
+        var starts = LyricPlace.ofSyllables(columns).stream()
+            .filter(LyricPlace::startsMelisma)
+            .map(syllable -> columns.indexOf(syllable.lastColumn()));
+
+        if (lyricRoom.edges().enteringMark() == LyricLayoutBuilder.EnteringMark.EXTENDER) {
+            var enteringStart = IntStream.range(0, columns.size())
+                .filter(index -> columns.get(index).getElement() instanceof NoteElement)
+                .findFirst();
+
+            // A syllable on the first note, or an end on a rest before it, leaves the melisma no note.
+            if (enteringStart.isPresent()
+                && !(columns.get(enteringStart.getAsInt()).lyricSlot() instanceof ElementColumn.MeasuredSyllable)
+                && columns.subList(0, enteringStart.getAsInt()).stream().noneMatch(LyricPlace::endsMelisma)) {
+                starts = Stream.concat(starts, Stream.of(enteringStart.getAsInt()));
+            }
+        }
+
+        return starts.flatMap(this::linksThroughMelisma);
+    }
+
+    /**
+     * @param startIndex the index of the first note of a melisma on this line
+     * @return the links of each two neighboring notes, from that note to the first note after the melisma
+     */
+    private Stream<Link> linksThroughMelisma(int startIndex) {
+        var columns = lineColumns.columns();
+        var links = new ArrayList<Link>();
+        var previousNote = columns.get(startIndex);
+        var hasEnded = LyricPlace.endsMelisma(previousNote);
+
+        for (var column : columns.subList(startIndex + 1, columns.size())) {
+            if (column.getElement() instanceof NoteElement) {
+                links.add(Link.clearOfInk(previousNote, column, Cause.MELISMA));
+
+                if (hasEnded || column.lyricSlot() instanceof ElementColumn.MeasuredSyllable) {
+                    break;
+                }
+
+                previousNote = column;
+            }
+
+            // A rest can end a melisma.
+            hasEnded |= LyricPlace.endsMelisma(column);
+        }
+
+        return links.stream();
+    }
+
+    private Stream<Link> melismaLineLinks(LyricRoom lyricRoom) {
         var links = new ArrayList<Link>();
         var syllables = LyricPlace.ofSyllables(lineColumns.columns());
         var melismaEndsHere = lyricRoom.edges().enteringMark() == LyricLayoutBuilder.EnteringMark.EXTENDER;

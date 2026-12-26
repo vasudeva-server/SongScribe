@@ -90,7 +90,7 @@ sealed interface LyricPlace {
         return runsOffLine ? lastSyllable : null;
     }
 
-    private static boolean endsMelisma(ElementColumn column) {
+    static boolean endsMelisma(ElementColumn column) {
         return column.getLyric() instanceof Lyric.Carrier carrier
             && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
     }

@@ -60,8 +60,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * The load, through {@link OpeningNoteOffsetLimits}, of a document in which a note that a beam, a tie
- * or a melisma line holds back carries a horizontal offset: an offset that would carry it too close to
- * its neighbor in the beam, or leave its tie or the melisma line no room, is replaced by the offset that
+ * or a melisma holds back carries a horizontal offset: an offset that would carry it too close to
+ * its neighbor in the beam or the melisma, or leave its tie or the melisma line no room, is replaced by the offset that
  * puts the note where layout draws it, and reported on the note; any other offset is kept and not
  * reported.
  */
@@ -146,6 +146,8 @@ class NoteOffsetReadTest extends UnitTest {
                 new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
             new MovedNote("note of the syllable after a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
                 new ElementLocation(0, 2), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM),
+            new MovedNote("note inside a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
+                new ElementLocation(0, 1), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM),
             new MovedNote("note of a melisma before a line break", NoteOffsetReadTest::melismaAcrossALineBreak,
                 new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
             new MovedNote("note of the syllable after a melisma that enters its line",

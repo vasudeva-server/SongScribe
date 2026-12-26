@@ -54,6 +54,11 @@ final class LyricEditorDriver {
 
     void openLyricEditorOn(ElementLocation location) {
         score.selectNote(location);
+        // A click on the button of a disabled action does nothing and reports nothing.
+        assertThat(score.selection()).as("the click selects the note").isNotNull();
+        assertThat(AppDriver.readOnEventThread(Actions.EDIT_LYRIC_ACTION::isEnabled))
+            .as("Edit Lyric is enabled for the selected note")
+            .isTrue();
         app.clickToolbarButton(Actions.EDIT_LYRIC_ACTION);
         assertEditorOn(location,"Edit Lyric opens the editor on the selected note");
     }

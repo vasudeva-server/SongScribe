@@ -23,8 +23,8 @@ package songscribe.dom;
 import java.util.List;
 
 /**
- * Where layout holds a note whose horizontal offset would carry it too close to a neighbor of its beam,
- * leave its tie no room, or leave a melisma line no room. Layout computes it, and {@code dom} imports
+ * Where layout holds a note whose horizontal offset would carry it too close to a neighbor of its beam
+ * or of its melisma, leave its tie no room, or leave a melisma line no room. Layout computes it, and {@code dom} imports
  * nothing from layout, so a load is given it.
  */
 @FunctionalInterface
@@ -38,7 +38,7 @@ public interface NoteOffsetLimits {
     }
 
     /**
-     * A note that a beam, a tie or a melisma line holds back, and the horizontal offset that puts it
+     * A note that a beam, a tie or a melisma holds back, and the horizontal offset that puts it
      * where layout draws it.
      */
     record LimitedOffset(ElementInLine note, Ss offset, Cause cause) {
