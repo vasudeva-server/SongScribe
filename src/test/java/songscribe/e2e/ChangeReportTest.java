@@ -35,6 +35,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
+import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
@@ -50,7 +51,9 @@ import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
  * barline left first in a line is removed, and one Undo restores it. Opening a file whose beamed
  * note carries a stored horizontal offset that would carry it past the next note of its beam gives
  * the note the offset that stops it short of that note, names the note in the panel and opens the
- * song modified; how far the offset is limited is unit-tested.
+ * song modified; how far the offset is limited is unit-tested. A paste inside a hairpin takes the
+ * dynamic of the pasted note, and a tuplet made over other tuplets replaces them; the panel reports
+ * both.
  */
 class ChangeReportTest extends E2ETest {
 
@@ -182,6 +185,71 @@ class ChangeReportTest extends E2ETest {
         assertThat(fartherXSs.getFirst())
             .as("a farther offset stops the note at the same place")
             .isCloseTo(nearerXSs.getFirst(), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testADynamicNotePastedInsideAHairpinArrivesWithoutItAndOneUndoRemovesTheNote() {
+        var fixture = SongFixture.HAIRPINS;
+        score.loadFixture(fixture);
+        var before = score.elementTypes(ScoreDriver.FIRST_LINE);
+        var secondNote = fixture.at(Place.SECOND_NOTE);
+        score.copyWithShortcut(fixture.at(Place.DYNAMIC_NOTE));
+        score.startPaste();
+
+        app.clickAt(score.insertionPointBefore(secondNote, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        assertThat(score.elementTypes(ScoreDriver.FIRST_LINE)).as("the note is pasted").hasSize(before.size() + 1);
+        assertThat(hasDynamic(secondNote)).as("the pasted note has no dynamic").isFalse();
+        assertThat(messages.drawnChangeRows())
+            .containsOnly(firstLineRow(ChangeHeading.DYNAMICS_REMOVED, ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN));
+
+        undo.undo();
+
+        assertThat(score.elementTypes(ScoreDriver.FIRST_LINE)).as("one Undo removes the note").isEqualTo(before);
+    }
+
+    @Test
+    void testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem() {
+        var fixture = SongFixture.SPAN_MARKS;
+        score.loadFixture(fixture);
+        var first = fixture.at(Place.REST_FIRST_TUPLET_START);
+        var last = fixture.at(Place.REST_IN_MIDDLE_TUPLET_END);
+        var triplet = Actions.TUPLET_ACTIONS.stream()
+            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
+            .findFirst()
+            .orElseThrow();
+        score.selectRange(first, last);
+        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        assertThat(app.isEnabled(triplet)).as("the menu offers a number that fits the selection").isTrue();
+        assertThat(app.isMenuItemChecked(triplet)).as("two tuplets are not exactly one").isFalse();
+
+        app.clickMenuItem(triplet);
+
+        assertThat(isOneTupletOver(first, last)).as("one tuplet replaces the two").isTrue();
+        assertThat(app.isMenuItemChecked(triplet)).as("the selection is exactly the new tuplet").isTrue();
+        assertThat(messages.drawnChangeRows())
+            .containsOnly(firstLineRow(ChangeHeading.TUPLETS_REMOVED, ChangeReason.General.REPLACED));
+
+        undo.undo();
+
+        assertThat(isOneTupletOver(first, last)).as("one Undo restores the two tuplets").isFalse();
+        assertThat(app.isMenuItemChecked(triplet)).as("after Undo").isFalse();
+        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
+    }
+
+    private boolean hasDynamic(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> score.song().elementAt(location)
+                .findAttachment(AttachmentKind.DYNAMIC) != null);
+    }
+
+    private boolean isOneTupletOver(ElementLocation first, ElementLocation last) {
+        return AppDriver.readOnEventThread(() -> {
+            var spans = score.song().getLine(first.lineIndex()).spanRegistry();
+            var tuplet = spans.findTupletAt(first.elementIndex());
+
+            //noinspection ObjectEquality
+            return tuplet != null && tuplet == spans.findTupletAt(last.elementIndex());
+        });
     }
 
     private static List<String> changedRow(ElementLocation note) {

@@ -121,6 +121,15 @@ enum SongFixture {
         Place.HOST_NOTE, onFirstLine(1))),
 
     /**
+     * Four lines. The first holds a crescendo over its first two notes and one more note. The third
+     * starts with a note that has the dynamic f.
+     */
+    HAIRPINS("hairpins", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1),
+        Place.DYNAMIC_NOTE, onThirdLine(0))),
+
+    /**
      * Three notes in a song whose tempo is eighth note = twice {@value BeatsPerMinute#MIN}. The
      * third has a beat change that halves the speed.
      */
@@ -276,6 +285,8 @@ enum SongFixture {
     SPAN_MARKS("span-marks", Map.of(
         Place.BRACKETED_TUPLET_NOTE, onFirstLine(0),
         Place.BEAMED_TUPLET_NOTE, onFirstLine(3),
+        Place.REST_FIRST_TUPLET_START, onFirstLine(6),
+        Place.REST_IN_MIDDLE_TUPLET_END, onFirstLine(11),
         Place.TRILL_NOTE, onSecondLine(2),
         Place.ENDING_NOTE, onThirdLine(1))),
 
@@ -343,6 +354,8 @@ enum SongFixture {
         NOTE_WITHOUT_LYRIC,
         REPEAT,
         REST,
+        REST_FIRST_TUPLET_START,
+        REST_IN_MIDDLE_TUPLET_END,
         SECOND_NOTE,
         SECOND_NOTE_OF_SECOND_LINE,
         SECOND_NOTE_OF_THIRD_LINE,
