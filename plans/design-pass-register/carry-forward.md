@@ -309,7 +309,36 @@ the reason for it is still in hand.
   line. `RangeQueries.canChangeTempo` and `canChangeBeat` are there because a question about what a run may
   become belongs in `RangeQueries`, and not on `ElementRangeInLine` or on the coordinator.
   `NoteElement.acceptsStemDirection` is the one statement of which notes a stem command changes.
-  `MusicEditOperations.modifyStemDirection` turns whole stem groups: a beam, or a note that no beam joins.
+  `MusicEditOperations.modifyStemDirection` (`ui/MusicEditOperations.java:434`) turns whole stem groups: a beam, or
+  a note that no beam joins. `dom/StemGroup.groupsOf` (`dom/StemGroup.java:44`) states which notes turn together.
+- **→ Pass 24d.** Pass 20b made `MusicEditOperations` the holder of each question and each edit over the selection,
+  the trill included: `canToggleTrill`, `selectionHasTrill` and `toggleTrill` (`ui/MusicEditOperations.java:410-420`).
+  An action asks it, and imports no question of `RangeQueries`. An edit throws for a selection that its question
+  refuses, so an action gates each route to its edit. `RangeQueries.HairpinResolution`
+  (`ui/selection/RangeQueries.java:405`) keeps `nameKey` and `tooltipKey`, because `HairpinAction` and
+  `addHairpinToSelection` must name one edit in the same way. A sealed answer, such as `TieToggle` or `TrillToggle`,
+  gets no common type with the others: the cases differ, and no caller reads what they share.
+- **→ Pass 24d, Pass 24j, Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
+  `makeTuplet` (`ui/MusicEditOperations.java:304`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
+  toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
+  number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*).
+- **→ Pass 22, Pass 25v.** `EditModeManager.Insertion` (`ui/edit/EditModeManager.java:58`) holds the placed
+  `StaffElement` and derives the line and the index from it, because a modification rule can delete an element
+  beside it when the edit closes. `songDidChange` (`:332`) keeps a pending insertion only while its element has a
+  parent line. The four edits at the last insertion are statics of `MusicEditOperations` that take an `Insertion`:
+  give none of them a line with an index. `e2e/LastInsertionTest`, added by pass 20b, tests the keys that make these
+  edits and is untriaged.
+- **→ Pass 25v.** The state of the tuplet menu is in a `SelectionCache` of `SelectionCoordinator`
+  (`ui/selection/SelectionCoordinator.java:82`, `:500`), and `invalidateSelectionCaches` (`:513`) clears it. Hold no
+  answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
+  (`ui/component/ScoreViewController.java:116`) is there only so that the selection is corrected before any other
+  handler of a song change reads it.
+- **→ Pass 25o.** Pass 20b added `testADynamicNotePastedInsideAHairpinArrivesWithoutItAndOneUndoRemovesTheNote` and
+  `testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem` to `e2e/ChangeReportTest`. They are
+  untriaged, as the rest of that class is.
+- **→ Pass 18n.** No edit and no load leaves a dynamic strictly inside a hairpin: `dom/HairpinDynamicRule`
+  (`dom/HairpinDynamicRule.java:30`) removes and reports it for both. The case of `DynamicGrouper` for such a
+  dynamic (`layout/stacking/DynamicGrouper.java`) can therefore be unreachable. Pass 20b did not trace it.
 - **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
