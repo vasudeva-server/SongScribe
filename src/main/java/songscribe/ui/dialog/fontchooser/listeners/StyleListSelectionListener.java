@@ -45,7 +45,6 @@ public class StyleListSelectionListener implements ListSelectionListener {
                 .getFont()
                 .deriveFont(fontContainer.getSelectedSize());
             fontContainer.setSelectedFont(newFont);
-            fontContainer.setPreviewFont(newFont);
         }
     }
 }

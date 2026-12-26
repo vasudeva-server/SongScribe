@@ -28,6 +28,9 @@ import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.IntStream;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.text.JTextComponent;
@@ -67,7 +70,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
- * field and its font Choose and Reset; the Attribution tab's date row, the years that it takes
+ * field, its font Choose and Reset, and the search of the font dialog; the Attribution tab's date row, the years that it takes
  * from the composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
  * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
  * reopening shows and where; the double-click on a title that opens the dialog on that title's
@@ -233,6 +236,32 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(label.text()).as("Reset shows the default title font").isEqualTo(defaultDescription);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Reset");
 
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testTheFontSearchSelectsTheFirstFamilyThatContainsTheTypedText() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        var fontDialog = openTitleFontDialog(dialog);
+        var searchField = fontDialog.textBox(FontDialog.SEARCH_FIELD);
+        var familyList = fontDialog.list(FontDialog.FAMILY_LIST);
+        var families = List.of(familyList.contents());
+
+        var letter = letterMissingFromTheFirstOf(families);
+        var firstMatch = firstFamilyContaining(families, letter);
+        dialogs.enterText(searchField, letter);
+        assertThat(familyList.selection())
+            .as("one typed letter selects the first family that contains it")
+            .containsExactly(firstMatch);
+
+        var uniqueFamily = familyWithAUniqueNameOtherThan(firstMatch, families);
+        dialogs.enterText(searchField, uniqueFamily);
+        assertThat(familyList.selection())
+            .as("a whole family name selects that family")
+            .containsExactly(uniqueFamily);
+
+        dialogs.pressCancel(fontDialog);
         dialogs.pressCancel(dialog);
     }
 
@@ -801,11 +830,43 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
     }
 
-    private void chooseSmallestTitleFont(DialogFixture dialog) {
+    private DialogFixture openTitleFontDialog(DialogFixture dialog) {
         dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
-        var fontDialog = dialogs.awaitDialog(FontDialog.class);
+
+        return dialogs.awaitDialog(FontDialog.class);
+    }
+
+    private void chooseSmallestTitleFont(DialogFixture dialog) {
+        var fontDialog = openTitleFontDialog(dialog);
         fontDialog.list(FontDialog.SIZE_LIST).selectItem(SMALLEST_SIZE_INDEX);
         dialogs.pressOk(fontDialog);
+    }
+
+    /** A letter that some family contains and the first does not. */
+    private static String letterMissingFromTheFirstOf(List<String> families) {
+        return IntStream.rangeClosed('a', 'z')
+            .mapToObj(Character::toString)
+            .filter(letter -> !containsIgnoringCase(families.getFirst(), letter))
+            .filter(letter -> families.stream().anyMatch(family -> containsIgnoringCase(family, letter)))
+            .findFirst()
+            .orElseThrow();
+    }
+
+    private static String firstFamilyContaining(List<String> families, String text) {
+        return families.stream().filter(family -> containsIgnoringCase(family, text)).findFirst().orElseThrow();
+    }
+
+    /** A family other than {@code excluded} whose name is in no other family's name. */
+    private static String familyWithAUniqueNameOtherThan(String excluded, List<String> families) {
+        return families.stream()
+            .filter(family -> !family.equals(excluded))
+            .filter(family -> families.stream().filter(other -> containsIgnoringCase(other, family)).count() == 1)
+            .findFirst()
+            .orElseThrow();
+    }
+
+    private static boolean containsIgnoringCase(String family, String text) {
+        return family.toLowerCase(Locale.ENGLISH).contains(text.toLowerCase(Locale.ENGLISH));
     }
 
     private Font titleComponentFont() {

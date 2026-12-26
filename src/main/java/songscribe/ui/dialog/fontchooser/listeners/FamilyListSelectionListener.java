@@ -49,7 +49,6 @@ public class FamilyListSelectionListener implements ListSelectionListener {
             );
 
             fontContainer.setSelectedFont(newFont);
-            fontContainer.setPreviewFont(newFont);
         }
     }
 }

@@ -31,12 +31,10 @@ import songscribe.ui.component.NonBlankTextField;
 
 /**
  * Asks for a value an {@link OtherValueComboBox} does not offer, with OK and Cancel and no
- * Remove. Its wording and its normalizer come from the combo's owner, as an
- * {@link OtherValuePrompt}.
+ * Remove.
  *
  * <p><strong>OK is unavailable while the prompt's normalizer gives no value</strong>, rather than
- * such text being refused when OK is pressed. The condition reads the field's property, so it
- * answers to a cut and a paste as readily as to typing.
+ * such text being refused when OK is pressed.
  *
  * <p><strong>It opens while another modal dialog is already up</strong>: the combo it serves
  * lives inside a dialog.
@@ -65,9 +63,6 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
         return normalizer.apply(text.get());
     }
 
-    /**
-     * Written through the property, so the value propagates as an edit does.
-     */
     @Override
     protected void populate(OtherValue values) {
         text.set(values.text());

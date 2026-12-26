@@ -24,65 +24,77 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.Locale;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.ListModel;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
 
+import songscribe.Strings;
+import songscribe.binding.Bindings;
+import songscribe.ui.binding.Controls;
 import songscribe.ui.component.BaseTextField;
+import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.fontchooser.model.FamilyListModel;
 
 public class FamilyPane extends JPanel {
 
     private final JList<String> familyList = new JList<>();
 
-    private final SearchListener searchListener;
+    private final FamilyListModel familyListModel = new FamilyListModel();
 
-    public FamilyPane() {
-        var familyListModel = new FamilyListModel();
-        searchListener = new SearchListener(familyListModel, this);
-
-        initializeList(familyListModel);
+    public FamilyPane(Bindings bindings) {
+        initializeList();
         setMinimumSize(new Dimension(80, 100));
         setPreferredSize(new Dimension(240, 160));
 
         setLayout(new GridBagLayout());
-        addSearchField();
+        addSearchField(bindings);
         addScrollPane();
     }
 
-    private void initializeList(ListModel<String> familyListModel) {
+    private void initializeList() {
+        familyList.setName(FontDialog.FAMILY_LIST);
         familyList.setModel(familyListModel);
-        familyList
-            .getSelectionModel()
-            .setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        familyList.setSelectionModel(new RequiredSelectionModel());
     }
 
-    private void addSearchField() {
+    private void addSearchField(Bindings bindings) {
         var gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.insets = new Insets(0, 0, 5, 0);
         gridBagConstraints.weightx = 1.0;
 
         var searchField = new BaseTextField();
+        searchField.setName(FontDialog.SEARCH_FIELD);
         searchField.setMargin(new Insets(4, 4, 4, 4));
         searchField.putClientProperty(
             FlatClientProperties.PLACEHOLDER_TEXT,
-            "Search"
+            Strings.get(Strings.LABEL_FONT_SEARCH)
         );
         searchField.putClientProperty(
             FlatClientProperties.TEXT_FIELD_LEADING_ICON,
             new FlatSearchIcon()
         );
-        searchField.requestFocus();
-        searchField.addKeyListener(searchListener);
+        var typedText = Controls.typedText(searchField);
+        bindings.onNotify(typedText, () -> selectFirstMatch(typedText.get()));
         add(searchField, gridBagConstraints);
+    }
+
+    private void selectFirstMatch(String searchText) {
+        if (searchText.isEmpty()) {
+            return;
+        }
+
+        var family = familyListModel.findFirst(searchText.toLowerCase(Locale.ENGLISH));
+
+        if (family != null) {
+            setSelectedFamily(family);
+        }
     }
 
     private void addScrollPane() {

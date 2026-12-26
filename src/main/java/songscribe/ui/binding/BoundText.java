@@ -34,11 +34,6 @@ import songscribe.binding.ViewProperty.WriteNotification;
 /**
  * The views of one text control, and the route that a stray {@code setText} on that control
  * takes to them.
- *
- * <p>It is kept as a client property of the control, not in a field:
- * {@code JTextField}'s own constructor calls {@code setText}, which reaches the override before
- * any subclass field initializer has run, and an absent client property is exactly the "not
- * bound yet" answer the override needs.
  */
 public final class BoundText {
 

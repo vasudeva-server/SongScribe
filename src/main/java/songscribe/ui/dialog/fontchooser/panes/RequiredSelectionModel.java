@@ -20,35 +20,21 @@
 
 package songscribe.ui.dialog.fontchooser.panes;
 
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.util.Locale;
-import javax.swing.JTextField;
+import javax.swing.DefaultListSelectionModel;
+import javax.swing.ListSelectionModel;
 
-import songscribe.ui.dialog.fontchooser.model.FamilyListModel;
+/**
+ * A single selection that the user cannot remove. The program can still clear it with
+ * {@code clearSelection}.
+ */
+class RequiredSelectionModel extends DefaultListSelectionModel {
 
-public class SearchListener extends KeyAdapter {
-
-    private final FamilyListModel familyListModel;
-
-    private final FamilyPane familyPane;
-
-    public SearchListener(
-        FamilyListModel familyListModel,
-        FamilyPane familyPane
-    ) {
-        this.familyListModel = familyListModel;
-        this.familyPane = familyPane;
+    RequiredSelectionModel() {
+        setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     }
 
     @Override
-    public void keyTyped(KeyEvent e) {
-        var searchField = (JTextField) e.getSource();
-        var searchString = searchField.getText().toLowerCase(Locale.ENGLISH);
-        var family = familyListModel.findFirst(searchString);
-
-        if (family != null) {
-            familyPane.setSelectedFamily(family);
-        }
+    public void removeSelectionInterval(int index0, int index1) {
+        // Swing calls this when the user clicks the selected row with the menu shortcut key.
     }
 }

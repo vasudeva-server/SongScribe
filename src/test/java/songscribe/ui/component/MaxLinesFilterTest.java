@@ -19,15 +19,18 @@
 */
 package songscribe.ui.component;
 
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javax.swing.JTextArea;
-import javax.swing.text.BadLocationException;
+import javax.swing.SwingUtilities;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
@@ -35,6 +38,7 @@ import songscribe.dom.LineBudget;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -43,29 +47,50 @@ class MaxLinesFilterTest extends UnitTest {
 
     private static final LineBudget TWO_LINES = new LineBudget(2);
 
-    /** Records the filter's beeps, and keeps them from sounding on the computer that runs the tests. */
+    /**
+     * Records the filter's beeps, and keeps them from sounding on the computer that runs the tests.
+     * It acts only on the event thread, because a static mock acts only on the thread that opened it.
+     */
     @SuppressWarnings("NullAway.Init")
     private MockedStatic<UIUtils> silencedUtils;
 
     @BeforeEach
-    void silenceBeep() {
-        silencedUtils = mockStatic(UIUtils.class);
+    void silenceBeep() throws Throwable {
+        onEventThread(() -> silencedUtils = mockStatic(UIUtils.class));
     }
 
     @AfterEach
-    void restoreBeep() {
-        silencedUtils.close();
+    void restoreBeep() throws Throwable {
+        onEventThread(() -> silencedUtils.close());
     }
 
-    /** @param selected the part of {@code before} that the insertion replaces, or where it goes in when empty */
+    /**
+     * @param selected        the part of {@code before} that the insertion replaces, or where it goes
+     *                        in when empty
+     * @param textBeforeCaret the text ahead of the caret afterwards, or {@code null} when the case
+     *                        does not check the caret
+     */
     private record InsertionCase(
         String description,
         String before,
         Selected selected,
         String inserted,
         String expected,
-        Signal signal
-    ) {}
+        Signal signal,
+        @Nullable String textBeforeCaret
+    ) {
+
+        InsertionCase(
+            String description,
+            String before,
+            Selected selected,
+            String inserted,
+            String expected,
+            Signal signal
+        ) {
+            this(description, before, selected, inserted, expected, signal, null);
+        }
+    }
 
     private enum Signal {
         BEEP,
@@ -133,6 +158,24 @@ class MaxLinesFilterTest extends UnitTest {
                 Selected.none("O".length()),
                 "x\n",
                 "Ox\nne Two",
+                Signal.BEEP,
+                "Ox\n"
+            ),
+            new InsertionCase(
+                "text with a break ahead of an existing one keeps the caret after the text",
+                "One\nTwo",
+                Selected.none("One".length()),
+                "x\ny",
+                "Onex\ny Two",
+                Signal.BEEP,
+                "Onex\ny"
+            ),
+            new InsertionCase(
+                "a space and a break at the end of the last line keep only the space",
+                "One\nTwo",
+                Selected.none("One\nTwo".length()),
+                " \n",
+                "One\nTwo ",
                 Signal.BEEP
             ),
             new InsertionCase(
@@ -156,26 +199,51 @@ class MaxLinesFilterTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("insertionCases")
-    void testAnInsertionKeepsTheLineLimitAndLeavesOnlyTheLastLineBlank(InsertionCase testCase) {
-        var area = limitedArea(testCase.before());
-        area.select(testCase.selected().start(), testCase.selected().end());
-        silencedUtils.clearInvocations();
+    void testAnInsertionKeepsTheLineLimitAndLeavesOnlyTheLastLineBlank(InsertionCase testCase) throws Throwable {
+        onEventThread(() -> {
+            var area = limitedArea(testCase.before());
+            area.select(testCase.selected().start(), testCase.selected().end());
+            silencedUtils.clearInvocations();
 
-        area.replaceSelection(testCase.inserted());
+            area.replaceSelection(testCase.inserted());
 
-        assertThat(area.getText()).isEqualTo(testCase.expected());
-        silencedUtils.verify(UIUtils::beep, testCase.signal() == Signal.BEEP ? times(1) : never());
+            assertThat(area.getText()).isEqualTo(testCase.expected());
+            silencedUtils.verify(UIUtils::beep, testCase.signal() == Signal.BEEP ? times(1) : never());
+
+            var textBeforeCaret = testCase.textBeforeCaret();
+
+            if (textBeforeCaret != null) {
+                assertThat(area.getText(0, area.getCaretPosition()))
+                    .as("the text before the caret")
+                    .isEqualTo(textBeforeCaret);
+            }
+        });
     }
 
-    @Test
-    void testADeletionCanEmptyTheFirstLineAndTextOnTheOtherLineTakesItOut() throws BadLocationException {
-        var area = limitedArea("One\nTwo");
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"s", " "})
+    void testADeletionCanEmptyTheFirstLineAndTextOnTheOtherLineTakesItOut(String typed) throws Throwable {
+        onEventThread(() -> {
+            var area = limitedArea("One\nTwo");
 
-        area.getDocument().remove(0, "One".length());
-        assertThat(area.getText()).as("after the deletion").isEqualTo("\nTwo");
+            area.getDocument().remove(0, "One".length());
+            assertThat(area.getText()).as("after the deletion").isEqualTo("\nTwo");
 
-        area.append("s");
-        assertThat(area.getText()).as("after text on the other line").isEqualTo("Twos");
+            area.append(typed);
+            assertThat(area.getText()).as("after typing on the other line").isEqualTo("Two" + typed);
+        });
+    }
+
+    /** Swing moves the caret with an edit only on the event thread. */
+    private static void onEventThread(ThrowingCallable steps) throws Throwable {
+        var failure = new AtomicReference<@Nullable Throwable>();
+        SwingUtilities.invokeAndWait(() -> failure.set(catchThrowable(steps)));
+
+        var thrown = failure.get();
+
+        if (thrown != null) {
+            throw thrown;
+        }
     }
 
     private static JTextArea limitedArea(String text) {

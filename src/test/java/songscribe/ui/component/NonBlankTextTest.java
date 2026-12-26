@@ -113,8 +113,13 @@ class NonBlankTextTest extends UnitTest {
             ),
             new GuardCase(
                 "a field that never had a text stays blank",
-                List.of(new Step.Typing(" "), new Step.Typing(""), leave),
+                List.of(new Step.Typing(" "), leave),
                 ""
+            ),
+            new GuardCase(
+                "a restored text loses the outer spaces that the program wrote",
+                List.of(new Step.ProgramWrite("  One "), new Step.Typing(""), leave),
+                "One"
             ),
             new GuardCase(
                 "leading and trailing whitespace is stripped",

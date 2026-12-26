@@ -51,9 +51,6 @@ import songscribe.ui.component.NumericTextField;
 /**
  * A date-input row (year, month, day). It owns no {@code Bindings} of its own: it takes one from
  * the tab that builds it, so the dialog disposes every binding this row declares.
- *
- * <p>Both combos are <i>valued</i>: they hold {@link MonthChoice} and {@link DayChoice} values, so
- * no agreement between a position in a list and a month or a day has to hold.
  */
 final class SongSettingsDateInputRow {
 
@@ -238,8 +235,7 @@ final class SongSettingsDateInputRow {
     }
 
     /**
-     * Judges the date that the controls show, which {@link #getDate} leaves out when it is out of
-     * range.
+     * {@link #getDate} leaves out a date that is out of range, so it cannot answer this.
      */
     boolean isDateInRange() {
         return years.get().contains(shownDate());

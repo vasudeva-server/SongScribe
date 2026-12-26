@@ -28,8 +28,8 @@ import songscribe.ui.binding.BoundText;
 import songscribe.ui.binding.RoutesTextWrites;
 
 /**
- * A multi-line text input. Tab and Shift+Tab move the focus out of it. While it has the focus it
- * announces that text is being typed, which turns the score's key bindings off.
+ * A multi-line text input. Tab and Shift+Tab move the focus out of it. While it has the focus, the
+ * score's key bindings are off.
  */
 public class BaseTextArea extends JTextArea implements RoutesTextWrites {
 

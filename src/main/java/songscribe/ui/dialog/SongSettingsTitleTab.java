@@ -225,8 +225,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     /**
      * One score line wide plus a gap at each end, so the preview wraps at an edge the user can
      * see and cannot run wider than the dialog, which does not re-pack while the user types. The
-     * gap is padding outside that width. The height stays the preview's own, so an empty preview
-     * collapses the row instead of leaving a colored band.
+     * height stays the preview's own, so an empty preview collapses the row instead of leaving a
+     * colored band.
      */
     static final class FixedWidthPreviewRow extends SongSettingsLayout.PreviewRow {
 
@@ -250,7 +250,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         }
 
         /**
-         * Revalidates, so a width arriving after layout still reaches it.
+         * A width set after layout still takes effect.
          */
         private void setLineWidthViewPx(int lineWidthViewPx) {
             this.lineWidthViewPx = lineWidthViewPx;

@@ -33,6 +33,7 @@ import javax.swing.event.ListSelectionListener;
 import com.uber.nullaway.annotations.Initializer;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.BaseDialog.LabelPosition;
@@ -58,7 +59,7 @@ public class FontChooser extends JPanel implements FontContainer {
     @SuppressWarnings("NullAway.Init")
     private FontSelectionModel selectionModel;
 
-    private final FamilyPane familyPane = new FamilyPane();
+    private final FamilyPane familyPane;
 
     private final PreviewPane previewPane = new PreviewPane();
 
@@ -75,26 +76,27 @@ public class FontChooser extends JPanel implements FontContainer {
     private final ListSelectionListener sizePaneListener =
         new SizeListSelectionListener(this);
 
-    public FontChooser() {
+    public FontChooser(Bindings bindings) {
         this(
             new Font(
                 Font.SANS_SERIF,
                 Font.PLAIN,
                 UIManager.getFont("Label.font").getSize()
-            )
+            ),
+            bindings
         );
     }
 
-    public FontChooser(Font initialFont) {
-        this(new DefaultFontSelectionModel(initialFont));
+    public FontChooser(Font initialFont, Bindings bindings) {
+        this(new DefaultFontSelectionModel(initialFont), bindings);
     }
 
-    public FontChooser(FontSelectionModel model) {
+    public FontChooser(FontSelectionModel model, Bindings bindings) {
+        familyPane = new FamilyPane(bindings);
         setSelectionModel(model);
         setLayout(new BorderLayout());
         addComponents();
         initPanes();
-        previewPane.setPreviewFont(selectionModel.getSelectedFont());
     }
 
     @Override
@@ -144,6 +146,9 @@ public class FontChooser extends JPanel implements FontContainer {
 
         sizePane.addListSelectionListener(sizePaneListener);
         sizePane.setSelectedSize(selectionModel.getSelectedFontSize());
+
+        // Keep this last: setSelectedSize can change the font through the size listener.
+        previewPane.setPreviewFont(selectionModel.getSelectedFont());
     }
 
     private void addComponents() {
@@ -200,10 +205,5 @@ public class FontChooser extends JPanel implements FontContainer {
     @Override
     public String getSelectedFamily() {
         return familyPane.getSelectedFamily();
-    }
-
-    @Override
-    public void setPreviewFont(Font font) {
-        previewPane.setPreviewFont(font);
     }
 }

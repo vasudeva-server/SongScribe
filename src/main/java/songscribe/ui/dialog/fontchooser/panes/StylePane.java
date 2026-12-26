@@ -26,7 +26,6 @@ import java.util.Objects;
 import javax.swing.DefaultListModel;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
-import javax.swing.ListSelectionModel;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.ListSelectionListener;
@@ -47,9 +46,7 @@ public class StylePane extends JScrollPane implements ChangeListener {
     public StylePane() {
         styleListModel = new DefaultListModel<>();
         styleList.setModel(styleListModel);
-        styleList
-            .getSelectionModel()
-            .setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        styleList.setSelectionModel(new RequiredSelectionModel());
         styleList.setCellRenderer(new StyleCellRenderer());
         setMinimumSize(new Dimension(160, 100));
         setPreferredSize(new Dimension(200, 100));

@@ -37,15 +37,18 @@ import songscribe.util.UIUtils;
  * A filter that holds its document to a fixed number of lines, of which only the last may be
  * blank: that is the line the user is about to type. A blank line has no
  * {@linkplain TextRule#hasVisibleText visible text}. An insertion of nothing but line breaks
- * (pressing Enter) that breaks either rule is refused, and so is a blank one that would leave a
- * blank line ahead of another line. An insertion with text goes in, and then each break past
- * the limit becomes a space and each blank line goes, so the text is not lost.
+ * (pressing Enter) that breaks either rule is refused. So is any other insertion without visible
+ * text of which nothing would remain. Every other insertion goes in, and then each break past the
+ * limit becomes a space and each blank line goes.
  *
  * <p>A deletion is never refused, so it can leave a blank line ahead of another line. An
- * insertion of text on another line then takes it out.
+ * insertion that goes in on another line then takes it out.
  *
  * <p>Every line break that goes in becomes a line feed. The filter beeps whenever it refuses or
  * changes an edit, except when that conversion is the only change.
+ *
+ * <p>After an edit that goes in, the caret is after the inserted text, also when the filter
+ * changed the edit.
  *
  * <p>A beep is all a filter may do: {@link AbstractDocument} holds its write lock across the
  * call, and a modal dialog would pump the event queue inside it. An alert belongs to an
@@ -92,12 +95,10 @@ public final class MaxLinesFilter extends EditFilter {
             return;
         }
 
-        // Let the edit through where the user made it, so the caret ends up after what they
-        // typed or pasted, and take out what the fold drops as a second, separate edit. Doing
-        // both at once means one replacement spanning to the end of the document, which
-        // leaves the caret at the end rather than in the text.
+        // Each correction is an edit of its own, because one replacement across several corrections
+        // moves the caret off the inserted text.
         accept(fb, normalized);
-        replaceDifference(fb, folded, normalized.attrs());
+        correctTo(fb, folded, normalized.attrs());
         UIUtils.beep();
     }
 
@@ -111,38 +112,61 @@ public final class MaxLinesFilter extends EditFilter {
         return folded.equals(budget.foldWhileEditing(withoutInsertion));
     }
 
-    private static void replaceDifference(
+    /** @param folded what {@link LineBudget#foldWhileEditing} gives for the text of the document */
+    private static void correctTo(
         FilterBypass fb,
         String folded,
         @Nullable AttributeSet attrs
     ) throws BadLocationException {
         var doc = fb.getDocument();
-        var current = doc.getText(0, doc.getLength());
+        var typedLines = doc.getText(0, doc.getLength()).split("\n", -1);
+        var lineEnd = doc.getLength();
+        var foldedEnd = folded.length();
+        var isLineKeptBelow = false;
 
-        // The stretch is found by comparing, and is not assumed to sit at the insertion: typing
-        // a break ahead of an existing one makes the existing one surplus.
-        var prefix = 0;
+        // From the end to the start, so that no correction moves the lines still to be compared.
+        for (var i = typedLines.length - 1; i >= 0; i--) {
+            var line = typedLines[i];
+            var lineStart = lineEnd - line.length();
 
-        while (prefix < current.length()
-            && prefix < folded.length()
-            && current.charAt(prefix) == folded.charAt(prefix)) {
-            prefix++;
+            // Only the last line can be blank and stay, and then it is a line of its own.
+            var isKept = TextRule.hasVisibleText(line)
+                || (i == typedLines.length - 1 && folded.endsWith('\n' + line));
+
+            if (isKept) {
+                if (isLineKeptBelow) {
+                    foldedEnd--;
+
+                    if (folded.charAt(foldedEnd) == ' ') {
+                        turnBreakIntoSpace(fb, lineEnd, attrs);
+                    }
+                }
+
+                foldedEnd -= line.length();
+                isLineKeptBelow = true;
+            } else if (isLineKeptBelow) {
+                // The break ahead of the line stays, because it can be the end of the inserted
+                // text, and the caret is then after it.
+                fb.remove(lineStart, line.length() + 1);
+            } else {
+                var start = Math.max(0, lineStart - 1);
+                fb.remove(start, lineEnd - start);
+            }
+
+            lineEnd = lineStart - 1;
         }
+    }
 
-        var suffix = 0;
-
-        while (suffix < current.length() - prefix
-            && suffix < folded.length() - prefix
-            && current.charAt(current.length() - 1 - suffix) == folded.charAt(folded.length() - 1 - suffix)) {
-            suffix++;
-        }
-
-        fb.replace(
-            prefix,
-            current.length() - prefix - suffix,
-            folded.substring(prefix, folded.length() - suffix),
-            attrs
-        );
+    private static void turnBreakIntoSpace(
+        FilterBypass fb,
+        int breakOffset,
+        @Nullable AttributeSet attrs
+    ) throws BadLocationException {
+        // Swing moves a caret that is at the offset of an insertion past it. With the space after
+        // the break, a caret ahead of the break stays there, and one after the break stays after
+        // the space.
+        fb.insertString(breakOffset + 1, " ", attrs);
+        fb.remove(breakOffset, 1);
     }
 
     private static boolean isOnlyLineBreaks(String text) {

@@ -19,5 +19,9 @@
  */
 package songscribe.ui.component;
 
-/** The number of rows that sizes a text area. */
+/**
+ * The number of rows that sizes a text area.
+ *
+ * @param value not negative; 0 to take the size from the text and the layout
+ */
 public record Rows(int value) {}

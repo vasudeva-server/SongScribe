@@ -423,8 +423,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     /**
-     * Built from the tab's own values, not the committed song, so the preview shows edits in
-     * progress. Every value is read through a property; a direct control read would be invisible
+     * Every value is read through a property; a direct control read would be invisible
      * to the framework and the preview would answer stale.
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
@@ -560,9 +559,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             return TextBlock.forAttributionLines(state.lines(), state.fonts());
         }
 
-        /**
-         * Batched so a refresh triggers one {@code revalidate}/{@code repaint}.
-         */
         void setPreviewState(PreviewState state) {
             content = contentOf(state);
             revalidate();

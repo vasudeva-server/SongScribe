@@ -37,6 +37,4 @@ public interface FontContainer {
     Font getSelectedFont();
 
     void setSelectedFont(Font font);
-
-    void setPreviewFont(Font font);
 }

@@ -67,8 +67,8 @@ final class NonBlankGuard extends InputVerifier {
      * remembered text and so stays blank. A button that dismisses the dialog and never reads the field
      * declines this verification instead; see {@link songscribe.ui.dialog.StandardDialog}.
      *
-     * <p>A field whose text is already stripped is not written, so leaving it untouched fires
-     * nothing.
+     * <p>A text that needs no change is not written, because a write notifies each view of the field,
+     * also when the text is the same.
      */
     @Override
     public boolean shouldYieldFocus(JComponent source, JComponent target) {

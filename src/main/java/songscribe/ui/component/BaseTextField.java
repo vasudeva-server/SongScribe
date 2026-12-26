@@ -32,8 +32,8 @@ import songscribe.ui.binding.BoundText;
 import songscribe.ui.binding.RoutesTextWrites;
 
 /**
- * A single-line text input. While it has the focus it announces that text is being typed, which
- * turns the score's key bindings off. A plain {@link JTextField} leaves them on.
+ * A single-line text input. While it has the focus, the score's key bindings are off. A plain
+ * {@link JTextField} leaves them on.
  */
 public class BaseTextField extends JTextField implements RoutesTextWrites {
 

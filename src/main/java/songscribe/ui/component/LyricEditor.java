@@ -49,11 +49,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicTextFieldUI;
 import javax.swing.plaf.basic.BasicTextUI;
-import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
-import javax.swing.text.DocumentFilter;
 import javax.swing.text.Element;
 import javax.swing.text.FieldView;
 import javax.swing.text.PlainDocument;
@@ -245,8 +243,8 @@ public final class LyricEditor extends BaseTextField {
     private FontMetrics fontMetrics = getFontMetrics(getFont());
 
     /**
-     * The modal "lyric will not fit" alert steals focus, which fires {@link #focusLost} and
-     * re-enters {@link #ensureLyricFits}; this stops a second dialog.
+     * The modal "lyric will not fit" alert steals focus, which fires {@link #editingFocusLost}
+     * and re-enters {@link #ensureLyricFits}; this stops a second dialog.
      */
     private boolean showingLyricFitAlert;
 
@@ -508,44 +506,37 @@ public final class LyricEditor extends BaseTextField {
     }
 
     /**
+     * Puts in only the first word of a paste, with no beep. It beeps when it refuses an edit that
+     * would make the lyric longer than {@value LyricEditor#MAX_LENGTH_CHARS} characters.
+     */
+    private final class FirstWordFilter extends EditFilter {
+        @Override
+        protected void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
+            var text = edit.text();
+            trace("filter edit: offset={} length={} text='{}' sel={}..{} caret={}",
+                edit.offset(), edit.length(), text, getSelectionStart(), getSelectionEnd(), getCaretPosition());
+
+            if (text.isEmpty()) {
+                accept(fb, edit);
+                return;
+            }
+
+            var candidate = text.length() > 1 ? edit.withText(firstWordOf(text)) : edit;
+
+            if (!candidate.fitsIn(fb.getDocument(), MAX_LENGTH_CHARS)) {
+                reject("the edit would exceed " + MAX_LENGTH_CHARS + " characters");
+                return;
+            }
+
+            accept(fb, candidate);
+        }
+    }
+
+    /**
      * Call after construction-time prefill, so the prefill does not trigger the listeners.
      */
     public void attachListeners() {
-        ((AbstractDocument) getDocument()).setDocumentFilter(new DocumentFilter() {
-            @Override
-            public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
-                throws BadLocationException {
-                trace("filter insertString: offset={} string='{}' sel={}..{} caret={}",
-                    offset, string, getSelectionStart(), getSelectionEnd(), getCaretPosition());
-                var filtered = filterInsertion(fb.getDocument().getLength(), string);
-
-                if (filtered != null) {
-                    super.insertString(fb, offset, filtered, attr);
-                }
-            }
-
-            @Override
-            public void replace(FilterBypass fb, int offset, int length, @Nullable String text, AttributeSet attrs)
-                throws BadLocationException {
-                trace("filter replace: offset={} length={} text='{}' sel={}..{} caret={}",
-                    offset, length, text, getSelectionStart(), getSelectionEnd(), getCaretPosition());
-
-                // A null text is not a rejected edit: JTextComponent#replaceInputMethodText
-                // passes it to mean "no text to insert," e.g. while clearing the selection a
-                // dead key like Option-N is about to compose over. The removal must still go
-                // through, so this bypasses filterInsertion, which only judges text to insert.
-                if (text == null) {
-                    super.replace(fb, offset, length, null, attrs);
-                    return;
-                }
-
-                var filtered = filterInsertion(fb.getDocument().getLength() - length, text);
-
-                if (filtered != null) {
-                    super.replace(fb, offset, length, filtered, attrs);
-                }
-            }
-        });
+        new FirstWordFilter().installOn(this);
 
         getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -615,29 +606,6 @@ public final class LyricEditor extends BaseTextField {
         });
 
         installOutsideClickListener();
-    }
-
-    /**
-     * Returns {@code null} when the insertion is rejected (past {@link #MAX_LENGTH_CHARS}).
-     *
-     * @param remainingLength the length of the field text without the text that the insertion
-     *     replaces
-     */
-    @Nullable
-    private static String filterInsertion(int remainingLength, String text) {
-        if (text.isEmpty()) {
-            return text;
-        }
-
-        var candidate = text.length() > 1 ? firstWordOf(text) : text;
-
-        if (remainingLength + candidate.length() > MAX_LENGTH_CHARS) {
-            trace("reject: inserting '{}' would exceed {} characters", candidate, MAX_LENGTH_CHARS);
-            UIUtils.beep();
-            return null;
-        }
-
-        return candidate;
     }
 
     private static String firstWordOf(String text) {

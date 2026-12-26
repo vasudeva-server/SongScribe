@@ -137,8 +137,7 @@ public final class UIUtils {
     }
 
     /**
-     * Clicks the default button of the root pane that holds {@code component}. A root pane with no
-     * default button gets no click.
+     * A root pane with no default button gets no click.
      *
      * @param component inside a root pane
      */

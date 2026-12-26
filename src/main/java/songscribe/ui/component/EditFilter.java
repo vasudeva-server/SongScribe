@@ -39,8 +39,7 @@ abstract class EditFilter extends DocumentFilter {
     /**
      * An insertion or a replacement that the document does not hold yet.
      *
-     * @param attrs {@code null} to insert unattributed, which is what a programmatic
-     *              {@code setText} passes
+     * @param attrs {@code null} to insert unattributed
      */
     record ProposedEdit(int offset, int length, String text, @Nullable AttributeSet attrs) {
 
@@ -96,8 +95,7 @@ abstract class EditFilter extends DocumentFilter {
 
     /**
      * An implementation puts {@code edit} in through {@link #accept}, changed or not, or refuses it
-     * by not calling that. It beeps when it refuses the edit or changes it in a way that the user can
-     * see, which is the signal every filter here gives.
+     * by not calling that. It beeps when it refuses the edit.
      */
     protected abstract void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException;
 

@@ -27,6 +27,7 @@ import javax.swing.JList;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -96,6 +97,22 @@ class ControlsTest extends UnitTest {
             case WHILE_TYPING -> List.of("Paris");
         };
         assertThat(seen).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void testTypingNotifiesTheTypedTextBesideAPropertyThatReportsOnCommit() throws BadLocationException {
+        var field = new BaseTextField();
+        var typedText = Controls.typedText(field);
+        var property = Controls.text(field, Timing.ON_COMMIT);
+        var bindings = new Bindings();
+        var typed = NotifiedValues.of(bindings, typedText);
+        var committed = NotifiedValues.of(bindings, property);
+
+        // Typing changes the document and does not call setText.
+        field.getDocument().insertString(0, "Paris", null);
+
+        assertThat(typed).containsExactly("Paris");
+        assertThat(committed).isEmpty();
     }
 
     @ParameterizedTest

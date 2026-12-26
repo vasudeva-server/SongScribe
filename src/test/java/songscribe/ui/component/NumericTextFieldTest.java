@@ -19,11 +19,13 @@
 */
 package songscribe.ui.component;
 
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
@@ -44,6 +46,7 @@ class NumericTextFieldTest extends UnitTest {
     private static final NumericRange RANGE =
         new NumericRange(new NumericRange.Bounds(0, 9999), NumericRange.Blank.ACCEPTED);
     private static final String BEFORE = "1234";
+    private static final int WRITTEN_NUMBER = 50;
 
     /** Records the filter's beeps, and keeps them from sounding on the computer that runs the tests. */
     @SuppressWarnings("NullAway.Init")
@@ -89,8 +92,36 @@ class NumericTextFieldTest extends UnitTest {
                 },
                 "5234",
                 Signal.SILENT
+            ),
+            new WriteCase(
+                "typing a letter over a selection is refused",
+                field -> {
+                    field.select(0, 1);
+                    field.replaceSelection("a");
+                },
+                BEFORE,
+                Signal.BEEP
+            ),
+            new WriteCase(
+                "the program writes a digit of another script",
+                field -> field.setText("\u0665"),
+                BEFORE,
+                Signal.BEEP
             )
         );
+    }
+
+    @Test
+    void testARangeThatChangesIsAskedForAgain() {
+        var range = new AtomicReference<>(RANGE);
+        var field = new NumericTextField(COLUMNS, range::get, MAX_CHARS);
+        field.setText(Integer.toString(WRITTEN_NUMBER));
+
+        assertThat(field.getInputVerifier().verify(field)).isTrue();
+
+        range.set(new NumericRange(new NumericRange.Bounds(0, WRITTEN_NUMBER - 1), NumericRange.Blank.ACCEPTED));
+
+        assertThat(field.getInputVerifier().verify(field)).isFalse();
     }
 
     @ParameterizedTest(name = "{0}")

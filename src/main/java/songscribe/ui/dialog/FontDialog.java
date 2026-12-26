@@ -32,12 +32,14 @@ import songscribe.ui.dialog.fontchooser.FontChooser;
 @TestName("font")
 public class FontDialog extends StandardDialog<FontChoice, Font> {
 
+    public static final String SEARCH_FIELD = "search-field";
+    public static final String FAMILY_LIST = "family-list";
     public static final String SIZE_LIST = "size-list";
     public static final String SIZE_SPINNER = "size-spinner";
 
     private static final int EXTRA_PREVIEW_HEIGHT = 200;
 
-    private final FontChooser chooser = new FontChooser();
+    private final FontChooser chooser = new FontChooser(bindings());
 
     FontDialog(MainFrame mainFrame, DialogOps<FontChoice, Font> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_FONT_CHOOSER_TITLE), ops);

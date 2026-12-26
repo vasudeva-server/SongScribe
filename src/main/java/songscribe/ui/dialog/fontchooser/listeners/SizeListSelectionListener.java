@@ -43,7 +43,6 @@ public class SizeListSelectionListener implements ListSelectionListener {
             var newSize = fontContainer.getSelectedSize();
             var newFont = fontContainer.getSelectedFont().deriveFont(newSize);
             fontContainer.setSelectedFont(newFont);
-            fontContainer.setPreviewFont(fontContainer.getSelectedFont());
         }
     }
 }
