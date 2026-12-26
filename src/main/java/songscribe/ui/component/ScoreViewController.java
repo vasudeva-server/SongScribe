@@ -780,8 +780,8 @@ public final class ScoreViewController {
 
         return FitRefusals.accepts(
             EditFitGate.judge(edit, score.getLyricMeasurement()), null,
-            () -> OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
+            new FitRefusals.LineFullAlert(
+                Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
     }
 
     /** The score must hold keyboard focus, and the clipboard must hold at least one element. */

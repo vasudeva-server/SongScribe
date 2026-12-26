@@ -18,7 +18,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.selection;
+package songscribe.ui.action;
 
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -31,14 +31,13 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
-import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.action.Actions;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.selection.Selection;
+import songscribe.ui.selection.SelectionCoordinator;
 
 /**
  * Keeps the toolbar actions in step with the score's selection.
@@ -47,17 +46,11 @@ import songscribe.ui.component.ScoreView;
  * standing choices, so their states are saved as a selection becomes active and restored when
  * it goes away.
  */
-public final class ActionReflector implements Disposable {
+public final class ActionReflector {
 
     private final ScoreView scoreView;
 
     private final SelectionCoordinator coordinator;
-
-    @Nullable
-    private List<UIAction.Reflectable<?>> reflectableActions = null;
-
-    @Nullable
-    private List<UIAction> managedActions = null;
 
     private final Map<UIAction, ActionState> savedActionStates = new IdentityHashMap<>();
 
@@ -82,18 +75,10 @@ public final class ActionReflector implements Disposable {
         record Restore() implements Effect {}
     }
 
-    private final MessageSubscription subscription;
-
     public ActionReflector(ScoreView scoreView, SelectionCoordinator coordinator) {
         this.scoreView = scoreView;
         this.coordinator = coordinator;
-        subscription = new MessageSubscription(this);
-    }
-
-    /** Idempotent. */
-    @Override
-    public void dispose() {
-        subscription.dispose();
+        MessageSubscription.addProcessListener(this);
     }
 
     private <T> List<T> collectActions(Class<? extends T> type, Predicate<? super UIAction> filter) {
@@ -104,21 +89,16 @@ public final class ActionReflector implements Disposable {
     }
 
     private List<UIAction.Reflectable<?>> getReflectableActions() {
-        if (reflectableActions == null) {
-            // A class literal names only the raw interface, so discovery cannot see each
-            // implementor's type argument. Nothing below needs to: every use captures the
-            // wildcard through reflectionOf, which is where the argument has to stay consistent.
-            @SuppressWarnings("unchecked")
-            var discovered =
-                (List<UIAction.Reflectable<?>>) (List<?>) collectActions(
-                    UIAction.Reflectable.class,
-                    action -> true
-                );
+        // A class literal names only the raw interface, so discovery cannot see each
+        // implementor's type argument. No use needs it: none passes an element of that type.
+        @SuppressWarnings("unchecked")
+        var discovered =
+            (List<UIAction.Reflectable<?>>) (List<?>) collectActions(
+                UIAction.Reflectable.class,
+                action -> true
+            );
 
-            reflectableActions = discovered;
-        }
-
-        return reflectableActions;
+        return discovered;
     }
 
     /**
@@ -126,15 +106,11 @@ public final class ActionReflector implements Disposable {
      * may change due to mutual exclusivity.
      */
     private List<UIAction> getManagedActions() {
-        if (managedActions == null) {
-            managedActions = collectActions(
-                UIAction.class,
-                action -> action instanceof UIAction.Reflectable
-                    || action.hasFlag(UIAction.Flag.DISABLE_WHEN_BAR_SELECTED)
-            );
-        }
-
-        return managedActions;
+        return collectActions(
+            UIAction.class,
+            action -> action instanceof UIAction.Reflectable
+                || action.hasFlag(UIAction.Flag.DISABLE_WHEN_BAR_SELECTED)
+        );
     }
 
     public void saveActionStates() {
@@ -149,11 +125,7 @@ public final class ActionReflector implements Disposable {
         }
     }
 
-    public void restoreActionStates() {
-        if (savedActionStates.isEmpty()) {
-            return;
-        }
-
+    private void restoreActionStates() {
         for (var entry : savedActionStates.entrySet()) {
             var action = entry.getKey();
             var state = entry.getValue();
@@ -174,10 +146,6 @@ public final class ActionReflector implements Disposable {
      * would latch both duration action groups empty for the rest of the session.
      */
     public void restoreSelectedActionStates() {
-        if (savedActionStates.isEmpty()) {
-            return;
-        }
-
         for (var entry : savedActionStates.entrySet()) {
             if (entry.getKey() instanceof UIAction.Selectable selectable) {
                 selectable.setSelected(entry.getValue().selected());
@@ -195,10 +163,6 @@ public final class ActionReflector implements Disposable {
      * the duration group's, is the user's current choice.
      */
     public void restoreEnabledStatesLackingFlag(UIAction.Flag flag) {
-        if (savedActionStates.isEmpty()) {
-            return;
-        }
-
         for (var entry : savedActionStates.entrySet()) {
             var action = entry.getKey();
 
@@ -240,17 +204,11 @@ public final class ActionReflector implements Disposable {
         triggerReflection();
     }
 
-    /**
-     * After a mutation, a range equal to the last reflected one may no longer describe the same
-     * content: an undo can change the elements and keep the range.
-     */
-    void invalidateReflectionGuard() {
-        lastReflectedElementRange = null;
-    }
-
     @Handler(priority = HandlerPriority.HIGH)
     public void songDidChangeInvalidateReflectionGuard(SongDidChangeNotification message) {
-        invalidateReflectionGuard();
+        // A range equal to the last reflected one may no longer describe the same content: an undo
+        // can change the elements and keep the range.
+        lastReflectedElementRange = null;
     }
 
     @Handler
@@ -273,7 +231,7 @@ public final class ActionReflector implements Disposable {
             case Effect.DescribeRun(var run) -> {
                 if (!run.equals(lastReflectedElementRange)) {
                     lastReflectedElementRange = run;
-                    reflectRun(run);
+                    reflect(run.elements());
                 }
             }
 
@@ -294,66 +252,16 @@ public final class ActionReflector implements Disposable {
         updateGraceNoteActionEnabled(false);
     }
 
-    private void reflectRun(ElementRangeInLine run) {
-        var line = run.line();
-        var bounds = run.range();
-        var hasGraceNote = false;
-
-        for (var reflectable : getReflectableActions()) {
-            var applicable = false;
-            var matched = true;
-
-            for (var i = bounds.begin(); i <= bounds.end(); i++) {
-                var element = line.getElement(i);
-
-                if (element.getType().isGraceNote()) {
-                    hasGraceNote = true;
-                }
-
-                var reflection = reflectionOf(reflectable, element);
-
-                if (reflection == Reflection.NOT_ADMITTED) {
-                    continue;
-                }
-
-                applicable = true;
-
-                if (reflection == Reflection.DIFFERS) {
-                    matched = false;
-                    break;
-                }
-            }
-
-            reflectable.setSelected(applicable && matched);
-        }
-
-        updateGraceNoteActionEnabled(hasGraceNote);
-    }
-
     public void reflectElement(StaffElement element) {
+        reflect(List.of(element));
+    }
+
+    private void reflect(List<StaffElement> elements) {
         for (var reflectable : getReflectableActions()) {
-            reflectable.setSelected(reflectionOf(reflectable, element) == Reflection.MATCHES);
+            reflectable.setSelected(reflectable.describes(elements));
         }
 
-        updateGraceNoteActionEnabled(element.getType().isGraceNote());
-    }
-
-    private enum Reflection {
-        NOT_ADMITTED,
-        MATCHES,
-        DIFFERS
-    }
-
-    private static <E extends StaffElement> Reflection reflectionOf(
-        UIAction.Reflectable<E> reflectable, StaffElement element) {
-
-        var admitted = reflectable.admit(element);
-
-        if (admitted == null) {
-            return Reflection.NOT_ADMITTED;
-        }
-
-        return reflectable.matchesElement(admitted) ? Reflection.MATCHES : Reflection.DIFFERS;
+        updateGraceNoteActionEnabled(elements.stream().anyMatch(element -> element.getType().isGraceNote()));
     }
 
     private void updateGraceNoteActionEnabled(boolean hasGraceNote) {

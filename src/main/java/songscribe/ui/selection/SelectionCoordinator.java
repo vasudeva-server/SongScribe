@@ -22,9 +22,7 @@ package songscribe.ui.selection;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -41,7 +39,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -75,9 +72,6 @@ public final class SelectionCoordinator {
     private State state = new NoLine();
 
     private final SelectionCache<SelectionContent> contentCache = new SelectionCache<>();
-
-    private final SelectionCache<Map<UIAction.Reflectable<?>, Boolean>> applicabilityCache =
-        new SelectionCache<>();
 
     private final SelectionCache<TupletMenuState> tupletMenuStateCache = new SelectionCache<>();
 
@@ -460,40 +454,6 @@ public final class SelectionCoordinator {
     }
 
     /**
-     * Applicable when the action admits at least one selected element and
-     * {@link UIAction.Reflectable#canToggle} holds for every element it admits.
-     */
-    public <E extends StaffElement> boolean isApplicableToSelection(UIAction.Reflectable<E> action) {
-        var elementRange = getSelectedElementRange();
-
-        if (elementRange == null) {
-            return false;
-        }
-
-        var applicability = applicabilityCache.get(elementRange, ignored -> new IdentityHashMap<>());
-
-        return applicability.computeIfAbsent(action, ignored -> {
-            var line = elementRange.line();
-            var bounds = elementRange.range();
-            var applicable = false;
-
-            for (var i = bounds.begin(); i <= bounds.end(); i++) {
-                if (action.admit(line.getElement(i)) == null) {
-                    continue;
-                }
-
-                if (!action.canToggle(line, i)) {
-                    return false;
-                }
-
-                applicable = true;
-            }
-
-            return applicable;
-        });
-    }
-
-    /**
      * @return {@link TupletMenuState#NONE} when the selection is a whole line or a target, or there
      *     is none
      */
@@ -505,14 +465,8 @@ public final class SelectionCoordinator {
             : TupletMenuState.NONE;
     }
 
-    /**
-     * A caller that edits the selected elements calls this before it next asks about them:
-     * the answers are kept by line and index range, which an edit can leave as they were.
-     * {@link #revalidate} needs no such call.
-     */
-    void invalidateSelectionCaches() {
+    private void invalidateSelectionCaches() {
         contentCache.invalidate();
-        applicabilityCache.invalidate();
         tupletMenuStateCache.invalidate();
     }
 }

@@ -45,12 +45,12 @@ import songscribe.layout.LayoutResult;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.action.ActionReflector;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.selection.ActionReflector;
 
 import static songscribe.message.MessageCenter.post;
 

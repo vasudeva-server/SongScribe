@@ -36,13 +36,12 @@ public final class FitRefusals {
     private FitRefusals() {
     }
 
-    /** @param parent {@code null} for the default */
-    public static void tellElementDoesNotFit(@Nullable Component parent, ElementType.Kind kind) {
-        OptionDialogs.showErrorMessage(
-            parent,
-            Strings.ALERT_TITLE_INSERT_ERROR,
-            elementDoesNotFit(kind)
-        );
+    /** What the user is told when the edited line has no room. */
+    public record LineFullAlert(String titleKey, LocalizedMessage message) {}
+
+    /** Says "this line", as {@link #elementDoesNotFit} does. */
+    public static LineFullAlert elementDoesNotFitAlert(ElementType.Kind kind) {
+        return new LineFullAlert(Strings.ALERT_TITLE_INSERT_ERROR, elementDoesNotFit(kind));
     }
 
     /**
@@ -54,13 +53,14 @@ public final class FitRefusals {
 
     /** @param parent {@code null} for the default */
     public static boolean accepts(
-        EditFitGate.Verdict verdict, @Nullable Component parent, Runnable tellEditedLineFull) {
+        EditFitGate.Verdict verdict, @Nullable Component parent, LineFullAlert editedLineFull) {
 
         switch (verdict) {
             case FITS -> {
                 return true;
             }
-            case EDITED_LINE_FULL -> tellEditedLineFull.run();
+            case EDITED_LINE_FULL -> OptionDialogs.showErrorMessage(
+                parent, editedLineFull.titleKey(), editedLineFull.message());
             case OTHER_LINE_FULL -> OptionDialogs.showErrorMessage(
                 parent, Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         }

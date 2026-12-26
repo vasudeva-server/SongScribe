@@ -315,7 +315,7 @@ final class PreviewElementInserter {
     private static boolean fits(LineComponent lc, ProjectedEdit edit, StaffElement element) {
         return FitRefusals.accepts(
             EditFitGate.judge(edit, lc.getLyricMeasurement()), null,
-            () -> FitRefusals.tellElementDoesNotFit(null, element.getType().kind()));
+            FitRefusals.elementDoesNotFitAlert(element.getType().kind()));
     }
 
     private static boolean isDirectClickOnTerminal(Line line, int xIndex) {

@@ -23,7 +23,9 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.TreeMap;
+import java.util.function.BiPredicate;
 import java.util.function.ObjIntConsumer;
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
@@ -63,7 +65,6 @@ import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.selection.SelectionActionApplier;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
 
@@ -143,6 +144,46 @@ public class UIAction extends AbstractAction {
         default boolean canToggle(Line line, int index) {
             return true;
         }
+
+        /**
+         * @return true when this action admits at least one element of {@code elementRange} and
+         *     can toggle every one it admits
+         */
+        default boolean appliesTo(ElementRangeInLine elementRange) {
+            var line = elementRange.line();
+            var begin = elementRange.range().begin();
+
+            return holdsForEveryAdmitted(
+                elementRange.elements(), (admitted, position) -> canToggle(line, begin + position));
+        }
+
+        /**
+         * @return true when this action admits at least one of {@code elements} and every one it
+         *     admits matches
+         */
+        default boolean describes(List<StaffElement> elements) {
+            return holdsForEveryAdmitted(elements, (admitted, position) -> matchesElement(admitted));
+        }
+
+        private boolean holdsForEveryAdmitted(List<StaffElement> elements, BiPredicate<E, Integer> test) {
+            var admitsAny = false;
+
+            for (var i = 0; i < elements.size(); i++) {
+                var admitted = admit(elements.get(i));
+
+                if (admitted == null) {
+                    continue;
+                }
+
+                if (!test.test(admitted, i)) {
+                    return false;
+                }
+
+                admitsAny = true;
+            }
+
+            return admitsAny;
+        }
     }
 
     @FunctionalInterface
@@ -164,7 +205,7 @@ public class UIAction extends AbstractAction {
 
     public interface SelectionApplicable<E extends StaffElement> extends Reflectable<E> {
         /**
-         * Mutates nothing: the line changes only when the plan's mutation runs.
+         * Mutates nothing: the line changes only when the plan runs.
          *
          * @return the plan, or {@code null} when the action changes no element of
          *     {@code elementRange}
@@ -178,7 +219,7 @@ public class UIAction extends AbstractAction {
 
     public interface ElementModifiable<E extends StaffElement> extends SelectionApplicable<E> {
         /**
-         * Mutates nothing: the write is applied when the plan's mutation runs.
+         * Mutates nothing: the write is applied when the plan runs.
          *
          * @param element the element at {@code index} in {@code line}, one {@link #admit} returned
          */
@@ -187,25 +228,12 @@ public class UIAction extends AbstractAction {
         @Override
         default SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle) {
             var line = elementRange.line();
-            var changes = new ArrayList<SelectionActionApplier.PendingChange>();
-            var plannedWrites = new ArrayList<Runnable>();
+            var writes = new ArrayList<SelectionActionApplier.Plan.PlannedWrite<?>>();
 
-            forEachAdmitted(this, elementRange, (admitted, index) -> {
-                var write = writeFor(line, index, admitted, toggle);
-                changes.add(new SelectionActionApplier.PendingChange(index, write.applied(admitted)));
-                plannedWrites.add(() -> line.write(admitted, write));
-            });
+            forEachAdmitted(this, elementRange, (admitted, index) -> writes.add(
+                new SelectionActionApplier.Plan.PlannedWrite<>(admitted, writeFor(line, index, admitted, toggle))));
 
-            if (changes.isEmpty()) {
-                return null;
-            }
-
-            var refusal = (toggle == Toggle.APPLY)
-                ? SelectionActionApplier.Refusal.INSERTION
-                : SelectionActionApplier.Refusal.REMOVAL;
-
-            return new SelectionActionApplier.Plan(
-                changes, () -> plannedWrites.forEach(Runnable::run), widensColumn(), refusal);
+            return SelectionActionApplier.Plan.Writing.of(line, writes);
         }
     }
 
@@ -248,15 +276,8 @@ public class UIAction extends AbstractAction {
 
             var line = elementRange.line();
             var replacement = new ElementChange.Replacement(line, newElements);
-            var changes = newElements.entrySet().stream()
-                .map(pair -> new SelectionActionApplier.PendingChange(pair.getKey(), pair.getValue()))
-                .toList();
 
-            return new SelectionActionApplier.Plan(
-                changes,
-                () -> line.replace(replacement),
-                widensColumn(),
-                SelectionActionApplier.Refusal.INSERTION);
+            return new SelectionActionApplier.Plan.Replacing(replacement);
         }
     }
 
@@ -637,7 +658,9 @@ public class UIAction extends AbstractAction {
         var coordinator = scoreView.getSelectionCoordinator();
 
         if (this instanceof Reflectable<?> reflectable) {
-            return coordinator.isApplicableToSelection(reflectable);
+            var elementRange = coordinator.getSelectedElementRange();
+
+            return elementRange != null && reflectable.appliesTo(elementRange);
         }
 
         if (hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED)) {

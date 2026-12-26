@@ -84,7 +84,6 @@ import songscribe.message.notification.TextEditingDidChangeNotification.TextEdit
 import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
@@ -771,8 +770,8 @@ public final class LyricEditor extends BaseTextField {
         showingLyricFitAlert = true;
 
         try {
-            return FitRefusals.accepts(verdict, null, () -> OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
+            return FitRefusals.accepts(verdict, null, new FitRefusals.LineFullAlert(
+                Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
         } finally {
             showingLyricFitAlert = false;
         }

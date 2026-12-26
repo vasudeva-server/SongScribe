@@ -1,0 +1,174 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.ui.action;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
+
+import org.jspecify.annotations.Nullable;
+
+import songscribe.Strings;
+import songscribe.dom.ElementChange;
+import songscribe.dom.ElementRangeInLine;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.Line;
+import songscribe.dom.ProjectedEdit;
+import songscribe.dom.StaffElement;
+import songscribe.layout.EditFitGate;
+import songscribe.ui.FitRefusals;
+import songscribe.ui.LocalizedMessage;
+import songscribe.ui.component.ScoreView;
+
+/**
+ * Applies one {@link UIAction.SelectionApplicable} to every element of a selection, in one undo
+ * step.
+ */
+public final class SelectionActionApplier {
+
+    private SelectionActionApplier() {}
+
+    /**
+     * What an action will do to a selection, decided before anything is mutated.
+     */
+    public sealed interface Plan {
+
+        /**
+         * @return each changed index of the line, mapped to the element that stands in for it,
+         *     detached from the line so the fit gate can measure it before any mutation; never
+         *     empty
+         */
+        SortedMap<Integer, StaffElement> standIns();
+
+        /** Makes the change on the line. Requires that an edit is open. */
+        void run();
+
+        /**
+         * One write to make to one element of the line.
+         */
+        record PlannedWrite<E extends StaffElement>(E element, ElementWrite<? super E> write) {
+
+            private StaffElement standIn() {
+                return write.applied(element);
+            }
+
+            private void writeTo(Line line) {
+                line.write(element, write);
+            }
+        }
+
+        /** A change that writes to elements that stay on the line. */
+        final class Writing implements Plan {
+
+            private final Line line;
+            private final List<PlannedWrite<?>> writes;
+            private final SortedMap<Integer, StaffElement> standIns;
+
+            private Writing(Line line, List<PlannedWrite<?>> writes) {
+                this.line = line;
+                this.writes = writes;
+
+                var standInsByIndex = new TreeMap<Integer, StaffElement>();
+
+                for (var write : writes) {
+                    standInsByIndex.put(line.getElementIndex(write.element()), write.standIn());
+                }
+
+                standIns = Collections.unmodifiableSortedMap(standInsByIndex);
+            }
+
+            /**
+             * @param writes writes to elements of {@code line}, in index order
+             * @return {@code null} when {@code writes} is empty
+             */
+            public static @Nullable Writing of(Line line, List<PlannedWrite<?>> writes) {
+                return writes.isEmpty() ? null : new Writing(line, List.copyOf(writes));
+            }
+
+            @Override
+            public SortedMap<Integer, StaffElement> standIns() {
+                return standIns;
+            }
+
+            @Override
+            public void run() {
+                writes.forEach(write -> write.writeTo(line));
+            }
+        }
+
+        /** A change that puts new elements in the places of old ones. */
+        record Replacing(ElementChange.Replacement replacement) implements Plan {
+
+            @Override
+            public SortedMap<Integer, StaffElement> standIns() {
+                return replacement.newElements();
+            }
+
+            @Override
+            public void run() {
+                replacement.line().replace(replacement);
+            }
+        }
+    }
+
+    /**
+     * The undo step's op-name is the pending one the action set. A refusal leaves the score
+     * untouched and creates no undo step.
+     */
+    static void apply(
+        ScoreView score,
+        ElementRangeInLine elementRange,
+        UIAction.SelectionApplicable<?> action,
+        UIAction.Toggle toggle) {
+
+        var plan = action.plan(elementRange, toggle);
+
+        if (plan == null) {
+            return;
+        }
+
+        var line = elementRange.line();
+
+        if (action.widensColumn()) {
+            var verdict = EditFitGate.judge(
+                ProjectedEdit.substituting(line, plan.standIns()), score.getLyricMeasurement());
+
+            if (!FitRefusals.accepts(verdict, score, editedLineFullAlert(plan, toggle))) {
+                return;
+            }
+        }
+
+        line.getSong().withModification(plan::run);
+    }
+
+    private static FitRefusals.LineFullAlert editedLineFullAlert(Plan plan, UIAction.Toggle toggle) {
+        return switch (toggle) {
+            case APPLY -> FitRefusals.elementDoesNotFitAlert(
+                plan.standIns().sequencedValues().getFirst().getType().kind()
+            );
+            case REMOVE -> new FitRefusals.LineFullAlert(
+                Strings.ALERT_TITLE_LINE_TOO_FULL,
+                LocalizedMessage.of(Strings.ERROR_LINE_FULL_REMOVAL)
+            );
+        };
+    }
+}

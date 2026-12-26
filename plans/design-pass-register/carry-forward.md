@@ -92,7 +92,7 @@ the reason for it is still in hand.
   - rows 24a to 24e, actions (24a holds `UIAction`; 24b holds `ElementTypeAction`; 24c holds the
     accidental, articulation, dynamic, fermata and dot actions; 24d holds the trill, ending,
     notation, stem and tuplet actions; 24e holds the paste, cut and line actions):
-    `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:425`) and
+    `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:446`) and
     its 13 callers (`TrillAction.java:59`, `ElementTypeAction.java:239`, `PasteAction.java:48`,
     `FirstSecondEndingAction.java:42`, `InsertLineAction.java:62`, `ToggleNotationAction.java:160`,
     `AccidentalAction.java:161`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
@@ -105,7 +105,7 @@ the reason for it is still in hand.
     `KeyChangeDialogController.java:140-152` (23e); `SongSettingsController.java:101` (23g); and
     `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
-    `LyricEditor.java:826` (25p); `PreviewElementInserter.java:191` (25r).
+    `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
   - row 22: `ui/edit/PasteModeManager.java:92`.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
@@ -197,8 +197,8 @@ the reason for it is still in hand.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
-  (`ui/action/UIAction.java:186`) answers an `ElementWrite<? super E>` for an element; `plan`
-  applies it to a stand-in clone through `ElementWrite.applied`, and the plan's mutation lands it
+  (`ui/action/UIAction.java:226`) answers an `ElementWrite<? super E>` for an element; `plan`
+  applies it to a stand-in clone through `ElementWrite.applied`, and `Plan.run` lands it
   through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
   `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
   action the actions pass adds answers a write: the element setters are package-private in `dom`,
@@ -296,7 +296,7 @@ the reason for it is still in hand.
   give none of them a line with an index. `e2e/LastInsertionTest`, added by pass 20b, tests the keys that make these
   edits and is untriaged.
 - **→ Pass 25v.** The state of the tuplet menu is in a `SelectionCache` of `SelectionCoordinator`
-  (`ui/selection/SelectionCoordinator.java:82`, `:500`), and `invalidateSelectionCaches` (`:513`) clears it. Hold no
+  (`ui/selection/SelectionCoordinator.java:76`, `:464`), and `invalidateSelectionCaches` (`:468`) clears it. Hold no
   answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
   (`ui/component/ScoreViewController.java:116`) is there only so that the selection is corrected before any other
   handler of a song change reads it.
@@ -312,11 +312,6 @@ the reason for it is still in hand.
     rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
     every early return, and ends the band at every release. A new early return in the press goes after
     `beginPress`.
-- **→ Pass 20c.** `SelectionActionApplier.apply` clears the selection caches
-  (`SelectionCoordinator.invalidateSelectionCaches`) and the guard of the reflection
-  (`ActionReflector.invalidateReflectionGuard`) inside its bracket. The `SongDidChangeNotification` of the same
-  edit clears both again. Pass 20a kept the calls so that no behavior changed, and nobody showed that a
-  reader needs them before the notification. Decide whether they go; the two methods are package-private.
 - **→ Pass 25v.** `e2e/ScoreModeKeysTest` and four methods of `e2e/CommandUndoTest`
   (`testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt`,
   `testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt`,
@@ -334,10 +329,6 @@ the reason for it is still in hand.
   and `ActionReflector.songDidChangeReflectSelection` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
-- **→ Pass 20c.** `ActionReflector` looks like a process-lifetime class implementing `Disposable`
-  (`lifecycle/Disposable.java:26-27` bars that): `ScoreView`, which constructs and holds it, is a
-  process listener (`MessageSubscription.addProcessListener` in its constructor). Decide whether
-  `ActionReflector` has an owner, and whether it stays reachable.
 - **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not

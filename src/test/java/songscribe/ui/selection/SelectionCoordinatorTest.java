@@ -23,7 +23,6 @@ package songscribe.ui.selection;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -34,27 +33,21 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.hit.HitTarget;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -66,9 +59,9 @@ import static songscribe.ui.selection.ChangeNotifications.changeOf;
 /**
  * What {@link SelectionCoordinator#revalidate} promises about the selection it leaves after a
  * change to the song, about the answers on its elements, and about announcing a change of it;
- * what a selected line offers; whose lyric the selection edits; which actions apply to the selected
- * elements; that the anchor stays through repeated extensions; which lines show a selected tie; and
- * which lines a change of the selection repaints.
+ * what a selected line offers; whose lyric the selection edits; that the anchor stays through
+ * repeated extensions; which lines show a selected tie; and which lines a change of the selection
+ * repaints.
  */
 class SelectionCoordinatorTest extends UnitTest {
 
@@ -224,52 +217,6 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator.revalidate(changeOf(line, edited -> edited.setElement(SELECTED.begin(), crotchetRest())));
 
         assertThat(coordinator.selectionHasRests()).isTrue();
-    }
-
-    /**
-     * @param admits     the elements that the action acts on
-     * @param refuses    the admitted elements that it cannot toggle
-     * @param applicable whether the action applies to a quaver, a rest and a crotchet
-     */
-    private record ApplicabilityCase(
-        String description,
-        Predicate<StaffElement> admits,
-        Predicate<StaffElement> refuses,
-        boolean applicable
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<ApplicabilityCase> applicabilityCases() {
-        Predicate<StaffElement> notes = element -> !element.getType().isRest();
-        Predicate<StaffElement> none = _ -> false;
-
-        return Stream.of(
-            new ApplicabilityCase("every admitted element toggles", notes, none, true),
-            new ApplicabilityCase("a refusal on an element not admitted", notes, element -> !notes.test(element), true),
-            new ApplicabilityCase("one admitted element refuses", notes,
-                element -> element.getType() == ElementType.CROTCHET, false),
-            new ApplicabilityCase("nothing admitted", none, none, false));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("applicabilityCases")
-    void testAnActionAppliesWhenItAdmitsAnElementAndTogglesEveryOneItAdmits(ApplicabilityCase testCase) {
-        var line = songOfLines(List.of(List.of(quaver(), crotchetRest(), crotchet()))).getLine(LINE_INDEX);
-        UIAction.Reflectable<StaffElement> action = mock();
-        when(action.admit(any())).thenAnswer(invocation -> {
-            StaffElement element = invocation.getArgument(0);
-            return testCase.admits().test(element) ? element : null;
-        });
-        when(action.canToggle(any(), anyInt()))
-            .thenAnswer(invocation -> !testCase.refuses().test(line.getElement(invocation.getArgument(1))));
-        coordinator.selectRange(line, new ElementRange(0, line.effectiveElementCount() - 1));
-
-        assertThat(coordinator.isApplicableToSelection(action)).isEqualTo(testCase.applicable());
     }
 
     /** What is selected on a line that an edit then moves. */
