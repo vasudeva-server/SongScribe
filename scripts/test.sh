@@ -49,6 +49,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # daemon rather than a shared one.
 source "$SCRIPT_DIR/set-java-home.sh"
 source "$SCRIPT_DIR/user-is-away.sh"
+source "$SCRIPT_DIR/wake-screen.sh"
 TEST_SRC_DIR="$PROJECT_DIR/src/test/java"
 E2E_SRC_DIR="$TEST_SRC_DIR/songscribe/e2e"
 
@@ -292,34 +293,6 @@ collect_refusals() {
   done
 }
 
-readonly MAX_UNLOCK_WAIT_SECONDS=5
-readonly SCREENSAVER_PROCESS=ScreenSaverEngine
-
-# A screensaver that runs when the e2e run starts stays in front of the app, so the tests' clicks
-# and dialogs never reach it. caffeinate keeps a new one from starting, but does not stop one that
-# already runs. A screensaver that asks for the password leaves the screen locked when it stops,
-# which require_unlocked_screen then reports.
-stop_screensaver() {
-  if pgrep -x "$SCREENSAVER_PROCESS" >/dev/null; then
-    killall "$SCREENSAVER_PROCESS" 2>/dev/null || true
-  fi
-}
-
-# macOS can unlock by itself when the display wakes, but not after the user locked the screen.
-# The clicks of the e2e tests then land on the lock screen, and every test fails.
-require_unlocked_screen() {
-  local waited=0
-
-  while is_screen_locked; do
-    if (( waited >= MAX_UNLOCK_WAIT_SECONDS )); then
-      die "The screen is locked, so no e2e test ran. Unlock it, then run the same command again."
-    fi
-
-    sleep 1
-    waited=$(( waited + 1 ))
-  done
-}
-
 readonly E2E_LOCK_POLL_SECONDS=5
 
 # Echo the lock directory, which every worktree shares.
@@ -548,13 +521,8 @@ if [[ "$EXPLICIT_TASK" == "e2e" ]]; then
   acquire_e2e_lock "$E2E_LOCK"
 fi
 
-# The e2e tests click in real windows, and a click does not land while the display is asleep.
-# `-u` wakes the display but holds it for seconds only, so `-d` keeps it on. `-w` releases both
-# when this script exits, however it exits. caffeinate is absent outside macOS.
-if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
-  caffeinate -d -u -w "$$" >/dev/null 2>&1 &
-  stop_screensaver
-  require_unlocked_screen
+if [[ "$EXPLICIT_TASK" == "e2e" ]]; then
+  wake_screen || die "The screen is locked, so no e2e test ran. Unlock it, then run the same command again."
 fi
 
 echo -n "Running tests..."

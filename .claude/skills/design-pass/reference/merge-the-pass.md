@@ -29,13 +29,26 @@ changes `develop`. Load a deferred tool with `ToolSearch` first.
    `<side-sessions-event>` message, because item 5 can delete the session that holds it.
 2. **Go to the worktree in the user's Terminal panel.** Call
    `mcp__terminal__run_in_terminal` with the root of this checkout as `cwd`, the title
-   `merge pass <row>`, and the command `cd <path of the worktree>`. Send the commands of
-   items 3 and 4 to the same tab, with its `tab_id`, each when the tab is back at its
-   prompt.
-3. **Close the IDE project.** The argument is the name of the directory of the worktree:
+   `merge pass <row>`, and the command `cd <path of the worktree>`. Send the
+   commands of item 3 and item 4 that start with `./scripts` or `worktree` to the same
+   tab, with its `tab_id`, each when the tab is back at its prompt.
+3. **Close the IDE project.** The script takes over the screen and the mouse for a
+   moment. First, find out if the screen is locked or the display is asleep. Run this
+   command with `Bash`, in the root of this checkout:
 
    ```bash
-   osascript scripts/close-ide-project.applescript design-pass-<row>
+   bash -c 'source scripts/user-is-away.sh; if is_screen_locked || is_display_asleep; then echo away; else echo present; fi'
+   ```
+
+   **When it prints `away`, ask the user for permission to close the project, and
+   wait for the answer.** In the question, say that a locked screen needs the user to
+   unlock it first, because no script here can unlock it. The permission is for this close only. When the user says no,
+   stop, and leave the worktree and the session as they are.
+
+   The argument of the script is the name of the directory of the worktree:
+
+   ```bash
+   ./scripts/close-ide-project.sh design-pass-<row>
    ```
 
    The script brings IntelliJ IDEA to the front for a moment. It reports no error when it finds no
@@ -62,4 +75,5 @@ changes `develop`. Load a deferred tool with `ToolSearch` first.
 **Never push.**
 
 **In a session that has no Terminal tools, or where the app refuses a command**, give the
-user the commands of items 3 and 4, to run in the worktree, and stop.
+user the `close-ide-project.sh` command of item 3 and the command of item 4, to run
+in the worktree, and stop.
