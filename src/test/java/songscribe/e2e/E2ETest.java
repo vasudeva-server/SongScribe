@@ -28,7 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * Runs a class of e2e tests against the application's main window, with one instance for the class.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@ExtendWith(ResultTracker.class)
+@ExtendWith({ResultTracker.class, OpenDialogGuard.class})
 public abstract class E2ETest {
 
     protected final AppDriver app = new AppDriver();

@@ -225,6 +225,7 @@ final class AppDriver {
 
         OptionDialogs.setSuppressDialogs(false);
         FailOnThreadViolationRepaintManager.install();
+        OpenDialogGuard.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
 
         var midiReady = MidiController.openMidiAsync();

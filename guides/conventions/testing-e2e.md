@@ -52,6 +52,9 @@ here.
   because a title changes with its wording and its language.
 - Run a menu command that opens a dialog or an alert with `awaitDialogFromMenu` or
   `awaitAlertFromMenu`, never with `clickMenuItem`.
+- Open no dialog inside `pressKey`, `pressShortcut` or `GuiActionRunner.execute()`, because each returns
+  only when the dialog closes. `OpenDialogGuard` closes such a dialog and fails the test.
+- Close every modal dialog that a test opens before the test ends.
 - Find a dialog control by its component name, never by its label text or its position in the
   container.
 - Assert a color or an icon by painting the component into an image with `PixelCapture` and comparing its pixels with the production color or with the production icon painted
