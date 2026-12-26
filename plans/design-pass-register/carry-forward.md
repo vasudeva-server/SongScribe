@@ -336,9 +336,6 @@ the reason for it is still in hand.
 - **→ Pass 25o.** Pass 20b added `testADynamicNotePastedInsideAHairpinArrivesWithoutItAndOneUndoRemovesTheNote` and
   `testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem` to `e2e/ChangeReportTest`. They are
   untriaged, as the rest of that class is.
-- **→ Pass 18n.** No edit and no load leaves a dynamic strictly inside a hairpin: `dom/HairpinDynamicRule`
-  (`dom/HairpinDynamicRule.java:30`) removes and reports it for both. The case of `DynamicGrouper` for such a
-  dynamic (`layout/stacking/DynamicGrouper.java`) can therefore be unreachable. Pass 20b did not trace it.
 - **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
