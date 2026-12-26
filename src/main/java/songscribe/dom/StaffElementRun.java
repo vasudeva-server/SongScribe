@@ -36,9 +36,6 @@ import org.jspecify.annotations.Nullable;
  * repeat in front of it ({@link KeyChangeElement}'s position invariant), and a <b>breath mark</b>
  * with the element before it. The pairs are not symmetric. {@link #effectiveRange} is the one
  * definition of the pairing; a caller must not reimplement it.
- *
- * <p>A clipboard {@link songscribe.ui.clipboard.Fragment} is a run too, so it gets the same
- * answers as a {@link Line}.
  */
 public interface StaffElementRun {
 
@@ -71,7 +68,7 @@ public interface StaffElementRun {
 
     /**
      * Answers without checking that the following note is present, so that
-     * {@link songscribe.ui.clipboard.Fragment#capture} can recognize the orphan it has to trim.
+     * {@link Fragment#capture} can recognize the orphan it has to trim.
      */
     default boolean isPairedGraceNote(int index) {
         return hasIndex(index) && getElement(index) instanceof NoteElement note && note.isPairedGraceNote();

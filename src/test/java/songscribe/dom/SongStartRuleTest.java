@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -34,20 +33,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.StaffElementRun.InsertionTarget;
-import songscribe.ui.clipboard.Fragment;
-import songscribe.ui.clipboard.FragmentPaste;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.addCompactElements;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfNotation;
 import static songscribe.dom.SongFactory.loadCompactSong;
 import static songscribe.dom.SongFactory.loadCompactSongWithEnding;
 import static songscribe.dom.SongFactory.loadSong;
-import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
-import static songscribe.dom.StaffElementFactory.keyChange;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * The song-start rule of {@link SongStartRule}, as a load and an edit keep it: a barline or repeat
@@ -61,8 +55,7 @@ class SongStartRuleTest extends UnitTest {
      * The song-start rule as {@link SongStartRule} keeps it when an edit's modification bracket
      * closes: an edit that leaves a barline first in the song removes the barline, moves the key
      * change behind it onto the line and reports the removal. A paste at the start of the song does the
-     * same for the barlines that {@link Fragment.Reduction#withoutLeadingBars} dropped from its
-     * fragment.
+     * same for the barlines that {@link Fragment#pasteAt} drops from its fragment.
      */
     @Nested
     class Editing {
@@ -124,19 +117,17 @@ class SongStartRuleTest extends UnitTest {
         void testTheKeyOfBarsDroppedFromARunBecomesTheKeyOfTheLineTheRunLandsOnAndIsReported() {
             var song = compactSong(Key.NO_ACCIDENTALS, "3 3");
             var line = song.getLine(FIRST_LINE);
-            var expected = new ArrayList<>(line.getElements());
-            var pasted = crotchet();
-            expected.addFirst(pasted);
-
-            var reduction = new Fragment(List.of(singleBarline(), keyChange(Key.TWO_SHARPS), pasted), List.of())
-                .withoutRedundantKeyChanges(line.keyBefore(FIRST_NOTE_INDEX))
-                .withoutLeadingBars();
+            var original = List.copyOf(line.getElements());
+            var source = lineOfNotation("6 " + LEADING_BAR_AND_KEY_CHANGE);
+            var fragment = FragmentPasteFactory.captured(source, new ElementRange(1, 3));
+            var paste = FragmentPasteFactory.readyPaste(fragment, line, FIRST_NOTE_INDEX);
 
             ReportRecorder.whileRecording(reports -> {
-                song.withModification(() ->
-                    FragmentPaste.paste(line, new InsertionTarget.AtIndex(FIRST_NOTE_INDEX), reduction));
+                song.withModification(paste::land);
 
-                assertThat(line.getElements()).containsExactlyElementsOf(expected);
+                assertThat(SongReading.typesOf(line))
+                    .containsExactly(ElementType.CROTCHET, ElementType.CROTCHET, ElementType.CROTCHET);
+                assertThat(line.getElements().subList(1, line.elementCount())).containsExactlyElementsOf(original);
                 assertThat(line.getKey()).isEqualTo(Key.TWO_SHARPS);
                 assertThat(reports.reports()).singleElement().isEqualTo(List.of(LEADING_BAR_KEY_REPORTED));
             });

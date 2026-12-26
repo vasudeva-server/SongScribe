@@ -22,6 +22,8 @@ package songscribe.ui.clipboard;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Fragment;
+import songscribe.error.RuntimeError;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.ClipboardDidChangeNotification;
 
@@ -35,26 +37,22 @@ public final class ClipboardManager {
 
     private @Nullable Fragment fragment;
 
-    /** {@code null} if the clipboard is empty. */
-    public @Nullable Fragment getFragment() {
+    /** The clipboard must hold content. */
+    public Fragment requireFragment() {
+        if (fragment == null) {
+            throw RuntimeError.exit("the clipboard is empty");
+        }
+
         return fragment;
     }
 
-    public int getSize() {
-        return fragment == null ? 0 : fragment.elements().size();
+    public boolean hasFragment() {
+        return fragment != null;
     }
 
-    public boolean isEmpty() {
-        return fragment == null;
-    }
-
-    public void setFragment(Fragment fragment) {
+    /** @param fragment {@code null} empties the clipboard */
+    public void setFragment(@Nullable Fragment fragment) {
         this.fragment = fragment;
-        MessageCenter.post(new ClipboardDidChangeNotification());
-    }
-
-    public void clear() {
-        fragment = null;
         MessageCenter.post(new ClipboardDidChangeNotification());
     }
 }

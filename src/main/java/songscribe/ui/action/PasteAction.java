@@ -50,7 +50,7 @@ public final class PasteAction extends ScoreFocusedEditAction {
 
     @Override
     protected boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getClipboardSize() > 0;
+        return scoreView.hasClipboardContent();
     }
 
     @Override

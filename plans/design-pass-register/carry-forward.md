@@ -74,10 +74,6 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 21.** `ui/clipboard/FragmentTest` (the glissando of a copied note, and the bar in front of
-  a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
-  an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
-  changed `FragmentTest`, for the leading barline that a reduced fragment drops.
 - **→ Pass 23e, Pass 23g.** `ui/dialog/KeyChangeDialogControllerTest` (23e) was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` (23g) by pass 12e. Pass 15b changed both again. Both are
   untriaged.
@@ -147,8 +143,6 @@ the reason for it is still in hand.
   that is not a lint row. The badge `switch` over `ReportRow` in `CellRenderer` is exhaustive, so a
   new variant must be handled there and in `ReportStatus.from`. The panel's Javadoc states that a load
   whose `ReportStatus` is `EMPTY` hides the panel.
-- **→ Pass 21.** `Fragment.Reduction.withoutLeadingBreathMark` (`ui/clipboard/Fragment.java`) was
-  added by pass 31 and has no test.
 - **→ Pass 22.** `EditModeManager.renewPreviewElement` (`ui/edit/EditModeManager.java`) renews the
   preview note after an insertion through `ScoreActions.replacePreviewElement`, which does not ask
   what is under the pointer, because the layout does not hold the placed element yet. Pass 31

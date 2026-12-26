@@ -5,6 +5,9 @@ Read `FragmentPaste` first.
 ## Membership
 
 - `songscribe.ui.clipboard`
+- `Fragment`
+- `FragmentPaste`
+- `PasteSpanReconciliation`
 - `ClipboardDidChangeNotification`
 - `PasteModeManager`
 - `ScoreFocusedEditAction`
@@ -15,7 +18,5 @@ Read `FragmentPaste` first.
   deletes and inserts and the user undoes it as one action.
 - Ask the user every question before the bracket opens, because declining must change nothing and
   leave no undo step.
-- Reduce a fragment to what lands before measuring it, judging its spans or walking its
-  accidentals, because all three must see the run that actually lands.
 - Keep a rule that holds for every placement in `InsertionPointMode`, never in a client,
   because `PasteModeManager` is one of several clients.

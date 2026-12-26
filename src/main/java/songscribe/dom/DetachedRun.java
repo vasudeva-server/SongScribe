@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * <p>The list is used live, not copied: every repair is applied to the caller's elements.
  * Nothing here inserts or removes an element, so the list may be immutable.
  */
-public record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun> {
+record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun> {
 
     public void endDanglingChains() {
         for (var script : scripts()) {

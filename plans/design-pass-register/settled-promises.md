@@ -243,6 +243,8 @@ when the user changes the decision.
 - Toggle Glissando on the host of a grace note removes the glissando and keeps the grace note.
 - When an edit deletes a paired grace note at the pitch of its host, the Messages panel gives the reason "A
   glissando cannot join a grace note to a note of the same pitch."
+- Copy or Cut of a selection that holds only a paired grace note empties the clipboard. The user left this
+  as it is for now: do not ask again, and do not change it without a request.
 
 **Dots**
 

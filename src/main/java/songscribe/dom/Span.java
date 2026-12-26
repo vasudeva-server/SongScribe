@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -78,6 +79,21 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
         }
 
         return endpointType.cast(element);
+    }
+
+    /**
+     * @return this span's copy on the elements that {@code originalToClone} gives for its two
+     *     endpoints, or {@code null} when either endpoint has no clone there
+     */
+    final @Nullable Span<E> copyOnto(Map<StaffElement, ? extends StaffElement> originalToClone) {
+        var clonedAnchor = originalToClone.get(getAnchorElement());
+        var clonedEnd = originalToClone.get(getEndElement());
+
+        if (clonedAnchor == null || clonedEnd == null) {
+            return null;
+        }
+
+        return copy(narrowEndpoint(clonedAnchor), narrowEndpoint(clonedEnd));
     }
 
     private @Nullable Line getAnchorLine() {

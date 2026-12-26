@@ -18,27 +18,11 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.clipboard;
+package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-
-import songscribe.dom.Beam;
-import songscribe.dom.ChangeReason;
-import songscribe.dom.Ending;
-import songscribe.dom.Hairpin;
-import songscribe.dom.Line;
-import songscribe.dom.RecordedChange;
-import songscribe.dom.RepeatSections;
-import songscribe.dom.Span;
-import songscribe.dom.Spanning;
-import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun;
-import songscribe.dom.TempoMap;
-import songscribe.dom.Trill;
-import songscribe.dom.Tuplet;
-import songscribe.dom.TupletValidator;
 
 /**
  * Decides which spans survive a paste: the destination spans the paste lands <em>inside</em>
@@ -49,6 +33,9 @@ import songscribe.dom.TupletValidator;
  * is added. A paste never cancels because of a span: every span it leaves out reaches the
  * paste's report, a straddled destination span through {@link Span#removeReported} and a
  * fragment span through {@link Settlement#reports}.
+ *
+ * <p>A reconciliation holds for one paste into one line: {@link #reconcile} reads the line before
+ * the paste changes it, and {@link #settle} after the fragment's elements are in.
  *
  * <h2>The straddle rule</h2>
  *
@@ -93,24 +80,36 @@ import songscribe.dom.TupletValidator;
  * refusal: same-type hairpins converge as when the user draws one flush against another, and
  * different types stand side by side.
  */
-public record PasteSpanReconciliation(
-    List<LostSpan> targetSpansToRemove,
-    List<Span<?>> fragmentSpansKept,
-    List<LostSpan> fragmentSpansDropped
-) {
+final class PasteSpanReconciliation {
 
-    public PasteSpanReconciliation {
-        targetSpansToRemove = List.copyOf(targetSpansToRemove);
-        fragmentSpansKept = List.copyOf(fragmentSpansKept);
-        fragmentSpansDropped = List.copyOf(fragmentSpansDropped);
+    private final Line line;
+    private final List<Span<?>> targetSpansToRemove;
+    private final List<Span<?>> fragmentSpansKept;
+    private final List<Span<?>> fragmentSpansDropped;
+
+    private PasteSpanReconciliation(
+        Line line,
+        List<Span<?>> targetSpansToRemove,
+        List<Span<?>> fragmentSpansKept,
+        List<Span<?>> fragmentSpansDropped
+    ) {
+        this.line = line;
+        this.targetSpansToRemove = List.copyOf(targetSpansToRemove);
+        this.fragmentSpansKept = List.copyOf(fragmentSpansKept);
+        this.fragmentSpansDropped = List.copyOf(fragmentSpansDropped);
     }
 
-    /**
-     * A span the paste does not keep, paired with the reason the user is told.
-     *
-     * @param span a destination span still on its line, or a fragment span never added to any line
-     */
-    public record LostSpan(Span<?> span, ChangeReason reason) {}
+    List<Span<?>> targetSpansToRemove() {
+        return targetSpansToRemove;
+    }
+
+    List<Span<?>> fragmentSpansKept() {
+        return fragmentSpansKept;
+    }
+
+    List<Span<?>> fragmentSpansDropped() {
+        return fragmentSpansDropped;
+    }
 
     /**
      * What the target rule leaves of the fragment's spans.
@@ -135,22 +134,19 @@ public record PasteSpanReconciliation(
      * @param line          The destination line, before any paste mutation
      * @param target        Where the fragment lands, and the range a paste-replace deletes
      *                      first
-     * @param fragmentSpans The spans the instantiated fragment carries
+     * @param fragmentSpans The spans of the fresh clones that are to land
      * @return the straddled destination spans to remove, and the fragment spans split into
      *     those kept and those dropped
      * @invariant every one of {@code fragmentSpans} is in exactly one of
      *     {@link #fragmentSpansKept} and {@link #fragmentSpansDropped}
-     * @invariant every destination span to remove has the reason
-     *     {@link ChangeReason.General#PASTE_STRADDLED}, and every dropped fragment span
-     *     the reason {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
      * @effects none; {@code line} and its span registry are unchanged
      */
-    public static PasteSpanReconciliation reconcile(
+    static PasteSpanReconciliation reconcile(
         Line line,
         StaffElementRun.InsertionTarget target,
         List<Span<?>> fragmentSpans
     ) {
-        var toRemove = new ArrayList<LostSpan>();
+        var toRemove = new ArrayList<Span<?>>();
         var dropTuplets = false;
         var dropBeams = false;
         var dropEndings = false;
@@ -162,17 +158,17 @@ public record PasteSpanReconciliation(
         for (var span : line.spanRegistry().findSpans(Span.straddling(target))) {
             switch (span) {
                 case Tuplet tuplet -> {
-                    toRemove.add(straddled(tuplet));
+                    toRemove.add(tuplet);
                     dropTuplets = true;
                 }
                 case Beam beam -> {
-                    toRemove.add(straddled(beam));
+                    toRemove.add(beam);
                     dropBeams = true;
                 }
-                case Trill trill -> toRemove.add(straddled(trill));
+                case Trill trill -> toRemove.add(trill);
                 case Hairpin hairpin -> {
                     if (fragmentContradictsHairpin(fragmentSpans, hairpin)) {
-                        toRemove.add(straddled(hairpin));
+                        toRemove.add(hairpin);
                     } else {
                         keptStraddledHairpinKinds.add(hairpin.getKind());
                     }
@@ -182,44 +178,46 @@ public record PasteSpanReconciliation(
         }
 
         var keptFragmentSpans = new ArrayList<Span<?>>(fragmentSpans.size());
-        var droppedFragmentSpans = new ArrayList<LostSpan>();
+        var droppedFragmentSpans = new ArrayList<Span<?>>();
 
         for (var span : fragmentSpans) {
-            var dropped = (dropTuplets && span instanceof Tuplet)
-                || (dropBeams && span instanceof Beam)
-                || (dropEndings && span instanceof Ending)
-                || (span instanceof Hairpin hairpin && keptStraddledHairpinKinds.contains(hairpin.getKind()));
+            var dropped = switch (span) {
+                case Tuplet _ -> dropTuplets;
+                case Beam _ -> dropBeams;
+                case Ending _ -> dropEndings;
+                case Trill _ -> false;
+                case Hairpin hairpin -> keptStraddledHairpinKinds.contains(hairpin.getKind());
+            };
 
             if (dropped) {
-                droppedFragmentSpans.add(new LostSpan(span, ChangeReason.General.PASTE_FRAGMENT_DROPPED));
+                droppedFragmentSpans.add(span);
             } else {
                 keptFragmentSpans.add(span);
             }
         }
 
-        return new PasteSpanReconciliation(toRemove, keptFragmentSpans, droppedFragmentSpans);
+        return new PasteSpanReconciliation(line, toRemove, keptFragmentSpans, droppedFragmentSpans);
     }
 
     /**
-     * Judges every one of {@link #fragmentSpansKept} against {@code line} as the paste leaves it
+     * Judges every one of {@link #fragmentSpansKept} against the line as the paste leaves it
      * — the target rule — and returns the spans to add in their place, with the report entries
      * for every fragment span the paste leaves out.
      *
-     * <p><b>Call this after the fragment's elements have been inserted into {@code line} and
+     * <p><b>Call this after the fragment's elements have been inserted into the line and
      * before any fragment span is added.</b> Every index a judge reads, and the line a report
      * entry names, resolves through the span's anchor element's own line, so the elements
      * must already sit where they will finally sit. Every span is judged against the destination
      * as it stood before any fragment span was added, so no fragment span is judged against
      * another.
      *
-     * @param line The destination line, with the fragment's elements already inserted and
-     *             none of its spans added
      * @return the spans to add and the report entries; see {@link Settlement}
      * @invariant each of {@link #fragmentSpansKept} is either accepted, and contributes exactly
      *     one span to {@link Settlement#spansToAdd}, or refused, and contributes exactly one
      *     entry to {@link Settlement#reports}; never both
      * @invariant each of {@link #fragmentSpansDropped} contributes exactly one entry to
-     *     {@link Settlement#reports}, with the reason it carries
+     *     {@link Settlement#reports}, with the reason
+     *     {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
      * @invariant every span is added as the span its factory built
      *     ({@link Tuplet#spanningStated}, {@link Beam#spanning}, {@link Ending#spanning},
      *     {@link Hairpin#spanning}, {@link Trill#spanning}), carrying
@@ -227,9 +225,9 @@ public record PasteSpanReconciliation(
      *     fragment's
      * @invariant a refused span is reported with the reason of its factory's
      *     {@link Spanning.Refused}
-     * @effects none; {@code line} and its span registry are unchanged
+     * @effects none; the line and its span registry are unchanged
      */
-    public Settlement settle(Line line) {
+    Settlement settle() {
         var spansToAdd = new ArrayList<Span<?>>(fragmentSpansKept.size());
         var reports = new ArrayList<RecordedChange>();
         var song = line.getSong();
@@ -237,7 +235,7 @@ public record PasteSpanReconciliation(
         var tempoMap = TempoMap.from(song);
 
         for (var dropped : fragmentSpansDropped) {
-            reports.add(dropped.span().entry(dropped.reason()));
+            reports.add(dropped.entry(ChangeReason.General.PASTE_FRAGMENT_DROPPED));
         }
 
         for (var span : fragmentSpansKept) {
@@ -270,10 +268,6 @@ public record PasteSpanReconciliation(
             }
             case Spanning.Refused<S> refused -> reports.add(fragmentSpan.entry(refused.reason()));
         }
-    }
-
-    private static LostSpan straddled(Span<?> span) {
-        return new LostSpan(span, ChangeReason.General.PASTE_STRADDLED);
     }
 
     /** The one thing that can beat a straddled destination hairpin. */

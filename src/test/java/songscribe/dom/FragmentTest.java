@@ -18,7 +18,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.clipboard;
+package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,21 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
-import songscribe.dom.Ending;
-import songscribe.dom.Key;
-import songscribe.dom.Line;
-import songscribe.dom.Lyric;
-import songscribe.dom.LyricNotes;
-import songscribe.dom.NoteElement;
-import songscribe.dom.Slide;
-import songscribe.dom.Span;
-import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun.EffectiveRange;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.SyllableEnd;
-import songscribe.dom.Trill;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -57,26 +43,21 @@ import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
-import static songscribe.dom.StaffElementFactory.keyChange;
-import static songscribe.dom.StaffElementFactory.repeatRight;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * What a {@link Fragment} holds and does.
  *
  * <p>{@link Fragment#capture} copies a range of a line: a span goes with it only when both its
  * ends are inside, a tie or a glissando only when the note it leads to is, and a final barline is
- * normalized to a plain double one. {@link Fragment#instantiate} gives fresh objects on every call, so one capture
- * can be pasted again and again.
+ * normalized to a plain double one. {@link Fragment#pasteAt} lands fresh objects every time, so one
+ * capture can be pasted again and again.
  *
  * <p>A fragment carries the key of the line it came from, not the key of the line it is pasted
  * into, so the same clipboard content is stranded in one destination and meaningful in another.
- * {@link Fragment#withoutRedundantKeyChanges} answers which of its own key changes arrive
- * restating what is already running.
+ * A paste leaves out its own key changes that arrive restating what is already running.
  *
  * <p>That reduction happens before the clones are inserted rather than after, so the chain walk,
- * the fit measurement and the span reconciliation all read the run that actually
- * lands. That is why it is asserted on the fragment rather than on the destination line.
+ * the fit measurement and the span reconciliation all read the run that actually lands.
  */
 class FragmentTest extends UnitTest {
 
@@ -87,6 +68,9 @@ class FragmentTest extends UnitTest {
     private static final Key FRAGMENT_KEY = Key.TWO_SHARPS;
 
     private static final String FOUR_QUAVERS = "Q Q Q Q";
+
+    /** The line a paste lands on where it must not be at the start of the song. */
+    private static final int DESTINATION_LINE = 1;
 
     /** The span the capture cases hold: the middle two of {@link #FOUR_QUAVERS}. */
     private static final ElementRange CAPTURED_SPAN = new ElementRange(1, 2);
@@ -159,7 +143,7 @@ class FragmentTest extends UnitTest {
         addInEdit(song, () -> endingOver(line, new ElementRange(ENDING_ANCHOR_INDEX, ENDING_END_INDEX)));
         addInEdit(song, () -> trillOver(line, ElementRange.single(ENDING_ANCHOR_INDEX)));
 
-        return Fragment.capture(line, wholeRangeOf(line));
+        return FragmentPasteFactory.captured(line, wholeRangeOf(line));
     }
 
     /**
@@ -175,7 +159,7 @@ class FragmentTest extends UnitTest {
     void testASpanWithBothEndsInTheRangeIsCapturedOntoTheClones(RangeCase testCase) {
         var line = quaversWithTrill();
 
-        var fragment = Fragment.capture(line, testCase.range());
+        var fragment = FragmentPasteFactory.captured(line, testCase.range());
         var firstIndex = CAPTURED_SPAN.begin() - testCase.range().begin();
         var lastIndex = CAPTURED_SPAN.end() - testCase.range().begin();
 
@@ -196,7 +180,7 @@ class FragmentTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rangesMissingAnEnd")
     void testASpanWithAnEndOutsideTheRangeIsDropped(RangeCase testCase) {
-        var fragment = Fragment.capture(quaversWithTrill(), testCase.range());
+        var fragment = FragmentPasteFactory.captured(quaversWithTrill(), testCase.range());
 
         assertThat(fragment.spans()).isEmpty();
     }
@@ -223,7 +207,7 @@ class FragmentTest extends UnitTest {
     void testACopiedNoteKeepsItsTieOnlyWhenTheNoteItEndsOnIsCopiedToo(TieCase testCase) {
         var line = lineOfNotation("6 ~ 6 6");
 
-        var fragment = Fragment.capture(line, testCase.range());
+        var fragment = FragmentPasteFactory.captured(line, testCase.range());
 
         assertThat(fragment.elements().getFirst())
             .isInstanceOfSatisfying(NoteElement.class, clone ->
@@ -256,7 +240,7 @@ class FragmentTest extends UnitTest {
 
         line.getSong().withModification(() -> line.write(source, new ElementWrite.SetSlide(testCase.slide())));
 
-        var fragment = Fragment.capture(line, testCase.range());
+        var fragment = FragmentPasteFactory.captured(line, testCase.range());
 
         assertThat(fragment.elements().getFirst())
             .isInstanceOfSatisfying(NoteElement.class, clone ->
@@ -285,7 +269,7 @@ class FragmentTest extends UnitTest {
         });
         var line = song.getLine(0);
 
-        var fragment = Fragment.capture(line, wholeRangeOf(line));
+        var fragment = FragmentPasteFactory.captured(line, wholeRangeOf(line));
 
         assertThat(fragment.elements().getLast().getType()).isEqualTo(ElementType.DOUBLE_BARLINE);
         assertThat(line.getElement(line.elementCount() - 1).getType())
@@ -294,7 +278,7 @@ class FragmentTest extends UnitTest {
     }
 
     @Test
-    void testALoneOrphanGraceNoteGivesAnEmptyFragment() {
+    void testALoneOrphanGraceNoteGivesNoFragment() {
         // A glissando between notes of one pitch is removed by the edit, so the host is another pitch.
         var line = lineOfNotation("g1 6");
         line.getSong().withModification(
@@ -302,108 +286,125 @@ class FragmentTest extends UnitTest {
 
         var fragment = Fragment.capture(line, ElementRange.single(0));
 
-        assertThat(fragment.elements()).isEmpty();
-        assertThat(fragment.spans()).isEmpty();
+        assertThat(fragment).isNull();
+    }
+
+    /** An empty line, not the first of its song, with {@code key} running on it. */
+    private static Line destinationIn(Key key) {
+        return compactSong(key, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE).getLine(DESTINATION_LINE);
+    }
+
+    private static List<ElementType> typesOf(List<? extends StaffElement> elements) {
+        return elements.stream().map(StaffElement::getType).toList();
     }
 
     @Test
-    void testEveryInstantiationHoldsFreshElementsAndSpansAnchoredOnThem() {
-        var captured = Fragment.capture(quaversWithTrill(), new ElementRange(0, CAPTURED_SPAN.end() + 1));
+    void testEveryPasteLandsFreshElementsAndSpansAnchoredOnThem() {
+        var captured = FragmentPasteFactory.captured(quaversWithTrill(), new ElementRange(0, CAPTURED_SPAN.end() + 1));
+        var firstLine = destinationIn(DESTINATION_KEY);
+        var secondLine = destinationIn(DESTINATION_KEY);
 
-        var first = captured.instantiate();
-        var second = captured.instantiate();
+        for (var destination : List.of(firstLine, secondLine)) {
+            FragmentPasteFactory.land(FragmentPasteFactory.readyPaste(captured, destination, 0), destination);
+        }
 
-        for (var instance : List.of(first, second)) {
-            assertThat(instance.elements()).hasSameSizeAs(captured.elements());
+        for (var destination : List.of(firstLine, secondLine)) {
+            var landed = destination.getElements();
 
-            for (var index = 0; index < instance.elements().size(); index++) {
-                assertThat(instance.elements().get(index))
+            assertThat(landed).hasSameSizeAs(captured.elements());
+
+            for (var index = 0; index < landed.size(); index++) {
+                assertThat(landed.get(index))
                     .isNotSameAs(captured.elements().get(index))
-                    .isNotSameAs(
-                        (instance == first ? second : first).elements().get(index));
+                    .isNotSameAs((destination == firstLine ? secondLine : firstLine).getElement(index));
             }
 
-            assertThat(instance.spans()).singleElement().satisfies(span -> {
+            assertThat(destination.spanRegistry().getSpans()).singleElement().satisfies(span -> {
                 assertThat(span).isNotSameAs(captured.spans().getFirst());
-                assertThat(span.getAnchorElement()).isSameAs(instance.elements().get(CAPTURED_SPAN.begin()));
-                assertThat(span.getEndElement()).isSameAs(instance.elements().get(CAPTURED_SPAN.end()));
+                assertThat(span.getAnchorElement()).isSameAs(landed.get(CAPTURED_SPAN.begin()));
+                assertThat(span.getEndElement()).isSameAs(landed.get(CAPTURED_SPAN.end()));
             });
         }
     }
 
     @Test
-    void testAFragmentStrandingNothingIsReturnedUnchanged() {
+    void testAFragmentStrandingNothingLandsWhole() {
         var fragment = endingFragment(BARE_BARLINE);
+        var destination = destinationIn(DESTINATION_KEY);
 
-        var reduction = fragment.withoutRedundantKeyChanges(DESTINATION_KEY);
+        var paste = FragmentPasteFactory.readyPaste(fragment, destination, 0);
 
-        assertThat(reduction.fragment())
+        assertThat(typesOf(paste.projectedEdit().inserted()))
             .as("the key change changes the key where it lands, so there is nothing to remove")
-            .isSameAs(fragment);
-        assertThat(reduction.strandedSpans()).isEmpty();
+            .isEqualTo(typesOf(fragment.elements()));
     }
 
     @Test
     void testAKeyChangeLandingOnTheKeyAlreadyRunningGoesWithItsBarlineAndTheSpansEndingOnThem() {
         var fragment = endingFragment(BARE_BARLINE);
-        var elements = fragment.elements();
-        var trill = fragment.spans().stream().filter(Trill.class::isInstance).findFirst().orElseThrow();
-        var ending = fragment.spans().stream().filter(Ending.class::isInstance).findFirst().orElseThrow();
+        var destination = destinationIn(FRAGMENT_KEY);
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+        var paste = FragmentPasteFactory.readyPaste(fragment, destination, 0);
 
-        var staying = new ArrayList<>(elements);
+        var staying = new ArrayList<>(typesOf(fragment.elements()));
         staying.remove(KEY_CHANGE_INDEX);
         staying.remove(ENDING_END_INDEX);
 
-        assertThat(reduction.fragment().elements())
+        var reports = FragmentPasteFactory.land(paste, destination);
+
+        assertThat(typesOf(destination.getElements()))
             .as("the pair goes and the elements either side of it stay")
-            .containsExactlyElementsOf(staying);
-        assertThat(reduction.fragment().spans())
+            .isEqualTo(staying);
+        assertThat(destination.spanRegistry().getSpans())
             .as("a span clear of the pair stays")
-            .containsExactly(trill);
-        assertThat(reduction.strandedSpans())
-            .as("the ending ends on the barline, so it goes with the pair")
             .singleElement()
-            .isSameAs(ending);
-        assertThat(elements.get(ENDING_END_INDEX).getType()).isEqualTo(ElementType.SINGLE_BARLINE);
-        assertThat(elements.get(KEY_CHANGE_INDEX).getType()).isEqualTo(ElementType.KEY_CHANGE);
+            .isInstanceOf(Trill.class);
+        assertThat(reports)
+            .as("the ending ends on the barline, so it goes with the pair, on the line that took the paste")
+            .containsExactly(new ReportedChange(
+                ChangeHeading.ENDINGS_REMOVED,
+                ChangeReason.General.ENDPOINT_DELETED,
+                new LineRange(DESTINATION_LINE, DESTINATION_LINE)
+            ));
     }
 
     @Test
     void testAnAnnotatedBarlineStaysWhenItsKeyChangeGoesAndSoDoesTheSpanThatEndsOnIt() {
         var fragment = endingFragment(ANNOTATED_BARLINE);
+        var destination = destinationIn(FRAGMENT_KEY);
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+        var paste = FragmentPasteFactory.readyPaste(fragment, destination, 0);
 
-        var staying = new ArrayList<>(fragment.elements());
+        var staying = new ArrayList<>(typesOf(fragment.elements()));
         staying.remove(KEY_CHANGE_INDEX);
 
-        assertThat(reduction.fragment().elements()).containsExactlyElementsOf(staying);
-        assertThat(reduction.fragment().spans()).containsExactlyElementsOf(fragment.spans());
-        assertThat(reduction.strandedSpans()).isEmpty();
+        var reports = FragmentPasteFactory.land(paste, destination);
+
+        assertThat(typesOf(destination.getElements())).isEqualTo(staying);
+        assertThat(destination.spanRegistry().getSpans())
+            .hasSameSizeAs(fragment.spans());
+        assertThat(reports).isEmpty();
     }
 
     @Test
     void testAClosingRepeatStaysWhenItsKeyChangeGoes() {
-        var note = crotchet();
-        var repeat = repeatRight();
-        var fragment = new Fragment(List.of(note, repeat, keyChange(FRAGMENT_KEY)), List.of());
+        var source = lineOfNotation("6 :| K:" + FRAGMENT_KEY.name() + " 6");
+        var fragment = FragmentPasteFactory.captured(source, wholeRangeOf(source));
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+        var paste = FragmentPasteFactory.readyPaste(fragment, destinationIn(FRAGMENT_KEY), 0);
 
-        assertThat(reduction.fragment().elements()).containsExactly(note, repeat);
+        assertThat(typesOf(paste.projectedEdit().inserted()))
+            .containsExactly(ElementType.CROTCHET, ElementType.REPEAT_RIGHT, ElementType.CROTCHET);
     }
 
     @Test
     void testAFragmentThatIsOnlyARedundantKeyChangeWithItsBarlineIsReducedToNothing() {
-        var fragment = new Fragment(List.of(singleBarline(), keyChange(FRAGMENT_KEY)), List.of());
+        var source = lineOfNotation("6 | K:" + FRAGMENT_KEY.name() + " 6");
+        var fragment = FragmentPasteFactory.captured(source, new ElementRange(1, 2));
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+        var paste = FragmentPasteFactory.readyPaste(fragment, destinationIn(FRAGMENT_KEY), 0);
 
-        assertThat(reduction.fragment().elements()).isEmpty();
-        assertThat(reduction.fragment().spans()).isEmpty();
-        assertThat(reduction.strandedSpans()).isEmpty();
+        assertThat(paste.projectedEdit().inserted()).isEmpty();
     }
 
     @Test
@@ -415,38 +416,30 @@ class FragmentTest extends UnitTest {
         addInEdit(song, () -> endingOver(line, new ElementRange(SECOND_ENDING_ANCHOR_INDEX, PAIR_BARLINE_INDEX)));
         addInEdit(song, () -> trillOver(line, ElementRange.single(FIRST_NOTE_INDEX)));
 
-        var fragment = Fragment.capture(line, wholeRangeOf(line));
-        var elements = fragment.elements();
-        var onLeadingBar = spanAnchoredOn(fragment, elements.get(LEADING_BAR_INDEX));
-        var onPair = spanAnchoredOn(fragment, elements.get(SECOND_ENDING_ANCHOR_INDEX));
-        var trill = spanAnchoredOn(fragment, elements.get(FIRST_NOTE_INDEX));
+        var fragment = FragmentPasteFactory.captured(line, wholeRangeOf(line));
+        var destination = compactSong(FRAGMENT_KEY, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE).getLine(0);
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY).withoutLeadingBars();
-        var dropped = reduction.droppedLeadingBars();
+        var paste = FragmentPasteFactory.readyPaste(fragment, destination, 0);
 
-        assertThat(dropped).isNotNull();
-        assertThat(dropped.ranges())
-            .as("the leading barline is the one dropped")
-            .extracting(EffectiveRange::range)
-            .containsExactly(ElementRange.single(LEADING_BAR_INDEX));
-        assertThat(dropped.movedKey()).as("no key change stands behind it").isNull();
-
-        var staying = new ArrayList<>(elements);
+        var staying = new ArrayList<>(typesOf(fragment.elements()));
         staying.remove(PAIR_KEY_CHANGE_INDEX);
         staying.remove(PAIR_BARLINE_INDEX);
         staying.remove(LEADING_BAR_INDEX);
 
-        assertThat(reduction.fragment().elements())
+        var reports = FragmentPasteFactory.land(paste, destination);
+
+        assertThat(typesOf(destination.getElements()))
             .as("the leading barline and the redundant pair go")
-            .containsExactlyElementsOf(staying);
-        assertThat(reduction.fragment().spans())
+            .isEqualTo(staying);
+        assertThat(destination.spanRegistry().getSpans())
             .as("a span clear of every dropped element stays")
-            .containsExactly(trill);
-        assertThat(reduction.strandedSpans())
-            .as("the span stranded before the drop, then the span the drop strands")
-            .satisfiesExactly(
-                stranded -> assertThat(stranded).isSameAs(onPair),
-                stranded -> assertThat(stranded).isSameAs(onLeadingBar));
+            .singleElement()
+            .isInstanceOf(Trill.class);
+        assertThat(reports)
+            .as("the dropped barline, then each ending that lost an endpoint")
+            .extracting(ReportedChange::heading)
+            .containsExactly(
+                ChangeHeading.LEADING_BARS_REMOVED, ChangeHeading.ENDINGS_REMOVED, ChangeHeading.ENDINGS_REMOVED);
     }
 
     /**
@@ -506,15 +499,8 @@ class FragmentTest extends UnitTest {
     void testCapturedLyricsDoNotJoinWhatTheyAreCopiedNextTo(LyricCase testCase) {
         var line = buildSong(builder -> testCase.elements().forEach(builder::append)).getLine(0);
 
-        var fragment = Fragment.capture(line, testCase.range());
+        var fragment = FragmentPasteFactory.captured(line, testCase.range());
 
         assertThat(LyricNotes.notation(fragment.elements())).isEqualTo(testCase.expected());
-    }
-
-    private static Span<?> spanAnchoredOn(Fragment fragment, StaffElement anchor) {
-        return fragment.spans().stream()
-            .filter(span -> span.getAnchorElement() == anchor)
-            .findFirst()
-            .orElseThrow();
     }
 }

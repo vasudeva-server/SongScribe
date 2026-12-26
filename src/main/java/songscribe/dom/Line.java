@@ -638,7 +638,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * @param dropped the barlines dropped from the start of a run that is to land at the start of
      *     the song, or the {@link #leadingBars} of this line, which the caller then removes
      */
-    public void adoptKeyOfDroppedLeadingBars(LeadingBars dropped) {
+    void adoptKeyOfDroppedLeadingBars(LeadingBars dropped) {
         var movedKey = dropped.movedKey();
 
         if (movedKey != null) {

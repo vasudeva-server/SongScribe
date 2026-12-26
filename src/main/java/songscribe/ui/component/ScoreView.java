@@ -893,8 +893,8 @@ public final class ScoreView
         return selectionCoordinator.getSelectedElementRange();
     }
 
-    public int getClipboardSize() {
-        return clipboardManager.getSize();
+    public boolean hasClipboardContent() {
+        return clipboardManager.hasFragment();
     }
 
     public LyricFontMetrics getLyricFontMetrics() {

@@ -31,16 +31,11 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.StaffElementRun.InsertionTarget;
-import songscribe.ui.clipboard.Fragment;
-import songscribe.ui.clipboard.FragmentPaste;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
-import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.keyChange;
-import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.SongFactory.lineOfNotation;
 
 /**
  * An edit that strands a key change removes it, reports nothing, and is undone in one step. A plain
@@ -170,11 +165,9 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
     }
 
     private static void pasteKeyChange(Song song) {
-        var fragment = new Fragment(List.of(singleBarline(), keyChange(Key.ONE_SHARP), crotchet()), List.of());
+        var source = lineOfNotation("6 | K:ONE_SHARP 6");
+        var fragment = FragmentPasteFactory.captured(source, new ElementRange(1, source.elementCount() - 1));
 
-        FragmentPaste.paste(
-            song.getLine(FIRST_LINE),
-            new InsertionTarget.AtIndex(AFTER_FIRST_NOTE),
-            new Fragment.Reduction(fragment, List.of()));
+        FragmentPasteFactory.readyPaste(fragment, song.getLine(FIRST_LINE), AFTER_FIRST_NOTE).land();
     }
 }

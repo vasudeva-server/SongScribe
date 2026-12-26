@@ -68,11 +68,10 @@ public final class PasteModeManager implements InsertionPointMode.Client {
     }
 
     /**
-     * A paste that the song refuses, {@code LINE_FULL}, {@code DECLINED_BY_ALERT} and
-     * {@code EMPTY} decline the point: the song is as it was, so the mode stays live. A paste that
-     * lands completes the placement and retains the clipboard. {@code CANCELLED} (the user chose
-     * Cancel on a confirm) completes it too: declining is a decision about the paste, not about
-     * this insertion point.
+     * A paste that the song refuses, {@code DECLINED_BY_ALERT}, declines the point: the song is
+     * as it was, so the mode stays live. A paste that lands completes the placement and retains
+     * the clipboard. {@code CANCELLED} (the user chose Cancel on a confirm) completes it too:
+     * declining is a decision about the paste, not about this insertion point.
      */
     @Override
     public InsertionPointMode.Placement insertionPointChosen(Line line, int index) {
@@ -81,7 +80,7 @@ public final class PasteModeManager implements InsertionPointMode.Client {
 
         return switch (preparation) {
             case ScoreViewController.PastePreparation.Stopped(var reason) -> switch (reason) {
-                case LINE_FULL, EMPTY, DECLINED_BY_ALERT -> InsertionPointMode.Placement.DECLINED;
+                case DECLINED_BY_ALERT -> InsertionPointMode.Placement.DECLINED;
                 case CANCELLED -> InsertionPointMode.Placement.COMPLETED;
             };
 

@@ -18,9 +18,8 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.clipboard;
+package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
@@ -34,28 +33,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay;
-import songscribe.dom.Beam;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
-import songscribe.dom.ElementWrite;
-import songscribe.dom.Ending;
-import songscribe.dom.Hairpin;
-import songscribe.dom.Key;
-import songscribe.dom.Line;
-import songscribe.dom.LineRange;
-import songscribe.dom.NoteValue;
-import songscribe.dom.ReportedChange;
-import songscribe.dom.Span;
-import songscribe.dom.Ss;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StaffElementRun.InsertionTarget;
-import songscribe.dom.TempoChangeAttachment;
-import songscribe.dom.Trill;
-import songscribe.dom.Tuplet;
-import songscribe.dom.TupletValidator;
-import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -79,12 +58,13 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>The straddle rule ({@link PasteSpanReconciliation#reconcile}): a destination span that the
  * paste lands inside of is removed or kept by its kind, and the fragment's spans of the kinds
- * that decides are dropped. It is asserted on the reconciliation itself, which is pure.
+ * that decides are dropped. Which spans go is asserted on the reconciliation itself, which is
+ * pure; the reasons the paste reports for them are asserted on a landed paste.
  *
  * <p>The target rule ({@link PasteSpanReconciliation#settle}): every pasted span is judged by its
  * kind's own rule against the line as the paste leaves it. An accepted span is added as the one
  * its rule built, carrying the pasted span's user state, and a refused one is not added and is
- * reported with the rule's reason. These run through {@link FragmentPaste#paste}, inside
+ * reported with the rule's reason. These run through {@link FragmentPaste#land}, inside
  * the modification bracket a paste runs in, so what is asserted is what the song holds and what
  * the paste reports.
  *
@@ -135,7 +115,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         var source = lineOfNotation(testCase.notation());
         addInEdit(source.getSong(), () -> testCase.fragmentSpan().apply(source));
 
-        var pasted = Fragment.capture(source, wholeRangeOf(source)).instantiate();
+        var pasted = FragmentPasteFactory.captured(source, wholeRangeOf(source));
         var fragmentSpan = pasted.spans().getFirst();
 
         var reconciliation = PasteSpanReconciliation.reconcile(
@@ -144,23 +124,15 @@ class PasteSpanReconciliationTest extends UnitTest {
         return new Straddled(destinationSpan, fragmentSpan, reconciliation);
     }
 
-    private static PasteSpanReconciliation.LostSpan straddledAway(Span<?> span) {
-        return new PasteSpanReconciliation.LostSpan(span, ChangeReason.General.PASTE_STRADDLED);
-    }
-
-    private static PasteSpanReconciliation.LostSpan droppedFromFragment(Span<?> span) {
-        return new PasteSpanReconciliation.LostSpan(span, ChangeReason.General.PASTE_FRAGMENT_DROPPED);
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("destinationAndFragmentGoCases")
     void testAStraddledSpanIsRemovedAndTheFragmentsSpansOfItsKindAreDropped(StraddleCase testCase) {
         var straddled = reconcileStraddle(testCase);
         var reconciliation = straddled.reconciliation();
 
-        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddledAway(straddled.destinationSpan()));
+        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddled.destinationSpan());
         assertThat(reconciliation.fragmentSpansKept()).isEmpty();
-        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(droppedFromFragment(straddled.fragmentSpan()));
+        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(straddled.fragmentSpan());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -169,7 +141,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         var straddled = reconcileStraddle(testCase);
         var reconciliation = straddled.reconciliation();
 
-        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddledAway(straddled.destinationSpan()));
+        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddled.destinationSpan());
         assertThat(reconciliation.fragmentSpansKept()).containsExactly(straddled.fragmentSpan());
         assertThat(reconciliation.fragmentSpansDropped()).isEmpty();
     }
@@ -182,7 +154,7 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         assertThat(reconciliation.targetSpansToRemove()).isEmpty();
         assertThat(reconciliation.fragmentSpansKept()).isEmpty();
-        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(droppedFromFragment(straddled.fragmentSpan()));
+        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(straddled.fragmentSpan());
     }
 
     @Test
@@ -195,6 +167,24 @@ class PasteSpanReconciliationTest extends UnitTest {
             .toList();
 
         assertThat(kinds).containsExactlyInAnyOrder(Span.class.getPermittedSubclasses());
+    }
+
+    @Test
+    void testALandedPasteReportsTheStraddledSpanAndTheDroppedSpanEachWithItsReason() {
+        var destination = lineOfNotation(THREE_QUAVERS);
+        addInEdit(destination.getSong(), () -> tuplet(destination));
+        var source = lineOfNotation(THREE_QUAVERS);
+        addInEdit(source.getSong(), () -> tuplet(source));
+
+        var pasted = paste(
+            FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, STRADDLE_INDEX);
+
+        assertThat(pasted.spansOnLine()).isEmpty();
+        assertThat(pasted.reports())
+            .extracting(ReportedChange::heading, ReportedChange::reason)
+            .containsExactlyInAnyOrder(
+                tuple(ChangeHeading.TUPLETS_REMOVED, ChangeReason.General.PASTE_STRADDLED),
+                tuple(ChangeHeading.TUPLETS_REMOVED, ChangeReason.General.PASTE_FRAGMENT_DROPPED));
     }
 
     /** Tuplets and beams are rhythmic groupings: a wrecked one and a pasted one both go. */
@@ -310,7 +300,7 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         var destination = lineOfNotation(EMPTY_LINE);
 
-        return paste(Fragment.capture(source, wholeRangeOf(source)).instantiate(), destination, 0);
+        return paste(FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, 0);
     }
 
     /**
@@ -345,7 +335,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         ).getLine(FIRST_LINE);
 
         var pasted = paste(
-            Fragment.capture(source, wholeRangeOf(source)).instantiate(),
+            FragmentPasteFactory.captured(source, wholeRangeOf(source)),
             destination,
             testCase.insertIndex().applyAsInt(destination));
 
@@ -401,7 +391,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         addTriplet(source, SECOND_TRIPLET);
         var captured = new ElementRange(FIRST_TRIPLET.begin(), SECOND_TRIPLET.end());
 
-        var pasted = paste(Fragment.capture(source, captured).instantiate(), lineOfNotation(EMPTY_LINE), 0);
+        var pasted = paste(FragmentPasteFactory.captured(source, captured), lineOfNotation(EMPTY_LINE), 0);
 
         assertThat(pasted.spansOnLine()).singleElement().isInstanceOfSatisfying(Tuplet.class, tuplet ->
             assertThat(tuplet.range()).isEqualTo(FIRST_TRIPLET));
@@ -422,7 +412,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         var song = compactSong(RUNNING_KEY, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE);
         var destination = song.getLine(FIRST_LINE);
 
-        var pasted = paste(Fragment.capture(source, wholeRangeOf(source)).instantiate(), destination, 0);
+        var pasted = paste(FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, 0);
 
         assertThat(pasted.spansOnLine()).isEmpty();
         assertThat(pasted.reports())
@@ -449,36 +439,9 @@ class PasteSpanReconciliationTest extends UnitTest {
      */
     private static Pasted paste(Fragment fragment, Line destination, int insertIndex) {
         var fragmentSpan = fragment.spans().getFirst();
-        var reports = land(
-            fragment.withoutRedundantKeyChanges(destination.keyBefore(insertIndex)), destination, insertIndex);
+        var reports = FragmentPasteFactory.land(
+            FragmentPasteFactory.readyPaste(fragment, destination, insertIndex), destination);
 
         return new Pasted(fragmentSpan, List.copyOf(destination.spanRegistry().getSpans()), reports);
-    }
-
-    /** Pastes {@code reduction} inside a modification bracket, and returns what the paste reported. */
-    private static List<ReportedChange> land(Fragment.Reduction reduction, Line destination, int insertIndex) {
-        var entries = new ArrayList<ReportedChange>();
-
-        BatchReplay.ReportRecorder.whileRecording(recorder -> {
-            destination.getSong().withModification(() -> FragmentPaste.paste(
-                destination, new InsertionTarget.AtIndex(insertIndex), reduction));
-            recorder.reports().forEach(entries::addAll);
-        });
-
-        return entries;
-    }
-
-    @Test
-    void testASpanLeftOutWithAllItsNotesIsReportedOnTheDestinationLine() {
-        var source = lineOfNotation(THREE_QUAVERS);
-        var trill = addInEdit(source.getSong(), () -> trillOver(source, wholeRangeOf(source)));
-        var reduction = new Fragment.Reduction(new Fragment(List.of(crotchet()), List.of()), List.of(trill));
-
-        var reports = land(reduction, lineOfNotation(EMPTY_LINE), 0);
-
-        assertThat(reports).containsExactly(new ReportedChange(
-            ChangeHeading.TRILLS_REMOVED,
-            ChangeReason.General.ENDPOINT_DELETED,
-            new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 }

@@ -34,6 +34,8 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Fragment;
+import songscribe.dom.FragmentPaste;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
@@ -85,8 +87,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.clipboard.ClipboardManager;
-import songscribe.ui.clipboard.Fragment;
-import songscribe.ui.clipboard.FragmentPaste;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
@@ -686,8 +686,6 @@ public final class ScoreViewController {
      * Why a paste does not go ahead. Nothing in the song changed.
      */
     public enum FragmentInsertOutcome {
-        LINE_FULL,
-        EMPTY,
         CANCELLED,
         /** The user may pick another point. */
         DECLINED_BY_ALERT
@@ -732,46 +730,25 @@ public final class ScoreViewController {
      * <p>A line that a moved key leaves overflowing is <b>not</b> fit-gated.
      */
     public PastePreparation preparePaste(Line line, StaffElementRun.InsertionTarget target) {
-        var fragment = clipboardManager.getFragment();
+        FragmentPaste paste;
 
-        if (fragment == null || fragment.elements().isEmpty()) {
-            return new PastePreparation.Stopped(FragmentInsertOutcome.EMPTY);
-        }
+        switch (clipboardManager.requireFragment().pasteAt(line, target)) {
+            case FragmentPaste.Outcome.Ready(var ready) -> paste = ready;
+            case FragmentPaste.Outcome.NeedsBreathMarkRemoval(var withoutBreathMark) -> {
+                if (!confirmRemoveLeadingBreathMark()) {
+                    return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
+                }
 
-        var insertIndex = target.insertIndex();
-
-        // A fragment carries the key it was copied under, so one of its own key changes can
-        // arrive restating the key already running where it lands. It is dropped here rather
-        // than deleted after the insertion, so the chain walk, the fit measurement and the
-        // span reconciliation all see the run that actually lands.
-        var reduction = fragment.instantiate().withoutRedundantKeyChanges(line.keyBefore(insertIndex));
-        var elements = reduction.fragment().elements();
-
-        // A paste-replace deletes from insertIndex, so the predecessor this reads is the same
-        // before and after the deletion.
-        if (!elements.isEmpty()
-                && elements.getFirst().getType().isBreathMark()
-                && !line.canLeadRunAt(insertIndex)) {
-
-            if (elements.size() == 1) {
+                paste = withoutBreathMark;
+            }
+            case FragmentPaste.Outcome.LoneBreathMark() -> {
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_PASTE, LocalizedMessage.of(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
                 return new PastePreparation.Stopped(FragmentInsertOutcome.DECLINED_BY_ALERT);
             }
-
-            if (!confirmRemoveLeadingBreathMark()) {
-                return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
-            }
-
-            reduction = reduction.withoutLeadingBreathMark();
         }
 
-        // Follows the breath mark, because a barline can stand behind it.
-        if (line.isSongStartAt(insertIndex)) {
-            reduction = reduction.withoutLeadingBars();
-        }
-
-        var edit = projectedPaste(line, target, reduction);
+        var edit = paste.projectedEdit();
         var refusal = refusalToLand(edit);
 
         if (refusal != null) {
@@ -784,32 +761,10 @@ public final class ScoreViewController {
             return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
         }
 
-        var landingReduction = reduction;
-
         return new PastePreparation.Ready(() -> {
-            FragmentPaste.paste(line, target, landingReduction);
+            paste.land();
             startingMarkStep.run();
         });
-    }
-
-    /**
-     * The line as the paste will leave it: starting in the key a dropped key change moves onto it, and
-     * without the key changes that the fragment's key makes restate the key in effect.
-     */
-    private static ProjectedEdit projectedPaste(
-        Line line, StaffElementRun.InsertionTarget target, Fragment.Reduction reduction
-    ) {
-        var clones = reduction.fragment().elements();
-        var deleteRange = target.deleteRange();
-        var splice = (deleteRange == null)
-            ? ProjectedEdit.inserting(line, target.insertIndex(), clones)
-            : ProjectedEdit.replacing(line, deleteRange.range(), clones);
-        var droppedBars = reduction.droppedLeadingBars();
-        var movedKey = (droppedBars == null) ? null : droppedBars.movedKey();
-
-        var landed = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
-
-        return landed.withoutRestatedKeyChanges();
     }
 
     /**
@@ -844,7 +799,7 @@ public final class ScoreViewController {
             () -> OptionDialogs.showErrorMessage(
                 null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
 
-        return fits ? null : FragmentInsertOutcome.LINE_FULL;
+        return fits ? null : FragmentInsertOutcome.DECLINED_BY_ALERT;
     }
 
     /** The score must hold keyboard focus, and the clipboard must hold at least one element. */
