@@ -472,14 +472,14 @@ the reason for it is still in hand.
   was refused because each construction site would wrap a bare `double` in place (for example
   `StackingLayer.java:78`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
-- **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:102`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:388`, `:420`,
-  `:470`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+- **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:107`) and `ElementAtColumn`
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:379`, `:410`,
+  `:455`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:77` and
   `TrillGeometry.java:39` call `centeredOffsetSs`. Settled at the map of pass 18c.
   `guides/subsystems/line-layout.md:31` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
-  `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:102` and
+  `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:107` and
   `NoteAttachedStacker`.
 - **→ Pass 18m.** Each record of `LayoutResult.DecorationLayout` has a second method beside `shiftedBy`,
   `movedTo`, which keeps the vertical values and takes a new horizontal place. `DisplacedDecorations`
@@ -498,8 +498,10 @@ the reason for it is still in hand.
   column's X. Keep it a construction, outside the placing operation `HorizontalPlacement.of`. The shift is in
   the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
 - **→ Pass 18o.** `LineColumns` is the columns of a committed line, or displaced copies of them. The projected columns of
-  `MeasuredLine` stay a `List<ElementColumn>`: the column of a key change there holds a stand-in, so a lookup by
-  element is not valid. Spacing and lyric code that reads columns by index takes the list of
+  `MeasuredLine` stay a `List<ElementColumn>`: the column of a key change there holds the line's own element
+  with its projected width (`ElementColumn.MeasuredElement`, `layout/ElementColumn.java:104`), which can differ from
+  the width that the element answers. `StaffElementRun.glyphWidthSs(index, startKey)`
+  (`dom/StaffElementRun.java:779`) gives that width; add no substitute element. Spacing and lyric code that reads columns by index takes the list of
   `LineColumns.columns()`.
 - **→ Pass 18m.** `LayoutResult` (`layout/LayoutResult.java`) owns the floor that makes a line's painted
   extents reach every staff position, as two private constants, and `paintLineHeightSs` is the one line
@@ -571,12 +573,12 @@ the reason for it is still in hand.
   (`StackingLayer.java:184`) is the one way that reserves each region separately, so that the space
   beside a shorter region stays open to later marks. `reserveAtAnchor(MarkRegions regions, double xSs,
   StaffAnchor anchor)` (`:75`) reserves one flat box that bounds the regions, above or below the staff;
-  its one caller places an annotation (`SystemStacker.java:178`), which has one region. Each takes the
+  its one caller places an annotation (`SystemStacker.java:187`), which has one region. Each takes the
   regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
   returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
   `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
   regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:297`,
-  `SystemStacker.java:106,119,204`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
+  `SystemStacker.java:110,128,213`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
   `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
   not reorder.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
@@ -598,10 +600,11 @@ the reason for it is still in hand.
     takes its column from the projection of the insertion, so that its lyric slot comes from
     `StaffElementRun.isSyllableMissingAt`, as the slot of the committed element does. A column built for the
     preview alone would state that rule a second time. `LayoutHitTester.onHoveredElementXSs` needs only the
-    reach, and reads `ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED)`.
+    reach, and reads `ElementColumn.Extents.of` with a `MeasuredElement` of the preview element and
+    `Beaming.UNBEAMED`.
 - **→ Pass 18o, 18p, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
-  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:218`;
+  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:221`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
   `ElementFrame.Preview.joiningBeamLayout` answers none), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
@@ -788,7 +791,7 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
-- **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:316`)
+- **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:309`)
   reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:198`), which leaves out the outline. The painted
   ink of a tie reaches `TieLayout.OUTLINE_THICKNESS_SS / 2` past that curve. State in the contract of
   `NoteAttachedStacker` that a tie reserves its painted ink, outline included, and make the reservation do
@@ -804,8 +807,10 @@ the reason for it is still in hand.
   of one, because a change of a wedge's anchor or of a dynamic's side would then move a lone mark and not a
   grouped one.
 - **→ Pass 18n.** `ArticulationRenderer` takes `layout.xSs()` as the left edge of the ink, which
-  is right only while the width of an articulation's layout is the width of `ArticulationInk.boundsSs`. No
+  is right only while the width of an articulation's layout is `ArticulationInk.widthSs()`. No
   type carries that: a change of the width that the stacker gives an articulation must change the renderer.
+  `ArticulationInk` answers its size with no side, and its box, `boundsSs(Direction)`, with one: the two
+  staccato glyphs have one size, and boxes at different heights.
 - **→ Pass 19g.** `HairpinShape.Tip` stays in `shape`, apart from `layout`'s `SpanEnd`: `shape` imports no
   project package. `Hairpin.Kind.closedTip()` returns it.
 - **→ Pass 19g.** `src/test/resources/fixtures/hairpins.musicxml` is the only fixture with a
@@ -815,7 +820,7 @@ the reason for it is still in hand.
   it.
 - **→ Pass 19d, Pass 19g, Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
   grace-note preview is the displaced one (`LayoutEngine.displaced`, `ui/component/score/LineRenderer.java:115`).
-  So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:32`,
+  So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:35`,
   sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
   (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
 - **→ Pass 19d, Pass 19g, Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
@@ -849,3 +854,39 @@ the reason for it is still in hand.
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
   that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
   displaced, is the subject of 25r.
+- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** The renderers of these rows are stateless
+  singletons with a public `getInstance()`, a form that `guides/conventions/singletons.md` forbids. Pass 19e made
+  its renderers classes of static methods with a private constructor, `NoteRenderer` for example. Give each
+  renderer that the class design of the row keeps the same form. The renderers get no common interface: no code
+  would call through it, and their entries take different subjects. An entry takes its parameters in the order
+  invariants, frame, subject, graphics. The rule on color is stated once, in `ui/renderer/package-info.java`, and
+  the rule on recording once, on `ElementFrame.Preview`: do not repeat either on a renderer.
+- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i.** `LineInvariants.staffPositionToComponentYSs(StaffPosition)`
+  (`ui/renderer/LineInvariants.java:66`) is the one conversion of a staff position to a Y of the component. A
+  renderer adds no position to `middleLineYSs` by hand. `ElementFrame.setPartColor` (`ui/renderer/ElementFrame.java:59`)
+  sets the color of a part of an element, and does nothing in the preview: write no `instanceof` on the frame.
+- **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:85-88`) adds staff
+  positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
+  for the renderers.
+- **→ Pass 18l, Pass 18n.** The constructor of `StaffExtents` takes the span of its line as one `Footprint`
+  (`layout/StaffExtents.java:165`), and clamps every X into it. The insertion preview has a span that reaches past
+  the notehead on both sides, so a span need not start at 0. `add` (`:368`) appends the reservations of another
+  instance, and `without` (`:379`) answers a copy less them. `without` is exact only because the class keeps a
+  list of reservations and computes the extreme at each query. A change to a stored extreme breaks it.
+  `layout/StaffExtentsTest` was added by pass 19e for that promise and is untriaged.
+- **→ Pass 18n.** The signs of a key change inside a line and of a cautionary reserve room for marks only, by a
+  decision of the user (*Settled promises*, *Spacing*). `VerticalStackingCalculator`
+  (`layout/stacking/VerticalStackingCalculator.java:66-68,90-93`) collects them apart, adds them to the layers of
+  the marks after it takes the content that sets the height of the line, and `SystemStacker`
+  (`layout/stacking/SystemStacker.java:127`) leaves them out for the credits. Do not merge them into the content of
+  the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
+  were added by pass 19e and are untriaged. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
+  only fixture whose marks stand over key signs, so `scripts/compare-rendering.sh` sees them only there.
+- **→ Pass 18m.** `LayoutResult.BeamLayout.stemInsetSs` (`layout/LayoutResult.java:467`) answers how far short of
+  its tip the stem of a member of a beam is drawn. It reads only the two layout records, so it stays there and not
+  on `BeamMetrics`. A reader computes no inset of its own.
+- **→ Pass 18m, Pass 18o, Pass 18q, Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
+  signature: each sign with its X from the left edge of the run, and the width of the run. `KeySignatureExtent` is
+  deleted. Walk no list of signs to add up a width or an X, and store no pair of keys to ask for them again.
+- **→ Pass 25r.** `e2e/LineOverlayTest.testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem` was added by pass
+  19e and is untriaged.

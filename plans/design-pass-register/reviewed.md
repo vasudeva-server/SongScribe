@@ -21,15 +21,17 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
 - `ui/selection`: `Selection`, `SelectionCache`, `SelectionCoordinator`
-- `ui/renderer`: `ColorPriority`, `DisplayList`, `DotRowRenderer`, `ElementFrame`, `LineHighlights`,
-  `LineInvariants`, `RecordingGraphics2D`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`
+- `ui/renderer`: `ArticulationRenderer`, `BarRenderer`, `ColorPriority`, `DisplayList`, `DotRowRenderer`,
+  `ElementFrame`, `KeySignatureRenderer`, `LineHighlights`, `LineInvariants`, `NoteRenderer`,
+  `RecordingGraphics2D`, `RestRenderer`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`,
+  `StaffElementRenderer`, `StaffHeaderRenderer`
 - `layout/stacking`: `DisplacedDecorations`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
   `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
-  `ElementColumn`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
+  `ElementColumn`, `ElementColumn.MeasuredElement`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
   `HairpinEndpoints.RequiredRoom`, `HorizontalNudges`, `HorizontalPlacement`,
   `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricBoxLayout`, `LyricConnectorLayout`,
   `LyricFontMetrics`, `LyricLayoutBuilder`, `LyricMeasurement`,
@@ -38,7 +40,7 @@ reviewed.
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`, `BeamEnds`, `BracketRange`,
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`
-- `shape`: `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
+- `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -74,7 +76,7 @@ reviewed.
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementRangeInLine`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
-  `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
+  `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `Key.AccidentalRun`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeyedMarks`,
   `Line`, `LineBudget`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricLoadPass`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
