@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.StaffElementRun.InsertionTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -55,9 +56,6 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
  * <p>A fragment carries the key of the line it came from, not the key of the line it is pasted
  * into, so the same clipboard content is stranded in one destination and meaningful in another.
  * A paste leaves out its own key changes that arrive restating what is already running.
- *
- * <p>That reduction happens before the clones are inserted rather than after, so the chain walk,
- * the fit measurement and the span reconciliation all read the run that actually lands.
  */
 class FragmentTest extends UnitTest {
 
@@ -238,7 +236,7 @@ class FragmentTest extends UnitTest {
         var line = lineOfNotation(testCase.notation());
         var source = (NoteElement) line.getElement(0);
 
-        line.getSong().withModification(() -> line.write(source, new ElementWrite.SetSlide(testCase.slide())));
+        setSlide(line, 0, testCase.slide());
 
         var fragment = FragmentPasteFactory.captured(line, testCase.range());
 
@@ -280,13 +278,124 @@ class FragmentTest extends UnitTest {
     @Test
     void testALoneOrphanGraceNoteGivesNoFragment() {
         // A glissando between notes of one pitch is removed by the edit, so the host is another pitch.
-        var line = lineOfNotation("g1 6");
-        line.getSong().withModification(
-            () -> line.write((NoteElement) line.getElement(0), new ElementWrite.SetSlide(Slide.GLISSANDO)));
+        var line = lineWithGlissando("g1 6", 0);
 
         var fragment = Fragment.capture(line, ElementRange.single(0));
 
         assertThat(fragment).isNull();
+    }
+
+    /**
+     * A range of a line, and the elements a capture of it holds.
+     *
+     * @param description the case, as the test's display name
+     * @param line        the line
+     * @param range       the range captured
+     * @param captured    the types the fragment holds
+     */
+    private record FittedRangeCase(String description, Line line, ElementRange range, List<ElementType> captured) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fittedRangeCases")
+    void testACaptureFitsTheRangeToWhatCanStandAlone(FittedRangeCase testCase) {
+        var fragment = FragmentPasteFactory.captured(testCase.line(), testCase.range());
+
+        assertThat(typesOf(fragment.elements())).isEqualTo(testCase.captured());
+    }
+
+    static Stream<FittedRangeCase> fittedRangeCases() {
+        var keyChangeBehindBarline = "6 | K:" + FRAGMENT_KEY.name() + " 6";
+
+        return Stream.of(
+            new FittedRangeCase("a trailing breath mark is taken", lineOfNotation("6 B 6"), ElementRange.single(0),
+                List.of(ElementType.CROTCHET, ElementType.BREATH_MARK)),
+            new FittedRangeCase("a key change behind a barline is taken", lineOfNotation(keyChangeBehindBarline),
+                new ElementRange(0, 1),
+                List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE)),
+            new FittedRangeCase("the barline in front of a key change is taken", lineOfNotation(keyChangeBehindBarline),
+                new ElementRange(2, 3),
+                List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE, ElementType.CROTCHET)),
+            new FittedRangeCase("a paired grace note at the end is left out without its note",
+                lineWithGlissando("6 g1 6", 1), new ElementRange(0, 1), List.of(ElementType.CROTCHET))
+        );
+    }
+
+    private static void setSlide(Line line, int index, Slide slide) {
+        var note = (NoteElement) line.getElement(index);
+
+        line.getSong().withModification(() -> line.write(note, new ElementWrite.SetSlide(slide)));
+    }
+
+    /** The line of {@code notation}, with a glissando on the note at {@code index}. */
+    private static Line lineWithGlissando(String notation, int index) {
+        var line = lineOfNotation(notation);
+
+        setSlide(line, index, Slide.GLISSANDO);
+
+        return line;
+    }
+
+    /**
+     * A fragment that starts with a breath mark, a destination, and what preparing the paste gives.
+     *
+     * @param description the case, as the test's display name
+     * @param source      the line captured from
+     * @param range       the range captured, which starts on a breath mark
+     * @param destination the line pasted into, the first of its song
+     * @param insertIndex where the fragment lands
+     * @param outcome     the kind of the outcome
+     * @param landing     the types that would land, after the user agrees where the outcome asks
+     */
+    private record BreathMarkCase(
+        String description,
+        String source,
+        ElementRange range,
+        String destination,
+        int insertIndex,
+        Class<? extends FragmentPaste.Outcome> outcome,
+        List<ElementType> landing
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("breathMarkCases")
+    void testALeadingBreathMarkLandsOnlyWhereTheLineCanTakeIt(BreathMarkCase testCase) {
+        var fragment = FragmentPasteFactory.captured(lineOfNotation(testCase.source()), testCase.range());
+        var destination = lineOfNotation(testCase.destination());
+
+        var outcome = fragment.pasteAt(destination, new InsertionTarget.AtIndex(testCase.insertIndex()));
+
+        List<? extends StaffElement> landing = switch (outcome) {
+            case FragmentPaste.Outcome.Ready(var paste) -> paste.projectedEdit().inserted();
+            case FragmentPaste.Outcome.NeedsBreathMarkRemoval(var paste) -> paste.projectedEdit().inserted();
+            case FragmentPaste.Outcome.LoneBreathMark() -> List.of();
+        };
+
+        assertThat(outcome).isInstanceOf(testCase.outcome());
+        assertThat(typesOf(landing)).isEqualTo(testCase.landing());
+    }
+
+    @Test
+    void testTheBreathMarkTableCoversEveryOutcome() {
+        assertThat(breathMarkCases().<Class<?>>map(BreathMarkCase::outcome).distinct())
+            .containsExactlyInAnyOrder(FragmentPaste.Outcome.class.getPermittedSubclasses());
+    }
+
+    static Stream<BreathMarkCase> breathMarkCases() {
+        var breathMarkAndNote = new ElementRange(1, 2);
+
+        return Stream.of(
+            new BreathMarkCase("behind a note, it lands", "6 B 6", breathMarkAndNote, "6", 1,
+                FragmentPaste.Outcome.Ready.class, List.of(ElementType.BREATH_MARK, ElementType.CROTCHET)),
+            new BreathMarkCase("with no note in front, it can be left out", "6 B 6", breathMarkAndNote,
+                EMPTY_LINE, 0, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("with a breath mark already there, it can be left out", "6 B 6", breathMarkAndNote,
+                "6 B 6", 1, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class, List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("at the start of the song, the barline behind it is left out too", "6 B | 6",
+                new ElementRange(1, 3), EMPTY_LINE, 0, FragmentPaste.Outcome.NeedsBreathMarkRemoval.class,
+                List.of(ElementType.CROTCHET)),
+            new BreathMarkCase("alone, with no note in front, nothing can land", "6 B 6", ElementRange.single(1),
+                EMPTY_LINE, 0, FragmentPaste.Outcome.LoneBreathMark.class, List.of())
+        );
     }
 
     /** An empty line, not the first of its song, with {@code key} running on it. */
@@ -440,6 +549,50 @@ class FragmentTest extends UnitTest {
             .extracting(ReportedChange::heading)
             .containsExactly(
                 ChangeHeading.LEADING_BARS_REMOVED, ChangeHeading.ENDINGS_REMOVED, ChangeHeading.ENDINGS_REMOVED);
+    }
+
+    /**
+     * A fragment pasted in place of one element of a line, and the line that results.
+     *
+     * @param description the case, as the test's display name
+     * @param source      the line captured from
+     * @param range       the range captured
+     * @param destination the line pasted into
+     * @param replaced    the range of the destination that the paste replaces
+     * @param expected    the destination afterwards
+     */
+    private record ReplaceCase(
+        String description,
+        String source,
+        ElementRange range,
+        String destination,
+        ElementRange replaced,
+        String expected
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("replaceCases")
+    void testAPasteOverARangeReplacesItWithWhatLands(ReplaceCase testCase) {
+        var fragment = FragmentPasteFactory.captured(lineOfNotation(testCase.source()), testCase.range());
+        var destination = compactSong(FRAGMENT_KEY, EMPTY_LINE, testCase.destination(), EMPTY_LINE)
+            .getLine(DESTINATION_LINE);
+        var target = new InsertionTarget.Replacing(destination.effectiveRange(testCase.replaced()));
+        var outcome = fragment.pasteAt(destination, target);
+
+        assertThat(outcome).isInstanceOfSatisfying(FragmentPaste.Outcome.Ready.class, ready ->
+            FragmentPasteFactory.land(ready.paste(), destination));
+        assertThat(typesOf(destination.getElements()))
+            .isEqualTo(typesOf(lineOfNotation(testCase.expected()).getElements()));
+    }
+
+    static Stream<ReplaceCase> replaceCases() {
+        return Stream.of(
+            new ReplaceCase("the fragment stands where the range stood", "R2", ElementRange.single(0),
+                "6 R 6", ElementRange.single(1), "6 R2 6"),
+            new ReplaceCase("the range goes when nothing is left to land",
+                "6 | K:" + FRAGMENT_KEY.name() + " 6", new ElementRange(1, 2),
+                "6 R 6", ElementRange.single(1), "6 6")
+        );
     }
 
     /**

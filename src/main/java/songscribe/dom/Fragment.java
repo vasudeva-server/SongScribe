@@ -55,42 +55,24 @@ public final class Fragment {
     }
 
     /**
-     * Captures the elements {@code range} names in {@code line}, along with every {@link Span} fully contained within
-     * that range.
+     * Copies the elements that {@code range} names in {@code line}. The copy is wider than the
+     * range where the range alone could not stand where it is pasted: it takes a trailing breath
+     * mark or a key change that stands behind a barline ({@link Line#effectiveEnd}), and the
+     * barline in front of a key change ({@link Line#beginIncludingKeyChangeBarline}). It is
+     * narrower where the range ends on a paired grace note, which is not copied without its note.
      *
-     * <p>The captured range is first widened at both ends — past a trailing breath mark or a key
-     * change standing behind a barline ({@link Line#effectiveEnd}), and back over the barline
-     * in front of a key change ({@link Line#beginIncludingKeyChangeBarline}) — and then
-     * trimmed of an orphan paired grace note at the tail.
-     *
-     * <p><b>Widening the head is what keeps a pasted key change legal.</b> A key change is
-     * never the first element on a line and always follows a barline or a repeat
-     * ({@link KeyChangeElement}'s position invariant); capturing one without the
-     * barline in front of it would put a fragment on the clipboard that violates that invariant
-     * wherever it lands. The deletion side already takes both, so a cut that widened only its
-     * deletion would also disagree with its own copy. A captured {@code FINAL_DOUBLE_BARLINE}
-     * is normalized to {@code DOUBLE_BARLINE} so pasted content can never violate
-     * the song-owned invariant. Repeats are copied verbatim, with no balance
-     * validation.
-     *
-     * <p>The captured lyrics are then repaired as a run of their own
-     * ({@link DetachedRun#endDanglingChains}): a word hyphenated across the
-     * boundary ends at the boundary, and a melisma that crosses it is closed or dropped, so
-     * a paste can never join the copied syllables to whatever they land next to.
-     *
-     * <p>A span is captured only when the range contains <b>both</b> its endpoints; one with
-     * an endpoint outside is dropped from the fragment. A {@link Tie} is held
-     * the same way: a copied note keeps its tie only when the note the tie ends on is copied
-     * too. A copied note whose tie end was not copied is untied
-     * ({@link NoteElement#untieDetached}), so a paste never ties it to whatever it lands in
-     * front of. A glissando is held the same way: a copied note keeps its glissando only when the
-     * note that it leads to is copied too, so a paste never makes a glissando into the note it lands
-     * in front of.
-     *
-     * @param line  The line to capture from
-     * @param range The elements to capture, as selected — capture widens it itself
-     * @return A new {@code Fragment} of clones, independent of {@code line}, or {@code null} when
-     *     nothing is left to copy, which is so when the whole range is that one orphan grace note
+     * @param range as selected, not widened
+     * @return {@code null} when nothing is left to copy, which is so when the whole range is one
+     *     paired grace note
+     * @invariant a copied {@code FINAL_DOUBLE_BARLINE} is a {@code DOUBLE_BARLINE}, because only
+     *     the last line ends the song
+     * @invariant repeats are copied as they are, balanced or not
+     * @invariant a span is copied only when both of its ends are copied
+     * @invariant a copied note keeps its tie or its glissando only when the note that it leads to
+     *     is copied too, so a paste never ties or slides into what it lands in front of
+     * @invariant no hyphenated word and no melisma reaches past either end of the copy, so a
+     *     paste never joins the copied syllables to what they land next to
+     * @effects none; {@code line} is unchanged
      */
     public static @Nullable Fragment capture(Line line, StaffElementRun.ElementRange range) {
         // Not effectiveRange: that also reaches back over a paired grace note, which a copy must
@@ -133,22 +115,24 @@ public final class Fragment {
     }
 
     /**
-     * Prepares a paste of this fragment at {@code target}, out of fresh clones. Neither the
-     * line nor this fragment changes.
+     * Prepares a paste of this fragment at {@code target}. What would land is what is left after
+     * the reductions that {@link FragmentPaste} states.
      *
-     * @param line   the destination line, one of its song's lines
+     * @param line   one of its song's lines
      * @param target where the fragment lands, and the range a paste-replace deletes first;
      *               indices of {@code line} as it stands when this is called
+     * @invariant the result is {@link FragmentPaste.Outcome.LoneBreathMark} when all that is left
+     *     is a breath mark that the line cannot take there
+     * @invariant the result is {@link FragmentPaste.Outcome.NeedsBreathMarkRemoval} when such a
+     *     breath mark has other elements behind it
+     * @invariant the result is {@link FragmentPaste.Outcome.Ready} in every other case, the one
+     *     where nothing is left to land included
+     * @effects none; the line and this fragment are unchanged
      */
     public FragmentPaste.Outcome pasteAt(Line line, StaffElementRun.InsertionTarget target) {
         return FragmentPaste.prepare(this, line, target);
     }
 
-    /**
-     * A {@code FINAL_DOUBLE_BARLINE} becomes a plain {@code DOUBLE_BARLINE}, so pasted
-     * content can never violate the song-owned invariant that only the last line ends the
-     * song.
-     */
     private static StaffElement cloneForCapture(StaffElement original) {
         if (original.getType() == ElementType.FINAL_DOUBLE_BARLINE) {
             return ElementType.DOUBLE_BARLINE.newInstance();

@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
@@ -34,7 +35,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.StaffElementRun.InsertionTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -58,15 +58,15 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>The straddle rule ({@link PasteSpanReconciliation#reconcile}): a destination span that the
  * paste lands inside of is removed or kept by its kind, and the fragment's spans of the kinds
- * that decides are dropped. Which spans go is asserted on the reconciliation itself, which is
- * pure; the reasons the paste reports for them are asserted on a landed paste.
+ * that decides are dropped.
  *
  * <p>The target rule ({@link PasteSpanReconciliation#settle}): every pasted span is judged by its
  * kind's own rule against the line as the paste leaves it. An accepted span is added as the one
  * its rule built, carrying the pasted span's user state, and a refused one is not added and is
- * reported with the rule's reason. These run through {@link FragmentPaste#land}, inside
- * the modification bracket a paste runs in, so what is asserted is what the song holds and what
- * the paste reports.
+ * reported with the rule's reason.
+ *
+ * <p>Both run through {@link FragmentPaste#land}, inside the modification bracket a paste runs
+ * in, so what is asserted is what the song holds and what the paste reports.
  *
  * <p>The tables of both rules are pinned to the kinds {@link Span} permits, so a new kind fails a
  * test until a row says what each rule does with it.
@@ -87,6 +87,12 @@ class PasteSpanReconciliationTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
 
+    /** What a paste does with the destination's span that it lands inside of. */
+    private enum DestinationFate { REMOVED, KEPT }
+
+    /** What a paste does with the fragment's span. */
+    private enum FragmentFate { ADDED, DROPPED }
+
     /**
      * A destination span that a paste lands inside of, and a span of the fragment pasted into it.
      *
@@ -95,19 +101,22 @@ class PasteSpanReconciliationTest extends UnitTest {
      * @param notation        the compact notation of the line both spans cover in full
      * @param destinationSpan builds the destination's span over the whole of a line
      * @param fragmentSpan    builds the fragment's span over the whole of a line
+     * @param destinationFate what happens to the destination's span
+     * @param fragmentFate    what happens to the fragment's span
      */
     private record StraddleCase(
         String description,
         Class<?> destinationKind,
         String notation,
         Function<Line, Span<?>> destinationSpan,
-        Function<Line, Span<?>> fragmentSpan
+        Function<Line, Span<?>> fragmentSpan,
+        DestinationFate destinationFate,
+        FragmentFate fragmentFate
     ) {}
 
-    /** What reconciling a {@link StraddleCase} gave, with the two spans it was about. */
-    private record Straddled(Span<?> destinationSpan, Span<?> fragmentSpan, PasteSpanReconciliation reconciliation) {}
-
-    private static Straddled reconcileStraddle(StraddleCase testCase) {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("straddleCases")
+    void testAStraddledSpanAndTheFragmentsSpanStayOrGoByKindAndEachLossHasItsReason(StraddleCase testCase) {
         var destination = lineOfNotation(testCase.notation());
         var destinationSpan = testCase.destinationSpan().apply(destination);
         addInEdit(destination.getSong(), () -> destinationSpan);
@@ -115,119 +124,102 @@ class PasteSpanReconciliationTest extends UnitTest {
         var source = lineOfNotation(testCase.notation());
         addInEdit(source.getSong(), () -> testCase.fragmentSpan().apply(source));
 
-        var pasted = FragmentPasteFactory.captured(source, wholeRangeOf(source));
-        var fragmentSpan = pasted.spans().getFirst();
+        var pasted = paste(
+            FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, STRADDLE_INDEX);
 
-        var reconciliation = PasteSpanReconciliation.reconcile(
-            destination, new InsertionTarget.AtIndex(STRADDLE_INDEX), pasted.spans());
+        var reasons = new ArrayList<ChangeReason>();
+        var destinationKept = testCase.destinationFate() == DestinationFate.KEPT;
+        var fragmentAdded = testCase.fragmentFate() == FragmentFate.ADDED;
 
-        return new Straddled(destinationSpan, fragmentSpan, reconciliation);
-    }
+        if (!destinationKept) {
+            reasons.add(ChangeReason.General.PASTE_STRADDLED);
+        }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("destinationAndFragmentGoCases")
-    void testAStraddledSpanIsRemovedAndTheFragmentsSpansOfItsKindAreDropped(StraddleCase testCase) {
-        var straddled = reconcileStraddle(testCase);
-        var reconciliation = straddled.reconciliation();
+        if (!fragmentAdded) {
+            reasons.add(ChangeReason.General.PASTE_FRAGMENT_DROPPED);
+        }
 
-        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddled.destinationSpan());
-        assertThat(reconciliation.fragmentSpansKept()).isEmpty();
-        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(straddled.fragmentSpan());
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("destinationGoesFragmentStaysCases")
-    void testAStraddledSpanIsRemovedAndTheFragmentsSpanIsKept(StraddleCase testCase) {
-        var straddled = reconcileStraddle(testCase);
-        var reconciliation = straddled.reconciliation();
-
-        assertThat(reconciliation.targetSpansToRemove()).containsExactly(straddled.destinationSpan());
-        assertThat(reconciliation.fragmentSpansKept()).containsExactly(straddled.fragmentSpan());
-        assertThat(reconciliation.fragmentSpansDropped()).isEmpty();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("destinationStaysFragmentGoesCases")
-    void testAStraddledSpanIsKeptAndTheFragmentsSpanIsDropped(StraddleCase testCase) {
-        var straddled = reconcileStraddle(testCase);
-        var reconciliation = straddled.reconciliation();
-
-        assertThat(reconciliation.targetSpansToRemove()).isEmpty();
-        assertThat(reconciliation.fragmentSpansKept()).isEmpty();
-        assertThat(reconciliation.fragmentSpansDropped()).containsExactly(straddled.fragmentSpan());
+        assertThat(pasted.spansOnLine().stream().filter(span -> span == destinationSpan))
+            .hasSize(destinationKept ? 1 : 0);
+        assertThat(pasted.spansOnLine().stream().filter(span -> span != destinationSpan))
+            .hasSize(fragmentAdded ? 1 : 0);
+        assertThat(pasted.reports())
+            .extracting(ReportedChange::reason)
+            .containsExactlyInAnyOrderElementsOf(reasons);
     }
 
     @Test
-    void testTheStraddleTablesCoverEveryKindOfSpan() {
-        var kinds = Stream.of(
-                destinationAndFragmentGoCases(), destinationGoesFragmentStaysCases(), destinationStaysFragmentGoesCases())
-            .flatMap(cases -> cases)
-            .map(StraddleCase::destinationKind)
-            .distinct()
-            .toList();
-
-        assertThat(kinds).containsExactlyInAnyOrder(Span.class.getPermittedSubclasses());
-    }
-
-    @Test
-    void testALandedPasteReportsTheStraddledSpanAndTheDroppedSpanEachWithItsReason() {
-        var destination = lineOfNotation(THREE_QUAVERS);
-        addInEdit(destination.getSong(), () -> tuplet(destination));
+    void testNotesPastedInsideAnEndingLeaveItOnTheLine() {
+        var destination = lineOfNotation(ENDING_LINE);
+        var destinationEnding = endingOver(destination, wholeRangeOf(destination));
+        addInEdit(destination.getSong(), () -> destinationEnding);
         var source = lineOfNotation(THREE_QUAVERS);
-        addInEdit(source.getSong(), () -> tuplet(source));
+
+        var reports = FragmentPasteFactory.land(
+            FragmentPasteFactory.readyPaste(
+                FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, 1),
+            destination);
+
+        assertThat(destination.spanRegistry().getSpans()).containsExactly(destinationEnding);
+        assertThat(reports).isEmpty();
+    }
+
+    @Test
+    void testAnEndingPastedInsideAnEndingIsDroppedAndNotCalledAStraddledSpansLoss() {
+        var destination = lineOfNotation(ENDING_LINE);
+        var destinationEnding = endingOver(destination, wholeRangeOf(destination));
+        addInEdit(destination.getSong(), () -> destinationEnding);
+        var source = lineOfNotation(ENDING_LINE);
+        addInEdit(source.getSong(), () -> endingOver(source, wholeRangeOf(source)));
 
         var pasted = paste(
             FragmentPasteFactory.captured(source, wholeRangeOf(source)), destination, STRADDLE_INDEX);
 
-        assertThat(pasted.spansOnLine()).isEmpty();
+        assertThat(pasted.spansOnLine()).allMatch(span -> span == destinationEnding);
         assertThat(pasted.reports())
-            .extracting(ReportedChange::heading, ReportedChange::reason)
-            .containsExactlyInAnyOrder(
-                tuple(ChangeHeading.TUPLETS_REMOVED, ChangeReason.General.PASTE_STRADDLED),
-                tuple(ChangeHeading.TUPLETS_REMOVED, ChangeReason.General.PASTE_FRAGMENT_DROPPED));
+            .extracting(ReportedChange::reason)
+            .containsOnlyOnce(ChangeReason.General.PASTE_FRAGMENT_DROPPED)
+            .doesNotContain(ChangeReason.General.PASTE_STRADDLED);
     }
 
-    /** Tuplets and beams are rhythmic groupings: a wrecked one and a pasted one both go. */
-    static Stream<StraddleCase> destinationAndFragmentGoCases() {
-        return Stream.of(
-            new StraddleCase("a straddled tuplet is removed and the fragment's tuplets are dropped",
-                Tuplet.class, THREE_QUAVERS, PasteSpanReconciliationTest::tuplet, PasteSpanReconciliationTest::tuplet),
-            new StraddleCase("a straddled beam is removed and the fragment's beams are dropped",
-                Beam.class, FOUR_QUAVERS, line -> beamOver(line, wholeRangeOf(line)),
-                line -> beamOver(line, wholeRangeOf(line)))
-        );
+    /** An ending has no row: the straddle rule does not remove one, and the tests above say what does. */
+    @Test
+    void testTheStraddleTableAndTheEndingTestsCoverEveryKindOfSpan() {
+        assertThat(Stream.concat(
+            straddleCases().<Class<?>>map(StraddleCase::destinationKind).distinct(), Stream.of(Ending.class)))
+            .containsExactlyInAnyOrder(Span.class.getPermittedSubclasses());
     }
 
-    static Stream<StraddleCase> destinationGoesFragmentStaysCases() {
+    static Stream<StraddleCase> straddleCases() {
         var oppositeHairpins = Stream.of(Hairpin.Kind.values())
             .map(destinationKind -> new StraddleCase(
                 "a straddled " + destinationKind + " is removed for a fragment " + destinationKind.opposite(),
                 Hairpin.class, FOUR_QUAVERS, line -> hairpin(line, destinationKind),
-                line -> hairpin(line, destinationKind.opposite())));
-
-        return Stream.concat(
-            Stream.of(
-                new StraddleCase("a straddled trill is removed and the fragment's trill is kept",
-                    Trill.class, FOUR_QUAVERS, line -> trillOver(line, wholeRangeOf(line)),
-                    line -> trillOver(line, wholeRangeOf(line))),
-                new StraddleCase("a straddled tuplet does not drop the fragment's beam",
-                    Tuplet.class, THREE_QUAVERS, PasteSpanReconciliationTest::tuplet,
-                    line -> beamOver(line, wholeRangeOf(line)))
-            ),
-            oppositeHairpins);
-    }
-
-    static Stream<StraddleCase> destinationStaysFragmentGoesCases() {
+                line -> hairpin(line, destinationKind.opposite()),
+                DestinationFate.REMOVED, FragmentFate.ADDED));
         var sameHairpins = Stream.of(Hairpin.Kind.values())
             .map(kind -> new StraddleCase(
                 "a straddled " + kind + " is kept and the fragment's " + kind + " is dropped",
-                Hairpin.class, FOUR_QUAVERS, line -> hairpin(line, kind), line -> hairpin(line, kind)));
+                Hairpin.class, FOUR_QUAVERS, line -> hairpin(line, kind), line -> hairpin(line, kind),
+                DestinationFate.KEPT, FragmentFate.DROPPED));
+        var others = Stream.of(
+            new StraddleCase("a straddled tuplet is removed and the fragment's tuplets are dropped",
+                Tuplet.class, THREE_QUAVERS, PasteSpanReconciliationTest::tuplet, PasteSpanReconciliationTest::tuplet,
+                DestinationFate.REMOVED, FragmentFate.DROPPED),
+            new StraddleCase("a straddled beam is removed and the fragment's beams are dropped",
+                Beam.class, FOUR_QUAVERS, line -> beamOver(line, wholeRangeOf(line)),
+                line -> beamOver(line, wholeRangeOf(line)),
+                DestinationFate.REMOVED, FragmentFate.DROPPED),
+            new StraddleCase("a straddled trill is removed and the fragment's trill is kept",
+                Trill.class, FOUR_QUAVERS, line -> trillOver(line, wholeRangeOf(line)),
+                line -> trillOver(line, wholeRangeOf(line)),
+                DestinationFate.REMOVED, FragmentFate.ADDED),
+            new StraddleCase("a straddled tuplet does not drop the fragment's beam",
+                Tuplet.class, THREE_QUAVERS, PasteSpanReconciliationTest::tuplet,
+                line -> beamOver(line, wholeRangeOf(line)),
+                DestinationFate.REMOVED, FragmentFate.ADDED));
 
-        return Stream.concat(
-            Stream.of(new StraddleCase("a straddled ending is kept and the fragment's endings are dropped",
-                Ending.class, ENDING_LINE, line -> endingOver(line, wholeRangeOf(line)),
-                line -> endingOver(line, wholeRangeOf(line)))),
-            sameHairpins);
+        return Stream.of(others, oppositeHairpins, sameHairpins).flatMap(cases -> cases);
     }
 
     /**

@@ -64,8 +64,8 @@ import java.util.List;
  * is a contradiction no widening can fix. Otherwise the destination's wins and the fragment's
  * is dropped as redundant.
  *
- * <p>A straddling ending is kept and the fragment's dropped, because an ending nested inside
- * another is never valid.
+ * <p>This rule does not remove a straddling ending, and it drops the fragment's, because an
+ * ending nested inside another is never valid.
  *
  * <p><b>Only a straddle counts.</b> A paste-replace that merely clips a group at its edge is not
  * one: the destination group dies in the deletion sweep, and dropping the pasted group would
@@ -103,14 +103,6 @@ final class PasteSpanReconciliation {
         return targetSpansToRemove;
     }
 
-    List<Span<?>> fragmentSpansKept() {
-        return fragmentSpansKept;
-    }
-
-    List<Span<?>> fragmentSpansDropped() {
-        return fragmentSpansDropped;
-    }
-
     /**
      * What the target rule leaves of the fragment's spans.
      *
@@ -135,10 +127,8 @@ final class PasteSpanReconciliation {
      * @param target        Where the fragment lands, and the range a paste-replace deletes
      *                      first
      * @param fragmentSpans The spans of the fresh clones that are to land
-     * @return the straddled destination spans to remove, and the fragment spans split into
-     *     those kept and those dropped
-     * @invariant every one of {@code fragmentSpans} is in exactly one of
-     *     {@link #fragmentSpansKept} and {@link #fragmentSpansDropped}
+     * @invariant {@link #targetSpansToRemove} holds the straddling spans of {@code line} that
+     *     the straddle policy removes, and no other span
      * @effects none; {@code line} and its span registry are unchanged
      */
     static PasteSpanReconciliation reconcile(
@@ -200,9 +190,8 @@ final class PasteSpanReconciliation {
     }
 
     /**
-     * Judges every one of {@link #fragmentSpansKept} against the line as the paste leaves it
-     * — the target rule — and returns the spans to add in their place, with the report entries
-     * for every fragment span the paste leaves out.
+     * Judges every fragment span that the straddle rule keeps against the line as the paste
+     * leaves it — the target rule.
      *
      * <p><b>Call this after the fragment's elements have been inserted into the line and
      * before any fragment span is added.</b> Every index a judge reads, and the line a report
@@ -211,12 +200,9 @@ final class PasteSpanReconciliation {
      * as it stood before any fragment span was added, so no fragment span is judged against
      * another.
      *
-     * @return the spans to add and the report entries; see {@link Settlement}
-     * @invariant each of {@link #fragmentSpansKept} is either accepted, and contributes exactly
-     *     one span to {@link Settlement#spansToAdd}, or refused, and contributes exactly one
-     *     entry to {@link Settlement#reports}; never both
-     * @invariant each of {@link #fragmentSpansDropped} contributes exactly one entry to
-     *     {@link Settlement#reports}, with the reason
+     * @invariant each fragment span given to {@link #reconcile} contributes either one span to
+     *     {@link Settlement#spansToAdd} or one entry to {@link Settlement#reports}, never both
+     * @invariant the entry of a span that the straddle rule drops has the reason
      *     {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
      * @invariant every span is added as the span its factory built
      *     ({@link Tuplet#spanningStated}, {@link Beam#spanning}, {@link Ending#spanning},
@@ -270,7 +256,6 @@ final class PasteSpanReconciliation {
         }
     }
 
-    /** The one thing that can beat a straddled destination hairpin. */
     private static boolean fragmentContradictsHairpin(
         List<Span<?>> fragmentSpans,
         Hairpin hairpin

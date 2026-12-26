@@ -28,10 +28,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.ClipboardDidChangeNotification;
 
 /**
- * Manages clipboard state for copy/paste operations.
- *
- * <p>This is app-global and is not cleared on document close; a clone's {@code line}
- * back-reference keeps that one {@code Song} reachable until the next copy replaces it.
+ * The clipboard: what Copy or Cut last took. Its content stays when another song is opened.
  */
 public final class ClipboardManager {
 

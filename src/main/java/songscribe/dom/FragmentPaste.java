@@ -128,9 +128,6 @@ public final class FragmentPaste {
      * Pastes into the line, as one edit of the caller's open modification bracket, and reports
      * every span the paste removes or leaves out.
      *
-     * <p>Every span the paste adds is the one its kind's factory built where the fragment
-     * landed, carrying the fragment span's user state.
-     *
      * <p>The paste is not fit-gated here; the caller has already decided that it fits.
      *
      * @throws IllegalStateException if the song has neither an open modification bracket nor
@@ -138,16 +135,16 @@ public final class FragmentPaste {
      * @effects when barlines were dropped from the start of the fragment, the line's own key is
      *     the key that they moved, if they moved one, and the first entry of the report names them
      * @effects the stranded key changes are gone from every line the fragment's key reaches
-     * @effects each destination span the paste straddles is removed
+     * @effects each destination span that the straddle rule of {@link PasteSpanReconciliation}
+     *     removes is off the line
      * @effects the target's range, when it has one, is deleted, and the fragment's elements
      *     stand at the target's insert index
      * @effects the open bracket's change report holds one entry per fragment span that lost an
      *     endpoint to a dropped element, one per destination span removed, and one per other
      *     fragment span the paste leaves out
      * @effects every fragment span the paste keeps is on the line, as its kind's factory
-     *     built it
-     * @invariant the entry of a span that lost an endpoint names the line when some element it
-     *     covered landed, and has no place when none did
+     *     built it, carrying the fragment span's user state
+     * @invariant the entry of a span that lost an endpoint names the line
      */
     public void land() {
         // The order of the steps is forced. The key of the dropped leading barlines becomes the
