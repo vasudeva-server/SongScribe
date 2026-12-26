@@ -70,6 +70,7 @@ public final class TupletAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_TUPLET_TOOLTIP)),
             Flag.REQUIRES_MULTIPLE_SELECTION,
             Flag.DISABLE_WHEN_BAR_SELECTED,
+            Flag.DISABLE_WHEN_LINE_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
@@ -110,17 +111,17 @@ public final class TupletAction extends UIAction {
     private void refreshSelectedState() {
         // The grade stays checked even when the span could not be turned into that grade
         // again — otherwise a selection that visibly is a tuplet would show nothing checked.
-        putValue(SELECTED_KEY, getScoreViewController().tupletToggleInfo().checkedGrade() == grade);
+        putValue(SELECTED_KEY, getScoreViewController().tupletMenuState().checkedGrade() == grade);
     }
 
     @Override
     protected boolean enableFromOwnRule() {
-        return getScoreViewController().tupletToggleInfo().validGrades().contains(grade);
+        return getScoreViewController().tupletMenuState().validGrades().contains(grade);
     }
 
     @Override
     public OpName getUndoOpName() {
-        if (getScoreViewController().tupletToggleInfo().checkedGrade() != null) {
+        if (getScoreViewController().tupletMenuState().checkedGrade() != null) {
             return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
         }
 
@@ -140,6 +141,6 @@ public final class TupletAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().toggleTuplet(grade);
+        getScoreViewController().makeTuplet(grade);
     }
 }

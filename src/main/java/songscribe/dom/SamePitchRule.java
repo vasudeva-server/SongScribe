@@ -28,30 +28,26 @@ import songscribe.message.mutation.Mutation;
  * The same-pitch rule, kept by every edit: no glissando joins two notes that sound the same pitch,
  * as {@link NoteElement#soundsSamePitchAs} defines it. A paired grace note cannot stand without its
  * glissando, so it is deleted. A grace note with no glissando may sound the pitch of the note after
- * it. An edit can bring two notes onto one pitch by moving either of them, by changing an
- * accidental, or through a key change that the chain walk carries to them.
- * <p>
- * The rule judges every line of the song, not only the lines the edit touched: a grace note it
- * deletes can take away an accidental that notes on later lines sound, and the walk that
- * restamps them runs after the batch the rule is handed was taken.
+ * it. An edit can bring two notes onto one pitch by moving either of them, or by changing an
+ * accidental.
  */
 final class SamePitchRule implements ModificationRule {
 
     /**
      * {@inheritDoc}
      *
-     * @effects afterwards, no paired grace note in {@code song} sounds the same pitch as its host;
-     *     each one that did is deleted as {@link Line#deleteRange} deletes it, into the same bracket
+     * @effects afterwards, no paired grace note in a line that {@code batch} touched
+     *     ({@link ModificationRule#touchedLines}) sounds the same pitch as its host; each one that
+     *     did is deleted as {@link Line#deleteRange} deletes it, into the same bracket
      * @effects reports one {@link RecordedChange#samePitchGraceNoteRemoved}
      *     entry for each line that lost a grace note
-     * @effects afterwards, no other note in {@code song} holds a glissando into a note that sounds
-     *     the same pitch; each such glissando is removed, unreported, because the score draws
-     *     nothing for it
+     * @effects afterwards, no other note in a line that {@code batch} touched holds a glissando
+     *     into a note that sounds the same pitch; each such glissando is removed, unreported,
+     *     because the score draws nothing for it
      */
     @Override
     public void apply(Song song, List<Mutation> batch) {
-        // In song order, because a deletion changes what notes sound only after it.
-        for (var line : song.getLines()) {
+        for (var line : ModificationRule.touchedLines(song, batch)) {
             if (deleteSamePitchGraceNotes(line)) {
                 song.report(RecordedChange.samePitchGraceNoteRemoved(line));
             }

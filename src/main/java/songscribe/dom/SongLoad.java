@@ -211,7 +211,7 @@ public final class SongLoad {
             SongStartRule.removeLeadingBars(song);
 
             for (var line : song.getLines()) {
-                HairpinDynamicRule.removeFrom(song, line);
+                HairpinDynamicRule.removeDynamicsUnderHairpins(song, line);
             }
 
             var outOfRange = MetronomeMarks.settle(song);

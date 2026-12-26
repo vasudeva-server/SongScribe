@@ -20,8 +20,6 @@
 
 package songscribe.ui.selection;
 
-import java.util.EnumSet;
-import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
@@ -54,6 +52,8 @@ public final class RangeQueries {
     private static final int TIE_SELECTION_SIZE_WITHOUT_SEPARATOR = 2;
 
     private static final int TIE_SELECTION_SIZE_WITH_SEPARATOR = 3;
+
+    private static final int TIE_DISTANCE_ACROSS_SEPARATOR = 2;
 
     private static final int GLISSANDO_SELECTION_SIZE_SOURCE_AND_TARGET = 2;
 
@@ -102,7 +102,7 @@ public final class RangeQueries {
 
     public sealed interface BeamToggle {
 
-        /** @param beam built by {@link Beam#spanning}, not yet added to its line */
+        /** @param beam not yet added to its line */
         record Add(Beam beam) implements BeamToggle {}
 
         record Remove(Beam beam) implements BeamToggle {}
@@ -110,6 +110,12 @@ public final class RangeQueries {
         record Ineligible() implements BeamToggle {}
     }
 
+    /**
+     * @return {@link BeamToggle.Ineligible} when the selection cannot carry a beam;
+     *     {@link BeamToggle.Remove} when it can, and one beam holds both the first and the last
+     *     element of the selection that is not a grace note; {@link BeamToggle.Add} otherwise, also
+     *     when the selection only crosses an end of a beam
+     */
     public static BeamToggle beamToggle(ElementRangeInLine range) {
         var line = range.line();
         var joined = line.nonGraceRange(range.range());
@@ -157,8 +163,7 @@ public final class RangeQueries {
     }
 
     /**
-     * Which tie a selection names, and what the toggle does with it. A tie holds when
-     * {@link Tie#judge} gives {@link Tie.Judgment.Holds} for its anchor.
+     * A tie holds when {@link Tie#judge} gives {@link Tie.Judgment.Holds} for its anchor.
      * <p>
      * A selection of two or three elements names the tie that holds on its first element, when
      * that tie ends on its last element and no beam holds both of its notes. A single selected
@@ -187,6 +192,14 @@ public final class RangeQueries {
             return new TieToggle.Ineligible();
         }
 
+        return toggleOfTieJoiningEnds(range);
+    }
+
+    /** The answer for the tie from the first element of {@code range} to its last. */
+    private static TieToggle toggleOfTieJoiningEnds(ElementRangeInLine range) {
+        var line = range.line();
+        var bounds = range.range();
+
         if (!(line.getElement(bounds.begin()) instanceof NoteElement anchorNote)) {
             return new TieToggle.Ineligible();
         }
@@ -202,24 +215,22 @@ public final class RangeQueries {
     }
 
     /**
-     * The toggle of the tie that ends on the element at {@code index}. Grace notes are not
-     * transparent here, unlike for beams: they are refused at either endpoint and are not a legal
-     * separator. A tie into the next line is never taken.
+     * A grace note is refused at either end of the tie and as the separator between its notes. A
+     * tie into the next line is never taken.
      *
      * @param index an index of {@code line}
      * @return {@link TieToggle.Ineligible} when no tie can end on the element
      */
     public static TieToggle tieToggleWithPredecessor(Line line, int index) {
-        var adjacent = tieToggleEndingAt(line, index, TIE_SELECTION_SIZE_WITHOUT_SEPARATOR);
+        var farthestAnchorIndex = Math.max(0, index - TIE_DISTANCE_ACROSS_SEPARATOR);
 
-        if (!(adjacent instanceof TieToggle.Ineligible)) {
-            return adjacent;
-        }
+        for (var anchorIndex = index - 1; anchorIndex >= farthestAnchorIndex; anchorIndex--) {
+            var toggle = toggleOfTieJoiningEnds(
+                new ElementRangeInLine(line, new ElementRange(anchorIndex, index)));
 
-        var separated = tieToggleEndingAt(line, index, TIE_SELECTION_SIZE_WITH_SEPARATOR);
-
-        if (!(separated instanceof TieToggle.Ineligible)) {
-            return separated;
+            if (!(toggle instanceof TieToggle.Ineligible)) {
+                return toggle;
+            }
         }
 
         var boundaryTie = boundaryTieAt(line, index);
@@ -230,20 +241,10 @@ public final class RangeQueries {
             : new TieToggle.Ineligible();
     }
 
-    private static TieToggle tieToggleEndingAt(Line line, int index, int size) {
-        var begin = index - (size - 1);
-
-        if (begin < 0) {
-            return new TieToggle.Ineligible();
-        }
-
-        return tieToggle(new ElementRangeInLine(line, new ElementRange(begin, index)));
-    }
-
-    /** Decided over the two notes, so a chained same-line tie is never mistaken for a boundary tie. */
     private static TieToggle toggleOf(Tie tie) {
         var anchor = tie.anchor();
 
+        // Decided over the two notes, so a chained same-line tie is never mistaken for a boundary tie.
         return anchor.isTiedTo(tie.end()) ? new TieToggle.Remove(anchor) : new TieToggle.Add(anchor);
     }
 
@@ -338,12 +339,29 @@ public final class RangeQueries {
         var line = elementRange.line();
         var grouped = line.nonGraceRange(elementRange.range());
 
-        return (grouped != null) ? overlapAt(Tuplet.Site.at(line, grouped)) : new TupletOverlap.NoSite();
+        if (grouped == null) {
+            return new TupletOverlap.NoSite();
+        }
+
+        var tuplet = firstTupletSharing(line, grouped);
+        var matches = tuplet != null && tuplet.range().equals(grouped);
+
+        if (tuplet != null && !matches && tuplet.range().contains(grouped)) {
+            return new TupletOverlap.Inside();
+        }
+
+        // Follows the answers that carry no site, because a site walks the whole song for its tempos.
+        var site = Tuplet.Site.at(line, grouped);
+
+        if (tuplet == null) {
+            return new TupletOverlap.NoTuplet(site);
+        }
+
+        return matches ? new TupletOverlap.Matches(site, tuplet) : new TupletOverlap.Overlaps(site);
     }
 
-    private static TupletOverlap overlapAt(Tuplet.Site site) {
-        var line = site.line();
-        var range = site.range();
+    /** @return {@code null} when no tuplet of {@code line} shares an element with {@code range} */
+    private static @Nullable Tuplet firstTupletSharing(Line line, ElementRange range) {
         var spans = line.spanRegistry();
 
         for (var i = range.begin(); i <= range.end(); i++) {
@@ -354,45 +372,29 @@ public final class RangeQueries {
             var tuplet = spans.findTupletAt(i);
 
             if (tuplet != null) {
-                if (tuplet.range().equals(range)) {
-                    return new TupletOverlap.Matches(site, tuplet);
-                }
-
-                return tuplet.range().contains(range)
-                    ? new TupletOverlap.Inside()
-                    : new TupletOverlap.Overlaps(site);
+                return tuplet;
             }
         }
 
-        return new TupletOverlap.NoTuplet(site);
+        return null;
     }
 
     /**
-     * A grade is offered only when {@link Tuplet#spanning} accepts it under
-     * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. The whole
-     * selection is judged, also when it holds a tuplet and more, or crosses an end of one. A
-     * selection {@link TupletOverlap.Inside} a tuplet offers none.
+     * The edit can apply every grade offered. A selection that holds a tuplet and more, or crosses
+     * an end of one, is offered the grades that fit the whole selection. A selection of only a part
+     * of a tuplet is offered none.
      */
-    public static TupletToggleInfo tupletToggleInfo(ElementRangeInLine elementRange) {
+    public static TupletMenuState tupletMenuState(ElementRangeInLine elementRange) {
         return switch (tupletOverlap(elementRange)) {
-            case TupletOverlap.NoSite _, TupletOverlap.Inside _ -> TupletToggleInfo.NONE;
-            case TupletOverlap.NoTuplet(var site) -> new TupletToggleInfo(validGradesAt(site), null);
-            case TupletOverlap.Matches(var site, var tuplet) ->
-                new TupletToggleInfo(validGradesAt(site), tuplet.getGrade());
-            case TupletOverlap.Overlaps(var site) -> new TupletToggleInfo(validGradesAt(site), null);
+            case TupletOverlap.NoSite _, TupletOverlap.Inside _ -> TupletMenuState.NONE;
+            case TupletOverlap.NoTuplet(var site) -> menuStateAt(site, null);
+            case TupletOverlap.Matches(var site, var tuplet) -> menuStateAt(site, tuplet.getGrade());
+            case TupletOverlap.Overlaps(var site) -> menuStateAt(site, null);
         };
     }
 
-    private static Set<TupletGrade> validGradesAt(Tuplet.Site site) {
-        var grades = EnumSet.noneOf(TupletGrade.class);
-
-        for (var grade : TupletGrade.values()) {
-            if (Tuplet.spanning(site, grade, TupletValidator.Strictness.STRICT) instanceof Spanning.Spanned<Tuplet>) {
-                grades.add(grade);
-            }
-        }
-
-        return grades;
+    private static TupletMenuState menuStateAt(Tuplet.Site site, @Nullable TupletGrade checkedGrade) {
+        return new TupletMenuState(Tuplet.gradesFitting(site, TupletValidator.Strictness.STRICT), checkedGrade);
     }
 
     /**
@@ -404,7 +406,6 @@ public final class RangeQueries {
 
         Hairpin.Kind kind();
 
-        /** Also names the undo entry of an applied hairpin. */
         default String nameKey() {
             return switch (kind()) {
                 case CRESCENDO -> Strings.ACTION_HAIRPIN_CRESCENDO;

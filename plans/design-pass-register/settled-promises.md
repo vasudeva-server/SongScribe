@@ -367,6 +367,8 @@ when the user changes the decision.
 
 **Trills**
 
+- A trill over a selection that starts or ends with a grace note goes on the main notes, and the grace note
+  stays outside it.
 - The gap between a trill and what is below it is measured from the lowest ink of the "tr" sign.
 
 **Undo names**

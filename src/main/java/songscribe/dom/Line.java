@@ -46,9 +46,9 @@ import songscribe.message.mutation.TieRemoval;
  * repair what the change breaks around it. Three other routes repair nothing, each for a caller
  * that must not repair: a {@link LineDraft} builds a line that is in no song yet, a
  * {@link ProvisionalInsertion} owes its repairs to its commit, and the {@link MutationReplayer}
- * applies a batch that already holds its repairs. An edit that took one of them would skip the repairs. Every placement or removal first
- * asks the song whether it may touch the terminal position, because the last element of the last
- * line is the song's to maintain: see {@link TerminalMaintainer}.
+ * applies a batch that already holds its repairs. An edit that took one of them would skip the
+ * repairs. The last element of the last line belongs to the song, and a change that breaks this
+ * throws.
  *
  * <p><b>Ties.</b> A tie is a note's own state; the line is where it is recorded
  * ({@link #addTie}, {@link #removeTie}).
@@ -57,9 +57,7 @@ import songscribe.message.mutation.TieRemoval;
  * actually takes effect at the start of the line; null means the line inherits the key in effect
  * at the end of the previous line. Line 0 of a song is always non-null, and {@link Song}
  * maintains that, both when a mutation promotes a different line to index 0 and when a document
- * is loaded. A line that belongs to no song is subject to the same rule. What a line
- * <em>inherits</em> is held by {@link KeyInheritance} ({@link KeyInheritance#inheritedKeyOf}), so a line cannot carry
- * a stale inherited key out of the song it was removed from.
+ * is loaded. A line that belongs to no song is subject to the same rule.
  */
 public final class Line implements LyricRun<Line>, EditableRun {
 
@@ -131,13 +129,10 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * header draws its key either way — but it stops inheritance there, so a later change upstream
      * would silently fail to reach this line or anything past it.
      *
-     * <p>Records a {@link LineKeyChange} carrying the normalized value, and posts nothing when the
-     * normalized value is the one the line already holds. The running key of the lines that
-     * follow is brought up to date with it.
-     *
      * @param key the key to establish here, or null to inherit
-     * @effects this line's own key is the normalized value; what is recorded, and what is thrown
-     *     outside a bracket, is {@link Song#applyChange}'s promise
+     * @effects this line's own key is the normalized value; a value that the line already holds
+     *     records nothing
+     * @effects the keys in force on the following lines are brought up to date
      */
     public void setKey(@Nullable Key key) {
         var normalized = normalizedOwnKey(key);
@@ -212,12 +207,8 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * key change surviving after the range, and otherwise the key in effect immediately before
      * it.
      *
-     * <p>This is what a deletion needs and {@link #keyAtEndUnder(int, Key)} cannot give.
-     * Removing a mid-line key change moves the key every following line inherits, so the
-     * deletion owes the same cross-line stranding sweep an inserted key change owes
-     * — {@code KeyChangeStranding.ofMidLineEdit} takes this key as its starting point. A deletion
-     * computes that reach whether or not it removes a key change, because one that removes none
-     * leaves the end key where it was and the reach is one line, on the same path.
+     * <p>Removing a mid-line key change moves the key every following line inherits, so a deletion
+     * can strand key changes on those lines, and has to know this key before it lands.
      *
      * @param effectiveRange the elements the deletion removes
      * @return the key in effect after this line's last element once the range is gone; never null
@@ -293,12 +284,9 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Appends {@code element}, or inserts it before the auto-maintained terminal when this
-     * line carries one, so the terminal remains last.
-     * <p>
-     * An append is an insertion at the end, and it goes through the insertion primitive,
-     * {@link #addElement(int, StaffElement)}, so everything that primitive promises applies to
-     * it: the span sweep, the mutation it posts, and the terminal check.
+     * The element goes before the song's final barline when this line holds it. Nothing around the
+     * element is repaired; an edit uses {@link #insertRun}. While the song tracks mutations, a
+     * modification bracket must be open.
      *
      * @param element the element to append
      * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
@@ -309,14 +297,8 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Inserts {@code element} at {@code index} and posts a single {@link ElementInsertion}
-     * mutation, after the companion span changes the insertion forces.
-     * <p>
-     * The primitive: it places the element and repairs nothing around it. An edit inserts
-     * through {@link #insertRun} instead, which runs the repairs on either side.
-     * <p>
-     * The insertion and its companion span changes post through {@link #applyChange}, under
-     * {@link Song#applyChange}'s bracket rule.
+     * Nothing around the element is repaired; an edit uses {@link #insertRun}. While the song tracks
+     * mutations, a modification bracket must be open.
      *
      * @param index   the position {@code element} will occupy, {@code 0..}{@link #elementCount()}
      * @param element the element to insert
@@ -805,13 +787,6 @@ public final class Line implements LyricRun<Line>, EditableRun {
         return contains(tie.anchor()) || contains(tie.end());
     }
 
-    /**
-     * @return {@code null} when this line does not draw {@code tie} ({@link #draws})
-     */
-    public @Nullable TiePlacement placementOf(Tie tie) {
-        return draws(tie) ? placement(tie) : null;
-    }
-
     private @Nullable Tie enteringTie() {
         var firstIndex = firstNonTieSeparatorIndexFrom(0);
 
@@ -855,9 +830,8 @@ public final class Line implements LyricRun<Line>, EditableRun {
 
     /**
      * A tie's place in one line that holds at least one of its notes: the elements it is drawn
-     * over, and the edge it runs off when only one of its notes is here. Made only by
-     * {@link #ownedTies} and {@link #placementOf}. A value read off the line at the moment it was
-     * made; an edit to the line does not update it.
+     * over, and the edge it runs off when only one of its notes is here. A value read off the line
+     * at the moment it was made; an edit to the line does not update it.
      *
      * @invariant {@code range().begin()} is the anchor's index unless {@code openEdge()} is
      *     {@link Edge#START}, when it is {@code 0}; {@code range().end()} is the end's index
@@ -1014,10 +988,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
         return element.getParentLine() == this;
     }
 
-    /**
-     * @throws IllegalArgumentException when {@code element.getParentLine() != this}
-     * @invariant the result is a valid index into this line: {@code 0 <= result < elementCount()}
-     */
+    /** @param element an element on this line */
     public int getElementIndex(StaffElement element) {
         if (!contains(element)) {
             throw new IllegalArgumentException("element is not in this line");

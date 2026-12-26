@@ -34,8 +34,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Builds the grade items shared by the Notation &gt; Tuplet submenu and the toolbar tuplet
- * popup.
+ * The grade items of a tuplet menu.
  * <p>
  * A grade the selection cannot become is left out rather than shown disabled. The grade of
  * the tuplet that the selection is exactly is always listed, so a selection that visibly is a
@@ -56,7 +55,7 @@ public final class TupletMenuItems {
         // Radio items with no ButtonGroup: the grade of the selected tuplet is checked via
         // Action.SELECTED_KEY, and a selection that is not exactly a tuplet leaves all of them
         // unchecked.
-        for (var action : Actions.TOGGLE_TUPLET_ACTIONS) {
+        for (var action : Actions.TUPLET_ACTIONS) {
             if (action.isEnabled() || Objects.equals(action.getGrade(), checkedGrade)) {
                 container.add(new JRadioButtonMenuItem(action));
                 addedGrade = true;
@@ -64,14 +63,18 @@ public final class TupletMenuItems {
         }
 
         if (!addedGrade) {
-            var noneItem = new JMenuItem(Strings.get(Strings.MENU_NOTATION_TUPLET_NONE));
-            noneItem.setEnabled(false);
-            container.add(noneItem);
+            addNoneItem(container);
         }
+    }
+
+    static void addNoneItem(Container container) {
+        var noneItem = new JMenuItem(Strings.get(Strings.MENU_NOTATION_TUPLET_NONE));
+        noneItem.setEnabled(false);
+        container.add(noneItem);
     }
 
     @Nullable
     private static TupletGrade checkedGrade() {
-        return MainFrame.getInstance().getScoreViewController().tupletToggleInfo().checkedGrade();
+        return MainFrame.getInstance().getScoreViewController().tupletMenuState().checkedGrade();
     }
 }

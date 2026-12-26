@@ -22,6 +22,7 @@ package songscribe.ui;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
@@ -48,7 +49,7 @@ import songscribe.layout.LyricMeasurement;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.ui.selection.SelectionCoordinator;
-import songscribe.ui.selection.TupletToggleInfo;
+import songscribe.ui.selection.TupletMenuState;
 import songscribe.undo.OpNames;
 
 /**
@@ -69,9 +70,20 @@ public final class MusicEditOperations {
         return coordinator.requireRange().elementRange();
     }
 
-    public boolean canToggleBeaming() {
+    /** False when no range is selected. */
+    private boolean selectedRangeSatisfies(Predicate<? super ElementRangeInLine> question) {
         var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canToggleBeaming(range);
+        return range != null && question.test(range);
+    }
+
+    private static void exitWhenRefused(EditResult result, String message) {
+        if (result == EditResult.REFUSED) {
+            throw RuntimeError.exit(message);
+        }
+    }
+
+    public boolean canToggleBeaming() {
+        return selectedRangeSatisfies(RangeQueries::canToggleBeaming);
     }
 
     /**
@@ -124,14 +136,12 @@ public final class MusicEditOperations {
     }
 
     public boolean canToggleTie() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canToggleTie(range);
+        return selectedRangeSatisfies(RangeQueries::canToggleTie);
     }
 
     public void toggleTie() {
-        if (makeTieToggle(RangeQueries.tieToggle(requireSelectedRange())) == EditResult.REFUSED) {
-            throw RuntimeError.exit("the selection cannot be tied");
-        }
+        exitWhenRefused(
+            applyTieToggle(RangeQueries.tieToggle(requireSelectedRange())), "the selection cannot be tied");
     }
 
     /**
@@ -139,11 +149,11 @@ public final class MusicEditOperations {
      * {@link RangeQueries#tieToggleWithPredecessor} chooses it.
      */
     public static EditResult toggleTieWithPredecessor(EditModeManager.Insertion insertion) {
-        return makeTieToggle(
+        return applyTieToggle(
             RangeQueries.tieToggleWithPredecessor(insertion.line(), insertion.elementIndex()));
     }
 
-    private static EditResult makeTieToggle(RangeQueries.TieToggle toggle) {
+    private static EditResult applyTieToggle(RangeQueries.TieToggle toggle) {
         return switch (toggle) {
             case RangeQueries.TieToggle.Add(var anchor) -> {
                 var line = anchor.requireParentLine();
@@ -166,14 +176,13 @@ public final class MusicEditOperations {
      * changes nothing.
      */
     public boolean canToggleGlissando() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canToggleGlissando(range);
+        return selectedRangeSatisfies(RangeQueries::canToggleGlissando);
     }
 
     public void toggleGlissando(LyricMeasurement lyricMeasurement) {
-        if (toggleGlissandoInRange(requireSelectedRange(), lyricMeasurement) == EditResult.REFUSED) {
-            throw RuntimeError.exit("the selection cannot take a glissando");
-        }
+        exitWhenRefused(
+            toggleGlissandoInRange(requireSelectedRange(), lyricMeasurement),
+            "the selection cannot take a glissando");
     }
 
     /**
@@ -204,15 +213,13 @@ public final class MusicEditOperations {
      * changes nothing.
      */
     public boolean canToggleFall() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canToggleFall(range);
+        return selectedRangeSatisfies(RangeQueries::canToggleFall);
     }
 
     /** A mixed selection always adds; it never clears. */
     public void toggleFall(LyricMeasurement lyricMeasurement) {
-        if (toggleFallInRange(requireSelectedRange(), lyricMeasurement) == EditResult.REFUSED) {
-            throw RuntimeError.exit("the selection cannot take a fall");
-        }
+        exitWhenRefused(
+            toggleFallInRange(requireSelectedRange(), lyricMeasurement), "the selection cannot take a fall");
     }
 
     public static EditResult toggleFallOnLastInsertion(
@@ -234,45 +241,38 @@ public final class MusicEditOperations {
         return applySlides(range.line(), indices, Slide.FALL, lyricMeasurement);
     }
 
-    /**
-     * The one bracket makes the whole batch a single undo step. The fit check is one batched
-     * call, because the claims accumulate: asking about each candidate alone would accept a batch
-     * that jointly overruns the line.
-     */
     private static EditResult applySlides(
         Line line, int[] indices, Slide slide, LyricMeasurement lyricMeasurement) {
 
-        // No index left to add to means every index already carries the slide, so this is the
-        // remove branch and nothing claims further space. Anything less adds, mixed or not.
+        var song = line.getSong();
         var addedIndices = Arrays.stream(indices)
             .filter(index -> line.noteAt(index).getSlide() != slide)
             .toArray();
-        var removing = addedIndices.length == 0;
-        OpName label;
 
-        if (removing) {
-            label = OpNames.removeSlideName(slide);
-        } else {
-            if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide))
-                );
+        // Whether the batch is removed here or added below, one bracket makes it one undo step.
+        if (addedIndices.length == 0) {
+            song.withModification(OpNames.removeSlideName(slide), () -> {
+                for (var index : indices) {
+                    line.removeSlide(index);
+                }
+            });
 
-                return EditResult.REPORTED;
-            }
-
-            label = OpNames.addSlideName(slide);
+            return EditResult.MODIFIED;
         }
 
-        line.getSong().withModification(label, () -> {
-            for (var index : indices) {
-                var element = line.noteAt(index);
+        // One call for the whole batch, because the claims accumulate: a check of each note alone
+        // would accept a batch that overruns the line.
+        if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
+            OptionDialogs.showErrorMessage(
+                null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide))
+            );
 
-                if (removing) {
-                    line.removeSlide(index);
-                } else if (element.getSlide() != slide) {
-                    line.write(element, new ElementWrite.SetSlide(slide));
-                }
+            return EditResult.REPORTED;
+        }
+
+        song.withModification(OpNames.addSlideName(slide), () -> {
+            for (var index : addedIndices) {
+                line.write(line.noteAt(index), new ElementWrite.SetSlide(slide));
             }
         });
 
@@ -286,21 +286,22 @@ public final class MusicEditOperations {
         };
     }
 
-    public TupletToggleInfo tupletToggleInfo() {
-        var elementRange = coordinator.getRangeInLine();
-        return (elementRange != null) ? RangeQueries.tupletToggleInfo(elementRange) : TupletToggleInfo.NONE;
+    public TupletMenuState tupletMenuState() {
+        return coordinator.tupletMenuState();
     }
 
     /**
-     * The caller must have {@link #tupletToggleInfo()} offer {@code grade} among its valid grades,
+     * The caller must have {@link #tupletMenuState()} offer {@code grade} among its valid grades,
      * or have a selection that is, grace notes at its ends aside, exactly a tuplet of
-     * {@code grade}. In the second case this does nothing: it never deletes a tuplet.
-     * <p>
-     * The new tuplet replaces each tuplet that shares an element with the selection. A tuplet
-     * that is exactly the selection is replaced without a report; any other is reported with
-     * {@link songscribe.dom.ChangeReason.General#REPLACED}.
+     * {@code grade}.
+     *
+     * @effects the new tuplet replaces each tuplet that shares an element with the selection
+     * @effects a tuplet that is exactly the selection is replaced without a report; each other one
+     *     is reported with {@link songscribe.dom.ChangeReason.General#REPLACED}
+     * @effects when the selection is exactly a tuplet of {@code grade}, nothing changes: this never
+     *     deletes a tuplet
      */
-    public void toggleTuplet(TupletGrade grade) {
+    public void makeTuplet(TupletGrade grade) {
         switch (RangeQueries.tupletOverlap(requireSelectedRange())) {
             case RangeQueries.TupletOverlap.NoSite() ->
                 throw RuntimeError.exit("the selection cannot hold a tuplet");
@@ -337,9 +338,11 @@ public final class MusicEditOperations {
 
     /**
      * The caller must have {@link #resolveHairpinAction} answer
-     * {@link RangeQueries.HairpinResolution.Applicable} for {@code kind}. Each text dynamic
-     * between the two ends of the hairpin is removed, without a report; one on either end note
-     * stays.
+     * {@link RangeQueries.HairpinResolution.Applicable} for {@code kind}.
+     *
+     * @effects each text dynamic strictly between the two ends of the hairpin is removed, and one
+     *     on either end stays
+     * @effects no dynamic removed is reported
      */
     public void addHairpinToSelection(Hairpin.Kind kind) {
         var elementRange = requireSelectedRange();
@@ -368,10 +371,8 @@ public final class MusicEditOperations {
     }
 
     public boolean canMakeFirstSecondEnding() {
-        var elementRange = coordinator.getRangeInLine();
-
-        return (elementRange != null)
-            && RangeQueries.firstSecondEnding(elementRange) instanceof Spanning.Spanned<Ending>;
+        return selectedRangeSatisfies(
+            range -> RangeQueries.firstSecondEnding(range) instanceof Spanning.Spanned<Ending>);
     }
 
     public void makeFirstSecondEnding() {
@@ -391,8 +392,7 @@ public final class MusicEditOperations {
     }
 
     public boolean canModifyStemDirection() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canModifyStemDirection(range);
+        return selectedRangeSatisfies(RangeQueries::canModifyStemDirection);
     }
 
     /**
@@ -408,14 +408,13 @@ public final class MusicEditOperations {
     }
 
     public boolean canToggleTrill() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.canToggleTrill(range);
+        return selectedRangeSatisfies(RangeQueries::canToggleTrill);
     }
 
     /** True when {@link #toggleTrill} would remove a trill. */
     public boolean selectionHasTrill() {
-        var range = coordinator.getRangeInLine();
-        return (range != null) && RangeQueries.trillToggle(range) instanceof RangeQueries.TrillToggle.Remove;
+        return selectedRangeSatisfies(
+            range -> RangeQueries.trillToggle(range) instanceof RangeQueries.TrillToggle.Remove);
     }
 
     public void toggleTrill() {
@@ -461,12 +460,10 @@ public final class MusicEditOperations {
     }
 
     public boolean canChangeTempo() {
-        var range = coordinator.getRangeInLine();
-        return range != null && RangeQueries.canChangeTempo(range);
+        return selectedRangeSatisfies(RangeQueries::canChangeTempo);
     }
 
     public boolean canChangeBeat() {
-        var range = coordinator.getRangeInLine();
-        return range != null && RangeQueries.canChangeBeat(range);
+        return selectedRangeSatisfies(RangeQueries::canChangeBeat);
     }
 }

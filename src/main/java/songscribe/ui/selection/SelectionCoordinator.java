@@ -79,6 +79,8 @@ public final class SelectionCoordinator {
     private final SelectionCache<Map<UIAction.Reflectable<?>, Boolean>> applicabilityCache =
         new SelectionCache<>();
 
+    private final SelectionCache<TupletMenuState> tupletMenuStateCache = new SelectionCache<>();
+
     public SelectionCoordinator(ScoreView scoreView) {
         this.scoreView = scoreView;
     }
@@ -492,6 +494,18 @@ public final class SelectionCoordinator {
     }
 
     /**
+     * @return {@link TupletMenuState#NONE} when the selection is a whole line or a target, or there
+     *     is none
+     */
+    public TupletMenuState tupletMenuState() {
+        var elementRange = getRangeInLine();
+
+        return (elementRange != null)
+            ? tupletMenuStateCache.get(elementRange, RangeQueries::tupletMenuState)
+            : TupletMenuState.NONE;
+    }
+
+    /**
      * A caller that edits the selected elements calls this before it next asks about them:
      * the answers are kept by line and index range, which an edit can leave as they were.
      * {@link #revalidate} needs no such call.
@@ -499,5 +513,6 @@ public final class SelectionCoordinator {
     void invalidateSelectionCaches() {
         contentCache.invalidate();
         applicabilityCache.invalidate();
+        tupletMenuStateCache.invalidate();
     }
 }

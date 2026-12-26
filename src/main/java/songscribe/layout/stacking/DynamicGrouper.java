@@ -40,8 +40,7 @@ import songscribe.layout.DynamicGeometry;
  * <ul>
  *   <li>Two hairpins whose inclusive element ranges share an element are in one group.</li>
  *   <li>A text dynamic joins a hairpin's group when it sits on one of the hairpin's own bounds or
- *       on the element immediately outside the span. Neither an edit nor a load leaves a dynamic
- *       strictly inside a hairpin's range.</li>
+ *       on the element immediately outside the span.</li>
  *   <li>A text dynamic adjacent to no hairpin is a group of its own.</li>
  * </ul>
  */

@@ -324,18 +324,20 @@ public final class Song {
 
     public void setUnderLyrics(String text) {
         var newLyrics = TextRule.TYPOGRAPHIC_PLAIN_A.clean(text);
-        changeLyrics(LyricsField.UNDER, underLyrics, newLyrics, () -> underLyrics = newLyrics);
+        changeLyrics(
+            new LyricsChange(LyricsField.UNDER, underLyrics, newLyrics), () -> underLyrics = newLyrics);
     }
 
     public void setBanglaLyrics(String text) {
         var newLyrics = TextRule.PLAIN.clean(text);
-        changeLyrics(LyricsField.BANGLA, banglaLyrics, newLyrics, () -> banglaLyrics = newLyrics);
+        changeLyrics(
+            new LyricsChange(LyricsField.BANGLA, banglaLyrics, newLyrics), () -> banglaLyrics = newLyrics);
     }
 
     public void setTranslatedLyrics(String text) {
         var newLyrics = TextRule.TYPOGRAPHIC.clean(text);
         changeLyrics(
-            LyricsField.TRANSLATED, translatedLyrics, newLyrics,
+            new LyricsChange(LyricsField.TRANSLATED, translatedLyrics, newLyrics),
             () -> translatedLyrics = newLyrics);
     }
 
@@ -355,10 +357,9 @@ public final class Song {
         );
     }
 
-    private void changeLyrics(LyricsField field, String current, String newValue, Runnable apply) {
+    private void changeLyrics(LyricsChange lyricsChange, Runnable apply) {
         withModification(
-            OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
-            () -> change(new LyricsChange(field, current, newValue), apply));
+            OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LYRICS), () -> change(lyricsChange, apply));
     }
 
     /**
@@ -636,8 +637,7 @@ public final class Song {
      *
      * <p>After a recorded change, the accidental state of every note that the change affects is
      * decided, and undo of the edit restores the states from before it. An undo, a redo, a load
-     * and a suspension decide nothing. Each decided state is recorded as an
-     * {@link AccidentalRestamp}, which goes through this method and starts no second walk.
+     * and a suspension decide nothing.
      *
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; during a load or under a suspension no bracket is required

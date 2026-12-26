@@ -329,6 +329,7 @@ class CommandUndoTest extends E2ETest {
             SongFixture.THREE_NOTES.at(Place.FIRST_NOTE), SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
         var action = testCase.action().get();
         assertThat(app.isEnabled(action)).as("the three notes take the command").isTrue();
+        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
         assertThat(app.isMenuItemChecked(action)).as("before the command").isFalse();
 
         app.clickMenuItem(action);
@@ -342,7 +343,7 @@ class CommandUndoTest extends E2ETest {
     }
 
     private static UIAction tripletAction() {
-        return Actions.TOGGLE_TUPLET_ACTIONS.stream()
+        return Actions.TUPLET_ACTIONS.stream()
             .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
             .findFirst()
             .orElseThrow();

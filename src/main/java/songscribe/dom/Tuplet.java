@@ -22,7 +22,9 @@ package songscribe.dom;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.ElementField;
@@ -84,6 +86,23 @@ public final class Tuplet extends Span<StaffElement> {
         var context = TupletValidator.measure(site);
 
         return spanningFor(site, grade, TupletValidator.validate(context, grade, strictness));
+    }
+
+    /**
+     * @return each grade for which {@link #spanning} gives a tuplet on {@code site} under
+     *     {@code strictness}
+     */
+    public static Set<TupletGrade> gradesFitting(Site site, TupletValidator.Strictness strictness) {
+        var context = TupletValidator.measure(site);
+        var grades = EnumSet.noneOf(TupletGrade.class);
+
+        for (var grade : TupletGrade.values()) {
+            if (TupletValidator.validate(context, grade, strictness) instanceof TupletValidator.Result.Valid) {
+                grades.add(grade);
+            }
+        }
+
+        return grades;
     }
 
     /**

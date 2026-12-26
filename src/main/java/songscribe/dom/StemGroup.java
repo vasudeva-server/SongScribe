@@ -36,9 +36,8 @@ public sealed interface StemGroup {
 
     /**
      * The groups of the notes of {@code elements} that accept a stem direction, and of the notes
-     * that turn with them: a tie carries the turn only between notes that no beam joins. The ties
-     * of the other notes of a beam are not followed, because those notes turn only as part of the
-     * beam.
+     * tied to them where no beam joins either note. A beam turns as a whole, and the ties of its
+     * notes turn nothing more.
      *
      * @param elements elements that are each on a line
      */
@@ -68,10 +67,6 @@ public sealed interface StemGroup {
         };
     }
 
-    /**
-     * The group of the note, and each group that its ties reach before the first one that does not
-     * turn with it.
-     */
     private static List<StemGroup> tiedGroupsTurningWith(NoteElement note) {
         var tiedNotes = note.tieChain().stream().filter(NoteElement::acceptsStemDirection).toList();
         var groups = tiedNotes.stream().map(StemGroup::of).toList();

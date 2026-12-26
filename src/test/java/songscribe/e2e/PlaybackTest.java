@@ -256,7 +256,7 @@ class PlaybackTest extends E2ETest {
             .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), true)
             .containsEntry(Actions.TOGGLE_BEAM_ACTION.getActionCommand(), false)
             .containsEntry(Actions.TOGGLE_TIE_ACTION.getActionCommand(), false);
-        assertThat(Actions.TOGGLE_TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
+        assertThat(Actions.TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
             .anyMatch(app::isEnabled)
             .anyMatch(action -> !app.isEnabled(action));
         playAndStop();
@@ -316,6 +316,6 @@ class PlaybackTest extends E2ETest {
                 Actions.AUTO_STEM_DIRECTION_ACTION,
                 Actions.TEMPO_CHANGE_ACTION,
                 Actions.BEAT_CHANGE_ACTION),
-            Actions.TOGGLE_TUPLET_ACTIONS.stream());
+            Actions.TUPLET_ACTIONS.stream());
     }
 }

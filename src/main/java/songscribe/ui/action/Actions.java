@@ -112,7 +112,7 @@ public final class Actions {
     public static ToggleNotationAction GLISSANDO_ACTION;
     public static ToggleNotationAction FALL_ACTION;
 
-    public static List<TupletAction> TOGGLE_TUPLET_ACTIONS;
+    public static List<TupletAction> TUPLET_ACTIONS;
 
     public static StemDirectionAction FLIP_STEM_DIRECTION_ACTION;
     public static StemDirectionAction AUTO_STEM_DIRECTION_ACTION;
@@ -254,7 +254,7 @@ public final class Actions {
         GLISSANDO_ACTION = register(ToggleNotationAction.createGlissandoAction(mainFrame));
         FALL_ACTION = register(ToggleNotationAction.createFallAction(mainFrame));
 
-        TOGGLE_TUPLET_ACTIONS = List.of(
+        TUPLET_ACTIONS = List.of(
             register(TupletAction.createDupletAction(mainFrame)),
             register(TupletAction.createTripletAction(mainFrame)),
             register(TupletAction.createQuadrupletAction(mainFrame)),

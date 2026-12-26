@@ -29,7 +29,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | |
+| 7 Review | ✅ | n/a | — | Passed: 36 findings fixed, 4 declined, no workaround, no production bug. The tuplet command is `makeTuplet`, and its menu answer is `TupletMenuState`, which the advisor moved from a field of `ScoreViewController` into the `SelectionCache` of `SelectionCoordinator`. The tuplet numbers cost one measurement, and `SamePitchRule` reads only the touched lines: the Messages panel then lists grace notes removed on several lines in the order of the edit, not from the top of the song. Declined, because the claim is wrong: a record for the two ends of a span, the order of `touchedLines`, one rule for "inside a hairpin", and the second question of an edit. The review ran no test: `AppDriver.fillMenu` is new, and `CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection` changed |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

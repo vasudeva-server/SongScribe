@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 import javax.swing.MenuElement;
@@ -600,6 +601,20 @@ final class AppDriver {
         var item = requireMenuItem(descriptionOf(action), isItemOf(action));
 
         return AppDriver.readOnEventThread(item::isSelected);
+    }
+
+    /**
+     * A menu that builds its items when it opens has none of them before this, so the other menu
+     * methods fail to find them. No popup shows, and the items stay until the menu next opens.
+     */
+    void fillMenu(String title) {
+        var menu = requireMenuItem("menu " + title, item -> item instanceof JMenu && title.equals(item.getText()));
+
+        // The listeners of a JMenu run when its selected state changes, as when the user opens it.
+        GuiActionRunner.execute(() -> {
+            menu.setSelected(true);
+            menu.setSelected(false);
+        });
     }
 
     /** @param description names the item in the failure when no item matches */

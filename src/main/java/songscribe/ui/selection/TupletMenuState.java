@@ -32,15 +32,13 @@ import songscribe.dom.TupletGrade;
  * @param validGrades  empty when the selection can take no grade, as when it holds only some of
  *                     the elements of one tuplet
  * @param checkedGrade the grade of the tuplet that the selection is exactly, grace notes at its
- *                     ends aside, so that a choice of another grade changes that tuplet;
- *                     {@code null} when the selection is not exactly a tuplet, so that a choice
- *                     adds one, which replaces any tuplet that shares an element with the selection
+ *                     ends aside; {@code null} when the selection is not exactly a tuplet
  */
-public record TupletToggleInfo(Set<TupletGrade> validGrades, @Nullable TupletGrade checkedGrade) {
+public record TupletMenuState(Set<TupletGrade> validGrades, @Nullable TupletGrade checkedGrade) {
 
-    public static final TupletToggleInfo NONE = new TupletToggleInfo(Set.of(), null);
+    public static final TupletMenuState NONE = new TupletMenuState(Set.of(), null);
 
-    public TupletToggleInfo {
+    public TupletMenuState {
         validGrades = Set.copyOf(validGrades);
     }
 }

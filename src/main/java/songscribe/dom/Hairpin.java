@@ -67,39 +67,27 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
     }
 
     /**
-     * Returns a hairpin of {@code kind} over {@code range} of {@code line} when the class
-     * invariant allows one there, or the reason it does not. With {@link #createCopy}, this is
-     * the one way to make a hairpin: the editor, the paste and the load all ask it, so a range
-     * holds a hairpin by the same rule whichever route it arrives by. It is the counterpart of
-     * {@link Ending#spanning}.
+     * With {@link #createCopy}, this is the one way to make a hairpin.
      * <p>
-     * It judges {@code converge(line, kind, range).range()} ({@link #converge}), not
-     * {@code range}: adding the hairpin absorbs the same-kind hairpins in reach, and the range
-     * that results is the one the line will hold. Absorption can reach an opposite-kind hairpin
-     * that {@code range} alone does not. A crescendo on {@code [0, 3]}, a diminuendo on
-     * {@code [3, 4]} and a new crescendo on {@code [4, 6]}: the new one absorbs {@code [0, 3]},
-     * becomes {@code [0, 6]}, and covers the whole diminuendo.
+     * Adding the hairpin absorbs the same-kind hairpins in reach, so a refusal and the hairpin that
+     * results are both judged over {@code range} widened over them, the range that the line will
+     * hold. The widened range can reach an opposite-kind hairpin that {@code range} alone does not.
+     * A crescendo on {@code [0, 3]}, a diminuendo on {@code [3, 4]} and a new crescendo on
+     * {@code [4, 6]}: the new one absorbs {@code [0, 3]}, becomes {@code [0, 6]}, and covers the
+     * whole diminuendo.
      * <p>
-     * An absorbed hairpin already meets rules 1 and 2 of the class invariant, so when the
-     * converged range fails either, the failing endpoint is one {@code range} supplied. Rule 4
-     * is judged over {@code range} alone: convergence absorbs only a hairpin that overlaps the
-     * range or sits directly next to it, so the converged range is {@code range} and the
-     * absorbed hairpins with no element between them, and an absorbed hairpin holds no bar
-     * other than a single barline.
-     * <p>
-     * The hairpin is built over the converged range, so it meets the class invariant as built.
-     * It is not added: {@code line}'s span registry is unchanged. Added before any other span
-     * joins the line, {@link Span#addTo} removes the absorbed hairpins and moves neither
-     * endpoint, since the converged range already holds everything in reach.
+     * The hairpin is not added: {@code line}'s span registry is unchanged. Added before any other
+     * span joins the line, {@link Span#addTo} removes the absorbed hairpins and moves neither
+     * endpoint.
      *
      * @param line the line the hairpin would be on
      * @param kind whether the hairpin would be a crescendo or a diminuendo
      * @param range the range the hairpin would cover; both of its indices are indices of
      *     {@code line}
-     * @return {@link Spanning.Spanned} with a new hairpin of {@code kind} over the converged
+     * @return {@link Spanning.Spanned} with a new hairpin of {@code kind} over the widened
      *     range, anchored on its first element and ending on its last, and with every hairpin of
-     *     {@code kind} the converged range absorbs, empty when it absorbs none; or
-     *     {@link Spanning.Refused}, judged over the converged range, with
+     *     {@code kind} the widened range absorbs, empty when it absorbs none; or
+     *     {@link Spanning.Refused}, judged over the widened range, with
      *     {@link Spanning.Cause#RANGE} and
      *     <ul>
      *       <li>{@link ChangeReason.HairpinEndpoint#UNUSABLE} when the anchor
@@ -396,11 +384,11 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
     }
 
     /**
-     * Removes each text dynamic between the two ends of this hairpin; one on the anchor or the end
-     * element stays. Reports nothing. This hairpin is on its line, and a modification bracket is
-     * open or the song is in a load. One undo of a bracket restores what it removed.
+     * This hairpin is on its line, and a modification bracket is open or the song is in a load.
      *
      * @return the dynamics removed, in line order
+     * @effects no element strictly between the ends has a text dynamic, and one on either end stays
+     * @effects nothing is reported
      */
     public List<Attachment> removeInteriorDynamics() {
         var line = line();
@@ -432,10 +420,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         return HAIRPIN_OPENING_HEIGHT_SS;
     }
 
-    /**
-     * Names the kind before there is an instance to ask, as the MusicXML reader and the hairpin
-     * menu need.
-     */
+    /** Whether the music under the hairpin grows louder or softer. */
     public enum Kind {
         CRESCENDO,
         DIMINUENDO;

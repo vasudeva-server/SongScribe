@@ -32,7 +32,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
@@ -62,7 +65,8 @@ import static songscribe.dom.SpanFactory.tripletOver;
  * beam and a note outside it do not turn each other, also when a tie joins them.
  * <p>
  * What an added hairpin takes away is not reported to the user, and nor is the tuplet whose
- * grade the user changes. A tuplet that a new one over other elements replaces is reported.
+ * grade the user changes. Each tuplet that a new one over other elements replaces is reported. A
+ * choice of the grade that the selected tuplet already has changes nothing.
  */
 class MusicEditOperationsTest extends UnitTest {
 
@@ -134,7 +138,11 @@ class MusicEditOperationsTest extends UnitTest {
                 List.of("Q Q ~ Q Q"), List.of(firstPair, secondPair), firstPair, firstPair),
             new StemCase("a beam that another beam is tied to",
                 List.of("Q Q ~ Q Q"), List.of(firstPair, secondPair), secondPair, secondPair),
-            new StemCase("one of two unbeamed tied notes", List.of("Q ~ Q"), List.of(), firstNote, firstPair)
+            new StemCase("one of two unbeamed tied notes", List.of("Q ~ Q"), List.of(), firstNote, firstPair),
+            new StemCase("one of three unbeamed notes tied in a row", List.of("Q ~ Q ~ Q"), List.of(),
+                firstNote, new Place(FIRST_LINE, THREE_NOTES)),
+            new StemCase("one of two unbeamed tied notes, the second also tied to a beam",
+                List.of("Q ~ Q ~ Q Q"), List.of(secondPair), firstNote, firstPair)
         );
     }
 
@@ -186,14 +194,14 @@ class MusicEditOperationsTest extends UnitTest {
     }
 
     @Test
-    void testATupletThatReplacesAnotherIsNotReported() {
+    void testAChangeOfTheGradeOfTheSelectedTupletReplacesItWithoutAReport() {
         var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
         var line = song.getLine(FIRST_LINE);
         addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
         coordinator.selectRange(line, THREE_NOTES);
 
         ReportRecorder.whileRecording(recorder -> {
-            operations.toggleTuplet(TupletGrade.SEXTUPLET);
+            operations.makeTuplet(TupletGrade.SEXTUPLET);
 
             assertThat(recorder.reports()).isEmpty();
         });
@@ -203,23 +211,64 @@ class MusicEditOperationsTest extends UnitTest {
             .containsExactly(TupletGrade.SEXTUPLET);
     }
 
-    static Stream<ElementRange> selectionsThatOverlapATriplet() {
-        // The triplet is over the first three notes of six.
-        return Stream.of(new ElementRange(1, 3), new ElementRange(0, 5));
+    @Test
+    void testAChoiceOfTheGradeThatTheSelectedTupletAlreadyHasChangesNothing() {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        var triplet = addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
+        coordinator.selectRange(line, THREE_NOTES);
+
+        BatchRecorder.whileRecording(song, recorder -> {
+            operations.makeTuplet(TupletGrade.TRIPLET);
+
+            assertThat(recorder.edits()).isEmpty();
+        });
+
+        assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().isSameAs(triplet);
+    }
+
+    /**
+     * A selection of six quavers or some of them, and the triplets it makes a new one replace.
+     *
+     * @param description the selection, as the test's display name
+     * @param triplets    the triplets already on the line
+     * @param selection   the selected elements
+     */
+    private record ReplacedTripletsCase(String description, List<ElementRange> triplets, ElementRange selection) {}
+
+    static Stream<ReplacedTripletsCase> replacedTripletsCases() {
+        var lastThree = new ElementRange(3, 5);
+        var allSix = new ElementRange(0, 5);
+
+        return Stream.of(
+            new ReplacedTripletsCase("across the end of a triplet", List.of(THREE_NOTES), new ElementRange(1, 3)),
+            new ReplacedTripletsCase("a triplet and more", List.of(THREE_NOTES), allSix),
+            new ReplacedTripletsCase("two triplets", List.of(THREE_NOTES, lastThree), allSix)
+        );
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("selectionsThatOverlapATriplet")
-    void testATripletOverOtherNotesReplacesTheOldOneWithAReport(ElementRange selection) {
+    @MethodSource("replacedTripletsCases")
+    void testATripletOverOtherNotesReplacesEachOldOneWithAnEntryInOneReport(ReplacedTripletsCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q Q Q Q");
         var line = song.getLine(FIRST_LINE);
-        addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
+        var triplets = testCase.triplets();
+        var selection = testCase.selection();
+
+        for (var triplet : triplets) {
+            addInEdit(song, () -> tripletOver(line, triplet, NoteValue.EIGHTH));
+        }
+
         coordinator.selectRange(line, selection);
 
         ReportRecorder.whileRecording(recorder -> {
-            operations.toggleTuplet(TupletGrade.TRIPLET);
+            operations.makeTuplet(TupletGrade.TRIPLET);
 
-            assertThat(recorder.reports()).hasSize(1);
+            assertThat(recorder.reports()).singleElement().satisfies(entries ->
+                assertThat(entries).hasSameSizeAs(triplets).allSatisfy(entry -> {
+                    assertThat(entry.heading()).isEqualTo(ChangeHeading.TUPLETS_REMOVED);
+                    assertThat(entry.reason()).isEqualTo(ChangeReason.General.REPLACED);
+                }));
         });
 
         assertThat(line.spanRegistry().findSpans(Tuplet.class))

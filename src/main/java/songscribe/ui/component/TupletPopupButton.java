@@ -40,8 +40,8 @@ public class TupletPopupButton extends PopupMenuButton {
 
     public TupletPopupButton(ScoreViewController controller) {
         super(
-            Actions.TOGGLE_TUPLET_ACTIONS,
-            Actions.TOGGLE_TUPLET_ACTIONS.get(1),
+            Actions.TUPLET_ACTIONS,
+            Actions.TUPLET_ACTIONS.get(1),
             ItemStyle.RADIO
         );
         this.controller = controller;
@@ -88,10 +88,10 @@ public class TupletPopupButton extends PopupMenuButton {
      * When no grade applies the previous default is kept: the whole button is disabled.
      */
     private void updateDefaultAction() {
-        var info = controller.tupletToggleInfo();
+        var menuState = controller.tupletMenuState();
 
-        for (var action : Actions.TOGGLE_TUPLET_ACTIONS) {
-            if (info.validGrades().contains(action.getGrade())) {
+        for (var action : Actions.TUPLET_ACTIONS) {
+            if (menuState.validGrades().contains(action.getGrade())) {
                 setCurrentAction(action);
                 return;
             }

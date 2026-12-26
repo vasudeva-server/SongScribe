@@ -45,7 +45,6 @@ import static songscribe.ui.action.Actions.REST_ACTION;
 import static songscribe.ui.action.Actions.STAFF_ANNOTATION_ACTIONS;
 import static songscribe.ui.action.Actions.TOGGLE_BEAM_ACTION;
 import static songscribe.ui.action.Actions.TOGGLE_TIE_ACTION;
-import static songscribe.ui.action.Actions.TOGGLE_TUPLET_ACTIONS;
 import static songscribe.ui.action.Actions.TRILL_ACTION;
 
 public class NotationMenu extends JMenu {
@@ -110,16 +109,10 @@ public class NotationMenu extends JMenu {
     private static JMenu createTupletMenu() {
         var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
 
-        // Radio items with no ButtonGroup: the grade of the selected tuplet is checked via
-        // Action.SELECTED_KEY, and a selection that is not exactly a tuplet leaves all of them
-        // unchecked.
-        for (var action : TOGGLE_TUPLET_ACTIONS) {
-            menu.add(new JRadioButtonMenuItem(action));
-        }
+        // The submenu must not start empty: it is not established that an empty submenu of the
+        // native macOS menu bar opens, and the listener below fills it only when it opens.
+        TupletMenuItems.addNoneItem(menu);
 
-        // Which grades the selection could become is only known when the menu opens, so the
-        // items above are thrown away and rebuilt then. They are still built here so that
-        // disableWhenLineSelected() below finds the actions and tags them.
         menu.addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {

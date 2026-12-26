@@ -262,6 +262,14 @@ public final class StaffElementFactory {
         return placed((NoteElement) ElementType.GRACE_QUAVER.newInstance(), GRACE_STAFF_POSITION);
     }
 
+    /** A MusicXML file can hold one, though the fall command does not add a fall to a grace note. */
+    public static NoteElement graceQuaverWithFall() {
+        var note = graceQuaver();
+        note.setSlide(Slide.FALL);
+
+        return note;
+    }
+
     public static BreathMarkElement breathMark() {
         return (BreathMarkElement) ElementType.BREATH_MARK.newInstance();
     }

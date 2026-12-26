@@ -46,11 +46,12 @@ import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * The range {@link Trill#spanningContentOf} takes from a selection: from its first pitched note to
- * its last. And the trill invariant, as {@link Trill#spanning} judges a range by it and as the sweep every edit
- * runs through {@link Trill#outcomeFor} keeps it: an edit that leaves an endpoint that is not a
- * pitched note, or a rest or a breath mark inside the trill, removes the trill and reports the
- * reason, and every other edit keeps it.
+ * The range {@link Trill#spanningContentOf} takes from a selection: from its first main note to its
+ * last, where a main note is a pitched note that is not a grace note. And the trill invariant, as
+ * {@link Trill#spanning} judges a range by it and as the sweep every edit runs through
+ * {@link Trill#outcomeFor} keeps it: an edit that leaves an endpoint that is not a main note, or a
+ * rest or a breath mark inside the trill, removes the trill and reports the reason, and every other
+ * edit keeps it.
  */
 class TrillTest extends UnitTest {
 
@@ -93,7 +94,7 @@ class TrillTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("selectionCases")
-    void testATrillCoversTheSelectionFromItsFirstPitchedNoteToItsLast(SelectionCase testCase) {
+    void testATrillCoversTheSelectionFromItsFirstMainNoteToItsLast(SelectionCase testCase) {
         var line = lineOf(testCase.elements().get().toArray(StaffElement[]::new));
         var answer = Trill.spanningContentOf(line, wholeRangeOf(line));
         var trilled = testCase.trilled();
@@ -120,6 +121,8 @@ class TrillTest extends UnitTest {
                 () -> List.of(crotchetRest(), quaver(), quaver(), singleBarline()), new ElementRange(1, 2), null),
             new SelectionCase("a breath mark before a single note",
                 () -> List.of(breathMark(), quaver()), new ElementRange(1, 1), null),
+            new SelectionCase("a grace note before the first main note and one after the last",
+                () -> List.of(graceQuaver(), quaver(), quaver(), graceQuaver()), new ElementRange(1, 2), null),
             new SelectionCase("no pitched note",
                 () -> List.of(crotchetRest(), crotchetRest()), null, ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new SelectionCase("a rest between the first note and the last",

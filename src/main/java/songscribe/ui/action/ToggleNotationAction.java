@@ -67,7 +67,7 @@ public final class ToggleNotationAction extends UIAction {
     /**
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a tie
      * across a line break is offered on a single selected note, and the size requirement is
-     * checked before {@code canToggle}. {@code RangeQueries.canToggleTie} is the real gate.
+     * checked before {@code canToggle}.
      */
     public static ToggleNotationAction createTieAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
@@ -88,8 +88,7 @@ public final class ToggleNotationAction extends UIAction {
 
     /**
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
-     * single selected note pairs with the note before it. The real gate is
-     * {@code MusicEditOperations.canToggleGlissando}.
+     * single selected note pairs with the note before it.
      * <p>
      * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
      * the action must not impose a static label.
@@ -113,7 +112,7 @@ public final class ToggleNotationAction extends UIAction {
 
     /**
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
-     * fall applies to a single note. The real gate is {@code MusicEditOperations.canToggleFall}.
+     * fall applies to a single note.
      * <p>
      * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
      * the action must not impose a static label.

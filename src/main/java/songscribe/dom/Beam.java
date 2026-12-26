@@ -69,11 +69,7 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * Returns a beam over {@code range} of {@code line} when the class invariant allows one
-     * there, or the reason it does not. With {@link #createCopy}, this is the one way to make a
-     * beam: the editor, the paste and both file readers ask it, so a range holds a beam by the
-     * same rule whichever route it arrives by. It is the counterpart of {@link Hairpin#spanning}
-     * and {@link Ending#spanning}.
+     * With {@link #createCopy}, this is the one way to make a beam.
      * <p>
      * A grace note at either end of {@code range} is left outside the beam: the beam is judged
      * over the range from the first non-grace element to the last
@@ -137,11 +133,12 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * Breaks this beam between the two elements of {@code pair}: removes it, then adds on each
-     * side of the pair the beam that {@link #spanning} accepts there. Elements between the two
-     * belong to neither part. This beam is on its line, and a modification bracket is open.
+     * This beam is on its line, and a modification bracket is open.
      *
      * @param pair indices of this beam's line, both inside this beam
+     * @effects this beam is off its line
+     * @effects each side of {@code pair} has a beam only where {@link #spanning} accepts one
+     * @effects the elements between the two are in neither part
      */
     public void breakBetween(ElementRange pair) {
         var line = line();
@@ -222,11 +219,8 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * Decides what happens to this beam when {@code change} lands: a deletion that takes an
-     * endpoint removes it ({@link #isEndpointDeletedBy}), a replacement that would break the
-     * class invariant removes it ({@link #replacementBreaksInvariant}), an insertion that would
-     * break it removes it ({@link #insertionBreaksInvariant}), and an in-place modification
-     * keeps it.
+     * A deletion that takes an endpoint removes this beam, a replacement or an insertion that would
+     * break the class invariant removes it, and an in-place modification keeps it.
      * <p>
      * An insertion lands inside the beam when its index is after the anchor's and no later than
      * the end's: the inserted element then sits between two notes the beam joins. It breaks the
@@ -294,19 +288,14 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * Returns the direction every auto stem in this group points.
-     *
-     * <p>The first member with a forced stem decides, and the group follows it. Otherwise the
-     * direction follows the members' staff-position contour: the sum of the lowest and highest
-     * member positions is compared against 0 rather than halved, to keep the arithmetic
-     * integral, and a sum at or below 0 (Y-down, so heads at or above the middle on average)
-     * points the stems down. An upward contour that would trap a grace stem under the beam
-     * ({@link #graceStemTouchesBeamAbove}) yields down instead: a grace stem always points up,
-     * so an upward beam is the only one it can be buried under.
+     * The first member with a forced stem decides, and the group follows it. Otherwise the stems
+     * point down when the highest and the lowest member are, on average, on the middle line or
+     * above it, and up when they are below it. An upward direction that would bury a grace stem
+     * under the beam yields down instead: a grace stem always points up, so an upward beam is the
+     * only one it can be buried under.
      *
      * <p>Grace notes are not members: neither their pitch nor a direction forced on them decides
-     * the group. Every auto member's {@link NoteElement#direction()} reads this, so the whole
-     * group agrees by construction rather than by a write-back.
+     * the group.
      *
      * @return the group direction, never null
      * @throws IllegalStateException if this beam's anchor or its end is in no line and no
@@ -493,36 +482,15 @@ public final class Beam extends Span<NoteElement> {
         }
 
         /**
-         * Returns how many beam levels this member's stem is shortened by under French beaming
-         * — i.e. the number of beam translations between the outer beam and the innermost beam
-         * that passes straight <em>through</em> this stem.
-         *
-         * <p>A stem is shortened only for beams that pass through it, so it still terminates on
-         * a beam rather than in mid-air. Following LilyPond ({@code Beam::set_stem_lengths},
-         * which intersects each stem's left and right beaming slices), the count is the number
-         * of beam levels shared with <em>both</em> neighbours, less one for the level the stem
-         * must still reach.
-         *
-         * <p>So a stem returns 0 — and runs out to the outer beam as usual — exactly when it
-         * shares no more than the outer beam with a neighbour: the first and last stem of a
-         * group, every stem carrying a single beam, and every stem whose <em>secondary</em> beam
-         * breaks. A break at a deeper level still shortens: in a 16th/32nd/32nd/16th group the
-         * second stem is where the 32nd sub-beam starts, yet it stops one level short, on the
-         * 16th beam. A stub is not a level the stem must reach either — it sits nearer the
-         * notehead and is covered on the way.
-         *
-         * <p>This is a drawing-time correction only: the logical stem tip stays at the outer
-         * beam, which is what beam placement and the stacker read.
+         * Only the drawing of the stem changes: its logical tip stays at the outer beam.
          *
          * @return the number of beam levels shared with both neighbours, less one for the level
          *     the stem must still reach; 0 for the first and last stem of the group
          */
         public int frenchShortening() {
-            // A note's beams always run from the primary level inward, so LilyPond's
-            // intersection of the stem's left and right beaming slices is simply the smallest
-            // of the three counts — the beams that reach this stem from both sides pass
-            // through it. The first and last stem have a missing neighbour, which counts as no
-            // beams.
+            // LilyPond's Beam::set_stem_lengths intersects the stem's left and right beaming
+            // slices. A note's beams always run from the primary level inward, so that
+            // intersection is the smallest of the three counts.
             var leftBeams = beamCountAt(position - 1);
             var ownBeams = note.getType().beamCount();
             var rightBeams = beamCountAt(position + 1);

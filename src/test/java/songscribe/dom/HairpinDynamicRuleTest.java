@@ -45,9 +45,7 @@ class HairpinDynamicRuleTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
 
-    private static final ElementRange HAIRPIN = new ElementRange(0, 2);
-
-    private static final int INTERIOR_INDEX = HAIRPIN.begin() + 1;
+    private static final ElementRange HAIRPIN = new ElementRange(0, 3);
 
     private static final int LINE_LENGTH = HAIRPIN.end() + 1;
 
@@ -59,8 +57,8 @@ class HairpinDynamicRuleTest extends UnitTest {
 
         ReportRecorder.whileEditing(line, edited -> putDynamicOnEveryElement(edited), reports -> {
             assertDynamicsOnTheEndsOnly(line);
-            ReportedChanges.assertOnlyEntry(
-                reports.reports(), ChangeHeading.DYNAMICS_REMOVED, ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN);
+            assertThat(reports.reports()).singleElement()
+                .satisfies(HairpinDynamicRuleTest::assertBothInnerRemovalsReported);
         });
     }
 
@@ -76,18 +74,12 @@ class HairpinDynamicRuleTest extends UnitTest {
 
                 var line = song.getLine(FIRST_LINE);
 
-                return new PendingMarks(
-                    List.of(),
-                    List.of(),
-                    List.of(new PendingHairpin(Hairpin.Kind.CRESCENDO, MarkEnds.in(line, HAIRPIN), UserOffset.NONE)),
-                    List.of(), List.of(), List.of());
+                return PendingMarksFactory.hairpins(List.of(
+                    new PendingHairpin(Hairpin.Kind.CRESCENDO, MarkEnds.in(line, HAIRPIN), UserOffset.NONE)));
             });
 
         assertDynamicsOnTheEndsOnly(loaded.song().getLine(FIRST_LINE));
-        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
-            ChangeHeading.DYNAMICS_REMOVED,
-            ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN,
-            ReportedChanges.onLine(FIRST_LINE)));
+        assertBothInnerRemovalsReported(loaded.report().changes());
     }
 
     private static void putDynamicOnEveryElement(Line line) {
@@ -100,6 +92,14 @@ class HairpinDynamicRuleTest extends UnitTest {
         // A load ends the song with a barline, so only the elements of the hairpin are read.
         assertThat(line.getElements(HAIRPIN))
             .extracting(element -> element.findAttachment(AttachmentKind.DYNAMIC) != null)
-            .containsExactly(true, false, true);
+            .containsExactly(true, false, false, true);
+    }
+
+    private static void assertBothInnerRemovalsReported(List<ReportedChange> changes) {
+        var removal = new ReportedChange(
+            ChangeHeading.DYNAMICS_REMOVED,
+            ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN,
+            ReportedChanges.onLine(FIRST_LINE));
+        assertThat(changes).containsExactly(removal, removal);
     }
 }

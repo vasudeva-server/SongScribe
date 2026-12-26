@@ -41,15 +41,15 @@ final class HairpinDynamicRule implements ModificationRule {
     @Override
     public void apply(Song song, List<Mutation> batch) {
         for (var line : ModificationRule.touchedLines(song, batch)) {
-            removeFrom(song, line);
+            removeDynamicsUnderHairpins(song, line);
         }
     }
 
     /**
-     * Removes and reports each text dynamic that stands between the two ends of a hairpin of
-     * {@code line}. A modification bracket is open on {@code song}, or {@code song} is in a load.
+     * A modification bracket is open on {@code song}, or {@code song} is in a load. Each dynamic
+     * removed is reported.
      */
-    static void removeFrom(Song song, Line line) {
+    static void removeDynamicsUnderHairpins(Song song, Line line) {
         for (var hairpin : line.spanRegistry().findSpans(Hairpin.class)) {
             for (var dynamic : hairpin.removeInteriorDynamics()) {
                 song.report(RecordedChange.attachmentRemoved(

@@ -34,16 +34,7 @@ import songscribe.message.mutation.Mutation;
  * nothing.
  *
  * <p>A song holds one session at a time, and the session decides which policy every change
- * follows:
- *
- * <ul>
- * <li>{@link EditSession} is the policy of a song open for editing: a change is recorded into a
- * modification bracket, and the outermost bracket delivers the edit as one undo entry with its
- * report.
- * <li>{@link LoadSession} is the policy of a song being built from a file: a change records
- * nothing for undo and posts nothing, and every reported change goes into the one report of the
- * load.
- * </ul>
+ * follows.
  */
 sealed abstract class ModificationSession permits EditSession, LoadSession {
 

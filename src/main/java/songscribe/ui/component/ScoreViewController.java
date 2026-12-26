@@ -29,8 +29,6 @@ import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.EditOutcome;
@@ -67,7 +65,6 @@ import songscribe.message.mutation.SpanRemoval;
 import songscribe.message.mutation.TempoChange;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
-import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.ElementTypeWasSelectedNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
@@ -99,7 +96,7 @@ import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
-import songscribe.ui.selection.TupletToggleInfo;
+import songscribe.ui.selection.TupletMenuState;
 import songscribe.undo.OpNames;
 import songscribe.util.Debounce;
 import songscribe.util.UIUtils;
@@ -110,27 +107,19 @@ import songscribe.util.UIUtils;
  */
 public final class ScoreViewController {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ScoreViewController.class);
-
     private static final int REPAINT_DEBOUNCE_DELAY_MS = 300;
 
     /**
-     * Handlers at this level fill the tuplet information cache, which {@code TupletAction}'s
-     * handlers at {@link HandlerPriority#HIGH} read. This level stays above {@code HIGH}, or those
-     * handlers read a stale cache.
+     * Must stay above {@link HandlerPriority#HIGH}: every other handler of a song change that reads
+     * the selection must run later, or it reads positions that no longer exist.
      */
-    static final int TUPLET_INFO_CACHE_PRIORITY = HandlerPriority.ABOVE_HIGH;
+    private static final int SELECTION_REVALIDATION_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final ScoreView score;
     private final ScoreActions scoreActions;
     private final MusicEditOperations operations;
     private final SelectionCoordinator selectionCoordinator;
     private final ClipboardManager clipboardManager;
-
-    // Cached per-notification-dispatch result of canToggleTuplet(), populated by
-    // a TUPLET_INFO_CACHE_PRIORITY handler before any TupletAction handler reads it.
-    @Nullable
-    private TupletToggleInfo cachedTupletToggleInfo = null;
 
     final Debounce repaintDebounce;
 
@@ -149,10 +138,6 @@ public final class ScoreViewController {
         repaintDebounce = Debounce.rescheduling(REPAINT_DEBOUNCE_DELAY_MS, score::repaint);
 
         MessageSubscription.addProcessListener(this);
-    }
-
-    private void warmTupletCache() {
-        cachedTupletToggleInfo = operations.tupletToggleInfo();
     }
 
     @Handler
@@ -268,8 +253,8 @@ public final class ScoreViewController {
                 insertion, score.getLyricMeasurement()));
     }
 
-    public void toggleTuplet(TupletGrade grade) {
-        operations.toggleTuplet(grade);
+    public void makeTuplet(TupletGrade grade) {
+        operations.makeTuplet(grade);
         score.selectionChanged();
     }
 
@@ -278,24 +263,8 @@ public final class ScoreViewController {
         score.clearSelection();
     }
 
-    public TupletToggleInfo tupletToggleInfo() {
-        var cached = cachedTupletToggleInfo;
-
-        if (cached != null) {
-            return cached;
-        }
-
-        return operations.tupletToggleInfo();
-    }
-
-    @Handler(priority = TUPLET_INFO_CACHE_PRIORITY)
-    public void musicSelectionDidChangeCacheTupletInfo(MusicSelectionDidChangeNotification message) {
-        warmTupletCache();
-    }
-
-    @Handler(priority = TUPLET_INFO_CACHE_PRIORITY)
-    public void documentDidLoadCacheTupletInfo(DocumentDidLoadNotification message) {
-        warmTupletCache();
+    public TupletMenuState tupletMenuState() {
+        return operations.tupletMenuState();
     }
 
     @Handler
@@ -312,16 +281,11 @@ public final class ScoreViewController {
         scoreActions.setKeyBindingsEnabled(!message.isEditing());
     }
 
-    @Handler(priority = TUPLET_INFO_CACHE_PRIORITY)
+    @Handler(priority = SELECTION_REVALIDATION_PRIORITY)
     public void songDidChange(SongDidChangeNotification message) {
-        // The selected range is spliced through this batch of mutations here, before any
-        // other reader of the range sees it — in particular ahead of warmTupletCache, the
-        // first such reader below. That ordering is expressed as program order within this
-        // one method rather than as a second priority constant that could drift out of step
-        // with TUPLET_INFO_CACHE_PRIORITY.
+        // Stays the first statement, so that nothing below reads the selection before it is
+        // brought up to date with this batch.
         selectionCoordinator.revalidate(message);
-
-        warmTupletCache();
 
         var mainPanel = score.getMainPanel();
 
@@ -762,8 +726,8 @@ public final class ScoreViewController {
     }
 
     /**
-     * Makes every check of a paste of the clipboard, and shows every alert and question it needs.
-     * No modification bracket is open, so a paste that stops here leaves nothing to reverse.
+     * A paste that stops has already shown any alert it needs, so the caller shows none. No
+     * modification bracket is open, so a paste that stops here leaves nothing to reverse.
      *
      * <p>A breath mark stands only immediately after a duration element, and no barline stands
      * first in the song, so what lands can be less than the clipboard holds.
@@ -852,8 +816,8 @@ public final class ScoreViewController {
     }
 
     /**
-     * Shows the alert for the refusal it answers. The line is left as it was, and a paste that can
-     * land has the accidentals of its own elements decided.
+     * A paste that is refused has already shown its alert, so the caller shows none. The line is
+     * left as it was, and a paste that can land has the accidentals of its own elements decided.
      *
      * @return {@code null} when the paste can land
      */
