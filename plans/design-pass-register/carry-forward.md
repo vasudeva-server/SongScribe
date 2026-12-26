@@ -85,7 +85,7 @@ the reason for it is still in hand.
 - **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
   `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 22, 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -106,7 +106,6 @@ the reason for it is still in hand.
     `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
-  - row 22: `ui/edit/PasteModeManager.java:92`.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
   out of `ScoreView`: a `ScoreView` with no main window, as a headless conversion makes it, must subscribe no
@@ -140,11 +139,6 @@ the reason for it is still in hand.
   that is not a lint row. The badge `switch` over `ReportRow` in `CellRenderer` is exhaustive, so a
   new variant must be handled there and in `ReportStatus.from`. The panel's Javadoc states that a load
   whose `ReportStatus` is `EMPTY` hides the panel.
-- **→ Pass 22.** `EditModeManager.renewPreviewElement` (`ui/edit/EditModeManager.java`) renews the
-  preview note after an insertion through `ScoreActions.replacePreviewElement`, which does not ask
-  what is under the pointer, because the layout does not hold the placed element yet. Pass 31
-  made this change. `e2e/GraceEntryTest.testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost`
-  covers the provisional placement; no test covers the renewal after an edit.
 - **→ Pass 24d.** `e2e/CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection`
   is untriaged: its subject is the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25o, Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
@@ -163,9 +157,6 @@ the reason for it is still in hand.
   `AttachmentDialogTest` (23d); `KeyChangeDriver` (the driver) and `KeyChangeTest` (23e);
   `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
   `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
-- **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
-  untriaged. Pass 13 added the grace pitch cases, and pass 18c2 the case of a grace note pressed
-  between two notes; they are untriaged too.
 - **→ Pass 23c, Pass 23d.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest` (23d), for when
   the checkbox is enabled and when the (none) row can be chosen, and changed
   `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
@@ -230,12 +221,6 @@ the reason for it is still in hand.
   `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce` are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
   preview (25r).
-- **→ Pass 22.** `ui/edit/EditModeManager.java:245-246` writes the renewed preview element through
-  `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
-  `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:88`), which commits or aborts it, and
-  writes the glissando of a paired grace note through `Line.write` inside one modification bracket
-  (`:612-628`). The edit-mode pass keeps the three routes: an element setter is package-private in
-  `dom`, so no other one compiles.
 - **→ Pass 28e.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
   (`message/MessageCenter.java:35-36`, held by the private record `Installed`), and the
@@ -289,10 +274,10 @@ the reason for it is still in hand.
   `makeTuplet` (`ui/MusicEditOperations.java:304`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
   number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*).
-- **→ Pass 22, Pass 25v.** `EditModeManager.Insertion` (`ui/edit/EditModeManager.java:58`) holds the placed
+- **→ Pass 25v.** `Insertion` (`ui/edit/Insertion.java`) holds the placed
   `StaffElement` and derives the line and the index from it, because a modification rule can delete an element
-  beside it when the edit closes. `songDidChange` (`:332`) keeps a pending insertion only while its element has a
-  parent line. The four edits at the last insertion are statics of `MusicEditOperations` that take an `Insertion`:
+  beside it when the edit closes. `LastInsertion.songDidChange` (`ui/edit/LastInsertion.java`) keeps a pending
+  insertion only while its element has a parent line. The four edits at the last insertion are statics of `MusicEditOperations` that take an `Insertion`:
   give none of them a line with an index. `e2e/LastInsertionTest`, added by pass 20b, tests the keys that make these
   edits and is untriaged.
 - **→ Pass 25v.** The state of the tuplet menu is in a `SelectionCache` of `SelectionCoordinator`
@@ -331,10 +316,6 @@ the reason for it is still in hand.
   `ui/action/TupletAction.java:107` (`LOW`)
   and `ActionReflector.songDidChange` (`ui/action/ActionReflector.java:142`, `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
-- **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
-  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
-  A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. This row's caller: `ui/edit/EditModeManager.java:110`.
 - **→ Pass 24b, Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
@@ -503,7 +484,7 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/MusicEditOperations.applySlides`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 22, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
+- **→ Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
   component of an overlay covers every pixel that the overlay paints, which is the contract of
   `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (25l) and for the preview element and
   the preview glissando (25r). The pass also changed `e2e/PixelCapture` (it paints a component into an image
@@ -621,9 +602,8 @@ the reason for it is still in hand.
   type declared in `ui`, because its constructor would accept any text.
 - **→ Pass 25i.** `StartingMarkPrompt` answers its question with an `Optional<StartingMark.Answer>`, which is
   empty for Cancel, by decision of pass 26c: `StartingMark.Answer` holds only what `apply` can do.
-- **→ Pass 22, Pass 25v, Pass 25z.** Pass 26c added e2e tests that are untriaged, because their subjects belong
-  to these rows: the drag of a grace note onto the next note, and the click that places the host after a
-  small movement of the mouse, in `e2e/GraceEntryTest` (22); `e2e/PasteBreathMarkPromptTest`, for the
+- **→ Pass 25v, Pass 25z.** Pass 26c added e2e tests that are untriaged, because their subjects belong
+  to these rows: `e2e/PasteBreathMarkPromptTest`, for the
   question of a paste that starts with a breath mark (25v); and the cases of `e2e/SaveFileTest` for Cancel
   and Escape on Revert to Saved, for Cancel on the question of File > New, and for the refusal of Print (25z).
 - **→ Pass 28e.** The build finds a key of `Strings` that nothing reads by a search of `src/main/java` for the
@@ -641,7 +621,7 @@ the reason for it is still in hand.
   changed the playback helpers of that class. Pass 18k changed `LyricEditorDriver.openLyricEditorOn`, which now
   asserts that the click selected a note and that Edit Lyric is enabled. All are untriaged. The class and its lyric fixtures are the subject
   of 25p; what stays lit during playback, which the two cases and the helpers test, is the subject of 26f11.
-- **→ Pass 22, Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
+- **→ Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
   that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
   displaced, is the subject of 25r.
@@ -690,8 +670,6 @@ the reason for it is still in hand.
   `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
 - **→ Pass 25n, Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
   the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
-- **→ Pass 22.** `InsertionPointMode` is active when it has a client, and its line and index are one nullable `Target`.
-  Add no flag beside the client.
 - **→ Pass 18p.** `layout/HitRegionBuilderTest` was added by pass 18m, with the beam test that pass 18i3 added to
   `LayoutHitTesterTest`. Pass 18m also added cases to `LayoutHitTesterTest`. All are untriaged.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
@@ -701,28 +679,18 @@ the reason for it is still in hand.
   `e2e/PreviewTest.testAClickOnANoteThatAnOffsetMovedAnotherNotePastReplacesThatNote`, and to
   `e2e/ScoreMarkSelectionTest` the two tests of a click between a mark and what it clears. All are untriaged. The
   fixtures `moved-marks.musicxml` and `articulation-below-note.musicxml` serve `scripts/compare-rendering.sh` too.
-- **→ Pass 22, Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
+- **→ Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
   (`dom/Fragment.java:131`) gives a `FragmentPaste.Outcome`, and `FragmentPaste.prepare` (`dom/FragmentPaste.java:181`)
   decides both halves of the breath-mark rule from what the paste replaces. Put no such rule back into
   `ScoreViewController.preparePaste` (`ui/component/ScoreViewController.java:732`), which keeps only the alerts, the
   confirm, the fit gate and the question about the starting mark.
-- **→ Pass 22, Pass 25v.** `FragmentPaste.land` and the landing of `ScoreViewController.PastePreparation.Ready`
+- **→ Pass 25v.** `FragmentPaste.land` and the landing of `ScoreViewController.PastePreparation.Ready`
   (`ui/component/ScoreViewController.java:702`) run once, on the line as it was. Pass 21 kept this as a contract, with no
   flag: each caller lands in the edit that follows the preparation. Fresh clones inside `land` are refused, because the
   step that sets the starting mark holds an element that the preparation saw.
-- **→ Pass 22.** `PasteModeManager` does not hold the fragment that it pastes. `preparePaste` reads the clipboard, which
-  cannot change while the mode is pending, because every action is off then. A copy of the fragment in the singleton
-  needs a nullable field and a check. The reasons why a paste stops are `ScoreViewController.PasteStopReason`
-  (`ui/component/ScoreViewController.java:686`), with two values, `CANCELLED` and `DECLINED_BY_ALERT`.
 - **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
-- **→ Pass 22.** `ActionReflector` alone saves and restores the user's choices, and only when a selection starts and
-  goes. `GraceModeManager` calls only `reflectElement` (`ui/edit/GraceModeManager.java:627`), to show the host of a
-  grace note. It saves nothing, restores nothing, and sets the enabled state of no action: `UIAction.updateEnabledState`
-  works that out from the flags of each action. Pass 26e added
-  `testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback` to `e2e/GraceEntryTest`. It is
-  untriaged, as the rest of that class is.
 - **→ Pass 24a.** `UIAction.actionPerformed` (`ui/action/UIAction.java:460`) describes the selection again after every
   `Reflectable` action, so no action does that for itself. `Reflectable.admittedOf` (`:173`) is the one walk over the
   elements that an action acts on. `applyToSelectionIfActive` (`:720`) returns a `SelectionActionApplier.Outcome`,

@@ -247,7 +247,7 @@ public final class PreviewElementManager {
 
     @Handler
     public void insertionPointModeDidChange(InsertionPointModeDidChangeNotification message) {
-        if (message.isActive()) {
+        if (EditModeManager.getInsertionPointMode().isInProgress()) {
             clearPreviewElement();
         } else {
             restorePreviewElement(currentMouseLine);
@@ -259,15 +259,8 @@ public final class PreviewElementManager {
         PreviewOverlayRegistry.install(host);
     }
 
+    /** Call when the preview element is replaced or redecorated. */
     public static void previewElementDidChange() {
-        PreviewOverlayRegistry.previewDidChange();
-    }
-
-    /**
-     * Call instead of {@link #previewElementDidChange()} when the preview element's identity
-     * changes, not merely its decorations.
-     */
-    public static void previewElementTypeDidChange() {
         PreviewOverlayRegistry.previewTypeDidChange();
     }
 
@@ -527,7 +520,7 @@ public final class PreviewElementManager {
         if (previewElement != null) {
             // The grace-note paths read the hovered pitch from the preview element itself.
             moveToStaffPosition(previewElement, staffPosition);
-            EditModeManager.previewElementDidMove(line, xIndex);
+            EditModeManager.previewElementDidMove();
         }
 
         if (configurationChanged) {

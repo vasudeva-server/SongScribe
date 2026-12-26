@@ -86,14 +86,15 @@ import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.MainPanel;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
 import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.ScoreActions;
+import songscribe.ui.edit.Insertion;
+import songscribe.ui.edit.LastInsertion;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.Selection;
@@ -118,7 +119,6 @@ public final class ScoreViewController {
     private static final int SELECTION_REVALIDATION_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final ScoreView score;
-    private final ScoreActions scoreActions;
     private final MusicEditOperations operations;
     private final SelectionCoordinator selectionCoordinator;
     private final ClipboardManager clipboardManager;
@@ -135,7 +135,6 @@ public final class ScoreViewController {
         ClipboardManager clipboardManager
     ) {
         this.score = score;
-        scoreActions = score;
         this.operations = operations;
         this.selectionCoordinator = selectionCoordinator;
         this.clipboardManager = clipboardManager;
@@ -144,12 +143,12 @@ public final class ScoreViewController {
 
         MessageSubscription.addProcessListener(this);
         processBindings.onNotify(
-            Prefs.property(PrefsKey.PAGE_SIZE), scoreActions::relayoutPage);
+            Prefs.property(PrefsKey.PAGE_SIZE), score::relayoutPage);
     }
 
     @Handler
     public void elementTypeWasSelected(ElementTypeWasSelectedNotification message) {
-        score.setPreviewElement(EditModeManager.makePreviewElement(message.getNoteType()));
+        score.setPreviewElement(NoteEntrySelection.newElement(message.getNoteType()));
     }
 
     @Handler
@@ -162,20 +161,15 @@ public final class ScoreViewController {
      * rest back into a note.
      */
     public void rebuildPreviewElement() {
-        score.setPreviewElement(EditModeManager.makePreviewElement());
+        score.setPreviewElement(NoteEntrySelection.newElement());
     }
 
     public void updatePreviewDecorations() {
         var previewElement = EditModeManager.getPreviewElement();
 
         if (previewElement != null) {
-            EditModeManager.decorate(previewElement);
-            EditModeManager.setPreviewElement(previewElement);
-
-            // Decorations (accidental, dots, articulations) change the ink the preview overlay
-            // has cached, so it has to re-record rather than merely repaint.
-            PreviewElementManager.previewElementDidChange();
-            score.repaint();
+            NoteEntrySelection.decorate(previewElement);
+            score.setPreviewElement(previewElement);
         } else {
             rebuildPreviewElement();
         }
@@ -204,7 +198,7 @@ public final class ScoreViewController {
      */
     private void editLastInsertion(
         UIAction targetAction,
-        Function<EditModeManager.Insertion, EditResult> operation
+        Function<Insertion, EditResult> operation
     ) {
         // Stands in for the DISABLE_WHEN_PLAYING flag the toggle-beam action carries;
         // this edit arrives from a key binding that no action's enabled state gates.
@@ -213,7 +207,7 @@ public final class ScoreViewController {
             return;
         }
 
-        var insertion = EditModeManager.getLastInsertion();
+        var insertion = LastInsertion.get();
 
         if (insertion == null) {
             UIUtils.beep();
@@ -224,7 +218,7 @@ public final class ScoreViewController {
             targetAction.getUndoOpName(), () -> operation.apply(insertion));
 
         switch (result) {
-            case MODIFIED -> EditModeManager.setLastInsertion(insertion);
+            case MODIFIED -> LastInsertion.keep(insertion);
             case REFUSED -> UIUtils.beep();
             case REPORTED -> { }
         }
@@ -276,7 +270,7 @@ public final class ScoreViewController {
 
     @Handler
     public void textEditingDidChange(TextEditingDidChangeNotification message) {
-        scoreActions.setKeyBindingsEnabled(message.textEditing() == TextEditing.ENDED);
+        score.setKeyBindingsEnabled(message.textEditing() == TextEditing.ENDED);
     }
 
     @Handler(priority = SELECTION_REVALIDATION_PRIORITY)

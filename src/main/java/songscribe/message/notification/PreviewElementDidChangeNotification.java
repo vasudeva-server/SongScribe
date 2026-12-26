@@ -22,45 +22,23 @@ package songscribe.message.notification;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.message.Message;
 
+/** Tells which element at a place on the score there is to describe. */
 public class PreviewElementDidChangeNotification extends Message {
 
     @Nullable
-    private final StaffElement previewElement;
+    private final StaffElement positionedElement;
 
+    /** @param positionedElement null when no positioned element is described */
+    public PreviewElementDidChangeNotification(@Nullable StaffElement positionedElement) {
+        this.positionedElement = positionedElement;
+    }
+
+    /** Null when no positioned element is described. */
     @Nullable
-    private final Line line;
-
-    private final int index;
-
-    public PreviewElementDidChangeNotification(@Nullable StaffElement previewElement) {
-        this(previewElement, null, 0);
-    }
-
-    /**
-     * {@code line} is null if not yet known; {@code index} is meaningless when {@code line} is
-     * null.
-     */
-    public PreviewElementDidChangeNotification(@Nullable StaffElement previewElement, @Nullable Line line, int index) {
-        this.previewElement = previewElement;
-        this.line = line;
-        this.index = index;
-    }
-
-    @Nullable
-    public StaffElement getPreviewElement() {
-        return previewElement;
-    }
-
-    @Nullable
-    public Line getLine() {
-        return line;
-    }
-
-    public int getIndex() {
-        return index;
+    public StaffElement getPositionedElement() {
+        return positionedElement;
     }
 }

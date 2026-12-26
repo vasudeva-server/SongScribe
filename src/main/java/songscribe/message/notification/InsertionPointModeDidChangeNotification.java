@@ -25,15 +25,4 @@ import songscribe.message.Message;
 /**
  * Posted when a placement becomes pending or stops being pending.
  */
-public class InsertionPointModeDidChangeNotification extends Message {
-
-    private final boolean active;
-
-    public InsertionPointModeDidChangeNotification(boolean active) {
-        this.active = active;
-    }
-
-    public boolean isActive() {
-        return active;
-    }
-}
+public class InsertionPointModeDidChangeNotification extends Message {}

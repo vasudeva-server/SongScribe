@@ -39,7 +39,6 @@ import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.KeyChangeElement;
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
@@ -110,18 +109,16 @@ public final class StatusBar extends JPanel {
 
     @Handler
     public void previewElementDidChange(PreviewElementDidChangeNotification message) {
-        setContent(message.getPreviewElement(), message.getLine());
+        setContent(message.getPositionedElement());
     }
 
-    private void setContent(@Nullable StaffElement previewElement, @Nullable Line line) {
-        // Clear the bar unless the element was posted with its line context: a null
-        // line means there is no positioned element to describe.
-        if (previewElement == null || line == null) {
+    private void setContent(@Nullable StaffElement positionedElement) {
+        if (positionedElement == null) {
             showWithoutNoteDetails(EMPTY_CONTENT);
             return;
         }
 
-        switch (previewElement) {
+        switch (positionedElement) {
             case RestElement rest -> showWithoutNoteDetails(getDurationText(rest));
             case NoteElement note -> setNoteContent(note);
             case BreathMarkElement _, BarElement _, KeyChangeElement _ -> showWithoutNoteDetails(EMPTY_CONTENT);

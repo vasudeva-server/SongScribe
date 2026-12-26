@@ -55,7 +55,6 @@ import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -96,7 +95,6 @@ import songscribe.ui.component.score.OverlayHost;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.platform.mac.PinchZoomGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.SelectionProvider;
@@ -116,8 +114,7 @@ public final class ScoreView
     implements
     InputHandlerCallback,
     SelectionProvider,
-    OverlayHost,
-    ScoreActions {
+    OverlayHost {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
 
@@ -182,7 +179,7 @@ public final class ScoreView
         selectionCoordinator = new SelectionCoordinator(this);
         actionReflector = new ActionReflector(selectionCoordinator, Actions::allActions);
         clipboardManager = new ClipboardManager();
-        EditModeManager.init(this, this);
+        EditModeManager.init(this);
 
         inputHandler = new ScoreInputHandler(this);
         setLayout(new BorderLayout());
@@ -357,7 +354,6 @@ public final class ScoreView
         return false;
     }
 
-    @Override
     public void setKeyBindingsEnabled(boolean enabled) {
         var inputMap = getInputMap(JComponent.WHEN_FOCUSED);
 
@@ -415,23 +411,14 @@ public final class ScoreView
      * layout of that line first.
      */
     public void setPreviewElement(@Nullable StaffElement element) {
-        replacePreviewElement(element);
+        EditModeManager.setPreviewElement(element);
 
         // The preview overlay caches the ink the renderers produced for the previous element,
         // so a new element is a rebuild, not merely a repaint. It must also re-anchor to the
         // real mouse position rather than whatever insertion index/staff position was last
         // tracked, or the preview draws in the wrong spot until the mouse actually moves.
-        PreviewElementManager.previewElementTypeDidChange();
+        PreviewElementManager.previewElementDidChange();
         repaint();
-    }
-
-    @Override
-    public void replacePreviewElement(@Nullable StaffElement element) {
-        if (element != null && EditModeManager.getPreviewElement() instanceof NoteElement currentNote) {
-            PreviewElementManager.moveToStaffPosition(element, currentNote.getStaffPosition());
-        }
-
-        EditModeManager.setPreviewElement(element);
     }
 
     @Override
@@ -463,11 +450,7 @@ public final class ScoreView
 
     @Override
     public void cancelPlacementAndDeselect() {
-        var insertionPointMode = EditModeManager.getInsertionPointMode();
-
-        if (insertionPointMode.isInProgress()) {
-            insertionPointMode.cancel();
-        }
+        EditModeManager.getInsertionPointMode().cancel();
 
         if (isInSelectMode()) {
             clearSelection();
@@ -638,23 +621,18 @@ public final class ScoreView
      *     editor is still open, so the caller must stop
      */
     boolean finishPendingEntry() {
-        cancelWaitingElement();
+        EditModeManager.cancelWaitingElement();
 
         return activeLyricEditor == null || activeLyricEditor.finish();
     }
 
     /** Discards what {@link #finishPendingEntry} ends, and records nothing. */
     private void cancelPendingEntry() {
-        cancelWaitingElement();
+        EditModeManager.cancelWaitingElement();
 
         if (activeLyricEditor != null) {
             activeLyricEditor.dismiss(LyricEditor.Closing.EDITING_ENDS);
         }
-    }
-
-    private static void cancelWaitingElement() {
-        EditModeManager.getGraceModeManager().cancel();
-        EditModeManager.getInsertionPointMode().cancel();
     }
 
     void announceDocument() {
@@ -717,7 +695,6 @@ public final class ScoreView
      * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
      * never records a document mutation or undo entry.
      */
-    @Override
     public void relayoutPage() {
         var verticalMarginViewPx = verticalMarginViewPx();
         var horizontalMarginViewPx = viewScale

@@ -70,8 +70,6 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.GraceModeManager;
-import songscribe.ui.edit.InsertionPointMode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -581,7 +579,7 @@ final class ScoreDriver {
 
     /** Whether a placement, such as a paste, waits for a click on its insertion point. */
     boolean isPlacementPending() {
-        return AppDriver.readOnEventThread(InsertionPointMode::isActive);
+        return AppDriver.readOnEventThread(() -> EditModeManager.getInsertionPointMode().isInProgress());
     }
 
     /**
@@ -589,7 +587,7 @@ final class ScoreDriver {
      * {@link #awaitHostCanBePlaced} before a step that needs the grace note to wait for its host.
      */
     boolean isGraceEntryInProgress() {
-        return AppDriver.readOnEventThread(GraceModeManager::isActive);
+        return AppDriver.readOnEventThread(() -> EditModeManager.getGraceModeManager().isInProgress());
     }
 
     /**

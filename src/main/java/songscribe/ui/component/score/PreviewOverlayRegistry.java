@@ -81,9 +81,9 @@ final class PreviewOverlayRegistry {
     }
 
     /**
-     * Call instead of {@link #previewDidChange()} when the preview element's identity changes,
-     * not merely its decorations; otherwise the overlay re-anchors to a possibly stale insertion
-     * index and staff position.
+     * For a preview element that was replaced or redecorated. The preview is placed again under
+     * the pointer before the overlays record it, because the insertion index and staff position
+     * last tracked can be stale, and only a placed preview is reported to the status bar.
      */
     static void previewTypeDidChange() {
         // First, so that nothing the restore runs can read the place that the old element gave the

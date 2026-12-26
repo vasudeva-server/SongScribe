@@ -120,7 +120,7 @@ public final class ScoreInputHandler extends KeyAdapter
             callback.repaint();
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
             if (EditModeManager.getGraceModeManager().isInProgress()) {
-                EditModeManager.getGraceModeManager().keyPressed(e);
+                EditModeManager.getGraceModeManager().cancel();
             } else if (EditModeManager.getInsertionPointMode().isInProgress()) {
                 // First Escape cancels the pending placement and leaves any selection intact;
                 // a second Escape then falls through to the deselect below.

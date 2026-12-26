@@ -60,8 +60,8 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
-import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
@@ -93,7 +93,7 @@ public class UIAction extends AbstractAction {
         ENABLE_WHEN_DURATION_SELECTED(1 << 10),
         DISABLE_WHEN_SONG_EMPTY(1 << 11),
         /**
-         * Keeps the action enabled while {@link GraceModeManager#isActive()}. An action lacking
+         * Keeps the action enabled while {@link GraceModeManager#isInProgress()}. An action lacking
          * it is disabled during grace mode, because one that inserts, removes or replaces an
          * element, replays undo, or replaces or serializes the document invalidates what the
          * manager holds. An action carrying it states beside it why it is safe.
@@ -611,7 +611,7 @@ public class UIAction extends AbstractAction {
     }
 
     protected boolean enableFromGraceModeState() {
-        return hasFlag(Flag.ENABLED_IN_GRACE_MODE) || !GraceModeManager.isActive();
+        return hasFlag(Flag.ENABLED_IN_GRACE_MODE) || !EditModeManager.getGraceModeManager().isInProgress();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)
@@ -624,7 +624,7 @@ public class UIAction extends AbstractAction {
      * is made or abandoned; no per-action flag opts out.
      */
     protected boolean enableFromInsertionPointMode() {
-        return !InsertionPointMode.isActive();
+        return !EditModeManager.getInsertionPointMode().isInProgress();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)

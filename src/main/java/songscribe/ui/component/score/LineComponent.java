@@ -835,11 +835,15 @@ public class LineComponent extends ScoreComponent
     }
 
     boolean isPendingCancelElement(StaffElement element) {
-        return GraceModeManager.isPendingCancel(element);
+        return getGraceModeManager().isPendingCancel(element);
     }
 
     boolean isPendingConnectElement(StaffElement element) {
-        return GraceModeManager.isPendingConnect(element);
+        return getGraceModeManager().isPendingConnect(element);
+    }
+
+    boolean hasPendingConnect() {
+        return getGraceModeManager().hasPendingConnect();
     }
 
     /**

@@ -42,7 +42,7 @@ public final class PasteModeManager implements InsertionPointMode.Client {
     }
 
     /**
-     * The clipboard is non-empty. No-op when some other client's placement is already pending.
+     * The clipboard is non-empty, and no placement is pending.
      */
     public void enter() {
         insertionPointMode.enter(this);

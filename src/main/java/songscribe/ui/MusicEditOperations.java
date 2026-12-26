@@ -46,7 +46,7 @@ import songscribe.dom.TupletValidator;
 import songscribe.error.RuntimeError;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.Insertion;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletMenuState;
@@ -108,7 +108,7 @@ public final class MusicEditOperations {
      * {@link Beam#spanning} accepts it; grace notes between the two belong to neither part.
      * Adding a beam absorbs every beam it overlaps, as in {@link #toggleBeaming}.
      */
-    public static EditResult toggleBeamWithPredecessor(EditModeManager.Insertion insertion) {
+    public static EditResult toggleBeamWithPredecessor(Insertion insertion) {
         var line = insertion.line();
         var elementIndex = insertion.elementIndex();
         var predecessorIndex = line.previousNonGraceIndex(elementIndex);
@@ -148,7 +148,7 @@ public final class MusicEditOperations {
      * The tie is one that ends on the inserted element, as
      * {@link RangeQueries#tieToggleWithPredecessor} chooses it.
      */
-    public static EditResult toggleTieWithPredecessor(EditModeManager.Insertion insertion) {
+    public static EditResult toggleTieWithPredecessor(Insertion insertion) {
         return applyTieToggle(
             RangeQueries.tieToggleWithPredecessor(insertion.line(), insertion.elementIndex()));
     }
@@ -190,7 +190,7 @@ public final class MusicEditOperations {
      * note before it. A second call with the same insertion removes the glissando.
      */
     public static EditResult toggleGlissandoWithPredecessor(
-        EditModeManager.Insertion insertion, LyricMeasurement lyricMeasurement) {
+        Insertion insertion, LyricMeasurement lyricMeasurement) {
 
         return toggleGlissandoInRange(
             ElementRangeInLine.single(insertion.line(), insertion.elementIndex()), lyricMeasurement);
@@ -223,7 +223,7 @@ public final class MusicEditOperations {
     }
 
     public static EditResult toggleFallOnLastInsertion(
-        EditModeManager.Insertion insertion, LyricMeasurement lyricMeasurement) {
+        Insertion insertion, LyricMeasurement lyricMeasurement) {
 
         return toggleFallInRange(
             ElementRangeInLine.single(insertion.line(), insertion.elementIndex()), lyricMeasurement);

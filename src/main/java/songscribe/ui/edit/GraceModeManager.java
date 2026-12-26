@@ -21,9 +21,10 @@
 package songscribe.ui.edit;
 
 import java.awt.Point;
-import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -47,6 +48,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.ActionReflector;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -67,9 +69,6 @@ public final class GraceModeManager {
     /** How far past the grace note's column the cancel and connect thresholds sit. */
     private static final DocPx THRESHOLD_SLOP = new DocPx(4);
     public static final long MIN_DRAG_MILLIS = 500;
-
-    @Nullable
-    private static GraceModeManager instance = null;
 
     private final ActionReflector actionReflector;
 
@@ -110,15 +109,61 @@ public final class GraceModeManager {
         }
     }
 
+    /** The press that placed the grace note. */
+    private record Press(Point screenPoint, long when) {
+
+        Press(MouseEvent e) {
+            this(new Point(e.getXOnScreen(), e.getYOnScreen()), e.getWhen());
+        }
+
+        /**
+         * Measured by the time each event carries, not the clock at handling, so a busy event
+         * thread between two events does not turn a quick click into a drag.
+         */
+        boolean isHeldForDrag(MouseEvent e) {
+            return e.getWhen() - when >= MIN_DRAG_MILLIS;
+        }
+
+        boolean isWithinClickSlop(MouseEvent e) {
+            var clickSlop = CLICK_SLOP.value();
+
+            return Math.abs(e.getXOnScreen() - screenPoint.x) < clickSlop
+                && Math.abs(e.getYOnScreen() - screenPoint.y) < clickSlop;
+        }
+    }
+
+    /** What a release of the held button does, unless it counts as a click. */
+    private sealed interface DragOutcome {
+
+        record Undecided() implements DragOutcome {}
+
+        record Cancel() implements DragOutcome {}
+
+        /** @param host a pitched note */
+        record Connect(NoteElement host) implements DragOutcome {}
+    }
+
     /** The button that placed the grace note is still down. */
-    private record ButtonHeld(ProvisionalInsertion insertion, LineComponent component) implements Unpaired {}
+    private record ButtonHeld(
+        ProvisionalInsertion insertion, LineComponent component, Press press, DragOutcome outcome)
+        implements Unpaired {
+
+        ButtonHeld withOutcome(DragOutcome newOutcome) {
+            return new ButtonHeld(insertion, component, press, newOutcome);
+        }
+    }
 
     /** The grace note waits for a click that places its host. */
-    private record AwaitingHost(ProvisionalInsertion insertion, LineComponent component, HostPlace hostPlace)
+    private record AwaitingHost(
+        ProvisionalInsertion insertion, LineComponent component, HostPlace hostPlace, boolean pressFollowed)
         implements Unpaired {
 
         AwaitingHost(ButtonHeld held) {
-            this(held.insertion(), held.component(), new HostPlace());
+            this(held.insertion(), held.component(), new HostPlace(), false);
+        }
+
+        AwaitingHost withPress() {
+            return new AwaitingHost(insertion, component, hostPlace, true);
         }
 
         boolean canPlaceHost() {
@@ -178,52 +223,33 @@ public final class GraceModeManager {
     /** A grace note that waits for its host, with the place that the host gets on the same line. */
     public record HostPreview(int graceIndex, double hostXSs) {}
 
-    /** Where the host that the grace note joins comes from. */
-    private enum HostSource { ON_LINE, NEW }
-
     /** Null when no grace note entry is in progress. */
     @Nullable
     private ActiveGrace activeGrace = null;
 
-    @Nullable
-    private Point mouseDownPoint;
-
-    private long mouseDownTime;
-
-    private boolean pressedWhileAwaitingHost = false;
-
-    private boolean pendingCancel = false;
-
-    private boolean pendingConnect = false;
-
     public GraceModeManager(ActionReflector actionReflector) {
         this.actionReflector = actionReflector;
-        instance = this;
-    }
-
-    public static boolean isActive() {
-        return instance != null && instance.isInProgress();
     }
 
     public boolean isInProgress() {
         return activeGrace != null;
     }
 
-    public static boolean isPendingCancel(StaffElement element) {
-        return instance != null && instance.pendingCancel && instance.isGraceNote(element);
+    public boolean isPendingCancel(StaffElement element) {
+        return activeGrace instanceof ButtonHeld held
+            && held.outcome() instanceof DragOutcome.Cancel
+            && element == held.note();
     }
 
     /** Render-only state: the drag never mutates the element's slide. */
-    public static boolean isPendingConnect(StaffElement element) {
-        return instance != null && instance.pendingConnect && instance.isGraceNote(element);
+    public boolean isPendingConnect(StaffElement element) {
+        return activeGrace instanceof ButtonHeld held
+            && held.outcome() instanceof DragOutcome.Connect
+            && element == held.note();
     }
 
-    private boolean isGraceNote(StaffElement element) {
-        return activeGrace != null && element == activeGrace.note();
-    }
-
-    public static boolean hasPendingConnect() {
-        return instance != null && instance.pendingConnect;
+    public boolean hasPendingConnect() {
+        return activeGrace instanceof ButtonHeld held && held.outcome() instanceof DragOutcome.Connect;
     }
 
     /**
@@ -293,8 +319,8 @@ public final class GraceModeManager {
         return switch (activeGrace) {
             case null -> pressToPlaceGraceNote(lineComponent, e);
             case ButtonHeld _ -> false;
-            case AwaitingHost _ -> {
-                pressedWhileAwaitingHost = true;
+            case AwaitingHost waiting -> {
+                activeGrace = waiting.withPress();
                 yield true;
             }
             case Pairing _ -> true;
@@ -345,40 +371,26 @@ public final class GraceModeManager {
         return switch (activeGrace) {
             case null -> false;
             case ButtonHeld held -> {
-                releaseHeldButton(held, lineComponent, e);
+                releaseHeldButton(held, e);
                 yield true;
             }
             case AwaitingHost _, Pairing _ -> true;
         };
     }
 
-    private void releaseHeldButton(ButtonHeld grace, LineComponent lineComponent, MouseEvent e) {
-        if (mouseDownPoint == null) {
-            abort(grace);
-            return;
-        }
+    private void releaseHeldButton(ButtonHeld grace, MouseEvent e) {
+        var press = grace.press();
 
-        var dx = e.getXOnScreen() - mouseDownPoint.x;
-        var dy = e.getYOnScreen() - mouseDownPoint.y;
-        var isDrag = isHeldForDrag(e);
-        var clickSlop = CLICK_SLOP.value();
-
-        if (!isDrag || (Math.abs(dx) < clickSlop && Math.abs(dy) < clickSlop)) {
+        if (!press.isHeldForDrag(e) || press.isWithinClickSlop(e)) {
             enterGraceNoteInsert(grace);
             return;
         }
 
-        if (pendingCancel) {
-            abort(grace);
-            return;
+        switch (grace.outcome()) {
+            case DragOutcome.Cancel _ -> abort(grace);
+            case DragOutcome.Connect connect -> joinToNextNote(grace, connect);
+            case DragOutcome.Undecided _ -> enterGraceNoteInsert(grace);
         }
-
-        if (pendingConnect) {
-            enterGraceNotePaired(grace, HostSource.ON_LINE, lineComponent);
-            return;
-        }
-
-        enterGraceNoteInsert(grace);
     }
 
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
@@ -407,20 +419,38 @@ public final class GraceModeManager {
     private void dragFromGraceNote(ButtonHeld grace, MouseEvent e) {
         PreviewElementManager.hidePreviewElement();
 
-        var wasPendingCancel = pendingCancel;
-        var wasPendingConnect = pendingConnect;
-        var isDrag = isHeldForDrag(e);
-        pendingCancel = isDrag && isMouseLeftOfGraceNote(grace, e);
-        pendingConnect = isDrag && !pendingCancel
-            && isMouseRightOfGraceNote(grace, e) && hasEligibleHostNote(grace);
+        var outcome = dragOutcome(grace, e);
 
-        // The pending glissando is drawn from this flag by LineRenderer — the grace note's
+        // The pending glissando is drawn from this value by LineRenderer — the grace note's
         // slide state must not be touched here: an untracked mid-drag mutation would leak
         // into the before-state clone of the commit path's tracked SLIDE modification,
         // making undo of the connect step leave the glissando behind.
-        if (pendingCancel != wasPendingCancel || pendingConnect != wasPendingConnect) {
+        if (!outcome.equals(grace.outcome())) {
+            activeGrace = grace.withOutcome(outcome);
             grace.component().repaint();
         }
+    }
+
+    private static DragOutcome dragOutcome(ButtonHeld grace, MouseEvent e) {
+        if (!grace.press().isHeldForDrag(e)) {
+            return new DragOutcome.Undecided();
+        }
+
+        if (isMouseLeftOfGraceNote(grace, e)) {
+            return new DragOutcome.Cancel();
+        }
+
+        var line = grace.line();
+        var hostIndex = grace.hostIndex();
+
+        if (isMouseRightOfGraceNote(grace, e)
+            && hostIndex < line.elementCount()
+            && line.getElement(hostIndex) instanceof NoteElement host
+            && host.getType().isPitchedNote()) {
+            return new DragOutcome.Connect(host);
+        }
+
+        return new DragOutcome.Undecided();
     }
 
     public boolean mouseClicked(LineComponent lineComponent, MouseEvent e) {
@@ -437,7 +467,7 @@ public final class GraceModeManager {
     private void clickToPlaceHost(AwaitingHost grace, LineComponent lineComponent, MouseEvent e) {
         // The platform can send a click event for the press that placed the grace note. macOS sends
         // none when the mouse moved during that press (LWWindowPeer.notifyMouseEvent in the JDK).
-        if (!pressedWhileAwaitingHost) {
+        if (!grace.pressFollowed()) {
             return;
         }
 
@@ -450,13 +480,7 @@ public final class GraceModeManager {
             return;
         }
 
-        enterGraceNotePaired(grace, HostSource.NEW, lineComponent);
-    }
-
-    public void keyPressed(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-            cancel();
-        }
+        placeHost(grace);
     }
 
     /**
@@ -495,7 +519,7 @@ public final class GraceModeManager {
         // from whatever toggles are selected at that moment. Clearing afterwards would
         // leave the already-built preview — the very object handleClick inserts as the
         // host — carrying the grace note's decorations.
-        Actions.clearNoteDecorations();
+        NoteEntrySelection.clearNoteDecorations();
 
         // Select crotchet duration for the host note via the action group so the
         // grace note button is properly deselected.
@@ -503,31 +527,22 @@ public final class GraceModeManager {
 
         // Grace mode must be in progress before the message is posted, so that
         // enableFromGraceModeState() disables the actions lacking ENABLED_IN_GRACE_MODE.
-        activeGrace = new ButtonHeld(provisional, lineComponent);
+        activeGrace = new ButtonHeld(provisional, lineComponent, new Press(e), new DragOutcome.Undecided());
 
-        post(new GraceModeStateDidChangeNotification(true));
+        post(new GraceModeStateDidChangeNotification());
 
         // Hide the preview element that was shown by the DurationSelectedMessage
         // handler triggered by perform() above. It will be re-shown at the correct
         // locked x-position when the grace note starts to await its host.
         PreviewElementManager.hidePreviewElement();
-
-        mouseDownPoint = new Point(e.getXOnScreen(), e.getYOnScreen());
-        mouseDownTime = e.getWhen();
-    }
-
-    /**
-     * Measured by the time each event carries, not the clock at handling, so a busy event
-     * thread between two events does not turn a quick click into a drag.
-     */
-    private boolean isHeldForDrag(MouseEvent e) {
-        return e.getWhen() - mouseDownTime >= MIN_DRAG_MILLIS;
     }
 
     private void enterGraceNoteInsert(ButtonHeld held) {
         var grace = new AwaitingHost(held);
         activeGrace = grace;
-        pressedWhileAwaitingHost = false;
+
+        // The line can still show the outcome of a drag that ended as a click.
+        grace.component().repaint();
 
         var hostInsertion = grace.hostInsertion();
 
@@ -549,75 +564,71 @@ public final class GraceModeManager {
         PreviewElementManager.restorePreviewElement(grace.component());
     }
 
-    private void enterGraceNotePaired(Unpaired grace, HostSource hostSource, LineComponent lineComponent) {
-        var note = grace.note();
-        var line = grace.line();
-        var component = grace.component();
-        var graceNoteIndex = grace.index();
-        var hostNoteIndex = grace.hostIndex();
-
+    private void joinToNextNote(ButtonHeld grace, DragOutcome.Connect connect) {
         // Checking the host's pitch before the modification bracket opens refuses a same-pitch
-        // pairing leaving no undo step. For a drag-right connection the host already exists on
-        // the line; for a host-note insertion it is the preview element about to be inserted.
-        boolean samePitch;
-        @Nullable NoteElement previewNote = null;
-
-        if (hostSource == HostSource.ON_LINE) {
-            if (hostNoteIndex >= line.elementCount()
-                || !(line.getElement(hostNoteIndex) instanceof NoteElement)) {
-                abort(grace);
-                return;
-            }
-
-            samePitch = grace.insertion().soundsPitchOfNextNote();
-        } else {
-            if (!(EditModeManager.getPreviewElement() instanceof NoteElement hostPreview)) {
-                abort(grace);
-                return;
-            }
-
-            previewNote = hostPreview;
-            samePitch = grace.insertion().soundsPitchOfHostToInsert(previewNote);
+        // pairing leaving no undo step.
+        if (grace.insertion().soundsPitchOfNextNote()) {
+            refuseSamePitch(grace);
+            return;
         }
 
-        if (samePitch) {
-            // abort() removes the grace note before showErrorMessage pumps the EDT, so no
-            // intervening repaint renders its (never-added) connecting slide.
-            abort(grace);
+        pair(grace, connect::host);
+    }
 
-            OptionDialogs.showErrorMessage(
-                SwingUtilities.getWindowAncestor(component),
-                Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_SAME_PITCH)
-            );
+    private void placeHost(AwaitingHost grace) {
+        var previewNote = (NoteElement) Objects.requireNonNull(EditModeManager.getPreviewElement());
 
+        // Checking the host's pitch before the modification bracket opens refuses a same-pitch
+        // pairing leaving no undo step.
+        if (grace.insertion().soundsPitchOfHostToInsert(previewNote)) {
+            refuseSamePitch(grace);
             return;
         }
 
         // A host note to insert passes its gate before the bracket opens, with its pitch now
         // known, so its accidental is measured. A host the line has no room for leaves nothing
         // recorded: the gate has told the user, and the grace note goes with the interaction.
-        var hostInsertion = previewNote == null
-            ? null
-            : PreviewElementManager.acceptHost(lineComponent, grace.insertion(), previewNote);
+        var hostInsertion = PreviewElementManager.acceptHost(grace.component(), grace.insertion(), previewNote);
 
-        if (previewNote != null && hostInsertion == null) {
+        if (hostInsertion == null) {
             abort(grace);
             return;
         }
 
+        // The preview element was built undecorated on entry to grace mode (see enterGraceNote),
+        // so the host carries only what the user chose while the mode was in progress.
+        pair(grace, hostInsertion::land);
+    }
+
+    private void refuseSamePitch(Unpaired grace) {
+        var window = SwingUtilities.getWindowAncestor(grace.component());
+
+        // abort() removes the grace note before showErrorMessage pumps the EDT, so no
+        // intervening repaint renders its (never-added) connecting slide.
+        abort(grace);
+
+        OptionDialogs.showErrorMessage(
+            window,
+            Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
+            LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_SAME_PITCH)
+        );
+    }
+
+    /** @param landHost gives the host note, and is run inside the modification bracket */
+    private void pair(Unpaired grace, Supplier<? extends StaffElement> landHost) {
+        var note = grace.note();
+        var line = grace.line();
+        var graceNoteIndex = grace.index();
+
         // The song change that the bracket posts places the preview while grace mode is in progress.
-        activeGrace = new Pairing(component, note);
+        activeGrace = new Pairing(grace.component(), note);
 
         line.getSong().withModification(() -> {
-            // Before the host insertion below, while the element after the grace note is still
-            // the one the grace note was inserted in front of.
+            // Before the host lands, while the element after the grace note is still the one the
+            // grace note was inserted in front of.
             grace.insertion().commit();
 
-            // The preview element was built undecorated on entry to grace mode (see
-            // enterGraceNote), so the host carries only what the user chose while the mode
-            // was in progress. A drag-right connection's host is already there.
-            var hostNote = hostInsertion != null ? hostInsertion.land() : line.getElement(hostNoteIndex);
+            var hostNote = landHost.get();
 
             line.write(note, new ElementWrite.SetSlide(Slide.GLISSANDO));
 
@@ -650,13 +661,8 @@ public final class GraceModeManager {
         // Grace mode must be over before the message is posted, so that
         // enableFromGraceModeState() enables the actions lacking ENABLED_IN_GRACE_MODE again.
         activeGrace = null;
-        mouseDownPoint = null;
-        mouseDownTime = 0;
-        pressedWhileAwaitingHost = false;
-        pendingCancel = false;
-        pendingConnect = false;
 
-        post(new GraceModeStateDidChangeNotification(false));
+        post(new GraceModeStateDidChangeNotification());
 
         // An abort posts no song change. A commit posts one while grace mode is still in
         // progress, when the preview has no position. The host preview's connecting glissando
@@ -700,12 +706,5 @@ public final class GraceModeManager {
 
         var rightEdgeSs = graceColumn.getXSs() + graceColumn.getRightExtentSs();
         return DocumentScale.ssToDocPx(rightEdgeSs).positionPx() + THRESHOLD_SLOP.positionPx();
-    }
-
-    private static boolean hasEligibleHostNote(Unpaired grace) {
-        var line = grace.line();
-        var nextIndex = grace.hostIndex();
-        return nextIndex < line.elementCount()
-            && line.getElement(nextIndex).getType().isPitchedNote();
     }
 }

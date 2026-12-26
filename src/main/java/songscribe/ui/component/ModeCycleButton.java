@@ -30,7 +30,7 @@ import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
-import songscribe.ui.edit.GraceModeManager;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.UIUtils;
 
@@ -75,7 +75,7 @@ public class ModeCycleButton extends ToolbarToggleButton {
 
     @Handler
     public void graceModeStateDidChange(GraceModeStateDidChangeNotification message) {
-        setEnabled(!GraceModeManager.isActive());
+        setEnabled(!EditModeManager.getGraceModeManager().isInProgress());
     }
 
     private void updateButton(ModeAction action) {

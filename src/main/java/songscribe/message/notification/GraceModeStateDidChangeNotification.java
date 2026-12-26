@@ -23,15 +23,4 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /** Posted when the grace mode state changes. */
-public class GraceModeStateDidChangeNotification extends Message {
-
-    private final boolean active;
-
-    public GraceModeStateDidChangeNotification(boolean active) {
-        this.active = active;
-    }
-
-    public boolean isActive() {
-        return active;
-    }
-}
+public class GraceModeStateDidChangeNotification extends Message {}

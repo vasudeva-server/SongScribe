@@ -363,7 +363,7 @@ public final class Actions {
         MODE_ACTION_GROUP.select(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
         DURATION_ACTION_GROUP.select(QUARTER_NOTE_ACTION, QUARTER_NOTE_ACTION);
 
-        clearNoteDecorations();
+        NoteEntrySelection.clearNoteDecorations();
         DYNAMIC_MARKING_ACTION_GROUP.reset();
         NON_DURATION_ACTION_GROUP.reset();
 
@@ -376,17 +376,6 @@ public final class Actions {
         // document's decorations. The element is rebuilt, not just redecorated, because a
         // rest or barline preview cannot be decorated back into a note.
         controller.rebuildPreviewElement();
-    }
-
-    /**
-     * The one place that must stay in sync with the toggles
-     * {@link songscribe.ui.edit.EditModeManager#decorate} reads.
-     */
-    public static void clearNoteDecorations() {
-        DOT_ACTION_GROUP.clearSelection();
-        ACCIDENTAL_ACTION_GROUP.clearSelection();
-        ACCENT_ACTION.setSelected(false);
-        STACCATO_ACTION.setSelected(false);
     }
 
     public static List<AppMenuAction> getAppMenuActions() {

@@ -31,7 +31,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
-import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
 import songscribe.ui.renderer.AttributionRenderer;
@@ -201,7 +200,7 @@ class LineRenderer {
      * drag would leak an untracked change into undo's before-state clones.
      */
     private void renderPendingConnectGlissando(Graphics2D g2, LineInvariants invariants) {
-        if (!GraceModeManager.hasPendingConnect()) {
+        if (!lc.hasPendingConnect()) {
             return;
         }
 
