@@ -465,7 +465,7 @@ the reason for it is still in hand.
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
 - **→ Pass 18n.** `Footprint` (`layout/Footprint.java:28`) is absolute on the
-  line; `StaffExtents.ySet` and `yGet` clamp it to the line as it is. `CollisionRegion`
+  line; `StaffExtents.reserve` and `outermostYSs` take it as it is, also past the end of the line. `CollisionRegion`
   (`layout/CollisionRegion.java:27`) is an offset from its mark's top-left corner;
   `CollisionRegion.footprintAt(markXSs)` converts. `CollisionRegion` holds no `Footprint`, because a
   relative X would then sit in a type that every reader takes as absolute. Do not merge them, and do
@@ -554,17 +554,10 @@ the reason for it is still in hand.
   The entry takes its highest Y over the ink of the bracket (`BracketExtent.inkFootprint`).
   `LayoutResult.DecorationLayout.Sloped.highestYSs` reads the height only over the run, so for a steep rising
   bracket the height of the line's content misses the top of the right arm by about 0.25 staff spaces.
-- **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of 13
-  constants and 6 static methods over stacking geometry — the `*Utils` shape
+- **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of
+  constants and static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.
-- **→ Pass 18n.** `layout/stacking/StackingContext` carries `botContentExtentSs`, a
-  running maximum that only `NoteAttachedStacker` writes (`seedNoteBounds`,
-  `seedTieArcIntoExtents`, `updateBelowStaffContentExtent`) and only
-  `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
-  stackers and before `SystemStacker`.
-  The note-attached stacker owns the value, so it reports it itself and
-  `StackingContext` holds only the read-only inputs: the `LineColumns` of the line and the builder.
-  `NoteAttachedStacker` seeds and stacks in two calls, `seedNotesAndTies` and `stackArticulations`, and
+- **→ Pass 18n.** `NoteAttachedStacker` seeds and stacks in two calls, `seedNotesAndTies` and `stackArticulations`, and
   `VerticalStackingCalculator.calculate` copies the layer between them, so that the height of a line counts
   an articulation only where it is drawn. Do not merge the two. The content below the staff holds an
   articulation at its natural place.
@@ -572,19 +565,14 @@ the reason for it is still in hand.
   `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
   by pass 12e. Both are untriaged. Pass 18e added rows to the second for a dynamic, a fermata, a tempo
   change, a beat change and each articulation; they are untriaged.
-- **→ Pass 18n.** `StackingLayer` reserves the `MarkRegions` of a mark in two ways.
-  `reserveAbove(MarkRegions regions, double xSs, int staffPosition, double marginSs)`
-  (`StackingLayer.java:184`) is the one way that reserves each region separately, so that the space
-  beside a shorter region stays open to later marks. `reserveAtAnchor(MarkRegions regions, double xSs,
-  StaffAnchor anchor)` (`:75`) reserves one flat box that bounds the regions, above or below the staff;
-  its one caller places an annotation (`SystemStacker.java:187`), which has one region. Each takes the
-  regions of the mark and the X of its left edge, and nothing else about its footprint: the X of the
-  returned placement is `xSs`, its Y is the top edge of the mark, and its width and height are
-  `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the
-  regions, because the two could disagree. Callers of `reserveAbove`: `StructuralStacker.java:297`,
-  `SystemStacker.java:110,128,213`. In `reserveAbove`, the `int staffPosition` sits between `xSs` and
-  `marginSs` on purpose, so that the two `double`s are not adjacent and cannot be swapped silently; do
-  not reorder.
+- **→ Pass 18n.** `StackingLayer.reserve(MarkRegions regions, double xSs, StaffAnchor anchor)` is the one
+  way to place a mark made of regions, above or below the staff. It reserves each region separately, so
+  that the space beside a shorter region stays open to later marks. It takes the regions of the mark and
+  the X of its left edge, and nothing else about its footprint: the X of the returned placement is `xSs`,
+  its Y is the top edge of the mark, and its width and height are `MarkRegions.widthSs()` and
+  `heightSs()`. A caller passes no separate footprint or width beside the regions, because the two could
+  disagree. The margin comes in the `StaffAnchor`, so that `xSs` is the only bare number and cannot be
+  swapped with it silently.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
   `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
   type, with no change of behavior. `LayoutHitTester.besideElementsXSs` calls

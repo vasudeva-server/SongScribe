@@ -94,8 +94,8 @@ public final class StackingUtils {
     /** @param boundsSs absolute on the line, its Y from the middle staff line */
     static void reserveInk(StaffExtents extents, BBox boundsSs) {
         var footprint = new Footprint(boundsSs.leftSs(), boundsSs.widthSs());
-        extents.ySet(Direction.UP, footprint, boundsSs.topSs());
-        extents.ySet(Direction.DOWN, footprint, boundsSs.bottomSs());
+        extents.reserve(Direction.UP, footprint, boundsSs.topSs());
+        extents.reserve(Direction.DOWN, footprint, boundsSs.bottomSs());
     }
 
     /**
@@ -110,45 +110,30 @@ public final class StackingUtils {
     }
 
     public static double anchorCeilingSs(StaffPosition staffPosition) {
-        if (staffPosition.value() > TOP_STAFF_LINE_POSITION.value()) {
-            return STAFF_TOP_Y_SS;
+        if (staffPosition.isAtOrAboveTopStaffLine()) {
+            return staffPosition.toSs() - NOTE_HEAD_RADIUS_SS;
         }
 
-        return staffPosition.toSs() - NOTE_HEAD_RADIUS_SS;
+        return STAFF_TOP_Y_SS;
     }
 
     public static double anchorFloorSs(StaffPosition staffPosition) {
-        if (staffPosition.value() < BOTTOM_STAFF_LINE_POSITION.value()) {
-            return STAFF_BOT_Y_SS;
+        if (staffPosition.isAtOrBelowBottomStaffLine()) {
+            return staffPosition.toSs() + NOTE_HEAD_RADIUS_SS;
         }
 
-        return staffPosition.toSs() + NOTE_HEAD_RADIUS_SS;
+        return STAFF_BOT_Y_SS;
     }
 
     /**
-     * Unlike {@link #anchorCeilingSs}, notes within the staff do not anchor at a fixed staff
-     * line: the distance from the note center is {@link #STACCATO_ON_LINE_DISTANCE_SS} on a
-     * line and {@link #STACCATO_BETWEEN_LINES_DISTANCE_SS} in a space.
+     * @param staffPosition inside the outer staff line on {@code side}
+     * @return the Y of the center of the dot, not of its edge
      */
-    public static double staccatoAnchorCeilingSs(StaffPosition staffPosition) {
-        if (staffPosition.value() <= TOP_STAFF_LINE_POSITION.value()) {
-            return anchorCeilingSs(staffPosition);
-        }
-
-        return staffPosition.toSs() - staccatoDistanceSs(staffPosition);
-    }
-
-    public static double staccatoAnchorFloorSs(StaffPosition staffPosition) {
-        if (staffPosition.value() >= BOTTOM_STAFF_LINE_POSITION.value()) {
-            return anchorFloorSs(staffPosition);
-        }
-
-        return staffPosition.toSs() + staccatoDistanceSs(staffPosition);
-    }
-
-    private static double staccatoDistanceSs(StaffPosition staffPosition) {
-        return staffPosition.isOnLine()
+    static double staccatoCenterYSs(StaffPosition staffPosition, Direction side) {
+        var distanceSs = staffPosition.isOnLine()
             ? STACCATO_ON_LINE_DISTANCE_SS
             : STACCATO_BETWEEN_LINES_DISTANCE_SS;
+
+        return staffPosition.toSs() + side.ySign() * distanceSs;
     }
 }

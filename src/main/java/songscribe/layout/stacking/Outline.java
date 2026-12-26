@@ -26,7 +26,7 @@ import songscribe.layout.StaffExtents;
 /**
  * An element's footprint together with the shapes of its inner edge, which decides where it may
  * sit, and its outer edge, which it reserves for whatever stacks outside it. The two edges are
- * independent: the accent has a sloped inner edge and still reserves a flat outer one.
+ * independent.
  *
  * @param inner measured from the footprint's left edge
  * @param outer measured from the footprint's left edge

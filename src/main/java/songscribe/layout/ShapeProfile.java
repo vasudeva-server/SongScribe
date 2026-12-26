@@ -45,8 +45,9 @@ public final class ShapeProfile {
 
     /**
      * Flattening tolerance for the outline's curves, in staff spaces — an order of magnitude below
-     * the smallest padding the profile is ever compared against (a script's 0.1 ss horizon padding),
-     * so flattening never decides a placement.
+     * the smallest padding the profile is ever compared against (a script's
+     * {@value songscribe.layout.stacking.StackingUtils#SCRIPT_HORIZON_PADDING_SS} ss horizon
+     * padding), so flattening never decides a placement.
      */
     public static final double FLATNESS_SS = 0.01;
 
@@ -89,7 +90,7 @@ public final class ShapeProfile {
         var bounds = shape.getBounds2D();
         var breakXs = distinctSortedXs(edges);
         var runs = new ArrayList<Run>();
-        Edge currentEdge = null;
+        LinearRun currentEdge = null;
 
         // One segment per run of intervals governed by the same outline edge. The envelope over such
         // a run *is* that edge, so extending the run rather than emitting a segment per breakpoint
@@ -106,22 +107,21 @@ public final class ShapeProfile {
             }
 
             if (governing != currentEdge) {
-                runs.add(new Run(startXSs));
+                runs.add(new Run(startXSs, governing.valueAt(startXSs)));
                 currentEdge = governing;
             }
 
             var run = runs.getLast();
             run.endXSs = endXSs;
-            run.startYSs = governing.yAt(run.startXSs);
-            run.endYSs = governing.yAt(endXSs);
+            run.endYSs = governing.valueAt(endXSs);
         }
 
         return toSegments(runs, bounds, facing);
     }
 
     /**
-     * The offsets are renormalized so the minimum is exactly zero, since flattening can leave the
-     * extreme a hair inside the true bounding edge and nudge an element that ought not to move.
+     * The least offset is exactly zero, because a larger one moves an element that ought not to
+     * move.
      */
     private static List<StaffExtents.Segment> toSegments(
         List<Run> runs, Rectangle2D bounds, Direction facing) {
@@ -150,27 +150,24 @@ public final class ShapeProfile {
     private static final class Run {
 
         private final double startXSs;
+        private final double startYSs;
         private double endXSs;
-        private double startYSs;
         private double endYSs;
 
-        private Run(double startXSs) {
+        private Run(double startXSs, double startYSs) {
             this.startXSs = startXSs;
+            this.startYSs = startYSs;
         }
     }
 
-    /** The result is non-negative and zero where the outline touches its box. */
     private static double offsetSs(double ySs, Rectangle2D bounds, Direction facing) {
-        var offsetSs = facing.isDown() ? bounds.getMaxY() - ySs : ySs - bounds.getMinY();
-
-        // Flattening can push a point a hair past the true bound; a negative offset is meaningless.
-        return Math.max(offsetSs, 0.0);
+        return facing.isDown() ? bounds.getMaxY() - ySs : ySs - bounds.getMinY();
     }
 
-    private static @Nullable Edge governingEdge(
-        List<Edge> edges, double xSs, Direction facing) {
+    private static @Nullable LinearRun governingEdge(
+        List<LinearRun> edges, double xSs, Direction facing) {
 
-        Edge governing = null;
+        LinearRun governing = null;
         var extremeYSs = 0.0;
 
         for (var edge : edges) {
@@ -178,7 +175,7 @@ public final class ShapeProfile {
                 continue;
             }
 
-            var ySs = edge.yAt(xSs);
+            var ySs = edge.valueAt(xSs);
 
             if (governing == null || (facing.isDown() ? ySs > extremeYSs : ySs < extremeYSs)) {
                 governing = edge;
@@ -189,19 +186,19 @@ public final class ShapeProfile {
         return governing;
     }
 
-    private static List<Double> distinctSortedXs(List<Edge> edges) {
+    private static List<Double> distinctSortedXs(List<LinearRun> edges) {
         var xs = new TreeSet<Double>();
 
         for (var edge : edges) {
-            xs.add(edge.x0Ss());
-            xs.add(edge.x1Ss());
+            xs.add(edge.xStartSs());
+            xs.add(edge.xEndSs());
         }
 
         return List.copyOf(xs);
     }
 
-    private static List<Edge> flattenToEdges(Shape shape, double flatnessSs) {
-        var edges = new ArrayList<Edge>();
+    private static List<LinearRun> flattenToEdges(Shape shape, double flatnessSs) {
+        var edges = new ArrayList<LinearRun>();
         var iterator = shape.getPathIterator(null, flatnessSs);
         var coords = new double[6];
         var subpathStart = new Point2D.Double();
@@ -230,7 +227,7 @@ public final class ShapeProfile {
         return edges;
     }
 
-    private static void addEdge(List<? super Edge> edges, Point2D from, Point2D to) {
+    private static void addEdge(List<? super LinearRun> edges, Point2D from, Point2D to) {
         if (from.getX() == to.getX()) {
             return;
         }
@@ -238,18 +235,6 @@ public final class ShapeProfile {
         var left = from.getX() < to.getX() ? from : to;
         var right = left == from ? to : from;
 
-        edges.add(new Edge(left.getX(), left.getY(), right.getX(), right.getY()));
-    }
-
-    private record Edge(double x0Ss, double y0Ss, double x1Ss, double y1Ss) {
-
-        boolean spans(double xSs) {
-            return xSs >= x0Ss && xSs <= x1Ss;
-        }
-
-        double yAt(double xSs) {
-            var t = Math.clamp((xSs - x0Ss) / (x1Ss - x0Ss), 0.0, 1.0);
-            return y0Ss + t * (y1Ss - y0Ss);
-        }
+        edges.add(new LinearRun(left.getX(), right.getX(), left.getY(), right.getY()));
     }
 }

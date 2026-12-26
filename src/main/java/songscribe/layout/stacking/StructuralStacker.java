@@ -130,7 +130,7 @@ public class StructuralStacker {
 
             // The reservation keeps the slope, so that a later mark above the low end of the bracket
             // is not pushed up to the height of the high end.
-            structuralLayer.extents().ySetSloped(Direction.UP, new Chord(
+            structuralLayer.extents().reserveSloped(Direction.UP, new Chord(
                 leftXSs, rightXSs, layout.topYAtSs(leftXSs), layout.topYAtSs(rightXSs)));
 
             builder.decorationLayouts().putTuplet(tuplet, layout);
@@ -195,10 +195,6 @@ public class StructuralStacker {
         return columns;
     }
 
-    /**
-     * No member may reserve its space before the demand of every member is measured: a member that
-     * did would push its neighbors off the shared line.
-     */
     private void stackDynamicsGroup(DynamicGrouper.Group group, LineColumns lineColumns) {
         var members = group.members();
 
@@ -212,8 +208,10 @@ public class StructuralStacker {
             groupReferenceYSs = Math.min(groupReferenceYSs, placement.demandedReferenceYSs());
         }
 
+        // No mark of the group may reserve room before every mark is measured, or it pushes the
+        // others off the shared line.
         for (var placement : placements) {
-            structuralLayer.placeAtInnerEdge(placement.element(),
+            structuralLayer.stackAtInnerEdge(placement.element(),
                 Outline.flat(placement.footprint()), placement.innerEdgeFor(groupReferenceYSs));
         }
     }
@@ -230,9 +228,7 @@ public class StructuralStacker {
 
     private DynamicPlacement<Hairpin> resolveHairpinPlacement(Hairpin hairpin, LineColumns lineColumns) {
         var footprint = HairpinEndpoints.footprint(hairpin, lineColumns);
-        var anchor = hairpinAnchor(hairpin);
-        var aloneEdge = new InnerEdge(anchor.direction(),
-            structuralLayer.anchoredInnerEdgeYSs(footprint, anchor), HAIRPIN_MARGIN_SS);
+        var aloneEdge = structuralLayer.anchoredInnerEdge(footprint, hairpinAnchor(hairpin));
 
         return new DynamicPlacement<>(
             hairpin, footprint, aloneEdge, hairpin.intrinsicHeightSs() / 2);
@@ -292,10 +288,11 @@ public class StructuralStacker {
                 element -> lineColumns.require(element));
 
             var regions = brackets.collisionRegions();
-            var staffPosition = ending.getAnchorElement().seatSp();
+            var anchor = new StaffAnchor(
+                Direction.UP, ending.getAnchorElement().seatSp(), ENDING_MARGIN_SS);
 
-            var placed = structuralLayer.reserveAbove(
-                regions, brackets.inkFootprint().xSs(), staffPosition, ENDING_MARGIN_SS);
+            var placed = structuralLayer.reserve(
+                regions, brackets.inkFootprint().xSs(), anchor);
 
             builder.decorationLayouts().putEnding(
                 ending, LayoutResult.DecorationLayout.Volta.of(placed, brackets));

@@ -24,6 +24,7 @@ import java.awt.Font;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.Direction;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
@@ -39,7 +40,7 @@ import songscribe.smufl.SMuFLMetadata;
 /**
  * Stacks system-tier decorations (tier 4): tempo markings, beat changes,
  * and annotations, and on the song's first line the two first-line decorations — the song's
- * tempo mark and its attribution block — which it typesets from the song.
+ * tempo mark and its attribution block.
  * Everything stacks above the staff except an annotation placed below it, which stacks below the
  * line's lyric band.
  */
@@ -79,6 +80,8 @@ public class SystemStacker {
         var line = context.getLine();
         var isFirstLine = line.isFirst();
 
+        // Before the columns, so that a beat change or an annotation on the first column stacks above
+        // it. It reserves no horizontal space, so spacing does not keep them apart.
         if (isFirstLine) {
             stackTempoMark(builder);
         }
@@ -88,6 +91,7 @@ public class SystemStacker {
             stackAnnotations(column, builder);
         }
 
+        // After the columns, so that it clears every other mark of this tier.
         if (isFirstLine) {
             stackAttribution(builder);
         }
@@ -97,27 +101,20 @@ public class SystemStacker {
         return song.getFonts().getAnnotationFont();
     }
 
-    /**
-     * Deliberately stacked before the column loop, so a beat change or annotation on the first
-     * column stacks above it. The mark reserves no horizontal space.
-     */
     private void stackTempoMark(LayoutResult.Builder builder) {
         var content = MetronomeContent.forTempo(song.getTempo(), annotationFont());
 
         var xSs = builder.staffHeader().rightEdgeXSs()
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
 
-        var placed = systemLayer.reserveAbove(
-            content.regions(), xSs, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS);
+        var placed = systemLayer.reserve(content.regions(), xSs, new StaffAnchor(
+            Direction.UP, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS));
 
         builder.decorationLayouts().putSongTempoMark(
             LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
-    /**
-     * Stacked after the column loop so that it clears every other system-tier decoration. It takes no
-     * room from a key sign, only from a mark that stands higher to clear one.
-     */
+    /** It takes no room from a key sign, only from a mark that stands higher to clear one. */
     private void stackAttribution(LayoutResult.Builder builder) {
         var content = TextBlock.forAttributionLines(
             song.attributionLines(), song.getFonts().attributionFonts());
@@ -125,11 +122,10 @@ public class SystemStacker {
 
         var creditsLayer = new StackingLayer(
             systemLayer.extents().without(keySignExtents), builder.decorationLayouts());
-        var placed = creditsLayer.reserveAbove(
-            content.regions(),
-            xSs,
+        var placed = creditsLayer.reserve(content.regions(), xSs, new StaffAnchor(
+            Direction.UP,
             StackingUtils.TOP_STAFF_LINE_POSITION,
-            AttributionMetrics.BOTTOM_MARGIN_SS);
+            AttributionMetrics.BOTTOM_MARGIN_SS));
 
         builder.decorationLayouts().putAttribution(
             LayoutResult.DecorationLayout.Typeset.of(placed, content), song.getAttributionUserYOffsetSs());
@@ -184,7 +180,7 @@ public class SystemStacker {
             ? ANNOTATION_MARGIN_SS
             : BELOW_LYRICS_ANNOTATION_MARGIN_SS;
 
-        var placed = systemLayer.reserveAtAnchor(content.regions(), xSs,
+        var placed = systemLayer.reserve(content.regions(), xSs,
             new StaffAnchor(placement, staffPosition, marginSs));
 
         builder.decorationLayouts().putAnnotation(
@@ -210,8 +206,8 @@ public class SystemStacker {
             case TempoChangeAttachment ignored -> TEMPO_MARGIN_SS;
         };
 
-        var placed = systemLayer.reserveAbove(
-            content.regions(), xSs, staffPosition, marginSs);
+        var placed = systemLayer.reserve(
+            content.regions(), xSs, new StaffAnchor(Direction.UP, staffPosition, marginSs));
 
         builder.decorationLayouts().putMetronome(
             attachment,LayoutResult.DecorationLayout.Typeset.of(placed, content));

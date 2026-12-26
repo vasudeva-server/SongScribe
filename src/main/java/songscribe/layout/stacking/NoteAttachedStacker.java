@@ -49,9 +49,6 @@ import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Seeds note and tie bounds and stacks note-attached decorations (tiers 0-2).
- * <p>
- * Each tier is a separate entry point, and the tuplet-bracket pass runs between the last two. See
- * {@link VerticalStackingCalculator} for the full tier order and why it is this way.
  */
 public class NoteAttachedStacker {
 
@@ -118,7 +115,7 @@ public class NoteAttachedStacker {
      * circle, so the error is one-sided: the accent seats a hair closer than the true outline
      * allows, never further.
      */
-    public static final double STACCATO_OUTLINE_FLATNESS_SS = 0.02;
+    private static final double STACCATO_OUTLINE_FLATNESS_SS = 0.02;
 
     // The staccato dot's outer edge — the boundary an accent stacking outside it must clear. The dot
     // is a circle (Bravura draws it round to within 0.0006 ss of a true one), so reserving the top of
@@ -152,11 +149,6 @@ public class NoteAttachedStacker {
     // edge it seats at.
     private static final double TRILL_LAYOUT_MARGIN_SS = 0.0;
 
-    // The span of a preview must reach past the widest articulation and its horizon padding on both
-    // sides of the notehead, or StaffExtents moves the part outside the span onto its edge and the mark
-    // loses that part in the comparison with the note.
-    private static final double PREVIEW_SPAN_MARGIN_SS = 1.0;
-
     private final StackingContext context;
     private final StackingLayer noteAttachedLayer;
 
@@ -179,6 +171,9 @@ public class NoteAttachedStacker {
      * {@code avoid-slur}.
      * <p>
      * It must also run before the tuplet brackets, whose clearance includes these scripts.
+     *
+     * @invariant the ink of an accent clears the tie of its note by at least
+     *     {@value #ACCENT_PADDING_SS} staff spaces
      */
     public void stackArticulations() {
         var columns = context.getColumns();
@@ -199,11 +194,12 @@ public class NoteAttachedStacker {
 
     /**
      * The outside-priority scripts (fermata, trill) float outside the tuplet bracket, so this runs
-     * after the bracket has reserved its footprint in {@code outerExtents}. The bracket's own
-     * placement never consults the skyline.
+     * after the bracket has reserved its footprint in {@code outerExtents}.
      *
      * @param outerExtents the layer to stack against and reserve into: the tuplet bracket's layer in
      *                     the full pipeline, or this stacker's own layer where no bracket exists
+     * @invariant a fermata clears the tie of its note by at least {@value #FERMATA_PADDING_SS} staff
+     *     spaces, and stands exactly that far from it when nothing else holds it out
      */
     public void stackOuterScripts(StaffExtents outerExtents) {
         var outerLayer = new StackingLayer(outerExtents, context.getBuilder().decorationLayouts());
@@ -219,44 +215,57 @@ public class NoteAttachedStacker {
         return note.direction().opposite();
     }
 
-    /** The note stands at X 0. */
+    /**
+     * The note stands at X 0. The result holds only the staccato and the accent of the note, placed
+     * as if the note had no tie.
+     */
     public static DecorationLayouts computePreviewDecorationLayouts(NoteElement note) {
-        var noteheadFootprint = new Footprint(0, note.getType().getElementWidthSs());
-        var extents = new StaffExtents(noteheadFootprint.expandedBy(PREVIEW_SPAN_MARGIN_SS));
+        var extents = new StaffExtents();
 
         var bounds = computeNoteBounds(note);
-        extents.ySet(Direction.UP, noteheadFootprint, bounds.topSs());
-        extents.ySet(Direction.DOWN, noteheadFootprint, bounds.botSs());
+        var noteheadFootprint = new Footprint(0, note.getType().getElementWidthSs());
+        extents.reserve(Direction.UP, noteheadFootprint, bounds.topSs());
+        extents.reserve(Direction.DOWN, noteheadFootprint, bounds.botSs());
 
         var decorationLayouts = new DecorationLayouts.Builder();
         var layer = new StackingLayer(extents, decorationLayouts);
         var host = new ElementAtColumn<>(note, 0);
 
-        // No tie in the preview: place the staccato, then the accent just outside it —
-        // equivalent to the full pipeline with no tie seeded ahead of the two passes.
+        // The accent stands outside the staccato, so the staccato must reserve its room first.
         stackStaccatoOnly(findStaccato(note), layer, host);
         stackAccentAboveExtents(findAccent(note), layer, host);
 
         return decorationLayouts.build();
     }
 
-    public record NoteBounds(double topSs, double botSs) {
+    private record NoteBounds(double topSs, double botSs) {
+
+        NoteBounds union(NoteBounds other) {
+            return new NoteBounds(Math.min(topSs, other.topSs), Math.max(botSs, other.botSs));
+        }
     }
 
-    public static NoteBounds computeNoteBounds(StaffElement element) {
+    private static NoteBounds headBounds(StaffElement element) {
         var centerYSs = element.seatSp().toSs();
         var type = element.getType();
-        var noteheadTopSs = centerYSs + type.getNoteheadTopOffsetSs();
-        var noteheadBotSs = centerYSs + type.getNoteheadBottomOffsetSs();
+
+        return new NoteBounds(
+            centerYSs + type.getNoteheadTopOffsetSs(), centerYSs + type.getNoteheadBottomOffsetSs());
+    }
+
+    private static NoteBounds computeNoteBounds(StaffElement element) {
+        var headBounds = headBounds(element);
 
         if (!(element instanceof NoteElement note)) {
-            return new NoteBounds(noteheadTopSs, noteheadBotSs);
+            return headBounds;
         }
 
         var direction = note.direction();
-        var topSs = Math.min(centerYSs + type.getTopYOffsetSs(direction), noteheadTopSs);
-        var botSs = Math.max(topSs + type.getElementHeightSs(direction), noteheadBotSs);
-        return new NoteBounds(topSs, botSs);
+        var type = element.getType();
+        var glyphTopSs = element.seatSp().toSs() + type.getTopYOffsetSs(direction);
+
+        return headBounds.union(
+            new NoteBounds(glyphTopSs, glyphTopSs + type.getElementHeightSs(direction)));
     }
 
     private void seedNoteBounds() {
@@ -266,7 +275,6 @@ public class NoteAttachedStacker {
 
         for (var column : columns) {
             var element = column.getElement();
-            var xSs = column.getXSs();
 
             // Its signs are no content of the line: they must not count in the height of the line.
             if (element instanceof KeyChangeElement) {
@@ -274,28 +282,15 @@ public class NoteAttachedStacker {
             }
 
             var stemLayout = builder.getStemLayout(element);
+            var bounds = stemLayout == null
+                ? computeNoteBounds(element)
+                : headBounds(element).union(
+                    new NoteBounds(stemLayout.topYSs(), stemLayout.bottomYSs()));
 
-            double topSs;
-            double botSs;
-
-            if (stemLayout != null) {
-                var centerYSs = element.seatSp().toSs();
-                var type = element.getType();
-                var noteheadTopSs = centerYSs + type.getNoteheadTopOffsetSs();
-                var noteheadBotSs = centerYSs + type.getNoteheadBottomOffsetSs();
-                topSs = Math.min(stemLayout.topYSs(), noteheadTopSs);
-                botSs = Math.max(stemLayout.bottomYSs(), noteheadBotSs);
-            } else {
-                var bounds = computeNoteBounds(element);
-                topSs = bounds.topSs();
-                botSs = bounds.botSs();
-            }
-
-            var noteheadFootprint = new Footprint(xSs, element.getType().getElementWidthSs());
-            extents.ySet(Direction.UP, noteheadFootprint, topSs);
-            extents.ySet(Direction.DOWN, noteheadFootprint, botSs);
-
-            context.updateBotContentExtentSs(botSs);
+            var noteheadFootprint =
+                new Footprint(column.getXSs(), element.getType().getElementWidthSs());
+            extents.reserve(Direction.UP, noteheadFootprint, bounds.topSs());
+            extents.reserve(Direction.DOWN, noteheadFootprint, bounds.botSs());
         }
     }
 
@@ -318,11 +313,7 @@ public class NoteAttachedStacker {
             var endXSs = arc.xAtSs(tEnd);
             var endYSs = arc.yAtSs(tEnd);
 
-            extents.ySetSloped(arcSide, new Chord(startXSs, endXSs, startYSs, endYSs));
-
-            if (arcSide.isDown()) {
-                context.updateBotContentExtentSs(Math.max(startYSs, endYSs));
-            }
+            extents.reserveSloped(arcSide, new Chord(startXSs, endXSs, startYSs, endYSs));
 
             startXSs = endXSs;
             startYSs = endYSs;
@@ -334,16 +325,8 @@ public class NoteAttachedStacker {
             return;
         }
 
-        var staccato = findStaccato(note);
-
-        if (staccato == null) {
-            return;
-        }
-
-        var edgeYSs = stackStaccatoOnly(
-            staccato, noteAttachedLayer, new ElementAtColumn<>(note, column.getXSs()));
-
-        updateBelowStaffContentExtent(articulationDirection(note), edgeYSs);
+        stackStaccatoOnly(
+            findStaccato(note), noteAttachedLayer, new ElementAtColumn<>(note, column.getXSs()));
     }
 
     private void stackAccentColumn(ElementColumn column) {
@@ -351,27 +334,16 @@ public class NoteAttachedStacker {
             return;
         }
 
-        var accent = findAccent(note);
-
-        if (accent == null) {
-            return;
-        }
-
-        var edgeYSs = stackAccentAboveExtents(
-            accent, noteAttachedLayer, new ElementAtColumn<>(note, column.getXSs()));
-
-        updateBelowStaffContentExtent(articulationDirection(note), edgeYSs);
+        stackAccentAboveExtents(
+            findAccent(note), noteAttachedLayer, new ElementAtColumn<>(note, column.getXSs()));
     }
 
-    /**
-     * @param staccato {@code null} when the note has none
-     * @return {@code null} when no staccato is present
-     */
-    private static @Nullable Double stackStaccatoOnly(
+    /** @param staccato {@code null} when the note has none */
+    private static void stackStaccatoOnly(
         @Nullable Articulation staccato, StackingLayer layer, ElementAtColumn<NoteElement> host) {
 
         if (staccato == null) {
-            return null;
+            return;
         }
 
         var note = host.element();
@@ -385,28 +357,23 @@ public class NoteAttachedStacker {
         var side = new AlignedSide(direction, STACCATO_PADDING_SS,
             scriptStaffPaddingSs(STACCATO_PADDING_SS), StackingUtils.SCRIPT_HORIZON_PADDING_SS);
 
-        return layer.stackStaccato(staccato, outline, side, note.getStaffPosition());
+        layer.stackStaccato(staccato, outline, side, note.getStaffPosition());
     }
 
     private static double widthSs(Articulation articulation) {
         return articulation.getType().ink().widthSs();
     }
 
-    /**
-     * The collision footprint is centered on the notehead, where {@code ArticulationRenderer} draws
-     * the glyph, not anchored at the column x.
-     *
-     * @param accent {@code null} when the note has none
-     * @return {@code null} when no accent is present
-     */
-    private static @Nullable Double stackAccentAboveExtents(
+    /** @param accent {@code null} when the note has none */
+    private static void stackAccentAboveExtents(
         @Nullable Articulation accent, StackingLayer layer, ElementAtColumn<NoteElement> host) {
 
         if (accent == null) {
-            return null;
+            return;
         }
 
         var direction = articulationDirection(host.element());
+        // Centered on the notehead, because ArticulationRenderer draws the glyph there.
         var footprint = NoteGeometry.centeredOverNotehead(host, widthSs(accent));
         var innerEdge = direction.isUp() ? ACCENT_PROFILE_ABOVE : ACCENT_PROFILE_BELOW;
 
@@ -417,13 +384,7 @@ public class NoteAttachedStacker {
         var side = new AlignedSide(direction, ACCENT_PADDING_SS,
             scriptStaffPaddingSs(ACCENT_PADDING_SS), StackingUtils.SCRIPT_HORIZON_PADDING_SS);
 
-        return layer.placeAndReserveClamped(accent, outline, side);
-    }
-
-    private void updateBelowStaffContentExtent(Direction direction, @Nullable Double edgeYSs) {
-        if (direction.isDown() && edgeYSs != null) {
-            context.updateBotContentExtentSs(edgeYSs);
-        }
+        layer.stackClamped(accent, outline, side);
     }
 
     private static double scriptStaffPaddingSs(double neighborPaddingSs) {
@@ -438,11 +399,6 @@ public class NoteAttachedStacker {
         return note.findArticulation(ArticulationType.ACCENT);
     }
 
-    /**
-     * The collision footprint is centered on the notehead
-     * ({@link NoteGeometry#centeredOverNotehead}), where {@code FermataRenderer} draws the glyph,
-     * not anchored at the column x.
-     */
     private void stackFermata(ElementColumn column, StackingLayer outerLayer) {
         var note = column.getElement();
         var fermata = note.findAttachment(AttachmentKind.FERMATA);
@@ -452,9 +408,10 @@ public class NoteAttachedStacker {
         }
 
         var host = new ElementAtColumn<>(note, column.getXSs());
+        // Centered on the notehead, because FermataRenderer draws the glyph there.
         var footprint = NoteGeometry.centeredOverNotehead(host, FERMATA_WIDTH_SS);
 
-        outerLayer.placeAndReserveClamped(fermata, Outline.flat(footprint), FERMATA_SIDE);
+        outerLayer.stackClamped(fermata, Outline.flat(footprint), FERMATA_SIDE);
     }
 
     private void stackTrills(StackingLayer outerLayer) {
@@ -508,7 +465,7 @@ public class NoteAttachedStacker {
                 paddingSs = TRILL_SPANNER_PADDING_SS;
             }
 
-            innerEdgeYSs = outerExtents.clearance(Direction.UP,
+            innerEdgeYSs = outerExtents.innerEdgeYSs(Direction.UP,
                 new StaffExtents.PlacedProfile(footprintXSs, profile),
                 new SupportPadding(paddingSs, StackingUtils.SCRIPT_HORIZON_PADDING_SS),
                 innerEdgeYSs);
@@ -518,7 +475,7 @@ public class NoteAttachedStacker {
         // in, so the placement adds no further margin.
         var footprint = TrillGeometry.footprint(trill, spanColumns);
 
-        outerLayer.placeAtInnerEdge(trill, Outline.flat(footprint),
+        outerLayer.stackAtInnerEdge(trill, Outline.flat(footprint),
             new InnerEdge(Direction.UP, innerEdgeYSs, TRILL_LAYOUT_MARGIN_SS));
     }
 

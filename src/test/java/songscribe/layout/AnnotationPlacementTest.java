@@ -65,12 +65,31 @@ class AnnotationPlacementTest extends UnitTest {
 
         var result = layOut(note);
 
+        assertLiesBelowTheLyricOf(result, note, annotation);
+    }
+
+    @Test
+    void testABelowStaffAnnotationPastTheEndOfTheStaffLiesBelowTheLyricBand() {
+        var last = syllable("ma", SyllableEnd.WORD_END);
+        var annotation = putBelowStaff(last, Annotation.Alignment.LEFT);
+        var line = LineLayouts.atOverfullWidth(
+            () -> songOfLines(List.of(syllable("na", SyllableEnd.WORD_END), last))).getLine(0);
+
+        var result = LineLayouts.layOut(line);
+
+        assertThat(result.requireElementColumn(last).getXSs())
+            .as("the fixture reaches the case only if the last note stands past the end of the staff")
+            .isGreaterThan(line.getSong().getLineWidthSs().value());
+        assertLiesBelowTheLyricOf(result, last, annotation);
+    }
+
+    private static void assertLiesBelowTheLyricOf(
+            LayoutResult result, StaffElement note, AnnotationAttachment annotation) {
         var lyricBox = result.getLyricBox(note);
         assertThat(lyricBox).as("the box of the syllable").isNotNull();
         var bandBottomSs = result.lyricBoxRectSs(lyricBox).getMaxY();
-        var annotationRectSs = inkRectOf(result, annotation);
 
-        assertThat(annotationRectSs.getMinY())
+        assertThat(inkRectOf(result, annotation).getMinY())
             .isGreaterThanOrEqualTo(bandBottomSs - TOLERANCE_SS);
     }
 

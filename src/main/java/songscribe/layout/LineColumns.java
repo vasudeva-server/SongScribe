@@ -136,7 +136,7 @@ public final class LineColumns {
      * The rightmost edge of any column, which need not be that of the last one. The line must hold a
      * column.
      */
-    double contentRightEdgeXSs() {
+    public double contentRightEdgeXSs() {
         return columns.stream().mapToDouble(ElementColumn::getRightEdgeXSs).max().orElseThrow();
     }
 

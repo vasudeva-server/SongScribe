@@ -27,8 +27,9 @@ import songscribe.font.ReferenceInk;
 /**
  * The vertical size of a line's lyric row, from the lyrics font a line was laid out with, and where
  * the row and its band sit below the staff. Every {@code BelowStaffSs} method returns a distance
- * measured down from the staff's bottom line, for a line whose true content extent below that line
- * is {@code contentBelowStaffSs}, which is never negative.
+ * measured down from the staff's bottom line. {@code contentBelowStaffSs} is how far the lowest note
+ * head, stem, tie, staccato or accent of the line reaches below that line, and it is never negative.
+ * An accidental does not count, so one on a low note can enter the row.
  * <p>
  * The band is one row deep whatever the line holds: only the active script is laid out, and the
  * row is reserved even before the line has lyrics, so entering the first lyric does not re-space

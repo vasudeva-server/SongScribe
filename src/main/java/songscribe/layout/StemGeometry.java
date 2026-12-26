@@ -66,7 +66,7 @@ public final class StemGeometry {
     }
 
     private static double tipYSs(NoteElement note, double lengthSs) {
-        return note.direction().isUp() ? -lengthSs : lengthSs;
+        return note.direction().ySign() * lengthSs;
     }
 
     private static double unbeamedStemLengthSs(NoteElement note) {
@@ -77,7 +77,7 @@ public final class StemGeometry {
 
         if (!noteType.isGraceNote()) {
             var noteYSs = note.getStaffPosition().toSs();
-            var distanceTowardCenterSs = direction.isUp() ? noteYSs : -noteYSs;
+            var distanceTowardCenterSs = -direction.ySign() * noteYSs;
             lengtheningSs = Math.max(0.0, distanceTowardCenterSs - standardLenSs);
         }
 

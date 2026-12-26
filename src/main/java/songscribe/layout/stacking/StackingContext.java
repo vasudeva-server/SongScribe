@@ -23,7 +23,6 @@ package songscribe.layout.stacking;
 import java.util.List;
 
 import songscribe.dom.Line;
-import songscribe.engraving.Staff;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineColumns;
@@ -35,9 +34,6 @@ public class StackingContext {
 
     private final LineColumns lineColumns;
     private final LayoutResult.Builder builder;
-    // Starts at the staff bottom (STAFF_HALF_SS, middle-relative) so an empty line contributes no
-    // below-staff content.
-    private double botContentExtentSs = Staff.STAFF_HALF_SS;
 
     public StackingContext(LayoutResult.Builder builder) {
         this.builder = builder;
@@ -59,15 +55,4 @@ public class StackingContext {
     public LayoutResult.Builder getBuilder() {
         return builder;
     }
-
-    public double getBotContentExtentSs() {
-        return botContentExtentSs;
-    }
-
-    public void updateBotContentExtentSs(double botSs) {
-        if (botSs > botContentExtentSs) {
-            botContentExtentSs = botSs;
-        }
-    }
-
 }

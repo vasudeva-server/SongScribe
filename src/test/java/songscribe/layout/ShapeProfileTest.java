@@ -46,15 +46,13 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
  */
 class ShapeProfileTest extends UnitTest {
 
-    private static final double LINE_WIDTH_SS = 100;
-
     /** Farther from the staff than anything in these cases, on the side below it. */
     private static final double BEYOND_SS = 100;
 
     private static final double CIRCLE_RADIUS_SS = 1;
 
-    /** Coarser than the inner edge's own, so that the two cannot pass for each other. */
-    private static final double OUTER_FLATNESS_SS = 0.02;
+    /** Finer than the inner edge's own, so that an outer edge made with that one fails. */
+    private static final double OUTER_FLATNESS_SS = 0.001;
 
     private enum Edge {
         INNER,
@@ -62,7 +60,7 @@ class ShapeProfileTest extends UnitTest {
 
         /** @return the offset of the edge of {@code shape} at {@code localXSs}, if it has one there */
         OptionalDouble offsetSs(Shape shape, Direction side, double localXSs) {
-            var extents = new StaffExtents(new Footprint(0, LINE_WIDTH_SS));
+            var extents = new StaffExtents();
             var probe = new Footprint(localXSs, 0);
 
             // A limit that no edge reaches, so that an unchanged result means that there is none.
@@ -70,15 +68,15 @@ class ShapeProfileTest extends UnitTest {
             double ySs;
 
             if (this == INNER) {
-                extents.ySet(side, probe, 0);
-                ySs = extents.clearance(side,
+                extents.reserve(side, probe, 0);
+                ySs = extents.innerEdgeYSs(side,
                     new StaffExtents.PlacedProfile(0, ShapeProfile.innerEdge(shape, side)),
                     new SupportPadding(0, 0), limitYSs);
             }
             else {
-                extents.ySetProfile(
+                extents.reserveProfile(
                     side, 0, ShapeProfile.outerEdge(shape, side, OUTER_FLATNESS_SS), 0);
-                ySs = extents.yGet(side, probe, limitYSs);
+                ySs = extents.outermostYSs(side, probe, limitYSs);
             }
 
             return ySs == limitYSs
@@ -103,9 +101,9 @@ class ShapeProfileTest extends UnitTest {
         var offsetSs = offsetCase.edge()
             .offsetSs(offsetCase.shape(), offsetCase.side(), offsetCase.localXSs());
 
-        assertThat(offsetSs.isPresent()).isEqualTo(offsetCase.expectedSs().isPresent());
-        offsetCase.expectedSs().ifPresent(expectedSs ->
-            assertThat(offsetSs.orElseThrow()).isCloseTo(expectedSs, within(TOLERANCE_SS)));
+        offsetCase.expectedSs().ifPresentOrElse(
+            expectedSs -> assertThat(offsetSs).hasValueCloseTo(expectedSs, within(TOLERANCE_SS)),
+            () -> assertThat(offsetSs).isEmpty());
     }
 
     static Stream<OffsetCase> offsetCases() {
@@ -145,7 +143,7 @@ class ShapeProfileTest extends UnitTest {
         var diameterSs = CIRCLE_RADIUS_SS * 2;
         var circle = new Ellipse2D.Double(0, 0, diameterSs, diameterSs);
 
-        DoubleStream.of(0.1, 0.5, 1.0, 1.3, 1.9).forEach(localXSs -> {
+        DoubleStream.of(0.1, 0.5, 0.7, 1.3, 1.9).forEach(localXSs -> {
             var offsetSs = edge.offsetSs(circle, side, localXSs).orElseThrow();
 
             // The circle is its own mirror image, so both sides measure from the same center.

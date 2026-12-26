@@ -34,8 +34,6 @@ import songscribe.dom.Direction;
  * <li>The two sides are independent.</li>
  * <li>A reservation never takes back what another one reserved.</li>
  * <li>A gap between reservations stays open, however narrow.</li>
- * <li>The line runs from X 0 to the line width. A reservation or a query that reaches beyond an
- *     end is cut off there, and one wholly beyond an end is taken at that end.</li>
  * </ul>
  */
 public class StaffExtents {
@@ -51,8 +49,8 @@ public class StaffExtents {
         private final List<Segment> segments;
 
         /**
-         * @param segments at least one, left to right: {@link #clearance} stops at the first one
-         *                 that starts beyond a reservation
+         * @param segments at least one, left to right: {@link #innerEdgeYSs} stops at the first
+         *                 one that starts beyond a reservation
          */
         InnerProfile(List<Segment> segments) {
             this.segments = List.copyOf(segments);
@@ -87,8 +85,6 @@ public class StaffExtents {
         }
 
         /**
-         * The chords are not cut off at the ends of the line.
-         *
          * @param originXSs the line position of the profile's left edge
          * @param direction the side of the staff the element is on
          * @param edgeYSs   the line position of the element's edge that the offsets are from
@@ -141,33 +137,23 @@ public class StaffExtents {
 
     private final List<Chord> aboveBuildings = new ArrayList<>();
     private final List<Chord> belowBuildings = new ArrayList<>();
-    private final Footprint lineFootprint;
-
-    /** @param lineFootprint every X outside it is moved onto its nearer edge */
-    public StaffExtents(Footprint lineFootprint) {
-        this.lineFootprint = lineFootprint;
-    }
 
     /**
      * @param ySs the outer edge of what is reserved
      * @effects reserves, on side {@code direction}, the span of {@code footprint} out to
      *     {@code ySs}
      */
-    public void ySet(Direction direction, Footprint footprint, double ySs) {
-        addBuilding(direction, new Chord(
-            clampToLine(footprint.xSs()), clampToLine(footprint.rightXSs()), ySs, ySs));
+    public void reserve(Direction direction, Footprint footprint, double ySs) {
+        reserveSloped(direction, new Chord(footprint.xSs(), footprint.rightXSs(), ySs, ySs));
     }
 
     /**
      * @effects reserves, on side {@code direction}, the span of {@code chord}, at each X out to
-     *     the Y of the chord there
+     *     the Y of the chord there; a chord of no width reserves its X out to the more outward of
+     *     its two ends
      */
-    public void ySetSloped(Direction direction, Chord chord) {
-        var startXSs = clampToLine(chord.xStartSs());
-        var endXSs = clampToLine(chord.xEndSs());
-
-        addBuilding(direction,
-            new Chord(startXSs, endXSs, chord.valueAt(startXSs), chord.valueAt(endXSs)));
+    public void reserveSloped(Direction direction, Chord chord) {
+        buildingsOn(direction).add(chord);
     }
 
     /**
@@ -177,19 +163,29 @@ public class StaffExtents {
      * @effects reserves, on side {@code direction}, each part of the width that the profile has an
      *     edge for, out to {@code edgeYSs} moved toward the staff by the offset there
      */
-    public void ySetProfile(Direction direction, double xSs, OuterProfile profile, double edgeYSs) {
+    public void reserveProfile(
+        Direction direction, double xSs, OuterProfile profile, double edgeYSs) {
+
         for (var chord : profile.chordsAt(xSs, direction, edgeYSs)) {
-            ySetSloped(direction, chord);
+            reserveSloped(direction, chord);
         }
     }
 
-    private void addBuilding(Direction direction, Chord building) {
-        if (direction.isUp()) {
-            aboveBuildings.add(building);
+    /**
+     * @param limitYSs the result when nothing reaches farther out
+     * @return the more outward of {@code limitYSs} and every reservation on side
+     *     {@code direction}
+     */
+    public double outermostYSs(Direction direction, double limitYSs) {
+        var outermost = outermost(direction);
+        var extremeYSs = limitYSs;
+
+        for (var building : buildingsOn(direction)) {
+            extremeYSs = outermost.applyAsDouble(extremeYSs, building.yStartSs());
+            extremeYSs = outermost.applyAsDouble(extremeYSs, building.yEndSs());
         }
-        else {
-            belowBuildings.add(building);
-        }
+
+        return extremeYSs;
     }
 
     /**
@@ -198,19 +194,18 @@ public class StaffExtents {
      *     {@code direction} over the span of {@code footprint}. A reservation that only touches an
      *     end of the span counts, and a sloped one counts by its Y within the span.
      */
-    public double yGet(Direction direction, Footprint footprint, double limitYSs) {
+    public double outermostYSs(Direction direction, Footprint footprint, double limitYSs) {
         var flat = new PlacedProfile(footprint.xSs(), InnerProfile.flat(footprint.widthSs()));
 
-        return clearance(direction, flat, NO_PADDING, limitYSs);
+        return innerEdgeYSs(direction, flat, NO_PADDING, limitYSs);
     }
 
     /**
-     * LilyPond's {@code Side_position_interface::aligned_side} distance query.
-     * <p>
      * The horizon padding widens each reservation at both ends, never the element's profile.
      * Widening the profile instead would let an element whose inner edge slopes away from a
-     * support it fully covers slip closer than its bounding box would seat it. Unlike LilyPond,
-     * the widened part keeps the Y of the reservation's end rather than tapering back.
+     * support it fully covers slip closer than its bounding box would seat it. Unlike LilyPond's
+     * {@code Side_position_interface::aligned_side}, the widened part keeps the Y of the
+     * reservation's end rather than tapering back.
      *
      * @param limitYSs the result when no reservation demands a place farther out
      * @return the Y of the element's inner bounding edge: the least outward one that is at or
@@ -218,7 +213,7 @@ public class StaffExtents {
      *     widened reservation on side {@code direction}. A reservation that only touches the edge
      *     counts, and a part of the element's width with no edge clears nothing.
      */
-    public double clearance(
+    public double innerEdgeYSs(
         Direction direction, PlacedProfile element, SupportPadding padding, double limitYSs) {
 
         var buildings = buildingsOn(direction);
@@ -227,13 +222,13 @@ public class StaffExtents {
         var outwardPaddingSs = direction.ySign() * padding.paddingSs();
         var xSs = element.xSs();
         var segments = element.profile().segments();
-        var profileStartSs = clampToLine(xSs + segments.getFirst().xStartSs());
-        var profileEndSs = clampToLine(xSs + segments.getLast().xEndSs());
+        var profileStartSs = xSs + segments.getFirst().xStartSs();
+        var profileEndSs = xSs + segments.getLast().xEndSs();
         var extremeYSs = limitYSs;
 
         for (var building : buildings) {
-            var paddedStartSs = clampToLine(building.xStartSs() - horizonPaddingSs);
-            var paddedEndSs = clampToLine(building.xEndSs() + horizonPaddingSs);
+            var paddedStartSs = building.xStartSs() - horizonPaddingSs;
+            var paddedEndSs = building.xEndSs() + horizonPaddingSs;
 
             // Reject a distant building against the profile's whole span before walking its
             // segments. A line holds hundreds of reservations and a script's footprint covers a
@@ -243,14 +238,14 @@ public class StaffExtents {
             }
 
             for (var segment : segments) {
-                var segmentStartSs = clampToLine(xSs + segment.xStartSs());
+                var segmentStartSs = xSs + segment.xStartSs();
 
                 // Segments run left to right, so once one starts beyond the building, so do the rest.
                 if (segmentStartSs > paddedEndSs) {
                     break;
                 }
 
-                var segmentEndSs = clampToLine(xSs + segment.xEndSs());
+                var segmentEndSs = xSs + segment.xEndSs();
 
                 if (segmentEndSs < paddedStartSs) {
                     continue;
@@ -287,26 +282,31 @@ public class StaffExtents {
                 return extremeYSs;
             }
 
+            // Each end counts by its own Y: valueAt gives one Y at the X of a chord of no width.
             var buildingStartSs = building.xStartSs();
 
-            if (buildingStartSs > overlapStartSs && buildingStartSs < overlapEndSs) {
-                extremeYSs =
-                    outermost.applyAsDouble(extremeYSs, demandAt(direction, buildingStartSs));
+            if (buildingStartSs >= overlapStartSs && buildingStartSs <= overlapEndSs) {
+                extremeYSs = outermost.applyAsDouble(
+                    extremeYSs, demandOf(direction, building.yStartSs(), buildingStartSs));
             }
 
             var buildingEndSs = building.xEndSs();
 
-            if (buildingEndSs > overlapStartSs && buildingEndSs < overlapEndSs) {
-                extremeYSs =
-                    outermost.applyAsDouble(extremeYSs, demandAt(direction, buildingEndSs));
+            if (buildingEndSs >= overlapStartSs && buildingEndSs <= overlapEndSs) {
+                extremeYSs = outermost.applyAsDouble(
+                    extremeYSs, demandOf(direction, building.yEndSs(), buildingEndSs));
             }
 
             return extremeYSs;
         }
 
         private double demandAt(Direction direction, double xSs) {
+            return demandOf(direction, building.valueAt(xSs), xSs);
+        }
+
+        private double demandOf(Direction direction, double buildingYSs, double xSs) {
             var offsetSs = segment.offsetSs(xSs - profileOriginXSs);
-            return building.valueAt(xSs) - direction.ySign() * offsetSs;
+            return buildingYSs - direction.ySign() * offsetSs;
         }
     }
 
@@ -318,7 +318,6 @@ public class StaffExtents {
         return direction.isUp() ? Math::min : Math::max;
     }
 
-    /** @param source holds reservations made on the same line footprint */
     public void add(StaffExtents source) {
         aboveBuildings.addAll(source.aboveBuildings);
         belowBuildings.addAll(source.belowBuildings);
@@ -331,7 +330,7 @@ public class StaffExtents {
      *     as if the removed one had never been made
      */
     public StaffExtents without(StaffExtents added) {
-        var remaining = new StaffExtents(lineFootprint);
+        var remaining = new StaffExtents();
         remaining.add(this);
         added.aboveBuildings.forEach(remaining.aboveBuildings::remove);
         added.belowBuildings.forEach(remaining.belowBuildings::remove);
@@ -343,12 +342,7 @@ public class StaffExtents {
      * @effects the reservations above the staff become those that {@code source} holds there now,
      *     and those below are unchanged. A later reservation in either does not reach the other.
      */
-    public void copyTopFrom(StaffExtents source) {
+    public void copyAboveFrom(StaffExtents source) {
         aboveBuildings.clear();
         aboveBuildings.addAll(source.aboveBuildings);
-    }
-
-    private double clampToLine(double xSs) {
-        return Math.clamp(xSs, lineFootprint.xSs(), lineFootprint.rightXSs());
-    }
-}
+    }}

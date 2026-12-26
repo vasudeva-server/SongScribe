@@ -359,7 +359,7 @@ public final class HitRegionBuilder {
 
         var totalDepthSs =
             BeamMetrics.beamStackHeightSs(beam.beamStackCount(), beamLayout.thickeningSs());
-        var innerOffsetSs = direction.isUp() ? totalDepthSs : -totalDepthSs;
+        var innerOffsetSs = -direction.ySign() * totalDepthSs;
 
         return boundingBoxSs(
             leftXSs, outerLeftYSs,

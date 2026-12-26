@@ -267,7 +267,9 @@ public final class TupletGeometry {
      * What one spanned column that is not a rest presents to a tuplet bracket.
      *
      * @param topYSs  the top of the column without its scripts, so that no script is projected from
-     *                an arm edge; a top below the staff-top ceiling is raised to it
+     *                an arm edge; a top below the staff-top ceiling, which lies
+     *                {@link TupletMetrics#STAFF_PADDING_SS} above the top line of the staff, is
+     *                raised to it
      * @param scripts the scripts of the column that the bracket clears
      */
     public record ColumnObstacle(ElementColumn column, double topYSs, List<ScriptObstacle> scripts) {

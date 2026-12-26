@@ -100,6 +100,8 @@ when the user changes the decision.
 - A title from lyric words capitalizes each word after the first, and each part of a hyphenated word
   after its first part. It drops a comma, semicolon, colon, hyphen, dash, period or ellipsis from its
   end, and keeps a question mark, an exclamation mark and a closing quotation mark or bracket.
+- The lyrics of a line keep their gap from the lowest note head, stem, tie, staccato or accent, and ignore
+  accidentals. A sharp or a natural on a low note can enter the row of lyrics.
 
 **Page and display**
 
@@ -364,6 +366,10 @@ when the user changes the decision.
   number does nothing.
 - A mark placed after a tuplet, such as a tempo mark, a dynamic, a hairpin or an ending, keeps its normal
   gap from the whole bracket, the two arms included, and not only from the part over the notes.
+- Over a slope that rises past its edge, such as a tuplet bracket or a tie, a hairpin, an ending, a tempo mark,
+  a beat change, an annotation or the attribution keeps its gap from the height that the slope reaches 0.75
+  staff space beyond that edge. A dynamic keeps its gap only from the part of the slope directly under it.
+  The difference is intended.
 
 **Trills**
 

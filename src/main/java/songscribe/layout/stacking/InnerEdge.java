@@ -23,8 +23,10 @@ package songscribe.layout.stacking;
 import songscribe.dom.Direction;
 
 /**
- * Where an element's staff-facing edge lies: the side of the staff, the edge's Y, and the margin
- * recorded with the element's layout.
+ * Where an element's staff-facing edge lies.
+ *
+ * @param marginSs the gap on the staff side of the edge, which the clickable area of a thin mark
+ *                 takes in; 0 for none
  */
 record InnerEdge(Direction direction, double ySs, double marginSs) {
 }

@@ -26,4 +26,4 @@ A note-attached decoration such as a staccato, an accent, a fermata or a trill. 
 
 ## Support
 
-A reservation lying under an element's inner edge that the element must clear by its padding. The staff line itself is not a support. Modeled by `StaffExtents`.
+A reservation lying under an element's inner edge that the element must clear by its padding. The staff line itself is not a support. Modeled by `Chord`.

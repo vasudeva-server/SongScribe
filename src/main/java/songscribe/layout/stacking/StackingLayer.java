@@ -25,22 +25,20 @@ import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.OffsetMark;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.CollisionRegion;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.MarkRegions;
 import songscribe.layout.StaffExtents;
 
-import static songscribe.layout.stacking.StackingUtils.BOTTOM_STAFF_LINE_POSITION;
 import static songscribe.layout.stacking.StackingUtils.STACCATO_QUANTIZE_ZONE_SS;
 import static songscribe.layout.stacking.StackingUtils.STAFF_BOT_INK_Y_SS;
 import static songscribe.layout.stacking.StackingUtils.STAFF_TOP_INK_Y_SS;
 import static songscribe.layout.stacking.StackingUtils.STRUCTURAL_HORIZONTAL_MARGIN_SS;
-import static songscribe.layout.stacking.StackingUtils.TOP_STAFF_LINE_POSITION;
 import static songscribe.layout.stacking.StackingUtils.anchorCeilingSs;
 import static songscribe.layout.stacking.StackingUtils.anchorFloorSs;
-import static songscribe.layout.stacking.StackingUtils.staccatoAnchorCeilingSs;
-import static songscribe.layout.stacking.StackingUtils.staccatoAnchorFloorSs;
+import static songscribe.layout.stacking.StackingUtils.staccatoCenterYSs;
 
 /**
  * One {@link StaffExtents} layer and the decoration table its placements are recorded into, with
@@ -48,9 +46,9 @@ import static songscribe.layout.stacking.StackingUtils.staccatoAnchorFloorSs;
  * {@link #extents()} and records its {@link LayoutResult.DecorationLayout.Plain}; a method named
  * {@code reserve…} reserves it and returns the placement for the caller to wrap and record.
  * <p>
- * Reserve-edge / return convention, shared by every placing method: the reservation is written at
- * the element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds
- * its own margin. A placing method that returns a number returns that outer Y.
+ * Reserve-edge convention, shared by every placing method: the reservation is written at the
+ * element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds its
+ * own margin.
  */
 final class StackingLayer {
 
@@ -67,30 +65,44 @@ final class StackingLayer {
     }
 
     /**
-     * The placement is reserved and returned, not recorded, for a caller that records it as a
-     * {@link LayoutResult.DecorationLayout.Typeset}. The mark is reserved as one flat box that
-     * bounds its regions, so the space beside a shorter region is not open to later marks.
+     * The mark clears everything already reserved on the staff side of each of its regions by at
+     * least the margin of {@code anchor}, and the space beside a shorter region stays open to later
+     * marks.
      *
      * @param xSs the X of the mark's left edge on the line
+     * @return the placement, whose Y is the top edge of the mark and whose height is the full height
+     *         of the mark
      */
-    LayoutResult.DecorationLayout.Plain reserveAtAnchor(
+    LayoutResult.DecorationLayout.Plain reserve(
         MarkRegions regions, double xSs, StaffAnchor anchor) {
 
-        var footprint = new Footprint(xSs, regions.widthSs());
-        var outline = Outline.flat(footprint);
-        var placed = placementAtInnerEdge(
-            regions.heightSs(), outline, anchoredInnerEdge(footprint, anchor));
-        reserve(anchor.direction(), placed, outline.outer());
+        var direction = anchor.direction();
+        var demandedTopsYSs = regions.all().stream()
+            .mapToDouble(region -> anchoredInnerEdgeYSs(region.footprintAt(xSs), anchor)
+                - edgeOffsetYSs(region, direction.opposite()));
+        var topYSs = (direction.isUp() ? demandedTopsYSs.min() : demandedTopsYSs.max())
+            .orElseThrow();
 
-        return placed;
+        for (var region : regions.all()) {
+            extents.reserve(
+                direction, region.footprintAt(xSs), topYSs + edgeOffsetYSs(region, direction));
+        }
+
+        return new LayoutResult.DecorationLayout.Plain(
+            xSs, topYSs, regions.widthSs(), regions.heightSs(), anchor.marginSs());
     }
 
-    private InnerEdge anchoredInnerEdge(Footprint footprint, StaffAnchor anchor) {
+    /** @return the offset, from the top edge of the mark, of the edge that faces {@code facing} */
+    private static double edgeOffsetYSs(CollisionRegion region, Direction facing) {
+        return facing.isUp() ? region.yOffsetSs() : region.bottomYSs();
+    }
+
+    InnerEdge anchoredInnerEdge(Footprint footprint, StaffAnchor anchor) {
         return new InnerEdge(
             anchor.direction(), anchoredInnerEdgeYSs(footprint, anchor), anchor.marginSs());
     }
 
-    double anchoredInnerEdgeYSs(Footprint footprint, StaffAnchor anchor) {
+    private double anchoredInnerEdgeYSs(Footprint footprint, StaffAnchor anchor) {
         var direction = anchor.direction();
         var staffPosition = anchor.staffPosition();
         var anchorSs = direction.isUp()
@@ -102,42 +114,34 @@ final class StackingLayer {
     }
 
     /**
-     * Within the staff, the dot's <em>center</em>, not its edge, sits at
-     * {@link StackingUtils#staccatoAnchorCeilingSs} or {@link StackingUtils#staccatoAnchorFloorSs}.
-     * <p>
-     * The dot reserves the outer edge of {@code outline}, its round outline, rather than the top
-     * of its box. Both placement branches reserve it, and must stay in step.
+     * Inside the staff the dot is placed by its center, and the room it reserves is its round
+     * outline, not its box.
      */
-    <E extends OffsetMark & IntrinsicHeight> double stackStaccato(
+    <E extends OffsetMark & IntrinsicHeight> void stackStaccato(
         E element, Outline outline, AlignedSide side, StaffPosition staffPosition) {
 
         var direction = side.direction();
         var atOrBeyondStaffEdge = direction.isUp()
-            ? staffPosition.value() <= TOP_STAFF_LINE_POSITION.value()
-            : staffPosition.value() >= BOTTOM_STAFF_LINE_POSITION.value();
+            ? staffPosition.isAtOrAboveTopStaffLine()
+            : staffPosition.isAtOrBelowBottomStaffLine();
 
+        // Both branches must reserve the same outline, or an accent stands at a different distance
+        // from the dot of a note inside the staff than from that of a note at its edge.
         if (atOrBeyondStaffEdge) {
-            return placeAndReserveClamped(element, outline, side);
+            stackClamped(element, outline, side);
         }
-
-        var centerSs = direction.isUp()
-            ? staccatoAnchorCeilingSs(staffPosition)
-            : staccatoAnchorFloorSs(staffPosition);
-
-        return stackAtCenter(element, outline, side, centerSs);
+        else {
+            stackAtCenter(element, outline, side, staccatoCenterYSs(staffPosition, direction));
+        }
     }
 
-    /**
-     * An element may have a sloped inner edge and still reserve a flat outer one — the accent
-     * does — in which case nothing that later stacks outside it can nestle into its slope.
-     */
-    <E extends OffsetMark & IntrinsicHeight> double placeAndReserveClamped(
+    <E extends OffsetMark & IntrinsicHeight> void stackClamped(
         E element, Outline outline, AlignedSide side) {
 
         var edge = new InnerEdge(
             side.direction(), clampedInnerEdgeYSs(outline, side), side.paddingSs());
 
-        return placeAtInnerEdge(element, outline, edge);
+        stackAtInnerEdge(element, outline, edge);
     }
 
     double clampedInnerEdgeYSs(Outline outline, AlignedSide side) {
@@ -147,67 +151,27 @@ final class StackingLayer {
         var staffEdgeYSs = direction.isUp() ? STAFF_TOP_INK_Y_SS : STAFF_BOT_INK_Y_SS;
         var staffInnerYSs = staffEdgeYSs + direction.ySign() * side.staffPaddingSs();
 
-        return extents.clearance(
+        return extents.innerEdgeYSs(
             direction, outline.placedInner(), side.supportPadding(), staffInnerYSs);
     }
 
-    /**
-     * The inner edge need not be the one this element would demand on its own: a caller placing
-     * several elements on one shared baseline computes one Y for the group.
-     */
-    <E extends OffsetMark & IntrinsicHeight> double placeAtInnerEdge(
+    <E extends OffsetMark & IntrinsicHeight> void stackAtInnerEdge(
         E element, Outline outline, InnerEdge edge) {
 
-        var placed = placementAtInnerEdge(element.intrinsicHeightSs(), outline, edge);
-
-        return reserveAndRecord(edge.direction(), element, placed, outline.outer());
-    }
-
-    /**
-     * The mark clears everything already reserved beneath every one of its regions by at least
-     * {@code marginSs}, and the space beside a shorter region stays open to later marks.
-     *
-     * @param xSs the X of the mark's left edge on the line
-     * @return the placement, whose Y is the top edge of the mark and whose height is the full height
-     *         of the mark
-     */
-    LayoutResult.DecorationLayout.Plain reserveAbove(
-        MarkRegions regions, double xSs, StaffPosition staffPosition, double marginSs) {
-
-        var anchorSs = anchorCeilingSs(staffPosition);
-
-        var elementYSs = regions.all().stream()
-            .mapToDouble(region -> {
-                var regionTopSs =
-                    expandedExtentYSs(Direction.UP, region.footprintAt(xSs), anchorSs);
-
-                return regionTopSs - marginSs - region.bottomYSs();
-            })
-            .min()
-            .orElseThrow();
-
-        for (var region : regions.all()) {
-            extents.ySet(Direction.UP, region.footprintAt(xSs), elementYSs + region.yOffsetSs());
-        }
-
-        return new LayoutResult.DecorationLayout.Plain(
-            xSs, elementYSs, regions.widthSs(), regions.heightSs(), marginSs);
-    }
-
-    private static LayoutResult.DecorationLayout.Plain placementAtInnerEdge(
-        double heightSs, Outline outline, InnerEdge edge) {
-
-        var elementTopYSs = edge.direction().isUp() ? edge.ySs() - heightSs : edge.ySs();
+        var direction = edge.direction();
+        var heightSs = element.intrinsicHeightSs();
+        var topYSs = direction.isUp() ? edge.ySs() - heightSs : edge.ySs();
         var footprint = outline.footprint();
+        var placed = new LayoutResult.DecorationLayout.Plain(
+            footprint.xSs(), topYSs, footprint.widthSs(), heightSs, edge.marginSs());
 
-        return new LayoutResult.DecorationLayout.Plain(
-            footprint.xSs(), elementTopYSs, footprint.widthSs(), heightSs, edge.marginSs());
+        reserveAndRecord(direction, element, placed, outline.outer());
     }
 
     /**
      * @param side its staff-padding is unused
      */
-    private <E extends OffsetMark & IntrinsicHeight> double stackAtCenter(
+    private <E extends OffsetMark & IntrinsicHeight> void stackAtCenter(
         E element, Outline outline, AlignedSide side, double centerSs) {
 
         var direction = side.direction();
@@ -226,7 +190,7 @@ final class StackingLayer {
         // sloped thing that can lie beneath the innermost script — a widened query would instead read
         // the chord's interior up to the horizon padding beyond the dot, where a dilated support
         // holds the chord's endpoint height flat.
-        var innerEdgeYSs = extents.clearance(direction, outline.placedInner(),
+        var innerEdgeYSs = extents.innerEdgeYSs(direction, outline.placedInner(),
             side.supportPadding(), centerSs - halfHeightOutwardSs);
 
         // LilyPond quantize-position: snap the dot center outward to the next off-line space. The
@@ -239,39 +203,32 @@ final class StackingLayer {
         var placed = new LayoutResult.DecorationLayout.Plain(
             footprint.xSs(), centerYSs - heightSs / 2.0, footprint.widthSs(), heightSs, marginSs);
 
-        return reserveAndRecord(direction, element, placed, outline.outer());
+        reserveAndRecord(direction, element, placed, outline.outer());
     }
 
-    private double reserveAndRecord(
+    private void reserveAndRecord(
         Direction direction,
         OffsetMark element,
         LayoutResult.DecorationLayout.Plain placed,
         StaffExtents.OuterProfile reserveProfile) {
 
-        decorationLayouts.putPlain(element, placed);
-
-        return reserve(direction, placed, reserveProfile);
-    }
-
-    private double reserve(
-        Direction direction,
-        LayoutResult.DecorationLayout.Plain placed,
-        StaffExtents.OuterProfile reserveProfile) {
-
         var reserveEdgeYSs = direction.isUp() ? placed.ySs() : placed.ySs() + placed.heightSs();
-        extents.ySetProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
 
-        return reserveEdgeYSs;
+        decorationLayouts.putPlain(element, placed);
+        extents.reserveProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
     }
 
     /**
-     * <strong>Structural and system elements only.</strong> Every note-attached element resolves its
-     * supports through {@link StaffExtents#clearance} instead. This widens the <em>query</em>;
-     * {@code clearance} dilates each <em>reservation</em>, as LilyPond does. The two diverge only
-     * against a sloped reservation. Prefer {@code clearance} for anything new.
+     * <strong>Structural and system elements only.</strong> This widens the <em>query</em>;
+     * {@link StaffExtents#innerEdgeYSs} widens each <em>reservation</em>, as LilyPond does. The two
+     * differ only against a sloped reservation. The wider look is intended: a mark placed at a
+     * {@link StaffAnchor} keeps its gap from the height that a slope reaches
+     * {@value StackingUtils#STRUCTURAL_HORIZONTAL_MARGIN_SS} staff spaces beyond the edge of the
+     * mark. Do not replace this with {@code innerEdgeYSs}, which would seat the mark closer over a
+     * slope.
      */
     private double expandedExtentYSs(Direction direction, Footprint footprint, double limitYSs) {
-        return extents.yGet(
+        return extents.outermostYSs(
             direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS), limitYSs);
     }
 

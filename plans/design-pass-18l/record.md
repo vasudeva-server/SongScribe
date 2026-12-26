@@ -32,7 +32,7 @@ Tests, the target's test classes:
 | 4 Contracts | ✅ | n/a | — | No domain promise: every new clause is geometry, or stated at the start commit |
 | 5 Tests and test-only surface | ✅ | n/a | — | `StaffExtentsTest`, `ShapeProfileTest`; `TupletGeometryTest` takes a chord's slope from its ends |
 | 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; mutation not run. `Chord.slopeSs()`, which `findings-2.md` D1 names, had no caller after step 3 and is deleted |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | 45 findings fixed, no workaround. The skyline holds no line width, so on a line too long for the staff, marks past the end no longer push each other or a visible mark, and the line gets no extra height. Every mark made of boxes is placed by `StackingLayer.reserve`; the lowest point below the staff is read from the skyline. A chord of no width is valid. The user decided: the lyrics ignore accidentals; hairpins and similar marks keep their wider look over a slope. The advisor declined three findings: test tolerances differ on purpose, `ShapeProfileTest` reads through the skyline, the zero margin of the trill is right |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -55,8 +55,5 @@ Tests, the target's test classes:
   18n keeps a copy.
 
 ## Findings raised
-
-- **→ Step 7.** `HitRegionBuilder.java:366`, `StemGeometry.java:69` and `StemGeometry.java:80` negate a
-  distance by hand on `direction.isUp()`, which `Direction.ySign()` expresses.
 
 ## Domain promises decided

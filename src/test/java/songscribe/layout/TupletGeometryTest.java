@@ -281,13 +281,13 @@ class TupletGeometryTest extends UnitTest {
         Supplier<StaffElement> rest = () -> quaverRest();
 
         return Stream.of(
-            new ClearanceCase("a rising contour",
+            new ClearanceCase("a rising contour makes the line rise by its slope",
                 List.of(
                     new Spanned(low, 0, LOW_TOP_Y_SS),
                     new Spanned(middle, NEAR_X_SS, MIDDLE_TOP_Y_SS),
                     new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
                 contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, 0, FAR_X_SS, FAR_X_SS)),
-            new ClearanceCase("a falling contour",
+            new ClearanceCase("a falling contour makes the line fall by its slope",
                 List.of(
                     new Spanned(high, 0, HIGH_TOP_Y_SS),
                     new Spanned(low, FAR_X_SS, LOW_TOP_Y_SS)),
@@ -305,11 +305,16 @@ class TupletGeometryTest extends UnitTest {
             new ClearanceCase("level over a single note",
                 List.of(new Spanned(low, 0, LOW_TOP_Y_SS)),
                 0),
-            new ClearanceCase("never steeper than the limit",
+            new ClearanceCase("a rise is never steeper than the limit",
                 List.of(
                     new Spanned(() -> quaver(VERY_LOW_POSITION, DOWN), 0, LOW_TOP_Y_SS),
                     new Spanned(() -> quaver(VERY_HIGH_POSITION, DOWN), NEAR_X_SS, VERY_HIGH_TOP_Y_SS)),
                 -TupletMetrics.MAX_SLOPE_FACTOR * NEAR_X_SS),
+            new ClearanceCase("a fall is never steeper than the limit",
+                List.of(
+                    new Spanned(() -> quaver(VERY_HIGH_POSITION, DOWN), 0, VERY_HIGH_TOP_Y_SS),
+                    new Spanned(() -> quaver(VERY_LOW_POSITION, DOWN), NEAR_X_SS, LOW_TOP_Y_SS)),
+                TupletMetrics.MAX_SLOPE_FACTOR * NEAR_X_SS),
             new ClearanceCase("a rest, a barline and two notes: the contour is read from the notes",
                 new EndElement(rest, 0),
                 List.of(
@@ -318,14 +323,14 @@ class TupletGeometryTest extends UnitTest {
                     new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
                 new EndElement(high, FAR_X_SS),
                 contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, NEAR_X_SS, FAR_X_SS, FAR_X_SS)),
-            new ClearanceCase("a rest and two notes",
+            new ClearanceCase("a rest before two notes does not count toward the slope",
                 new EndElement(rest, 0),
                 List.of(
                     new Spanned(low, NEAR_X_SS, LOW_TOP_Y_SS),
                     new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
                 new EndElement(high, FAR_X_SS),
                 contourRiseSs(HIGH_TOP_Y_SS - LOW_TOP_Y_SS, NEAR_X_SS, FAR_X_SS, FAR_X_SS)),
-            new ClearanceCase("two notes and a rest",
+            new ClearanceCase("a rest after two notes does not count toward the slope",
                 new EndElement(low, 0),
                 List.of(
                     new Spanned(low, 0, LOW_TOP_Y_SS),
