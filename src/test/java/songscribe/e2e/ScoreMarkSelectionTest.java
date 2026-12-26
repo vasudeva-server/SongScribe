@@ -20,8 +20,10 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Rectangle2D;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -37,11 +39,17 @@ import songscribe.Strings;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.Direction;
 import songscribe.dom.FermataAttachment;
+import songscribe.dom.Hairpin;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
+import songscribe.layout.DecorationLayout;
+import songscribe.layout.DecorationLayouts;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.renderer.ScoreColors;
 
@@ -93,6 +101,83 @@ class ScoreMarkSelectionTest extends E2ETest {
         public String toString() {
             return description;
         }
+    }
+
+    @Test
+    void testAClickBetweenANoteAndTheArticulationBelowItSelectsTheArticulationAndAClickUnderItDoesNot() {
+        score.loadFixture(SongFixture.ARTICULATION_BELOW_NOTE);
+        var note = SongFixture.ARTICULATION_BELOW_NOTE.at(Place.ACCENT_NOTE);
+        var target = hitRegions.articulationTarget(note, ArticulationType.ACCENT);
+        score.enterSelectMode();
+        // The gap between an accent and its note is a few pixels only at a high zoom, where the note
+        // is no longer in view.
+        score.zoomTo(ZoomStop.PERCENT_400);
+        score.scrollToAQuarterOfTheViewWidth(note);
+
+        Function<DecorationLayouts, DecorationLayout.Plain> accent = layouts -> layouts.requirePlain(
+            ((NoteElement) score.song().elementAt(note)).getArticulations().iterator().next());
+
+        app.clickAt(pointByMark(note.lineIndex(), accent, Direction.UP, ClickSide.IN_THE_GAP));
+
+        assertThat(hitRegions.selectedTarget()).as("a click in the gap selects the accent").isEqualTo(target);
+
+        app.clickAt(pointByMark(note.lineIndex(), accent, Direction.UP, ClickSide.BEYOND_THE_MARK));
+
+        assertThat(hitRegions.selectedTarget()).as("a click under the accent deselects it").isNull();
+        app.restoreWindow();
+    }
+
+    @Test
+    void testAClickBetweenAHairpinAndTheStaffSelectsTheHairpinAndAClickOverItDoesNot() {
+        score.loadFixture(SongFixture.HAIRPINS);
+        score.enterSelectMode();
+        Function<DecorationLayouts, DecorationLayout.Plain> hairpin =
+            layouts -> layouts.plainsOf(Hairpin.class).getFirst().getValue();
+
+        app.clickAt(pointByMark(FIRST_LINE, hairpin, Direction.DOWN, ClickSide.IN_THE_GAP));
+
+        assertThat(hitRegions.selectedTarget())
+            .as("a click in the gap selects the hairpin")
+            .isInstanceOf(HitTarget.Hairpin.class);
+
+        app.clickAt(pointByMark(FIRST_LINE, hairpin, Direction.DOWN, ClickSide.BEYOND_THE_MARK));
+
+        assertThat(hitRegions.selectedTarget()).as("a click over the hairpin deselects it").isNull();
+    }
+
+    /** Where a click lands beside a mark, in relation to the gap between it and what it stands clear of. */
+    private enum ClickSide {
+        IN_THE_GAP,
+        BEYOND_THE_MARK
+    }
+
+    /**
+     * A point beside the ink of a mark: halfway across the gap, or as far past the other side of the
+     * ink as that gap is deep.
+     *
+     * @param towardSupport from the mark to the note or the staff that it stands clear of
+     */
+    private Point pointByMark(
+        int lineIndex,
+        Function<DecorationLayouts, DecorationLayout.Plain> mark,
+        Direction towardSupport,
+        ClickSide side
+    ) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = score.lineComponentOf(lineIndex);
+            var layout = mark.apply(lineComponent.requireLayoutResult().decorationLayouts());
+            var inkSs = layout.inkRectSs();
+            var gapSs = layout.clearance().depthSs();
+            var gapEdgeYSs = towardSupport.isUp() ? inkSs.getMinY() : inkSs.getMaxY();
+            var farEdgeYSs = towardSupport.isUp() ? inkSs.getMaxY() : inkSs.getMinY();
+            var ySs = switch (side) {
+                case IN_THE_GAP -> gapEdgeYSs + towardSupport.ySign() * gapSs / 2;
+                case BEYOND_THE_MARK -> farEdgeYSs - towardSupport.ySign() * gapSs;
+            };
+
+            return score.layoutCenterOnScreen(
+                lineComponent, new Rectangle2D.Double(inkSs.getCenterX(), ySs, 0, 0));
+        });
     }
 
     static Stream<DeleteCase> deleteCases() {

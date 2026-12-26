@@ -37,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.Strings;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
@@ -110,6 +111,23 @@ class PreviewTest extends E2ETest {
         var hover = requirePreviewHover();
         assertThat(hover.insertionIndex()).as("the preview stays after the first note").isEqualTo(gapIndex);
         assertThat(hover.overElementX()).as("the pointer is over no element").isFalse();
+    }
+
+    @Test
+    void testAClickOnANoteThatAnOffsetMovedAnotherNotePastReplacesThatNote() {
+        var fixture = SongFixture.BEAMED_TRIPLETS_NUDGED_PAST_NEIGHBORS;
+        score.loadFixture(fixture);
+        var secondNoteIndex = fixture.at(Place.FIRST_NOTE).elementIndex() + 1;
+        var secondNote = new ElementLocation(FIRST_LINE, secondNoteIndex);
+        var elementsBefore = score.elementCount(FIRST_LINE);
+
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        app.clickAt(score.elementScreenPoint(secondNote));
+
+        assertThat(score.elementCount(FIRST_LINE)).as("the click enters no new note").isEqualTo(elementsBefore);
+        assertThat(score.elementsOf(FIRST_LINE).get(secondNoteIndex).getType())
+            .as("the click replaces the note under the pointer")
+            .isEqualTo(ElementType.CROTCHET);
     }
 
     @Test

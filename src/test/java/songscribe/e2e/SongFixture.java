@@ -41,6 +41,10 @@ enum SongFixture {
     ANNOTATION_ABOVE_EMPTY_LINE("annotation-above-empty-line", Map.of(
         Place.ANNOTATED_NOTE, onFirstLine(1))),
 
+    /** A note below the staff, with an accent below it. */
+    ARTICULATION_BELOW_NOTE("articulation-below-note", Map.of(
+        Place.ACCENT_NOTE, onFirstLine(0))),
+
     /**
      * An old-format file of one line: a tempo change stands on a barline, and a fermata on a
      * breath mark.

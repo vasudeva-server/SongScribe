@@ -136,7 +136,9 @@ public final class TupletRenderer {
                     numberBaselineYSs = numberYSs - inkBounds.getCenterY();
                 }
 
-                var numberXSs = (float) (gapCenterXSs - inkBounds.getCenterX());
+                // Do not subtract the ink's center X instead: the ink of most digits does not start
+                // at the origin, so the digit stands slightly off center, and this is intended.
+                var numberXSs = (float) (gapCenterXSs - inkBounds.getWidth() / 2.0);
                 g2.drawGlyphVector(glyphVector, numberXSs, (float) numberBaselineYSs);
             }
         }

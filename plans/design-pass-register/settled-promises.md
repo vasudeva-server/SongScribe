@@ -366,6 +366,10 @@ when the user changes the decision.
   notes. A selection of only some of the notes inside one tuplet offers nothing.
 - The tuplet menu checks a number only when the selection is exactly that tuplet. A click on the checked
   number does nothing.
+- The number of a tuplet is drawn from half the width of its ink left of the center of the beam or of the
+  gap in the bracket, with no correction for where the ink of the digit starts. Some digits then stand up to
+  a tenth of a staff space off the center, and the clickable area, which is centered, does not match the
+  digit exactly. The user saw both and chose this one: do not center the ink.
 - A mark placed after a tuplet, such as a tempo mark, a dynamic, a hairpin or an ending, keeps its normal
   gap from the whole bracket, the two arms included, and not only from the part over the notes.
 - Over a slope that rises past its edge, such as a tuplet bracket or a tie, a hairpin, an ending, a tempo mark,

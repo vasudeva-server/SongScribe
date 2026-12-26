@@ -115,6 +115,8 @@ final class ScoreDriver {
     /** How far past the clef's left edge a click on a staff header lands. */
     private static final double INTO_CLEF_SS = 1.0;
 
+    private static final int VIEW_WIDTHS_PER_NOTE_OFFSET = 4;
+
     private static final int HOST_TIMEOUT_MS = 5_000;
 
     private final AppDriver app;
@@ -631,6 +633,15 @@ final class ScoreDriver {
     void scrollViewTo(Point position) {
         GuiActionRunner.execute(() -> viewport().setViewPosition(position));
         app.pause();
+    }
+
+    /** Vertically, the element goes to the center of the view. */
+    void scrollToAQuarterOfTheViewWidth(ElementLocation location) {
+        var bounds = elementBoundsInView(location);
+        var view = viewRect();
+        scrollViewTo(new Point(
+            Math.max(0, (int) bounds.getCenterX() - view.width / VIEW_WIDTHS_PER_NOTE_OFFSET),
+            Math.max(0, (int) bounds.getCenterY() - view.height / 2)));
     }
 
     /** The bounds are in the coordinates of the viewport's view. */

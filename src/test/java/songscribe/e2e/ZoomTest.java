@@ -38,7 +38,6 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
-import songscribe.dom.ElementLocation;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
@@ -58,8 +57,6 @@ class ZoomTest extends E2ETest {
 
     /** Enough notches to take the zoom from {@link #STOP_BELOW_THE_HIGHEST} to the highest. */
     private static final int ROTATION_IN_TO_THE_HIGHEST = -20;
-
-    private static final int VIEW_WIDTHS_PER_NOTE_OFFSET = 4;
 
     @Test
     void testEachZoomControlChangesTheScoreAndTheOthersFollow() {
@@ -115,7 +112,7 @@ class ZoomTest extends E2ETest {
         score.loadFixture(SongFixture.MANY_LINES);
         score.zoomTo(STOP_BELOW_THE_HIGHEST);
         var note = SongFixture.MANY_LINES.at(SongFixture.Place.SECOND_NOTE_OF_THIRD_LINE);
-        scrollToAQuarterOfTheViewWidth(note);
+        score.scrollToAQuarterOfTheViewWidth(note);
         var pointer = score.elementScreenPoint(note);
 
         var view = score.viewRect();
@@ -210,15 +207,6 @@ class ZoomTest extends E2ETest {
 
     private ZoomStatusBarPanel zoomPanel() {
         return app.robot().finder().findByType(ZoomStatusBarPanel.class);
-    }
-
-    /** Vertically, the element goes to the center of the view. */
-    private void scrollToAQuarterOfTheViewWidth(ElementLocation location) {
-        var bounds = score.elementBoundsInView(location);
-        var view = score.viewRect();
-        score.scrollViewTo(new Point(
-            Math.max(0, (int) bounds.getCenterX() - view.width / VIEW_WIDTHS_PER_NOTE_OFFSET),
-            Math.max(0, (int) bounds.getCenterY() - view.height / 2)));
     }
 
     private Point inView(Point screenPoint) {
