@@ -48,8 +48,11 @@ import songscribe.ui.FlatLafKey;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.component.ChevronMenuButton;
+import songscribe.ui.component.Columns;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NonBlankTextArea;
+import songscribe.ui.component.Rows;
+import songscribe.util.UIUtils;
 
 /**
  * Edits the annotation on an element.
@@ -74,11 +77,11 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     private static final String ANNOTATION_FILE = "annotations";
     private static final int DOWN_ROWS = 3;
     private static final int UP_ROWS = 1;
-    private static final int TEXT_COLUMNS = 24;
+    private static final Columns TEXT_COLUMNS = new Columns(24);
     private static final String ACCEPT_ACTION_KEY = "annotation-accept";
     private static final KeyStroke ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
 
-    private final NonBlankTextArea textArea = new NonBlankTextArea(DOWN_ROWS, TEXT_COLUMNS);
+    private final NonBlankTextArea textArea = new NonBlankTextArea(new Rows(DOWN_ROWS), TEXT_COLUMNS);
     private final Property<String> text;
     private final Property<Annotation.Alignment> alignment;
     private final Property<Direction> placement;
@@ -200,7 +203,6 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
     private void showDraft() {
         text.set(draft.shownText());
-        textArea.rememberCurrentText();
     }
 
     /**
@@ -226,11 +228,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
         @Override
         public void actionPerformed(ActionEvent event) {
-            var defaultButton = textArea.getRootPane().getDefaultButton();
-
-            if (defaultButton != null) {
-                defaultButton.doClick();
-            }
+            UIUtils.pressDefaultButton(textArea);
         }
     }
 

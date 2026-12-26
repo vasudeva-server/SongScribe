@@ -25,6 +25,7 @@ import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
+import songscribe.ui.component.Columns;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NonBlankTextField;
 
@@ -45,7 +46,7 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
 
     public static final String VALUE_FIELD = "value-field";
 
-    private static final int FIELD_COLUMNS = 24;
+    private static final Columns FIELD_COLUMNS = new Columns(24);
 
     private final NonBlankTextField field = new NonBlankTextField(FIELD_COLUMNS);
     private final Property<String> text = Controls.text(field, Timing.WHILE_TYPING);
@@ -70,7 +71,6 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
     @Override
     protected void populate(OtherValue values) {
         text.set(values.text());
-        field.rememberCurrentText();
     }
 
     @Override

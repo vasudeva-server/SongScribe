@@ -35,7 +35,7 @@ import javax.swing.event.ListSelectionListener;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
 
-import songscribe.ui.component.MyJTextField;
+import songscribe.ui.component.BaseTextField;
 import songscribe.ui.dialog.fontchooser.model.FamilyListModel;
 
 public class FamilyPane extends JPanel {
@@ -70,7 +70,7 @@ public class FamilyPane extends JPanel {
         gridBagConstraints.insets = new Insets(0, 0, 5, 0);
         gridBagConstraints.weightx = 1.0;
 
-        var searchField = new MyJTextField();
+        var searchField = new BaseTextField();
         searchField.setMargin(new Insets(4, 4, 4, 4));
         searchField.putClientProperty(
             FlatClientProperties.PLACEHOLDER_TEXT,

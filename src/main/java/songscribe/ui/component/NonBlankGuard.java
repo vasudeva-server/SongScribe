@@ -29,33 +29,27 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 /**
- * An {@link InputVerifier} for a field that may not be left blank. Install it with
- * {@code field.setInputVerifier(new NonBlankGuard(field))}.
+ * An {@link InputVerifier} for a field that may not be left blank.
  *
  * <p>When focus leaves the field blank, an alert says so, and the field gets its last remembered
  * text back. It stays blank when it never had any, so the dialog must still refuse a blank value.
  * The field never carries leading or trailing whitespace once focus has left it.
  *
- * <p>Whoever populates the field gives the guard the value it restores, by calling
- * {@link #rememberCurrentText()}. Blank, not empty, is the test: a field without
+ * <p>Blank, not empty, is the test: a field without
  * {@linkplain TextRule#hasVisibleText visible text} has no value.
  */
-public final class NonBlankGuard extends InputVerifier {
+final class NonBlankGuard extends InputVerifier {
 
     private final JTextComponent field;
     private String previousText;
 
-    public NonBlankGuard(JTextComponent field) {
+    NonBlankGuard(JTextComponent field) {
         this.field = field;
         previousText = "";
     }
 
-    /**
-     * Call it after setting the field programmatically: such a write looks to the guard like
-     * typing. Blank text is ignored, so the call is safe after a write that may have produced
-     * nothing.
-     */
-    public void rememberCurrentText() {
+    /** Blank text is ignored. */
+    void rememberCurrentText() {
         var text = field.getText();
 
         if (TextRule.hasVisibleText(text)) {

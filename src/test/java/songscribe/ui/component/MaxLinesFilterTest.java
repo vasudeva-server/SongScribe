@@ -37,7 +37,7 @@ import songscribe.util.UIUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
 
-class InputUtilsTest extends UnitTest {
+class MaxLinesFilterTest extends UnitTest {
 
     private static final LineBudget TWO_LINES = new LineBudget(2);
 
@@ -136,7 +136,7 @@ class InputUtilsTest extends UnitTest {
 
     private static JTextArea limitedArea(String text) {
         var area = new JTextArea();
-        InputUtils.addMaxLinesFilter(area, TWO_LINES);
+        MaxLinesFilter.install(area, TWO_LINES);
         area.setText(text);
 
         return area;

@@ -24,13 +24,19 @@ import songscribe.message.Message;
 
 public class TextEditingDidChangeNotification extends Message {
 
-    private final boolean editing;
+    public enum TextEditing {
+        STARTED,
 
-    public TextEditingDidChangeNotification(boolean editing) {
-        this.editing = editing;
+        ENDED
     }
 
-    public boolean isEditing() {
-        return editing;
+    private final TextEditing textEditing;
+
+    public TextEditingDidChangeNotification(TextEditing textEditing) {
+        this.textEditing = textEditing;
+    }
+
+    public TextEditing textEditing() {
+        return textEditing;
     }
 }

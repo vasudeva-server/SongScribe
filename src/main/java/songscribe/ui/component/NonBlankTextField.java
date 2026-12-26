@@ -19,24 +19,26 @@
 */
 package songscribe.ui.component;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * A text field that installs its own {@link NonBlankGuard}, which states what happens when focus
- * leaves the field.
- *
- * <p>Whoever populates the field must call {@link #rememberCurrentText()} for the restored value
- * to be the one the user was looking at.
+ * A text field that may not be left blank. When focus leaves it blank, an alert says so, and the
+ * field gets back the last text with visible content that it was given by {@link #setText} or that
+ * focus left in it. Leading and trailing whitespace is stripped when focus leaves.
  */
-public class NonBlankTextField extends MyJTextField {
+public class NonBlankTextField extends BaseTextField {
 
     private final NonBlankGuard guard;
 
-    public NonBlankTextField(int columns) {
+    public NonBlankTextField(Columns columns) {
         super(columns);
         guard = new NonBlankGuard(this);
         setInputVerifier(guard);
     }
 
-    public void rememberCurrentText() {
+    @Override
+    public void setText(@Nullable String text) {
+        super.setText(text);
         guard.rememberCurrentText();
     }
 }

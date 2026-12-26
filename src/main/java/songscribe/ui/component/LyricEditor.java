@@ -82,6 +82,7 @@ import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
+import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
@@ -98,7 +99,7 @@ import songscribe.util.UIUtils;
  * <p>Invariant: while the editor is active, no external code path may mutate the song or fire any
  * toolbar keystroke.
  */
-public final class LyricEditor extends MyJTextField {
+public final class LyricEditor extends BaseTextField {
 
     private static final Logger LOG = LoggerFactory.getLogger(LyricEditor.class);
 
@@ -473,8 +474,18 @@ public final class LyricEditor extends MyJTextField {
     }
 
     @Override
-    protected TextFocusDelegate createFocusDelegate() {
-        return new LyricFocusDelegate();
+    protected void editingFocusGained(FocusEvent e) {
+        focused = true;
+        super.editingFocusGained(e);
+    }
+
+    @Override
+    protected void editingFocusLost(FocusEvent e) {
+        if (!focused || getParent() == null) {
+            return;
+        }
+
+        finish();
     }
 
     @Override
@@ -493,27 +504,6 @@ public final class LyricEditor extends MyJTextField {
             }
 
             super.insertString(offset, str, a);
-        }
-    }
-
-    private class LyricFocusDelegate extends TextFocusDelegate {
-        LyricFocusDelegate() {
-            super(LyricEditor.this);
-        }
-
-        @Override
-        public void focusGained(FocusEvent e) {
-            focused = true;
-            super.focusGained(e);
-        }
-
-        @Override
-        public void focusLost(FocusEvent e) {
-            if (!focused || getParent() == null) {
-                return;
-            }
-
-            finish();
         }
     }
 
@@ -1154,7 +1144,7 @@ public final class LyricEditor extends MyJTextField {
         repaintHyphenChainPreview();
 
         if (closing == Closing.EDITING_ENDS) {
-            MessageCenter.post(new TextEditingDidChangeNotification(false));
+            MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
         }
     }
 

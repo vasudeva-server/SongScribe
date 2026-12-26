@@ -83,7 +83,7 @@ lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
 New `PageSetupDialog extends StandardDialog`, category `EXCLUSIVE` (precedent: `SongSettingsDialog`, constructor line 108), designed to read like a typical macOS Page Setup dialog:
 
 - Paper size combo (`PaperSize` list, dimensions shown in the active unit)
-- Four margin fields with unit label (inch/cm per `PrefsKey.METRIC`, decimal filtering via `InputUtils.addDecimalFilter`)
+- Four margin fields with unit label (inch/cm per `PrefsKey.METRIC`, filtered to decimal input)
 - "Mirrored margins" checkbox — relabels Left/Right ↔ Inner/Outer
 - "First page is left-hand (verso)" checkbox — enabled only when mirrored
 - Read-only derived line width display, updating live

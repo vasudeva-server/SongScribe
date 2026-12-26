@@ -35,8 +35,8 @@ import songscribe.UnitTest;
 import songscribe.binding.Bindings;
 import songscribe.binding.NotifiedValues;
 import songscribe.binding.ObservableValue;
-import songscribe.ui.component.MyJTextArea;
-import songscribe.ui.component.MyJTextField;
+import songscribe.ui.component.BaseTextArea;
+import songscribe.ui.component.BaseTextField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,16 +49,16 @@ class ControlsTest extends UnitTest {
 
     static Stream<ProgramWriteCase> programWriteCases() {
         var properties = Stream.of(Timing.values()).flatMap(timing -> {
-            var field = new MyJTextField();
-            var area = new MyJTextArea();
+            var field = new BaseTextField();
+            var area = new BaseTextArea();
 
             return Stream.of(
-                new ProgramWriteCase("MyJTextField, " + timing, field, Controls.text(field, timing)),
-                new ProgramWriteCase("MyJTextArea, " + timing, area, Controls.text(area, timing))
+                new ProgramWriteCase("BaseTextField, " + timing, field, Controls.text(field, timing)),
+                new ProgramWriteCase("BaseTextArea, " + timing, area, Controls.text(area, timing))
             );
         });
 
-        var sharedField = new MyJTextField();
+        var sharedField = new BaseTextField();
         var typedText = Controls.typedText(sharedField);
         Controls.text(sharedField, Timing.ON_COMMIT);
 
@@ -84,7 +84,7 @@ class ControlsTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Timing.class)
     void testTypingNotifiesAsTheTimingSays(Timing timing) throws BadLocationException {
-        var field = new MyJTextField();
+        var field = new BaseTextField();
         var property = Controls.text(field, timing);
         var seen = NotifiedValues.of(new Bindings(), property);
 
@@ -101,7 +101,7 @@ class ControlsTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Timing.class)
     void testFocusLossNormalizesTheTextBeforeThePropertyNotifies(Timing timing) throws BadLocationException {
-        var field = new MyJTextField();
+        var field = new BaseTextField();
         var property = Controls.text(field, timing, String::strip);
         var seen = new ArrayList<String>();
         var bindings = new Bindings();

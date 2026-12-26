@@ -51,24 +51,26 @@ import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
-import songscribe.ui.component.InputUtils;
-import songscribe.ui.component.MyJTextField;
+import songscribe.ui.component.BaseTextField;
+import songscribe.ui.component.Columns;
+import songscribe.ui.component.MaxLinesFilter;
 import songscribe.ui.component.NonBlankTextArea;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
+import songscribe.ui.component.Rows;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
 import songscribe.util.UIUtils;
 
 final class SongSettingsTitleTab extends BaseDialog.Tab {
 
-    private static final int NUMBER_FIELD_COLUMNS = 3;
+    private static final Columns NUMBER_FIELD_COLUMNS = new Columns(3);
 
     // A song need not be numbered, so an empty field stands.
     private static final NumericRange SONG_NUMBER_RANGE =
         new NumericRange(
             new NumericRange.Bounds(SongNumber.MIN, SongNumber.MAX), NumericRange.Blank.ACCEPTED);
-    private static final int TITLE_FIELD_COLUMNS = 47;
+    private static final Columns TITLE_FIELD_COLUMNS = new Columns(47);
     private static final int TAKE_FIRST_WORDS_DEFAULT = 4;
     private static final int TAKE_FIRST_WORDS_MIN = 1;
     private static final int TAKE_FIRST_WORDS_MAX = 10;
@@ -79,7 +81,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private final NumericTextField numberField =
         new NumericTextField(NUMBER_FIELD_COLUMNS, SONG_NUMBER_RANGE);
     private final NonBlankTextArea titleField =
-        new NonBlankTextArea(SongTitle.MAX_LINES, TITLE_FIELD_COLUMNS);
+        new NonBlankTextArea(new Rows(SongTitle.MAX_LINES), TITLE_FIELD_COLUMNS);
     private final Property<String> number = Controls.text(numberField, Timing.WHILE_TYPING);
     private final Property<String> title =
         Controls.text(titleField, Timing.WHILE_TYPING, SongTitle::cleanedText);
@@ -94,7 +96,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private final JButton takeButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAKE));
     private final TitlePreview titlePreview = new TitlePreview(TitleKind.TITLE);
 
-    private final MyJTextField subtitleField = new MyJTextField(TITLE_FIELD_COLUMNS);
+    private final BaseTextField subtitleField = new BaseTextField(TITLE_FIELD_COLUMNS);
     private final Property<String> subtitle =
         Controls.text(subtitleField, Timing.WHILE_TYPING, text -> new SongSubtitle(text).text());
     private final FontSettingRow.DescriptionLabel subtitleFontLabel = FontSettingRow.createFontDescriptionLabel();
@@ -141,7 +143,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // logical lines: the notator sees where the break they typed actually falls,
         // where a wrapped row would look like a break they did not take. The filter is
         // what holds the area to that many lines.
-        InputUtils.addMaxLinesFilter(titleField, SongTitle.LINE_BUDGET);
+        MaxLinesFilter.install(titleField, SongTitle.LINE_BUDGET);
 
         // Seeded because FontSettingRow.create captures titleFont::get during initContents();
         // populate replaces both on every opening.
@@ -415,7 +417,6 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         subtitleFont.set(fonts.get(FontKey.SUBTITLE));
         number.set(metadata.number().text());
         title.set(metadata.title().text());
-        titleField.rememberCurrentText();
         subtitle.set(metadata.subtitle().text());
         // The button takes its words from the lyrics, so it is meaningless without them.
         takeButton.setEnabled(!lyricWords.isEmpty());
@@ -424,10 +425,5 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private void takeTitleFromLyrics() {
         var maxWords = ((Number) takeFirstWordsSpinnerModel.getValue()).intValue();
         title.set(SongTitle.textFromLyricWords(lyricWords, maxWords));
-
-        // Words that hold only punctuation, such as "…", can give an empty title, which the guard
-        // ignores — so the title the button failed to improve on is still what comes back if the
-        // user then empties the field.
-        titleField.rememberCurrentText();
     }
 }

@@ -19,7 +19,7 @@
  */
 package songscribe.ui.component;
 
-import java.awt.event.KeyEvent;
+import java.awt.KeyboardFocusManager;
 import javax.swing.JTextArea;
 
 import org.jspecify.annotations.Nullable;
@@ -27,43 +27,26 @@ import org.jspecify.annotations.Nullable;
 import songscribe.ui.binding.BoundText;
 import songscribe.ui.binding.RoutesTextWrites;
 
-public class MyJTextArea extends JTextArea implements RoutesTextWrites {
+public class BaseTextArea extends JTextArea implements RoutesTextWrites {
 
-    private TextFocusDelegate delegate;
-
-    public MyJTextArea() {
-        init();
+    public BaseTextArea() {
+        this(new Rows(0), new Columns(0));
     }
 
-    public MyJTextArea(String text) {
-        super(text);
-        init();
-    }
+    public BaseTextArea(Rows rows, Columns columns) {
+        super(rows.value(), columns.value());
 
-    public MyJTextArea(int rows, int columns) {
-        super(rows, columns);
-        init();
-    }
-
-    private void init() {
-        delegate = createDelegate();
+        // A text area keeps Tab for itself. With null the area inherits the traversal keys of its
+        // parent, and BasicTextUI.updateFocusTraversalKeys leaves a value that the client set.
+        setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
+        setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
+        addFocusListener(new TextEditingFocusListener());
         setCaret(new SelectionHidingCaret());
-    }
-
-    protected TextFocusDelegate createDelegate() {
-        return new TextFocusDelegate(this);
     }
 
     /** @param text {@code null} to empty the area */
     @Override
     public void setText(@Nullable String text) {
         BoundText.setText(this, text, super::setText);
-    }
-
-    @Override
-    protected void processKeyEvent(KeyEvent e) {
-        if (!delegate.processKeyEvent(e)) {
-            super.processKeyEvent(e);
-        }
     }
 }

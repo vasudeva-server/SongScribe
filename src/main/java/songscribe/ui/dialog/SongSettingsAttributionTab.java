@@ -65,8 +65,10 @@ import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
-import songscribe.ui.component.MyJTextArea;
-import songscribe.ui.component.MyJTextField;
+import songscribe.ui.component.BaseTextArea;
+import songscribe.ui.component.BaseTextField;
+import songscribe.ui.component.Columns;
+import songscribe.ui.component.Rows;
 import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.util.GraphicUtils;
@@ -75,14 +77,14 @@ import songscribe.util.UIUtils;
 
 final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
-    private static final int LYRICIST_ROWS = 2;
-    private static final int LYRICIST_COLUMNS = 20;
-    private static final int PLACE_FIELD_COLUMNS = 27;
-    private static final int COMPOSER_FIELD_COLUMNS = 27;
+    private static final Rows LYRICIST_ROWS = new Rows(2);
+    private static final Columns LYRICIST_COLUMNS = new Columns(20);
+    private static final Columns PLACE_FIELD_COLUMNS = new Columns(27);
+    private static final Columns COMPOSER_FIELD_COLUMNS = new Columns(27);
 
-    private final MyJTextField placeField = new MyJTextField(PLACE_FIELD_COLUMNS);
-    private final MyJTextField composerField = new MyJTextField(COMPOSER_FIELD_COLUMNS);
-    private final MyJTextArea lyricistField = new MyJTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
+    private final BaseTextField placeField = new BaseTextField(PLACE_FIELD_COLUMNS);
+    private final BaseTextField composerField = new BaseTextField(COMPOSER_FIELD_COLUMNS);
+    private final BaseTextArea lyricistField = new BaseTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
     private final JComboBox<LyricsSource> lyricsSourceCombo =
         new JComboBox<>(LyricsSource.values());
     private final JComboBox<MusicSource> musicSourceCombo =

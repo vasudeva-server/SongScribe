@@ -44,6 +44,7 @@ import songscribe.dom.PersonYears;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
+import songscribe.ui.component.Columns;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
 
@@ -57,7 +58,7 @@ import songscribe.ui.component.NumericTextField;
 final class SongSettingsDateInputRow {
 
     private static final int MAX_YEAR_CHARS = 4;
-    private static final int YEAR_FIELD_COLUMNS = 4;
+    private static final Columns YEAR_FIELD_COLUMNS = new Columns(4);
     private static final int DAYS_IN_LONGEST_MONTH = 31;
 
     /**
@@ -162,7 +163,9 @@ final class SongSettingsDateInputRow {
     }
 
     private boolean isValidYear(String text) {
-        return yearRange().containsValue(text);
+        var year = PartialDate.parseYear(text);
+
+        return year != null && years.get().contains(new PartialDate.YearOnly(year));
     }
 
     private int daysInChosenMonth() {

@@ -76,6 +76,7 @@ import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
+import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.EditResult;
@@ -275,7 +276,7 @@ public final class ScoreViewController {
 
     @Handler
     public void textEditingDidChange(TextEditingDidChangeNotification message) {
-        scoreActions.setKeyBindingsEnabled(!message.isEditing());
+        scoreActions.setKeyBindingsEnabled(message.textEditing() == TextEditing.ENDED);
     }
 
     @Handler(priority = SELECTION_REVALIDATION_PRIORITY)

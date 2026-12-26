@@ -128,8 +128,9 @@ public final class BoundText {
     }
 
     /**
-     * The {@code setText} override of a {@link RoutesTextWrites} control calls this and nothing
-     * else. The text reaches the control once, and each view of the control notifies once.
+     * The {@code setText} override of a {@link RoutesTextWrites} control writes the control through
+     * this only, and an override in a subclass of that control writes through {@code super.setText}.
+     * The text reaches the control once, and each view of the control notifies once.
      *
      * @param text {@code null} to empty the control
      * @param documentWrite the {@code super.setText} of the control

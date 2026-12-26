@@ -31,7 +31,7 @@ import songscribe.ui.component.NumericRange.Bounds;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins which text a {@link NumericRange} contains and which it lets a field keep.
+ * Pins which text a {@link NumericRange} lets a field keep.
  */
 class NumericRangeTest extends UnitTest {
 
@@ -42,31 +42,29 @@ class NumericRangeTest extends UnitTest {
         String description,
         String text,
         Blank blank,
-        boolean contained,
         boolean accepted
     ) {}
 
     private static Stream<RangeCase> rangeCases() {
         return Stream.of(
-            new RangeCase("below the minimum", "9", Blank.ACCEPTED, false, false),
-            new RangeCase("the minimum", "10", Blank.REJECTED, true, true),
-            new RangeCase("the maximum", "20", Blank.REJECTED, true, true),
-            new RangeCase("above the maximum", "21", Blank.ACCEPTED, false, false),
-            new RangeCase("not a number", "abc", Blank.ACCEPTED, false, false),
-            new RangeCase("spaces around a number", "  15 ", Blank.REJECTED, true, true),
-            new RangeCase("blank, accepted", "   ", Blank.ACCEPTED, false, true),
-            new RangeCase("blank, rejected", "   ", Blank.REJECTED, false, false),
-            new RangeCase("empty, accepted", "", Blank.ACCEPTED, false, true),
-            new RangeCase("empty, rejected", "", Blank.REJECTED, false, false)
+            new RangeCase("below the minimum", "9", Blank.ACCEPTED, false),
+            new RangeCase("the minimum", "10", Blank.REJECTED, true),
+            new RangeCase("the maximum", "20", Blank.REJECTED, true),
+            new RangeCase("above the maximum", "21", Blank.ACCEPTED, false),
+            new RangeCase("not a number", "abc", Blank.ACCEPTED, false),
+            new RangeCase("spaces around a number", "  15 ", Blank.REJECTED, true),
+            new RangeCase("blank, accepted", "   ", Blank.ACCEPTED, true),
+            new RangeCase("blank, rejected", "   ", Blank.REJECTED, false),
+            new RangeCase("empty, accepted", "", Blank.ACCEPTED, true),
+            new RangeCase("empty, rejected", "", Blank.REJECTED, false)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rangeCases")
-    void testContainsValueAndAcceptsInput(RangeCase testCase) {
+    void testAcceptsInput(RangeCase testCase) {
         var range = new NumericRange(new Bounds(MIN, MAX), testCase.blank());
 
-        assertThat(range.containsValue(testCase.text())).isEqualTo(testCase.contained());
         assertThat(range.acceptsInput(testCase.text())).isEqualTo(testCase.accepted());
     }
 }

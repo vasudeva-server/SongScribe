@@ -25,10 +25,6 @@ package songscribe.ui.component;
  *
  * <p>A rule about numbers rather than about Swing, so the field, a binding and a controller can
  * all ask it without holding a text component.
- *
- * <p>The two queries differ only in blank text: {@link #containsValue} says whether the text
- * names a number in the range, and blank names none; {@link #acceptsInput} says whether a field
- * should let the text stand, which for blank is what {@link Blank} says.
  */
 public record NumericRange(Bounds bounds, Blank blank) {
 
@@ -44,30 +40,16 @@ public record NumericRange(Bounds bounds, Blank blank) {
     }
 
     /**
-     * Surrounding whitespace is ignored. Blank text is never contained, whatever {@link #blank}
-     * says: that policy is about what a field tolerates, not what the range holds.
-     */
-    public boolean containsValue(String text) {
-        var stripped = text.strip();
-
-        return !stripped.isEmpty() && parses(stripped);
-    }
-
-    /**
-     * Blank text is accepted exactly when {@link #blank} is {@link Blank#ACCEPTED}. The
-     * focus-time verifier asks this, so a field the user may leave empty does not trap them.
+     * Surrounding whitespace is ignored. Blank text is accepted exactly when {@link #blank} is
+     * {@link Blank#ACCEPTED}, and other text when it is an integer within {@link #bounds}.
      */
     public boolean acceptsInput(String text) {
         if (text.isBlank()) {
             return blank == Blank.ACCEPTED;
         }
 
-        return containsValue(text);
-    }
-
-    private boolean parses(String stripped) {
         try {
-            var value = Integer.parseInt(stripped);
+            var value = Integer.parseInt(text.strip());
 
             return value >= bounds.min() && value <= bounds.max();
         } catch (NumberFormatException e) {

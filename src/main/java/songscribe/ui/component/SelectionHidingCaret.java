@@ -28,10 +28,12 @@ import javax.swing.text.DefaultCaret;
  * matching native macOS {@code NSTextField} behavior. Swing's stock {@link DefaultCaret}
  * paints the caret on top of the selection highlight, which looks wrong.
  */
-public class SelectionHidingCaret extends DefaultCaret {
+final class SelectionHidingCaret extends DefaultCaret {
 
-    public SelectionHidingCaret() {
-        setBlinkRate(500);
+    private static final int BLINK_RATE_MS = 500;
+
+    SelectionHidingCaret() {
+        setBlinkRate(BLINK_RATE_MS);
     }
 
     @Override
@@ -43,8 +45,8 @@ public class SelectionHidingCaret extends DefaultCaret {
         super.paint(g);
     }
 
-    boolean isSelectionActive() {
-        return getComponent() != null && getDot() != getMark();
+    private boolean isSelectionActive() {
+        return getDot() != getMark();
     }
 
     @Override

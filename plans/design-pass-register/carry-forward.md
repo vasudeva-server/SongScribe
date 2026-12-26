@@ -28,9 +28,6 @@ the reason for it is still in hand.
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
-- **→ Pass 25.** `ui/component/InputUtilsTest` was added by pass 29, for the two-line filter of the title
-  field (`ui/component/InputUtils.java`), and is untriaged. The pass also changed `e2e/AppDriver` (the
-  simulated click releases the mouse button) and `e2e/ScoreDriver` (it reads the selection).
 - **→ Pass 25r.** The overlay state of `PreviewElementManager` and
   `PreviewOverlayRegistry` is process-global. Move its ownership onto
   `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
@@ -173,9 +170,9 @@ the reason for it is still in hand.
   the checkbox is enabled and when the (none) row can be chosen, and changed
   `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
   untriaged.
-- **→ Pass 28b.** The *Notes* cells of rows 25b and 25c say that `NonBlankGuard` and `InputUtils` read
-  `StringUtils`, and each row waits for row 28b for that reason. The close out of pass 28b corrects
-  the two cells for what the two types read after the pass. It also adds each type that the pass
+- **→ Pass 28b.** The *Notes* cell of row 25a says that `NonBlankGuard` reads `StringUtils`, and the
+  row waits for row 28b for that reason. The close out of pass 28b corrects the cell for what the
+  type reads after the pass. It also adds each type that the pass
   created in `ui/component/score` to *Reviewed*, because rows 25f to 25v name the types of that
   package one by one.
 - **→ Pass 29.** The *Notes* cell of row 29 says that `Controls` reads `TickSlider` (25d) and that

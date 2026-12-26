@@ -19,28 +19,25 @@
 */
 package songscribe.ui.component;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * The multi-row counterpart of {@link NonBlankTextField}: a text area that installs its own
- * {@link NonBlankGuard}.
- *
- * <p>{@link NonBlankGuard} states what happens when focus leaves the area. The strip it performs
- * then takes leading and trailing line breaks along with spaces, and leaves an interior break
- * alone.
- *
- * <p>Whoever populates the area must call {@link #rememberCurrentText()} for the restored value
- * to be the one the user was looking at.
+ * The multi-row counterpart of {@link NonBlankTextField}. The strip when focus leaves takes leading
+ * and trailing line breaks along with spaces, and leaves an interior break alone.
  */
-public class NonBlankTextArea extends MyJTextArea {
+public class NonBlankTextArea extends BaseTextArea {
 
     private final NonBlankGuard guard;
 
-    public NonBlankTextArea(int rows, int columns) {
+    public NonBlankTextArea(Rows rows, Columns columns) {
         super(rows, columns);
         guard = new NonBlankGuard(this);
         setInputVerifier(guard);
     }
 
-    public void rememberCurrentText() {
+    @Override
+    public void setText(@Nullable String text) {
+        super.setText(text);
         guard.rememberCurrentText();
     }
 }

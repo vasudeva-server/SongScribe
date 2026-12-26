@@ -27,11 +27,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import songscribe.Strings;
-import songscribe.ui.component.MyJTextArea;
+import songscribe.ui.component.BaseTextArea;
 
 public class PreviewPane extends JScrollPane {
 
-    private final JTextArea previewText = new MyJTextArea();
+    private final JTextArea previewText = new BaseTextArea();
 
     public PreviewPane() {
         previewText.setText(Strings.get(Strings.LABEL_FONT_PREVIEW_TEXT));

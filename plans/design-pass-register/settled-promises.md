@@ -282,7 +282,8 @@ when the user changes the decision.
 
 **Attachments and playback**
 
-- An annotation above the staff keeps only the first of its lines.
+- An annotation above the staff keeps only the first of its lines. A paste of several lines into its text
+  in the annotation dialog puts in the first line, with no beep.
 - A fermata plays its note for half again its written length.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.

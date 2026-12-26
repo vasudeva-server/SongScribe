@@ -28,7 +28,6 @@ import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.SwingUtilities;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.NumberFormatter;
@@ -36,6 +35,7 @@ import javax.swing.text.NumberFormatter;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
+import songscribe.util.UIUtils;
 
 /**
  * An integer spinner whose text field accepts digits and refuses to yield focus while what it
@@ -100,18 +100,10 @@ public class NumericSpinner extends JSpinner {
             public void actionPerformed(ActionEvent event) {
                 if (verifier.acceptsOrWarns()) {
                     commit.actionPerformed(event);
-                    pressDefaultButton(textField);
+                    UIUtils.pressDefaultButton(textField);
                 }
             }
         });
-    }
-
-    private static void pressDefaultButton(JFormattedTextField textField) {
-        var defaultButton = SwingUtilities.getRootPane(textField).getDefaultButton();
-
-        if (defaultButton != null) {
-            defaultButton.doClick();
-        }
     }
 
     /**
@@ -120,7 +112,7 @@ public class NumericSpinner extends JSpinner {
      */
     private static final class RangeFormatter extends NumberFormatter {
 
-        private final DocumentFilter digitsOnly = InputUtils.integerFilter();
+        private final DocumentFilter digitsOnly = new DigitsFilter(DigitsFilter.NO_MAX_CHARS);
 
         RangeFormatter(NumericRange range) {
             super(ungroupedIntegerFormat());

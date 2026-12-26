@@ -137,6 +137,20 @@ public final class UIUtils {
     }
 
     /**
+     * Clicks the default button of the root pane that holds {@code component}. A root pane with no
+     * default button gets no click.
+     *
+     * @param component inside a root pane
+     */
+    public static void pressDefaultButton(JComponent component) {
+        var defaultButton = component.getRootPane().getDefaultButton();
+
+        if (defaultButton != null) {
+            defaultButton.doClick();
+        }
+    }
+
+    /**
      * Keeps a tooltip of {@code component} open for as long as the pointer stays over it. The
      * tooltip manager's dismiss delay is shared by every component, so this raises it while the
      * pointer is over {@code component} and restores it when the pointer exits.

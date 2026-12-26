@@ -25,18 +25,18 @@ import java.util.function.Supplier;
  * A text field that accepts digits and refuses to yield focus while what it holds is
  * outside a {@link NumericRange}.
  */
-public class NumericTextField extends MyJTextField {
+public class NumericTextField extends BaseTextField {
 
-    public NumericTextField(int columns, NumericRange range) {
-        this(columns, () -> range, InputUtils.NO_MAX_CHARS);
+    public NumericTextField(Columns columns, NumericRange range) {
+        this(columns, () -> range, DigitsFilter.NO_MAX_CHARS);
     }
 
     /**
      * @param range asked for again at each check, so the range can change while the field shows
      */
-    public NumericTextField(int columns, Supplier<NumericRange> range, int maxChars) {
+    public NumericTextField(Columns columns, Supplier<NumericRange> range, int maxChars) {
         super(columns);
-        InputUtils.addIntegerFilter(this, maxChars);
+        new DigitsFilter(maxChars).installOn(this);
         NumericRangeVerifier.install(this, range);
     }
 }
