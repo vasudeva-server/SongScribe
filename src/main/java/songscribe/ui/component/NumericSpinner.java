@@ -42,8 +42,8 @@ import songscribe.util.UIUtils;
  * holds is outside a {@link NumericRange}.
  *
  * <p>Typed text outside the range never commits, and the arrows stop at its ends. Enter on such
- * text warns the user as leaving the field does, as {@link NumericRangeVerifier} states. Enter on
- * text inside the range commits it and then presses the window's default button.
+ * text warns the user as leaving the field does. Enter on text inside the range commits it and then
+ * presses the window's default button.
  */
 public class NumericSpinner extends JSpinner {
 

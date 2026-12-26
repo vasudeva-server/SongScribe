@@ -22,17 +22,15 @@ package songscribe.ui.component;
 /**
  * The set of integers a numeric input accepts, and whether it also accepts nothing
  * at all.
- *
- * <p>A rule about numbers rather than about Swing, so the field, a binding and a controller can
- * all ask it without holding a text component.
  */
 public record NumericRange(Bounds bounds, Blank blank) {
 
     /**
-     * The least and the greatest integer a range holds.
+     * The least and the greatest integer a range holds. {@code min} is not above {@code max}.
      */
     public record Bounds(int min, int max) {}
 
+    /** Whether an input with no number in it is accepted. */
     public enum Blank {
         ACCEPTED,
 

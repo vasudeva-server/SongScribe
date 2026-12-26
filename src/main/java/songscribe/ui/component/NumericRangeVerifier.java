@@ -63,7 +63,6 @@ final class NumericRangeVerifier extends InputVerifier {
         return acceptsOrWarns();
     }
 
-    /** Warns the user when the text is outside the range. */
     boolean acceptsOrWarns() {
         if (verify(field)) {
             return true;

@@ -30,10 +30,15 @@ import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
-/** A document filter that judges each insertion and replacement as one {@link ProposedEdit}. */
+/**
+ * A document filter that judges each insertion and replacement as one {@link ProposedEdit}. A
+ * removal is not judged.
+ */
 abstract class EditFilter extends DocumentFilter {
 
     /**
+     * An insertion or a replacement that the document does not hold yet.
+     *
      * @param attrs {@code null} to insert unattributed, which is what a programmatic
      *              {@code setText} passes
      */
@@ -89,7 +94,11 @@ abstract class EditFilter extends DocumentFilter {
         applyEdit(fb, new ProposedEdit(offset, length, text, attrs));
     }
 
-    /** Beeps when it alters or refuses {@code edit}, which is the signal every filter here gives. */
+    /**
+     * An implementation puts {@code edit} in through {@link #accept}, changed or not, or refuses it
+     * by not calling that. It beeps when it refuses the edit or changes it in a way that the user can
+     * see, which is the signal every filter here gives.
+     */
     protected abstract void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException;
 
     protected final void accept(FilterBypass fb, ProposedEdit edit) throws BadLocationException {

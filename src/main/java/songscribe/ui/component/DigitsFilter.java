@@ -28,7 +28,7 @@ import songscribe.util.UIUtils;
 /** Refuses an edit whose inserted text is not all digits, or that would pass a length limit. */
 final class DigitsFilter extends EditFilter {
 
-    /** Sentinel passed as {@code maxChars} to impose no length limit. */
+    /** The {@code maxChars} of a filter with no length limit. */
     static final int NO_MAX_CHARS = Integer.MAX_VALUE;
 
     private static final Pattern DIGITS = Pattern.compile("\\d+");

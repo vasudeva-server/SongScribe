@@ -22,8 +22,10 @@ package songscribe.message.notification;
 
 import songscribe.message.Message;
 
+/** A text input has started or stopped taking the user's typing. */
 public class TextEditingDidChangeNotification extends Message {
 
+    /** Which way the typing changed. */
     public enum TextEditing {
         STARTED,
 

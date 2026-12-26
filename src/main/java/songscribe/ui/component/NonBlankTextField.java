@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
  * A text field that may not be left blank. When focus leaves it blank, an alert says so, and the
  * field gets back the last text with visible content that it was given by {@link #setText} or that
  * focus left in it. Leading and trailing whitespace is stripped when focus leaves.
+ *
+ * <p>A field that never had such a text stays blank, so the dialog must still refuse a blank value.
  */
 public class NonBlankTextField extends BaseTextField {
 

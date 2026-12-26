@@ -97,7 +97,7 @@ public final class MaxLinesFilter extends EditFilter {
         // both at once means one replacement spanning to the end of the document, which
         // leaves the caret at the end rather than in the text.
         accept(fb, normalized);
-        replaceDifference(fb, prospective, folded, normalized.attrs());
+        replaceDifference(fb, folded, normalized.attrs());
         UIUtils.beep();
     }
 
@@ -111,16 +111,16 @@ public final class MaxLinesFilter extends EditFilter {
         return folded.equals(budget.foldWhileEditing(withoutInsertion));
     }
 
-    /**
-     * The stretch is found by comparing, not assumed to sit at the insertion: typing a break
-     * ahead of an existing one makes the existing one surplus.
-     */
     private static void replaceDifference(
         FilterBypass fb,
-        String current,
         String folded,
         @Nullable AttributeSet attrs
     ) throws BadLocationException {
+        var doc = fb.getDocument();
+        var current = doc.getText(0, doc.getLength());
+
+        // The stretch is found by comparing, and is not assumed to sit at the insertion: typing
+        // a break ahead of an existing one makes the existing one surplus.
         var prefix = 0;
 
         while (prefix < current.length()

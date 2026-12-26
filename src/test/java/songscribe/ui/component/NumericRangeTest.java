@@ -62,7 +62,7 @@ class NumericRangeTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rangeCases")
-    void testAcceptsInput(RangeCase testCase) {
+    void testOnlyAnIntegerWithinTheBoundsOrAnAcceptedBlankIsAccepted(RangeCase testCase) {
         var range = new NumericRange(new Bounds(MIN, MAX), testCase.blank());
 
         assertThat(range.acceptsInput(testCase.text())).isEqualTo(testCase.accepted());

@@ -27,6 +27,8 @@ Run by `/design-pass 25a` — register row `25a + 25b + 25c`, *Text and numeric 
 Tests:
 
 - `src/test/java/songscribe/ui/component/MaxLinesFilterTest.java`
+- `src/test/java/songscribe/ui/component/NonBlankTextTest.java`
+- `src/test/java/songscribe/ui/component/NumericTextFieldTest.java`
 - `src/test/java/songscribe/ui/component/NumericRangeTest.java`
 - `src/test/java/songscribe/e2e/NumericSpinnerRangeTest.java`
 
@@ -35,9 +37,9 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: items C5, C6 and C7 change a type, so step 3 runs on its own. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | No promise about music, so *Domain promises decided* is empty. |
+| 5 Tests and test-only surface | ✅ | n/a | — | No test-only surface in the target. |
+| 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic and was not run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

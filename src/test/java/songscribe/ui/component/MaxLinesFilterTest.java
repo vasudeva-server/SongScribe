@@ -36,12 +36,14 @@ import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 class MaxLinesFilterTest extends UnitTest {
 
     private static final LineBudget TWO_LINES = new LineBudget(2);
 
-    /** Keeps the filter's beep from sounding on the computer that runs the tests. */
+    /** Records the filter's beeps, and keeps them from sounding on the computer that runs the tests. */
     @SuppressWarnings("NullAway.Init")
     private MockedStatic<UIUtils> silencedUtils;
 
@@ -56,7 +58,20 @@ class MaxLinesFilterTest extends UnitTest {
     }
 
     /** @param selected the part of {@code before} that the insertion replaces, or where it goes in when empty */
-    private record InsertionCase(String description, String before, Selected selected, String inserted, String expected) {}
+    private record InsertionCase(
+        String description,
+        String before,
+        Selected selected,
+        String inserted,
+        String expected,
+        Signal signal
+    ) {}
+
+    private enum Signal {
+        BEEP,
+
+        SILENT
+    }
 
     private record Selected(int start, int end) {
 
@@ -69,45 +84,72 @@ class MaxLinesFilterTest extends UnitTest {
         var atStart = Selected.none(0);
 
         return Stream.of(
-            new InsertionCase("a space in an empty field stays", "", atStart, " ", " "),
-            new InsertionCase("a break after the first line stays", "One", Selected.none("One".length()), "\n", "One\n"),
+            new InsertionCase("a space in an empty field stays", "", atStart, " ", " ", Signal.SILENT),
             new InsertionCase(
-                "a space on the empty last line stays", "One\n", Selected.none("One\n".length()), " ", "One\n "),
-            new InsertionCase("a break ahead of the only line is refused", "One", atStart, "\n", "One"),
-            new InsertionCase("a break in an empty field is refused", "", atStart, "\n", ""),
-            new InsertionCase("a blank line ahead of the only line is refused", "One", atStart, " \n", "One"),
-            new InsertionCase("a break past the limit is refused", "One\nTwo", Selected.none("One".length()), "\n", "One\nTwo"),
+                "a break after the first line stays",
+                "One",
+                Selected.none("One".length()),
+                "\n",
+                "One\n",
+                Signal.SILENT
+            ),
+            new InsertionCase(
+                "a space on the empty last line stays",
+                "One\n",
+                Selected.none("One\n".length()),
+                " ",
+                "One\n ",
+                Signal.SILENT
+            ),
+            new InsertionCase("a break ahead of the only line is refused", "One", atStart, "\n", "One", Signal.BEEP),
+            new InsertionCase("a break in an empty field is refused", "", atStart, "\n", "", Signal.BEEP),
+            new InsertionCase("a blank line ahead of the only line is refused", "One", atStart, " \n", "One", Signal.BEEP),
+            new InsertionCase(
+                "a break past the limit is refused",
+                "One\nTwo",
+                Selected.none("One".length()),
+                "\n",
+                "One\nTwo",
+                Signal.BEEP
+            ),
             new InsertionCase(
                 "a space in place of the first line is refused",
                 "One\nTwo",
                 new Selected(0, "One".length()),
                 " ",
-                "One\nTwo"
+                "One\nTwo",
+                Signal.BEEP
             ),
-            new InsertionCase("text loses its blank first line", "", atStart, "\nOne", "One"),
-            new InsertionCase("text loses its blank line in the middle", "", atStart, "One\n\nTwo", "One\nTwo"),
-            new InsertionCase("text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three"),
-            new InsertionCase("a foreign line break goes in as a line feed", "", atStart, "One\u2028Two", "One\nTwo"),
+            new InsertionCase("text loses its blank first line", "", atStart, "\nOne", "One", Signal.BEEP),
+            new InsertionCase(
+                "text loses its blank line in the middle", "", atStart, "One\n\nTwo", "One\nTwo", Signal.BEEP),
+            new InsertionCase(
+                "text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three", Signal.BEEP),
+            new InsertionCase(
+                "a foreign line break goes in as a line feed", "", atStart, "One\u2028Two", "One\nTwo", Signal.SILENT),
             new InsertionCase(
                 "text with a break ahead of an existing one keeps the text and joins the later line",
                 "One\nTwo",
                 Selected.none("O".length()),
                 "x\n",
-                "Ox\nne Two"
+                "Ox\nne Two",
+                Signal.BEEP
             ),
             new InsertionCase(
                 "a break over a selected break and line stays",
                 "One\nTwo",
                 new Selected("One".length(), "One\nTwo".length()),
                 "\n",
-                "One\n"
+                "One\n",
+                Signal.SILENT
             ),
             new InsertionCase(
                 "text over a selected line joins it past the limit",
                 "One\nTwo",
                 new Selected("One\n".length(), "One\nTwo".length()),
                 "x\ny",
-                "One\nx y"
+                "One\nx y",
+                Signal.BEEP
             )
         );
     }
@@ -117,10 +159,12 @@ class MaxLinesFilterTest extends UnitTest {
     void testAnInsertionKeepsTheLineLimitAndLeavesOnlyTheLastLineBlank(InsertionCase testCase) {
         var area = limitedArea(testCase.before());
         area.select(testCase.selected().start(), testCase.selected().end());
+        silencedUtils.clearInvocations();
 
         area.replaceSelection(testCase.inserted());
 
         assertThat(area.getText()).isEqualTo(testCase.expected());
+        silencedUtils.verify(UIUtils::beep, testCase.signal() == Signal.BEEP ? times(1) : never());
     }
 
     @Test

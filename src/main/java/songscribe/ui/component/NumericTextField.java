@@ -24,6 +24,9 @@ import java.util.function.Supplier;
 /**
  * A text field that accepts digits and refuses to yield focus while what it holds is
  * outside a {@link NumericRange}.
+ *
+ * <p>Text with anything but the digits 0 to 9 in it does not go in, whether the user or the program
+ * writes it. The field keeps what it held and beeps.
  */
 public class NumericTextField extends BaseTextField {
 
@@ -32,7 +35,8 @@ public class NumericTextField extends BaseTextField {
     }
 
     /**
-     * @param range asked for again at each check, so the range can change while the field shows
+     * @param range    asked for again at each check, so the range can change while the field shows
+     * @param maxChars a write that would make the text longer than this is refused with a beep
      */
     public NumericTextField(Columns columns, Supplier<NumericRange> range, int maxChars) {
         super(columns);
