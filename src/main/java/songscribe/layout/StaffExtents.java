@@ -34,131 +34,102 @@ import songscribe.dom.Direction;
  */
 public class StaffExtents {
 
-    /** A reservation: the linear segment {@code y(x)} over {@code [xStartSs, xEndSs]}; a sloped one is a chord of some curve. */
-    private record Building(
-        double xStartSs, double xEndSs, double yStartSs, double yEndSs, double slopeSs)
-        implements LinearRun {
-
-        Building(Chord chord) {
-            this(chord.xStartSs(), chord.xEndSs(), chord.yStartSs(), chord.yEndSs(),
-                chord.slopeSs());
-        }
-
-        boolean isFlat() {
-            return slopeSs == 0.0;
-        }
-
-        @Override
-        public double startValueSs() {
-            return yStartSs;
-        }
-
-        double heightSs(double xSs) {
-            return valueAt(xSs);
-        }
-    }
-
-    private sealed interface LinearRun permits Building, Profile.Segment {
-
-        double xStartSs();
-
-        double xEndSs();
-
-        double startValueSs();
-
-        double slopeSs();
-
-        default double valueAt(double xSs) {
-            var slopeSs = slopeSs();
-            var startValueSs = startValueSs();
-
-            if (slopeSs == 0.0) {
-                return startValueSs;
-            }
-
-            var xStartSs = xStartSs();
-            return startValueSs + Math.clamp(xSs - xStartSs, 0.0, xEndSs() - xStartSs) * slopeSs;
-        }
-    }
-
     /**
      * An element's inner edge — the boundary nearest the staff — as a piecewise-linear offset from
      * its own inner bounding edge, with x measured from the element's left edge. Offsets are
-     * {@code >= 0} and grow outward, away from the staff.
-     * <p>
-     * The segments run left to right and cover the element without gaps; {@link #clearance} relies
-     * on that to stop walking them once one starts beyond the building it is testing.
+     * {@code >= 0} and grow outward, away from the staff. Parts of the element's width can have no
+     * edge.
      */
-    public record Profile(List<Segment> segments) {
+    public static final class InnerProfile {
 
-        public Profile {
-            if (segments.isEmpty()) {
-                throw new IllegalArgumentException("a profile needs at least one segment");
-            }
+        private final List<Segment> segments;
 
-            segments = List.copyOf(segments);
+        /**
+         * @param segments at least one, left to right: {@link #clearance} stops at the first one
+         *                 that starts beyond a reservation
+         */
+        InnerProfile(List<Segment> segments) {
+            this.segments = List.copyOf(segments);
         }
 
-        public record Segment(
-            double xStartSs, double xEndSs, double yOffsetStartSs, double yOffsetEndSs,
-            double slopeSs) implements LinearRun {
-
-            /** {@code slopeSs} is derived, never supplied: this overwrites whatever a caller passes. */
-            public Segment {
-                slopeSs = new Chord(xStartSs, xEndSs, yOffsetStartSs, yOffsetEndSs).slopeSs();
-            }
-
-            public Segment(
-                double xStartSs, double xEndSs, double yOffsetStartSs, double yOffsetEndSs) {
-
-                this(xStartSs, xEndSs, yOffsetStartSs, yOffsetEndSs, 0.0);
-            }
-
-            boolean isFlat() {
-                return slopeSs == 0.0;
-            }
-
-            @Override
-            public double startValueSs() {
-                return yOffsetStartSs;
-            }
-
-            double offsetSs(double localXSs) {
-                return valueAt(localXSs);
-            }
+        public static InnerProfile flat(double widthSs) {
+            return new InnerProfile(List.of(Segment.flat(widthSs)));
         }
 
-        public static Profile flat(double widthSs) {
-            return new Profile(List.of(new Segment(0.0, widthSs, 0.0, 0.0)));
-        }
-
-
-    }
-
-    /**
-     * The two edges an element presents: {@code inner} faces the staff and decides where the element
-     * may sit; {@code outer} faces away and is what the element reserves. They are independent —
-     * the accent has a sloped inner edge and still reserves a flat outer one.
-     */
-    public record Profiles(Profile inner, Profile outer) {
-
-        public static Profiles flat(double widthSs) {
-            var flat = Profile.flat(widthSs);
-            return new Profiles(flat, flat);
+        List<Segment> segments() {
+            return segments;
         }
     }
 
     /**
-     * Absence needs its own flag, because {@code 0.0}, the middle staff line, is a legitimate edge.
+     * An element's outer edge — the boundary facing away from the staff — as a piecewise-linear
+     * offset from its own outer bounding edge, with x measured from the element's left edge.
+     * Offsets are {@code >= 0} and grow inward, toward the staff. Parts of the element's width can
+     * have no edge.
+     */
+    public static final class OuterProfile {
+
+        private final List<Segment> segments;
+
+        /** @param segments at least one, left to right */
+        OuterProfile(List<Segment> segments) {
+            this.segments = List.copyOf(segments);
+        }
+
+        public static OuterProfile flat(double widthSs) {
+            return new OuterProfile(List.of(Segment.flat(widthSs)));
+        }
+
+        /**
+         * The edge as runs on the line, not clamped to it.
+         *
+         * @param originXSs the line position of the profile's left edge
+         * @param direction the side of the staff the element is on
+         * @param edgeYSs   the line position of the element's edge that the offsets are from
+         */
+        List<Chord> chordsAt(double originXSs, Direction direction, double edgeYSs) {
+            var towardStaff = -direction.ySign();
+
+            return segments.stream()
+                .map(segment -> new Chord(
+                    originXSs + segment.xStartSs(),
+                    originXSs + segment.xEndSs(),
+                    edgeYSs + towardStaff * segment.yOffsetStartSs(),
+                    edgeYSs + towardStaff * segment.yOffsetEndSs()))
+                .toList();
+        }
+    }
+
+    record Segment(double xStartSs, double xEndSs, double yOffsetStartSs, double yOffsetEndSs) {
+
+        static Segment flat(double widthSs) {
+            return new Segment(0.0, widthSs, 0.0, 0.0);
+        }
+
+        boolean isFlat() {
+            return run().isFlat();
+        }
+
+        double offsetSs(double localXSs) {
+            return run().valueAt(localXSs);
+        }
+
+        private LinearRun run() {
+            return new LinearRun(xStartSs, xEndSs, yOffsetStartSs, yOffsetEndSs);
+        }
+    }
+
+    /**
+     * An inner edge at its place on the line.
      *
-     * @param ySs meaningless when {@code present} is false
+     * @param xSs the line position of the profile's left edge
      */
-    public record Support(boolean present, double ySs) {}
+    public record PlacedProfile(double xSs, InnerProfile profile) {}
 
-    private static final Support NO_SUPPORT = new Support(false, 0.0);
+    private static final SupportPadding NO_PADDING = new SupportPadding(0.0, 0.0);
 
-    private final List<Building> aboveBuildings = new ArrayList<>();
-    private final List<Building> belowBuildings = new ArrayList<>();
+    private final List<Chord> aboveBuildings = new ArrayList<>();
+    private final List<Chord> belowBuildings = new ArrayList<>();
     private final Footprint lineFootprint;
 
     /** @param lineFootprint every X outside it is moved onto its nearer edge */
@@ -172,8 +143,11 @@ public class StaffExtents {
     }
 
     public void ySetSloped(Direction direction, Chord chord) {
-        addBuilding(direction, new Chord(clampToLine(chord.xStartSs()),
-            clampToLine(chord.xEndSs()), chord.yStartSs(), chord.yEndSs()));
+        var startXSs = clampToLine(chord.xStartSs());
+        var endXSs = clampToLine(chord.xEndSs());
+
+        addBuilding(direction,
+            new Chord(startXSs, endXSs, chord.valueAt(startXSs), chord.valueAt(endXSs)));
     }
 
     /**
@@ -181,26 +155,13 @@ public class StaffExtents {
      * grow <em>inward</em>, so every chord lies at or inside the flat {@link #ySet} rectangle:
      * reserving a profile can only give space back, never take more.
      */
-    public void ySetProfile(Direction direction, double xSs, Profile profile, double edgeYSs) {
-        var above = direction.isUp();
-
-        for (var segment : profile.segments()) {
-            // Inward is toward the staff: larger Y above it, smaller Y below.
-            var yStartSs = above
-                ? edgeYSs + segment.yOffsetStartSs()
-                : edgeYSs - segment.yOffsetStartSs();
-            var yEndSs = above
-                ? edgeYSs + segment.yOffsetEndSs()
-                : edgeYSs - segment.yOffsetEndSs();
-
-            addBuilding(direction, new Chord(clampToLine(xSs + segment.xStartSs()),
-                clampToLine(xSs + segment.xEndSs()), yStartSs, yEndSs));
+    public void ySetProfile(Direction direction, double xSs, OuterProfile profile, double edgeYSs) {
+        for (var chord : profile.chordsAt(xSs, direction, edgeYSs)) {
+            ySetSloped(direction, chord);
         }
     }
 
-    private void addBuilding(Direction direction, Chord chord) {
-        var building = new Building(chord);
-
+    private void addBuilding(Direction direction, Chord building) {
         if (direction.isUp()) {
             aboveBuildings.add(building);
         }
@@ -210,37 +171,13 @@ public class StaffExtents {
     }
 
     /**
-     * A range with no overlapping reservation reports {@code 0.0}, the identity for the
-     * {@code min}/{@code max} every caller folds it into; a caller that must tell "nothing
-     * reserved" from "reserved exactly at the middle line" wants {@link #clearance} instead.
+     * @return the more outward of {@code limitYSs} and every reservation that overlaps
+     *     {@code footprint}
      */
-    public double yGet(Direction direction, Footprint footprint) {
-        var xStartSs = clampToLine(footprint.xSs());
-        var xEndSs = clampToLine(footprint.rightXSs());
-        var buildings = buildingsOn(direction);
-        var outermost = outermost(direction);
-        var extremeYSs = 0.0;
-        var hasOverlap = false;
+    public double yGet(Direction direction, Footprint footprint, double limitYSs) {
+        var flat = new PlacedProfile(footprint.xSs(), InnerProfile.flat(footprint.widthSs()));
 
-        for (var building : buildings) {
-            if (building.xStartSs() > xEndSs || xStartSs > building.xEndSs()) {
-                continue;
-            }
-
-            var candidateYSs = building.yStartSs();
-
-            if (!building.isFlat()) {
-                var clippedStartSs = Math.max(building.xStartSs(), xStartSs);
-                var clippedEndSs = Math.min(building.xEndSs(), xEndSs);
-                candidateYSs = outermost.applyAsDouble(
-                    building.heightSs(clippedStartSs), building.heightSs(clippedEndSs));
-            }
-
-            extremeYSs = hasOverlap ? outermost.applyAsDouble(extremeYSs, candidateYSs) : candidateYSs;
-            hasOverlap = true;
-        }
-
-        return extremeYSs;
+        return clearance(direction, flat, NO_PADDING, limitYSs);
     }
 
     /**
@@ -251,20 +188,21 @@ public class StaffExtents {
      * covers slip closer than its bounding box would seat it. Unlike LilyPond, the widened
      * building keeps its endpoint height rather than tapering back.
      *
-     * @return {@link Support#present} {@code == false} when no reservation lies under the
-     *     horizon-padded profile
+     * @return the more outward of {@code limitYSs} and the padded demand of every reservation
+     *     under the horizon-padded profile
      */
-    public Support clearance(
-        Direction direction, double xSs, Profile profile, SupportPadding padding) {
+    public double clearance(
+        Direction direction, PlacedProfile element, SupportPadding padding, double limitYSs) {
 
         var buildings = buildingsOn(direction);
         var outermost = outermost(direction);
         var horizonPaddingSs = padding.horizonPaddingSs();
-        var segments = profile.segments();
+        var outwardPaddingSs = direction.ySign() * padding.paddingSs();
+        var xSs = element.xSs();
+        var segments = element.profile().segments();
         var profileStartSs = clampToLine(xSs + segments.getFirst().xStartSs());
         var profileEndSs = clampToLine(xSs + segments.getLast().xEndSs());
-        var extremeYSs = 0.0;
-        var hasOverlap = false;
+        var extremeYSs = limitYSs;
 
         for (var building : buildings) {
             var paddedStartSs = clampToLine(building.xStartSs() - horizonPaddingSs);
@@ -293,32 +231,22 @@ public class StaffExtents {
 
                 var contact = new Contact(building, segment, xSs,
                     Math.max(paddedStartSs, segmentStartSs), Math.min(paddedEndSs, segmentEndSs));
-                var candidateYSs = contact.extremeYSs(direction);
 
-                extremeYSs = hasOverlap ? outermost.applyAsDouble(extremeYSs, candidateYSs) : candidateYSs;
-                hasOverlap = true;
+                extremeYSs = outermost.applyAsDouble(
+                    extremeYSs, contact.extremeYSs(direction) + outwardPaddingSs);
             }
         }
 
-        if (!hasOverlap) {
-            return NO_SUPPORT;
-        }
-
-        var paddingSs = padding.paddingSs();
-        return new Support(true,
-            direction.isUp() ? extremeYSs - paddingSs : extremeYSs + paddingSs);
+        return extremeYSs;
     }
 
     private record Contact(
-        Building building, Profile.Segment segment, double profileOriginXSs,
+        Chord building, Segment segment, double profileOriginXSs,
         double overlapStartSs, double overlapEndSs) {
 
         double extremeYSs(Direction direction) {
             if (building.isFlat() && segment.isFlat()) {
-                var offsetSs = segment.yOffsetStartSs();
-                return direction.isUp()
-                    ? building.yStartSs() + offsetSs
-                    : building.yStartSs() - offsetSs;
+                return building.yStartSs() - direction.ySign() * segment.yOffsetStartSs();
             }
 
             var outermost = outermost(direction);
@@ -350,13 +278,12 @@ public class StaffExtents {
         }
 
         private double demandAt(Direction direction, double xSs) {
-            var heightYSs = building.heightSs(xSs);
             var offsetSs = segment.offsetSs(xSs - profileOriginXSs);
-            return direction.isUp() ? heightYSs + offsetSs : heightYSs - offsetSs;
+            return building.valueAt(xSs) - direction.ySign() * offsetSs;
         }
     }
 
-    private List<Building> buildingsOn(Direction direction) {
+    private List<Chord> buildingsOn(Direction direction) {
         return direction.isUp() ? aboveBuildings : belowBuildings;
     }
 

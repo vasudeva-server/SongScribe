@@ -32,6 +32,7 @@ class StaffExtentsTest extends UnitTest {
     private static final double LINE_WIDTH_SS = 40.0;
     private static final double LOWER_Y_SS = -3.0;
     private static final double HIGHER_Y_SS = -5.0;
+    private static final double MIDDLE_LINE_Y_SS = 0.0;
 
     @Test
     void testWithoutAnswersForWhatLayUnderARemovedReservation() {
@@ -44,7 +45,7 @@ class StaffExtentsTest extends UnitTest {
 
         var remaining = extents.without(removed);
 
-        assertThat(remaining.yGet(Direction.UP, line)).isEqualTo(LOWER_Y_SS);
-        assertThat(extents.yGet(Direction.UP, line)).isEqualTo(HIGHER_Y_SS);
+        assertThat(remaining.yGet(Direction.UP, line, MIDDLE_LINE_Y_SS)).isEqualTo(LOWER_Y_SS);
+        assertThat(extents.yGet(Direction.UP, line, MIDDLE_LINE_Y_SS)).isEqualTo(HIGHER_Y_SS);
     }
 }

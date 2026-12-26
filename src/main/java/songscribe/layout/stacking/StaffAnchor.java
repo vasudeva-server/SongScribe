@@ -21,10 +21,11 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
+import songscribe.engraving.StaffPosition;
 
 /**
  * The anchored ceiling or floor an element stacks against: the side of the staff, the staff
  * position the anchor is taken from, and the margin the element keeps beyond it.
  */
-record StaffAnchor(Direction direction, int staffPosition, double marginSs) {
+record StaffAnchor(Direction direction, StaffPosition staffPosition, double marginSs) {
 }

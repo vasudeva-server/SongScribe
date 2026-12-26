@@ -21,7 +21,6 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
-import songscribe.layout.LayoutResult;
 
 /**
  * Where an element's staff-facing edge lies: the side of the staff, the edge's Y, and the margin

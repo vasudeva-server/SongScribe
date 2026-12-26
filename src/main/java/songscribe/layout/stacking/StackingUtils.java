@@ -43,16 +43,18 @@ public final class StackingUtils {
     static final double NOTE_HEAD_RADIUS_SS = NOTE_HEAD_HEIGHT_SS / 2.0;
 
     // Staff position of the top staff line (F5); positions <= this are at or above the staff
-    static final int TOP_STAFF_LINE_POSITION = -StaffPosition.OUTERMOST_STAFF_LINE_SP;
+    static final StaffPosition TOP_STAFF_LINE_POSITION =
+        new StaffPosition(-StaffPosition.OUTERMOST_STAFF_LINE_SP);
 
     // Y coordinate of the top staff line in the middleLineY=0 coordinate system
-    static final double STAFF_TOP_Y_SS = TOP_STAFF_LINE_POSITION * Staff.HALF_SPACE_SS;
+    static final double STAFF_TOP_Y_SS = TOP_STAFF_LINE_POSITION.toSs();
 
     // Staff position of the bottom staff line (E4); positions >= this are at or below the staff
-    static final int BOTTOM_STAFF_LINE_POSITION = StaffPosition.OUTERMOST_STAFF_LINE_SP;
+    static final StaffPosition BOTTOM_STAFF_LINE_POSITION =
+        new StaffPosition(StaffPosition.OUTERMOST_STAFF_LINE_SP);
 
     // Y coordinate of the bottom staff line in the middleLineY=0 coordinate system
-    static final double STAFF_BOT_Y_SS = BOTTOM_STAFF_LINE_POSITION * Staff.HALF_SPACE_SS;
+    static final double STAFF_BOT_Y_SS = BOTTOM_STAFF_LINE_POSITION.toSs();
 
     // The outer ink edges of the outer staff lines: the top edge of the top line (above the staff)
     // and the bottom edge of the bottom line (below it). These, not the centerlines, are what an
@@ -107,22 +109,20 @@ public final class StackingUtils {
         }
     }
 
-    public static double anchorCeilingSs(int staffPosition) {
-        if (staffPosition > TOP_STAFF_LINE_POSITION) {
+    public static double anchorCeilingSs(StaffPosition staffPosition) {
+        if (staffPosition.value() > TOP_STAFF_LINE_POSITION.value()) {
             return STAFF_TOP_Y_SS;
         }
 
-        var noteHeadYSs = staffPosition * Staff.HALF_SPACE_SS;
-        return noteHeadYSs - NOTE_HEAD_RADIUS_SS;
+        return staffPosition.toSs() - NOTE_HEAD_RADIUS_SS;
     }
 
-    public static double anchorFloorSs(int staffPosition) {
-        if (staffPosition < BOTTOM_STAFF_LINE_POSITION) {
+    public static double anchorFloorSs(StaffPosition staffPosition) {
+        if (staffPosition.value() < BOTTOM_STAFF_LINE_POSITION.value()) {
             return STAFF_BOT_Y_SS;
         }
 
-        var noteHeadYSs = staffPosition * Staff.HALF_SPACE_SS;
-        return noteHeadYSs + NOTE_HEAD_RADIUS_SS;
+        return staffPosition.toSs() + NOTE_HEAD_RADIUS_SS;
     }
 
     /**
@@ -130,24 +130,24 @@ public final class StackingUtils {
      * line: the distance from the note center is {@link #STACCATO_ON_LINE_DISTANCE_SS} on a
      * line and {@link #STACCATO_BETWEEN_LINES_DISTANCE_SS} in a space.
      */
-    public static double staccatoAnchorCeilingSs(int staffPosition) {
-        if (staffPosition <= TOP_STAFF_LINE_POSITION) {
+    public static double staccatoAnchorCeilingSs(StaffPosition staffPosition) {
+        if (staffPosition.value() <= TOP_STAFF_LINE_POSITION.value()) {
             return anchorCeilingSs(staffPosition);
         }
 
-        return staffPosition * Staff.HALF_SPACE_SS - staccatoDistanceSs(staffPosition);
+        return staffPosition.toSs() - staccatoDistanceSs(staffPosition);
     }
 
-    public static double staccatoAnchorFloorSs(int staffPosition) {
-        if (staffPosition >= BOTTOM_STAFF_LINE_POSITION) {
+    public static double staccatoAnchorFloorSs(StaffPosition staffPosition) {
+        if (staffPosition.value() >= BOTTOM_STAFF_LINE_POSITION.value()) {
             return anchorFloorSs(staffPosition);
         }
 
-        return staffPosition * Staff.HALF_SPACE_SS + staccatoDistanceSs(staffPosition);
+        return staffPosition.toSs() + staccatoDistanceSs(staffPosition);
     }
 
-    private static double staccatoDistanceSs(int staffPosition) {
-        return staffPosition % 2 == 0
+    private static double staccatoDistanceSs(StaffPosition staffPosition) {
+        return staffPosition.isOnLine()
             ? STACCATO_ON_LINE_DISTANCE_SS
             : STACCATO_BETWEEN_LINES_DISTANCE_SS;
     }

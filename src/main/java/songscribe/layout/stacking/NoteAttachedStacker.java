@@ -99,19 +99,19 @@ public class NoteAttachedStacker {
     // The wedge is symmetric about its horizontal axis, so the two profiles are mirror images;
     // deriving each from the outline rather than flipping one keeps that an observation, not a
     // premise.
-    private static final StaffExtents.Profile ACCENT_PROFILE_ABOVE =
-        ShapeProfile.innerEdge(AccentShape.accent(), true);
+    private static final StaffExtents.InnerProfile ACCENT_PROFILE_ABOVE =
+        ShapeProfile.innerEdge(AccentShape.accent(), Direction.UP);
 
-    private static final StaffExtents.Profile ACCENT_PROFILE_BELOW =
-        ShapeProfile.innerEdge(AccentShape.accent(), false);
+    private static final StaffExtents.InnerProfile ACCENT_PROFILE_BELOW =
+        ShapeProfile.innerEdge(AccentShape.accent(), Direction.DOWN);
 
     // The tr glyph's real inner (staff-facing) edge — its descending flourish, not the flat bottom of
     // its box. Trills only ever sit above the staff, so only the above-staff edge is derived. Like the
     // accent, the tr clears its neighbours by this outline (LilyPond builds a Script's skyline from its
     // stencil — define-grobs.scm always-vertical-skylines-from-stencil); a notehead-wide box would let
     // the flourish overlap a tie arc the box's flat bottom never reaches.
-    private static final StaffExtents.Profile TRILL_PROFILE_ABOVE =
-        ShapeProfile.innerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ORNAMENT_TRILL), true);
+    private static final StaffExtents.InnerProfile TRILL_PROFILE_ABOVE =
+        ShapeProfile.innerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ORNAMENT_TRILL), Direction.UP);
 
     /**
      * Flattening tolerance for the staccato dot's reserved outline. The chords lie inside the
@@ -130,12 +130,12 @@ public class NoteAttachedStacker {
     //
     // Worth 0.168 * (1 + m - sqrt(1 + m*m)) = 0.038 ss to the accent for a true circle, where 0.168 ss
     // is the dot's radius and m = 0.2594 the accent arm's slope; the chorded reservation gives 0.044.
-    private static final StaffExtents.Profile STACCATO_RESERVE_PROFILE_ABOVE =
-        ShapeProfile.outerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ARTIC_STACCATO_ABOVE), true,
+    private static final StaffExtents.OuterProfile STACCATO_RESERVE_PROFILE_ABOVE =
+        ShapeProfile.outerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ARTIC_STACCATO_ABOVE), Direction.UP,
             STACCATO_OUTLINE_FLATNESS_SS);
 
-    private static final StaffExtents.Profile STACCATO_RESERVE_PROFILE_BELOW =
-        ShapeProfile.outerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ARTIC_STACCATO_BELOW), false,
+    private static final StaffExtents.OuterProfile STACCATO_RESERVE_PROFILE_BELOW =
+        ShapeProfile.outerEdge(BravuraFont.glyphOutline(SMuFLGlyph.ARTIC_STACCATO_BELOW), Direction.DOWN,
             STACCATO_OUTLINE_FLATNESS_SS);
 
     // Fewest chords the tie arc is reserved as; a wide arc gets one per staff space instead. Each
@@ -380,12 +380,12 @@ public class NoteAttachedStacker {
         var reserveProfile = direction.isUp()
             ? STACCATO_RESERVE_PROFILE_ABOVE
             : STACCATO_RESERVE_PROFILE_BELOW;
-        var outline = new Outline(footprint, new StaffExtents.Profiles(
-            StaffExtents.Profile.flat(footprint.widthSs()), reserveProfile));
+        var outline = new Outline(
+            footprint, StaffExtents.InnerProfile.flat(footprint.widthSs()), reserveProfile);
         var side = new AlignedSide(direction, STACCATO_PADDING_SS,
             scriptStaffPaddingSs(STACCATO_PADDING_SS), StackingUtils.SCRIPT_HORIZON_PADDING_SS);
 
-        return layer.stackStaccato(staccato, outline, side, note.getStaffPosition().value());
+        return layer.stackStaccato(staccato, outline, side, note.getStaffPosition());
     }
 
     private static double widthSs(Articulation articulation) {
@@ -412,8 +412,8 @@ public class NoteAttachedStacker {
 
         // The accent reserves its flat box, not its wedge: letting a dynamic or hairpin nestle under
         // its arm is a separate change.
-        var outline = new Outline(footprint, new StaffExtents.Profiles(
-            innerEdge, StaffExtents.Profile.flat(footprint.widthSs())));
+        var outline = new Outline(
+            footprint, innerEdge, StaffExtents.OuterProfile.flat(footprint.widthSs()));
         var side = new AlignedSide(direction, ACCENT_PADDING_SS,
             scriptStaffPaddingSs(ACCENT_PADDING_SS), StackingUtils.SCRIPT_HORIZON_PADDING_SS);
 
@@ -492,7 +492,7 @@ public class NoteAttachedStacker {
             var column = lineColumns.require(note);
 
             double footprintXSs;
-            StaffExtents.Profile profile;
+            StaffExtents.InnerProfile profile;
             double paddingSs;
 
             if (index == anchorIndex) {
@@ -504,19 +504,14 @@ public class NoteAttachedStacker {
             } else {
                 // Later notes sit under the flat wavy line, which clears them by a notehead-wide box.
                 footprintXSs = column.getXSs();
-                profile = StaffExtents.Profile.flat(column.getNoteheadWidthSs());
+                profile = StaffExtents.InnerProfile.flat(column.getNoteheadWidthSs());
                 paddingSs = TRILL_SPANNER_PADDING_SS;
             }
 
-            var support = outerExtents.clearance(Direction.UP, footprintXSs, profile,
-                new SupportPadding(paddingSs, StackingUtils.SCRIPT_HORIZON_PADDING_SS));
-
-            // An empty footprint carries no real reservation, so only the staff clamp applies.
-            if (!support.present()) {
-                continue;
-            }
-
-            innerEdgeYSs = Math.min(innerEdgeYSs, support.ySs());
+            innerEdgeYSs = outerExtents.clearance(Direction.UP,
+                new StaffExtents.PlacedProfile(footprintXSs, profile),
+                new SupportPadding(paddingSs, StackingUtils.SCRIPT_HORIZON_PADDING_SS),
+                innerEdgeYSs);
         }
 
         // Reserve the full span at the computed inner edge; the per-note padding is already folded

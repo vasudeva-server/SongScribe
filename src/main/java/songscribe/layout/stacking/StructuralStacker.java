@@ -239,7 +239,7 @@ public class StructuralStacker {
     }
 
     private static StaffAnchor hairpinAnchor(Hairpin hairpin) {
-        var staffPosition = hairpin.getAnchorElement().seatSp().value();
+        var staffPosition = hairpin.getAnchorElement().seatSp();
 
         return new StaffAnchor(Direction.UP, staffPosition, HAIRPIN_MARGIN_SS);
     }
@@ -292,7 +292,7 @@ public class StructuralStacker {
                 element -> lineColumns.require(element));
 
             var regions = brackets.collisionRegions();
-            var staffPosition = ending.getAnchorElement().seatSp().value();
+            var staffPosition = ending.getAnchorElement().seatSp();
 
             var placed = structuralLayer.reserveAbove(
                 regions, brackets.inkFootprint().xSs(), staffPosition, ENDING_MARGIN_SS);

@@ -9,6 +9,7 @@ Read `VerticalStackingCalculator` first.
 - `ShapeProfile`
 - `SupportPadding`
 - `Chord`
+- `LinearRun`
 - `Footprint`
 - `CollisionRegion`
 - `MarkRegions`

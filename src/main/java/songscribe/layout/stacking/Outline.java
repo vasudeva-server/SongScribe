@@ -25,13 +25,23 @@ import songscribe.layout.StaffExtents;
 
 /**
  * An element's footprint together with the shapes of its inner edge, which decides where it may
- * sit, and its outer edge, which it reserves for whatever stacks outside it.
+ * sit, and its outer edge, which it reserves for whatever stacks outside it. The two edges are
+ * independent: the accent has a sloped inner edge and still reserves a flat outer one.
  *
- * @param profiles each edge is measured from the footprint's left edge
+ * @param inner measured from the footprint's left edge
+ * @param outer measured from the footprint's left edge
  */
-record Outline(Footprint footprint, StaffExtents.Profiles profiles) {
+record Outline(
+    Footprint footprint, StaffExtents.InnerProfile inner, StaffExtents.OuterProfile outer) {
 
     static Outline flat(Footprint footprint) {
-        return new Outline(footprint, StaffExtents.Profiles.flat(footprint.widthSs()));
+        var widthSs = footprint.widthSs();
+
+        return new Outline(footprint,
+            StaffExtents.InnerProfile.flat(widthSs), StaffExtents.OuterProfile.flat(widthSs));
+    }
+
+    StaffExtents.PlacedProfile placedInner() {
+        return new StaffExtents.PlacedProfile(footprint.xSs(), inner);
     }
 }

@@ -117,7 +117,7 @@ public class VerticalStackingCalculator {
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();
 
-        var highestYSs = fixedContentExtents.yGet(Direction.UP, lineFootprint);
+        var highestYSs = fixedContentExtents.yGet(Direction.UP, lineFootprint, 0.0);
         var lowestYSs = lyricBandBottomYSs;
 
         for (var placed : decorationLayouts.placedLayouts()) {

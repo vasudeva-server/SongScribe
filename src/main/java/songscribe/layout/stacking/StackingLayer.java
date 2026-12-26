@@ -24,6 +24,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.OffsetMark;
 import songscribe.engraving.Staff;
+import songscribe.engraving.StaffPosition;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
@@ -79,7 +80,7 @@ final class StackingLayer {
         var outline = Outline.flat(footprint);
         var placed = placementAtInnerEdge(
             regions.heightSs(), outline, anchoredInnerEdge(footprint, anchor));
-        reserve(anchor.direction(), placed, outline.profiles().outer());
+        reserve(anchor.direction(), placed, outline.outer());
 
         return placed;
     }
@@ -91,14 +92,13 @@ final class StackingLayer {
 
     double anchoredInnerEdgeYSs(Footprint footprint, StaffAnchor anchor) {
         var direction = anchor.direction();
-        var above = direction.isUp();
         var staffPosition = anchor.staffPosition();
-        var anchorSs = above ? anchorCeilingSs(staffPosition) : anchorFloorSs(staffPosition);
-        var currentSs = expandedExtentYSs(direction, footprint);
-        var boundSs = above ? Math.min(currentSs, anchorSs) : Math.max(currentSs, anchorSs);
-        var marginSs = anchor.marginSs();
+        var anchorSs = direction.isUp()
+            ? anchorCeilingSs(staffPosition)
+            : anchorFloorSs(staffPosition);
+        var boundSs = expandedExtentYSs(direction, footprint, anchorSs);
 
-        return above ? boundSs - marginSs : boundSs + marginSs;
+        return boundSs + direction.ySign() * anchor.marginSs();
     }
 
     /**
@@ -109,12 +109,12 @@ final class StackingLayer {
      * of its box. Both placement branches reserve it, and must stay in step.
      */
     <E extends OffsetMark & IntrinsicHeight> double stackStaccato(
-        E element, Outline outline, AlignedSide side, int staffPosition) {
+        E element, Outline outline, AlignedSide side, StaffPosition staffPosition) {
 
         var direction = side.direction();
         var atOrBeyondStaffEdge = direction.isUp()
-            ? staffPosition <= TOP_STAFF_LINE_POSITION
-            : staffPosition >= BOTTOM_STAFF_LINE_POSITION;
+            ? staffPosition.value() <= TOP_STAFF_LINE_POSITION.value()
+            : staffPosition.value() >= BOTTOM_STAFF_LINE_POSITION.value();
 
         if (atOrBeyondStaffEdge) {
             return placeAndReserveClamped(element, outline, side);
@@ -142,23 +142,13 @@ final class StackingLayer {
 
     double clampedInnerEdgeYSs(Outline outline, AlignedSide side) {
         var direction = side.direction();
-        var above = direction.isUp();
-        var support = extents.clearance(direction, outline.footprint().xSs(),
-            outline.profiles().inner(), side.supportPadding());
         // The staff clamp pads to the staff line's ink edge, not its centerline — padding is
         // ink-to-ink (see STAFF_TOP_INK_Y_SS).
-        var staffEdgeYSs = above ? STAFF_TOP_INK_Y_SS : STAFF_BOT_INK_Y_SS;
-        var staffPaddingSs = side.staffPaddingSs();
+        var staffEdgeYSs = direction.isUp() ? STAFF_TOP_INK_Y_SS : STAFF_BOT_INK_Y_SS;
+        var staffInnerYSs = staffEdgeYSs + direction.ySign() * side.staffPaddingSs();
 
-        // The element's inner edge (nearest the staff): the more-outward of the support's demand and
-        // staffEdge ∓ staffPadding. Above, "more outward" is the smaller Y; below, the larger.
-        if (above) {
-            var staffInnerYSs = staffEdgeYSs - staffPaddingSs;
-            return support.present() ? Math.min(support.ySs(), staffInnerYSs) : staffInnerYSs;
-        }
-
-        var staffInnerYSs = staffEdgeYSs + staffPaddingSs;
-        return support.present() ? Math.max(support.ySs(), staffInnerYSs) : staffInnerYSs;
+        return extents.clearance(
+            direction, outline.placedInner(), side.supportPadding(), staffInnerYSs);
     }
 
     /**
@@ -170,7 +160,7 @@ final class StackingLayer {
 
         var placed = placementAtInnerEdge(element.intrinsicHeightSs(), outline, edge);
 
-        return reserveAndRecord(edge.direction(), element, placed, outline.profiles().outer());
+        return reserveAndRecord(edge.direction(), element, placed, outline.outer());
     }
 
     /**
@@ -182,15 +172,16 @@ final class StackingLayer {
      *         of the mark
      */
     LayoutResult.DecorationLayout.Plain reserveAbove(
-        MarkRegions regions, double xSs, int staffPosition, double marginSs) {
+        MarkRegions regions, double xSs, StaffPosition staffPosition, double marginSs) {
 
         var anchorSs = anchorCeilingSs(staffPosition);
 
         var elementYSs = regions.all().stream()
             .mapToDouble(region -> {
-                var regionTopSs = expandedExtentYSs(Direction.UP, region.footprintAt(xSs));
+                var regionTopSs =
+                    expandedExtentYSs(Direction.UP, region.footprintAt(xSs), anchorSs);
 
-                return Math.min(regionTopSs, anchorSs) - marginSs - region.bottomYSs();
+                return regionTopSs - marginSs - region.bottomYSs();
             })
             .min()
             .orElseThrow();
@@ -220,61 +211,42 @@ final class StackingLayer {
         E element, Outline outline, AlignedSide side, double centerSs) {
 
         var direction = side.direction();
-        var above = direction.isUp();
         var heightSs = element.intrinsicHeightSs();
         var footprint = outline.footprint();
         var marginSs = side.paddingSs();
+        var halfHeightOutwardSs = direction.ySign() * heightSs / 2.0;
 
-        // The dot's supports, read the way LilyPond reads them: the horizon padding dilates each
+        // The dot's edge nearest the staff: its bottom above the staff, its top below. It starts at
+        // the ideal, uncollided note-relative position and is pushed outward by whatever lies under
+        // it.
+        //
+        // The dot's supports are read the way LilyPond reads them: the horizon padding dilates each
         // *reservation*, never the dot's own footprint (skyline.cc internal_distance pads `dim`).
         // Against a flat support the two are identical; against the tie arc's chords — the only
         // sloped thing that can lie beneath the innermost script — a widened query would instead read
         // the chord's interior up to the horizon padding beyond the dot, where a dilated support
         // holds the chord's endpoint height flat.
-        var support = extents.clearance(
-            direction, footprint.xSs(), outline.profiles().inner(), side.supportPadding());
-
-        // The dot's edge nearest the staff: its bottom above the staff, its top below. It starts at
-        // the ideal, uncollided note-relative position and is pushed outward by whatever lies under
-        // it. Absence of support is a distinct case, not a reservation at the middle staff line.
-        double innerEdgeYSs;
-        double centerYSs;
-
-        if (above) {
-            innerEdgeYSs = centerSs + heightSs / 2.0;
-
-            if (support.present()) {
-                innerEdgeYSs = Math.min(innerEdgeYSs, support.ySs());
-            }
-
-            centerYSs = innerEdgeYSs - heightSs / 2.0;
-        } else {
-            innerEdgeYSs = centerSs - heightSs / 2.0;
-
-            if (support.present()) {
-                innerEdgeYSs = Math.max(innerEdgeYSs, support.ySs());
-            }
-
-            centerYSs = innerEdgeYSs + heightSs / 2.0;
-        }
+        var innerEdgeYSs = extents.clearance(direction, outline.placedInner(),
+            side.supportPadding(), centerSs - halfHeightOutwardSs);
 
         // LilyPond quantize-position: snap the dot center outward to the next off-line space. The
         // uncollided anchor already sits in a space, so this only moves a dot that a tie (or other
         // support) has pushed off its anchor, keeping it off the staff line it would otherwise
         // land on.
-        centerYSs = quantizeStaccatoCenterSs(centerYSs, direction);
+        var centerYSs =
+            quantizeStaccatoCenterSs(innerEdgeYSs + halfHeightOutwardSs, direction);
 
         var placed = new LayoutResult.DecorationLayout.Plain(
             footprint.xSs(), centerYSs - heightSs / 2.0, footprint.widthSs(), heightSs, marginSs);
 
-        return reserveAndRecord(direction, element, placed, outline.profiles().outer());
+        return reserveAndRecord(direction, element, placed, outline.outer());
     }
 
     private double reserveAndRecord(
         Direction direction,
         OffsetMark element,
         LayoutResult.DecorationLayout.Plain placed,
-        StaffExtents.Profile reserveProfile) {
+        StaffExtents.OuterProfile reserveProfile) {
 
         decorationLayouts.putPlain(element, placed);
 
@@ -284,7 +256,7 @@ final class StackingLayer {
     private double reserve(
         Direction direction,
         LayoutResult.DecorationLayout.Plain placed,
-        StaffExtents.Profile reserveProfile) {
+        StaffExtents.OuterProfile reserveProfile) {
 
         var reserveEdgeYSs = direction.isUp() ? placed.ySs() : placed.ySs() + placed.heightSs();
         extents.ySetProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
@@ -298,8 +270,9 @@ final class StackingLayer {
      * {@code clearance} dilates each <em>reservation</em>, as LilyPond does. The two diverge only
      * against a sloped reservation. Prefer {@code clearance} for anything new.
      */
-    private double expandedExtentYSs(Direction direction, Footprint footprint) {
-        return extents.yGet(direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS));
+    private double expandedExtentYSs(Direction direction, Footprint footprint, double limitYSs) {
+        return extents.yGet(
+            direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS), limitYSs);
     }
 
     /**
@@ -313,13 +286,12 @@ final class StackingLayer {
             return centerYSs;
         }
 
-        var above = direction.isUp();
         var position = centerYSs / Staff.HALF_SPACE_SS;
-        var rounded = above ? Math.floor(position) : Math.ceil(position);
+        var rounded = direction.isUp() ? Math.floor(position) : Math.ceil(position);
 
         // An even staff position is a staff line; push one more half-space outward to the space.
         if (((int) rounded) % 2 == 0) {
-            rounded += above ? -1 : 1;
+            rounded += direction.ySign();
         }
 
         return rounded * Staff.HALF_SPACE_SS;

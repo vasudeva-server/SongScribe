@@ -160,7 +160,7 @@ public class SystemStacker {
         }
 
         var columnXSs = column.getXSs();
-        var staffPosition = note.seatSp().value();
+        var staffPosition = note.seatSp();
         var annotationValue = annotation.getAnnotation();
         var content = TextBlock.forAnnotation(annotationValue, annotationFont());
         var widthSs = content.widthSs();
@@ -197,7 +197,7 @@ public class SystemStacker {
         LayoutResult.Builder builder) {
 
         var xSs = column.getXSs();
-        var staffPosition = column.getElement().seatSp().value();
+        var staffPosition = column.getElement().seatSp();
         var font = annotationFont();
         var content = switch (attachment) {
             case BeatChangeAttachment beatChangeAttachment ->

@@ -29,10 +29,13 @@ import java.util.TreeSet;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Direction;
+
 /**
- * Derives a {@link StaffExtents.Profile} — an element's inner edge — from the real outline of a
- * {@link Shape} rather than from its bounding box. Anything with a genuinely flat inner edge
- * should use {@link StaffExtents.Profile#flat} instead of paying for this.
+ * Derives an element's inner and outer edges from the real outline of a {@link Shape} rather than
+ * from its bounding box. Anything with a genuinely flat edge should use
+ * {@link StaffExtents.InnerProfile#flat} or {@link StaffExtents.OuterProfile#flat} instead of
+ * paying for this.
  */
 public final class ShapeProfile {
 
@@ -49,9 +52,11 @@ public final class ShapeProfile {
     /**
      * The inner edge of {@code shape} as seen from the staff, as offsets from the shape's inner
      * bounding edge, growing outward, with x measured from the shape's left edge.
+     *
+     * @param side the side of the staff the shape is on
      */
-    public static StaffExtents.Profile innerEdge(Shape shape, boolean above) {
-        return boundary(shape, above, FLATNESS_SS);
+    public static StaffExtents.InnerProfile innerEdge(Shape shape, Direction side) {
+        return new StaffExtents.InnerProfile(boundary(shape, side.opposite(), FLATNESS_SS));
     }
 
     /**
@@ -59,31 +64,25 @@ public final class ShapeProfile {
      * offsets from the shape's outer bounding edge, growing inward, with x measured from the
      * shape's left edge. A non-rectangular element must <em>reserve</em> this so its neighbours
      * nestle against its real silhouette.
-     */
-    public static StaffExtents.Profile outerEdge(Shape shape, boolean above) {
-        return boundary(shape, !above, FLATNESS_SS);
-    }
-
-    /**
+     * <p>
      * A reserved edge affords a looser tolerance than a placed one, and the caller owns the choice.
      * Flattening a convex outline puts each chord <em>inside</em> the arc, so a reservation can only
      * under-reserve, by at most {@code flatnessSs}, letting a neighbour sit closer. A placed edge
      * has no such guarantee, which is why {@link #innerEdge} keeps the tighter {@link #FLATNESS_SS}.
+     *
+     * @param side the side of the staff the shape is on
      */
-    public static StaffExtents.Profile outerEdge(Shape shape, boolean above, double flatnessSs) {
-        return boundary(shape, !above, flatnessSs);
+    public static StaffExtents.OuterProfile outerEdge(
+        Shape shape, Direction side, double flatnessSs) {
+
+        return new StaffExtents.OuterProfile(boundary(shape, side, flatnessSs));
     }
 
-    private static StaffExtents.Profile boundary(Shape shape, boolean lower, double flatnessSs) {
+    /** @param facing the way the boundary faces */
+    private static List<StaffExtents.Segment> boundary(
+        Shape shape, Direction facing, double flatnessSs) {
+
         var edges = flattenToEdges(shape, flatnessSs);
-
-        // A shape of zero width, or one drawn only from vertical strokes, has no edge that can
-        // govern an envelope over an interval, so it has no boundary to speak of. Fail here rather
-        // than hand StaffExtents.Profile an empty segment list.
-        if (edges.isEmpty()) {
-            throw new IllegalArgumentException("shape has no non-vertical outline edges");
-        }
-
         var bounds = shape.getBounds2D();
         var breakXs = distinctSortedXs(edges);
         var runs = new ArrayList<Run>();
@@ -96,9 +95,9 @@ public final class ShapeProfile {
         for (var i = 0; i < breakXs.size() - 1; i++) {
             var startXSs = breakXs.get(i);
             var endXSs = breakXs.get(i + 1);
-            var governing = governingEdge(edges, (startXSs + endXSs) / 2.0, lower);
+            var governing = governingEdge(edges, (startXSs + endXSs) / 2.0, facing);
 
-            // No edge spans this gap: the outline is disjoint across x, which a glyph outline is not.
+            // Parts of an outline need not overlap in x, and the edge keeps the gap between them.
             if (governing == null) {
                 continue;
             }
@@ -114,35 +113,35 @@ public final class ShapeProfile {
             run.endYSs = governing.yAt(endXSs);
         }
 
-        return buildProfile(runs, bounds, lower);
+        return toSegments(runs, bounds, facing);
     }
 
     /**
      * The offsets are renormalized so the minimum is exactly zero, since flattening can leave the
      * extreme a hair inside the true bounding edge and nudge an element that ought not to move.
      */
-    private static StaffExtents.Profile buildProfile(
-        List<Run> runs, Rectangle2D bounds, boolean lower) {
+    private static List<StaffExtents.Segment> toSegments(
+        List<Run> runs, Rectangle2D bounds, Direction facing) {
 
         var minOffsetSs = Double.MAX_VALUE;
 
         for (var run : runs) {
-            minOffsetSs = Math.min(minOffsetSs, offsetSs(run.startYSs, bounds, lower));
-            minOffsetSs = Math.min(minOffsetSs, offsetSs(run.endYSs, bounds, lower));
+            minOffsetSs = Math.min(minOffsetSs, offsetSs(run.startYSs, bounds, facing));
+            minOffsetSs = Math.min(minOffsetSs, offsetSs(run.endYSs, bounds, facing));
         }
 
-        var segments = new ArrayList<StaffExtents.Profile.Segment>(runs.size());
+        var segments = new ArrayList<StaffExtents.Segment>(runs.size());
         var originXSs = bounds.getMinX();
 
         for (var run : runs) {
-            segments.add(new StaffExtents.Profile.Segment(
+            segments.add(new StaffExtents.Segment(
                 run.startXSs - originXSs,
                 run.endXSs - originXSs,
-                offsetSs(run.startYSs, bounds, lower) - minOffsetSs,
-                offsetSs(run.endYSs, bounds, lower) - minOffsetSs));
+                offsetSs(run.startYSs, bounds, facing) - minOffsetSs,
+                offsetSs(run.endYSs, bounds, facing) - minOffsetSs));
         }
 
-        return new StaffExtents.Profile(List.copyOf(segments));
+        return segments;
     }
 
     private static final class Run {
@@ -158,15 +157,15 @@ public final class ShapeProfile {
     }
 
     /** The result is non-negative and zero where the outline touches its box. */
-    private static double offsetSs(double ySs, Rectangle2D bounds, boolean lower) {
-        var offsetSs = lower ? bounds.getMaxY() - ySs : ySs - bounds.getMinY();
+    private static double offsetSs(double ySs, Rectangle2D bounds, Direction facing) {
+        var offsetSs = facing.isDown() ? bounds.getMaxY() - ySs : ySs - bounds.getMinY();
 
         // Flattening can push a point a hair past the true bound; a negative offset is meaningless.
         return Math.max(offsetSs, 0.0);
     }
 
     private static @Nullable Edge governingEdge(
-        List<Edge> edges, double xSs, boolean lower) {
+        List<Edge> edges, double xSs, Direction facing) {
 
         Edge governing = null;
         var extremeYSs = 0.0;
@@ -178,7 +177,7 @@ public final class ShapeProfile {
 
             var ySs = edge.yAt(xSs);
 
-            if (governing == null || (lower ? ySs > extremeYSs : ySs < extremeYSs)) {
+            if (governing == null || (facing.isDown() ? ySs > extremeYSs : ySs < extremeYSs)) {
                 governing = edge;
                 extremeYSs = ySs;
             }
@@ -225,8 +224,6 @@ public final class ShapeProfile {
                     currentXSs = subpathStartXSs;
                     currentYSs = subpathStartYSs;
                 }
-                default -> throw new IllegalStateException(
-                    "flattened path iterator yielded a curve segment");
             }
 
             iterator.next();

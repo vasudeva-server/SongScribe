@@ -21,18 +21,24 @@
 package songscribe.layout;
 
 /**
- * A straight run from {@code (xStartSs, yStartSs)} to {@code (xEndSs, yEndSs)}, in staff spaces:
- * one chord of a sloped reservation, or of a profile's edge.
+ * A straight run from {@code (xStartSs, yStartSs)} to {@code (xEndSs, yEndSs)}, in staff spaces,
+ * with both points positions on the line: a reservation, or one chord of a curved one.
  */
 public record Chord(double xStartSs, double xEndSs, double yStartSs, double yEndSs) {
 
     public double slopeSs() {
-        var spanSs = xEndSs - xStartSs;
+        return run().slopeSs();
+    }
 
-        if (spanSs <= 0.0 || yStartSs == yEndSs) {
-            return 0.0;
-        }
+    boolean isFlat() {
+        return run().isFlat();
+    }
 
-        return (yEndSs - yStartSs) / spanSs;
+    double valueAt(double xSs) {
+        return run().valueAt(xSs);
+    }
+
+    private LinearRun run() {
+        return new LinearRun(xStartSs, xEndSs, yStartSs, yEndSs);
     }
 }
