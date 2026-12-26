@@ -170,15 +170,28 @@ the reason for it is still in hand.
   the checkbox is enabled and when the (none) row can be chosen, and changed
   `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
   untriaged.
-- **→ Pass 28b.** The *Notes* cell of row 25a says that `NonBlankGuard` reads `StringUtils`, and the
-  row waits for row 28b for that reason. The close out of pass 28b corrects the cell for what the
-  type reads after the pass. It also adds each type that the pass
-  created in `ui/component/score` to *Reviewed*, because rows 25f to 25v name the types of that
-  package one by one.
+- **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
+  calls two protected methods when the focus changes, and the editor overrides both
+  (`ui/component/LyricEditor.java:475`, `:481`). `editingFocusLost` calls `finish()` and not `super`, so the
+  editor posts `TextEditingDidChangeNotification(TextEditing.ENDED)` itself in `dismiss` (`:1115`). Whether
+  that post stays there is this row's decision. The rule for typed text is `LyricEditor.FirstWordFilter`
+  (`:512`), which extends the shared `EditFilter`. It cuts a paste to its first word with no beep, and it
+  beeps when it refuses an edit.
+- **→ Pass 23e.** `AnnotationDialog.SingleLineWhileUpFilter` (`ui/dialog/AnnotationDialog.java:239`) stays a
+  plain `DocumentFilter`. Do not put it on `EditFilter`, which is package-private in `ui/component`: the
+  user decided that a cut paste gives no beep (*Settled promises*), so it would share nothing but the
+  adapter. `e2e/AttachmentDialogTest.testEnterInAOneLineAnnotationAcceptsTheDialog` was added by pass 25a
+  and is untriaged.
+- **→ Pass 23c, Pass 23e, Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
+  program writes through its property or `setText`, and restores it when the user leaves the field blank.
+  A dialog makes no call for it. A write through `append`, `insert` or `replaceRange` is not remembered.
+- **→ Pass 28b.** The close out of pass 28b adds each type that the pass created in
+  `ui/component/score` to *Reviewed*, because rows 25f to 25v name the types of that package one by
+  one.
 - **→ Pass 29.** The *Notes* cell of row 29 says that `Controls` reads `TickSlider` (25d) and that
   `Widgets` reads `TitlePreview` (25f), and row 25d is *Independent*. The close out of pass 29
-  corrects the cells of rows 29, 25a, 25c and 25d for which type reads which after the pass: a
-  widget of row 25c or 25d that reads a `binding` type waits for row 29. It also adds each type that
+  corrects the cells of rows 29 and 25d for which type reads which after the pass: a
+  widget of row 25d that reads a `binding` type waits for row 29. It also adds each type that
   the pass created in `ui/playback` to *Reviewed*, because rows 26f10 and 26f11 name the types of that
   package one by one.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,

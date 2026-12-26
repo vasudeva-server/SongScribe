@@ -16,9 +16,11 @@ reviewed.
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`, `StartupError`,
-  `StartupErrorQueue`, `WidestTextLabel`,
-  `ZoomAnchor`
+- `ui/component`: `BaseTextArea`, `BaseTextField`, `Columns`, `DigitsFilter`, `EditFilter`, `LinePlacement`,
+  `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
+  `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `ReportStatus`, `Rows`,
+  `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
+  `TextEditingFocusListener`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
@@ -50,8 +52,8 @@ reviewed.
 - `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
-  `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`,
-  `ZoomWillChangeNotification`
+  `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
+  `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
   `OriginalBodyReader`, `SongFileLoader`, `SongFileWriter`, `SongFormat`, `SongLoadResult`, `StoredLyric`,
