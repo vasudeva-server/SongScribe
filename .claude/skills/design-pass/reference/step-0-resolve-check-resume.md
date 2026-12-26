@@ -160,6 +160,12 @@ other branch builds on. Run
      the `effort` that the frontmatter of `SKILL.md` names. The `prompt` is:
      "Invoke the `design-pass` skill with the arguments `<row>`, and run the pass." The `background` names the register,
      the row, its *System* and its *Lane*.
+
+     Then call `mcp__ccd_session_mgmt__set_session_model` with the id of that session and
+     the current id of the model that the frontmatter names. The app ignores a model at
+     the start when it is above the model of this session, and the frontmatter applies
+     only to the turn that invokes the skill. When the app refuses the change, tell the
+     user to set the model of that session.
   4. **Stop.** Name the session that runs the pass. That session owns the whole pass.
      When a `<side-sessions-event>` message continues this one, merge the pass if it is
      ready, as [merge-the-pass.md](merge-the-pass.md) states. Otherwise change nothing,

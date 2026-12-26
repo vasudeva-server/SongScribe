@@ -2,7 +2,7 @@
 name: design-run
 description: Run several design passes at one time, each in its own worktree and session. Use only when the user asks for a design run or for several design passes.
 argument-hint: "[count]"
-model: opus
+model: sonnet
 effort: medium
 ---
 
