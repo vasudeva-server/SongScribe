@@ -26,7 +26,6 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 
-import songscribe.dom.Beam;
 import songscribe.dom.DocPx;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -223,23 +222,15 @@ class LineRenderer {
     }
 
     private void renderBeams(Graphics2D g2, LineInvariants invariants) {
-        var beamRenderer = BeamGroupRenderer.getInstance();
-
-        for (var beam : invariants.line().spanRegistry().findSpans(Beam.class)) {
-            beamRenderer.renderBeams(g2, invariants, beam);
-        }
+        BeamGroupRenderer.render(invariants, g2);
     }
 
     private void renderTies(Graphics2D g2, LineInvariants invariants) {
-        var tieRenderer = TieRenderer.getInstance();
-
-        for (var tieLayout : invariants.layoutResult().tieLayouts()) {
-            tieRenderer.renderTie(g2, tieLayout, invariants);
-        }
+        TieRenderer.render(invariants, g2);
     }
 
     private void renderTuplets(Graphics2D g2, LineInvariants invariants) {
-        TupletRenderer.getInstance().renderTupletsFromLine(g2, invariants);
+        TupletRenderer.render(invariants, g2);
     }
 
     private void renderKeyChanges(Graphics2D g2, LineInvariants invariants) {
@@ -251,11 +242,11 @@ class LineRenderer {
     }
 
     private void renderDynamics(Graphics2D g2, LineInvariants invariants) {
-        HairpinRenderer.getInstance().renderHairpinsFromLine(g2, invariants);
+        HairpinRenderer.render(invariants, g2);
     }
 
     private void renderEndings(Graphics2D g2, LineInvariants invariants) {
-        EndingRenderer.getInstance().renderEndings(g2, invariants);
+        EndingRenderer.render(invariants, g2);
     }
 
     private void renderAttachments(Graphics2D g2, LineInvariants invariants) {
@@ -266,7 +257,7 @@ class LineRenderer {
         }
 
         // Tier 2: Trills (rendered separately as they may span multiple notes)
-        TrillRenderer.getInstance().renderTrillsFromLine(g2, invariants);
+        TrillRenderer.render(invariants, g2);
 
         // Tier 5: Lyric span connectors (hyphens, extenders) — line-level
         LyricConnectorRenderer.getInstance().render(g2, invariants);

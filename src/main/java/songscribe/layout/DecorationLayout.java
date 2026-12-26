@@ -177,6 +177,11 @@ public sealed interface DecorationLayout
             return new Volta(ySs + offset.ySs().value(), clearance, brackets.shiftedBy(offset.xSs().value()));
         }
 
+        /** @return the Y of the path of the brackets' arms */
+        public double armPathYSs() {
+            return ySs + EndingBracketGeometry.HALF_STROKE_SS;
+        }
+
         /** The vertical values stay. */
         public Volta movedTo(BracketRange.Pair movedBrackets) {
             return new Volta(ySs, clearance, movedBrackets);

@@ -103,7 +103,6 @@ public class StructuralStacker {
 
     private void stackTuplets(LineColumns lineColumns, LayoutResult.Builder builder) {
         for (var tuplet : lineColumns.line().spanRegistry().findSpans(Tuplet.class)) {
-            var style = TupletGeometry.Style.from(tuplet);
             var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
 
             var obstacles = collectNonRestSpannedColumns(tuplet, lineColumns).stream()
@@ -113,7 +112,7 @@ public class StructuralStacker {
 
             // The box is placed against the clearance line verbatim: combining it with the flat note
             // skyline (the expanded extents query) would flatten an ascending bracket up to its peak.
-            var layout = TupletGeometry.BracketFrame.clearing(extent, style, obstacles);
+            var layout = TupletGeometry.BracketFrame.clearing(extent, tuplet, obstacles);
             var reserved = layout.reservedFootprint();
             var leftXSs = reserved.xSs();
             var rightXSs = reserved.rightXSs();

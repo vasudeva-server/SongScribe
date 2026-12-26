@@ -27,13 +27,12 @@ import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
 import songscribe.engraving.BeamMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BeamEnds;
+import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.util.ClipScope;
 import songscribe.util.GraphicsState;
@@ -41,14 +40,13 @@ import songscribe.util.GraphicsState;
 public final class BeamGroupRenderer {
 
     private static final double CLIP_SLOP_SS = 0.25;
-    private static final double BEAM_STUB_SS = 1.0;
 
     /** The fewest unhighlighted notes that keep a beam in place once its highlighted notes go. */
     private static final int MIN_REMAINING_BEAMED_NOTES = 2;
 
     private static final int BEAM_SHAPE_CORNERS = 4;
 
-    // The round pen that rounds a drawn beam's corners (see drawBeam).  Immutable
+    // The round pen that rounds a drawn beam's corners (see beamShape).  Immutable
     // and built from constants, so it is shared rather than rebuilt per repaint.
     private static final BasicStroke BLOT_STROKE = new BasicStroke(
         (float) BeamMetrics.BEAM_BLOT_DIAMETER_SS,
@@ -56,42 +54,44 @@ public final class BeamGroupRenderer {
         BasicStroke.JOIN_ROUND
     );
 
-    private static final BeamGroupRenderer INSTANCE = new BeamGroupRenderer();
-
     private BeamGroupRenderer() {
     }
 
-    public static BeamGroupRenderer getInstance() {
-        return INSTANCE;
+    public static void render(LineInvariants invariants, Graphics2D g2) {
+        for (var beam : invariants.line().spanRegistry().findSpans(Beam.class)) {
+            renderBeam(invariants, beam, g2);
+        }
     }
 
-    public void renderBeams(Graphics2D g2, LineInvariants invariants, Beam beam) {
-        var highlightColor = getBeamHighlightColor(invariants, beam);
+    private static void renderBeam(LineInvariants invariants, Beam beam, Graphics2D g2) {
         var layoutResult = invariants.layoutResult();
         var members = beam.members();
-        var group = new BeamDrawing(
-            g2,
-            layoutResult,
-            invariants.middleLineYSs(),
-            members,
-            layoutResult.requireBeamLayout(beam),
-            highlightColor != null ? highlightColor : ScoreColors.ELEMENT_COLOR);
 
-        group.drawRun(new Beam.MemberRun(0, members.size() - 1), BeamLevel.EIGHTH);
+        try (var _ = GraphicsState.save(g2)) {
+            // The beam layout is in layout space.
+            g2.translate(0, invariants.middleLineYSs());
+
+            var group = new BeamDrawing(
+                g2,
+                layoutResult,
+                members,
+                layoutResult.requireBeamLayout(beam),
+                beamColor(invariants, beam));
+
+            group.drawRun(new Beam.MemberRun(0, members.size() - 1), BeamLevel.EIGHTH);
+        }
     }
 
     /**
-     * Returns null if the beam should not be highlighted. A beam is highlighted when removing the
-     * highlighted notes would leave fewer than {@value #MIN_REMAINING_BEAMED_NOTES} beamable
-     * notes.
+     * A beam is highlighted when removing the highlighted notes would leave fewer than
+     * {@value #MIN_REMAINING_BEAMED_NOTES} beamable notes.
      */
-    @Nullable
-    Color getBeamHighlightColor(LineInvariants invariants, Beam beam) {
+    private static Color beamColor(LineInvariants invariants, Beam beam) {
         var highlights = invariants.highlights();
-        var beamColor = highlights.highlightFor(new HitTarget.Beam(beam));
+        var ownColor = highlights.highlightFor(new HitTarget.Beam(beam));
 
-        if (beamColor != null) {
-            return beamColor;
+        if (ownColor != null) {
+            return ownColor;
         }
 
         var line = invariants.line();
@@ -110,7 +110,7 @@ public final class BeamGroupRenderer {
         }
 
         if (remainingBeamableNotes >= MIN_REMAINING_BEAMED_NOTES) {
-            return null;
+            return ScoreColors.ELEMENT_COLOR;
         }
 
         if (anySelected) {
@@ -121,7 +121,7 @@ public final class BeamGroupRenderer {
             return LineHighlights.colorOf(ColorPriority.HOVERED);
         }
 
-        return null;
+        return ScoreColors.ELEMENT_COLOR;
     }
 
     /**
@@ -130,7 +130,6 @@ public final class BeamGroupRenderer {
     private record BeamDrawing(
         Graphics2D g2,
         LayoutResult layoutResult,
-        double middleLineYSs,
         List<Beam.Member> members,
         LayoutResult.BeamLayout beamLayout,
         Color color
@@ -141,7 +140,7 @@ public final class BeamGroupRenderer {
                 drawStub(members.get(run.first()), level);
             } else {
                 var ends = new BeamEnds(members.get(run.first()).note(), members.get(run.last()).note());
-                drawBeam(ends, BeamType.FULL, level);
+                paintBeam(beamShape(inkFootprint(ends), level));
             }
 
             var innerLevel = level.next();
@@ -169,36 +168,32 @@ public final class BeamGroupRenderer {
          */
         private void drawStub(Beam.Member member, BeamLevel level) {
             switch (member.stub()) {
-                case LEFT -> drawBeam(
-                    new BeamEnds(members.getFirst().note(), member.note()), BeamType.ATTACH_RIGHT, level);
-                case RIGHT -> drawBeam(
-                    new BeamEnds(member.note(), members.getLast().note()), BeamType.ATTACH_LEFT, level);
+                case LEFT -> {
+                    var footprint = inkFootprint(new BeamEnds(members.getFirst().note(), member.note()));
+                    paintStub(beamShape(footprint, level), footprint.rightXSs() - BeamMetrics.BEAM_STUB_SS);
+                }
+                case RIGHT -> {
+                    var footprint = inkFootprint(new BeamEnds(member.note(), members.getLast().note()));
+                    paintStub(beamShape(footprint, level), footprint.xSs() - CLIP_SLOP_SS);
+                }
                 case NONE -> throw new IllegalStateException("a member alone in a run always has a stub");
             }
         }
 
-        private void drawBeam(BeamEnds ends, BeamType type, BeamLevel level) {
-            var direction = beamLayout.direction();
-            var outerEdge = beamLayout.line();
-            var thickeningSs = beamLayout.thickeningSs();
-            var footprint = ends.inkFootprint(direction, layoutResult);
-            var isUpper = direction.isUp();
+        private Footprint inkFootprint(BeamEnds ends) {
+            return ends.inkFootprint(beamLayout.direction(), layoutResult);
+        }
 
-            var effectiveBeamDepthSs = BeamMetrics.BEAM_THICKNESS_SS + thickeningSs;
-            var beamDepthSs = isUpper ? effectiveBeamDepthSs : -effectiveBeamDepthSs;
-            // The primary beam sits on the stem tip; each level further in steps one translation
-            // toward the noteheads.
-            var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
-            var innerBeamOffsetSs =
-                BeamMetrics.beamTranslationSs(thickeningSs) * translationsFromTip * (isUpper ? 1 : -1);
+        private Shape beamShape(Footprint footprint, BeamLevel level) {
+            var depthSs = beamLayout.depthSs();
 
             var firstXSs = footprint.xSs();
-            var firstOuterYSs = middleLineYSs + outerEdge.yAtSs(firstXSs) + innerBeamOffsetSs;
-            var firstInnerYSs = firstOuterYSs + beamDepthSs;
+            var firstOuterYSs = beamLayout.outerEdgeYSs(level, firstXSs);
+            var firstInnerYSs = firstOuterYSs + depthSs;
 
             var lastXSs = footprint.rightXSs();
-            var lastOuterYSs = middleLineYSs + outerEdge.yAtSs(lastXSs) + innerBeamOffsetSs;
-            var lastInnerYSs = lastOuterYSs + beamDepthSs;
+            var lastOuterYSs = beamLayout.outerEdgeYSs(level, lastXSs);
+            var lastInnerYSs = lastOuterYSs + depthSs;
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward
             // the beam's interior, then strokes the result with a round pen of one
@@ -206,7 +201,7 @@ public final class BeamGroupRenderer {
             // the beam measures BEAM_THICKNESS_SS and only its corners round off.
             // Insetting without stroking would draw a beam one blot too thin.
             var blotRadiusSs = BeamMetrics.BEAM_BLOT_DIAMETER_SS / 2.0;
-            var towardInnerSs = isUpper ? blotRadiusSs : -blotRadiusSs;
+            var towardInnerSs = Math.copySign(blotRadiusSs, depthSs);
 
             var beamShape = new Path2D.Double(Path2D.WIND_NON_ZERO, BEAM_SHAPE_CORNERS);
             beamShape.moveTo(firstXSs + blotRadiusSs, firstOuterYSs + towardInnerSs);
@@ -215,19 +210,15 @@ public final class BeamGroupRenderer {
             beamShape.lineTo(firstXSs + blotRadiusSs, firstInnerYSs - towardInnerSs);
             beamShape.closePath();
 
-            if (type == BeamType.FULL) {
-                paintBeam(beamShape);
-                return;
-            }
+            return beamShape;
+        }
 
+        private void paintStub(Shape beamShape, double clipLeftXSs) {
             var clipSs = beamShape.getBounds2D();
-            var clipLeftXSs = (type == BeamType.ATTACH_LEFT)
-                ? firstXSs - CLIP_SLOP_SS
-                : lastXSs - BEAM_STUB_SS;
             clipSs.setRect(
                 clipLeftXSs,
                 clipSs.getMinY() - CLIP_SLOP_SS,
-                BEAM_STUB_SS + CLIP_SLOP_SS,
+                BeamMetrics.BEAM_STUB_SS + CLIP_SLOP_SS,
                 clipSs.getHeight() + CLIP_SLOP_SS * 2);
 
             try (var _ = ClipScope.narrow(g2, clipSs)) {
@@ -243,11 +234,5 @@ public final class BeamGroupRenderer {
                 g2.draw(beamShape);
             }
         }
-    }
-
-    private enum BeamType {
-        FULL,
-        ATTACH_LEFT,
-        ATTACH_RIGHT
     }
 }

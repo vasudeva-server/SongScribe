@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.engraving.EngravingConstants;
 import songscribe.font.TextMeasurement;
-import songscribe.shape.EndingBracketShape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -69,11 +68,11 @@ class BracketRangeTest extends UnitTest {
      * @param closure             the closure of the second bracket
      * @param expectedRegionCount the number of regions of the second bracket
      */
-    private record RegionCase(String description, EndingBracketShape.Closure closure, int expectedRegionCount) {
+    private record RegionCase(String description, BracketRange.Closure closure, int expectedRegionCount) {
 
         BracketRange.Pair brackets() {
             return new BracketRange.Pair(
-                new BracketRange(FIRST_X1_SS, SPLIT_X_SS, EndingBracketShape.Closure.CLOSED),
+                new BracketRange(FIRST_X1_SS, SPLIT_X_SS, BracketRange.Closure.CLOSED),
                 new BracketRange(SPLIT_X_SS, SECOND_X2_SS, closure));
         }
 
@@ -113,7 +112,7 @@ class BracketRangeTest extends UnitTest {
 
         var secondRightLegXSs = brackets.second().x2Ss() - INK_X_SS - HALF_STROKE_SS;
 
-        if (regionCase.closure() == EndingBracketShape.Closure.CLOSED) {
+        if (regionCase.closure() == BracketRange.Closure.CLOSED) {
             assertLeg(regions, "second bracket's right leg", secondRightLegXSs);
         }
         else {
@@ -126,7 +125,7 @@ class BracketRangeTest extends UnitTest {
     @Test
     void testRegionCasesCoverEveryClosure() {
         assertThat(regionCases().map(RegionCase::closure))
-            .containsExactlyInAnyOrder(EndingBracketShape.Closure.values());
+            .containsExactlyInAnyOrder(BracketRange.Closure.values());
     }
 
     /** The arm reaches half a stroke past both of the bracket's paths and is one stroke high. */
@@ -158,7 +157,7 @@ class BracketRangeTest extends UnitTest {
     private static void assertLabel(
         List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
-        var labelBounds = TextMeasurement.requireVisualBounds(slot.label(), EndingBracketGeometry.ENDING_FONT);
+        var labelBounds = slot.labelGlyphs().getVisualBounds();
 
         assertThat(regions).as("%s label", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge").isCloseTo(
@@ -175,7 +174,7 @@ class BracketRangeTest extends UnitTest {
     /** An open bracket has no right leg; a closed one does. */
     static Stream<RegionCase> regionCases() {
         return Stream.of(
-            new RegionCase("open bracket", EndingBracketShape.Closure.OPEN, OPEN_REGION_COUNT),
-            new RegionCase("closed bracket", EndingBracketShape.Closure.CLOSED, CLOSED_REGION_COUNT));
+            new RegionCase("open bracket", BracketRange.Closure.OPEN, OPEN_REGION_COUNT),
+            new RegionCase("closed bracket", BracketRange.Closure.CLOSED, CLOSED_REGION_COUNT));
     }
 }

@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.awt.font.GlyphVector;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -27,7 +28,6 @@ import java.util.List;
 
 import songscribe.engraving.EngravingConstants;
 import songscribe.font.TextMeasurement;
-import songscribe.shape.EndingBracketShape;
 
 /**
  * The x-range of a single visual bracket of an ending, in the line's layout space.
@@ -35,7 +35,13 @@ import songscribe.shape.EndingBracketShape;
  * @param x1Ss X of the left leg's path, in staff spaces
  * @param x2Ss X of the right edge's path, where the right leg is drawn when there is one
  */
-public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure closure) {
+public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closure) {
+
+    /** Whether a bracket has a right leg. */
+    public enum Closure {
+        OPEN,
+        CLOSED
+    }
 
     /** Which of an ending's two brackets a bracket is. */
     public enum Slot {
@@ -50,8 +56,9 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
             labelBoundsSs = TextMeasurement.requireVisualBounds(label, EndingBracketGeometry.ENDING_FONT);
         }
 
-        public String label() {
-            return label;
+        /** @return the glyphs of the label, in a new vector that the caller may change */
+        public GlyphVector labelGlyphs() {
+            return TextMeasurement.glyphVector(label, EndingBracketGeometry.ENDING_FONT);
         }
 
         private Rectangle2D labelBoundsSs() {
@@ -75,10 +82,9 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
         }
 
         /**
-         * @return the horizontal extent of the ending's ink: from half a stroke
-         *         ({@link EndingBracketGeometry#HALF_STROKE_SS}) left of the first bracket's
-         *         {@link BracketRange#x1Ss} to half a stroke right of the second bracket's
-         *         {@link BracketRange#x2Ss}, whether or not that bracket is closed
+         * @return the horizontal extent of the ending's ink: from half a stroke left of the first
+         *         bracket's {@link BracketRange#x1Ss} to half a stroke right of the second
+         *         bracket's {@link BracketRange#x2Ss}, whether or not that bracket is closed
          */
         public Footprint inkFootprint() {
             return Footprint.spanning(
@@ -122,12 +128,33 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     }
 
     /**
-     * @return the outline of the bracket's path, with the Y of the arm's path as zero. Its right
-     *         edge is {@link #x2Ss} on a closed bracket, where the right leg is centered, and half
-     *         a stroke past it on an open one, so that the ink of either arm ends at the same X.
+     * @return the polyline of the bracket's path, with the Y of the arm's path as zero: the bottom
+     *         of the left leg, the left corner, the end of the arm and, only on a closed bracket, the
+     *         bottom of the right leg. The arm ends at {@link #x2Ss} on a closed bracket, where the
+     *         right leg is centered, and half a stroke past it on an open one, so that the ink of
+     *         either arm ends at the same X.
      */
-    public Rectangle2D outlineSs() {
-        var armEndXSs = closure == EndingBracketShape.Closure.CLOSED
+    public Point2D[] pathSs() {
+        var outlineSs = outlineSs();
+        var leftXSs = outlineSs.getMinX();
+        var rightXSs = outlineSs.getMaxX();
+        var topYSs = outlineSs.getMinY();
+        var bottomYSs = outlineSs.getMaxY();
+
+        var pathSs = new ArrayList<Point2D>(List.of(
+            new Point2D.Double(leftXSs, bottomYSs),
+            new Point2D.Double(leftXSs, topYSs),
+            new Point2D.Double(rightXSs, topYSs)));
+
+        if (closure == Closure.CLOSED) {
+            pathSs.add(new Point2D.Double(rightXSs, bottomYSs));
+        }
+
+        return pathSs.toArray(new Point2D[0]);
+    }
+
+    private Rectangle2D outlineSs() {
+        var armEndXSs = closure == Closure.CLOSED
             ? x2Ss
             : x2Ss + EndingBracketGeometry.HALF_STROKE_SS;
 
@@ -152,7 +179,7 @@ public record BracketRange(double x1Ss, double x2Ss, EndingBracketShape.Closure 
     private List<CollisionRegion> computeBracketRegions(Slot slot, double markXSs) {
         var strokeSs = EngravingConstants.VOLTA_BRACKET_SS;
         var halfStrokeSs = EndingBracketGeometry.HALF_STROKE_SS;
-        var isClosed = closure == EndingBracketShape.Closure.CLOSED;
+        var isClosed = closure == Closure.CLOSED;
         var outlineSs = outlineSs();
         var leftInkXSs = outlineSs.getMinX() - halfStrokeSs;
         var topInkYSs = outlineSs.getMinY() - halfStrokeSs;

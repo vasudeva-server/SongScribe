@@ -328,6 +328,32 @@ public final class LineHighlights {
     }
 
     /**
+     * The color of a note that the tie joins comes before the tie's own, so that a selected range of
+     * notes colors the ties inside it.
+     */
+    Color tieColor(Line.TiePlacement placement) {
+        var range = placement.range();
+
+        if (placement.holdsAnchor()) {
+            var anchorColor = elementHighlight(range.begin());
+
+            if (anchorColor != null) {
+                return anchorColor;
+            }
+        }
+
+        if (placement.holdsEnd()) {
+            var endColor = elementHighlight(range.end());
+
+            if (endColor != null) {
+                return endColor;
+            }
+        }
+
+        return decorationColor(new HitTarget.Tie(placement.tie()));
+    }
+
+    /**
      * The color of a decoration that belongs to no single note. One that belongs to a note takes
      * {@link #decorationColor(HitTarget, int)}.
      */

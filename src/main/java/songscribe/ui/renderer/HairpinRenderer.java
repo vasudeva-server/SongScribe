@@ -22,11 +22,9 @@ package songscribe.ui.renderer;
 
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Hairpin;
-import songscribe.engraving.EngravingConstants;
+import songscribe.engraving.HairpinMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.DecorationLayout;
 import songscribe.shape.HairpinShape;
@@ -35,63 +33,41 @@ import songscribe.util.GraphicsState;
 /** Draws the hairpins of a staff line. */
 public final class HairpinRenderer {
 
-    /** The hairpin stroke width as a multiple of the LilyPond base thickness. */
-    private static final double HAIRPIN_MULTIPLIER = 1.0;
-
-    private static final double HAIRPIN_SS = EngravingConstants.LILYPOND_BASE_THICKNESS_SS * HAIRPIN_MULTIPLIER;
-
-    private static final HairpinRenderer INSTANCE = new HairpinRenderer();
+    // CAP_ROUND is intentional: its cap extends past the endpoint, so both lines overlap at the
+    // narrow tip and fill it solidly. GraphicUtils.drawRoundedLine keeps ends within endpoints,
+    // which leaves the tip visually unclosed.
+    private static final BasicStroke HAIRPIN_STROKE = new BasicStroke(
+        (float) HairpinMetrics.STROKE_SS,
+        BasicStroke.CAP_ROUND,
+        BasicStroke.JOIN_ROUND
+    );
 
     private HairpinRenderer() {
     }
 
-    public static HairpinRenderer getInstance() {
-        return INSTANCE;
+    public static void render(LineInvariants invariants, Graphics2D g2) {
+        var decorationLayouts = invariants.layoutResult().decorationLayouts();
+
+        for (var entry : decorationLayouts.plainsOf(Hairpin.class)) {
+            renderHairpin(invariants, entry.getKey(), entry.getValue(), g2);
+        }
     }
 
-    private static Line2D.Double[] computeHairpinLines(
-        DecorationLayout.Plain layout,
-        Hairpin hairpin,
-        LineInvariants invariants
-    ) {
-        var boundsSs = new Rectangle2D.Double(
-            layout.xSs(),
-            invariants.layoutYToComponentYSs(layout.ySs()),
-            layout.widthSs(),
-            layout.heightSs());
-
-        return HairpinShape.lines(boundsSs, hairpin.getKind().closedTip());
-    }
-
-    private void renderSingleHairpin(
+    private static void renderHairpin(
+        LineInvariants invariants,
         Hairpin hairpin,
         DecorationLayout.Plain layout,
-        Graphics2D g2,
-        LineInvariants invariants
+        Graphics2D g2
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(invariants.highlights().decorationColor(new HitTarget.Hairpin(hairpin)));
-            // CAP_ROUND is intentional: its cap extends past the endpoint, so both lines
-            // overlap at the narrow tip and fill it solidly. GraphicUtils.drawRoundedLine
-            // keeps ends within endpoints, which leaves the tip visually unclosed.
-            g2.setStroke(new BasicStroke(
-                (float) HAIRPIN_SS,
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
-            ));
+            g2.setStroke(HAIRPIN_STROKE);
+            // The layout's box is in layout space.
+            g2.translate(0, invariants.middleLineYSs());
 
-            for (var line : computeHairpinLines(layout, hairpin, invariants)) {
+            for (var line : HairpinShape.lines(layout.inkRectSs(), hairpin.getKind().closedTip())) {
                 g2.draw(line);
             }
         }
     }
-
-    public void renderHairpinsFromLine(Graphics2D g2, LineInvariants invariants) {
-        var decorationLayouts = invariants.layoutResult().decorationLayouts();
-
-        for (var entry : decorationLayouts.plainsOf(Hairpin.class)) {
-            renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants);
-        }
-    }
-
 }

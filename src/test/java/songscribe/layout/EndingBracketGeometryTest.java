@@ -38,7 +38,6 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -156,15 +155,15 @@ class EndingBracketGeometryTest extends UnitTest {
      * {@code element} answers a new element on each call, since a line takes it for its own.
      */
     private record ClosingEnd(
-        String name, Supplier<StaffElement> element, EndRule rule, EndingBracketShape.Closure closure
+        String name, Supplier<StaffElement> element, EndRule rule, BracketRange.Closure closure
     ) {
     }
 
     /** A bar strikes the bracket through unless it is a single barline. */
-    private static EndingBracketShape.Closure closureOnBar(ElementType type) {
+    private static BracketRange.Closure closureOnBar(ElementType type) {
         return type == ElementType.SINGLE_BARLINE
-            ? EndingBracketShape.Closure.OPEN
-            : EndingBracketShape.Closure.CLOSED;
+            ? BracketRange.Closure.OPEN
+            : BracketRange.Closure.CLOSED;
     }
 
     /** One way a bracket can be aligned: what it opens on and what it closes on. */
@@ -220,7 +219,7 @@ class EndingBracketGeometryTest extends UnitTest {
 
         assertThat(firstBracket.closure())
             .as("the first bracket is always struck through, since the repeat loops back there")
-            .isEqualTo(EndingBracketShape.Closure.CLOSED);
+            .isEqualTo(BracketRange.Closure.CLOSED);
     }
 
     /**
@@ -270,7 +269,7 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     private static ClosingEnd durationClosing(String name, Supplier<StaffElement> element) {
-        return new ClosingEnd(name, element, CLOSES_ON_NOTE_OR_REST, EndingBracketShape.Closure.OPEN);
+        return new ClosingEnd(name, element, CLOSES_ON_NOTE_OR_REST, BracketRange.Closure.OPEN);
     }
 
     /**

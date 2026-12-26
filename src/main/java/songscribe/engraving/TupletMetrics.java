@@ -45,6 +45,9 @@ public final class TupletMetrics {
      */
     public static final double BRACKET_PADDING_SS = 1.1;
 
+    /** The space between the number of a bracketed tuplet and each half of its bracket line. */
+    public static final double NUMBER_GAP_SS = 0.5;
+
     public static final double MAX_SLOPE_FACTOR = 0.5;
 
     /**

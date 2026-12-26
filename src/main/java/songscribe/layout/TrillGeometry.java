@@ -26,15 +26,59 @@ import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Layout geometry for {@link Trill} markings. The layout of a trill over several notes runs from
- * the left edge of its sign to the right edge of the last note head. The wavy line fills it with
- * whole tiles, at least one, so its ink can end before or after that edge.
+ * the left edge of its sign to the right edge of the last note head.
  */
 public final class TrillGeometry {
 
     private static final double GLYPH_WIDTH_SS =
         SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).widthSs();
 
+    // A span is built from two edges, so a span exactly n glyphs wide can measure a rounding
+    // error short of n advances.
+    private static final double WHOLE_GLYPH_TOLERANCE = 1e-9;
+
     private TrillGeometry() {}
+
+    /** The wavy line that follows the sign of a trill over several notes. */
+    public static final class WavyLine {
+
+        private final double startXSs;
+        private final int tileCount;
+
+        private WavyLine(double startXSs, int tileCount) {
+            this.startXSs = startXSs;
+            this.tileCount = tileCount;
+        }
+
+        /** @return where the first tile's pen origin sits */
+        public double startXSs() {
+            return startXSs;
+        }
+
+        /** @return how many tiles the line holds, at least one */
+        public int tileCount() {
+            return tileCount;
+        }
+    }
+
+    /**
+     * The line fills the trill's extent with whole tiles, at least one, so its ink can end before
+     * or after the right edge of the extent. It is never stretched or squeezed to fit. An extent
+     * that measures a rounding error short of a whole number of tiles holds that whole number.
+     *
+     * @param extent the footprint of the layout of a trill over several notes
+     */
+    public static WavyLine wavyLine(Footprint extent) {
+        // The sign's ink starts at the extent's left edge, and the line one sign advance right of
+        // the sign's origin.
+        var startXSs = extent.xSs()
+            - SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).leftSs()
+            + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
+        var tileAdvanceSs = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.WIGGLE_TRILL_FASTER);
+        var tileCount = (int) Math.floor((extent.rightXSs() - startXSs) / tileAdvanceSs + WHOLE_GLYPH_TOLERANCE);
+
+        return new WavyLine(startXSs, Math.max(1, tileCount));
+    }
 
     public static double glyphLeftXSs(ElementColumn column) {
         return column.getXSs() + NoteGeometry.centeredOffsetSs(column.getElement(), GLYPH_WIDTH_SS);

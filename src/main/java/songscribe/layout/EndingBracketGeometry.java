@@ -29,7 +29,6 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.font.LocalFonts;
-import songscribe.shape.EndingBracketShape;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -40,7 +39,7 @@ import songscribe.smufl.SMuFLMetadata;
 public final class EndingBracketGeometry {
 
     /** The stroke is centered on its path, so the ink reaches this far past the path on each side. */
-    public static final double HALF_STROKE_SS = EngravingConstants.VOLTA_BRACKET_SS / 2;
+    static final double HALF_STROKE_SS = EngravingConstants.VOLTA_BRACKET_SS / 2;
 
     public static final double VOLTA_TICK_HEIGHT_SS = 2.0;
 
@@ -52,7 +51,7 @@ public final class EndingBracketGeometry {
 
     private static final float MUSIC_FONT_SIZE_SS = 4.0f;
 
-    public static final Font ENDING_FONT = LocalFonts.load(
+    static final Font ENDING_FONT = LocalFonts.load(
         "emmentaler-16.otf", MUSIC_FONT_SIZE_SS * LABEL_FONT_SCALE);
 
     private EndingBracketGeometry() {
@@ -119,7 +118,7 @@ public final class EndingBracketGeometry {
 
         var x2 = columnFn.apply(split).getXSs() + split.bar().closingAnchorSs();
 
-        return new BracketRange(x1, x2, EndingBracketShape.Closure.CLOSED);
+        return new BracketRange(x1, x2, BracketRange.Closure.CLOSED);
     }
 
     private static BracketRange secondBracketRange(
@@ -141,8 +140,8 @@ public final class EndingBracketGeometry {
         }
 
         var closure = ending.isSecondBracketClosed()
-            ? EndingBracketShape.Closure.CLOSED
-            : EndingBracketShape.Closure.OPEN;
+            ? BracketRange.Closure.CLOSED
+            : BracketRange.Closure.OPEN;
 
         return new BracketRange(x1, x2, closure);
     }

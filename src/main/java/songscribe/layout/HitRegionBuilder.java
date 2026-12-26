@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.awt.Shape;
-import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Beam;
@@ -31,9 +30,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Trill;
-import songscribe.dom.Tuplet;
 import songscribe.engraving.BeamMetrics;
-import songscribe.engraving.TupletMetrics;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 
@@ -200,7 +197,7 @@ public final class HitRegionBuilder {
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
-            addRegion(builder, tupletHitShapeSs(tuplet, entry.getValue()), new HitTarget.Tuplet(tuplet));
+            addRegion(builder, entry.getValue().inkOutlineSs(), new HitTarget.Tuplet(tuplet));
         }
     }
 
@@ -250,47 +247,6 @@ public final class HitRegionBuilder {
             layoutResult.staffHeader().rightEdgeXSs(),
             2 * STAFF_HIT_RADIUS_SS);
         addRegion(builder, rectSs, new HitTarget.StaffLine());
-    }
-
-    /** A tilted bracket takes in no empty corners, and the whole tuplet is one target. */
-    private static Shape tupletHitShapeSs(Tuplet tuplet, TupletGeometry.BracketFrame frame) {
-        var numberRectSs = tupletNumberRectSs(tuplet, frame);
-
-        if (frame.style() == TupletGeometry.Style.NUMBER_ONLY) {
-            return numberRectSs;
-        }
-
-        var leftArmXSs = frame.leftArmXSs();
-        var rightArmXSs = frame.rightArmXSs();
-        var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
-        var inkFootprint = frame.inkFootprint();
-        var leftInkXSs = inkFootprint.xSs();
-        var rightInkXSs = inkFootprint.rightXSs();
-
-        // Wound left to right along the top and back along the bottom — the same direction the
-        // appended number rect is wound in. The two subpaths overlap where the number hangs below
-        // the bracket line, and opposite windings would cancel each other out there under the
-        // non-zero rule, punching a hole through the middle of the tuplet.
-        var shapeSs = new Path2D.Double();
-        shapeSs.moveTo(leftInkXSs, frame.bracketLineYAtSs(leftArmXSs) - halfStrokeSs);
-        shapeSs.lineTo(rightInkXSs, frame.bracketLineYAtSs(rightArmXSs) - halfStrokeSs);
-        shapeSs.lineTo(rightInkXSs, frame.armInkBottomYAtSs(rightArmXSs));
-        shapeSs.lineTo(leftInkXSs, frame.armInkBottomYAtSs(leftArmXSs));
-        shapeSs.closePath();
-        shapeSs.append(numberRectSs, false);
-
-        return shapeSs;
-    }
-
-    private static Rectangle2D.Double tupletNumberRectSs(Tuplet tuplet, TupletGeometry.BracketFrame frame) {
-        var centerXSs = frame.numberCenterXSs();
-        var inkWidthSs = TupletGeometry.numberInkWidthSs(tuplet.getGrade());
-
-        return new Rectangle2D.Double(
-            centerXSs - inkWidthSs / 2,
-            frame.boxTopYAtSs(centerXSs),
-            inkWidthSs,
-            TupletGeometry.TUPLET_NUMBER_INK_HEIGHT_SS);
     }
 
     /**

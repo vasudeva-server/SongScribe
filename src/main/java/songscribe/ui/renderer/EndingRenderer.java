@@ -20,83 +20,46 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BracketRange;
-import songscribe.layout.EndingBracketGeometry;
-import songscribe.shape.EndingBracketShape;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 public final class EndingRenderer {
 
-    private static final EndingRenderer INSTANCE = new EndingRenderer();
-
     private EndingRenderer() {
     }
 
-    public static EndingRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void renderEndings(Graphics2D g2, LineInvariants invariants) {
+    public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var entry : invariants.layoutResult().decorationLayouts().endings().entrySet()) {
             var volta = entry.getValue();
-            var armPathYSs = invariants.layoutYToComponentYSs(
-                volta.ySs() + EndingBracketGeometry.HALF_STROKE_SS);
 
-            // The color depends only on the ending, so resolve it once rather than per bracket.
-            var color = invariants.highlights().decorationColor(new HitTarget.Ending(entry.getKey()));
+            try (var _ = GraphicsState.save(g2)) {
+                g2.setColor(invariants.highlights().decorationColor(new HitTarget.Ending(entry.getKey())));
+                // A bracket's path and label origin have the Y of the arm's path as zero.
+                g2.translate(0, invariants.layoutYToComponentYSs(volta.armPathYSs()));
 
-            var drawing = new EndingDrawing(g2, armPathYSs, color);
-
-            for (var slot : BracketRange.Slot.values()) {
-                drawing.drawBracket(volta.brackets().get(slot), slot);
+                for (var slot : BracketRange.Slot.values()) {
+                    drawBracket(volta.brackets().get(slot), slot, g2);
+                }
             }
         }
     }
 
-    private record EndingDrawing(Graphics2D g2, double armPathYSs, Color color) {
+    private static void drawBracket(BracketRange bracket, BracketRange.Slot slot, Graphics2D g2) {
+        GraphicUtils.drawPath(g2, bracket.pathSs(), EngravingConstants.VOLTA_BRACKET_SS);
 
-        void drawBracket(BracketRange bracket, BracketRange.Slot slot) {
-            try (var _ = GraphicsState.save(g2)) {
-                g2.setColor(color);
+        var glyphVector = slot.labelGlyphs();
+        // Widens the gap between the digit and the period by one device pixel.
+        var onePixelSs = 1.0 / g2.getTransform().getScaleX();
+        var periodPos = glyphVector.getGlyphPosition(1);
+        glyphVector.setGlyphPosition(1, new Point2D.Double(periodPos.getX() + onePixelSs, periodPos.getY()));
 
-                var outlineSs = bracket.outlineSs();
-                var placedOutlineSs = new Rectangle2D.Double(
-                    outlineSs.getX(), armPathYSs + outlineSs.getY(), outlineSs.getWidth(), outlineSs.getHeight());
-
-                GraphicUtils.drawPath(
-                    g2,
-                    EndingBracketShape.points(placedOutlineSs, bracket.closure()),
-                    EngravingConstants.VOLTA_BRACKET_SS);
-
-                g2.setFont(EndingBracketGeometry.ENDING_FONT);
-                var label = slot.label();
-                // Deliberately the paint-time render context rather than TextMeasurement's: the
-                // digit-to-period gap below is widened by one device pixel, read from this
-                // graphics' own transform, and the vector is drawn into this same graphics. Both
-                // the gap and the ink must land in the coordinate space this transform defines,
-                // which is the space only this context describes.
-                var glyphVector = EndingBracketGeometry.ENDING_FONT.createGlyphVector(
-                    g2.getFontRenderContext(), label);
-
-                var onePixelSs = 1.0 / g2.getTransform().getScaleX();
-                var periodPos = glyphVector.getGlyphPosition(1);
-                glyphVector.setGlyphPosition(1, new Point2D.Double(
-                    periodPos.getX() + onePixelSs, periodPos.getY()));
-
-                var labelOriginSs = bracket.labelOriginSs(slot);
-                g2.drawGlyphVector(
-                    glyphVector,
-                    (float) labelOriginSs.getX(),
-                    (float) (armPathYSs + labelOriginSs.getY()));
-            }
-        }
+        var labelOriginSs = bracket.labelOriginSs(slot);
+        g2.drawGlyphVector(glyphVector, (float) labelOriginSs.getX(), (float) labelOriginSs.getY());
     }
 }

@@ -21,6 +21,11 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.awt.Shape;
+import java.awt.font.GlyphVector;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 import songscribe.dom.NoteElement;
@@ -41,9 +46,9 @@ public final class TupletGeometry {
 
     private static final float TUPLET_FONT_SIZE_SS = 1.65f;
 
-    public static final Font TUPLET_FONT = LocalFonts.load("C059-Italic.otf", TUPLET_FONT_SIZE_SS);
+    private static final Font TUPLET_FONT = LocalFonts.load("C059-Italic.otf", TUPLET_FONT_SIZE_SS);
 
-    public static final double TUPLET_NUMBER_INK_HEIGHT_SS =
+    private static final double TUPLET_NUMBER_INK_HEIGHT_SS =
         TextMeasurement.inkHeight(TextMeasurement.requireVisualBounds("3", TUPLET_FONT));
 
     /**
@@ -93,14 +98,6 @@ public final class TupletGeometry {
                 case NUMBER_ONLY -> TupletMetrics.BRACKET_PADDING_SS - bracketLineOffsetSs();
             };
         }
-    }
-
-    /**
-     * Must not need a paint context: hit regions are built at layout time, before anything is
-     * painted.
-     */
-    public static double numberInkWidthSs(TupletGrade grade) {
-        return TextMeasurement.requireVisualBounds(String.valueOf(grade.number()), TUPLET_FONT).getWidth();
     }
 
     /**
@@ -283,28 +280,32 @@ public final class TupletGeometry {
     /** A script that a tuplet bracket clears: its top, and the X of its center. */
     public record ScriptObstacle(double topYSs, double centerXSs) {}
 
-    /** A laid-out tuplet's bracket in layout space. */
+    /** A laid-out tuplet's bracket and number in layout space. */
     public static final class BracketFrame implements DecorationLayout {
 
         private final BracketExtent extent;
+        private final TupletGrade grade;
         private final Style style;
         private final double topYSs;
         private final double riseSs;
 
-        private BracketFrame(BracketExtent extent, Style style, double topYSs, double riseSs) {
+        private BracketFrame(BracketExtent extent, TupletGrade grade, Style style, double topYSs, double riseSs) {
             this.extent = extent;
+            this.grade = grade;
             this.style = style;
             this.topYSs = topYSs;
             this.riseSs = riseSs;
         }
 
         public static BracketFrame clearing(
-            BracketExtent extent, Style style, List<ColumnObstacle> obstacles) {
+            BracketExtent extent, Tuplet tuplet, List<ColumnObstacle> obstacles) {
 
+            var style = Style.from(tuplet);
             var clearance = extent.clearanceChord(obstacles);
 
             return new BracketFrame(
                 extent,
+                tuplet.getGrade(),
                 style,
                 clearance.yStartSs() - style.marginSs() - style.heightSs(),
                 clearance.yEndSs() - clearance.yStartSs());
@@ -363,28 +364,128 @@ public final class TupletGeometry {
         @Override
         public BracketFrame shiftedBy(UserOffset offset) {
             return new BracketFrame(
-                extent.shiftedBy(offset.xSs().value()), style, topYSs + offset.ySs().value(), riseSs);
+                extent.shiftedBy(offset.xSs().value()), grade, style, topYSs + offset.ySs().value(), riseSs);
         }
 
         /** The vertical values stay, the rise over the whole run included. */
         public BracketFrame movedTo(BracketExtent movedExtent) {
-            return new BracketFrame(movedExtent, style, topYSs, riseSs);
+            return new BracketFrame(movedExtent, grade, style, topYSs, riseSs);
         }
 
-        public double leftArmXSs() {
+        /** @return the glyphs of the number, in a new vector that the caller may change */
+        public GlyphVector numberGlyphs() {
+            return TextMeasurement.glyphVector(String.valueOf(grade.number()), TUPLET_FONT);
+        }
+
+        /**
+         * In a bracket, the ink of the number is centered in the gap. A number with no bracket has
+         * its origin half the width of its ink left of the center, so ink that does not start at the
+         * origin stands off center by that distance.
+         *
+         * @return the glyph origin of {@link #numberGlyphs}
+         */
+        public Point2D numberOriginSs() {
+            var inkBoundsSs = numberGlyphs().getVisualBounds();
+            var centerXSs = numberCenterXSs();
+
+            return switch (style) {
+                // The number is centered on the sloped line, so it sits on the bracket as it tilts.
+                case BRACKETED -> new Point2D.Double(
+                    centerXSs - inkBoundsSs.getCenterX(),
+                    bracketLineYAtSs(centerXSs) - inkBoundsSs.getCenterY());
+                // Do not center the ink here. The box top is reserved sloped, so it is evaluated at
+                // the center of the number: the flat left-end Y drops it onto an ascending beam.
+                case NUMBER_ONLY -> new Point2D.Double(
+                    centerXSs - inkBoundsSs.getWidth() / 2,
+                    boxTopYAtSs(centerXSs) - inkBoundsSs.getY());
+            };
+        }
+
+        /**
+         * @return the polylines of the two arms' paths, the left one first, each with its arm and its
+         *         half of the bracket line, which the gap for the number separates; empty for a
+         *         number with no bracket
+         */
+        public List<Point2D[]> armPathsSs() {
+            if (style == Style.NUMBER_ONLY) {
+                return List.of();
+            }
+
+            var halfGapSs = numberGlyphs().getLogicalBounds().getWidth() / 2.0 + TupletMetrics.NUMBER_GAP_SS;
+            var centerXSs = numberCenterXSs();
+            var gapLeftXSs = centerXSs - halfGapSs;
+            var gapRightXSs = centerXSs + halfGapSs;
+            var leftArmXSs = leftArmXSs();
+            var rightArmXSs = rightArmXSs();
+
+            return List.of(
+                new Point2D[]{
+                    new Point2D.Double(leftArmXSs, armInkBottomYAtSs(leftArmXSs)),
+                    new Point2D.Double(leftArmXSs, bracketLineYAtSs(leftArmXSs)),
+                    new Point2D.Double(gapLeftXSs, bracketLineYAtSs(gapLeftXSs))
+                },
+                new Point2D[]{
+                    new Point2D.Double(gapRightXSs, bracketLineYAtSs(gapRightXSs)),
+                    new Point2D.Double(rightArmXSs, bracketLineYAtSs(rightArmXSs)),
+                    new Point2D.Double(rightArmXSs, armInkBottomYAtSs(rightArmXSs))
+                });
+        }
+
+        /**
+         * A tilted bracket takes in no empty corners, and the whole tuplet is one shape.
+         *
+         * @return the outline of the tuplet's ink: the box of the number's ink and, for a bracket,
+         *         the area under the bracket line; a {@link Rectangle2D} for a number with no bracket
+         */
+        public Shape inkOutlineSs() {
+            var numberBoxSs = numberInkBoxSs();
+
+            if (style == Style.NUMBER_ONLY) {
+                return numberBoxSs;
+            }
+
+            var leftArmXSs = leftArmXSs();
+            var rightArmXSs = rightArmXSs();
+            var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
+            var inkFootprint = extent.inkFootprint();
+            var leftInkXSs = inkFootprint.xSs();
+            var rightInkXSs = inkFootprint.rightXSs();
+
+            // Wound left to right along the top and back along the bottom, the direction the
+            // appended number rect is wound in. The two subpaths overlap where the number hangs below
+            // the bracket line, and opposite windings would cancel each other out there under the
+            // non-zero rule, punching a hole through the middle of the tuplet.
+            var outlineSs = new Path2D.Double();
+            outlineSs.moveTo(leftInkXSs, bracketLineYAtSs(leftArmXSs) - halfStrokeSs);
+            outlineSs.lineTo(rightInkXSs, bracketLineYAtSs(rightArmXSs) - halfStrokeSs);
+            outlineSs.lineTo(rightInkXSs, armInkBottomYAtSs(rightArmXSs));
+            outlineSs.lineTo(leftInkXSs, armInkBottomYAtSs(leftArmXSs));
+            outlineSs.closePath();
+            outlineSs.append(numberBoxSs, false);
+
+            return outlineSs;
+        }
+
+        private Rectangle2D numberInkBoxSs() {
+            var inkBoundsSs = numberGlyphs().getVisualBounds();
+            var originSs = numberOriginSs();
+
+            return new Rectangle2D.Double(
+                originSs.getX() + inkBoundsSs.getX(),
+                originSs.getY() + inkBoundsSs.getY(),
+                inkBoundsSs.getWidth(),
+                inkBoundsSs.getHeight());
+        }
+
+        private double leftArmXSs() {
             return extent.arms().xSs();
         }
 
-        public double rightArmXSs() {
+        private double rightArmXSs() {
             return extent.arms().rightXSs();
         }
 
-        /** From the left edge of the left arm's stroke to the right edge of the right arm's stroke. */
-        public Footprint inkFootprint() {
-            return extent.inkFootprint();
-        }
-
-        public double numberCenterXSs() {
+        private double numberCenterXSs() {
             var middleXSs = (leftArmXSs() + rightArmXSs()) / 2;
 
             return switch (style) {
@@ -398,12 +499,12 @@ public final class TupletGeometry {
             return topYSs + riseSs / widthSs() * (xSs - xSs());
         }
 
-        public double bracketLineYAtSs(double xSs) {
+        private double bracketLineYAtSs(double xSs) {
             return boxTopYAtSs(xSs) + bracketLineOffsetSs();
         }
 
         /** @param xSs the X of the path of an arm */
-        public double armInkBottomYAtSs(double xSs) {
+        private double armInkBottomYAtSs(double xSs) {
             return bracketLineYAtSs(xSs) + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS;
         }
     }

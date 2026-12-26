@@ -30,6 +30,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
+import songscribe.dom.BeamLevel;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
@@ -372,6 +373,25 @@ public final class LayoutResult {
 
         private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
 
+        /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the stem tips */
+        public double outerEdgeYSs(BeamLevel level, double xSs) {
+            // The primary beam sits on the stem tip; each level further in steps one translation
+            // toward the noteheads.
+            var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
+
+            return line.yAtSs(xSs)
+                + towardNoteheads() * translationsFromTip * BeamMetrics.beamTranslationSs(thickeningSs);
+        }
+
+        /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
+        public double depthSs() {
+            return towardNoteheads() * (BeamMetrics.BEAM_THICKNESS_SS + thickeningSs);
+        }
+
+        private int towardNoteheads() {
+            return direction.isUp() ? 1 : -1;
+        }
+
         /**
          * @param stem the layout of a member of this beam
          * @return how far short of its tip the member's stem is drawn
@@ -380,8 +400,8 @@ public final class LayoutResult {
             // Half the thickened beam tucks the stem inside it, so it does not peek past the outer
             // edge of an angled beam. French beaming pulls an inner stem back by one further beam
             // translation per beam that passes straight through it, so it stops at the center of the
-            // innermost beam it carries. The translation comes from the helper BeamGroupRenderer
-            // steps its inner beams by, so the stem lands on the beam at any thickening.
+            // innermost beam it carries. The translation is the one outerEdgeYSs steps by, so the
+            // stem lands on the beam at any thickening.
             return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
                 + stem.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(thickeningSs);
         }

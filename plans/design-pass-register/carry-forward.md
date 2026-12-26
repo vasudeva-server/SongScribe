@@ -485,9 +485,9 @@ the reason for it is still in hand.
   another width would then compile. The list leaves out rests only. A barline, a breath mark or a key change
   inside a loaded tuplet stays in it, because the bracket clears it; the slope reads the notes only. The list
   always holds a note, because `TupletValidator` requires one, so add no guard for an empty list.
-- **→ Pass 18p, Pass 19g.** The ink of a span mark has one owner in `layout`, and the renderer and the hit region
-  both read it: `TupletGeometry.BracketExtent.inkFootprint`, `BracketFrame.armInkBottomYAtSs` and
-  `numberCenterXSs`; `BracketRange.outlineSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
+- **→ Pass 18p.** The ink of a span mark has one owner in `layout`, and the renderer and the hit region
+  both read it: `TupletGeometry.BracketExtent.inkFootprint`, `BracketFrame.armPathsSs`, `numberOriginSs` and
+  `inkOutlineSs`; `BracketRange.pathSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
   `BeamEnds`, which gives the extent of a beam from the outer edge of its first stem to that of its last. Add no
   half stroke, arm depth or stem offset in a reader.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of
@@ -572,7 +572,7 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/MusicEditOperations.applySlides`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** Paint
+- **→ Pass 19h, Pass 19i, Pass 19j.** Paint
   state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
   (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
   properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
@@ -608,7 +608,7 @@ the reason for it is still in hand.
   is untriaged: its subject is the click that replaces the barline of a cautionary.
 - **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeTest` and changed
   `e2e/KeyChangeDriver`; the changes are untriaged.
-- **→ Pass 18q, 19g.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
+- **→ Pass 18q.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
   require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. A note with no stem
   must not reach them: `ElementColumn.Extents`, `LayoutEngine.calculateUnbeamedStems` and
   `NoteRenderer.renderNoteHead` (before `renderStem` and `ElementFrame.stemLayoutOf`) check for a stem,
@@ -650,7 +650,7 @@ the reason for it is still in hand.
   (`ElementHitGeometry.elementHitRectSs`). It is both the region of an element in `HitRegionBuilder` and the
   box of a flagged lint mark in `LintMarkGeometry`, so `HitRegionBuilder` is not its only reader. It
   cannot move to `hit`, which may not import `layout`.
-- **→ Pass 18p, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 18p, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind
@@ -734,27 +734,16 @@ the reason for it is still in hand.
   type carries that: a change of the width that the stacker gives an articulation must change the renderer.
   `ArticulationInk` answers its size with no side, and its box, `boundsSs(Direction)`, with one: the two
   staccato glyphs have one size, and boxes at different heights.
-- **→ Pass 19g.** `HairpinShape.Tip` stays in `shape`, apart from `layout`'s `SpanEnd`: `shape` imports no
-  project package. `Hairpin.Kind.closedTip()` returns it.
-- **→ Pass 19g.** `src/test/resources/fixtures/hairpins.musicxml` is the only fixture with a
-  hairpin, so `scripts/compare-rendering.sh` sees a hairpin only there. It is written by hand. Its last two
-  lines show a wedge shorter than the minimum only while their notes fill a line of the fixture's page
-  width; a change of spacing that gives those lines room makes them show a full wedge, and nothing reports
-  it.
-- **→ Pass 19d, Pass 19g, Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
+- **→ Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
   grace-note preview is the displaced one (`LayoutEngine.displaced`, `ui/component/score/LineRenderer.java:115`).
   So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:35`,
   sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
   (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
-- **→ Pass 19d, Pass 19g, Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
+- **→ Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
   none, and each caller has its own fallback. `decorationColor` takes the index of the owner element (`:345`) or
   none (`:334`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide decide their
   own fact and ask `LineHighlights.colorOf` for its color (`BeamGroupRenderer.java:117,121`,
   `SlideRenderer.java:106`): do not move their rules there.
-- **→ Pass 19d, Pass 19g.** `ui/renderer/ScaledGlyph` holds the drawing of a glyph at a scale (`draw`, `:74`) and
-  the two origin conversions (`originXSs`, `:58`; `originYSs`, `:67`), and `BravuraFont.fontAt` caches the scaled
-  font. `RenderingUtils` is deleted: add no static bag again. Pass 19c changed `ui/renderer/GlyphRunTest`, which
-  is untriaged.
 - **→ Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:29`) is an extent, a kind
   and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:51`) keeps its width from
   being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to
@@ -778,14 +767,14 @@ the reason for it is still in hand.
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
   that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
   displaced, is the subject of 25r.
-- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i, Pass 19j.** The renderers of these rows are stateless
+- **→ Pass 19h, Pass 19i, Pass 19j.** The renderers of these rows are stateless
   singletons with a public `getInstance()`, a form that `guides/conventions/singletons.md` forbids. Pass 19e made
   its renderers classes of static methods with a private constructor, `NoteRenderer` for example. Give each
   renderer that the class design of the row keeps the same form. The renderers get no common interface: no code
   would call through it, and their entries take different subjects. An entry takes its parameters in the order
   invariants, frame, subject, graphics. The rule on color is stated once, in `ui/renderer/package-info.java`, and
   the rule on recording once, on `ElementFrame.Preview`: do not repeat either on a renderer.
-- **→ Pass 19d, Pass 19g, Pass 19h, Pass 19i.** `LineInvariants.staffPositionToComponentYSs(StaffPosition)`
+- **→ Pass 19h, Pass 19i.** `LineInvariants.staffPositionToComponentYSs(StaffPosition)`
   (`ui/renderer/LineInvariants.java:66`) is the one conversion of a staff position to a Y of the component. A
   renderer adds no position to `middleLineYSs` by hand. `ElementFrame.setPartColor` (`ui/renderer/ElementFrame.java:59`)
   sets the color of a part of an element, and does nothing in the preview: write no `instanceof` on the frame.

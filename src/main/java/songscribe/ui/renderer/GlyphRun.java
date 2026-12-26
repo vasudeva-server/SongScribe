@@ -23,46 +23,16 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
+import songscribe.layout.TrillGeometry;
+
 /**
- * A SMuFL line segment glyph tiled {@code count} times along one baseline.
- * <p>
- * The run is never stretched or squeezed to fit a span, so a span that is not a whole number of
- * glyphs wide leaves a gap, and a span narrower than one glyph is overflowed. A span that measures
- * a rounding error short of a whole number of glyphs holds that whole number. All coordinates are
- * in staff spaces.
+ * A SMuFL line segment glyph tiled along one baseline. All coordinates are in staff spaces.
  *
  * @param tile        the glyph tiled along the run
- * @param startXSs    where the first glyph's pen origin sits
- * @param count       how many glyphs the run holds, at least one
+ * @param line        where the run starts and how many glyphs it holds
  * @param baselineYSs the Y every glyph is drawn at
  */
-record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs) {
-
-    // A span is built from two edges, so a span exactly n glyphs wide can measure a rounding
-    // error short of n advances.
-    private static final double WHOLE_GLYPH_TOLERANCE = 1e-9;
-
-    record Span(double leftXSs, double rightXSs) {
-
-        double widthSs() {
-            return rightXSs - leftXSs;
-        }
-    }
-
-    /**
-     * @param tile        the glyph to tile
-     * @param span        the stretch the run is fitted to
-     * @param baselineYSs the Y every glyph is drawn at
-     * @return a run of {@code tile} whose first glyph starts at {@code span}'s left edge, holding
-     *     the most whole glyphs that fit in {@code span}, and one when none fits
-     */
-    static GlyphRun startingAt(ScaledGlyph tile, Span span, double baselineYSs) {
-        return new GlyphRun(tile, span.leftXSs(), fittingCount(tile, span.widthSs()), baselineYSs);
-    }
-
-    private static int fittingCount(ScaledGlyph tile, double lengthSs) {
-        return Math.max(1, (int) Math.floor(lengthSs / tile.advanceSs() + WHOLE_GLYPH_TOLERANCE));
-    }
+record GlyphRun(ScaledGlyph tile, TrillGeometry.WavyLine line, double baselineYSs) {
 
     /**
      * Leaves the font and transform of {@code g2} as it found them.
@@ -70,8 +40,8 @@ record GlyphRun(ScaledGlyph tile, double startXSs, int count, double baselineYSs
      * @param g2 the graphics context, with the staff-space transform applied
      */
     void draw(Graphics2D g2) {
-        for (var i = 0; i < count; i++) {
-            tile.draw(g2, new Point2D.Double(startXSs + i * tile.advanceSs(), baselineYSs));
+        for (var i = 0; i < line.tileCount(); i++) {
+            tile.draw(g2, new Point2D.Double(line.startXSs() + i * tile.advanceSs(), baselineYSs));
         }
     }
 }

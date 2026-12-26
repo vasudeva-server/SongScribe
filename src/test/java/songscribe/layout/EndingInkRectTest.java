@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.shape.EndingBracketShape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -47,7 +46,7 @@ class EndingInkRectTest extends UnitTest {
     private static final Offset<Double> TOLERANCE = within(LineLayouts.TOLERANCE_SS);
 
     /** @param notation a line that the ending covers from its first element to its last */
-    private record EndingCase(String description, String notation, EndingBracketShape.Closure secondBracketClosure) {
+    private record EndingCase(String description, String notation, BracketRange.Closure secondBracketClosure) {
 
         @Override
         public String toString() {
@@ -58,9 +57,9 @@ class EndingInkRectTest extends UnitTest {
     private static Stream<EndingCase> endingCases() {
         return Stream.of(
             new EndingCase(
-                "the second bracket has a closing stroke", "N :| N F", EndingBracketShape.Closure.CLOSED),
+                "the second bracket has a closing stroke", "N :| N F", BracketRange.Closure.CLOSED),
             new EndingCase(
-                "the second bracket has no closing stroke", "N :| N N", EndingBracketShape.Closure.OPEN));
+                "the second bracket has no closing stroke", "N :| N N", BracketRange.Closure.OPEN));
     }
 
     @ParameterizedTest(name = "{0}")

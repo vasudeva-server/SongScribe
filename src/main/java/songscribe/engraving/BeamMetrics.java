@@ -42,11 +42,13 @@ public final class BeamMetrics {
      */
     public static final double BEAM_BLOT_DIAMETER_SS = 0.08;
 
+    public static final double BEAM_STUB_SS = 1.0;
+
     private BeamMetrics() {}
 
     /**
-     * The beam renderer and the French-beam stem renderer must step by this same distance, or
-     * the stem tip lands off its beam.
+     * The inner beams and the French-beam stems must step by this same distance, or the stem tip
+     * lands off its beam.
      */
     public static double beamTranslationSs(double thickeningSs) {
         return BEAM_TRANSLATION_SS + thickeningSs;

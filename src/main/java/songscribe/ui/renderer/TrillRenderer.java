@@ -20,73 +20,53 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
-import songscribe.layout.Footprint;
+import songscribe.layout.DecorationLayout;
+import songscribe.layout.TrillGeometry;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 public final class TrillRenderer {
 
-    private static final double TRILL_ADVANCE_WIDTH_SS = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
-
-    private static final TrillRenderer INSTANCE = new TrillRenderer();
-
     private TrillRenderer() {
     }
 
-    public static TrillRenderer getInstance() {
-        return INSTANCE;
-    }
+    public static void render(LineInvariants invariants, Graphics2D g2) {
+        var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
-    public void renderTrillsFromLine(Graphics2D g2, LineInvariants invariants) {
-        var layoutResult = invariants.layoutResult();
-
-        for (var entry : layoutResult.decorationLayouts().plainsOf(Trill.class)) {
-            var trill = entry.getKey();
-            var layout = entry.getValue();
-
-            var color = invariants.highlights().decorationColor(
-                new HitTarget.Trill(trill), trill.requireAnchorElementIndex());
-            var trillTopYSs = invariants.layoutYToComponentYSs(layout.ySs());
-
-            new TrillDrawing(g2, trill, layout.footprint(), trillTopYSs, color).draw();
+        for (var entry : decorationLayouts.plainsOf(Trill.class)) {
+            renderTrill(invariants, entry.getKey(), entry.getValue(), g2);
         }
     }
 
-    /**
-     * @param g2     graphics context, with the scale transform applied
-     * @param extent the horizontal extent that the trill is drawn over, with offsets applied
-     */
-    private record TrillDrawing(
-        Graphics2D g2,
+    private static void renderTrill(
+        LineInvariants invariants,
         Trill trill,
-        Footprint extent,
-        double trillTopYSs,
-        Color color
+        DecorationLayout.Plain layout,
+        Graphics2D g2
     ) {
+        var color = invariants.highlights().decorationColor(
+            new HitTarget.Trill(trill), trill.requireAnchorElementIndex());
+        var extent = layout.footprint();
 
-        void draw() {
-            var ornament = ScaledGlyph.atDesignSize(SMuFLGlyph.ORNAMENT_TRILL);
-            var xSs = ornament.originXSs(extent.xSs());
-            var ySs = ornament.originYSs(trillTopYSs);
+        var ornament = ScaledGlyph.atDesignSize(SMuFLGlyph.ORNAMENT_TRILL);
+        var xSs = ornament.originXSs(extent.xSs());
+        var ySs = ornament.originYSs(invariants.layoutYToComponentYSs(layout.ySs()));
 
-            try (var _ = GraphicsState.save(g2)) {
-                g2.setColor(color);
-                ornament.draw(g2, new Point2D.Double(xSs, ySs));
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(color);
+            ornament.draw(g2, new Point2D.Double(xSs, ySs));
 
-                if (!trill.isSingleNote()) {
-                    GlyphRun.startingAt(
-                        ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
-                        new GlyphRun.Span(xSs + TRILL_ADVANCE_WIDTH_SS, extent.rightXSs()),
-                        ySs
-                    ).draw(g2);
-                }
+            if (!trill.isSingleNote()) {
+                new GlyphRun(
+                    ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
+                    TrillGeometry.wavyLine(extent),
+                    ySs
+                ).draw(g2);
             }
         }
     }

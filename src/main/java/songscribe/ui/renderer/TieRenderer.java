@@ -21,19 +21,13 @@
 package songscribe.ui.renderer;
 
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Graphics2D;
-import java.util.Objects;
 
-import songscribe.dom.Line;
-import songscribe.hit.HitTarget;
 import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
 /** Draws a tie, or the half of a broken tie that is on one line. */
 public final class TieRenderer {
-
-    private static final TieRenderer INSTANCE = new TieRenderer();
 
     private static final BasicStroke TIE_OUTLINE_STROKE = new BasicStroke(
         (float) TieLayout.OUTLINE_THICKNESS_SS,
@@ -44,15 +38,17 @@ public final class TieRenderer {
     private TieRenderer() {
     }
 
-    public static TieRenderer getInstance() {
-        return INSTANCE;
+    /** @param g2 scaled to staff spaces */
+    public static void render(LineInvariants invariants, Graphics2D g2) {
+        for (var tieLayout : invariants.layoutResult().tieLayouts()) {
+            renderTie(invariants, tieLayout, g2);
+        }
     }
 
-    /** @param g2 scaled to staff spaces */
-    public void renderTie(Graphics2D g2, TieLayout layout, LineInvariants invariants) {
+    private static void renderTie(LineInvariants invariants, TieLayout layout, Graphics2D g2) {
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(0, invariants.middleLineYSs());
-            g2.setColor(determineTieColor(layout.placement(), invariants));
+            g2.setColor(invariants.highlights().tieColor(layout.placement()));
 
             var tiePath = layout.lensSs();
             g2.fill(tiePath);
@@ -62,34 +58,5 @@ public final class TieRenderer {
             g2.setStroke(TIE_OUTLINE_STROKE);
             g2.draw(tiePath);
         }
-    }
-
-    /**
-     * The color of a note that the tie joins comes before the tie's own, so that a selected range of
-     * notes colors the ties inside it.
-     */
-    private static Color determineTieColor(Line.TiePlacement placement, LineInvariants invariants) {
-        var range = placement.range();
-        var highlights = invariants.highlights();
-
-        if (placement.holdsAnchor()) {
-            var anchorColor = highlights.elementHighlight(range.begin());
-
-            if (anchorColor != null) {
-                return anchorColor;
-            }
-        }
-
-        if (placement.holdsEnd()) {
-            var endColor = highlights.elementHighlight(range.end());
-
-            if (endColor != null) {
-                return endColor;
-            }
-        }
-
-        var tieColor = highlights.highlightFor(new HitTarget.Tie(placement.tie()));
-
-        return Objects.requireNonNullElse(tieColor, ScoreColors.ELEMENT_COLOR);
     }
 }

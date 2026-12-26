@@ -40,5 +40,7 @@ public final class HairpinMetrics {
     public static final double BACK_TO_BACK_PADDING_SS =
         BOUND_PADDING_SS / BACK_TO_BACK_PADDING_DIVISOR;
 
+    public static final double STROKE_SS = EngravingConstants.LILYPOND_BASE_THICKNESS_SS;
+
     private HairpinMetrics() {}
 }
