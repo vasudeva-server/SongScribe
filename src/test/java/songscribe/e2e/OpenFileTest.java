@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
+import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +54,9 @@ class OpenFileTest extends E2ETest {
 
     /** A line far wider than any page, stated in tenths of a staff space. */
     private static final String WIDER_THAN_THE_PAGE_ELEMENT = "<page-width>100000.00</page-width>";
+
+    /** Distinct from every fixture name, so that only this test's item matches. */
+    private static final String RECENT_FILE_NAME = "recently-opened";
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -80,6 +84,22 @@ class OpenFileTest extends E2ETest {
         app.openFile(musicXmlFile);
 
         assertThat(app.currentFile()).as("a save writes to the opened file").isEqualTo(musicXmlFile);
+    }
+
+    @Test
+    void testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        var recentFile = directory.resolve(RECENT_FILE_NAME + ".musicxml");
+        Files.copy(fixtureFile(SongFixture.THREE_NOTES), recentFile);
+        app.openFile(recentFile.toFile());
+        score.newSong();
+
+        app.clickMenuItem(
+            "File > Open Recent > " + RECENT_FILE_NAME,
+            item -> item.getAction() instanceof OpenRecentAction && item.getText().contains(RECENT_FILE_NAME));
+
+        assertThat(app.currentFile()).as("the recent item opens its file").isEqualTo(recentFile.toFile());
     }
 
     @Test

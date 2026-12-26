@@ -233,6 +233,23 @@ class PlaybackTest extends E2ETest {
             .doesNotContain(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP));
     }
 
+    @Test
+    void testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay() {
+        var playWithRepeats = PlaybackController.PLAY_WITH_REPEATS_ACTION;
+        GuiActionRunner.execute(() -> {
+            Prefs.put(PrefsKey.PLAY_WITH_REPEATS, false);
+            playWithRepeats.setSelected(false);
+        });
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("without repeats").isTrue();
+
+        app.clickToolbarButton(playWithRepeats);
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("with repeats").isFalse();
+
+        app.clickToolbarButton(playWithRepeats);
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("without repeats again").isTrue();
+    }
+
     /** Unbalanced repeats block only a playback that plays the repeats. */
     private static void playWithRepeats() {
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_WITH_REPEATS, true));
