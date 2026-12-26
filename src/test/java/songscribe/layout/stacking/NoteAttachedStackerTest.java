@@ -25,11 +25,10 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
-import java.util.function.IntPredicate;
+import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -44,11 +43,12 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.Tie;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayouts;
+import songscribe.layout.ShapeProfile;
 import songscribe.layout.TrillGeometry;
-import songscribe.shape.AccentShape;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 
@@ -59,84 +59,152 @@ import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.StaffElementFactory.note;
 
-/** How the marks of a note clear its tie. */
+/** How the marks of a note clear its tie, and how a trill clears the notes and the ties of its range. */
 class NoteAttachedStackerTest extends UnitTest {
 
-    /** Stacking reserves a tie as chords, and a mark as a flattened outline, which lie this close to the curves. */
-    private static final double STACKING_TOLERANCE_SS = 0.02;
+    private static final double STACKING_TOLERANCE_SS =
+        2 * ShapeProfile.FLATNESS_SS + 2 * NoteAttachedStacker.TIE_FLATNESS_SS;
 
-    /** Two tied notes at {@code position}, both with their stems toward {@code stems}. */
-    private record TiedPair(StaffPosition position, Direction stems) {}
+    private static final int TIED_NOTE_COUNT = 2;
 
-    private static Stream<TiedPair> tiedPairs(IntPredicate positions, Direction stems) {
+    /**
+     * Two tied notes at {@code position}, each with its own stem.
+     *
+     * @param holderIndex 0 when the first note holds the mark, and 1 when the second does
+     */
+    private record TiedPair(StaffPosition position, Direction firstStem, Direction secondStem, int holderIndex) {
+
+        boolean isHeldByTheFirst() {
+            return holderIndex == 0;
+        }
+
+        boolean hasBothStems(Direction stems) {
+            return firstStem == stems && secondStem == stems;
+        }
+
+        boolean isAboveOrOnTheTopLineWithStemsDown() {
+            return position.isAtOrAboveTopStaffLine() && hasBothStems(Direction.DOWN);
+        }
+    }
+
+    private static Stream<TiedPair> allPairs() {
         return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value())
-            .filter(positions)
-            .mapToObj(position -> new TiedPair(new StaffPosition(position), stems));
+            .mapToObj(StaffPosition::new)
+            .flatMap(position -> Stream.of(Direction.values())
+                .flatMap(firstStem -> Stream.of(Direction.values())
+                    .flatMap(secondStem -> IntStream.range(0, TIED_NOTE_COUNT)
+                        .mapToObj(holderIndex -> new TiedPair(position, firstStem, secondStem, holderIndex)))));
     }
 
-    /** The ends of a tie on these lines are at the centers of the noteheads, so it passes the marks of its notes. */
+    /**
+     * The ends of a tie on these lines are at the centers of the noteheads, so it passes the marks of its notes.
+     * Its first note holds the mark, because the tie rises under the tip of an accent there.
+     */
     static Stream<TiedPair> pairsOnOuterLines() {
-        return Stream.concat(
-            tiedPairs(
-                position -> position <= -StaffPosition.OUTERMOST_STAFF_LINE_SP
-                    && new StaffPosition(position).isOnLine(),
-                Direction.DOWN),
-            tiedPairs(
-                position -> position >= StaffPosition.OUTERMOST_STAFF_LINE_SP
-                    && new StaffPosition(position).isOnLine(),
-                Direction.UP));
-    }
-
-    static Stream<TiedPair> allPairs() {
-        return Stream.of(Direction.values()).flatMap(stems -> tiedPairs(position -> true, stems));
+        return allPairs()
+            .filter(TiedPair::isHeldByTheFirst)
+            .filter(pair -> pair.position().isOnLine())
+            .filter(pair -> pair.isAboveOrOnTheTopLineWithStemsDown()
+                || (pair.position().isAtOrBelowBottomStaffLine() && pair.hasBothStems(Direction.UP)));
     }
 
     static Stream<TiedPair> pairsAboveOrOnTheTopLine() {
-        return tiedPairs(position -> position <= -StaffPosition.OUTERMOST_STAFF_LINE_SP, Direction.DOWN);
+        return allPairs().filter(TiedPair::isAboveOrOnTheTopLineWithStemsDown);
     }
 
-    /** An invariant of stacking a mark after the tie of its note: it clears the tie by its padding, and no more. */
+    static Stream<TiedPair> pairsForATrill() {
+        return pairsAboveOrOnTheTopLine().filter(TiedPair::isHeldByTheFirst);
+    }
+
+    /** The pairs whose articulation and tie are on one side of the notes. */
+    static Stream<TiedPair> pairsForAnArticulation() {
+        return allPairs().filter(pair -> {
+            var tied = tiedNotes(pair);
+
+            return tied.holder().articulationDirection() == tied.tie().arcDirection();
+        });
+    }
+
+    /** The pairs whose tie is above the notes and reaches under the fermata, less those where it rests on the tie. */
+    static Stream<TiedPair> pairsWhoseTieReachesUnderAFermata() {
+        return allPairs()
+            .filter(pair -> !pair.isAboveOrOnTheTopLineWithStemsDown())
+            .filter(pair -> tiedNotes(pair).tie().arcDirection().isUp())
+            .filter(pair -> !FermataOverTie.layOut(pair).tieBoundsUnderFermataSs().isEmpty());
+    }
+
+    /** @param tieBoundsUnderFermataSs the box of the ink of the tie under the X range of the fermata */
+    private record FermataOverTie(Rectangle2D fermataRectSs, Rectangle2D tieBoundsUnderFermataSs) {
+
+        static FermataOverTie layOut(TiedPair pair) {
+            var fermata = new FermataAttachment();
+            var result = layOutTie(pair, new ElementWrite.PutAttachment(fermata));
+            var fermataRectSs = inkRectOf(result, fermata);
+            var tieInkSs = result.tieLayouts().getFirst().inkSs();
+            var tieBoundsSs = tieInkSs.getBounds2D();
+            var inkUnderFermata = new Area(tieInkSs);
+            inkUnderFermata.intersect(new Area(new Rectangle2D.Double(
+                fermataRectSs.getMinX(), tieBoundsSs.getMinY(),
+                fermataRectSs.getWidth(), tieBoundsSs.getHeight())));
+
+            return new FermataOverTie(fermataRectSs, inkUnderFermata.getBounds2D());
+        }
+
+        double gapSs() {
+            return tieBoundsUnderFermataSs.getMinY() - fermataRectSs.getMaxY();
+        }
+    }
+
+    /** Nothing but the tie holds the fermata out: no stem points up, and the notes are not inside the staff. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairsAboveOrOnTheTopLine")
     void testAFermataRestsOnTheTieOfItsNote(TiedPair pair) {
-        var fermata = new FermataAttachment();
-        var result = layOutTie(pair, new ElementWrite.PutAttachment(fermata)).layout();
-        var fermataRectSs = inkRectOf(result, fermata);
-        var inkUnderFermata = new Area(result.tieLayouts().getFirst().inkSs());
-        var inkBoundsSs = inkUnderFermata.getBounds2D();
-        inkUnderFermata.intersect(new Area(new Rectangle2D.Double(
-            inkBoundsSs.getMinX(), inkBoundsSs.getMinY(),
-            fermataRectSs.getMaxX() - inkBoundsSs.getMinX(), inkBoundsSs.getHeight())));
-
-        assertThat(inkUnderFermata.getBounds2D().getMinY() - fermataRectSs.getMaxY())
+        assertThat(FermataOverTie.layOut(pair).gapSs())
             .isCloseTo(NoteAttachedStacker.FERMATA_PADDING_SS, within(STACKING_TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsWhoseTieReachesUnderAFermata")
+    void testAFermataClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
+        assertThat(FermataOverTie.layOut(pair).gapSs())
+            .isGreaterThanOrEqualTo(NoteAttachedStacker.FERMATA_PADDING_SS - STACKING_TOLERANCE_SS);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsForAnArticulation")
+    void testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
+        var accent = new Articulation(ArticulationType.ACCENT);
+        var result = layOutTie(pair, new ElementWrite.PutArticulation(accent));
+        var accentRectSs = inkRectOf(result, accent);
+        var tie = result.tieLayouts().getFirst();
+        // The pairs are those where the articulation is on the side of the tie.
+        var side = tie.side();
+        var ink = ArticulationType.ACCENT.ink();
+        var inkBoundsSs = ink.boundsSs(side);
+
+        assertClearsByPadding(
+            ink.outlineSs(side),
+            accentRectSs.getMinX() - inkBoundsSs.leftSs(),
+            accentRectSs.getMinY() - inkBoundsSs.topSs(),
+            -side.ySign() * NoteAttachedStacker.ACCENT_PADDING_SS,
+            tie.inkSs());
     }
 
     /** The accent is a wedge, so its ink clears the tie and its box does not. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairsOnOuterLines")
-    void testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
+    void testATieEntersTheBoxOfTheAccentThatClearsIt(TiedPair pair) {
         var accent = new Articulation(ArticulationType.ACCENT);
-        var result = layOutTie(pair, new ElementWrite.PutArticulation(accent)).layout();
-        var accentRectSs = inkRectOf(result, accent);
-        var tie = result.tieLayouts().getFirst();
-        var wedge = AccentShape.accent();
-        var wedgeBoundsSs = wedge.getBounds2D();
+        var result = layOutTie(pair, new ElementWrite.PutArticulation(accent));
 
-        assertThat(new Area(tie.inkSs()).intersects(accentRectSs)).as("the tie enters the box of the accent").isTrue();
-        assertClearsByPadding(
-            wedge,
-            accentRectSs.getMinX() - wedgeBoundsSs.getMinX(),
-            accentRectSs.getMinY() - wedgeBoundsSs.getMinY(),
-            -tie.side().ySign() * NoteAttachedStacker.ACCENT_PADDING_SS,
-            tie.inkSs());
+        assertThat(new Area(result.tieLayouts().getFirst().inkSs()).intersects(inkRectOf(result, accent))).isTrue();
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("allPairs")
+    @MethodSource("pairsForAnArticulation")
     void testAStaccatoClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
         var staccato = new Articulation(ArticulationType.STACCATO);
-        var result = layOutTie(pair, new ElementWrite.PutArticulation(staccato)).layout();
+        var result = layOutTie(pair, new ElementWrite.PutArticulation(staccato));
         var staccatoRectSs = inkRectOf(result, staccato);
         var tie = result.tieLayouts().getFirst();
         // The dot is round, so the room around it is a wider circle.
@@ -152,10 +220,9 @@ class NoteAttachedStackerTest extends UnitTest {
 
     /** A trill stands above the staff only, so the pairs are those whose tie is above the notes. */
     @ParameterizedTest(name = "{0}")
-    @MethodSource("pairsAboveOrOnTheTopLine")
+    @MethodSource("pairsForATrill")
     void testTheTrSignOfATrillClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
-        var tied = layOutTie(pair, null);
-        var line = tied.line();
+        var line = tiedNotes(pair).line();
         var trill = addInEdit(line.getSong(), () -> trillOver(line, new ElementRange(0, 1)));
         var result = LineLayouts.layOut(line);
         var trillRectSs = inkRectOf(result, trill);
@@ -173,6 +240,48 @@ class NoteAttachedStackerTest extends UnitTest {
             trillRectSs.getMaxY() - glyphBoundsSs.getMaxY(),
             NoteAttachedStacker.TRILL_SCRIPT_PADDING_SS,
             tieInk);
+    }
+
+    /**
+     * Three notes above the staff, under one trill.
+     *
+     * @param tiedToNext the indexes of the notes that are tied to the note after them
+     */
+    private record TrilledNotes(String description, List<Integer> positions, List<Integer> tiedToNext) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<TrilledNotes> trilledNotes() {
+        return Stream.of(
+            new TrilledNotes("the highest note first", List.of(-9, -6, -6), List.of()),
+            new TrilledNotes("the highest note in the middle", List.of(-6, -9, -6), List.of()),
+            new TrilledNotes("the highest note last", List.of(-6, -6, -9), List.of()),
+            new TrilledNotes("the later two notes tied and higher", List.of(-6, -9, -9), List.of(1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("trilledNotes")
+    void testATrillStandsAboveEveryNoteAndTieOfItsRange(TrilledNotes trilled) {
+        var notes = trilled.positions().stream().map(position -> note(position)).toList();
+        var song = buildSong(draft -> {
+            notes.forEach(draft::append);
+            trilled.tiedToNext().forEach(index -> draft.line().addTie(notes.get(index)));
+        });
+        var line = song.getLine(0);
+        var trill = addInEdit(song, () -> trillOver(line, new ElementRange(0, notes.size() - 1)));
+
+        var result = LineLayouts.layOut(line);
+        var trillBottomSs = inkRectOf(result, trill).getMaxY();
+
+        assertThat(notes).allSatisfy(note -> assertThat(trillBottomSs)
+            .isLessThan(note.getStaffPosition().toSs() + note.getType().getNoteheadTopOffsetSs()));
+        assertThat(result.tieLayouts())
+            .hasSameSizeAs(trilled.tiedToNext())
+            .allSatisfy(tie -> assertThat(trillBottomSs).isLessThan(tie.inkSs().getBounds2D().getMinY()));
     }
 
     private static void assertReachesUnder(Shape tieInkSs, Rectangle2D markRectSs) {
@@ -204,23 +313,29 @@ class NoteAttachedStackerTest extends UnitTest {
         return result.decorationLayouts().requireDecorationLayout(mark).inkRectSs();
     }
 
-    private record TiedLine(Line line, LayoutResult layout) {}
+    /** @param holder the note that holds the mark */
+    private record TiedNotes(Line line, NoteElement holder, Tie tie) {}
 
-    private static TiedLine layOutTie(TiedPair pair, @Nullable ElementWrite<? super NoteElement> addMark) {
+    private static TiedNotes tiedNotes(TiedPair pair) {
         var position = pair.position().value();
-        var stem = new Stem.Forced(pair.stems());
-        var anchor = note(position, stem);
-        var song = buildSong(draft -> {
-            draft.append(anchor);
-            draft.append(note(position, stem));
-            draft.line().addTie(anchor);
-        });
-        var line = song.getLine(0);
+        var first = note(position, new Stem.Forced(pair.firstStem()));
+        var second = note(position, new Stem.Forced(pair.secondStem()));
+        var line = buildSong(draft -> {
+            draft.append(first);
+            draft.append(second);
+            draft.line().addTie(first);
+        }).getLine(0);
+        var tie = first.tie();
+        assertThat(tie).isNotNull();
 
-        if (addMark != null) {
-            song.withModification(() -> line.write(anchor, addMark));
-        }
+        return new TiedNotes(line, pair.isHeldByTheFirst() ? first : second, tie);
+    }
 
-        return new TiedLine(line, LineLayouts.layOut(line));
+    private static LayoutResult layOutTie(TiedPair pair, ElementWrite<? super NoteElement> addMark) {
+        var tied = tiedNotes(pair);
+        var line = tied.line();
+        line.getSong().withModification(() -> line.write(tied.holder(), addMark));
+
+        return LineLayouts.layOut(line);
     }
 }

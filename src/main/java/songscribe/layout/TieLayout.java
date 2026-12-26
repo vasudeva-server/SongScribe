@@ -87,7 +87,7 @@ public final class TieLayout {
 
     /** Tie apex thickness measured in LilyPond, as a multiple of staff line thickness. */
     private static final double APEX_THICKNESS_RATIO = 5.0 / 3.0;
-    /** The width of the round pen that outlines {@link #lensSs()}, and is part of the thickness of the tie. */
+    /** The width of the round pen that outlines the lens of the tie, and is part of the thickness of the tie. */
     private static final double OUTLINE_THICKNESS_SS = 0.05;
     private static final double OUTLINE_HALF_WIDTH_SS = OUTLINE_THICKNESS_SS / 2;
     // LilyPond outlines the bezier sandwich with a round pen of line-thickness, which blunts the
@@ -110,11 +110,17 @@ public final class TieLayout {
     private final Line.TiePlacement placement;
     private final Direction side;
     private final BezierBow center;
+    private final Shape ink;
 
     private TieLayout(Line.TiePlacement placement, Direction side, BezierBow center) {
         this.placement = placement;
         this.side = side;
         this.center = center;
+
+        var lens = center.lensSs(MID_THICKNESS_SS);
+        var area = new Area(lens);
+        area.add(new Area(OUTLINE_STROKE.createStrokedShape(lens)));
+        ink = area;
     }
 
     /**
@@ -215,17 +221,12 @@ public final class TieLayout {
         return center.withRiseShiftedBy(side.ySign() * MID_THICKNESS_SS);
     }
 
-    /** All the painted ink of the tie, to fill. Its outline does not cross itself. */
+    /**
+     * All the painted ink of the tie, to fill. Its outline does not cross itself. Every call returns the same
+     * object, so do not change it.
+     */
     public Shape inkSs() {
-        var lens = lensSs();
-        var ink = new Area(lens);
-        ink.add(new Area(OUTLINE_STROKE.createStrokedShape(lens)));
-
         return ink;
-    }
-
-    private Shape lensSs() {
-        return center.lensSs(MID_THICKNESS_SS);
     }
 
     /** The part of a notehead that an endpoint of a tie attaches to. */

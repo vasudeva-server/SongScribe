@@ -51,16 +51,14 @@ record ElementAtColumn<E extends StaffElement>(E element, double columnXSs) {
     }
 
     /**
-     * Reserves the drawn span over the width of the element, on both sides of the staff.
-     *
      * @param stemLayout {@code null} when the element has no stem
      */
     void reserveInto(StaffExtents extents, LayoutResult.@Nullable StemLayout stemLayout) {
-        extents.reserveBothSides(noteheadFootprint(), drawnSpanSs(stemLayout));
+        extents.reserveBothSides(elementFootprint(), drawnSpanSs(stemLayout));
     }
 
-    private Footprint noteheadFootprint() {
-        return new Footprint(columnXSs, element.getType().getElementWidthSs());
+    private Footprint elementFootprint() {
+        return new Footprint(columnXSs, element.getGlyphWidthSs());
     }
 
     private VerticalBand headBounds() {

@@ -20,12 +20,15 @@
 
 package songscribe.layout.stacking;
 
+import songscribe.dom.Direction;
 import songscribe.dom.Key;
+import songscribe.layout.Footprint;
 import songscribe.layout.StaffExtents;
+import songscribe.layout.SupportPadding;
 
 /**
- * The room that key signs reserve on a line, apart from that of everything else, so that a layer
- * that holds it can be read without it.
+ * The room that the key signs of a line reserve. Marks clear it, and the height of the line and the
+ * credits ignore it, so never reserve a key sign in a {@link StaffExtents} layer.
  */
 class KeySignExtents {
 
@@ -42,17 +45,13 @@ class KeySignExtents {
         }
     }
 
-    void addAll(KeySignExtents other) {
-        extents.reserveAll(other.extents);
+    double innerEdgeYSs(
+        Direction direction, StaffExtents.PlacedProfile element, SupportPadding padding, double limitYSs) {
+
+        return extents.innerEdgeYSs(direction, element, padding, limitYSs);
     }
 
-    /** A sign reserved here later does not reach {@code layer}. */
-    void addTo(StaffExtents layer) {
-        layer.reserveAll(extents);
-    }
-
-    /** @return new extents; {@code layer} keeps its signs */
-    StaffExtents layerWithoutSigns(StaffExtents layer) {
-        return layer.without(extents);
+    double outermostYSs(Direction direction, Footprint footprint, double limitYSs) {
+        return extents.outermostYSs(direction, footprint, limitYSs);
     }
 }

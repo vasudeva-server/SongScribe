@@ -42,7 +42,7 @@ import songscribe.smufl.StemmedNotehead;
  * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a notehead
  * and for no other, which is what makes the narrowing to that arm sound.
  *
- * <p>The note a tie ends on depends on what the line holds now, and is not stored
+ * <p>The note a tie ends on depends on what the line holds now
  * ({@link #tie()}, {@link #incomingTie()}). Only a note that passes
  * {@link #canCarryTie} is ever tied. Apart from {@link #copyStateFrom} and conversion, only
  * {@link Line#addTie} and {@link Line#removeTie} write whether a note in a line is tied.

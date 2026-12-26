@@ -45,6 +45,7 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.minimRest;
+import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatLeftRight;
@@ -115,10 +116,15 @@ public final class SongFactory {
      * @param key the key the key change establishes
      */
     public static void notesAroundKeyChange(LineDraft line, Key key) {
-        line.append(crotchet());
+        notesAroundKeyChange(line, key, crotchet().getStaffPosition());
+    }
+
+    /** As {@link #notesAroundKeyChange(LineDraft, Key)}, with both notes at {@code position}. */
+    public static void notesAroundKeyChange(LineDraft line, Key key, StaffPosition position) {
+        line.append(note(position.value()));
         line.append(singleBarline());
         line.append(keyChange(key));
-        line.append(crotchet());
+        line.append(note(position.value()));
     }
 
     /** A line that establishes no key of its own and holds one crotchet. */

@@ -47,6 +47,10 @@ import songscribe.smufl.SMuFLGlyph;
  * ({@code ArticulationInk.widthSs()}), and its X is the left edge of that ink, which
  * {@code ArticulationRenderer} relies on. {@code GlyphAttachmentRenderer} likewise draws the glyph
  * of a fermata from the X of its layout. A change of either width or X must change the renderer.
+ * <p>
+ * Each clearance of a mark from a tie holds to within twice
+ * {@value songscribe.layout.ShapeProfile#FLATNESS_SS} plus twice {@value #TIE_FLATNESS_SS} staff
+ * space, because the outlines of the mark and of the tie are measured as straight pieces.
  */
 public class NoteAttachedStacker {
 
@@ -83,6 +87,9 @@ public class NoteAttachedStacker {
     // from a tie or notehead.
     private static final AlignedSide FERMATA_SIDE =
         scriptSide(Direction.UP, FERMATA_PADDING_SS, FERMATA_HORIZON_PADDING_SS);
+
+    private static final AlignedSide TRILL_SCRIPT_SIDE =
+        scriptSide(Direction.UP, TRILL_SCRIPT_PADDING_SS, SCRIPT_HORIZON_PADDING_SS);
 
     // The accent's inner edge, derived once from the wedge that ArticulationRenderer actually draws.
     // Unlike every other script, the accent's staff-facing boundary is a sloping arm, not the edge
@@ -144,18 +151,22 @@ public class NoteAttachedStacker {
     // Not ShapeProfile.FLATNESS_SS: the edge may depart from the outline by twice the flatness, and
     // twice that value is nearly as much as the half width of the tie's outline, which the reservation
     // must hold.
-    private static final double TIE_FLATNESS_SS = 0.001;
+    static final double TIE_FLATNESS_SS = 0.001;
 
     // A trill's layout records no margin: each note's padding is already folded into the inner
     // edge it seats at.
     private static final double TRILL_LAYOUT_MARGIN_SS = 0.0;
 
     private final LayoutResult.Builder builder;
+    private final KeySignExtents keySignExtents;
     private final StackingLayer noteAttachedLayer;
 
-    NoteAttachedStacker(LayoutResult.Builder builder, StaffExtents noteAttachedExtents) {
+    NoteAttachedStacker(
+        LayoutResult.Builder builder, StaffExtents noteAttachedExtents, KeySignExtents keySignExtents) {
+
         this.builder = builder;
-        noteAttachedLayer = new StackingLayer(noteAttachedExtents, builder.decorationLayouts());
+        this.keySignExtents = keySignExtents;
+        noteAttachedLayer = new StackingLayer(noteAttachedExtents, keySignExtents, builder.decorationLayouts());
     }
 
     /**
@@ -213,7 +224,7 @@ public class NoteAttachedStacker {
      *     {@value #TRILL_SCRIPT_PADDING_SS} staff spaces
      */
     void stackOuterScripts(StaffExtents outerExtents) {
-        var outerLayer = new StackingLayer(outerExtents, builder.decorationLayouts());
+        var outerLayer = new StackingLayer(outerExtents, keySignExtents, builder.decorationLayouts());
 
         for (var column : builder.lineColumns().columns()) {
             stackFermata(column, outerLayer);
@@ -236,7 +247,7 @@ public class NoteAttachedStacker {
         host.reserveInto(extents, stemLayout);
 
         var decorationLayouts = new DecorationLayouts.Builder();
-        var layer = new StackingLayer(extents, decorationLayouts);
+        var layer = new StackingLayer(extents, new KeySignExtents(), decorationLayouts);
 
         // In the order of the types, so that each reserves its room before the one outside it.
         for (var articulation : note.getArticulations()) {
@@ -288,7 +299,6 @@ public class NoteAttachedStacker {
         var note = host.element();
         var type = articulation.getType();
         var direction = note.articulationDirection();
-        // Centered on the notehead, because ArticulationRenderer draws the ink there.
         var footprint = host.centeredOverNotehead(type.ink().widthSs());
 
         switch (type) {
@@ -334,7 +344,7 @@ public class NoteAttachedStacker {
         // sloped thing that can lie beneath the innermost script — a widened query would instead read
         // the chord's interior up to the horizon padding beyond the dot, where a dilated support
         // holds the chord's endpoint height flat.
-        var innerEdgeYSs = layer.extents().innerEdgeYSs(direction, outline.placedInner(),
+        var innerEdgeYSs = layer.innerEdgeYSs(direction, outline.placedInner(),
             side.supportPadding(), staccatoCenterYSs(staffPosition, direction) - halfHeightOutwardSs);
 
         // LilyPond quantize-position: snap the dot center outward to the next off-line space. The
@@ -409,7 +419,6 @@ public class NoteAttachedStacker {
 
         var spanColumns = lineColumns.spanColumns(trill);
         var line = lineColumns.line();
-        var outerExtents = outerLayer.extents();
         var anchorIndex = trill.requireAnchorElementIndex();
         var endIndex = trill.requireEndElementIndex();
 
@@ -418,8 +427,7 @@ public class NoteAttachedStacker {
         // than to a tie or notehead (scriptSide). Each note then pulls the inner edge further out —
         // above, more outward is a smaller Y — by its own padding past the real reservations under
         // its footprint.
-        var innerEdgeYSs = scriptSide(Direction.UP, TRILL_SCRIPT_PADDING_SS, SCRIPT_HORIZON_PADDING_SS)
-            .staffClampYSs();
+        var innerEdgeYSs = TRILL_SCRIPT_SIDE.staffClampYSs();
 
         for (var index = anchorIndex; index <= endIndex; index++) {
             var note = line.getElement(index);
@@ -427,25 +435,23 @@ public class NoteAttachedStacker {
 
             double footprintXSs;
             StaffExtents.InnerProfile profile;
-            double paddingSs;
+            SupportPadding padding;
 
             if (index == anchorIndex) {
                 // The first note seats the tr glyph as a script: it clears the tie/notehead by the
                 // glyph's real inner edge, centered on the notehead exactly as TrillRenderer draws it.
                 footprintXSs = TrillGeometry.glyphLeftXSs(column);
                 profile = TRILL_PROFILE_ABOVE;
-                paddingSs = TRILL_SCRIPT_PADDING_SS;
+                padding = TRILL_SCRIPT_SIDE.supportPadding();
             } else {
                 // Later notes sit under the flat wavy line, which clears them by a notehead-wide box.
                 footprintXSs = column.getXSs();
                 profile = StaffExtents.InnerProfile.flat(column.getNoteheadWidthSs());
-                paddingSs = TRILL_SPANNER_PADDING_SS;
+                padding = new SupportPadding(TRILL_SPANNER_PADDING_SS, SCRIPT_HORIZON_PADDING_SS);
             }
 
-            innerEdgeYSs = outerExtents.innerEdgeYSs(Direction.UP,
-                new StaffExtents.PlacedProfile(footprintXSs, profile),
-                new SupportPadding(paddingSs, SCRIPT_HORIZON_PADDING_SS),
-                innerEdgeYSs);
+            innerEdgeYSs = outerLayer.innerEdgeYSs(Direction.UP,
+                new StaffExtents.PlacedProfile(footprintXSs, profile), padding, innerEdgeYSs);
         }
 
         // Reserve the full span at the computed inner edge; the per-note padding is already folded

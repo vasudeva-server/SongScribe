@@ -21,7 +21,7 @@ Run by `/design-pass 18n` — register row `18n`, *Stacking*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Review complete, 18 findings fixed. A mark now asks its layer and one shared `KeySignExtents`, and no layer holds a key sign. A long annotation clears the key signature that opens the line; by the user's answer it does not clear the clef. A tie builds its ink once. The advisor declined three findings: a missing case for a new articulation, a swapped X and Y in `reserveProfile`, and two widths of a note. The new and changed tests are compiled and not yet run: `KeySignatureClearanceTest`, `NoteAttachedStackerTest`, `VerticalStackingCalculatorTest`, `StaffExtentsTest`. A tie case of `NoteAttachedStackerTest` that fails shows a defect of the code. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -131,15 +131,13 @@ each turned out to be. Deleted from that file when claimed.
   `ArticulationInk` answers its size with no side, and its box, `boundsSs(Direction)`, with one: the two
   staccato glyphs have one size, and boxes at different heights.
 - `StaffExtents` has no line span and clamps no X, so a reservation left of 0 or past
-  the end of the staff stands where it is. `reserveAll` (`layout/StaffExtents.java`) appends the reservations of another
-  instance, and `without` answers a copy less them. `without` is exact only because the class keeps a
-  list of reservations and computes the extreme at each query. A change to a stored extreme breaks it.
-- The signs of a key change inside a line and of a cautionary reserve room for marks only, by a
-  decision of the user (*Settled promises*, *Spacing*). `VerticalStackingCalculator`
-  (`layout/stacking/VerticalStackingCalculator.java:67-68,90-92`) collects them apart, in a `KeySignExtents`, adds them to the layers of
-  the marks after it takes the content that sets the height of the line, takes them out again for the content below
-  the staff (`:102-103`), and `SystemStacker` (`layout/stacking/SystemStacker.java:122`) leaves them out for the
-  credits. Do not merge them into the content of
+  the end of the staff stands where it is. The class keeps a list of reservations and computes the extreme at each
+  query. Nothing takes a reservation out of it.
+- The signs of a key change inside a line, of a cautionary and of the key signature that opens a line reserve
+  room for marks only, by a decision of the user (*Settled promises*, *Spacing*). The signs are in no `StaffExtents`
+  layer. `VerticalStackingCalculator.calculate` reserves them in one `KeySignExtents`, which every stacker shares, and
+  each `StackingLayer` clears its own layer and that `KeySignExtents`. The credits get an empty `KeySignExtents`
+  (`SystemStacker.stackAttribution`), so they ignore the signs. Do not merge the signs into the content of
   the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
   were added by pass 19e. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
   only fixture whose marks stand over key signs, so `scripts/compare-rendering.sh` sees them only there.
@@ -149,8 +147,8 @@ each turned out to be. Deleted from that file when claimed.
   is `DecorationLayout.Cleared` holds the side on which its gap lies, which is the opposite of the direction in which
   the mark is stacked, and `clearedRectSs` reads it.
 - `KeySignExtents` (`layout/stacking`) is the type of the room that only the key signs reserve, so that
-  a call of `SystemStacker` cannot swap it with the room of every mark. Do not make a record of the two: its own
-  constructor could be called with the two swapped.
+  a call of a stacker or of `StackingLayer` cannot swap it with the layer that it stands beside. Do not make a record
+  of the two: its own constructor could be called with the two swapped.
 - (Also tagged 18q, and left there for it.) `DecorationLayouts.Builder.applyUserOffsets` stays a call apart from `build`.
   `VerticalStackingCalculator.calculate` needs the shifted layouts for the height of the line before the table is
   built, and the marks of a displaced line already stand where their offsets put them, so a `build` that applied the

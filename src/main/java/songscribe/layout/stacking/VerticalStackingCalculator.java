@@ -51,7 +51,9 @@ public class VerticalStackingCalculator {
      *     other annotations below the staff, also past the end of the staff
      * @invariant a hairpin, a dynamic, an ending, a tempo mark, a beat change or an annotation above
      *     the staff stands clear of the ink of every key sign under it, before the user's offset
-     *     moves the mark
+     *     moves the mark. The key signs are those of the key changes, of the cautionary key
+     *     signature and of the key signature that opens the line.
+     * @invariant no mark moves to clear the clef
      * @invariant the credits do not stand clear of a key sign, only of a mark that stands higher to
      *     clear one
      */
@@ -61,9 +63,10 @@ public class VerticalStackingCalculator {
         var noteAttachedExtents = new StaffExtents();
         var structuralExtents = new StaffExtents();
         var systemExtents = new StaffExtents();
+        var keySignExtents = new KeySignExtents();
 
         // Tier 0: note and tie bounds
-        var noteAttachedStacker = new NoteAttachedStacker(builder, noteAttachedExtents);
+        var noteAttachedStacker = new NoteAttachedStacker(builder, noteAttachedExtents, keySignExtents);
         noteAttachedStacker.seedNotesAndTies();
 
         // The content that no user offset of a mark moves, for the height of the line. The other
@@ -72,18 +75,15 @@ public class VerticalStackingCalculator {
         fixedContentExtents.copyAboveFrom(noteAttachedExtents);
         seedNoteAccidentals(builder, fixedContentExtents);
 
-        // Key signs reserve room for marks, not for the line: they join the layers only after the
-        // height above the staff has taken its content, and the content below the staff and the
-        // credits take them out again.
-        var keySignExtents = keyChangeSigns(builder);
-        keySignExtents.addTo(noteAttachedExtents);
+        reserveOpeningKeySigns(builder, keySignExtents);
+        reserveKeyChangeSigns(builder, keySignExtents);
 
         // Tier 1: the inner, priority-less scripts
         noteAttachedStacker.stackArticulations();
 
         structuralExtents.copyAboveFrom(noteAttachedExtents);
 
-        var structuralStacker = new StructuralStacker(builder, structuralExtents);
+        var structuralStacker = new StructuralStacker(builder, structuralExtents, keySignExtents);
 
         // Tier 3a: tuplet brackets. The bracket derives its own ceiling from the note tips and the
         // inner scripts, which the pass above has therefore already placed. It reserves that
@@ -95,12 +95,10 @@ public class VerticalStackingCalculator {
         // outside it instead of colliding with them.
         noteAttachedStacker.stackOuterScripts(structuralExtents);
 
-        // Must run after every script has been stacked so they all ignore accidentals, and before
-        // the remaining structural elements, which do clear them.
+        // Must run after every script has been stacked so they all ignore the accidentals and the
+        // cautionary, and before the remaining structural elements, which do clear them.
         seedNoteAccidentals(builder, structuralExtents);
-        var cautionarySignExtents = cautionarySigns(builder);
-        cautionarySignExtents.addTo(structuralExtents);
-        keySignExtents.addAll(cautionarySignExtents);
+        reserveCautionarySigns(builder, keySignExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
@@ -109,8 +107,8 @@ public class VerticalStackingCalculator {
         // stacks only above the staff, and the system layer stacks below-staff annotations under the
         // lyrics. The lyrics ignore accidentals and key signs on purpose, so one on a low note can
         // enter their row. Do not reserve accidentals in the note-attached layer.
-        var contentBelowStaffSs = keySignExtents.layerWithoutSigns(noteAttachedExtents)
-            .outermostYSs(Direction.DOWN, Staff.STAFF_HALF_SS) - Staff.STAFF_HALF_SS;
+        var contentBelowStaffSs =
+            noteAttachedExtents.outermostYSs(Direction.DOWN, Staff.STAFF_HALF_SS) - Staff.STAFF_HALF_SS;
         var lineWidthSs = lineColumns.line().getSong().getLineWidthSs().value();
 
         // On a line that is too long for the staff, the notes past the end of the staff have lyrics
@@ -144,27 +142,25 @@ public class VerticalStackingCalculator {
         return new LayoutResult.LineHeights(contentAboveStaffSs, contentBelowStaffSs, markDepthBelowLyricsSs);
     }
 
-    private static KeySignExtents keyChangeSigns(LayoutResult.Builder builder) {
-        var signs = new KeySignExtents();
-
-        for (var column : builder.lineColumns().columns()) {
-            if (column.getElement() instanceof KeyChangeElement keyChange) {
-                signs.reserveRun(keyChange.drawnRun(), column.getXSs());
-            }
-        }
-
-        return signs;
+    private static void reserveOpeningKeySigns(LayoutResult.Builder builder, KeySignExtents keySignExtents) {
+        var staffHeader = builder.staffHeader();
+        keySignExtents.reserveRun(staffHeader.key().signatureRun(), staffHeader.keySignatureXSs());
     }
 
-    private static KeySignExtents cautionarySigns(LayoutResult.Builder builder) {
-        var signs = new KeySignExtents();
+    private static void reserveKeyChangeSigns(LayoutResult.Builder builder, KeySignExtents keySignExtents) {
+        for (var column : builder.lineColumns().columns()) {
+            if (column.getElement() instanceof KeyChangeElement keyChange) {
+                keySignExtents.reserveRun(keyChange.drawnRun(), column.getXSs());
+            }
+        }
+    }
+
+    private static void reserveCautionarySigns(LayoutResult.Builder builder, KeySignExtents keySignExtents) {
         var cautionaryPlacement = builder.cautionaryPlacement();
 
         if (cautionaryPlacement != null) {
-            signs.reserveRun(cautionaryPlacement.run(), cautionaryPlacement.accidentalsXSs());
+            keySignExtents.reserveRun(cautionaryPlacement.run(), cautionaryPlacement.accidentalsXSs());
         }
-
-        return signs;
     }
 
     private static void seedNoteAccidentals(LayoutResult.Builder builder, StaffExtents extents) {

@@ -41,6 +41,7 @@ import songscribe.layout.TupletGeometry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
@@ -82,10 +83,30 @@ class VerticalStackingCalculatorTest extends UnitTest {
         assertThat(bracket).isNotNull();
         var markRectSs = layout.decorationLayouts().requireDecorationLayout(articulation).inkRectSs();
 
-        assertThat(bracket.boxTopYAtSs(markRectSs.getCenterX()))
+        var bracketTopSs = bracket.boxTopYAtSs(markRectSs.getCenterX());
+        assertThat(bracketTopSs)
             .as("the bracket moves out for the articulation")
-            .isLessThan(bareBracket.boxTopYAtSs(markRectSs.getCenterX()))
+            .isLessThan(bareBracket.boxTopYAtSs(markRectSs.getCenterX()));
+        assertThat(bracketTopSs + bracket.heightSs())
+            .as("the bottom of the bracket stands above the articulation")
             .isLessThan(markRectSs.getMinY());
+    }
+
+    @Test
+    void testATrillStandsOutsideATupletBracket() {
+        var triplet = tripletOfHighNotes();
+        var line = triplet.line();
+        var trill = addInEdit(line.getSong(), () -> trillOver(line, new ElementRange(1, 1)));
+
+        var layout = LineLayouts.layOut(line);
+        var bracket = layout.decorationLayouts().tuplets().get(triplet.tuplet());
+        assertThat(bracket).isNotNull();
+        var trillRectSs = layout.decorationLayouts().requireDecorationLayout(trill).inkRectSs();
+
+        assertThat(trillRectSs.getMaxY())
+            .as("the trill stands above the bracket at both of its edges")
+            .isLessThan(bracket.boxTopYAtSs(trillRectSs.getMinX()))
+            .isLessThan(bracket.boxTopYAtSs(trillRectSs.getMaxX()));
     }
 
     private record Triplet(Line line, Tuplet tuplet) {}

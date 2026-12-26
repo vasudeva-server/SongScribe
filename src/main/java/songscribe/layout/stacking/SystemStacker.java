@@ -61,18 +61,14 @@ class SystemStacker {
     private final LayoutResult.Builder builder;
     private final StackingLayer systemLayer;
     private final Song song;
-    private final KeySignExtents keySignExtents;
 
     /**
      * @param systemExtents holds the line's lyric band as a reservation below the staff, or a
      *                      below-staff annotation lands on the lyrics
-     * @param keySignExtents every key sign that {@code systemExtents} holds, or the attribution block
-     *                       clears the ones left out
      */
     SystemStacker(LayoutResult.Builder builder, StaffExtents systemExtents, KeySignExtents keySignExtents) {
         this.builder = builder;
-        this.keySignExtents = keySignExtents;
-        systemLayer = new StackingLayer(systemExtents, builder.decorationLayouts());
+        systemLayer = new StackingLayer(systemExtents, keySignExtents, builder.decorationLayouts());
         song = builder.lineColumns().line().getSong();
     }
 
@@ -111,14 +107,13 @@ class SystemStacker {
             systemLayer.reserveTypeset(content, xSs, StaffAnchor.aboveTopStaffLine(TEMPO_MARGIN_SS)));
     }
 
-    /** It takes no room from a key sign, only from a mark that stands higher to clear one. */
     private void stackAttribution() {
         var content = TextBlock.forAttributionLines(
             song.attributionLines(), song.getFonts().attributionFonts());
         var xSs = song.getLineWidthSs().value() - content.widthSs() - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var creditsLayer = new StackingLayer(
-            keySignExtents.layerWithoutSigns(systemLayer.extents()), builder.decorationLayouts());
+            systemLayer.extents(), new KeySignExtents(), builder.decorationLayouts());
         var block = creditsLayer.reserveTypeset(
             content, xSs, StaffAnchor.aboveTopStaffLine(AttributionMetrics.BOTTOM_MARGIN_SS));
 

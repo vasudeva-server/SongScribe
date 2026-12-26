@@ -148,10 +148,6 @@ public class StaffExtents {
         reserveSloped(direction, new Chord(footprint.xSs(), footprint.rightXSs(), ySs, ySs));
     }
 
-    /**
-     * @effects reserves the span of {@code footprint} above the staff out to the top of
-     *     {@code band}, and below it out to the bottom
-     */
     public void reserveBothSides(Footprint footprint, VerticalBand band) {
         reserve(Direction.UP, footprint, band.topSs());
         reserve(Direction.DOWN, footprint, band.bottomSs());
@@ -339,34 +335,11 @@ public class StaffExtents {
     }
 
     /**
-     * @effects reserves here, on both sides, what {@code source} holds now. A later reservation in
-     *     {@code source} does not reach these extents.
-     */
-    public void reserveAll(StaffExtents source) {
-        aboveBuildings.addAll(source.aboveBuildings);
-        belowBuildings.addAll(source.belowBuildings);
-    }
-
-    /**
-     * @return new extents with the reservations of these, less one for each equal reservation that
-     *     {@code excluded} holds. One of {@code excluded} that these do not hold is ignored.
-     * @invariant the result answers every query as if only the reservations that it keeps had been
-     *     made, so what lay under an excluded one is still reserved
-     */
-    public StaffExtents without(StaffExtents excluded) {
-        var remaining = new StaffExtents();
-        remaining.reserveAll(this);
-        excluded.aboveBuildings.forEach(remaining.aboveBuildings::remove);
-        excluded.belowBuildings.forEach(remaining.belowBuildings::remove);
-
-        return remaining;
-    }
-
-    /**
      * @effects the reservations above the staff become those that {@code source} holds there now,
      *     and those below are unchanged. A later reservation in either does not reach the other.
      */
     public void copyAboveFrom(StaffExtents source) {
         aboveBuildings.clear();
         aboveBuildings.addAll(source.aboveBuildings);
-    }}
+    }
+}

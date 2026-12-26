@@ -30,11 +30,13 @@ import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
 import songscribe.layout.MarkRegions;
 import songscribe.layout.StaffExtents;
+import songscribe.layout.SupportPadding;
 import songscribe.layout.VerticalBand;
 
 /**
- * One {@link StaffExtents} layer and the decoration table its placements are recorded into, with
- * the collision-aware placement methods. A method named {@code stack…} reserves its footprint in
+ * One {@link StaffExtents} layer, the key signs that every placement clears beside it, and the
+ * decoration table its placements are recorded into, with the collision-aware placement methods. A
+ * method named {@code stack…} reserves its footprint in
  * {@link #extents()} and records its {@link DecorationLayout.Plain}; a method named
  * {@code reserve…} reserves it and returns where it lies, for the caller to record.
  * <p>
@@ -48,13 +50,21 @@ final class StackingLayer {
     static final double STRUCTURAL_HORIZONTAL_MARGIN_SS = 0.75; // 6px
 
     private final StaffExtents extents;
+    private final KeySignExtents keySignExtents;
     private final DecorationLayouts.Builder decorationLayouts;
 
-    StackingLayer(StaffExtents extents, DecorationLayouts.Builder decorationLayouts) {
+    StackingLayer(
+        StaffExtents extents, KeySignExtents keySignExtents, DecorationLayouts.Builder decorationLayouts) {
+
         this.extents = extents;
+        this.keySignExtents = keySignExtents;
         this.decorationLayouts = decorationLayouts;
     }
 
+    /**
+     * Only to reserve in. A query on these extents misses the key signs, so ask this layer for the
+     * place of a mark.
+     */
     StaffExtents extents() {
         return extents;
     }
@@ -121,8 +131,16 @@ final class StackingLayer {
     }
 
     double clampedInnerEdgeYSs(Outline outline, AlignedSide side) {
-        return extents.innerEdgeYSs(
+        return innerEdgeYSs(
             side.direction(), outline.placedInner(), side.supportPadding(), side.staffClampYSs());
+    }
+
+    double innerEdgeYSs(
+        Direction direction, StaffExtents.PlacedProfile element, SupportPadding padding, double limitYSs) {
+
+        var layerEdgeYSs = extents.innerEdgeYSs(direction, element, padding, limitYSs);
+
+        return keySignExtents.innerEdgeYSs(direction, element, padding, layerEdgeYSs);
     }
 
     <E extends OffsetMark & IntrinsicHeight> void stackAtInnerEdge(
@@ -151,7 +169,9 @@ final class StackingLayer {
      * replace this with {@code innerEdgeYSs}, which would seat the mark closer over a slope.
      */
     private double expandedExtentYSs(Direction direction, Footprint footprint, double limitYSs) {
-        return extents.outermostYSs(
-            direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS), limitYSs);
+        var expanded = footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS);
+        var layerExtentYSs = extents.outermostYSs(direction, expanded, limitYSs);
+
+        return keySignExtents.outermostYSs(direction, expanded, layerExtentYSs);
     }
 }

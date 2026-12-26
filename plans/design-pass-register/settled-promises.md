@@ -156,11 +156,13 @@ when the user changes the decision.
 - A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on
   screen uses it, and it gets an effect only when a UI edits it. Do not ask again before that UI exists.
 - A hairpin, an ending bracket, a trill line, a tempo text or an annotation clears the sharps, flats and
-  naturals of a key change inside a line and of a cautionary key signature, as it clears the accidentals of
-  notes. The mark then stands higher, and the lines can move farther apart.
-- The signs of a key change or of a cautionary key signature do not move the lines of a song apart, or the
-  first line down, on their own. Only a mark that goes higher to clear them does. The credits above the first
+  naturals of a key change inside a line, of a cautionary key signature and of the key signature that opens a
+  line, as it clears the accidentals of notes. The mark then stands higher, and the lines can move farther apart.
+- The signs of a key change, of a cautionary key signature or of the key signature that opens a line do not move
+  the lines of a song apart, or the first line down, on their own. Only a mark that goes higher to clear them does. The credits above the first
   line ignore the signs, and so they can stand closer to a sign than to a note.
+- An annotation above the staff does not clear the clef. A long centered or right-aligned text on the first
+  note of a line can overlap the top of the clef, and it stays close to its note.
 
 **Marks SongScribe never writes**
 

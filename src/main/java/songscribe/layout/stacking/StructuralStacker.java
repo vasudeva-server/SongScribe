@@ -74,9 +74,11 @@ class StructuralStacker {
     private final LayoutResult.Builder builder;
     private final StackingLayer structuralLayer;
 
-    StructuralStacker(LayoutResult.Builder builder, StaffExtents structuralExtents) {
+    StructuralStacker(
+        LayoutResult.Builder builder, StaffExtents structuralExtents, KeySignExtents keySignExtents) {
+
         this.builder = builder;
-        structuralLayer = new StackingLayer(structuralExtents, builder.decorationLayouts());
+        structuralLayer = new StackingLayer(structuralExtents, keySignExtents, builder.decorationLayouts());
     }
 
     /**
