@@ -30,6 +30,12 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 
+/**
+ * Renders one element of any kind, in the color the caller set.
+ * <p>
+ * The insertion preview is drawn under {@link DisplayList#record}, so nothing that draws an element
+ * may set a clip or use an operation that {@code record} refuses.
+ */
 public final class StaffElementRenderer {
 
     private StaffElementRenderer() {

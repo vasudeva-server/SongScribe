@@ -30,6 +30,13 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.stacking.NoteAttachedStacker;
 import songscribe.util.GraphicsState;
 
+/**
+ * Renders the articulations of a note. Each is selectable on its own, so each takes its own color;
+ * those of a previewed note are painted in the color the caller set.
+ * <p>
+ * The insertion preview is drawn under {@link DisplayList#record}, so nothing here may set a clip or
+ * use an operation that {@code record} refuses.
+ */
 public final class ArticulationRenderer {
 
     private ArticulationRenderer() {
@@ -49,8 +56,6 @@ public final class ArticulationRenderer {
             for (var articulation : note.getArticulations()) {
                 var layout = decorationLayouts.requireDecorationLayout(articulation);
 
-                // Each articulation is selectable on its own, so the color is decided per
-                // articulation rather than once for the note. Nothing below sets a color.
                 frame.setPartColor(
                     invariants, new HitTarget.Articulation(note, articulation.getType()), g2);
 

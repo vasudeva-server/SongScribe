@@ -31,6 +31,7 @@ import songscribe.engraving.Staff;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
+/** Renders barlines, in the color the caller set. */
 public final class BarRenderer {
 
     private BarRenderer() {
@@ -51,10 +52,10 @@ public final class BarRenderer {
     }
 
     /**
-     * The one definition of a single barline, so one drawn from something other than an element
-     * (a {@code CautionaryKeySignature}'s) cannot differ in thickness or height.
+     * A single barline that belongs to no element of the line, such as a cautionary key
+     * signature's, must be drawn here, so that it cannot differ in thickness or height from one
+     * that does.
      *
-     * @param g2       Graphics context, in staff-space units
      * @param originSs the barline's left edge on the middle staff line
      */
     public static void drawSingleBarLine(Graphics2D g2, Point2D originSs) {

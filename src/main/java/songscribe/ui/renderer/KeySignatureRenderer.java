@@ -39,9 +39,9 @@ public final class KeySignatureRenderer {
     }
 
     /**
-     * What is drawn is {@link KeyChangeElement#drawnAccidentals()}'s answer, which
-     * {@code ElementColumnBuilder} also sized the column from, so the glyphs fill the room layout
-     * kept and the hit target sits on the ink. Painted in the color the caller set.
+     * The element's column and its hit target are sized from
+     * {@link KeyChangeElement#drawnAccidentals()}, so drawing anything else moves the ink off both.
+     * Painted in the color the caller set.
      */
     public static void renderMidLine(
         LineInvariants invariants,
@@ -52,6 +52,10 @@ public final class KeySignatureRenderer {
         drawRun(invariants, element.drawnAccidentals(), frame.resolveElementXSs(element, invariants), g2);
     }
 
+    /**
+     * Painted in the element color: a cautionary signature is not an element of the line, so no
+     * paint loop colors it for selection or playback.
+     */
     public static void renderCautionary(
         LineInvariants invariants,
         CautionaryKeySignature.Placement placement,

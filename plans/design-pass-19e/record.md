@@ -24,9 +24,9 @@ Tests: no test class carries the name of a target type. `src/test/java/songscrib
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
+| 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -133,43 +133,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-Line numbers are those of the tree before step 2 is built.
-
-- **→ Step 3.** `ArticulationRenderer.java:61` skips an articulation whose layout is `null`.
-  `DecorationLayouts.getDecorationLayout` is `@Nullable` ("Null if not computed"), and the stacker
-  lays out a staccato and an accent only (`NoteAttachedStacker.stackArticulations`,
-  `computePreviewDecorationLayouts`). Name the callers that can produce the `null`.
-- **→ Step 3.** `ArticulationRenderer.java:69` sets the color under `frame instanceof
-  ElementFrame.InLine`, not through a method of the sealed `ElementFrame`, so a third kind of frame
-  compiles and gets no color.
-- **→ Step 3.** The form of the two invariants whose owners `findings-2.md` names (C6, C7): the ink
-  box of an articulation on `ArticulationInk`, and the Y of a staff position on `LineInvariants`.
-  `RestRenderer.calculateRestYSs` (`:58`) is package-private, and its one caller is its own class.
-- **→ Step 3.** For C6: `ArticulationInk.Glyphs.boundsSs()` is the box of the `above` glyph, and
-  `ArticulationRenderer` seats `glyphs.on(side)` by that glyph's own box, so below the staff the
-  two measurements are of different glyphs. The Javadoc of `ArticulationInk.boundsSs` states that
-  the two glyphs share the box.
 - The 17 other renderers of `ui/renderer` are stateless `getInstance()` singletons: make them
   static-method classes, as pass 19e does for its six. For register rows `19d + 19g` and
   `19h + 19i + 19j`, after the class design of each row settles which types exist.
-- **→ Step 3.** `Key.DrawnAccidental.staffPositionSp` (`dom/Key.java:160`) is an `int`, and
-  `KeySignatureRenderer.java:94` converts it by `* Staff.HALF_SPACE_SS`, where a note and a rest hold
-  a type with `toSs()`.
-- **→ Step 3.** `NoteRenderer.renderStem` returns a `Point2D.Double` whose x is the
-  left edge of the stem and whose y is the tip, and `NoteRenderer.renderFlags` takes it back.
-- **→ Step 3.** The `@Nullable` values of the target: `beamLayout` (`NoteRenderer.renderStem`,
-  from `ElementFrame.joiningBeamLayout`), `getFlagGlyph` (`NoteRenderer.renderFlags`), `placedAccidental`
-  (`NoteRenderer.renderAccidental`), and `next` in `KeySignatureRenderer.drawRun`.
-- **→ Step 3.** `AccentShape.accent()` (`shape/AccentShape.java:39`) hands every caller the one
-  shared `Path2D`, which a caller can change.
-- **→ Step 3.** The order of parameters differs among the entries: `render(invariants, frame,
-  element, g2)`, `renderCautionary(g2, placement, invariants)` (`KeySignatureRenderer.java:63`), and
-  the private `(element, g2, invariants, frame)` of `StaffElementRenderer.renderBreathMark` and
-  `(g2, note, invariants, frame)` of `NoteRenderer.renderNoteHead`.
-- **→ Step 4.** `StaffElementRenderer`, `RestRenderer`, `BarRenderer` and `ArticulationRenderer`
-  have no type Javadoc.
-- **→ Step 5.** `Key.signatureHeightSs` (`dom/Key.java:288`) has no caller: `ide_find_references`
-  answers none.
 
 ## Domain promises decided
 

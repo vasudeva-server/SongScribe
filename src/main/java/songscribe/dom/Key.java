@@ -282,18 +282,6 @@ public enum Key implements Copyable<Key> {
     }
 
     /**
-     * Every accidental in a signature is the same glyph, so one glyph's height answers for the
-     * run.
-     */
-    public double signatureHeightSs() {
-        if (this == NO_ACCIDENTALS) {
-            return 0;
-        }
-
-        return SMuFLMetadata.bboxSs(accidentalGlyph()).heightSs();
-    }
-
-    /**
      * Undefined for {@link #NO_ACCIDENTALS}, which draws no accidental.
      */
     private SMuFLGlyph accidentalGlyph() {

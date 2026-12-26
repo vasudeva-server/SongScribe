@@ -26,6 +26,7 @@ import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
 import songscribe.util.GraphicsState;
 
+/** Renders a rest and its dots, in the color the caller set. */
 public final class RestRenderer {
 
     private RestRenderer() {
@@ -42,8 +43,6 @@ public final class RestRenderer {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(restXSs, restYSs);
-            // Note: Don't set color here - respect the color set by the caller
-            // (e.g., blue for insertion notes, black for song notes)
             ScaledGlyph.atDesignSize(element.glyph()).draw(g2, new Point2D.Double());
             DotRowRenderer.draw(g2, DotGeometry.dotRow(element));
         }
