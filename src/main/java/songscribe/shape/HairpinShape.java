@@ -30,6 +30,7 @@ public final class HairpinShape {
 
     private HairpinShape() {}
 
+    /** The end of a hairpin at which its two segments meet. */
     public enum Tip {
         /** Tip on the left, mouth on the right: a crescendo. */
         LEFT,
@@ -38,7 +39,6 @@ public final class HairpinShape {
         RIGHT
     }
 
-    /** The segment meeting the top edge comes first. */
     public static Line2D.Double[] lines(Rectangle2D boundsSs, Tip tip) {
         var leftXSs = boundsSs.getMinX();
         var rightXSs = boundsSs.getMaxX();

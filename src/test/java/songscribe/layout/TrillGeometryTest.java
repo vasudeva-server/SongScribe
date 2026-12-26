@@ -30,15 +30,18 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
- * How many tiles the wavy line of {@link TrillGeometry#wavyLine} holds: the number of whole tiles
- * that fit between the end of the sign and the right edge of the extent, never fewer than one, and
- * an extent a rounding error short of a whole number holds that number.
+ * Where the wavy line of {@link TrillGeometry#wavyLine} starts, and how many tiles it holds: the
+ * number of whole tiles that fit between the end of the sign and the right edge of the extent, never
+ * fewer than one, and an extent a rounding error short of a whole number holds that number.
  */
 class TrillGeometryTest extends UnitTest {
 
     private static final double EXTENT_LEFT_XSS = 4.0;
+
+    private static final double TOLERANCE_SS = 1.0e-9;
 
     // Far above the rounding error of the coordinates, far below any length that shows.
     private static final double ROUNDING_SHORTFALL_TILES = 1e-12;
@@ -79,6 +82,9 @@ class TrillGeometryTest extends UnitTest {
         var extent = Footprint.spanning(
             EXTENT_LEFT_XSS, lineStartXSs + testCase.lengthInTiles() * tileAdvanceSs);
 
-        assertThat(TrillGeometry.wavyLine(extent).tileCount()).isEqualTo(testCase.expectedCount());
+        var line = TrillGeometry.wavyLine(extent);
+
+        assertThat(line.startXSs()).isCloseTo(lineStartXSs, within(TOLERANCE_SS));
+        assertThat(line.tileCount()).isEqualTo(testCase.expectedCount());
     }
 }

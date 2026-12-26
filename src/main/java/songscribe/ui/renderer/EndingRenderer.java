@@ -29,11 +29,13 @@ import songscribe.layout.BracketRange;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
+/** Draws the endings of a staff line. */
 public final class EndingRenderer {
 
     private EndingRenderer() {
     }
 
+    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var entry : invariants.layoutResult().decorationLayouts().endings().entrySet()) {
             var volta = entry.getValue();

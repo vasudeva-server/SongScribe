@@ -62,15 +62,16 @@ public final class TrillGeometry {
     }
 
     /**
-     * The line fills the trill's extent with whole tiles, at least one, so its ink can end before
-     * or after the right edge of the extent. It is never stretched or squeezed to fit. An extent
-     * that measures a rounding error short of a whole number of tiles holds that whole number.
+     * The sign's ink starts at the extent's left edge, and the line starts one advance width of the
+     * sign right of the sign's origin. It holds as many whole tiles as fit from there to the right
+     * edge of the extent, and one when none fits, so its ink can end before or after that edge. It
+     * is never stretched or squeezed to fit. A length that measures a rounding error short of a
+     * whole number of tiles holds that whole number.
      *
      * @param extent the footprint of the layout of a trill over several notes
+     * @invariant the line holds at least one tile
      */
     public static WavyLine wavyLine(Footprint extent) {
-        // The sign's ink starts at the extent's left edge, and the line one sign advance right of
-        // the sign's origin.
         var startXSs = extent.xSs()
             - SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).leftSs()
             + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);

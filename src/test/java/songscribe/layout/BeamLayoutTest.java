@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -29,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BeamLevel;
 import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
@@ -56,6 +58,16 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 class BeamLayoutTest extends UnitTest {
 
     private static final Stem FORCED_UP = new Stem.Forced(Direction.UP);
+
+    /** Farther than the whole group is wide, so that a note moved by it passes every other note. */
+    private static final double CROSSING_NUDGE_SS = 100.0;
+
+    /** A beam that is angled, and so thickened, with a stem away from its left end. */
+    private static final double BEAM_SLOPE = 0.25;
+
+    private static final double BEAM_THICKENING_SS = 0.05;
+
+    private static final double STEM_X_SS = 3.0;
 
     /**
      * @param notes             the group, in line order; a supplier, because each test lays out its
@@ -143,6 +155,30 @@ class BeamLayoutTest extends UnitTest {
         var laidOut = LaidOutGroup.of(testCase.notes().get());
 
         assertThat(Math.signum(laidOut.beam().line().slope())).isEqualTo(testCase.slopeSign());
+    }
+
+    /** A stem that French beaming stops {@code level} beam levels in from the primary one. */
+    private record InsetCase(Direction direction, BeamLevel level) {}
+
+    static Stream<InsetCase> insetCases() {
+        return Stream.of(Direction.values())
+            .flatMap(direction -> Stream.of(BeamLevel.values())
+                .map(level -> new InsetCase(direction, level)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("insetCases")
+    void testAStemDrawnShortByItsInsetEndsAtTheCenterOfItsInnermostBeam(InsetCase testCase) {
+        var layout = new LayoutResult.BeamLayout(
+            new LayoutResult.BeamLine(0, 0, BEAM_SLOPE), testCase.direction(), BEAM_THICKENING_SS, Map.of());
+        var levelsIn = testCase.level().number() - BeamLevel.EIGHTH.number();
+        var stem = new LayoutResult.StemLayout(0, levelsIn);
+        var towardNoteheads = testCase.direction().isUp() ? 1 : -1;
+
+        var drawnEndYSs = layout.line().yAtSs(STEM_X_SS) + towardNoteheads * layout.stemInsetSs(stem);
+
+        var centerYSs = layout.outerEdgeYSs(testCase.level(), STEM_X_SS) + layout.depthSs() / 2;
+        assertThat(drawnEndYSs).isCloseTo(centerYSs, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")

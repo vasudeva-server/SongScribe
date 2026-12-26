@@ -30,11 +30,13 @@ import songscribe.layout.TrillGeometry;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
+/** Draws the trills of a staff line. */
 public final class TrillRenderer {
 
     private TrillRenderer() {
     }
 
+    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 

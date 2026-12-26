@@ -359,7 +359,7 @@ public final class LayoutResult {
     }
 
     /**
-     * The drawn geometry of one beam group.
+     * The drawn geometry of one beam group, in layout space.
      *
      * @param direction  The direction every stem of the group points ({@link Beam#direction()})
      * @param thickeningSs Extra thickness, in staff spaces, that an angled beam needs to look as thick
@@ -393,15 +393,13 @@ public final class LayoutResult {
         }
 
         /**
+         * A stem drawn this far short of its tip ends at the center of the beam that lies
+         * {@link StemLayout#frenchShorteningLevels} levels in from the primary one, at any
+         * thickening, so it does not show past the outer edge of an angled beam.
+         *
          * @param stem the layout of a member of this beam
-         * @return how far short of its tip the member's stem is drawn
          */
         public double stemInsetSs(StemLayout stem) {
-            // Half the thickened beam tucks the stem inside it, so it does not peek past the outer
-            // edge of an angled beam. French beaming pulls an inner stem back by one further beam
-            // translation per beam that passes straight through it, so it stops at the center of the
-            // innermost beam it carries. The translation is the one outerEdgeYSs steps by, so the
-            // stem lands on the beam at any thickening.
             return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
                 + stem.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(thickeningSs);
         }

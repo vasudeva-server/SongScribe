@@ -37,6 +37,7 @@ import songscribe.layout.LayoutResult;
 import songscribe.util.ClipScope;
 import songscribe.util.GraphicsState;
 
+/** Draws the beams of a staff line. */
 public final class BeamGroupRenderer {
 
     private static final double CLIP_SLOP_SS = 0.25;
@@ -57,6 +58,7 @@ public final class BeamGroupRenderer {
     private BeamGroupRenderer() {
     }
 
+    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var beam : invariants.line().spanRegistry().findSpans(Beam.class)) {
             renderBeam(invariants, beam, g2);
@@ -125,6 +127,8 @@ public final class BeamGroupRenderer {
     }
 
     /**
+     * What every part of one beam group is painted with.
+     *
      * @param members the beam's {@link Beam#members}, which every {@link Beam.MemberRun} here indexes
      */
     private record BeamDrawing(
@@ -163,9 +167,6 @@ public final class BeamGroupRenderer {
             }
         }
 
-        /**
-         * The stub takes the group's slope.
-         */
         private void drawStub(Beam.Member member, BeamLevel level) {
             switch (member.stub()) {
                 case LEFT -> {

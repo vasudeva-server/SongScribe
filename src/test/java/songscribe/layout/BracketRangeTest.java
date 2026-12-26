@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -120,6 +122,25 @@ class BracketRangeTest extends UnitTest {
                 .as("an open bracket has no right leg")
                 .noneMatch(region -> Math.abs(region.xOffsetSs() - secondRightLegXSs) < TOLERANCE_SS);
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("regionCases")
+    void testThePathHasARightLegOnlyWhenClosedAndItsInkEndsAtTheSameX(RegionCase regionCase) {
+        var bracket = regionCase.brackets().second();
+        var closed = regionCase.closure() == BracketRange.Closure.CLOSED;
+        var armEndXSs = closed ? bracket.x2Ss() : bracket.x2Ss() + HALF_STROKE_SS;
+        var tickSs = EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
+        var expected = new ArrayList<>(List.of(
+            new Point2D.Double(bracket.x1Ss(), tickSs),
+            new Point2D.Double(bracket.x1Ss(), 0),
+            new Point2D.Double(armEndXSs, 0)));
+
+        if (closed) {
+            expected.add(new Point2D.Double(armEndXSs, tickSs));
+        }
+
+        assertThat(bracket.pathSs()).containsExactlyElementsOf(expected);
     }
 
     @Test

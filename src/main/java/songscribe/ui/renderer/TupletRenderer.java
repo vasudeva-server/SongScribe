@@ -29,11 +29,13 @@ import songscribe.layout.TupletGeometry;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
+/** Draws the tuplet marks of a staff line. */
 public final class TupletRenderer {
 
     private TupletRenderer() {
     }
 
+    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var entry : invariants.layoutResult().decorationLayouts().tuplets().entrySet()) {
             renderTuplet(invariants, entry.getKey(), entry.getValue(), g2);

@@ -25,20 +25,10 @@ import java.awt.geom.Point2D;
 
 import songscribe.layout.TrillGeometry;
 
-/**
- * A SMuFL line segment glyph tiled along one baseline. All coordinates are in staff spaces.
- *
- * @param tile        the glyph tiled along the run
- * @param line        where the run starts and how many glyphs it holds
- * @param baselineYSs the Y every glyph is drawn at
- */
+/** A SMuFL line segment glyph tiled along one baseline. */
 record GlyphRun(ScaledGlyph tile, TrillGeometry.WavyLine line, double baselineYSs) {
 
-    /**
-     * Leaves the font and transform of {@code g2} as it found them.
-     *
-     * @param g2 the graphics context, with the staff-space transform applied
-     */
+    /** @param g2 scaled to staff spaces */
     void draw(Graphics2D g2) {
         for (var i = 0; i < line.tileCount(); i++) {
             tile.draw(g2, new Point2D.Double(line.startXSs() + i * tile.advanceSs(), baselineYSs));

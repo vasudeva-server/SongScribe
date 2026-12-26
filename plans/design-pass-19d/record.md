@@ -9,16 +9,17 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
 `ui/renderer/HairpinRenderer.java`, `ui/renderer/TrillRenderer.java`, `ui/renderer/TupletRenderer.java`,
 `ui/renderer/EndingRenderer.java`, `shape/HairpinShape.java`, `layout/BracketRange.java`,
 `layout/TupletGeometry.java` (`BracketFrame`). Tests: `src/test/java/songscribe/layout/TrillGeometryTest.java`,
-`src/test/java/songscribe/layout/BracketRangeTest.java`.
+`BracketRangeTest.java`, `TupletGeometryTest.java` and `BeamLayoutTest.java` (the last for
+`LayoutResult.BeamLayout.stemInsetSs`) in the same directory.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: its items dissolve types, so step 3 runs on its own |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | Mutation was not run |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -57,7 +58,7 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
   `LineHighlights.colorOf` for its color: do not move their rules there.
 - `ui/renderer/ScaledGlyph` holds the drawing of a glyph at a scale (`draw`) and the two origin conversions
   (`originXSs`, `originYSs`); `BravuraFont.fontAt` caches the scaled font. `RenderingUtils` is deleted: add
-  no static bag again. `layout/TrillGeometryTest` holds cases that pass 19c changed, and is untriaged.
+  no static bag again.
 - The renderers of this row are stateless singletons with a public `getInstance()`, a form that
   `guides/conventions/singletons.md` forbids. Give each renderer that the class design keeps the form of
   pass 19e: a class of static methods with a private constructor. The renderers get no common interface. An
@@ -70,11 +71,5 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
   frame.
 
 ## Findings raised
-
-Line numbers are those of the tree before step 2 is built.
-
-- **→ Step 4.** `HairpinShape.lines` promises an order of its two segments (`shape/HairpinShape.java:41`),
-  and its one caller draws both. `GlyphRun.draw` and `ScaledGlyph.draw` each state what they leave on the
-  graphics.
 
 ## Domain promises decided

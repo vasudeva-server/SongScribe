@@ -103,7 +103,7 @@ public final class TupletGeometry {
     /**
      * @return how far the path of the bracket line lies below the top of the mark's box
      */
-    public static double bracketLineOffsetSs() {
+    private static double bracketLineOffsetSs() {
         return TUPLET_NUMBER_INK_HEIGHT_SS / 2.0;
     }
 
@@ -436,6 +436,8 @@ public final class TupletGeometry {
          *
          * @return the outline of the tuplet's ink: the box of the number's ink and, for a bracket,
          *         the area under the bracket line; a {@link Rectangle2D} for a number with no bracket
+         * @invariant every point inside the box of the number's ink, which is the visual bounds of
+         *            {@link #numberGlyphs} placed at {@link #numberOriginSs}, is inside the outline
          */
         public Shape inkOutlineSs() {
             var numberBoxSs = numberInkBoxSs();

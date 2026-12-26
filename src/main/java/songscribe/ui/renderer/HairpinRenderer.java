@@ -45,6 +45,7 @@ public final class HairpinRenderer {
     private HairpinRenderer() {
     }
 
+    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 

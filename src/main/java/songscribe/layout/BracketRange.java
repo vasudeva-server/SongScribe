@@ -130,9 +130,10 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
     /**
      * @return the polyline of the bracket's path, with the Y of the arm's path as zero: the bottom
      *         of the left leg, the left corner, the end of the arm and, only on a closed bracket, the
-     *         bottom of the right leg. The arm ends at {@link #x2Ss} on a closed bracket, where the
-     *         right leg is centered, and half a stroke past it on an open one, so that the ink of
-     *         either arm ends at the same X.
+     *         bottom of the right leg. Each leg ends
+     *         {@value EndingBracketGeometry#VOLTA_TICK_HEIGHT_SS} staff spaces below the arm's path.
+     *         The arm ends at {@link #x2Ss} on a closed bracket, where the right leg is centered, and
+     *         half a stroke past it on an open one, so that the ink of either arm ends at the same X.
      */
     public Point2D[] pathSs() {
         var outlineSs = outlineSs();

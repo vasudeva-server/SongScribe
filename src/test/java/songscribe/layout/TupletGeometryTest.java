@@ -22,9 +22,11 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -33,14 +35,25 @@ import songscribe.UnitTest;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
+import songscribe.dom.Key;
+import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.TupletGrade;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.ratioOf;
+import static songscribe.dom.SpanFactory.tripletOver;
+import static songscribe.dom.SpanFactory.tupletOver;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverRest;
@@ -50,6 +63,11 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class TupletGeometryTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 1.0e-9;
+
+    private static final int SEPTUPLET_NORMAL_NOTES = 4;
+
+    /** How finely each side of the number's ink box is sampled. */
+    private static final int INK_SAMPLES_PER_SIDE = 10;
 
     private static final double NEAR_X_SS = 4.0;
 
@@ -184,11 +202,32 @@ class TupletGeometryTest extends UnitTest {
         }
     }
 
+    /**
+     * @param notation  the notes of a line that one triplet covers
+     * @param slopeSign the sign of the bracket's rise over its run, in layout Y
+     */
+    private record OutlineCase(String description, String notation, double slopeSign) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(TupletGeometry.Style.class)
-    void testTheBracketLineStandsTheSamePaddingAboveWhatItClearsInEveryStyle(TupletGeometry.Style style) {
-        // The box bottom is the margin above the cleared line, and the bracket line is below the box top.
-        var lineAboveClearedSs = style.marginSs() + style.heightSs() - TupletGeometry.bracketLineOffsetSs();
+    void testTheMarkStandsAtTheSameHeightAboveWhatItClearsInEveryStyle(TupletGeometry.Style style) {
+        var bracketed = TupletGeometry.Style.BRACKETED;
+
+        assertThat(style.marginSs() + style.heightSs())
+            .isCloseTo(bracketed.marginSs() + bracketed.heightSs(), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testTheBracketLineStandsThePaddingAboveWhatItClears() {
+        // The box of a bracket ends at the bottom of the arms, which hang from the bracket line.
+        var lineAboveClearedSs =
+            TupletGeometry.Style.BRACKETED.marginSs() + TupletMetrics.BRACKET_ARM_INK_DEPTH_SS;
 
         assertThat(lineAboveClearedSs).isCloseTo(TupletMetrics.BRACKET_PADDING_SS, within(TOLERANCE_SS));
     }
@@ -394,6 +433,96 @@ class TupletGeometryTest extends UnitTest {
                         new Spanned(high, FAR_X_SS, HIGH_TOP_Y_SS)),
                     contourRiseSs(HIGH_TOP_Y_SS - CEILING_Y_SS, 0, FAR_X_SS, FAR_X_SS)),
                 FAR_X_SS, HIGH_TOP_Y_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("outlineCases")
+    void testTheOutlineOfABracketedTupletHoldsTheInkBoxOfItsNumber(OutlineCase outlineCase) {
+        var line = compactSong(Key.NO_ACCIDENTALS, outlineCase.notation()).getLine(0);
+        var wholeLine = new ElementRange(0, line.elementCount() - 1);
+        var tuplet = addInEdit(line.getSong(), () -> tripletOver(line, wholeLine, NoteValue.QUARTER));
+        var result = LineLayouts.layOut(line);
+        var frame = Objects.requireNonNull(result.decorationLayouts().tuplets().get(tuplet));
+        assertThat(frame.armPathsSs()).as("the fixture is bracketed").isNotEmpty();
+        var riseSs = frame.boxTopYAtSs(frame.xSs() + frame.widthSs()) - frame.ySs();
+        assertThat(Math.signum(riseSs)).as("the fixture's slope").isEqualTo(outlineCase.slopeSign());
+
+        var outlineSs = frame.inkOutlineSs();
+
+        var inkSs = frame.numberGlyphs().getVisualBounds();
+        var originSs = frame.numberOriginSs();
+
+        for (var i = 0; i < INK_SAMPLES_PER_SIDE; i++) {
+            for (var j = 0; j < INK_SAMPLES_PER_SIDE; j++) {
+                // The middle of each cell, so that no sample lies on the edge of the box.
+                var xSs = originSs.getX() + inkSs.getX() + inkSs.getWidth() * (2 * i + 1) / (2 * INK_SAMPLES_PER_SIDE);
+                var ySs = originSs.getY() + inkSs.getY() + inkSs.getHeight() * (2 * j + 1) / (2 * INK_SAMPLES_PER_SIDE);
+
+                assertThat(outlineSs.contains(xSs, ySs)).as("the ink at %s, %s", xSs, ySs).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void testTheInkOfTheNumberIsCenteredInTheGapOfABracket() {
+        var septuplet = layOutSeptuplet(TupletGeometry.Style.BRACKETED);
+        var arms = septuplet.frame().armPathsSs();
+        var gapCenterXSs = (arms.getFirst()[arms.getFirst().length - 1].getX() + arms.getLast()[0].getX()) / 2;
+
+        var inkSs = septuplet.frame().numberGlyphs().getVisualBounds();
+        var originXSs = septuplet.frame().numberOriginSs().getX();
+
+        assertThat(originXSs + inkSs.getCenterX()).isCloseTo(gapCenterXSs, within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testANumberAloneStartsHalfItsInkWidthLeftOfTheCenter() {
+        var septuplet = layOutSeptuplet(TupletGeometry.Style.NUMBER_ONLY);
+        var arms = septuplet.extent().arms();
+        var centerXSs = (arms.xSs() + arms.rightXSs()) / 2;
+
+        var inkSs = septuplet.frame().numberGlyphs().getVisualBounds();
+        var originXSs = septuplet.frame().numberOriginSs().getX();
+
+        assertThat(originXSs).isCloseTo(centerXSs - inkSs.getWidth() / 2, within(TOLERANCE_SS));
+    }
+
+    private record LaidOutTuplet(TupletGeometry.BracketFrame frame, TupletGeometry.BracketExtent extent) {}
+
+    /**
+     * Lays out seven quavers under a septuplet, beamed for a number with no bracket. The test
+     * fails unless the ink of the digit starts away from its origin, where the two placements differ.
+     */
+    private static LaidOutTuplet layOutSeptuplet(TupletGeometry.Style style) {
+        var line = buildSong(draft -> {
+            for (var i = 0; i < TupletGrade.SEPTUPLET.number(); i++) {
+                draft.append(quaver(0, new Stem.Forced(Direction.UP)));
+            }
+        }).getLine(0);
+        var wholeLine = new ElementRange(0, line.elementCount() - 1);
+
+        if (style == TupletGeometry.Style.NUMBER_ONLY) {
+            addInEdit(line.getSong(), () -> beamOver(line, wholeLine));
+        }
+
+        var tuplet = addInEdit(line.getSong(), () -> tupletOver(
+            line, wholeLine, TupletGrade.SEPTUPLET, ratioOf(SEPTUPLET_NORMAL_NOTES, NoteValue.EIGHTH)));
+        var result = LineLayouts.layOut(line);
+        var frame = Objects.requireNonNull(result.decorationLayouts().tuplets().get(tuplet));
+        var extent = TupletGeometry.BracketExtent.of(new LineColumns.SpanColumns(
+            result.requireElementColumn(tuplet.getAnchorElement()),
+            result.requireElementColumn(tuplet.getEndElement())));
+        assertThat(frame.style()).isEqualTo(style);
+        assertThat(frame.numberGlyphs().getVisualBounds().getX()).isNotCloseTo(0, within(TOLERANCE_SS));
+
+        return new LaidOutTuplet(frame, extent);
+    }
+
+    static Stream<OutlineCase> outlineCases() {
+        return Stream.of(
+            new OutlineCase("a level bracket", "-6 -6 -6", 0),
+            new OutlineCase("an ascending bracket", "0 -4 -8", -1),
+            new OutlineCase("a descending bracket", "-8 -4 0", 1));
     }
 
     /**

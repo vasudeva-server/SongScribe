@@ -50,26 +50,20 @@ record ScaledGlyph(SMuFLGlyph glyph, double scale) {
         return SMuFLMetadata.bboxSs(glyph).topSs() * scale;
     }
 
-    /**
-     * The origin X that puts the left edge of the ink at {@code leftXSs}. Layout positions are that
-     * edge, but SMuFL glyphs are drawn from their origin, and the ink of a glyph can start to the
-     * left or to the right of it.
-     */
+    /** @return the origin X that puts the left edge of the ink at {@code leftXSs} */
     double originXSs(double leftXSs) {
         return leftXSs - SMuFLMetadata.bboxSs(glyph).leftSs() * scale;
     }
 
-    /**
-     * The origin Y that puts the top edge of the ink at {@code topYSs}. Layout positions are that
-     * edge, but SMuFL glyphs are drawn from their origin; {@code topY + height} would place a glyph
-     * that extends below its origin too low.
-     */
+    /** @return the origin Y that puts the top edge of the ink at {@code topYSs} */
     double originYSs(double topYSs) {
         return topYSs - inkTopYSs();
     }
 
     /**
      * Draws in the color that is set on {@code g2}.
+     *
+     * @param g2 scaled to staff spaces
      */
     void draw(Graphics2D g2, Point2D originSs) {
         try (var _ = GraphicsState.save(g2)) {
