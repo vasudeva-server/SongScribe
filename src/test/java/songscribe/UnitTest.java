@@ -99,7 +99,8 @@ public abstract class UnitTest {
         // resolved its document fonts the answer is fixed for the process. Registering the
         // shipped faces after that point changes nothing, and every font written to a document is
         // the platform's substitute. A field initializer of a subclass can build a song.
-        SourceSans3Font.install();
+        SourceSans3Font.installRegular();
+        SourceSans3Font.installRemaining();
 
         // UIManager is process-global and work queued on the event thread outlives the test that
         // queued it, so any class can meet a control that reads the theme. A field initializer of

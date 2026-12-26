@@ -93,7 +93,8 @@ class PlaybackTest extends E2ETest {
     @AfterEach
     void stopAndRestoreThePreferences() {
         playback.stopPlayback();
-        GuiActionRunner.execute(() -> Prefs.reset(PrefsKey.PLAYBACK_TEMPO));
+        GuiActionRunner.execute(() ->
+            Prefs.put(PrefsKey.PLAYBACK_TEMPO, Prefs.getDefault(PrefsKey.PLAYBACK_TEMPO)));
         startValues.forEach((key, value) -> {
             var action = toggleCases().filter(testCase -> testCase.key() == key).findFirst().orElseThrow().action().get();
 

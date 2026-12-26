@@ -63,6 +63,7 @@ public final class PrefsKey<T> {
     public static final PrefsKey<MidiProgram> INSTRUMENT =
         register("instrument", new MidiProgramKind(), new MidiProgram(0));
     public static final PrefsKey<Boolean> LOOP_PLAYBACK = yesNo("loopPlayback", false);
+    /** In pixels of the window, not of the score: zoom does not change it. */
     public static final PrefsKey<Integer> MESSAGES_PANEL_WIDTH =
         register("messagesPanelWidth", new WholeNumberKind(), DEFAULT_MESSAGES_PANEL_WIDTH);
     public static final PrefsKey<PageModel.Size> PAGE_SIZE = choice("pageSize", PageModel.Size.LETTER);
@@ -73,6 +74,10 @@ public final class PrefsKey<T> {
         choice("playbackNoteDuration", PlaybackNoteDuration.PERCENT_83);
     public static final PrefsKey<PlaybackVolume> PLAYBACK_VOLUME =
         choice("playbackVolume", PlaybackVolume.PERCENT_100);
+    /**
+     * Read and write it through {@link RecentDocumentsManager} only, which keeps the limit of the
+     * list and the form of its paths.
+     */
     public static final PrefsKey<List<Path>> RECENT_FILES =
         register("recentFiles", new PathListKind(), List.of());
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
@@ -168,8 +173,9 @@ public final class PrefsKey<T> {
         }
 
         @Override
-        public Boolean parse(String text) {
-            return Boolean.parseBoolean(text);
+        public @Nullable Boolean parse(String text) {
+            var value = Boolean.parseBoolean(text);
+            return value || text.equalsIgnoreCase(Boolean.FALSE.toString()) ? value : null;
         }
     }
 

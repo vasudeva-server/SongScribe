@@ -306,6 +306,9 @@ when the user changes the decision.
 - A preferences file that is empty, is not JSON or does not hold a JSON object does not stop the app: it
   starts with the default settings. A preference that holds a damaged list reads as its default, and the
   other preferences keep their values.
+- The settings file `props` of an older version supplies only the settings that the new version has not
+  saved. A value that the new version saved wins, also when the file cannot be deleted or the older version
+  writes it again.
 
 **Endings**
 

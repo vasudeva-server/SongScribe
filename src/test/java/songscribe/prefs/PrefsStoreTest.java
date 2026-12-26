@@ -20,11 +20,16 @@
 
 package songscribe.prefs;
 
+import java.awt.Dimension;
+import java.awt.Point;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -46,20 +51,25 @@ import songscribe.binding.Property;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiProgram;
 import songscribe.ui.Appearance;
+import songscribe.ui.dialog.DialogGeometry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Tests of {@link PrefsStore} and its observable views of a key.
+ * Tests of {@link PrefsStore}, the file that keeps it and its observable views of a key.
  */
 class PrefsStoreTest extends UnitTest {
 
     private static final MidiProgram SECOND_INSTRUMENT = new MidiProgram(90);
     private static final int FIRST_WIDTH = 240;
     private static final int SECOND_WIDTH = 480;
+    private static final int PROGRAM_PAST_THE_LAST = 128;
 
     /** A stored value naming no constant, as a hand-edited or older file may hold. */
     private static final String UNREADABLE = "quarto";
+
+    /** The name of an entry that no key of this version has. */
+    private static final String UNKNOWN_NAME = "aLaterPreference";
 
     // JUnit sets it before each test.
     @SuppressWarnings("NullAway.Init")
@@ -75,12 +85,34 @@ class PrefsStoreTest extends UnitTest {
         Function<PrefsStore, Object> stored
     ) {}
 
+    /** A value of one kind, kept by one store and read by a later one. */
+    private record KeptCase<T>(String description, PrefsKey<T> key, T value) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** A stored value that the key it is stored under cannot read. */
+    private record UnreadableCase(String description, PrefsKey<?> key, String json) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
     private Path prefsFile() {
         return directory.resolve("prefs.json");
     }
 
+    private Path oldPropsFile() {
+        return directory.resolve("props");
+    }
+
     private PrefsStore store() {
-        return new PrefsStore(new PrefsLocation(prefsFile(), directory.resolve("props"), null));
+        return new PrefsStore(new PrefsLocation(prefsFile(), oldPropsFile()));
     }
 
     private PrefsStore storeHolding(PrefsKey<?> key, JsonElement value) throws IOException {
@@ -89,6 +121,10 @@ class PrefsStoreTest extends UnitTest {
         Files.writeString(prefsFile(), json.toString(), StandardCharsets.UTF_8);
 
         return store();
+    }
+
+    private JsonObject written() throws IOException {
+        return JsonParser.parseString(Files.readString(prefsFile(), StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     @Test
@@ -104,62 +140,23 @@ class PrefsStoreTest extends UnitTest {
         assertThat(notifications).hasValue(0);
     }
 
-    @ParameterizedTest
-    @EnumSource(PageModel.Size.class)
-    void testStoredKeyReadsBackAsItsConstantWhateverItsCase(PageModel.Size size) throws IOException {
-        // A prefs.json file can hold the name() form of a constant, so a stored value in
-        // the wrong case is an expected input.
-        var store = storeHolding(PrefsKey.PAGE_SIZE, new JsonPrimitive(size.storedValue().toUpperCase(Locale.ROOT)));
-
-        assertThat(store.get(PrefsKey.PAGE_SIZE)).isEqualTo(size);
-    }
-
     @Test
-    void testStoredValueNamingNoConstantReadsAsTheDefault() throws IOException {
-        var defaultSize = store().get(PrefsKey.PAGE_SIZE);
+    void testObserversOfOneKeyRunInTheOrderInWhichTheyRegistered() {
+        var store = store();
+        var order = new ArrayList<String>();
+        var bindings = new Bindings();
+        bindings.onNotify(store.property(PrefsKey.PAGE_SIZE), () -> order.add("first"));
+        bindings.onNotify(store.property(PrefsKey.PAGE_SIZE), () -> order.add("second"));
 
-        // A preference is a file a user can edit, so this is an expected input rather
-        // than a fault, handled by one rule in one place.
-        var store = storeHolding(PrefsKey.PAGE_SIZE, new JsonPrimitive(UNREADABLE));
+        store.put(PrefsKey.PAGE_SIZE, PageModel.Size.A4);
 
-        assertThat(store.get(PrefsKey.PAGE_SIZE)).isEqualTo(defaultSize);
-    }
-
-    @Test
-    void testTextWhereANumberBelongsReadsAsTheDefault() throws IOException {
-        var defaultWidth = store().get(PrefsKey.MESSAGES_PANEL_WIDTH);
-
-        var store = storeHolding(PrefsKey.MESSAGES_PANEL_WIDTH, new JsonPrimitive(UNREADABLE));
-
-        assertThat(store.get(PrefsKey.MESSAGES_PANEL_WIDTH)).isEqualTo(defaultWidth);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-        "[\"first\", null]",
-        "[\"first\", {\"name\": \"second\"}]",
-        "[\"first\", [\"second\"]]"
-    })
-    void testAListWithAnItemThatIsNotASingleValueReadsAsTheDefault(String json) throws IOException {
-        var store = storeHolding(PrefsKey.RECENT_FILES, JsonParser.parseString(json));
-
-        assertThat(store.get(PrefsKey.RECENT_FILES)).isEmpty();
-    }
-
-    @Test
-    void testAListOfTextReadsAsItsPathsInOrder() throws IOException {
-        var store = storeHolding(PrefsKey.RECENT_FILES, JsonParser.parseString("[\"first\", \"second\"]"));
-
-        assertThat(store.get(PrefsKey.RECENT_FILES)).containsExactly(Path.of("first"), Path.of("second"));
+        assertThat(order).containsExactly("first", "second");
     }
 
     @Test
     void testEveryViewOfAKeyIsNotifiedWhenItChanges() {
-        // Views are handed out per call rather than cached, so a key can be viewed by two
-        // callers at once — two dialogs, or a dialog and something else. Both read through
-        // the one thing the store notifies, and forwarding that to only the first would
-        // leave the second showing a value the store no longer holds, with nothing
-        // reporting it.
+        // A key can be viewed by two callers at once, such as two dialogs. Forwarding a change to
+        // only one would leave the other showing a value the store no longer holds.
         var store = store();
         var first = store.property(PrefsKey.PAGE_SIZE);
         var second = store.property(PrefsKey.PAGE_SIZE);
@@ -178,6 +175,126 @@ class PrefsStoreTest extends UnitTest {
         assertThat(second.get()).isEqualTo(PageModel.Size.A4);
     }
 
+    @ParameterizedTest
+    @EnumSource(PageModel.Size.class)
+    void testStoredKeyReadsBackAsItsConstantWhateverItsCase(PageModel.Size size) throws IOException {
+        // A prefs.json file can hold the name() form of a constant, so a stored value in
+        // the wrong case is an expected input.
+        var store = storeHolding(PrefsKey.PAGE_SIZE, new JsonPrimitive(size.storedValue().toUpperCase(Locale.ROOT)));
+
+        assertThat(store.get(PrefsKey.PAGE_SIZE)).isEqualTo(size);
+    }
+
+    static Stream<UnreadableCase> unreadableCases() {
+        var text = '"' + UNREADABLE + '"';
+
+        return Stream.of(
+            new UnreadableCase("text for a yes/no value", PrefsKey.FIRST_RUN, text),
+            new UnreadableCase("text for a number", PrefsKey.MESSAGES_PANEL_WIDTH, text),
+            new UnreadableCase("a name of no constant", PrefsKey.PAGE_SIZE, text),
+            new UnreadableCase("an object for a constant", PrefsKey.PAGE_SIZE, "{}"),
+            new UnreadableCase("a number of no instrument", PrefsKey.INSTRUMENT, "" + PROGRAM_PAST_THE_LAST),
+            new UnreadableCase("text for a list", PrefsKey.RECENT_FILES, text),
+            new UnreadableCase("a list with a null item", PrefsKey.RECENT_FILES, "[\"first\", null]"),
+            new UnreadableCase("a list with an object item", PrefsKey.RECENT_FILES, "[\"first\", {}]"),
+            new UnreadableCase("a list with a list item", PrefsKey.RECENT_FILES, "[\"first\", [\"second\"]]"),
+            new UnreadableCase("a list for the dialog geometries", PrefsKey.DIALOG_GEOMETRY, "[]")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("unreadableCases")
+    void testAStoredValueThatItsKeyCannotReadReadsAsTheDefault(UnreadableCase testCase) throws IOException {
+        var store = storeHolding(testCase.key(), JsonParser.parseString(testCase.json()));
+
+        requireDefault(store, testCase.key());
+    }
+
+    private static <T> void requireDefault(PrefsStore store, PrefsKey<T> key) {
+        assertThat(store.get(key)).as(key.key()).isEqualTo(key.defaultValue());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{\"firstRun\": ", "not JSON", "[1]", "3"})
+    void testAFileThatHoldsNoJsonObjectLeavesEveryKeyAtItsDefault(String content) throws IOException {
+        Files.writeString(prefsFile(), content, StandardCharsets.UTF_8);
+
+        var store = store();
+
+        PrefsKey.all().forEach(key -> requireDefault(store, key));
+    }
+
+    @Test
+    void testAnUnreadableValueAndAnUnknownEntryStayInTheFileWhenAnotherKeyIsWritten() throws IOException {
+        var json = new JsonObject();
+        json.addProperty(PrefsKey.PAGE_SIZE.key(), UNREADABLE);
+        json.addProperty(UNKNOWN_NAME, UNREADABLE);
+        Files.writeString(prefsFile(), json.toString(), StandardCharsets.UTF_8);
+
+        store().put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
+
+        assertThat(written().get(PrefsKey.PAGE_SIZE.key()).getAsString()).isEqualTo(UNREADABLE);
+        assertThat(written().get(UNKNOWN_NAME).getAsString()).isEqualTo(UNREADABLE);
+    }
+
+    static Stream<KeptCase<?>> keptCases() {
+        return Stream.of(
+            new KeptCase<>("yes/no value", PrefsKey.LOOP_PLAYBACK, true),
+            new KeptCase<>("whole number", PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH),
+            new KeptCase<>("constant", PrefsKey.APPEARANCE, Appearance.DARK),
+            new KeptCase<>("instrument", PrefsKey.INSTRUMENT, SECOND_INSTRUMENT),
+            new KeptCase<>("paths", PrefsKey.RECENT_FILES, List.of(Path.of("first"), Path.of("second"))),
+            new KeptCase<>("dialog geometries with and without a size", PrefsKey.DIALOG_GEOMETRY, Map.of(
+                "Resizable", new DialogGeometry(
+                    new Point(FIRST_WIDTH, SECOND_WIDTH), new Dimension(SECOND_WIDTH, FIRST_WIDTH)),
+                "Fixed", new DialogGeometry(new Point(SECOND_WIDTH, FIRST_WIDTH), null)))
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("keptCases")
+    <T> void testALaterStoreReadsWhatWasPut(KeptCase<T> testCase) {
+        store().put(testCase.key(), testCase.value());
+
+        assertThat(store().get(testCase.key())).isEqualTo(testCase.value());
+    }
+
+    @Test
+    void testTheOldPropertiesFileDoesNotReplaceWhatWasPut() throws IOException {
+        store().put(PrefsKey.INSTRUMENT, SECOND_INSTRUMENT);
+        Files.writeString(
+            oldPropsFile(), "instrument=" + PrefsKey.INSTRUMENT.defaultValue().number(), StandardCharsets.UTF_8);
+
+        assertThat(store().get(PrefsKey.INSTRUMENT)).isEqualTo(SECOND_INSTRUMENT);
+    }
+
+    @Test
+    void testAGeometryWithoutBothSizesHasNoSizeAndOneWithoutBothCoordinatesIsLeftOut() throws IOException {
+        var store = storeHolding(PrefsKey.DIALOG_GEOMETRY, JsonParser.parseString(
+            "{\"oneSize\": {\"x\": 1, \"y\": 1, \"width\": 1}, \"oneCoordinate\": {\"x\": 1}, \"notAnObject\": 1}"));
+
+        assertThat(store.get(PrefsKey.DIALOG_GEOMETRY))
+            .containsExactly(Map.entry("oneSize", new DialogGeometry(new Point(1, 1), null)));
+    }
+
+    @Test
+    void testAListOfTextReadsAsItsPathsInOrderWithoutTheTextThatIsNoPath() throws IOException {
+        var store = storeHolding(
+            PrefsKey.RECENT_FILES, JsonParser.parseString("[\"first\", \"\\u0000\", \"second\"]"));
+
+        assertThat(store.get(PrefsKey.RECENT_FILES)).containsExactly(Path.of("first"), Path.of("second"));
+    }
+
+    @Test
+    void testAValuePutStillReadsBackWhenTheFileCannotBeWritten() throws IOException {
+        Files.createDirectory(prefsFile());
+        var store = store();
+
+        store.put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
+
+        assertThat(store.get(PrefsKey.MESSAGES_PANEL_WIDTH)).isEqualTo(FIRST_WIDTH);
+    }
+
     @Test
     void testWritingAConstantStoresItsStoredValueRatherThanItsName() throws IOException {
         store().property(PrefsKey.APPEARANCE).set(Appearance.DARK);
@@ -185,9 +302,7 @@ class PrefsStoreTest extends UnitTest {
         // storedValue(), not name() — the two differ here, and storing the name would
         // write a file the running version reads back only because the match is
         // case-insensitive, so reading it back would not catch the mistake.
-        var json = JsonParser.parseString(Files.readString(prefsFile(), StandardCharsets.UTF_8)).getAsJsonObject();
-
-        assertThat(json.get(PrefsKey.APPEARANCE.key()).getAsString()).isEqualTo(Appearance.DARK.storedValue());
+        assertThat(written().get(PrefsKey.APPEARANCE.key()).getAsString()).isEqualTo(Appearance.DARK.storedValue());
     }
 
     @ParameterizedTest(name = "{0}")

@@ -24,7 +24,6 @@ import java.util.HashSet;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -39,14 +38,9 @@ import static org.junit.jupiter.api.Assumptions.abort;
  * <p>
  * <b>How the fallback ladder is reached.</b> The ladder is driven through the public
  * {@link InstalledFonts#createFont} using the bundled Source Sans 3 faces
- * {@link SourceSans3Font#install} registers, rather than by widening the private weight
- * mapping so a test can call it: the mapping is reachable through the published entry point,
- * and the PostScript name of the face that comes back names the step that answered.
- * <p>
- * Registration must happen before anything in the process first asks {@link InstalledFonts}
- * for the installed faces, because that read is taken once and never repeated. This class
- * registers the faces in {@code @BeforeAll}; a face registered after some other class has
- * already triggered the read would not be in the set.
+ * {@link SourceSans3Font} names, which {@link UnitTest} installs, rather than by widening the
+ * private weight mapping so a test can call it: the mapping is reachable through the published
+ * entry point, and the PostScript name of the face that comes back names the step that answered.
  * <p>
  * <b>The fourth step is not reachable from the unit suite.</b> The look-and-feel's label font
  * answers only when no Source Sans 3 face is registered at all, and the faces are registered
@@ -64,11 +58,6 @@ class InstalledFontsTest extends UnitTest {
     private static final String UNREGISTERED_FAMILY = "Unregistered";
 
     private record SuffixCase(String description, String style, String expectedSuffix) {}
-
-    @BeforeAll
-    static void registerBundledFaces() {
-        SourceSans3Font.install();
-    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("suffixCases")

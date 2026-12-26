@@ -19,6 +19,7 @@
 */
 package songscribe.prefs;
 
+/** What the application does when it starts and its command line names no file. */
 public enum StartupAction implements PrefsValue {
     DO_NOTHING,
     SHOW_FILE_CHOOSER,

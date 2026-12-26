@@ -42,6 +42,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -77,8 +78,8 @@ import static songscribe.e2e.PixelCapture.samePixels;
  * tab, a reopening, a second invocation, a slider drag and the Instruments tab, and the use of the
  * main window while the scale plays.
  * <p>
- * Every key a test writes is reset after each method, because every later method in the JVM reads
- * the same preferences store.
+ * Every key a test writes gets back the value it had before the method, because every later method
+ * in the JVM reads the same preferences store.
  */
 class PreferencesDialogTest extends E2ETest {
 
@@ -98,6 +99,7 @@ class PreferencesDialogTest extends E2ETest {
     private final DialogDriver dialogs = new DialogDriver(app);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
     private final PlaybackDriver playback = new PlaybackDriver();
+    private List<Runnable> restorers = List.of();
 
     static Stream<String> playSliders() {
         return Stream.of(
@@ -125,6 +127,18 @@ class PreferencesDialogTest extends E2ETest {
     /** How far right of a note the Preferences window stands, so that it does not cover the note. */
     private static final int NOTE_CLEARANCE_VIEW_PX = 40;
 
+    @BeforeEach
+    void rememberPreferences() {
+        restorers = AppDriver.readOnEventThread(
+            () -> WRITTEN_KEYS.stream().map(PreferencesDialogTest::restorer).toList());
+    }
+
+    private static <T> Runnable restorer(PrefsKey<T> key) {
+        var value = Prefs.get(key);
+
+        return () -> Prefs.put(key, value);
+    }
+
     @AfterEach
     void stopSoundAndClosePreferences() {
         // Stops the scale as well as the score.
@@ -135,7 +149,7 @@ class PreferencesDialogTest extends E2ETest {
         }
 
         app.robot().waitForIdle();
-        GuiActionRunner.execute(() -> WRITTEN_KEYS.forEach(Prefs::reset));
+        GuiActionRunner.execute(() -> restorers.forEach(Runnable::run));
     }
 
     @ParameterizedTest(name = "{0}")

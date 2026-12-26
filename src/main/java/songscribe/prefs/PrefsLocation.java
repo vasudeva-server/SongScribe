@@ -23,29 +23,24 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import com.formdev.flatlaf.util.SystemInfo;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Every file the preferences store reads or writes.
  *
  * <p>When the system property {@value #PREFS_DIR_PROPERTY} names a directory, every file is
- * in that directory, so a run under it never reads, writes or deletes a per-user file. The
- * test harness sets it.
+ * in that directory, so a run under it never reads, writes or deletes a per-user file, which the
+ * tests rely on.
  *
  * @param prefsFile the stored preferences
  * @param oldPropsFile the flat properties file of older versions, which the upgrade imports
  *     and then deletes
- * @param defaultOverrides a file whose entries replace the shipped user defaults, or
- *     {@code null} when the shipped defaults apply unchanged; a file that does not exist
- *     replaces nothing
  */
-record PrefsLocation(Path prefsFile, Path oldPropsFile, @Nullable Path defaultOverrides) {
+record PrefsLocation(Path prefsFile, Path oldPropsFile) {
 
     private static final String PREFS_DIR_PROPERTY = "songscribe.prefsDir";
 
     private static final String PREFS_FILE_NAME = "prefs.json";
     private static final String OLD_PROPS_FILE_NAME = "props";
-    private static final String DEFAULT_OVERRIDES_FILE_NAME = "default-overrides.json";
     private static final String UNIX_DIR_NAME = ".songscribe";
 
     static PrefsLocation resolve() {
@@ -54,11 +49,7 @@ record PrefsLocation(Path prefsFile, Path oldPropsFile, @Nullable Path defaultOv
         if (override != null && !override.isBlank()) {
             var dir = Paths.get(override);
 
-            return new PrefsLocation(
-                dir.resolve(PREFS_FILE_NAME),
-                dir.resolve(OLD_PROPS_FILE_NAME),
-                dir.resolve(DEFAULT_OVERRIDES_FILE_NAME)
-            );
+            return new PrefsLocation(dir.resolve(PREFS_FILE_NAME), dir.resolve(OLD_PROPS_FILE_NAME));
         }
 
         var home = System.getProperty("user.home");
@@ -74,8 +65,7 @@ record PrefsLocation(Path prefsFile, Path oldPropsFile, @Nullable Path defaultOv
 
         return new PrefsLocation(
             dir.resolve(PREFS_FILE_NAME),
-            Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME),
-            null
+            Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME)
         );
     }
 }

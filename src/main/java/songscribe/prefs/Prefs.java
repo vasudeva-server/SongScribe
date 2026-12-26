@@ -25,10 +25,10 @@ import songscribe.binding.StoredProperty;
 /**
  * The user's preferences: the store, the file behind it, and the observable views of it.
  *
- * <p>A {@code put} or {@code reset} of one key notifies the views of that key and no other. The
- * observers of one key run in the order in which they registered. A view needs no release.
+ * <p>A {@code put} of one key notifies the views of that key and no other. The observers of one
+ * key run in the order in which they registered. A view needs no release.
  *
- * <p>Reading and writing are EDT-only: every {@code put} and {@code reset} notifies the views,
+ * <p>Reading and writing are EDT-only: every {@code put} notifies the views,
  * {@code songscribe.binding} is unsynchronized, and so is the store.
  *
  * <p>A stored value that its key cannot read, such as text for a number, reads as the default.
@@ -44,7 +44,7 @@ public final class Prefs {
     }
 
     public static <T> T getDefault(PrefsKey<T> key) {
-        return INSTANCE.getDefault(key);
+        return key.defaultValue();
     }
 
     public static <T> StoredProperty<T> property(PrefsKey<T> key) {
@@ -53,9 +53,5 @@ public final class Prefs {
 
     public static <T> void put(PrefsKey<T> key, T value) {
         INSTANCE.put(key, value);
-    }
-
-    public static void reset(PrefsKey<?> key) {
-        INSTANCE.reset(key);
     }
 }

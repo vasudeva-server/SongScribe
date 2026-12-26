@@ -11,16 +11,18 @@ Run by `/design-pass 28a` — register row `28a + 28c + 28d`, *Preferences, file
 `src/main/java/songscribe/font/FontKey.java`, `src/main/java/songscribe/font/ReferenceInk.java`,
 `src/main/java/songscribe/font/SourceSans3Font.java`.
 Tests: `src/test/java/songscribe/prefs/PrefsStoreTest.java`,
-`src/test/java/songscribe/font/ReferenceInkTest.java`.
+`src/test/java/songscribe/font/ReferenceInkTest.java`,
+`src/test/java/songscribe/prefs/PrefsUpgradeTest.java`,
+`src/test/java/songscribe/prefs/RecentDocumentsManagerTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
-| 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone: its items create and dissolve types. Left for the user's approval: line 66 of `CLAUDE.md` still names `system-defaults.json` and `PrefsDidChangeNotification`; delete both names. |
-| 3 Unrepresentable states and placement | ✅ | ✅ | — | Left for the user's approval: line 66 of `CLAUDE.md` still names `user-defaults.json`; delete the name. |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone: its items create and dissolve types. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
+| 4 Contracts | ✅ | n/a | — | No promise about music. |
+| 5 Tests and test-only surface | ✅ | n/a | — | `Prefs.reset`, `default-overrides.json` and `SourceSans3Font.install` are deleted; the test seed is `src/test/prefs/prefs.json`. `songscribe.prefsDir` stays. `PlaybackTest` and `PreferencesDialogTest` changed how they restore preferences and have not been run. |
+| 6 Coverage and mutation | ✅ | n/a | — | No mutation run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -57,5 +59,7 @@ Tests: `src/test/java/songscribe/prefs/PrefsStoreTest.java`,
 - **→ Step 5.** The system property `songscribe.prefsDir` and the file `default-overrides.json` of
   `PrefsLocation` are set only by the test task (`build.gradle.kts:250-255`); `PrefsLocation.resolve` gives
   `defaultOverrides` as `null` on every other path.
+- **→ Step 6.** The user decided that a value that the new version already saved wins over the value in the
+  old `props` file. The old file supplies only the settings that the store does not hold.
 
 ## Domain promises decided

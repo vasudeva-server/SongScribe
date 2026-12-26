@@ -63,7 +63,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Playback** — `MidiSequenceBuilder`, `PlaybackTrack`, `PlayOrder`, `PlaybackController`, `MidiController`, `SequencePlayer`, `NotePreview`, or any MIDI sound the app makes: [Playback](guides/subsystems/playback.md).
 - **`JOptionPane`-based alerts or confirms**: [OptionDialogs](guides/conventions/option-dialogs.md).
 - **Complex dialogs** (`BaseDialog`, `StandardDialog`, tabs, validation/commit lifecycle), **or the controller behind one** (`DialogOps`, `DialogController`, any `*Controller` in `ui/dialog/`): [Dialogs](guides/conventions/dialogs.md). It states what a dialog may and may not touch, which is the rule a controller exists to keep, and that the controller rather than the dialog is what carries tests.
-- **User preferences** (`Prefs`, `PrefsKey`, `user-defaults.json`, `system-defaults.json`, `PrefsDidChangeNotification`): [Preferences](guides/conventions/prefs.md).
+- **User preferences** (`Prefs`, `PrefsKey`): [Preferences](guides/conventions/prefs.md).
 - **Bindings** (`Bindings`, `Property`, `ObservableValue`, `ObservableView`, `ValueProperty`, `ViewProperty`, `StoredProperty`, `WritableValue`, `Transform`, `Timing`, `Controls`, `Widgets`), or wiring a Swing listener for state a binding could carry: [Bindings](guides/conventions/bindings.md).
 - **Custom UI constants** (`FlatLafKey`, `FlatLaf.properties`, `AppLookAndFeel`): [FlatLaf Properties](guides/conventions/flatlaf-props.md).
 - **File-based logging**: [Logging](guides/conventions/logging.md). If the user says, "check the log", read this guide to know where to look.

@@ -246,9 +246,8 @@ fun Test.applyCommonTestConfig() {
     }
 
     // Every preferences file a test run reads or writes lives in this directory, so no run
-    // touches the user's own files. Each run starts with no stored preferences, so no run
-    // sees what an earlier run stored, and with src/test/prefs/default-overrides.json
-    // replacing the shipped defaults it names.
+    // touches the user's own files. Each run starts with the preferences of
+    // src/test/prefs/prefs.json and no others, so no run sees what an earlier run stored.
     val testPrefsDir = layout.buildDirectory.dir("test-prefs").get().asFile
     val testPrefsSeed = project.file("src/test/prefs")
     val testPrefsFiles = project.objects.newInstance<TestPrefsFiles>()

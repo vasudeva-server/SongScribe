@@ -53,16 +53,15 @@ final class PrefsUpgrade {
         "annotationFont", "annotationFontSize", "attributionFont", "attributionFontSize", "autoSaveAfterStripShortA",
         "banglaFont", "banglaFontSize", "colorizeNote", "control", "defaultProfile", "exportDpi", "footnoteFont",
         "footnoteFontSize", "imageExportFilter", "lastSeenWhatsNewVersion", "lyricsFont", "lyricsFontSize",
-        "messagesPanelHeight", "messagesPanelVisible", OBSOLETE_METRIC_KEY, "showTips", "stripShortA",
-        "subAttributionFont", "subAttributionFontSize", "subtitleFont", "subtitleFontSize", "tipIndex",
-        "titleFont", "titleFontSize"
+        "messagesPanelHeight", "messagesPanelVisible", OBSOLETE_METRIC_KEY, "playInsertingNote", "showTips",
+        "stripShortA", "subAttributionFont", "subAttributionFontSize", "subtitleFont", "subtitleFontSize",
+        "tipIndex", "titleFont", "titleFontSize"
     );
 
     // Maps old flat-properties key names to PrefsKey values, for the one-time
     // migration from ~/.songscribe/props.
     private static final Map<String, PrefsKey<?>> MIGRATION_MAP = Map.ofEntries(
         Map.entry("playinsertingnote", PrefsKey.PLAY_INSERTED_NOTE),
-        Map.entry("playInsertingNote", PrefsKey.PLAY_INSERTED_NOTE),
         Map.entry("withrepeat", PrefsKey.PLAY_WITH_REPEATS),
         Map.entry("tempochange", PrefsKey.PLAYBACK_TEMPO),
         Map.entry("playcontinuously", PrefsKey.LOOP_PLAYBACK),
@@ -78,7 +77,18 @@ final class PrefsUpgrade {
         this.store = store;
     }
 
-    /** {@code metric} must be carried over before obsolete keys are dropped; it is one of them. */
+    /**
+     * @param oldPropsFile the flat properties file of older versions, which need not exist
+     * @return whether the store must be written: this changed it, or read {@code oldPropsFile}
+     * @effects a stored {@code metric} of true becomes a stored {@link PrefsKey#UNITS} of
+     *          centimeters, unless the store holds a unit
+     * @effects the store holds no entry of an older version that is no longer a preference
+     * @effects each value of {@code oldPropsFile} that its preference can read is stored, unless the
+     *          store holds an entry for that preference, which stays even where the preference cannot
+     *          read it; each other value is left out
+     * @effects {@code oldPropsFile} is deleted once read; a file that cannot be read stays, and
+     *          gives no value
+     */
     boolean apply(Path oldPropsFile) {
         // Before removeKeys drops it: metric is itself an obsolete key.
         var carried = carryMetricOverToUnits();
@@ -122,7 +132,8 @@ final class PrefsUpgrade {
 
         try (var reader = Files.newBufferedReader(oldPropsFile)) {
             oldProps.load(reader);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
+            // Properties.load throws IllegalArgumentException for a damaged Unicode escape.
             LOG.warn("Failed to load old props file for migration", e);
 
             return false;
@@ -149,7 +160,7 @@ final class PrefsUpgrade {
         var value = key.encodeText(text);
 
         if (value != null) {
-            store.put(key.key(), value);
+            store.putIfAbsent(key.key(), value);
         } else {
             LOG.warn("Invalid value for key {}: {}", key.key(), text);
         }

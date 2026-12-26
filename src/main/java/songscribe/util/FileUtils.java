@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
+/** Writes that keep the old content of a file when they fail, where its folder allows a new file. */
 public final class FileUtils {
 
     private FileUtils() {}

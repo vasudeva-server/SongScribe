@@ -37,7 +37,7 @@ public enum FontKey {
         builtInFont = new DocumentFont(psName, new FontSize(points));
     }
 
-    /** The default font of the role. The defaults are built in, and no preference overrides them. */
+    /** A new song states this font for the role: the user has no preference that changes it. */
     public DocumentFont builtInFont() {
         return builtInFont;
     }

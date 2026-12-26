@@ -30,6 +30,9 @@ package songscribe.font;
  *
  * <p>The medium and semibold faces have no AWT style constant and must be resolved by their
  * PostScript names.
+ *
+ * <p>Install the faces before any font name resolves to one of them: the graphics environment
+ * keeps the answer for a name, so a face installed later does not answer to it.
  */
 public final class SourceSans3Font {
 
@@ -61,18 +64,10 @@ public final class SourceSans3Font {
 
     private SourceSans3Font() {}
 
-    public static void install() {
-        installRegular();
-        installRemaining();
-    }
-
     public static void installRegular() {
         LocalFonts.install(STYLE_REGULAR);
     }
 
-    /**
-     * Must be called after {@link #installRegular()} (or {@link #install()}).
-     */
     public static void installRemaining() {
         LocalFonts.install(STYLE_ITALIC);
         LocalFonts.install(STYLE_MEDIUM);

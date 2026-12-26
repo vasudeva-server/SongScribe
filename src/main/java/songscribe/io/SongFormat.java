@@ -85,7 +85,6 @@ public enum SongFormat {
         return lastDot == -1 ? "" : name.substring(lastDot + 1);
     }
 
-    /** The name of {@code file}, without its folder, its extension and the dot. */
     public static String nameWithoutExtension(File file) {
         var name = file.getName();
         var lastDot = name.lastIndexOf('.');
