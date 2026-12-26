@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
+import songscribe.font.FontKey;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -131,14 +132,14 @@ public class MainPanel extends JPanel {
     /** Call before the score is laid out with a new song, or after the song changes its fonts. */
     public void applySongFonts() {
         var fonts = scoreView.getSong().getFonts();
-        var lyricsFont = fonts.getLyricsFont();
+        var lyricsFont = fonts.getFont(FontKey.LYRICS);
 
-        titleComponent.setFont(fonts.getTitleFont());
-        subtitleComponent.setFont(fonts.getSubtitleFont());
+        titleComponent.setFont(fonts.getFont(FontKey.TITLE));
+        subtitleComponent.setFont(fonts.getFont(FontKey.SUBTITLE));
         textPanel.getUnderLyricsComponent().setFont(lyricsFont);
-        textPanel.getBanglaLyricsComponent().setFont(fonts.getBanglaFont());
+        textPanel.getBanglaLyricsComponent().setFont(fonts.getFont(FontKey.BANGLA));
         textPanel.getTranslationComponent().setFont(lyricsFont);
-        footnotesComponent.setFont(fonts.getFootnoteFont());
+        footnotesComponent.setFont(fonts.getFont(FontKey.FOOTNOTE));
         revalidate();
     }
 

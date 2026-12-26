@@ -19,42 +19,348 @@
 */
 package songscribe.prefs;
 
+import java.awt.Dimension;
+import java.awt.Point;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import org.jspecify.annotations.Nullable;
+
+import songscribe.layout.PageModel;
+import songscribe.midi.MidiProgram;
+import songscribe.midi.PlaybackNoteDuration;
+import songscribe.midi.PlaybackTempo;
+import songscribe.ui.Appearance;
+import songscribe.ui.dialog.DialogGeometry;
+import songscribe.ui.playback.PlaybackVolume;
+import songscribe.util.LengthUnit;
+
 /**
- * The global preference keys stored in {@code user-defaults.json} and persisted to the user's
- * {@code prefs.json}. {@link #ALL} is a sentinel for notifications meaning multiple keys
- * changed; it is in no defaults file.
+ * A global preference: the type of its value, its default, and its name in the user's
+ * {@code prefs.json}. The constants are all the preferences there are.
+ *
+ * @param <T> the type of the value
  */
-public enum PrefsKey {
-    ALL("all"),
-    APPEARANCE("appearance"),
-    DIALOG_GEOMETRY("dialogGeometry"),
-    EXPORT_DPI("exportDpi"),
-    FIRST_RUN("firstRun"),
-    IMAGE_EXPORT_FILTER("imageExportFilter"),
-    INSTRUMENT("instrument"),
-    LAST_SEEN_WHATS_NEW_VERSION("lastSeenWhatsNewVersion"),
-    LOOP_PLAYBACK("loopPlayback"),
-    MESSAGES_PANEL_WIDTH("messagesPanelWidth"),
-    PAGE_SIZE("pageSize"),
-    PLAY_INSERTED_NOTE("playInsertedNote"),
-    PLAY_SELECTED_NOTE("playSelectedNote"),
-    PLAY_WITH_REPEATS("playWithRepeats"),
-    PLAYBACK_NOTE_DURATION("playbackNoteDuration"),
-    PLAYBACK_VOLUME("playbackVolume"),
-    RECENT_FILES("recentFiles"),
-    SHOW_TIPS("showTips"),
-    STARTUP_ACTION("startupAction"),
-    PLAYBACK_TEMPO("tempoChangePercent"),
-    TIP_INDEX("tipIndex"),
-    UNITS("units");
+public final class PrefsKey<T> {
 
-    private final String key;
+    private static final int DEFAULT_MESSAGES_PANEL_WIDTH = 320;
 
-    PrefsKey(String key) {
-        this.key = key;
+    // Stays above the constants, each of which adds itself to it.
+    private static final List<PrefsKey<?>> ALL = new ArrayList<>();
+
+    public static final PrefsKey<Appearance> APPEARANCE = choice("appearance", Appearance.SYSTEM);
+    public static final PrefsKey<Map<String, DialogGeometry>> DIALOG_GEOMETRY =
+        register("dialogGeometry", new DialogGeometriesKind(), Map.of());
+    public static final PrefsKey<Boolean> FIRST_RUN = yesNo("firstRun", true);
+    public static final PrefsKey<MidiProgram> INSTRUMENT =
+        register("instrument", new MidiProgramKind(), new MidiProgram(0));
+    public static final PrefsKey<Boolean> LOOP_PLAYBACK = yesNo("loopPlayback", false);
+    public static final PrefsKey<Integer> MESSAGES_PANEL_WIDTH =
+        register("messagesPanelWidth", new WholeNumberKind(), DEFAULT_MESSAGES_PANEL_WIDTH);
+    public static final PrefsKey<PageModel.Size> PAGE_SIZE = choice("pageSize", PageModel.Size.LETTER);
+    public static final PrefsKey<Boolean> PLAY_INSERTED_NOTE = yesNo("playInsertedNote", true);
+    public static final PrefsKey<Boolean> PLAY_SELECTED_NOTE = yesNo("playSelectedNote", true);
+    public static final PrefsKey<Boolean> PLAY_WITH_REPEATS = yesNo("playWithRepeats", false);
+    public static final PrefsKey<PlaybackNoteDuration> PLAYBACK_NOTE_DURATION =
+        choice("playbackNoteDuration", PlaybackNoteDuration.PERCENT_83);
+    public static final PrefsKey<PlaybackVolume> PLAYBACK_VOLUME =
+        choice("playbackVolume", PlaybackVolume.PERCENT_100);
+    public static final PrefsKey<List<Path>> RECENT_FILES =
+        register("recentFiles", new PathListKind(), List.of());
+    public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
+    public static final PrefsKey<PlaybackTempo> PLAYBACK_TEMPO =
+        choice("tempoChangePercent", PlaybackTempo.PERCENT_100);
+    public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
+
+    private final String name;
+    private final ValueKind<T> kind;
+    private final T defaultValue;
+
+    private PrefsKey(String name, ValueKind<T> kind, T defaultValue) {
+        this.name = name;
+        this.kind = kind;
+        this.defaultValue = defaultValue;
     }
 
     public String key() {
+        return name;
+    }
+
+    static List<PrefsKey<?>> all() {
+        return List.copyOf(ALL);
+    }
+
+    T defaultValue() {
+        return defaultValue;
+    }
+
+    /** @return null if {@code element} is null or holds no value of this preference */
+    @Nullable T decode(@Nullable JsonElement element) {
+        return element == null ? null : kind.decode(element);
+    }
+
+    JsonElement encode(T value) {
+        return kind.encode(value);
+    }
+
+    JsonElement encodedDefault() {
+        return encode(defaultValue);
+    }
+
+    /**
+     * @param text a value as the flat properties file of older versions holds it
+     * @return the value as it is stored, or null if {@code text} holds no value of this preference
+     */
+    @Nullable JsonElement encodeText(String text) {
+        var value = kind.parse(text);
+        return value == null ? null : encode(value);
+    }
+
+    private static <T> PrefsKey<T> register(String name, ValueKind<T> kind, T defaultValue) {
+        var key = new PrefsKey<>(name, kind, defaultValue);
+        ALL.add(key);
+
         return key;
+    }
+
+    private static PrefsKey<Boolean> yesNo(String name, boolean defaultValue) {
+        return register(name, new YesNoKind(), defaultValue);
+    }
+
+    private static <E extends Enum<E> & PrefsValue> PrefsKey<E> choice(String name, E defaultValue) {
+        return register(name, new ChoiceKind<>(defaultValue.getDeclaringClass()), defaultValue);
+    }
+
+    /** How the values of one type are stored. */
+    private interface ValueKind<T> {
+
+        /** @return null if {@code element} holds no value of this kind */
+        @Nullable T decode(JsonElement element);
+
+        JsonElement encode(T value);
+
+        /** @return null if {@code text} holds no value of this kind */
+        default @Nullable T parse(String text) {
+            return decode(new JsonPrimitive(text));
+        }
+    }
+
+    private record YesNoKind() implements ValueKind<Boolean> {
+
+        @Override
+        public @Nullable Boolean decode(JsonElement element) {
+            return element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()
+                ? element.getAsBoolean()
+                : null;
+        }
+
+        @Override
+        public JsonElement encode(Boolean value) {
+            return new JsonPrimitive(value);
+        }
+
+        @Override
+        public Boolean parse(String text) {
+            return Boolean.parseBoolean(text);
+        }
+    }
+
+    private record WholeNumberKind() implements ValueKind<Integer> {
+
+        @Override
+        public @Nullable Integer decode(JsonElement element) {
+            return element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()
+                ? element.getAsInt()
+                : null;
+        }
+
+        @Override
+        public JsonElement encode(Integer value) {
+            return new JsonPrimitive(value);
+        }
+
+        @Override
+        public @Nullable Integer parse(String text) {
+            try {
+                return Integer.parseInt(text);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    private record MidiProgramKind() implements ValueKind<MidiProgram> {
+
+        private static final WholeNumberKind NUMBER = new WholeNumberKind();
+
+        @Override
+        public @Nullable MidiProgram decode(JsonElement element) {
+            return toProgram(NUMBER.decode(element));
+        }
+
+        @Override
+        public JsonElement encode(MidiProgram value) {
+            return NUMBER.encode(value.number());
+        }
+
+        @Override
+        public @Nullable MidiProgram parse(String text) {
+            return toProgram(NUMBER.parse(text));
+        }
+
+        private static @Nullable MidiProgram toProgram(@Nullable Integer number) {
+            return number != null && MidiProgram.isValid(number) ? new MidiProgram(number) : null;
+        }
+    }
+
+    /** A constant is stored as its {@link PrefsValue#storedValue}, matched without regard to case. */
+    private record ChoiceKind<E extends Enum<E> & PrefsValue>(Class<E> type) implements ValueKind<E> {
+
+        @Override
+        public @Nullable E decode(JsonElement element) {
+            if (!element.isJsonPrimitive()) {
+                return null;
+            }
+
+            // A file can hold the number of a percentage where this version writes its text.
+            var stored = element.getAsString();
+
+            for (var constant : type.getEnumConstants()) {
+                if (constant.storedValue().equalsIgnoreCase(stored)) {
+                    return constant;
+                }
+            }
+
+            return null;
+        }
+
+        @Override
+        public JsonElement encode(E value) {
+            return new JsonPrimitive(value.storedValue());
+        }
+    }
+
+    /**
+     * A list with an item that is not text, a number or a yes/no value is damaged, and holds no
+     * value. A text that is no path is left out.
+     */
+    private record PathListKind() implements ValueKind<List<Path>> {
+
+        @Override
+        public @Nullable List<Path> decode(JsonElement element) {
+            if (!element.isJsonArray()) {
+                return null;
+            }
+
+            var paths = new ArrayList<Path>();
+
+            for (var item : element.getAsJsonArray()) {
+                if (!item.isJsonPrimitive()) {
+                    return null;
+                }
+
+                try {
+                    paths.add(Path.of(item.getAsString()));
+                } catch (InvalidPathException e) {
+                    // The other documents of the list are still of use.
+                }
+            }
+
+            return List.copyOf(paths);
+        }
+
+        @Override
+        public JsonElement encode(List<Path> value) {
+            var array = new JsonArray();
+            value.forEach(path -> array.add(path.toString()));
+
+            return array;
+        }
+    }
+
+    /** An entry without both coordinates is left out, and one without both sizes has no size. */
+    private record DialogGeometriesKind() implements ValueKind<Map<String, DialogGeometry>> {
+
+        private static final String X = "x";
+        private static final String Y = "y";
+        private static final String WIDTH = "width";
+        private static final String HEIGHT = "height";
+
+        private static final WholeNumberKind NUMBER = new WholeNumberKind();
+
+        @Override
+        public @Nullable Map<String, DialogGeometry> decode(JsonElement element) {
+            if (!element.isJsonObject()) {
+                return null;
+            }
+
+            var geometries = new HashMap<String, DialogGeometry>();
+
+            for (var entry : element.getAsJsonObject().entrySet()) {
+                var geometry = decodeGeometry(entry.getValue());
+
+                if (geometry != null) {
+                    geometries.put(entry.getKey(), geometry);
+                }
+            }
+
+            return Map.copyOf(geometries);
+        }
+
+        @Override
+        public JsonElement encode(Map<String, DialogGeometry> value) {
+            var object = new JsonObject();
+            value.forEach((dialog, geometry) -> object.add(dialog, encodeGeometry(geometry)));
+
+            return object;
+        }
+
+        private static @Nullable DialogGeometry decodeGeometry(JsonElement element) {
+            if (!element.isJsonObject()) {
+                return null;
+            }
+
+            var object = element.getAsJsonObject();
+            var x = number(object, X);
+            var y = number(object, Y);
+
+            if (x == null || y == null) {
+                return null;
+            }
+
+            var width = number(object, WIDTH);
+            var height = number(object, HEIGHT);
+            var size = width != null && height != null ? new Dimension(width, height) : null;
+
+            return new DialogGeometry(new Point(x, y), size);
+        }
+
+        private static @Nullable Integer number(JsonObject object, String name) {
+            var member = object.get(name);
+            return member == null ? null : NUMBER.decode(member);
+        }
+
+        private static JsonObject encodeGeometry(DialogGeometry geometry) {
+            var object = new JsonObject();
+            object.addProperty(X, geometry.location().x);
+            object.addProperty(Y, geometry.location().y);
+
+            var size = geometry.size();
+
+            if (size != null) {
+                object.addProperty(WIDTH, size.width);
+                object.addProperty(HEIGHT, size.height);
+            }
+
+            return object;
+        }
     }
 }

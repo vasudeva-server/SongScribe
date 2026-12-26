@@ -306,7 +306,7 @@ public final class EditModeManager {
             return;
         }
 
-        var playedNote = placedElement instanceof NoteElement note && Prefs.getBoolean(PrefsKey.PLAY_INSERTED_NOTE)
+        var playedNote = placedElement instanceof NoteElement note && Prefs.get(PrefsKey.PLAY_INSERTED_NOTE)
             ? note
             : null;
 

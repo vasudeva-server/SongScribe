@@ -21,7 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.Point;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -63,13 +63,13 @@ class PlaybackTest extends E2ETest {
 
     private final PlaybackDriver playback = new PlaybackDriver();
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final EnumMap<PrefsKey, Boolean> startValues = new EnumMap<>(PrefsKey.class);
+    private final Map<PrefsKey<Boolean>, Boolean> startValues = new HashMap<>();
 
     /**
      * @param action answers the action, which exists only once the frame is built
      * @param key    the preference that the action stores
      */
-    private record ToggleCase(String description, Supplier<PreferenceToggleAction> action, PrefsKey key) {
+    private record ToggleCase(String description, Supplier<PreferenceToggleAction> action, PrefsKey<Boolean> key) {
 
         @Override
         public String toString() {
@@ -87,7 +87,7 @@ class PlaybackTest extends E2ETest {
     @BeforeEach
     void rememberPreferences() {
         toggleCases().forEach(testCase ->
-            startValues.put(testCase.key(), AppDriver.readOnEventThread(() -> Prefs.getBoolean(testCase.key()))));
+            startValues.put(testCase.key(), AppDriver.readOnEventThread(() -> Prefs.get(testCase.key()))));
     }
 
     @AfterEach

@@ -39,7 +39,7 @@ public abstract class PreferenceToggleAction extends ToggleUIAction {
         String name,
         ActionPresentation.Icon icon,
         String actionCommand,
-        PrefsKey prefsKey,
+        PrefsKey<Boolean> prefsKey,
         String tooltip
     ) {
 
@@ -51,7 +51,7 @@ public abstract class PreferenceToggleAction extends ToggleUIAction {
     protected PreferenceToggleAction(MainFrame mainFrame, Definition definition, Flag... flags) {
         super(mainFrame, definition.presentation(), flags);
         var prefsKey = definition.prefsKey();
-        setSelected(Prefs.getBoolean(prefsKey));
+        setSelected(Prefs.get(prefsKey));
 
         // Do not move this into an override of setSelected: a click on the button changes the
         // state through putValue(SELECTED_KEY) (Swing's AbstractButton.Handler.itemStateChanged),

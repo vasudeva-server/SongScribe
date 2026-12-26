@@ -104,18 +104,8 @@ public final class MidiController {
                 instruments = List.copyOf(instruments);
             }
 
-            /**
-             * @param defaultProgram must be loaded
-             * @return the program of a loaded instrument: {@code defaultProgram} when no loaded
-             *     instrument has {@code storedNumber}, as when a preference was stored with another
-             *     sound file or is damaged
-             */
-            public MidiProgram programFor(int storedNumber, MidiProgram defaultProgram) {
-                return instruments.stream()
-                    .map(Instrument::program)
-                    .filter(program -> program.number() == storedNumber)
-                    .findFirst()
-                    .orElse(defaultProgram);
+            public boolean has(MidiProgram program) {
+                return instruments.stream().anyMatch(instrument -> instrument.program().equals(program));
             }
         }
     }
@@ -196,24 +186,23 @@ public final class MidiController {
      * The instrument in the preferences. Call it on the EDT.
      */
     public static MidiProgram chosenProgram() {
-        return programFor(Prefs.getInt(PrefsKey.INSTRUMENT));
+        return programFor(Prefs.get(PrefsKey.INSTRUMENT));
     }
 
     /**
      * Call it on the EDT.
      *
-     * @param storedNumber a value of {@link PrefsKey#INSTRUMENT}, which can be out of range or name an
-     *     instrument that is not loaded
-     * @return the default of the preference when {@code storedNumber} cannot be used
+     * @param chosen a value of {@link PrefsKey#INSTRUMENT}, which can name an instrument that is not
+     *     loaded
+     * @return the default of the preference when the loaded instruments do not include
+     *     {@code chosen}, as when the preference was stored with another sound file
      */
-    public static MidiProgram programFor(int storedNumber) {
-        var defaultProgram = new MidiProgram(Prefs.getDefaultInt(PrefsKey.INSTRUMENT));
-
-        if (instruments.get() instanceof InstrumentState.Loaded loaded) {
-            return loaded.programFor(storedNumber, defaultProgram);
+    public static MidiProgram programFor(MidiProgram chosen) {
+        if (instruments.get() instanceof InstrumentState.Loaded loaded && !loaded.has(chosen)) {
+            return Prefs.getDefault(PrefsKey.INSTRUMENT);
         }
 
-        return MidiProgram.isValid(storedNumber) ? new MidiProgram(storedNumber) : defaultProgram;
+        return chosen;
     }
 
     /**
@@ -400,7 +389,7 @@ public final class MidiController {
             return;
         }
 
-        var volume = Prefs.getChoice(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class);
+        var volume = Prefs.get(PrefsKey.PLAYBACK_VOLUME);
         var midiValue = Math.round(volume.percent() / FULL_PERCENT * MIDI_DATA_MAX);
 
         try {

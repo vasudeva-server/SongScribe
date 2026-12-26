@@ -110,7 +110,7 @@ final class HeaderMapper {
     /**
      * The line width of the result's {@link ScoreHeader#storedLayout()} is the {@code <page-width>}
      * of the file. A role that the file names no font for keeps its
-     * {@link DocumentFonts#defaultFont(FontKey)}. The result keeps every font name the file states,
+     * {@link FontKey#builtInFont()}. The result keeps every font name the file states,
      * installed or not. A file that states no source of the music gives the music
      * {@link MusicSource#OTHER} when the source of the words is {@link LyricsSource#OTHER}, and the
      * source of {@link Attribution#DEFAULT} otherwise, because a SongScribe older than the field

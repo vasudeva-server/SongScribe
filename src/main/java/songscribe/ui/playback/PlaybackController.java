@@ -20,29 +20,26 @@
 
 package songscribe.ui.playback;
 
-import java.util.Set;
+import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaMessage;
 import javax.sound.midi.Sequence;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
+import songscribe.binding.ObservableValue;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.PlayOrder;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.PrefsDidChangeNotification;
 import songscribe.midi.MidiSequenceBuilder;
-import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
-import songscribe.midi.PlaybackTempo;
 import songscribe.midi.ReachedElementMarker;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -98,6 +95,9 @@ public final class PlaybackController {
     @Nullable
     private static ElementRangeInLine activeSelection = null;
 
+    // Never disposed: the observations live as long as the process.
+    private static final Bindings PROCESS_BINDINGS = new Bindings();
+
     public static PlayStopAction PLAY_STOP_ACTION;
     public static RewindAction REWIND_ACTION;
     public static PlayWithRepeatsAction PLAY_WITH_REPEATS_ACTION;
@@ -115,28 +115,21 @@ public final class PlaybackController {
         REWIND_ACTION = RewindAction.createAction(mainFrame);
         PLAY_WITH_REPEATS_ACTION = PlayWithRepeatsAction.createAction(mainFrame);
         LOOP_PLAYBACK_ACTION = LoopPlaybackAction.createAction(mainFrame);
-        new PrefsListener();
+        observePreferences();
     }
 
-    /** Lives for the process. */
-    private static final class PrefsListener {
+    /**
+     * Must run before any dialog observes {@link PrefsKey#INSTRUMENT}, because the observers of a
+     * key run in the order of registration: the sequence that plays is replaced before the
+     * Preferences dialog plays its sample of the instrument.
+     */
+    private static void observePreferences() {
+        PROCESS_BINDINGS.onNotify(
+            Prefs.property(PrefsKey.PLAYBACK_VOLUME),
+            MidiController::applyVolumeFromPrefs);
 
-        private PrefsListener() {
-            MessageSubscription.addProcessListener(this);
-        }
-
-        @Handler
-        public void prefsDidChange(PrefsDidChangeNotification message) {
-            var key = message.getKey();
-            var all = key == PrefsKey.ALL;
-
-            if (all || key == PrefsKey.PLAYBACK_VOLUME) {
-                MidiController.applyVolumeFromPrefs();
-            }
-
-            if (all || CHOSEN_SETTINGS_KEYS.contains(key)) {
-                applyPrefsDuringPlayback();
-            }
+        for (var preference : chosenSettingsPreferences()) {
+            PROCESS_BINDINGS.onNotify(preference, PlaybackController::applyPrefsDuringPlayback);
         }
     }
 
@@ -223,22 +216,24 @@ public final class PlaybackController {
     }
 
     /**
-     * Exactly the preferences that {@link #chosenSettings} reads. A key that is missing here has no
-     * effect on a song that plays, and a key too many interrupts the sounding note for nothing.
+     * Exactly the preferences that {@link #chosenSettings} reads. One that is missing here has no
+     * effect on a song that plays, and one too many interrupts the sounding note for nothing.
      */
-    private static final Set<PrefsKey> CHOSEN_SETTINGS_KEYS = Set.of(
-        PrefsKey.INSTRUMENT,
-        PrefsKey.PLAYBACK_TEMPO,
-        PrefsKey.PLAYBACK_NOTE_DURATION,
-        PrefsKey.PLAY_WITH_REPEATS
-    );
+    private static List<ObservableValue<?>> chosenSettingsPreferences() {
+        return List.of(
+            Prefs.property(PrefsKey.INSTRUMENT),
+            Prefs.property(PrefsKey.PLAYBACK_TEMPO),
+            Prefs.property(PrefsKey.PLAYBACK_NOTE_DURATION),
+            Prefs.property(PrefsKey.PLAY_WITH_REPEATS)
+        );
+    }
 
     private static PlaybackSettings chosenSettings() {
         return new PlaybackSettings(
             MidiController.chosenProgram(),
-            Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class),
-            Prefs.getChoice(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class),
-            Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS) ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
+            Prefs.get(PrefsKey.PLAYBACK_TEMPO),
+            Prefs.get(PrefsKey.PLAYBACK_NOTE_DURATION),
+            Prefs.get(PrefsKey.PLAY_WITH_REPEATS) ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
         );
     }
 
@@ -324,7 +319,7 @@ public final class PlaybackController {
     private static SequencePlayer.Passes passesFor(@Nullable ElementRangeInLine noteSelection) {
         var canLoop = noteSelection == null || noteSelection.range().size() > 1;
 
-        return canLoop && Prefs.getBoolean(PrefsKey.LOOP_PLAYBACK)
+        return canLoop && Prefs.get(PrefsKey.LOOP_PLAYBACK)
             ? SequencePlayer.Passes.ENDLESS
             : SequencePlayer.Passes.ONE;
     }

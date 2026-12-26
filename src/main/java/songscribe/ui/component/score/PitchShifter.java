@@ -75,7 +75,7 @@ public final class PitchShifter {
 
         // Played only now, after the song's chain walk run by commit has decided what the moved
         // anchor sounds.
-        if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
+        if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
             new NotePreview(anchor.getPitch(), MidiController.chosenProgram()).start();
         }
     }

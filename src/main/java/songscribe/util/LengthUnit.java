@@ -19,8 +19,6 @@
  */
 package songscribe.util;
 
-import songscribe.Strings;
-import songscribe.dom.DocumentScale;
 import songscribe.prefs.PrefsValue;
 
 /**
@@ -34,20 +32,18 @@ import songscribe.prefs.PrefsValue;
  */
 public enum LengthUnit implements PrefsValue {
 
-    INCHES(1, Strings.LABEL_UNIT_INCHES),
-    CENTIMETERS(GraphicUtils.CM_PER_INCH, Strings.LABEL_UNIT_CM);
+    INCHES(1),
+    CENTIMETERS(GraphicUtils.CM_PER_INCH);
 
     private final double perInch;
-    private final String labelKey;
 
     @Override
     public String storedValue() {
         return name();
     }
 
-    LengthUnit(double perInch, String labelKey) {
+    LengthUnit(double perInch) {
         this.perInch = perInch;
-        this.labelKey = labelKey;
     }
 
     public double toInches(double value) {
@@ -56,9 +52,5 @@ public enum LengthUnit implements PrefsValue {
 
     public double fromInches(double inches) {
         return inches * perInch;
-    }
-
-    public String labelKey() {
-        return labelKey;
     }
 }

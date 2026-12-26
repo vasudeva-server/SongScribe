@@ -34,8 +34,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import songscribe.FileExtensions;
 import songscribe.Strings;
+import songscribe.io.SongFormat;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.RevertToSavedAction;
@@ -341,6 +341,6 @@ class SaveFileTest extends E2ETest {
             SaveAsAction.class.getSimpleName(), item -> item.getAction() instanceof SaveAsAction));
 
         // The Finder's setting for file extensions decides whether the panel shows this one.
-        assertThat(app.cancelSavePanel()).isIn(SUGGESTED_NAME, SUGGESTED_NAME + '.' + FileExtensions.MUSICXML);
+        assertThat(app.cancelSavePanel()).isIn(SUGGESTED_NAME, SUGGESTED_NAME + '.' + SongFormat.savedExtension());
     }
 }

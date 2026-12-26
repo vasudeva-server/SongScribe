@@ -149,7 +149,7 @@ class HeaderRoundTripTest extends UnitTest {
         var reopened = roundTrip(song);
 
         assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
-        assertThat(reopened.getFonts().getSubtitleFont()).isNotEqualTo(DocumentFonts.defaultFonts().getSubtitleFont());
+        assertThat(reopened.getFonts().getFont(FontKey.SUBTITLE)).isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.SUBTITLE));
     }
 
     @Test

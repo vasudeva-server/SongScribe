@@ -59,7 +59,7 @@ final class AppearanceDriver {
     }
 
     static Appearance current() {
-        return AppDriver.readOnEventThread(() -> Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class));
+        return AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.APPEARANCE));
     }
 
     static boolean isThemeDark() {
@@ -68,7 +68,7 @@ final class AppearanceDriver {
 
     void switchTo(Appearance appearance) {
         GuiActionRunner.execute(
-            () -> Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class).set(appearance)
+            () -> Prefs.property(PrefsKey.APPEARANCE).set(appearance)
         );
         awaitTransition();
     }

@@ -20,54 +20,16 @@
 
 package songscribe.util;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 public final class FileUtils {
 
     private FileUtils() {}
-
-    /** The extension without the dot. */
-    public static String getExtension(String filePath) {
-        var path = Paths.get(filePath);
-        var fileName = path.getFileName().toString();
-        var lastDot = fileName.lastIndexOf('.');
-
-        if (lastDot == -1) {
-            return "";
-        }
-
-        return fileName.substring(lastDot + 1);
-    }
-
-    public static String getPathWithoutExtension(String path) {
-        var lastDot = path.lastIndexOf('.');
-
-        if (lastDot == -1) {
-            return path;
-        }
-
-        return path.substring(0, lastDot);
-    }
-
-    /** Compares case-insensitively; each of {@code extensions} is already lowercase. */
-    public static boolean hasExtension(File file, String... extensions) {
-        var extension = getExtension(file.getName()).toLowerCase();
-
-        for (var candidate : extensions) {
-            if (extension.equals(candidate)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /**
      * @param file the file to write, which need not exist; a symbolic link stands for the file that
@@ -136,19 +98,4 @@ public final class FileUtils {
             throw failure;
         }
     }
-
-    /**
-     * A file that already has one of {@code extensions}, in any case, is returned unchanged.
-     * Otherwise the first of them is added.
-     *
-     * @param extensions at least one, each lower case and without a period
-     */
-    public static File ensureExtension(File file, String... extensions) {
-        if (hasExtension(file, extensions)) {
-            return file;
-        }
-
-        return new File(file.getAbsolutePath() + '.' + extensions[0]);
-    }
-
 }

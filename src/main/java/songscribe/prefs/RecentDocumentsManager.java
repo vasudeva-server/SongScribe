@@ -24,78 +24,60 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.RecentDocumentsDidChangeNotification;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.StoredProperty;
 
 public final class RecentDocumentsManager {
 
     public static final int MAX_SIZE = 10;
 
-    // Initialized last to ensure all static fields above are ready before the constructor runs.
-    private static final RecentDocumentsManager INSTANCE = new RecentDocumentsManager();
+    private static final StoredProperty<List<Path>> RECENT_FILES = Prefs.property(PrefsKey.RECENT_FILES);
 
-    private final List<Path> paths;
+    private RecentDocumentsManager() {}
 
-    private RecentDocumentsManager() {
-        paths = new ArrayList<>();
-        loadFromPrefs();
-    }
-
-    private void loadFromPrefs() {
-        paths.clear();
-        var strings = Prefs.getStringList(PrefsKey.RECENT_FILES);
-
-        for (var str : strings) {
-            try {
-                paths.add(Path.of(str));
-            } catch (Exception e) {
-                // Skip entries that cannot be converted to a Path
-            }
-        }
-
-        var sizeBefore = paths.size();
-        paths.removeIf(path -> !Files.exists(path));
-
-        if (paths.size() < sizeBefore) {
-            persist();
-        }
+    public static ObservableValue<List<Path>> recents() {
+        return RECENT_FILES;
     }
 
     public static List<Path> getRecents() {
-        return List.copyOf(INSTANCE.paths);
+        return RECENT_FILES.get();
     }
 
-    public static void add(Path absolutePath) {
-        var normalized = absolutePath.normalize();
+    public static void add(Path document) {
+        var normalized = absoluteNormalized(document);
+        var paths = new ArrayList<>(getRecents());
 
-        INSTANCE.paths.remove(normalized);
-        INSTANCE.paths.addFirst(normalized);
+        paths.remove(normalized);
+        paths.addFirst(normalized);
 
-        while (INSTANCE.paths.size() > MAX_SIZE) {
-            INSTANCE.paths.removeLast();
+        while (paths.size() > MAX_SIZE) {
+            paths.removeLast();
         }
 
-        INSTANCE.persist();
-        MessageCenter.post(new RecentDocumentsDidChangeNotification());
+        RECENT_FILES.set(paths);
     }
 
-    public static void remove(Path absolutePath) {
-        var normalized = absolutePath.normalize();
-
-        INSTANCE.paths.remove(normalized);
-        INSTANCE.persist();
-        MessageCenter.post(new RecentDocumentsDidChangeNotification());
+    public static void remove(Path document) {
+        var paths = new ArrayList<>(getRecents());
+        paths.remove(absoluteNormalized(document));
+        RECENT_FILES.set(paths);
     }
 
     public static void clear() {
-        INSTANCE.paths.clear();
-        INSTANCE.persist();
-        MessageCenter.post(new RecentDocumentsDidChangeNotification());
+        RECENT_FILES.set(List.of());
     }
 
-    private void persist() {
-        var strings = paths.stream().map(Path::toString).toList();
-        Prefs.putStringList(PrefsKey.RECENT_FILES, strings);
+    /** Drops each recent document whose file does not exist. */
+    public static void forgetMissingFiles() {
+        var paths = getRecents();
+        var existing = paths.stream().filter(Files::exists).toList();
+
+        if (existing.size() < paths.size()) {
+            RECENT_FILES.set(existing);
+        }
+    }
+
+    private static Path absoluteNormalized(Path document) {
+        return document.toAbsolutePath().normalize();
     }
 }

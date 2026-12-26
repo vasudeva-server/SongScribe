@@ -28,45 +28,9 @@ the reason for it is still in hand.
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
-- **→ Pass 28a.** `Prefs.resetAll()` has no production caller and is the only
-  producer of `PrefsKey.ALL`; delete both, with `PrefsTest.testResetAllNotifiesEveryView`, the
-  `PrefsKey.ALL` branches in `UIAction.prefsDidChange` and `ScoreViewController.prefsDidChange` that
-  exist only to catch it, and the comment in `ScoreViewController.prefsDidChange` that names `resetAll()`.
-  `Prefs.reset` has no production caller either. The load pipeline is part of `Prefs`'s constructor, so a
-  test cannot build one: extract a `PrefsStore`, constructed from a path, that the pipeline runs against.
-  `Prefs.reset` goes when tests can build their own store, together with the word `reset` in the class
-  Javadoc of `Prefs` and in the Javadoc of `putMap`. Until then the clean-up of tests calls it. The store
-  needs a test of an empty file, of text that is not JSON, and of JSON that is not an object: each starts
-  with no stored values.
-- **→ Pass 28a.** Pass 29 sealed the value types of `binding` (`binding/ObservableValue.java:29`,
-  `binding/Property.java:25`, `binding/StoredProperty.java:29`), so the `PrefsStore` that this row
-  extracts cannot implement one. It offers its values as `ViewProperty`, and `ViewProperty.stored()`
-  gives the `StoredProperty` that `Prefs.intProperty`, `booleanProperty` and `choiceProperty` return.
-  The compiler does not enforce one rule: every property of one key comes from one `ViewProperty`
-  (`Prefs.storedView`, `prefs/Prefs.java`), so that a write through one notifies the others. Keep one
-  view for each key however the values are stored.
-- **→ Pass 28a.** `prefs/JsonValuesTest` was added by pass 29, for a list with an item that is not a JSON
-  primitive, and `prefs/PrefsTest` was changed by it. Both are untriaged.
 - **→ Pass 25.** `ui/component/InputUtilsTest` was added by pass 29, for the two-line filter of the title
   field (`ui/component/InputUtils.java`), and is untriaged. The pass also changed `e2e/AppDriver` (the
   simulated click releases the mouse button) and `e2e/ScoreDriver` (it reads the selection).
-- **→ Pass 28a.** A value of the wrong kind in a `prefs.json` that was edited by hand, such as text
-  where a number belongs, loads. The first read of it through `Prefs.getInt`, `getBoolean`,
-  `intProperty` or `booleanProperty` then throws `ClassCastException`, which can be at the start of
-  the application. `Prefs.loadStore` must leave such a value out, so that the preference reads as its
-  default, as it does for a damaged list. It waits because the load cannot tell the right kind: a
-  `PrefsKey` does not carry the type of its value, and whether it does is this row's decision. The
-  kind of the default does not give it either: the default of `playbackVolume` is a number, while
-  `Prefs.choiceProperty` stores the choice as text. A reader of a choice preference must also supply
-  the type of the value, as in `Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class)` and
-  `Prefs.getChoice(PrefsKey.APPEARANCE, Appearance.class)`. `AppearanceManager`, `PreferencesDialog`
-  and the e2e helper `AppearanceDriver` read `PrefsKey.APPEARANCE` in this way.
-- **→ Pass 28a.** `RecentDocumentsManager.resetForTest`/`reloadForTest` are
-  deleted — both had zero callers once the test vault was retired. What remains
-  is the shaping: `loadFromPrefs`'s logic (stored strings in, existing paths
-  out) wants to be a static `readRecents` function, not a constructor step. The
-  extraction is still there, now with its test justification removed from the
-  Javadoc rather than acted on.
 - **→ Pass 25r.** The overlay state of `PreviewElementManager` and
   `PreviewOverlayRegistry` is process-global. Move its ownership onto
   `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
@@ -288,10 +252,10 @@ the reason for it is still in hand.
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 23a, Pass 24j, Pass 25z, Pass 26f11, Pass 28a.** Each of these rows owns a static sender on
+- **→ Pass 23a, Pass 24j, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
   the message bus (see the **→ Pass 28e** entry on the bus as an object): `BaseDialog`'s
   visible-dialog counter (23a), `Actions` (24j), `MainFrame`'s `InstanceHolder` (25z),
-  `PlaybackController` (26f11), `Prefs` and `RecentDocumentsManager` (28a). Decide whether the class is
+  `PlaybackController` (26f11). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
 - **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:420`) is `static`,
@@ -413,15 +377,6 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 28d.** `DocumentFonts` (`font/DocumentFonts.java`) was changed by the `/check` of pass 16d1. For
-  each `FontKey` it holds the `DocumentFont` that the document states (a name and a `FontSize`) and the
-  installed `Font` that draws it, resolved once when it is built: `get` answers the stated font, which a
-  save writes, and `getFont` the drawing font, a substitute where the name is not installed. Equality is
-  of the stated fonts. `stating(Map<FontKey, DocumentFont>)` builds it from what a file states and takes
-  `defaultFont(FontKey)` for a role the map lacks. `HeaderBuilder` writes the name and the size from
-  `get`, and bold and italic from `getFont`. `withFont(FontKey, DocumentFont)` has six callers, two in
-  each song settings tab. `DocumentFont` and `FontSize` are reviewed; the row reviews the rest of
-  `DocumentFonts` against that split.
 - **→ Pass 23f, Pass 23g.** The `/check` of pass 16d1 (commit d88aa4fb1) changed `ui/dialog/FontSettingRow`
   and the three song settings tabs (`SongSettingsTitleTab`, `SongSettingsFontTab`,
   `SongSettingsAttributionTab`), which are in row 23g, and `ui/dialog/fontchooser/panes/SizePane`, which
@@ -447,7 +402,7 @@ the reason for it is still in hand.
 - **→ Pass 25z (Main window).** `MainFrame.openFilters` builds the Open dialog's filters from
   `SongFormat.values()` and labels each through an exhaustive `switch`, so a format the loader reads cannot
   be missing from the dialog; the labels stay in `MainFrame` because the user reads them, and the save
-  dialog keeps `FileExtensions.MUSICXML`, which is what a save appends. A failed save stays one
+  dialog keeps `SongFormat.savedExtension()`, which is what a save appends. A failed save stays one
   `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
   sealed result for the save, because a caller that ignores a returned value compiles and would go on to
   `document.markSavedTo`.

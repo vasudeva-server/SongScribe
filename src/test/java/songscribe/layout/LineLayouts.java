@@ -37,6 +37,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
 import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -90,7 +91,7 @@ public final class LineLayouts {
     private static final int SANS_SERIF_FONT_SIZE = 12;
 
     public static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
-        LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getLyricsFont()), Script.LATIN);
+        LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getFont(FontKey.LYRICS)), Script.LATIN);
 
     /** Latin lyrics in a plain sans serif font. */
     static final LyricMeasurement SANS_SERIF_MEASUREMENT = new LyricMeasurement(

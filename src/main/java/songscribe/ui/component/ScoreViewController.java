@@ -31,6 +31,7 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
@@ -70,10 +71,10 @@ import songscribe.message.notification.ElementTypeWasSelectedNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.PrefsDidChangeNotification;
 import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
+import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.EditResult;
 import songscribe.ui.FitRefusals;
@@ -123,6 +124,9 @@ public final class ScoreViewController {
 
     final Debounce repaintDebounce;
 
+    // Never disposed: the controller lives as long as the process.
+    private final Bindings processBindings = new Bindings();
+
     public ScoreViewController(
         ScoreView score,
         MusicEditOperations operations,
@@ -138,6 +142,8 @@ public final class ScoreViewController {
         repaintDebounce = Debounce.rescheduling(REPAINT_DEBOUNCE_DELAY_MS, score::repaint);
 
         MessageSubscription.addProcessListener(this);
+        processBindings.onNotify(
+            Prefs.property(PrefsKey.PAGE_SIZE), scoreActions::relayoutPage);
     }
 
     @Handler
@@ -265,15 +271,6 @@ public final class ScoreViewController {
 
     public TupletMenuState tupletMenuState() {
         return operations.tupletMenuState();
-    }
-
-    @Handler
-    public void prefsDidChange(PrefsDidChangeNotification message) {
-        var key = message.getKey();
-
-        if (key == PrefsKey.ALL || key == PrefsKey.PAGE_SIZE) {
-            scoreActions.relayoutPage();
-        }
     }
 
     @Handler

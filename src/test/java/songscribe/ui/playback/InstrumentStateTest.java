@@ -20,11 +20,11 @@
 package songscribe.ui.playback;
 
 import java.util.List;
-import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.midi.MidiProgram;
@@ -34,7 +34,7 @@ import songscribe.ui.playback.MidiController.InstrumentState;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@link InstrumentState.Loaded#programFor}: the result is always a loaded instrument.
+ * {@link InstrumentState.Loaded#has}: true for the programs of the loaded instruments only.
  */
 class InstrumentStateTest extends UnitTest {
 
@@ -42,10 +42,8 @@ class InstrumentStateTest extends UnitTest {
     private static final MidiProgram PIANO = new MidiProgram(0);
     private static final MidiProgram SITAR = new MidiProgram(104);
 
-    private static final int NUMBER_NOT_LOADED = 60;
+    private static final MidiProgram NOT_LOADED = new MidiProgram(60);
 
-    // The default is not the first instrument, so a fallback to the first one fails.
-    private static final MidiProgram DEFAULT_PROGRAM = PIANO;
     private static final InstrumentState.Loaded LOADED = new InstrumentState.Loaded(List.of(
         new Instrument("Harp", HARP),
         new Instrument("Piano", PIANO),
@@ -53,18 +51,17 @@ class InstrumentStateTest extends UnitTest {
     ));
 
     @ParameterizedTest
-    @MethodSource("loadedNumbers")
-    void testTheNumberOfALoadedInstrumentGivesItself(int number) {
-        assertThat(LOADED.programFor(number, DEFAULT_PROGRAM).number()).isEqualTo(number);
+    @MethodSource("loadedPrograms")
+    void testHasTheProgramOfEachLoadedInstrument(MidiProgram program) {
+        assertThat(LOADED.has(program)).isTrue();
     }
 
-    private static IntStream loadedNumbers() {
-        return LOADED.instruments().stream().mapToInt(instrument -> instrument.program().number());
+    private static Stream<MidiProgram> loadedPrograms() {
+        return LOADED.instruments().stream().map(Instrument::program);
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {NUMBER_NOT_LOADED, -1, MidiProgram.MAX_NUMBER + 1})
-    void testANumberThatNoLoadedInstrumentHasGivesTheDefault(int number) {
-        assertThat(LOADED.programFor(number, DEFAULT_PROGRAM)).isEqualTo(DEFAULT_PROGRAM);
+    @Test
+    void testHasNoProgramThatNoLoadedInstrumentHas() {
+        assertThat(LOADED.has(NOT_LOADED)).isFalse();
     }
 }

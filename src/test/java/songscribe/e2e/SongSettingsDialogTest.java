@@ -559,7 +559,7 @@ class SongSettingsDialogTest extends E2ETest {
         undo.assertUnmodified(cleanTitle, "the loaded fixture");
         var fixtureFont = titleComponentFont();
         assertThat(fixtureFont).as("the fixture has a title font of its own")
-            .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+            .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
         var fixtureTitle = PixelCapture.capture(titleComponent());
 
         var dialog = dialogs.openSongSettings();
@@ -584,12 +584,12 @@ class SongSettingsDialogTest extends E2ETest {
     void testFileNewShowsTheDefaultTitleFont() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         assertThat(titleComponentFont()).as("the fixture has a title font of its own")
-            .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+            .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
 
         app.clickMenuItem("File > New", item -> item.getAction() instanceof NewAction);
 
         assertThat(titleComponentFont()).as("a new song has the default title font")
-            .isEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+            .isEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
     }
 
     @Test

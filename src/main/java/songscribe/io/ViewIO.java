@@ -78,7 +78,7 @@ public final class ViewIO {
             for (var t : FONT_TAGS) {
                 var key = t.key;
                 var sizeTag = t.sizeTag;
-                documentFonts.put(key, DocumentFonts.defaultFont(key));
+                documentFonts.put(key, key.builtInFont());
                 setters.put(t.nameTag, v -> documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(v, font.size())));
                 setters.put(sizeTag, v -> {
                     try {
@@ -110,7 +110,7 @@ public final class ViewIO {
         }
 
         /**
-         * Roles absent from the block fall through to {@link DocumentFonts#defaultFont(FontKey)}.
+         * Roles absent from the block fall through to {@link FontKey#builtInFont()}.
          */
         public DocumentFonts getDocumentFonts() {
             return DocumentFonts.stating(documentFonts);

@@ -47,7 +47,7 @@ public final class AppearanceManager {
     private static final Logger LOG = LoggerFactory.getLogger(AppearanceManager.class);
 
     private static final StoredProperty<Appearance> PREFERENCE =
-        Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class);
+        Prefs.property(PrefsKey.APPEARANCE);
 
     private static final Bindings PROCESS_BINDINGS = new Bindings();
 

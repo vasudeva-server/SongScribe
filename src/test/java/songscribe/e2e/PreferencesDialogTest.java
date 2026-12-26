@@ -82,7 +82,7 @@ import static songscribe.e2e.PixelCapture.samePixels;
  */
 class PreferencesDialogTest extends E2ETest {
 
-    private static final List<PrefsKey> WRITTEN_KEYS = List.of(
+    private static final List<PrefsKey<?>> WRITTEN_KEYS = List.of(
         PrefsKey.PAGE_SIZE,
         PrefsKey.UNITS,
         PrefsKey.STARTUP_ACTION,
@@ -300,7 +300,7 @@ class PreferencesDialogTest extends E2ETest {
     void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() {
         var instruments = loadedInstruments();
         var lastRow = instruments.size() - 1;
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program().number()));
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program()));
 
         var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
@@ -508,7 +508,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private static int storedInstrument() {
-        return AppDriver.readOnEventThread(() -> Prefs.getInt(PrefsKey.INSTRUMENT));
+        return AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.INSTRUMENT).number());
     }
 
     private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {
@@ -547,7 +547,7 @@ class PreferencesDialogTest extends E2ETest {
      * @return the value of the radio clicked last
      */
     private <E extends Enum<E> & PrefsValue> E clickEachRadio(
-        DialogFixture dialog, Map<E, String> radios, PrefsKey key, Class<E> type
+        DialogFixture dialog, Map<E, String> radios, PrefsKey<E> key, Class<E> type
     ) {
         assertThat(radios.keySet()).as("a radio for every " + type.getSimpleName()).containsExactly(type.getEnumConstants());
 
@@ -558,7 +558,7 @@ class PreferencesDialogTest extends E2ETest {
             app.robot().waitForIdle();
 
             assertOnlySelected(dialog, radios, entry.getKey());
-            assertThat(GuiActionRunner.execute(() -> Prefs.getChoice(key, type))).isEqualTo(entry.getKey());
+            assertThat(GuiActionRunner.execute(() -> Prefs.get(key))).isEqualTo(entry.getKey());
             last = entry.getKey();
         }
 
@@ -623,7 +623,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private static int tempoPosition() {
-        return AppDriver.readOnEventThread(() -> Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class).ordinal());
+        return AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO).ordinal());
     }
 
     private List<JDialog> showingPreferencesWindows() {
@@ -639,7 +639,7 @@ class PreferencesDialogTest extends E2ETest {
 
     /** A group of radios of the General tab, each selecting one value of {@code type} for {@code key}. */
     private record RadioGroup<E extends Enum<E> & PrefsValue>(
-        String name, Map<E, String> radios, PrefsKey key, Class<E> type
+        String name, Map<E, String> radios, PrefsKey<E> key, Class<E> type
     ) {
 
         @Override

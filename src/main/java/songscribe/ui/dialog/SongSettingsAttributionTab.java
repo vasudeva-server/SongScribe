@@ -153,9 +153,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final FontSettingRow.DescriptionLabel attributionFontLabel = FontSettingRow.createFontDescriptionLabel();
     private final FontSettingRow.DescriptionLabel subAttributionFontLabel = FontSettingRow.createFontDescriptionLabel();
     private final ValueProperty<DocumentFont> attributionFont =
-        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.ATTRIBUTION));
+        new ValueProperty<>(FontKey.ATTRIBUTION.builtInFont());
     private final ValueProperty<DocumentFont> subAttributionFont =
-        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.SUB_ATTRIBUTION));
+        new ValueProperty<>(FontKey.SUB_ATTRIBUTION.builtInFont());
 
     // Whether the song carries a translation, which decides both whether the
     // unofficial-translation checkbox is shown at all and whether the preview renders the

@@ -20,8 +20,6 @@
 
 package songscribe.ui.dialog;
 
-import java.awt.Dimension;
-import java.awt.Point;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -36,11 +34,6 @@ import songscribe.prefs.PrefsKey;
  */
 final class DialogGeometryStore {
 
-    private static final String KEY_X = "x";
-    private static final String KEY_Y = "y";
-    private static final String KEY_WIDTH = "width";
-    private static final String KEY_HEIGHT = "height";
-
     private static final Map<Class<?>, DialogGeometry> GEOMETRY_BY_CLASS = new HashMap<>();
 
     private DialogGeometryStore() {}
@@ -52,7 +45,7 @@ final class DialogGeometryStore {
         var geometry = GEOMETRY_BY_CLASS.get(dialogClass);
 
         if (geometry == null) {
-            geometry = loadFromPrefs(dialogClass);
+            geometry = Prefs.get(PrefsKey.DIALOG_GEOMETRY).get(dialogClass.getSimpleName());
 
             if (geometry != null) {
                 GEOMETRY_BY_CLASS.put(dialogClass, geometry);
@@ -65,45 +58,9 @@ final class DialogGeometryStore {
     static void save(Class<?> dialogClass, DialogGeometry geometry) {
         GEOMETRY_BY_CLASS.put(dialogClass, geometry);
 
-        var location = geometry.location();
-        var size = geometry.size();
-        var valueMap = new HashMap<String, Object>();
-        valueMap.put(KEY_X, location.x);
-        valueMap.put(KEY_Y, location.y);
-
-        if (size != null) {
-            valueMap.put(KEY_WIDTH, size.width);
-            valueMap.put(KEY_HEIGHT, size.height);
-        }
-
-        Prefs.putMap(PrefsKey.DIALOG_GEOMETRY, Map.of(dialogClass.getSimpleName(), valueMap));
-    }
-
-    private static @Nullable DialogGeometry loadFromPrefs(Class<?> dialogClass) {
-        var allGeometry = Prefs.getMap(PrefsKey.DIALOG_GEOMETRY);
-        var entry = allGeometry.get(dialogClass.getSimpleName());
-
-        if (!(entry instanceof Map<?, ?> map)) {
-            return null;
-        }
-
-        var rawX = map.get(KEY_X);
-        var rawY = map.get(KEY_Y);
-
-        if (!(rawX instanceof Number) || !(rawY instanceof Number)) {
-            return null;
-        }
-
-        var location = new Point(((Number) rawX).intValue(), ((Number) rawY).intValue());
-        Dimension size = null;
-
-        var rawWidth = map.get(KEY_WIDTH);
-        var rawHeight = map.get(KEY_HEIGHT);
-
-        if (rawWidth instanceof Number && rawHeight instanceof Number) {
-            size = new Dimension(((Number) rawWidth).intValue(), ((Number) rawHeight).intValue());
-        }
-
-        return new DialogGeometry(location, size);
+        // Every other dialog keeps its entry.
+        var geometries = new HashMap<>(Prefs.get(PrefsKey.DIALOG_GEOMETRY));
+        geometries.put(dialogClass.getSimpleName(), geometry);
+        Prefs.put(PrefsKey.DIALOG_GEOMETRY, geometries);
     }
 }

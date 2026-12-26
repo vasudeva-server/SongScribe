@@ -60,6 +60,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
+import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
@@ -174,7 +175,7 @@ public final class ScoreView
      */
     public ScoreView(SongDocument document) {
         this.document = document;
-        lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getLyricsFont());
+        lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getFont(FontKey.LYRICS));
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
@@ -897,7 +898,7 @@ public final class ScoreView
     }
 
     public LyricFontMetrics getLyricFontMetrics() {
-        var lyricsFont = getSong().getFonts().getLyricsFont();
+        var lyricsFont = getSong().getFonts().getFont(FontKey.LYRICS);
 
         if (!lyricFontMetrics.lyricsFont().equals(lyricsFont)) {
             lyricFontMetrics = LyricFontMetrics.forFont(lyricsFont);

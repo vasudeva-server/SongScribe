@@ -443,7 +443,7 @@ class LineSelectionHandler {
     }
 
     void playNoteIfPitched(int elementIndex) {
-        if (!Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
+        if (!Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
             return;
         }
 

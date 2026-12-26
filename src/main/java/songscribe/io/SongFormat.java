@@ -21,11 +21,9 @@ package songscribe.io;
 
 import java.io.File;
 import java.util.List;
+import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
-
-import songscribe.FileExtensions;
-import songscribe.util.FileUtils;
 
 /**
  * A format that SongScribe opens a song from, known by the extension of its file.
@@ -34,8 +32,10 @@ import songscribe.util.FileUtils;
  * first. Reordering them reorders the dialog.
  */
 public enum SongFormat {
-    MUSICXML(FileExtensions.MUSICXML, FileExtensions.XML),
-    LEGACY(FileExtensions.SONGWRITER);
+    MUSICXML("musicxml", "xml"),
+    LEGACY("mssw");
+
+    private static final SongFormat SAVE_FORMAT = MUSICXML;
 
     private final List<String> extensions;
 
@@ -53,7 +53,12 @@ public enum SongFormat {
      *     saved to a new file, never over the one it was read from.
      */
     public boolean isSaveFormat() {
-        return this == MUSICXML;
+        return this == SAVE_FORMAT;
+    }
+
+    /** The extension that a saved file gets: lowercase, without the dot. */
+    public static String savedExtension() {
+        return SAVE_FORMAT.extensions.getFirst();
     }
 
     /**
@@ -61,12 +66,42 @@ public enum SongFormat {
      *     extension SongScribe does not open, or none
      */
     public static @Nullable SongFormat of(File file) {
+        var extension = extensionOf(file).toLowerCase(Locale.ROOT);
+
         for (var format : values()) {
-            if (FileUtils.hasExtension(file, format.extensions.toArray(String[]::new))) {
+            if (format.extensions.contains(extension)) {
                 return format;
             }
         }
 
         return null;
+    }
+
+    /** The extension of {@code file} without the dot, in the case the name has, or empty for none. */
+    public static String extensionOf(File file) {
+        var name = file.getName();
+        var lastDot = name.lastIndexOf('.');
+
+        return lastDot == -1 ? "" : name.substring(lastDot + 1);
+    }
+
+    /** The name of {@code file}, without its folder, its extension and the dot. */
+    public static String nameWithoutExtension(File file) {
+        var name = file.getName();
+        var lastDot = name.lastIndexOf('.');
+
+        return lastDot == -1 ? name : name.substring(0, lastDot);
+    }
+
+    /**
+     * @return {@code file} when it has {@link #savedExtension()}, in any case; otherwise the file
+     *     with that extension added after whatever it has
+     */
+    public static File withSavedExtension(File file) {
+        if (extensionOf(file).equalsIgnoreCase(savedExtension())) {
+            return file;
+        }
+
+        return new File(file.getAbsolutePath() + '.' + savedExtension());
     }
 }

@@ -77,6 +77,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
+import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
@@ -349,7 +350,7 @@ public final class LyricEditor extends MyJTextField {
 
     void refreshForZoom() {
         var viewScale = score.getViewScale();
-        var viewFont = viewScale.toViewFont(score.getSong().getFonts().getLyricsFont());
+        var viewFont = viewScale.toViewFont(score.getSong().getFonts().getFont(FontKey.LYRICS));
         setFont(viewFont);
         fontMetrics = getFontMetrics(viewFont);
 

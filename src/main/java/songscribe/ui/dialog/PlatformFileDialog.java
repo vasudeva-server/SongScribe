@@ -25,7 +25,8 @@ import java.io.File;
 import com.formdev.flatlaf.util.SystemFileChooser;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.util.FileUtils;
+import songscribe.Strings;
+import songscribe.io.SongFormat;
 
 /** The native windows in which the user chooses a file to open or to save. */
 public final class PlatformFileDialog {
@@ -60,21 +61,17 @@ public final class PlatformFileDialog {
     }
 
     /**
-     * @param extensions at least one, each lower case and without a period
-     * @return the chosen file, with the first of {@code extensions} added if it has none of them,
-     * or null if the user cancels
+     * @return the chosen file as {@link SongFormat#withSavedExtension} gives it, or null if the user
+     * cancels
      */
-    public static @Nullable File showSaveDialog(
-        Window mainFrame,
-        String title,
-        String filterDescription,
-        String suggestedFileName,
-        String... extensions
-    ) {
+    public static @Nullable File showSaveDialog(Window mainFrame, String suggestedFileName) {
         var chooser = new SystemFileChooser();
-        chooser.setDialogTitle(title);
+        chooser.setDialogTitle(Strings.get(Strings.DIALOG_SAVE_AS_TITLE));
         chooser.setDialogType(SystemFileChooser.SAVE_DIALOG);
-        chooser.setFileFilter(new SystemFileChooser.FileNameExtensionFilter(filterDescription, extensions));
+        chooser.setFileFilter(new SystemFileChooser.FileNameExtensionFilter(
+            Strings.get(Strings.FILTER_MUSICXML),
+            SongFormat.savedExtension()
+        ));
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setSelectedFile(new File(suggestedFileName));
 
@@ -82,6 +79,6 @@ public final class PlatformFileDialog {
             return null;
         }
 
-        return FileUtils.ensureExtension(chooser.getSelectedFile(), extensions);
+        return SongFormat.withSavedExtension(chooser.getSelectedFile());
     }
 }

@@ -233,7 +233,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   
 - Plain numeral (`"2"`), horizontally centered, drawn **inside the bottom margin**, vertically centered in it. The content area is not reduced.
   
-- Font: new `FontKey.PAGE_NUMBER` with `SystemPrefsKey.PAGE_NUMBER_FONT` / `PAGE_NUMBER_FONT_SIZE` defaults in `system-defaults.json`.
+- Font: new `FontKey.PAGE_NUMBER`, which states its built-in font and size.
   
 - Rendered on screen and in print.
   
@@ -244,14 +244,14 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   
 - New `CopyrightComponent` (a `ScoreComponent` sibling of `FootnotesComponent`), pinned at the bottom of the **last page's content area**, horizontally centered, with footnotes above it (§2).
   
-- Font: new `FontKey.COPYRIGHT`, small default (~8 pt), via `SystemPrefsKey.COPYRIGHT_FONT` / `COPYRIGHT_FONT_SIZE`.
+- Font: new `FontKey.COPYRIGHT`, which states its built-in font and a small size (~8 pt).
   
 - Shown on screen and in print — pagination is identical in both.
   
 - The attribution block above the first staff is untouched; it carries composer/lyricist/dates/place only.
   
 
-**Neither font is persisted per document.** Neither is surfaced in any dialog, so there is no way for a document to differ from the system default — round-tripping them through `<miscellaneous-field>` would serialize a constant and add round-trip surface guarding nothing. `system-defaults.json` alone. Persistence is added when the fonts become editable (tracked separately).
+**Neither font is persisted per document.** Neither is surfaced in any dialog, so there is no way for a document to differ from the system default — round-tripping them through `<miscellaneous-field>` would serialize a constant and add round-trip surface guarding nothing. The built-in fonts of `FontKey` alone. Persistence is added when the fonts become editable (tracked separately).
 ### 6. Printing
 - New shared entry point, e.g. `ScoreView.paintPage(Graphics2D g2, int pageIndex)`: paints one page's full content — music, text blocks, footnotes, copyright, page number — at document scale: in document pixels, `DocumentScale.PIXELS_PER_INCH` to the inch. No `ViewScale` takes part in the mapping to paper, because its factor holds the dpi of the main display. The score components take their scale from their view, so this work must give them a way to paint at document scale.
   
@@ -341,7 +341,7 @@ Explicitly out of scope for this issue, to keep the diff bounded:
 | `ui/component/StatusBar.java` | **Modified** — centered middle cell |
 | `ui/component/PageStatusBarPanel.java` | **New** — indicator + jump popup |
 | `message/notification/PaginationDidChangeNotification.java` | **New** |
-| `font/FontKey.java`, `font/DocumentFonts.java`, `prefs/SystemPrefsKey.java`, `conf/system-defaults.json` | **Modified** — `PAGE_NUMBER`, `COPYRIGHT` fonts (system defaults only, not persisted) |
+| `font/FontKey.java`, `font/DocumentFonts.java` | **Modified** — `PAGE_NUMBER`, `COPYRIGHT` fonts (built-in only, not persisted) |
 | `resources/songscribe/strings.properties` | **Modified** — copyright notice + page indicator keys |
 
 * * *

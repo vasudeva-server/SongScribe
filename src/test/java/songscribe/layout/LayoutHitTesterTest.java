@@ -52,6 +52,7 @@ import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
 import songscribe.engraving.StaffPosition;
 import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -96,7 +97,7 @@ class LayoutHitTesterTest extends UnitTest {
     private static final LyricMeasurement LARGE_LYRICS = largeLyrics();
 
     private static LyricMeasurement largeLyrics() {
-        var font = DocumentFonts.defaultFonts().getLyricsFont();
+        var font = DocumentFonts.defaultFonts().getFont(FontKey.LYRICS);
 
         return new LyricMeasurement(
             LyricFontMetrics.forFont(font.deriveFont(font.getSize2D() * LARGE_LYRIC_FONT_SCALE)), Script.LATIN);

@@ -191,7 +191,7 @@ public class PreferencesDialog extends BaseDialog {
             add(createStartupActionSection());
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class),
+                Prefs.property(PrefsKey.PAGE_SIZE),
                 Controls.radioGroup(PageModel.Size.class, size -> switch (size) {
                     case LETTER -> letterRadio;
                     case A4 -> a4Radio;
@@ -199,7 +199,7 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.UNITS, LengthUnit.class),
+                Prefs.property(PrefsKey.UNITS),
                 Controls.radioGroup(LengthUnit.class, unit -> switch (unit) {
                     case INCHES -> inchesRadio;
                     case CENTIMETERS -> centimetersRadio;
@@ -207,7 +207,7 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.STARTUP_ACTION, StartupAction.class),
+                Prefs.property(PrefsKey.STARTUP_ACTION),
                 Controls.radioGroup(StartupAction.class, action -> switch (action) {
                     case DO_NOTHING -> doNothingRadio;
                     case SHOW_FILE_CHOOSER -> showFileChooserRadio;
@@ -216,7 +216,7 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.APPEARANCE, Appearance.class),
+                Prefs.property(PrefsKey.APPEARANCE),
                 Controls.radioGroup(Appearance.class, appearance -> switch (appearance) {
                     case SYSTEM -> systemRadio;
                     case LIGHT -> lightRadio;
@@ -338,17 +338,17 @@ public class PreferencesDialog extends BaseDialog {
             add(createPlaybackSection());
 
             bindings().bindBidirectional(
-                Prefs.booleanProperty(PrefsKey.PLAY_INSERTED_NOTE),
+                Prefs.property(PrefsKey.PLAY_INSERTED_NOTE),
                 Controls.selected(playInsertingNoteCheck)
             );
 
             bindings().bindBidirectional(
-                Prefs.booleanProperty(PrefsKey.PLAY_SELECTED_NOTE),
+                Prefs.property(PrefsKey.PLAY_SELECTED_NOTE),
                 Controls.selected(playSelectedNoteCheck)
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class),
+                Prefs.property(PrefsKey.PLAYBACK_NOTE_DURATION),
                 durationSlider.tickValue(),
                 new Transform<>(
                     PlaybackNoteDuration::ordinal,
@@ -356,13 +356,13 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class),
+                Prefs.property(PrefsKey.PLAYBACK_TEMPO),
                 tempoSlider.tickValue(),
                 new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class),
+                Prefs.property(PrefsKey.PLAYBACK_VOLUME),
                 volumeSlider.tickValue(),
                 new Transform<>(PlaybackVolume::ordinal, position -> SliderStep.atPosition(PlaybackVolume.class, position))
             );
@@ -528,16 +528,16 @@ public class PreferencesDialog extends BaseDialog {
             instrumentList.setVisibleRowCount(loaded.size());
             scaleAction.setEnabled(true);
 
-            // A stored number that no loaded instrument has shows the default instrument, and stays
+            // A stored program that no loaded instrument has shows the default instrument, and stays
             // stored until the user selects another row.
             var programs = loaded.stream().map(Instrument::program).toList();
-            var instrument = Prefs.intProperty(PrefsKey.INSTRUMENT);
+            var instrument = Prefs.property(PrefsKey.INSTRUMENT);
             bindings().bindBidirectional(
                 instrument,
                 Controls.selectedIndex(instrumentList),
                 new Transform<>(
-                    storedNumber -> programs.indexOf(MidiController.programFor(storedNumber)),
-                    index -> programs.get(index).number())
+                    chosen -> programs.indexOf(MidiController.programFor(chosen)),
+                    programs::get)
             );
 
             // Previewing the instrument is a consequence of the change. Bound to the preference

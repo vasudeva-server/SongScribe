@@ -38,14 +38,12 @@ import javax.swing.JMenuItem;
 
 import com.formdev.flatlaf.util.SystemInfo;
 import com.uber.nullaway.annotations.Initializer;
-import net.engio.mbassy.listener.Handler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.RecentDocumentsDidChangeNotification;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.CloseWindowAction;
@@ -71,7 +69,10 @@ public class MenuController {
     // handle every notification until the collector reaches it.
     private List<OpenRecentAction> openRecentActions = List.of();
 
-    /** The controller, and on macOS the native app-menu controller, stay subscribed for the life of the process. */
+    // Never disposed: the controller lives as long as the process.
+    private final Bindings processBindings = new Bindings();
+
+    /** The controller, and on macOS the native app-menu controller, listen for the life of the process. */
     public static void init(MainFrame mainFrame) {
         new MenuController(mainFrame);
     }
@@ -79,7 +80,7 @@ public class MenuController {
     public MenuController(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
         initMenus();
-        MessageSubscription.addProcessListener(this);
+        processBindings.onNotify(RecentDocumentsManager.recents(), this::rebuildOpenRecentMenu);
     }
 
     void initMenus() {
@@ -167,11 +168,6 @@ public class MenuController {
             openRecentMenu.addSeparator();
             openRecentMenu.add(Actions.CLEAR_RECENTS_ACTION);
         }
-    }
-
-    @Handler
-    public void recentDocumentsDidChange(RecentDocumentsDidChangeNotification message) {
-        rebuildOpenRecentMenu();
     }
 
     static List<String> buildLabels(List<? extends Path> paths) {

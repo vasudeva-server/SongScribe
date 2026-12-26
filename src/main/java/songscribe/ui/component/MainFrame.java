@@ -67,7 +67,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.FileExtensions;
 import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
@@ -97,7 +96,6 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.util.FileUtils;
 import songscribe.util.ModifierState;
 import songscribe.util.UIUtils;
 
@@ -206,7 +204,7 @@ public class MainFrame extends JFrame {
 
         appName = Strings.get(Strings.APP_SONGWRITER);
 
-        if (Prefs.getBoolean(PrefsKey.FIRST_RUN)) {
+        if (Prefs.get(PrefsKey.FIRST_RUN)) {
             firstRun();
         }
 
@@ -267,6 +265,8 @@ public class MainFrame extends JFrame {
             // Start MIDI init on a daemon thread so it runs in parallel with font
             // installation and window construction.
             midiReadyLatch = MidiController.openMidiAsync();
+
+            RecentDocumentsManager.forgetMissingFiles();
 
             // Build the main window while MIDI initializes in the background, but do NOT
             // show it — reveal() will show it after the gate fires on the EDT.
@@ -380,7 +380,7 @@ public class MainFrame extends JFrame {
     }
 
     static void performStartupAction(@Nullable Path mostRecentPath) {
-        var startupAction = Prefs.getChoice(PrefsKey.STARTUP_ACTION, StartupAction.class);
+        var startupAction = Prefs.get(PrefsKey.STARTUP_ACTION);
 
         if (ModifierState.isAltPressed()) {
             startupAction = StartupAction.DO_NOTHING;
@@ -658,7 +658,7 @@ public class MainFrame extends JFrame {
             return;
         }
 
-        var panelWidth = Prefs.getInt(PrefsKey.MESSAGES_PANEL_WIDTH);
+        var panelWidth = Prefs.get(PrefsKey.MESSAGES_PANEL_WIDTH);
         contentSplitPane.setDividerLocation(Math.max(0, messagesPanelRight() - panelWidth));
     }
 
@@ -852,7 +852,7 @@ public class MainFrame extends JFrame {
             return Strings.get(Strings.DOCUMENT_UNTITLED);
         }
 
-        return FileUtils.getPathWithoutExtension(file.getName());
+        return SongFormat.nameWithoutExtension(file);
     }
 
     public void newFile() {
@@ -954,7 +954,7 @@ public class MainFrame extends JFrame {
     }
 
     private void openFileAndUpdateRecents(File file) {
-        var path = file.toPath().toAbsolutePath();
+        var path = file.toPath();
 
         if (scoreView.openFile(file)) {
             RecentDocumentsManager.add(path);
@@ -1009,13 +1009,7 @@ public class MainFrame extends JFrame {
         var suggestedFileName = document.getFile() == null
             ? scoreView.getSong().getMetadata().suggestedFileName()
             : getDisplayName();
-        var saveFile = PlatformFileDialog.showSaveDialog(
-            this,
-            Strings.get(Strings.DIALOG_SAVE_AS_TITLE),
-            Strings.get(Strings.FILTER_MUSICXML),
-            suggestedFileName,
-            FileExtensions.MUSICXML
-        );
+        var saveFile = PlatformFileDialog.showSaveDialog(this, suggestedFileName);
 
         if (saveFile == null) {
             return false;
@@ -1025,7 +1019,7 @@ public class MainFrame extends JFrame {
             return false;
         }
 
-        RecentDocumentsManager.add(saveFile.toPath().toAbsolutePath());
+        RecentDocumentsManager.add(saveFile.toPath());
         return true;
     }
 

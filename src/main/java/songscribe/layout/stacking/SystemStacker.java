@@ -30,6 +30,7 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.AttributionMetrics;
+import songscribe.font.FontKey;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.MetronomeContent;
@@ -99,7 +100,7 @@ public class SystemStacker {
     }
 
     private Font annotationFont() {
-        return song.getFonts().getAnnotationFont();
+        return song.getFonts().getFont(FontKey.ANNOTATION);
     }
 
     private void stackTempoMark(LayoutResult.Builder builder) {

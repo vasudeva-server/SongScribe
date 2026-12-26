@@ -82,7 +82,7 @@ public final class PageModel {
     private PageModel() {}
 
     public static Size getSize() {
-        return Prefs.getChoice(PrefsKey.PAGE_SIZE, Size.class);
+        return Prefs.get(PrefsKey.PAGE_SIZE);
     }
 
     public static DocPx getVerticalMargin() {

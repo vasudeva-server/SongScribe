@@ -19,15 +19,15 @@
 */
 package songscribe.prefs;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 
-import org.jspecify.annotations.Nullable;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,8 +36,8 @@ import songscribe.util.LengthUnit;
 /**
  * Brings a freshly loaded preferences store up to date with the current release.
  *
- * <p>It operates only on the store handed to it — no singleton, no file path, no message bus —
- * so {@link Prefs} can apply it during construction.
+ * <p>It operates only on the store handed to it — no singleton, no preferences file, no message
+ * bus — so {@link PrefsStore} can apply it during construction.
  *
  * <p>It never writes the preferences file: {@link #apply} reports whether the store changed
  * and the owner persists. It does delete the old flat properties file once read.
@@ -50,58 +50,53 @@ final class PrefsUpgrade {
     private static final String OBSOLETE_METRIC_KEY = "metric";
 
     private static final List<String> OBSOLETE_KEYS = List.of(
-        "autoSaveAfterStripShortA", "colorizeNote", "defaultProfile", "messagesPanelHeight", OBSOLETE_METRIC_KEY,
-        "stripShortA"
+        "annotationFont", "annotationFontSize", "attributionFont", "attributionFontSize", "autoSaveAfterStripShortA",
+        "banglaFont", "banglaFontSize", "colorizeNote", "control", "defaultProfile", "exportDpi", "footnoteFont",
+        "footnoteFontSize", "imageExportFilter", "lastSeenWhatsNewVersion", "lyricsFont", "lyricsFontSize",
+        "messagesPanelHeight", "messagesPanelVisible", OBSOLETE_METRIC_KEY, "showTips", "stripShortA",
+        "subAttributionFont", "subAttributionFontSize", "subtitleFont", "subtitleFontSize", "tipIndex",
+        "titleFont", "titleFontSize"
     );
 
     // Maps old flat-properties key names to PrefsKey values, for the one-time
     // migration from ~/.songscribe/props.
-    private static final Map<String, PrefsKey> MIGRATION_MAP = Map.ofEntries(
+    private static final Map<String, PrefsKey<?>> MIGRATION_MAP = Map.ofEntries(
         Map.entry("playinsertingnote", PrefsKey.PLAY_INSERTED_NOTE),
         Map.entry("playInsertingNote", PrefsKey.PLAY_INSERTED_NOTE),
         Map.entry("withrepeat", PrefsKey.PLAY_WITH_REPEATS),
-        Map.entry("tipindex", PrefsKey.TIP_INDEX),
         Map.entry("tempochange", PrefsKey.PLAYBACK_TEMPO),
-        Map.entry("dpi", PrefsKey.EXPORT_DPI),
-        Map.entry("showtip", PrefsKey.SHOW_TIPS),
         Map.entry("playcontinuously", PrefsKey.LOOP_PLAYBACK),
-        Map.entry("imageexportfilter", PrefsKey.IMAGE_EXPORT_FILTER),
         Map.entry("durationshortitude", PrefsKey.PLAYBACK_NOTE_DURATION),
         Map.entry("instrument", PrefsKey.INSTRUMENT),
         Map.entry("firstrun", PrefsKey.FIRST_RUN)
     );
 
-    private static final String WHATS_NEW_PREFIX = "showwhatsnew";
-
-    private final Map<String, Object> store;
-    private final Map<String, Object> defaults;
-    private final Set<String> systemDefaultKeys;
+    private final Map<String, JsonElement> store;
 
     /** @param store the loaded store, which this upgrade mutates in place */
-    PrefsUpgrade(Map<String, Object> store, Map<String, Object> defaults, Set<String> systemDefaultKeys) {
+    PrefsUpgrade(Map<String, JsonElement> store) {
         this.store = store;
-        this.defaults = defaults;
-        this.systemDefaultKeys = systemDefaultKeys;
     }
 
     /** {@code metric} must be carried over before obsolete keys are dropped; it is one of them. */
-    boolean apply(File oldPropsFile) {
+    boolean apply(Path oldPropsFile) {
         // Before removeKeys drops it: metric is itself an obsolete key.
         var carried = carryMetricOverToUnits();
         var obsoleteDropped = removeKeys(OBSOLETE_KEYS);
-        var systemDropped = removeKeys(systemDefaultKeys);
         var imported = importOldProps(oldPropsFile);
 
-        return carried || obsoleteDropped || systemDropped || imported;
+        return carried || obsoleteDropped || imported;
     }
 
     /** A stored {@code units} always wins, so this cannot overwrite a choice made with the new key. */
     private boolean carryMetricOverToUnits() {
-        if (store.containsKey(PrefsKey.UNITS.key()) || !Boolean.TRUE.equals(store.get(OBSOLETE_METRIC_KEY))) {
+        var units = PrefsKey.UNITS;
+
+        if (store.containsKey(units.key()) || !new JsonPrimitive(true).equals(store.get(OBSOLETE_METRIC_KEY))) {
             return false;
         }
 
-        store.put(PrefsKey.UNITS.key(), LengthUnit.CENTIMETERS.name());
+        store.put(units.key(), units.encode(LengthUnit.CENTIMETERS));
 
         return true;
     }
@@ -118,14 +113,14 @@ final class PrefsUpgrade {
         return removed;
     }
 
-    private boolean importOldProps(File oldPropsFile) {
-        if (!oldPropsFile.exists()) {
+    private boolean importOldProps(Path oldPropsFile) {
+        if (!Files.exists(oldPropsFile)) {
             return false;
         }
 
         var oldProps = new Properties();
 
-        try (var reader = Files.newBufferedReader(oldPropsFile.toPath())) {
+        try (var reader = Files.newBufferedReader(oldPropsFile)) {
             oldProps.load(reader);
         } catch (IOException e) {
             LOG.warn("Failed to load old props file for migration", e);
@@ -134,61 +129,29 @@ final class PrefsUpgrade {
         }
 
         for (var entry : MIGRATION_MAP.entrySet()) {
-            var newKey = entry.getValue();
             var value = oldProps.getProperty(entry.getKey());
 
             if (value != null) {
-                writeTyped(newKey.key(), value, defaults.get(newKey.key()));
+                importValue(entry.getValue(), value);
             }
         }
 
-        var lastSeenVersion = highestWhatsNewVersion(oldProps);
-
-        if (lastSeenVersion != null) {
-            store.put(PrefsKey.LAST_SEEN_WHATS_NEW_VERSION.key(), lastSeenVersion);
-        }
-
-        if (!oldPropsFile.delete()) {
-            LOG.warn("Failed to delete old props file: {}", oldPropsFile);
+        try {
+            Files.delete(oldPropsFile);
+        } catch (IOException e) {
+            LOG.warn("Failed to delete old props file: {}", oldPropsFile, e);
         }
 
         return true;
     }
 
-    /** @return the highest version seen, or {@code null} when no such key is present */
-    private static @Nullable String highestWhatsNewVersion(Properties oldProps) {
-        String highest = null;
+    private void importValue(PrefsKey<?> key, String text) {
+        var value = key.encodeText(text);
 
-        for (var oldKey : oldProps.stringPropertyNames()) {
-            if (!oldKey.startsWith(WHATS_NEW_PREFIX)) {
-                continue;
-            }
-
-            var version = oldKey.substring(WHATS_NEW_PREFIX.length());
-
-            if (!version.isEmpty() && (highest == null || version.compareTo(highest) > 0)) {
-                highest = version;
-            }
-        }
-
-        return highest;
-    }
-
-    /**
-     * @param defaultValue {@code null} when the key has none, in which case the text is stored
-     *     as text
-     */
-    private void writeTyped(String key, String value, @Nullable Object defaultValue) {
-        if (defaultValue instanceof Boolean) {
-            store.put(key, Boolean.parseBoolean(value));
-        } else if (defaultValue instanceof Long) {
-            try {
-                store.put(key, Long.parseLong(value));
-            } catch (NumberFormatException e) {
-                LOG.warn("Invalid numeric value for key {}: {}", key, value);
-            }
+        if (value != null) {
+            store.put(key.key(), value);
         } else {
-            store.put(key, value);
+            LOG.warn("Invalid value for key {}: {}", key.key(), text);
         }
     }
 }

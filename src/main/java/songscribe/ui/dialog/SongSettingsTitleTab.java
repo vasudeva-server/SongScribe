@@ -145,8 +145,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
         // Seeded because FontSettingRow.create captures titleFont::get during initContents();
         // populate replaces both on every opening.
-        titleFont = new ValueProperty<>(DocumentFonts.defaultFont(FontKey.TITLE));
-        subtitleFont = new ValueProperty<>(DocumentFonts.defaultFont(FontKey.SUBTITLE));
+        titleFont = new ValueProperty<>(FontKey.TITLE.builtInFont());
+        subtitleFont = new ValueProperty<>(FontKey.SUBTITLE.builtInFont());
 
         // A song has to have a title, so OK is unavailable while the field is blank. The
         // condition reads the property, which follows the document, so it answers to a

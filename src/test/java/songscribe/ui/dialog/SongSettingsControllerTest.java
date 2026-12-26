@@ -194,7 +194,7 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static DocumentFont lyricsFontAt(int size) {
-        return new DocumentFont(DocumentFonts.defaultFont(FontKey.LYRICS).psName(), new FontSize(size));
+        return new DocumentFont(FontKey.LYRICS.builtInFont().psName(), new FontSize(size));
     }
 
     private static DocumentFonts fontsWithLyrics(DocumentFont lyricsFont) {

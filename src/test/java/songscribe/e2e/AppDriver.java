@@ -863,7 +863,7 @@ final class AppDriver {
             var file = scoreView.getDocument().getFile();
 
             if (file != null) {
-                RecentDocumentsManager.remove(file.toPath().toAbsolutePath());
+                RecentDocumentsManager.remove(file.toPath());
                 scoreView.setDocument(SongDocument.blank());
             }
         });

@@ -26,9 +26,9 @@ import java.util.function.Function;
 
 import org.xml.sax.SAXException;
 
-import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.LineWidth;
+import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SamePitchGracePairException;
 import songscribe.dom.SpeedOutOfRangeException;
@@ -37,7 +37,6 @@ import songscribe.io.musicxml.ForeignSoftwareException;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.NewerMajorVersionException;
 import songscribe.io.musicxml.UnsupportedVersionException;
-import songscribe.util.FileUtils;
 
 /**
  * Opens a song file of any {@link SongFormat}.
@@ -75,7 +74,7 @@ public final class SongFileLoader {
         var format = SongFormat.of(file);
 
         if (format == null) {
-            return new SongLoadResult.UnsupportedExtension(FileUtils.getExtension(file.getName()));
+            return new SongLoadResult.UnsupportedExtension(SongFormat.extensionOf(file));
         }
 
         return switch (format) {

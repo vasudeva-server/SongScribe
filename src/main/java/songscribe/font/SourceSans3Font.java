@@ -37,6 +37,12 @@ public final class SourceSans3Font {
 
     public static final String PS_PREFIX = FAMILY.replace(" ", "") + '-';
 
+    public static final String PS_MEDIUM = PS_PREFIX + "Medium";
+
+    public static final String PS_MEDIUM_ITALIC = PS_PREFIX + "MediumItalic";
+
+    public static final String PS_SEMIBOLD = PS_PREFIX + "SemiBold";
+
     public static final String STYLE_REGULAR = "source-sans-3-regular.ttf";
 
     public static final String STYLE_ITALIC = "source-sans-3-italic.ttf";

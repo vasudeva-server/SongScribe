@@ -31,6 +31,7 @@ import javax.swing.KeyStroke;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.binding.Bindings;
 import songscribe.dom.ElementChange;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
@@ -49,7 +50,6 @@ import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.PrefsDidChangeNotification;
 import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.prefs.Prefs;
@@ -289,6 +289,8 @@ public class UIAction extends AbstractAction {
 
     private final MessageSubscription subscription;
 
+    private final Bindings preferenceBindings = new Bindings();
+
     public UIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
         super(presentation.name());
         this.mainFrame = mainFrame;
@@ -309,6 +311,11 @@ public class UIAction extends AbstractAction {
 
         setFlags(flags);
         subscription = new MessageSubscription(this);
+
+        if (hasFlag(Flag.DISABLE_WHEN_PLAYBACK_BLOCKED)) {
+            preferenceBindings.onNotify(
+                Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);
+        }
     }
 
     /**
@@ -317,6 +324,7 @@ public class UIAction extends AbstractAction {
      */
     protected final void endSubscription() {
         subscription.dispose();
+        preferenceBindings.dispose();
     }
 
     protected static Flag[] withFlags(Flag[] base, Flag... extra) {
@@ -545,24 +553,14 @@ public class UIAction extends AbstractAction {
         return !hasFlag(Flag.DISABLE_WHEN_PLAYING) || !PlaybackController.isPlaying();
     }
 
-    @Handler(priority = HandlerPriority.MEDIUM)
-    public void prefsDidChange(PrefsDidChangeNotification message) {
-        var key = message.getKey();
-
-        if (hasFlag(Flag.DISABLE_WHEN_PLAYBACK_BLOCKED)
-                && (key == PrefsKey.PLAY_WITH_REPEATS || key == PrefsKey.ALL)) {
-            updateEnabledState();
-        }
-    }
-
     /**
      * Reads the preference, not the playback controller, so the answer does not depend on which
-     * handler of the preference change runs first.
+     * observer of the preference runs first.
      */
     protected boolean enableFromPlaybackBlock() {
         return !hasFlag(Flag.DISABLE_WHEN_PLAYBACK_BLOCKED)
             || PlaybackController.isPlaying()
-            || !Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS)
+            || !Prefs.get(PrefsKey.PLAY_WITH_REPEATS)
             || !getScoreView().getLintReport().blocksPlaybackWithRepeats();
     }
 

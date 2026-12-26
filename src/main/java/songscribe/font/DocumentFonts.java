@@ -25,8 +25,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Function;
 
-import songscribe.prefs.Prefs;
-
 /**
  * The font a document states for each {@link FontKey}, and the installed font that draws it.
  * Immutable.
@@ -58,58 +56,25 @@ public final class DocumentFonts {
         return resolved[key.ordinal()];
     }
 
-    public Font getTitleFont() {
-        return getFont(FontKey.TITLE);
-    }
-
-    public Font getSubtitleFont() {
-        return getFont(FontKey.SUBTITLE);
-    }
-
-    public Font getLyricsFont() {
-        return getFont(FontKey.LYRICS);
-    }
-
     public AttributionFonts attributionFonts() {
         return new AttributionFonts(getFont(FontKey.ATTRIBUTION), getFont(FontKey.SUB_ATTRIBUTION));
-    }
-
-    public Font getAnnotationFont() {
-        return getFont(FontKey.ANNOTATION);
-    }
-
-    public Font getFootnoteFont() {
-        return getFont(FontKey.FOOTNOTE);
-    }
-
-    public Font getBanglaFont() {
-        return getFont(FontKey.BANGLA);
     }
 
     public DocumentFonts withFont(FontKey key, DocumentFont font) {
         return new DocumentFonts(role -> role == key ? font : get(role));
     }
 
-    /**
-     * The defaults are built in, and no preference overrides them.
-     */
-    public static DocumentFont defaultFont(FontKey key) {
-        return new DocumentFont(
-            Prefs.getDefaultString(key.defaultNameKey()),
-            new FontSize(Prefs.getDefaultInt(key.defaultSizeKey())));
-    }
-
     public static DocumentFonts defaultFonts() {
-        return new DocumentFonts(DocumentFonts::defaultFont);
+        return new DocumentFonts(FontKey::builtInFont);
     }
 
     /**
-     * @param fonts the stated font of each role; a role absent from it has its {@link #defaultFont(FontKey)}
+     * @param fonts the stated font of each role; a role absent from it has its {@link FontKey#builtInFont()}
      */
     public static DocumentFonts stating(Map<FontKey, DocumentFont> fonts) {
         return new DocumentFonts(key -> {
             var font = fonts.get(key);
-            return font != null ? font : defaultFont(key);
+            return font != null ? font : key.builtInFont();
         });
     }
 

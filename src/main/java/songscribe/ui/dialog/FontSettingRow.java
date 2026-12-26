@@ -32,7 +32,6 @@ import javax.swing.JPanel;
 import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.font.DocumentFont;
-import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
@@ -106,7 +105,7 @@ final class FontSettingRow {
         chooseButton.addActionListener(_ -> choose(mainFrame, font));
         var resetButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_RESET));
         resetButton.setName(buttonNames.reset());
-        resetButton.addActionListener(_ -> font.set(DocumentFonts.defaultFont(fontKey)));
+        resetButton.addActionListener(_ -> font.set(fontKey.builtInFont()));
 
         var buttons = new JPanel();
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));

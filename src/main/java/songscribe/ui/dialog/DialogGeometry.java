@@ -27,4 +27,4 @@ import org.jspecify.annotations.Nullable;
 /**
  * @param size null for a dialog that is not resizable
  */
-record DialogGeometry(Point location, @Nullable Dimension size) {}
+public record DialogGeometry(Point location, @Nullable Dimension size) {}

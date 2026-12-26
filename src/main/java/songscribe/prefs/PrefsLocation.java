@@ -19,7 +19,6 @@
 */
 package songscribe.prefs;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -40,7 +39,7 @@ import org.jspecify.annotations.Nullable;
  *     {@code null} when the shipped defaults apply unchanged; a file that does not exist
  *     replaces nothing
  */
-record PrefsLocation(Path prefsFile, File oldPropsFile, @Nullable Path defaultOverrides) {
+record PrefsLocation(Path prefsFile, Path oldPropsFile, @Nullable Path defaultOverrides) {
 
     private static final String PREFS_DIR_PROPERTY = "songscribe.prefsDir";
 
@@ -57,7 +56,7 @@ record PrefsLocation(Path prefsFile, File oldPropsFile, @Nullable Path defaultOv
 
             return new PrefsLocation(
                 dir.resolve(PREFS_FILE_NAME),
-                dir.resolve(OLD_PROPS_FILE_NAME).toFile(),
+                dir.resolve(OLD_PROPS_FILE_NAME),
                 dir.resolve(DEFAULT_OVERRIDES_FILE_NAME)
             );
         }
@@ -75,7 +74,7 @@ record PrefsLocation(Path prefsFile, File oldPropsFile, @Nullable Path defaultOv
 
         return new PrefsLocation(
             dir.resolve(PREFS_FILE_NAME),
-            Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME).toFile(),
+            Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME),
             null
         );
     }

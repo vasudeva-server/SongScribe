@@ -65,9 +65,9 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
     // derived from it. Seeded with the built-in defaults, which the chooser rows need
     // something to answer with before populate replaces them on every opening.
     private final ValueProperty<DocumentFont> lyricsFont =
-        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.LYRICS));
+        new ValueProperty<>(FontKey.LYRICS.builtInFont());
     private final ValueProperty<DocumentFont> annotationFont =
-        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.ANNOTATION));
+        new ValueProperty<>(FontKey.ANNOTATION.builtInFont());
 
     SongSettingsFontTab(SongSettingsDialog dialog) {
         dialog.super(

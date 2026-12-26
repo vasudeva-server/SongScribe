@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PreferenceToggleActionTest extends UnitTest {
 
-    private static final PrefsKey KEY = PrefsKey.LOOP_PLAYBACK;
+    private static final PrefsKey<Boolean> KEY = PrefsKey.LOOP_PLAYBACK;
     private static final int ICON_SIZE = 20;
 
     private static final PreferenceToggleAction.Definition DEFINITION = new PreferenceToggleAction.Definition(
@@ -62,7 +62,7 @@ class PreferenceToggleActionTest extends UnitTest {
     @BeforeEach
     void setUp() {
         frame = MockEnvHelper.setupMockEnv().frame();
-        storedBefore = Prefs.getBoolean(KEY);
+        storedBefore = Prefs.get(KEY);
     }
 
     @AfterEach
@@ -109,6 +109,6 @@ class PreferenceToggleActionTest extends UnitTest {
 
         testCase.change().accept(action, testCase.selected());
 
-        assertThat(Prefs.getBoolean(KEY)).isEqualTo(testCase.selected());
+        assertThat(Prefs.get(KEY)).isEqualTo(testCase.selected());
     }
 }
