@@ -24,10 +24,12 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
-- `ui/renderer`: `ArticulationRenderer`, `BarRenderer`, `BeamGroupRenderer`, `ColorPriority`, `DisplayList`,
-  `DotRowRenderer`, `ElementFrame`, `EndingRenderer`, `HairpinRenderer`, `KeySignatureRenderer`, `LineHighlights`,
-  `LineInvariants`, `NoteRenderer`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
-  `SelectionProvider`, `SlideRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
+- `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
+  `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
+  `DotRowRenderer`, `ElementFrame`, `EndingRenderer`, `GlyphAttachmentRenderer`, `HairpinRenderer`, `KeySignatureRenderer`,
+  `LineHighlights`, `LineInvariants`, `LyricConnectorRenderer`, `LyricTextRenderer`, `MetronomeRenderer`, `NoteRenderer`,
+  `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
+  `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`
 - `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `KeySignExtents`, `Outline`, `StaffAnchor`
 - `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
@@ -81,7 +83,7 @@ reviewed.
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditOutcome`, `EditRecorder`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementRangeInLine`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
-  `FermataAttachment`, `FileDate`, `Fragment`, `FragmentPaste`, `FragmentPaste.Outcome`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
+  `FermataAttachment`, `FileDate`, `Fragment`, `FragmentPaste`, `FragmentPaste.Outcome`, `GlissandoLoadPass`, `GlyphAppearance`, `GlyphAttachment`, `GracePairLyrics`,
   `Hairpin`, `HairpinDynamicRule`, `IndexedList`, `IntrinsicHeight`, `Key`, `Key.AccidentalRun`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeyedMarks`,
   `Line`, `LineBudget`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,

@@ -843,3 +843,23 @@ the reason for it is still in hand.
   not delete the flag of `TupletAction` while the menu sets it on the others.
 - **→ Pass 25v.** Pass 26e added `testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack` to
   `e2e/CommandUndoTest`. It is untriaged.
+- **→ Pass 25s.** Every renderer that `LineRenderer` calls is now a class of static methods. `AttachmentRenderer.render` and
+  `LyricTextRenderer.render` take no element: the frame names it, and `ElementFrame.InLine.element(invariants)` answers it, so
+  an element and an index cannot disagree. `ArticulationRenderer.render` keeps its note, because its frame can be a `Preview`,
+  which has no index: do not give the three calls in `LineRenderer.renderAttachmentsOf` one form.
+- **→ Pass 25s, Pass 25r, Pass 26f11.** The color of a mark comes from one set of facts. `LineHighlights.decorationFacts`
+  collects them, a caller can add its own, and `LineHighlights.colorFor` applies the order of `ColorPriority`: playing,
+  selected, insertion preview, lint. Return no color on the first fact. By a decision of the user (*Settled promises*,
+  *Attachments and playback*), the playing color wins over the selection color for each mark that lights up with a note.
+- **→ Pass 25v, Pass 25p.** `LineInvariants.editedLyricElement()` (`ui/renderer/LineInvariants.java`) is the one answer to which
+  syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
+  scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
+  decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
+- **→ Pass 18n.** `dom/GlyphAttachment` is the base of the marks that are one SMuFL glyph, the fermata and the dynamic. Its
+  `boxSs()` is the box that the layout reserves, for both the width and the height. `NoteAttachedStacker.stackFermata` and
+  `DynamicGeometry.inkSs` read it: name no glyph and read no glyph box in a stacker.
+- **→ Pass 26f11, Pass 25p.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays` (26f11),
+  and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` (25p) to `e2e/PlaybackDriver` (26f11). All are untriaged.
+- **→ Pass 23g.** `AttributionRenderer.renderAtOrigin` is static, and draws the attribution preview of
+  `SongSettingsAttributionTab`. The tab passes the two keys of a pair of labels as one private record,
+  `ColumnLabelKeys`, so that a call cannot swap them.
