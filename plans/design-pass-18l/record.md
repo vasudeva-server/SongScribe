@@ -16,7 +16,11 @@ Run by `/design-pass 18l` — register row `18l`, *Skyline*.
 - `src/main/java/songscribe/layout/stacking/Outline.java`
 - `src/main/java/songscribe/layout/stacking/StaffAnchor.java`
 
-Tests: no test class carries the name of a type of the target.
+Tests, the target's test classes:
+
+- `src/test/java/songscribe/layout/StaffExtentsTest.java`
+- `src/test/java/songscribe/layout/ShapeProfileTest.java`
+
 `src/test/java/songscribe/layout/TupletGeometryTest.java` reads `Chord` (`:408`), and is a test of
 `TupletGeometry`, not of this target.
 
@@ -25,9 +29,9 @@ Tests: no test class carries the name of a type of the target.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: it creates and dissolves types |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `findings-3.md` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | No domain promise: every new clause is geometry, or stated at the start commit |
+| 5 Tests and test-only surface | ✅ | n/a | — | `StaffExtentsTest`, `ShapeProfileTest`; `TupletGeometryTest` takes a chord's slope from its ends |
+| 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; mutation not run. `Chord.slopeSs()`, which `findings-2.md` D1 names, had no caller after step 3 and is deleted |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -52,10 +56,6 @@ Tests: no test class carries the name of a type of the target.
 
 ## Findings raised
 
-- **→ Step 5.** `TupletGeometryTest.yAtSs` (`TupletGeometryTest.java:408`) interpolates a `Chord` by hand, from
-  a slope that the test passes in.
-- **→ Step 5.** No test covers a sloped reservation that crosses an end of the line:
-  `StaffExtents.ySetSloped` (`StaffExtents.java:144`) stores the chord's own Y at each clamped end.
 - **→ Step 7.** `HitRegionBuilder.java:366`, `StemGeometry.java:69` and `StemGeometry.java:80` negate a
   distance by hand on `direction.isUp()`, which `Direction.ySign()` expresses.
 

@@ -22,7 +22,8 @@ package songscribe.layout;
 
 /**
  * How an element clears its supports in a {@link StaffExtents#clearance} query: the gap it keeps
- * from them and how far beyond its own footprint it looks for them.
+ * from them and how far beyond its own footprint it looks for them, in staff spaces. Neither is
+ * negative.
  */
 public record SupportPadding(double paddingSs, double horizonPaddingSs) {
 }

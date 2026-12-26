@@ -23,17 +23,16 @@ package songscribe.layout;
 /**
  * A straight run from {@code (xStartSs, yStartSs)} to {@code (xEndSs, yEndSs)}, in staff spaces,
  * with both points positions on the line: a reservation, or one chord of a curved one.
+ * <p>
+ * {@code xStartSs} is at most {@code xEndSs}.
  */
 public record Chord(double xStartSs, double xEndSs, double yStartSs, double yEndSs) {
-
-    public double slopeSs() {
-        return run().slopeSs();
-    }
 
     boolean isFlat() {
         return run().isFlat();
     }
 
+    /** @return the Y at {@code xSs}; beyond an end of the chord, the Y of that end */
     double valueAt(double xSs) {
         return run().valueAt(xSs);
     }

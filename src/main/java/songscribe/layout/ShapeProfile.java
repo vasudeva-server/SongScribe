@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.awt.Shape;
 import java.awt.geom.PathIterator;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,9 @@ import songscribe.dom.Direction;
  * from its bounding box. Anything with a genuinely flat edge should use
  * {@link StaffExtents.InnerProfile#flat} or {@link StaffExtents.OuterProfile#flat} instead of
  * paying for this.
+ * <p>
+ * A shape is given in staff spaces with Y down. Its outline has some width and does not cross
+ * itself.
  */
 public final class ShapeProfile {
 
@@ -44,33 +48,32 @@ public final class ShapeProfile {
      * the smallest padding the profile is ever compared against (a script's 0.1 ss horizon padding),
      * so flattening never decides a placement.
      */
-    private static final double FLATNESS_SS = 0.01;
+    public static final double FLATNESS_SS = 0.01;
 
     private ShapeProfile() {
     }
 
     /**
-     * The inner edge of {@code shape} as seen from the staff, as offsets from the shape's inner
-     * bounding edge, growing outward, with x measured from the shape's left edge.
-     *
      * @param side the side of the staff the shape is on
+     * @return the edge of {@code shape} that faces the staff, as offsets from the side of its
+     *     bounding box nearest the staff, growing outward, with x measured from the box's left
+     *     edge
+     * @invariant at each X, the offset is that of the part of the outline nearest the staff, and
+     *     where no part of the outline is, there is no edge. At a curve the edge departs from the
+     *     outline by at most twice {@value #FLATNESS_SS} staff spaces, measured across the curve.
      */
     public static StaffExtents.InnerProfile innerEdge(Shape shape, Direction side) {
         return new StaffExtents.InnerProfile(boundary(shape, side.opposite(), FLATNESS_SS));
     }
 
     /**
-     * The outer edge of {@code shape} — the boundary facing <em>away</em> from the staff — as
-     * offsets from the shape's outer bounding edge, growing inward, with x measured from the
-     * shape's left edge. A non-rectangular element must <em>reserve</em> this so its neighbours
-     * nestle against its real silhouette.
-     * <p>
-     * A reserved edge affords a looser tolerance than a placed one, and the caller owns the choice.
-     * Flattening a convex outline puts each chord <em>inside</em> the arc, so a reservation can only
-     * under-reserve, by at most {@code flatnessSs}, letting a neighbour sit closer. A placed edge
-     * has no such guarantee, which is why {@link #innerEdge} keeps the tighter {@link #FLATNESS_SS}.
-     *
      * @param side the side of the staff the shape is on
+     * @return the edge of {@code shape} that faces away from the staff, as offsets from the side
+     *     of its bounding box farthest from the staff, growing inward, with x measured from the
+     *     box's left edge
+     * @invariant at each X, the offset is that of the part of the outline farthest from the staff,
+     *     and where no part of the outline is, there is no edge. At a curve the edge departs from
+     *     the outline by at most twice {@code flatnessSs}, measured across the curve.
      */
     public static StaffExtents.OuterProfile outerEdge(
         Shape shape, Direction side, double flatnessSs) {
@@ -201,28 +204,23 @@ public final class ShapeProfile {
         var edges = new ArrayList<Edge>();
         var iterator = shape.getPathIterator(null, flatnessSs);
         var coords = new double[6];
-        var subpathStartXSs = 0.0;
-        var subpathStartYSs = 0.0;
-        var currentXSs = 0.0;
-        var currentYSs = 0.0;
+        var subpathStart = new Point2D.Double();
+        var current = subpathStart;
 
         while (!iterator.isDone()) {
             switch (iterator.currentSegment(coords)) {
                 case PathIterator.SEG_MOVETO -> {
-                    subpathStartXSs = coords[0];
-                    subpathStartYSs = coords[1];
-                    currentXSs = coords[0];
-                    currentYSs = coords[1];
+                    subpathStart = new Point2D.Double(coords[0], coords[1]);
+                    current = subpathStart;
                 }
                 case PathIterator.SEG_LINETO -> {
-                    addEdge(edges, currentXSs, currentYSs, coords[0], coords[1]);
-                    currentXSs = coords[0];
-                    currentYSs = coords[1];
+                    var next = new Point2D.Double(coords[0], coords[1]);
+                    addEdge(edges, current, next);
+                    current = next;
                 }
                 case PathIterator.SEG_CLOSE -> {
-                    addEdge(edges, currentXSs, currentYSs, subpathStartXSs, subpathStartYSs);
-                    currentXSs = subpathStartXSs;
-                    currentYSs = subpathStartYSs;
+                    addEdge(edges, current, subpathStart);
+                    current = subpathStart;
                 }
             }
 
@@ -232,16 +230,15 @@ public final class ShapeProfile {
         return edges;
     }
 
-    private static void addEdge(
-        List<? super Edge> edges, double x0Ss, double y0Ss, double x1Ss, double y1Ss) {
-
-        if (x0Ss == x1Ss) {
+    private static void addEdge(List<? super Edge> edges, Point2D from, Point2D to) {
+        if (from.getX() == to.getX()) {
             return;
         }
 
-        edges.add(x0Ss < x1Ss
-            ? new Edge(x0Ss, y0Ss, x1Ss, y1Ss)
-            : new Edge(x1Ss, y1Ss, x0Ss, y0Ss));
+        var left = from.getX() < to.getX() ? from : to;
+        var right = left == from ? to : from;
+
+        edges.add(new Edge(left.getX(), left.getY(), right.getX(), right.getY()));
     }
 
     private record Edge(double x0Ss, double y0Ss, double x1Ss, double y1Ss) {

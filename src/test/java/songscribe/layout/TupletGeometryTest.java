@@ -255,20 +255,19 @@ class TupletGeometryTest extends UnitTest {
         assertThat(line.xEndSs()).isCloseTo(extent.run().rightXSs(), within(TOLERANCE_SS));
         assertThat(riseSs).as("rise").isCloseTo(clearanceCase.expectedRiseSs(), within(TOLERANCE_SS));
 
-        var slope = riseSs / extent.run().widthSs();
         var depthsBelowTheLine = new ArrayList<Double>();
 
         for (var obstacle : obstacles) {
             depthsBelowTheLine.add(
-                obstacle.topYSs() - yAtSs(line, slope, obstacle.column().getXSs()));
+                obstacle.topYSs() - yAtSs(line, obstacle.column().getXSs()));
 
             for (var script : obstacle.scripts()) {
-                depthsBelowTheLine.add(script.topYSs() - yAtSs(line, slope, script.centerXSs()));
+                depthsBelowTheLine.add(script.topYSs() - yAtSs(line, script.centerXSs()));
             }
         }
 
-        depthsBelowTheLine.add(first.topYSs() - yAtSs(line, slope, extent.arms().xSs()));
-        depthsBelowTheLine.add(last.topYSs() - yAtSs(line, slope, extent.arms().rightXSs()));
+        depthsBelowTheLine.add(first.topYSs() - yAtSs(line, extent.arms().xSs()));
+        depthsBelowTheLine.add(last.topYSs() - yAtSs(line, extent.arms().rightXSs()));
 
         assertThat(depthsBelowTheLine.stream().mapToDouble(Double::doubleValue).min().orElseThrow())
             .as("no top is above the line, and one is on it")
@@ -370,7 +369,7 @@ class TupletGeometryTest extends UnitTest {
 
         var riseSs = line.yEndSs() - line.yStartSs();
         assertThat(riseSs).as("rise").isCloseTo(clearance.expectedRiseSs(), within(TOLERANCE_SS));
-        assertThat(yAtSs(line, riseSs / extent.run().widthSs(), ceilingCase.touchedXSs()))
+        assertThat(yAtSs(line, ceilingCase.touchedXSs()))
             .isCloseTo(ceilingCase.expectedYSs(), within(TOLERANCE_SS));
     }
 
@@ -405,7 +404,10 @@ class TupletGeometryTest extends UnitTest {
         return tipRiseSs / (toXSs + HEAD_WIDTH_SS - fromXSs) * runWidthSs;
     }
 
-    private static double yAtSs(Chord line, double slope, double xSs) {
+    /** The straight line through the ends of the chord, which the arms reach beyond. */
+    private static double yAtSs(Chord line, double xSs) {
+        var slope = (line.yEndSs() - line.yStartSs()) / (line.xEndSs() - line.xStartSs());
+
         return line.yStartSs() + slope * (xSs - line.xStartSs());
     }
 

@@ -27,10 +27,16 @@ import java.util.function.DoubleBinaryOperator;
 import songscribe.dom.Direction;
 
 /**
- * Exact-interval y-extent skyline for above/below-staff collision detection. Each reservation is
- * kept as an exact {@code [xStart, xEnd]} <em>building</em> rather than rasterized into steps, so
- * horizontal gaps can never be aliased away. All values are in staff-space units with Y-down
- * orientation (smaller Y = higher on the page).
+ * The skyline of one layer of a line: for each side of the staff, how far out from the staff the
+ * reservations reach at each horizontal position. Values are in staff spaces, X along the line
+ * and Y down, so farther out is a smaller Y above the staff and a larger Y below it.
+ * <ul>
+ * <li>The two sides are independent.</li>
+ * <li>A reservation never takes back what another one reserved.</li>
+ * <li>A gap between reservations stays open, however narrow.</li>
+ * <li>The line runs from X 0 to the line width. A reservation or a query that reaches beyond an
+ *     end is cut off there, and one wholly beyond an end is taken at that end.</li>
+ * </ul>
  */
 public class StaffExtents {
 
@@ -81,7 +87,7 @@ public class StaffExtents {
         }
 
         /**
-         * The edge as runs on the line, not clamped to it.
+         * The chords are not cut off at the ends of the line.
          *
          * @param originXSs the line position of the profile's left edge
          * @param direction the side of the staff the element is on
@@ -100,6 +106,10 @@ public class StaffExtents {
         }
     }
 
+    /**
+     * One straight piece of a profile: X from the element's left edge, and offsets in the sense of
+     * the profile that holds it. {@code xStartSs} is at most {@code xEndSs}.
+     */
     record Segment(double xStartSs, double xEndSs, double yOffsetStartSs, double yOffsetEndSs) {
 
         static Segment flat(double widthSs) {
@@ -110,6 +120,7 @@ public class StaffExtents {
             return run().isFlat();
         }
 
+        /** @return the offset at {@code localXSs}; beyond an end, the offset of that end */
         double offsetSs(double localXSs) {
             return run().valueAt(localXSs);
         }
@@ -137,11 +148,20 @@ public class StaffExtents {
         this.lineFootprint = lineFootprint;
     }
 
+    /**
+     * @param ySs the outer edge of what is reserved
+     * @effects reserves, on side {@code direction}, the span of {@code footprint} out to
+     *     {@code ySs}
+     */
     public void ySet(Direction direction, Footprint footprint, double ySs) {
         addBuilding(direction, new Chord(
             clampToLine(footprint.xSs()), clampToLine(footprint.rightXSs()), ySs, ySs));
     }
 
+    /**
+     * @effects reserves, on side {@code direction}, the span of {@code chord}, at each X out to
+     *     the Y of the chord there
+     */
     public void ySetSloped(Direction direction, Chord chord) {
         var startXSs = clampToLine(chord.xStartSs());
         var endXSs = clampToLine(chord.xEndSs());
@@ -151,9 +171,11 @@ public class StaffExtents {
     }
 
     /**
-     * A non-rectangular element reserves its outline rather than its box. The profile's offsets
-     * grow <em>inward</em>, so every chord lies at or inside the flat {@link #ySet} rectangle:
-     * reserving a profile can only give space back, never take more.
+     * @param xSs    the line position of the profile's left edge
+     * @param edgeYSs the Y of the element's outer edge
+     * @invariant nothing is reserved farther out than {@code edgeYSs}
+     * @effects reserves, on side {@code direction}, each part of the width that the profile has an
+     *     edge for, out to {@code edgeYSs} moved toward the staff by the offset there
      */
     public void ySetProfile(Direction direction, double xSs, OuterProfile profile, double edgeYSs) {
         for (var chord : profile.chordsAt(xSs, direction, edgeYSs)) {
@@ -171,8 +193,10 @@ public class StaffExtents {
     }
 
     /**
-     * @return the more outward of {@code limitYSs} and every reservation that overlaps
-     *     {@code footprint}
+     * @param limitYSs the result when nothing that overlaps reaches farther out
+     * @return the more outward of {@code limitYSs} and every reservation on side
+     *     {@code direction} over the span of {@code footprint}. A reservation that only touches an
+     *     end of the span counts, and a sloped one counts by its Y within the span.
      */
     public double yGet(Direction direction, Footprint footprint, double limitYSs) {
         var flat = new PlacedProfile(footprint.xSs(), InnerProfile.flat(footprint.widthSs()));
@@ -181,15 +205,18 @@ public class StaffExtents {
     }
 
     /**
-     * LilyPond's {@code Side_position_interface::aligned_side} distance query, evaluated exactly.
+     * LilyPond's {@code Side_position_interface::aligned_side} distance query.
      * <p>
-     * <strong>The horizon padding widens the buildings, never the profile.</strong> Widening the
-     * profile instead would let an element whose inner edge slopes away from a support it fully
-     * covers slip closer than its bounding box would seat it. Unlike LilyPond, the widened
-     * building keeps its endpoint height rather than tapering back.
+     * The horizon padding widens each reservation at both ends, never the element's profile.
+     * Widening the profile instead would let an element whose inner edge slopes away from a
+     * support it fully covers slip closer than its bounding box would seat it. Unlike LilyPond,
+     * the widened part keeps the Y of the reservation's end rather than tapering back.
      *
-     * @return the more outward of {@code limitYSs} and the padded demand of every reservation
-     *     under the horizon-padded profile
+     * @param limitYSs the result when no reservation demands a place farther out
+     * @return the Y of the element's inner bounding edge: the least outward one that is at or
+     *     beyond {@code limitYSs} and keeps the inner edge at least the padding outward of every
+     *     widened reservation on side {@code direction}. A reservation that only touches the edge
+     *     counts, and a part of the element's width with no edge clears nothing.
      */
     public double clearance(
         Direction direction, PlacedProfile element, SupportPadding padding, double limitYSs) {
@@ -312,6 +339,10 @@ public class StaffExtents {
         return remaining;
     }
 
+    /**
+     * @effects the reservations above the staff become those that {@code source} holds there now,
+     *     and those below are unchanged. A later reservation in either does not reach the other.
+     */
     public void copyTopFrom(StaffExtents source) {
         aboveBuildings.clear();
         aboveBuildings.addAll(source.aboveBuildings);

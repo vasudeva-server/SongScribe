@@ -23,23 +23,16 @@ package songscribe.layout;
 /**
  * A linear run of a value over an X interval, in staff spaces. What the X and the value are measured
  * from is a matter for the type that holds the run.
+ * <p>
+ * {@code xStartSs} is at most {@code xEndSs}.
  */
 record LinearRun(double xStartSs, double xEndSs, double startValueSs, double endValueSs) {
-
-    double slopeSs() {
-        var spanSs = xEndSs - xStartSs;
-
-        if (spanSs == 0.0 || startValueSs == endValueSs) {
-            return 0.0;
-        }
-
-        return (endValueSs - startValueSs) / spanSs;
-    }
 
     boolean isFlat() {
         return slopeSs() == 0.0;
     }
 
+    /** @return the value at {@code xSs}; beyond an end of the run, the value at that end */
     double valueAt(double xSs) {
         var slopeSs = slopeSs();
 
@@ -48,5 +41,15 @@ record LinearRun(double xStartSs, double xEndSs, double startValueSs, double end
         }
 
         return startValueSs + Math.clamp(xSs - xStartSs, 0.0, xEndSs - xStartSs) * slopeSs;
+    }
+
+    private double slopeSs() {
+        var spanSs = xEndSs - xStartSs;
+
+        if (spanSs == 0.0 || startValueSs == endValueSs) {
+            return 0.0;
+        }
+
+        return (endValueSs - startValueSs) / spanSs;
     }
 }
