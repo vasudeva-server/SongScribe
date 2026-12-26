@@ -573,6 +573,19 @@ the reason for it is still in hand.
   `heightSs()`. A caller passes no separate footprint or width beside the regions, because the two could
   disagree. The margin comes in the `StaffAnchor`, so that `xSs` is the only bare number and cannot be
   swapped with it silently.
+- **→ Pass 18n.** `StaffAnchor`, `AlignedSide` and `InnerEdge` (`layout/stacking`) stay three types: a request by staff
+  position, a request by paddings, and the resolved Y. Their margins are different values, so do not extract a shared
+  type for a direction and a margin. The adjacent `double`s of `AlignedSide`, `SupportPadding` and `InnerEdge` stay bare,
+  because each construction site would wrap a named constant in place, and a transposed argument would still compile.
+  Do not reopen it. `StackingLayer.stackAtCenter` reads no `staffPaddingSs` of the `AlignedSide` it takes, on purpose.
+  The margin of zero that `NoteAttachedStacker` records for a trill is a true value and not filler: the padding of each
+  note is already in the edge of the trill.
+- **→ Pass 18n.** `StackingLayer.expandedExtentYSs` widens the mark, and `StaffExtents.innerEdgeYSs` widens each
+  reservation. The two differ over a slope only, and both stay, by a decision of the user (*Settled promises*,
+  *Tuplets*). Do not merge them.
+- **→ Pass 18n.** The room for the lyric row in `VerticalStackingCalculator.calculate` reaches to
+  `LineColumns.contentRightEdgeXSs` when the notes pass the end of the staff, because `StaffExtents` cuts nothing
+  off. `AnnotationPlacementTest` holds a test of it, which pass 18l added and derived from that promise.
 - **→ Pass 18o.** The preview and marker X, `LayoutHitTester.previewXSs` and
   `LayoutHitTester.insertionMarkerXSs`, move with the private methods they share into the edit-placement
   type, with no change of behavior. `LayoutHitTester.besideElementsXSs` calls
@@ -860,17 +873,16 @@ the reason for it is still in hand.
 - **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:85-88`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
-- **→ Pass 18l, Pass 18n.** The constructor of `StaffExtents` takes the span of its line as one `Footprint`
-  (`layout/StaffExtents.java:165`), and clamps every X into it. The insertion preview has a span that reaches past
-  the notehead on both sides, so a span need not start at 0. `add` (`:368`) appends the reservations of another
-  instance, and `without` (`:379`) answers a copy less them. `without` is exact only because the class keeps a
+- **→ Pass 18n.** `StaffExtents` has no line span and clamps no X, so a reservation left of 0 or past
+  the end of the staff stands where it is. `reserveAll` (`layout/StaffExtents.java`) appends the reservations of another
+  instance, and `without` answers a copy less them. `without` is exact only because the class keeps a
   list of reservations and computes the extreme at each query. A change to a stored extreme breaks it.
-  `layout/StaffExtentsTest` was added by pass 19e for that promise and is untriaged.
 - **→ Pass 18n.** The signs of a key change inside a line and of a cautionary reserve room for marks only, by a
   decision of the user (*Settled promises*, *Spacing*). `VerticalStackingCalculator`
-  (`layout/stacking/VerticalStackingCalculator.java:66-68,90-93`) collects them apart, adds them to the layers of
-  the marks after it takes the content that sets the height of the line, and `SystemStacker`
-  (`layout/stacking/SystemStacker.java:127`) leaves them out for the credits. Do not merge them into the content of
+  (`layout/stacking/VerticalStackingCalculator.java:62-64,86-89`) collects them apart, adds them to the layers of
+  the marks after it takes the content that sets the height of the line, takes them out again for the content below
+  the staff (`:98`), and `SystemStacker` (`layout/stacking/SystemStacker.java:124`) leaves them out for the
+  credits. Do not merge them into the content of
   the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
   were added by pass 19e and are untriaged. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
   only fixture whose marks stand over key signs, so `scripts/compare-rendering.sh` sees them only there.

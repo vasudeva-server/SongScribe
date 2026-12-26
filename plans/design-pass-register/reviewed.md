@@ -25,7 +25,7 @@ reviewed.
   `ElementFrame`, `KeySignatureRenderer`, `LineHighlights`, `LineInvariants`, `NoteRenderer`,
   `RecordingGraphics2D`, `RestRenderer`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`,
   `StaffElementRenderer`, `StaffHeaderRenderer`
-- `layout/stacking`: `DisplacedDecorations`
+- `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `Outline`, `StaffAnchor`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
@@ -39,7 +39,8 @@ reviewed.
   `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`, `BeamEnds`, `BracketRange`,
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
-  `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`
+  `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
+  `ShapeProfile`, `StaffExtents`, `SupportPadding`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`

@@ -27,7 +27,7 @@ import java.util.function.DoubleBinaryOperator;
 import songscribe.dom.Direction;
 
 /**
- * The skyline of one layer of a line: for each side of the staff, how far out from the staff the
+ * A skyline of a line: for each side of the staff, how far out from the staff the
  * reservations reach at each horizontal position. Values are in staff spaces, X along the line
  * and Y down, so farther out is a smaller Y above the staff and a larger Y below it.
  * <ul>
@@ -318,22 +318,26 @@ public class StaffExtents {
         return direction.isUp() ? Math::min : Math::max;
     }
 
-    public void add(StaffExtents source) {
+    /**
+     * @effects reserves here, on both sides, what {@code source} holds now. A later reservation in
+     *     {@code source} does not reach these extents.
+     */
+    public void reserveAll(StaffExtents source) {
         aboveBuildings.addAll(source.aboveBuildings);
         belowBuildings.addAll(source.belowBuildings);
     }
 
     /**
-     * @return a new skyline of these reservations, less one occurrence of each reservation of
-     *     {@code added}; one that these extents do not hold is ignored
-     * @invariant where a removed reservation lay over another one, the result answers for the other one
-     *     as if the removed one had never been made
+     * @return new extents with the reservations of these, less one for each equal reservation that
+     *     {@code excluded} holds. One of {@code excluded} that these do not hold is ignored.
+     * @invariant the result answers every query as if only the reservations that it keeps had been
+     *     made, so what lay under an excluded one is still reserved
      */
-    public StaffExtents without(StaffExtents added) {
+    public StaffExtents without(StaffExtents excluded) {
         var remaining = new StaffExtents();
-        remaining.add(this);
-        added.aboveBuildings.forEach(remaining.aboveBuildings::remove);
-        added.belowBuildings.forEach(remaining.belowBuildings::remove);
+        remaining.reserveAll(this);
+        excluded.aboveBuildings.forEach(remaining.aboveBuildings::remove);
+        excluded.belowBuildings.forEach(remaining.belowBuildings::remove);
 
         return remaining;
     }

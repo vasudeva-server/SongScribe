@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -270,20 +271,24 @@ class StaffExtentsTest extends UnitTest {
         return new StaffExtents.PlacedProfile(xSs, new StaffExtents.InnerProfile(List.of(segments)));
     }
 
-    @Test
-    void testWithoutAnswersForWhatLayUnderARemovedReservation() {
-        var lower = -3.0;
-        var higher = -5.0;
+    @ParameterizedTest
+    @EnumSource(Direction.class)
+    void testWithoutKeepsWhatTheExcludedReservationsDoNotAccountFor(Direction side) {
+        var kept = side.ySign() * 3.0;
+        var farther = side.ySign() * 5.0;
+        var neverTaken = side.ySign() * 7.0;
         var footprint = new Footprint(0, 4);
         var extents = new StaffExtents();
-        var removed = new StaffExtents();
-        removed.reserve(Direction.UP, footprint, higher);
-        extents.reserve(Direction.UP, footprint, lower);
-        extents.add(removed);
+        var excluded = new StaffExtents();
+        extents.reserve(side, footprint, kept);
+        excluded.reserve(side, footprint, kept);
+        excluded.reserve(side, footprint, farther);
+        extents.reserveAll(excluded);
+        excluded.reserve(side, footprint, neverTaken);
 
-        var remaining = extents.without(removed);
+        var remaining = extents.without(excluded);
 
-        assertThat(remaining.outermostYSs(Direction.UP, footprint, NEAR_ABOVE_SS)).isEqualTo(lower);
-        assertThat(extents.outermostYSs(Direction.UP, footprint, NEAR_ABOVE_SS)).isEqualTo(higher);
+        assertThat(remaining.outermostYSs(side, footprint, 0)).isEqualTo(kept);
+        assertThat(extents.outermostYSs(side, footprint, 0)).isEqualTo(farther);
     }
 }

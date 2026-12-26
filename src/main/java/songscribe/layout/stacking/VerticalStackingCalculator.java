@@ -56,11 +56,12 @@ public class VerticalStackingCalculator {
         fixedContentExtents.copyAboveFrom(noteAttachedExtents);
         seedNoteAccidentals(builder, fixedContentExtents);
 
-        // Key signs reserve room for marks, not for the line above: they join the layers only after
-        // the height of the line has taken its content, and the credits take them out again.
+        // Key signs reserve room for marks, not for the line: they join the layers only after the
+        // height above the staff has taken its content, and the content below the staff and the
+        // credits take them out again.
         var keySignExtents = new StaffExtents();
         reserveKeyChangeSigns(builder, keySignExtents);
-        noteAttachedExtents.add(keySignExtents);
+        noteAttachedExtents.reserveAll(keySignExtents);
 
         // Tier 1: the inner, priority-less scripts
         noteAttachedStacker.stackArticulations();
@@ -84,16 +85,16 @@ public class VerticalStackingCalculator {
         seedNoteAccidentals(builder, structuralExtents);
         var cautionarySignExtents = new StaffExtents();
         reserveCautionarySigns(builder, cautionarySignExtents);
-        structuralExtents.add(cautionarySignExtents);
-        keySignExtents.add(cautionarySignExtents);
+        structuralExtents.reserveAll(cautionarySignExtents);
+        keySignExtents.reserveAll(cautionarySignExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
 
-        // Final here, because only the note-attached layer holds what lies between the staff and the
-        // lyrics: the structural layer stacks only above the staff, and the system layer stacks
-        // below-staff annotations under the lyrics. The lyrics ignore accidentals and key signs on
-        // purpose, so one on a low note can enter their row. Do not reserve accidentals in this layer.
+        // Final here: what the lyrics clear is in the note-attached layer, the structural layer
+        // stacks only above the staff, and the system layer stacks below-staff annotations under the
+        // lyrics. The lyrics ignore accidentals and key signs on purpose, so one on a low note can
+        // enter their row. Do not reserve accidentals in the note-attached layer.
         var contentBelowStaffSs = noteAttachedExtents.without(keySignExtents)
             .outermostYSs(Direction.DOWN, Staff.STAFF_HALF_SS) - Staff.STAFF_HALF_SS;
         var lineWidthSs = context.getLine().getSong().getLineWidthSs().value();
