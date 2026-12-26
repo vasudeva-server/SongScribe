@@ -23,26 +23,46 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
+import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
+import songscribe.dom.StaffElement;
+import songscribe.hit.HitTarget;
+import songscribe.message.MessageCenter;
+import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.selection.Selection;
+import songscribe.ui.selection.SelectionCoordinator;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * What an {@link ActionReflector} saves and brings back.
+ * When an action shows the user's choice, and when it shows what the selected elements have.
  */
 class ActionReflectorTest extends UnitTest {
 
-    private static final class ManagedAction extends ToggleUIAction {
+    /** Lit for a selection of rests only. */
+    private static final class RestDescribingAction extends ToggleUIAction
+        implements UIAction.Reflectable<StaffElement> {
 
-        private ManagedAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("managed"), Flag.DISABLE_WHEN_BAR_SELECTED);
+        private RestDescribingAction(MainFrame mainFrame) {
+            super(mainFrame, ActionPresentation.named("rest describing"));
+        }
+
+        @Override
+        public StaffElement admit(StaffElement element) {
+            return element;
+        }
+
+        @Override
+        public boolean matchesElement(StaffElement element) {
+            return element.getType().isRest();
         }
 
         @Override
@@ -50,66 +70,61 @@ class ActionReflectorTest extends UnitTest {
         }
     }
 
-    private MockedStatic<Actions> registry;
-    private ManagedAction action;
-    private ActionReflector reflector;
+    private RestDescribingAction action;
+    private SelectionCoordinator coordinator;
+    private Line lineOfNotes;
 
     @BeforeEach
     void setUp() {
         var env = MockEnvHelper.setupMockEnv();
-        action = new ManagedAction(env.frame());
-        registry = mockStatic(Actions.class);
-        registry.when(Actions::allActions).thenReturn(List.of(action));
-        reflector = new ActionReflector(env.score(), env.coordinator());
+        action = new RestDescribingAction(env.frame());
+        coordinator = env.coordinator();
+        var reflector = new ActionReflector(coordinator, () -> List.of(action));
+        when(env.score().getActionReflector()).thenReturn(reflector);
+        lineOfNotes = lineOf(crotchet(), crotchet());
     }
 
-    @AfterEach
-    void tearDown() {
-        registry.close();
+    private void select(@Nullable Selection selection) {
+        when(coordinator.selection()).thenReturn(selection);
+        MessageCenter.post(new MusicSelectionDidChangeNotification());
     }
 
-    private void setStates(boolean selected, boolean enabled) {
-        action.setSelected(selected);
-        action.setEnabled(enabled);
+    /** A button flips the state itself before it performs the action. */
+    private void click() {
+        action.setSelected(!action.isSelected());
+        action.perform(null);
     }
 
     @Test
-    void testASecondSaveKeepsTheStatesOfTheFirst() {
-        setStates(true, true);
-        reflector.saveActionStates();
-        setStates(false, false);
-        reflector.saveActionStates();
+    void testTheChoiceOfTheUserComesBackWhenTheSelectionGoes() {
+        action.setSelected(true);
 
-        reflector.restoreSelectedActionStates();
+        select(Selection.Range.single(lineOfNotes, 0));
+        assertThat(action.isSelected()).as("lit while a note is selected").isFalse();
+
+        select(Selection.Range.single(lineOfNotes, 1));
+        select(null);
+
+        assertThat(action.isSelected()).as("lit when the selection is gone").isTrue();
+    }
+
+    @Test
+    void testAnActionPerformedWithNoChangeToTheSongDescribesTheSelectionAgain() {
+        select(Selection.Range.single(lineOfNotes, 0));
+
+        click();
+
+        assertThat(action.isSelected()).isFalse();
+    }
+
+    @Test
+    void testAChoiceMadeWhileAMarkIsSelectedStaysWhenTheSelectionGoes() {
+        var slide = (HitTarget.Slide) HitTarget.ofSlide((NoteElement) lineOfNotes.getElement(0));
+        select(new Selection.Target(lineOfNotes, slide));
+
+        click();
+        select(null);
 
         assertThat(action.isSelected()).isTrue();
-        assertThat(action.isEnabled()).isFalse();
-    }
-
-    @Test
-    void testASaveAfterARestoreOfTheSelectedStatesRecordsTheNewStates() {
-        setStates(true, true);
-        reflector.saveActionStates();
-        reflector.restoreSelectedActionStates();
-
-        setStates(false, true);
-        reflector.saveActionStates();
-        setStates(true, true);
-        reflector.restoreSelectedActionStates();
-
-        assertThat(action.isSelected()).isFalse();
-    }
-
-    @Test
-    void testARestoreByFlagBringsBackOnlyTheEnabledStateAndDiscardsWhatWasSaved() {
-        setStates(true, true);
-        reflector.saveActionStates();
-        setStates(false, false);
-
-        reflector.restoreEnabledStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
-        reflector.restoreSelectedActionStates();
-
-        assertThat(action.isEnabled()).isTrue();
-        assertThat(action.isSelected()).isFalse();
     }
 }

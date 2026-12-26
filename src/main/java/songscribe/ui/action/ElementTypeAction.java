@@ -331,7 +331,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             return;
         }
 
-        if (applyToSelectionIfActive()) {
+        if (applyToSelectionIfActive() != SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
             return;
         }
 

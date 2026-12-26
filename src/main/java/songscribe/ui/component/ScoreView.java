@@ -86,6 +86,7 @@ import songscribe.ui.PinchZoom;
 import songscribe.ui.ViewScale;
 import songscribe.ui.ZoomController;
 import songscribe.ui.action.ActionReflector;
+import songscribe.ui.action.Actions;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.LineOverlayComponent;
@@ -179,7 +180,7 @@ public final class ScoreView
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
-        actionReflector = new ActionReflector(this, selectionCoordinator);
+        actionReflector = new ActionReflector(selectionCoordinator, Actions::allActions);
         clipboardManager = new ClipboardManager();
         EditModeManager.init(this, this);
 

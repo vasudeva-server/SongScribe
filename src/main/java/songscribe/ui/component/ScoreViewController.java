@@ -531,17 +531,8 @@ public final class ScoreViewController {
         });
 
         if (outcome == EditOutcome.ACCEPTED) {
-            endSelectionEdit();
+            score.clearSelection();
         }
-    }
-
-    /**
-     * The saved selected action states are the user's choice and survive the edit: to discard
-     * them would latch both duration action groups empty.
-     */
-    private void endSelectionEdit() {
-        score.getActionReflector().restoreSelectedActionStates();
-        score.clearSelection();
     }
 
     /** The caller must have a range selected. The score must hold keyboard focus. */
@@ -554,7 +545,7 @@ public final class ScoreViewController {
     /** The score must hold keyboard focus. */
     public void delete() {
         switch (selectionCoordinator.selection()) {
-            case null -> endSelectionEdit();
+            case null -> score.clearSelection();
 
             case Selection.Range range -> {
                 // Name the undo step from the categories of the user-selected elements
@@ -578,12 +569,12 @@ public final class ScoreViewController {
                 score.getSong().withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
                     line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
-                endSelectionEdit();
+                score.clearSelection();
             }
 
             case Selection.Target(var line, var target) -> {
                 if (deleteSelectedTarget(line, target) == EditOutcome.ACCEPTED) {
-                    endSelectionEdit();
+                    score.clearSelection();
                 }
             }
         }
@@ -607,7 +598,7 @@ public final class ScoreViewController {
         });
 
         if (outcome == EditOutcome.ACCEPTED) {
-            endSelectionEdit();
+            score.clearSelection();
         }
     }
 
@@ -778,9 +769,9 @@ public final class ScoreViewController {
             return true;
         }
 
-        return FitRefusals.accepts(
+        return FitRefusals.fitsOrTellsUser(
             EditFitGate.judge(edit, score.getLyricMeasurement()), null,
-            new FitRefusals.LineFullAlert(
+            new FitRefusals.EditedLineFullAlert(
                 Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(Strings.ERROR_LINE_FULL_PASTE)));
     }
 

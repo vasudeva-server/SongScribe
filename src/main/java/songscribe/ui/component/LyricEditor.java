@@ -770,7 +770,7 @@ public final class LyricEditor extends BaseTextField {
         showingLyricFitAlert = true;
 
         try {
-            return FitRefusals.accepts(verdict, null, new FitRefusals.LineFullAlert(
+            return FitRefusals.fitsOrTellsUser(verdict, null, new FitRefusals.EditedLineFullAlert(
                 Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
         } finally {
             showingLyricFitAlert = false;

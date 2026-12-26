@@ -37,8 +37,12 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.Spanning;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.Tuplet;
+import songscribe.dom.TupletGrade;
+import songscribe.dom.TupletValidator;
 import songscribe.hit.HitTarget;
 import songscribe.ui.component.ScoreView;
 
@@ -48,12 +52,15 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.quaverRest;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.ui.selection.ChangeNotifications.changeOf;
 
 /**
@@ -78,6 +85,10 @@ class SelectionCoordinatorTest extends UnitTest {
     private static final int BEFORE_SELECTED = SELECTED.begin() - 1;
     private static final int AFTER_SELECTED = SELECTED.end() + 1;
     private static final int LYRIC_INDEX = 0;
+    private static final int GRACE_INDEX = 0;
+    private static final int HOST_INDEX = GRACE_INDEX + 1;
+    private static final int BARLINE_INDEX = 1;
+    private static final ElementRange TRIPLET_SITE = new ElementRange(SELECTED_BEGIN, AFTER_SELECTED);
 
     private ScoreView scoreView;
     private SelectionCoordinator coordinator;
@@ -145,6 +156,19 @@ class SelectionCoordinatorTest extends UnitTest {
     }
 
     @Test
+    void testASelectedLyricStaysSelectedThroughAnEditThatLeavesItInPlace() {
+        var lyricNote = syllable("la", SyllableEnd.WORD_END);
+        var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
+        var lyric = new HitTarget.Lyric(lyricNote, Script.LATIN);
+        coordinator.select(line, lyric);
+
+        coordinator.revalidate(changeOf(line, edited -> edited.setElement(LYRIC_INDEX + 1, crotchetRest())));
+
+        assertThat(coordinator.getSelectedTarget()).isEqualTo(lyric);
+        verify(scoreView, never()).selectionChanged();
+    }
+
+    @Test
     void testDeletingTheActiveLineLeavesNoLineActive() {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
@@ -177,7 +201,7 @@ class SelectionCoordinatorTest extends UnitTest {
      */
     private record SyllableHolderCase(
         String description,
-        int noteCount,
+        Line line,
         BiConsumer<SelectionCoordinator, Line> select,
         @Nullable Integer holderIndex
     ) {
@@ -190,17 +214,24 @@ class SelectionCoordinatorTest extends UnitTest {
 
     static Stream<SyllableHolderCase> syllableHolderCases() {
         return Stream.of(
-            new SyllableHolderCase("a selected line with one note", 1, SelectionCoordinator::selectLine, null),
-            new SyllableHolderCase("one selected note", LINE_LENGTH,
+            new SyllableHolderCase("a selected line with one note", lineOfQuavers(1),
+                SelectionCoordinator::selectLine, null),
+            new SyllableHolderCase("one selected note", lineOfQuavers(LINE_LENGTH),
                 (coordinator, line) -> coordinator.selectSingleElement(line, SELECTED_BEGIN), SELECTED_BEGIN),
-            new SyllableHolderCase("two selected notes", LINE_LENGTH,
-                (coordinator, line) -> coordinator.selectRange(line, SELECTED), null));
+            new SyllableHolderCase("two selected notes", lineOfQuavers(LINE_LENGTH),
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED), null),
+            new SyllableHolderCase("the selected host of a grace note",
+                songOfLines(List.of(List.of(pairedGrace(null), crotchet()))).getLine(LINE_INDEX),
+                (coordinator, line) -> coordinator.selectSingleElement(line, HOST_INDEX), GRACE_INDEX),
+            new SyllableHolderCase("a selected barline between two notes",
+                songOfLines(List.of(List.of(crotchet(), singleBarline(), crotchet()))).getLine(LINE_INDEX),
+                (coordinator, line) -> coordinator.selectSingleElement(line, BARLINE_INDEX), null));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("syllableHolderCases")
-    void testTheSelectionEditsTheLyricOfTheOneSelectedNoteOnly(SyllableHolderCase testCase) {
-        var line = lineOfQuavers(testCase.noteCount());
+    void testTheSelectionEditsTheLyricOfTheHolderOfItsOneElement(SyllableHolderCase testCase) {
+        var line = testCase.line();
         testCase.select().accept(coordinator, line);
 
         var holderIndex = testCase.holderIndex();
@@ -211,12 +242,31 @@ class SelectionCoordinatorTest extends UnitTest {
     @Test
     void testAnswersAboutTheSelectedElementsFollowAnEditThatKeepsTheRange() {
         var line = lineOfQuavers(LINE_LENGTH);
-        coordinator.selectRange(line, SELECTED);
+        coordinator.selectRange(line, TRIPLET_SITE);
         assertThat(coordinator.selectionHasRests()).isFalse();
 
-        coordinator.revalidate(changeOf(line, edited -> edited.setElement(SELECTED.begin(), crotchetRest())));
+        coordinator.revalidate(changeOf(line, edited -> edited.setElement(TRIPLET_SITE.begin(), quaverRest())));
 
         assertThat(coordinator.selectionHasRests()).isTrue();
+
+        var untupletedState = coordinator.tupletMenuState();
+
+        coordinator.revalidate(changeOf(line, edited -> addTriplet(edited, TRIPLET_SITE)));
+
+        assertThat(coordinator.tupletMenuState())
+            .isEqualTo(new TupletMenuState(untupletedState.validGrades(), TupletGrade.TRIPLET))
+            .isNotEqualTo(untupletedState);
+    }
+
+    private static void addTriplet(Line line, ElementRange range) {
+        var spanning = Tuplet.spanning(
+            Tuplet.Site.at(line, range), TupletGrade.TRIPLET, TupletValidator.Strictness.STRICT);
+
+        if (!(spanning instanceof Spanning.Spanned<Tuplet>(var tuplet, var _))) {
+            throw new AssertionError("the site cannot hold a triplet: " + spanning);
+        }
+
+        tuplet.addTo();
     }
 
     /** What is selected on a line that an edit then moves. */
@@ -242,6 +292,18 @@ class SelectionCoordinatorTest extends UnitTest {
             @Override
             boolean isSelectedOn(SelectionCoordinator coordinator, Line line) {
                 return coordinator.isElementSelected(0, line);
+            }
+        },
+
+        LYRIC {
+            @Override
+            void select(SelectionCoordinator coordinator, Line line) {
+                coordinator.selectLyric(line.getElement(LYRIC_INDEX), Script.LATIN);
+            }
+
+            @Override
+            boolean isSelectedOn(SelectionCoordinator coordinator, Line line) {
+                return coordinator.isSelected(new HitTarget.Lyric(line.getElement(LYRIC_INDEX), Script.LATIN), line);
             }
         };
 
@@ -276,7 +338,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var song = songOfLines(List.of(
             List.of(crotchet()),
             List.of(crotchet()),
-            List.of(crotchet()),
+            List.of(syllable("la", SyllableEnd.WORD_END)),
             List.of(crotchet())));
         var line = song.getLine(MOVED_LINE_INDEX);
         var selected = testCase.selected();

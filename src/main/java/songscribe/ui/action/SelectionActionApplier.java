@@ -48,6 +48,21 @@ public final class SelectionActionApplier {
     private SelectionActionApplier() {}
 
     /**
+     * What an action on the selection did, for a caller that goes on only after some outcomes.
+     */
+    public enum Outcome {
+
+        CHANGED,
+
+        NOTHING_TO_CHANGE,
+
+        /** The user has already been told why. */
+        REFUSED,
+
+        NO_ELEMENTS_SELECTED
+    }
+
+    /**
      * What an action will do to a selection, decided before anything is mutated.
      */
     public sealed interface Plan {
@@ -59,7 +74,7 @@ public final class SelectionActionApplier {
          */
         SortedMap<Integer, StaffElement> standIns();
 
-        /** Makes the change on the line. Requires that an edit is open. */
+        /** Requires that an edit is open. */
         void run();
 
         /**
@@ -132,9 +147,12 @@ public final class SelectionActionApplier {
 
     /**
      * The undo step takes the pending op-name, which the caller has set. A refusal leaves the
-     * score untouched, creates no undo step, and has already told the user.
+     * score untouched, creates no undo step, and has already told the user. No modification bracket
+     * may be open.
+     *
+     * @return never {@link Outcome#NO_ELEMENTS_SELECTED}
      */
-    static void apply(
+    static Outcome apply(
         ScoreView score,
         ElementRangeInLine elementRange,
         UIAction.SelectionApplicable<?> action,
@@ -143,7 +161,7 @@ public final class SelectionActionApplier {
         var plan = action.plan(elementRange, toggle);
 
         if (plan == null) {
-            return;
+            return Outcome.NOTHING_TO_CHANGE;
         }
 
         var line = elementRange.line();
@@ -152,20 +170,23 @@ public final class SelectionActionApplier {
             var verdict = EditFitGate.judge(
                 ProjectedEdit.substituting(line, plan.standIns()), score.getLyricMeasurement());
 
-            if (!FitRefusals.accepts(verdict, score, editedLineFullAlert(plan, toggle))) {
-                return;
+            if (!FitRefusals.fitsOrTellsUser(verdict, score, editedLineFullAlert(plan, toggle))) {
+                return Outcome.REFUSED;
             }
         }
 
-        line.getSong().withModification(plan::run);
+        return switch (line.getSong().edit(null, plan::run)) {
+            case ACCEPTED -> Outcome.CHANGED;
+            case REFUSED -> Outcome.REFUSED;
+        };
     }
 
-    private static FitRefusals.LineFullAlert editedLineFullAlert(Plan plan, UIAction.Toggle toggle) {
+    private static FitRefusals.EditedLineFullAlert editedLineFullAlert(Plan plan, UIAction.Toggle toggle) {
         return switch (toggle) {
             case APPLY -> FitRefusals.elementDoesNotFitAlert(
                 plan.standIns().sequencedValues().getFirst().getType().kind()
             );
-            case REMOVE -> new FitRefusals.LineFullAlert(
+            case REMOVE -> new FitRefusals.EditedLineFullAlert(
                 Strings.ALERT_TITLE_LINE_TOO_FULL,
                 LocalizedMessage.of(Strings.ERROR_LINE_FULL_REMOVAL)
             );

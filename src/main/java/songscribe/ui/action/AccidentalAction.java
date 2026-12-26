@@ -188,18 +188,18 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
      * the table in the class Javadoc: an {@code IN_KEY} or {@code ANCHOR} note admits every
      * accidental but its key's, and any other note admits every accidental but its own.
      *
-     * @param line  the line holding the note
-     * @param index the note's index in {@code line}; the element there is a stamped note
+     * @param line    the line holding the note
+     * @param index   the note's index in {@code line}
+     * @param element the note at {@code index}, a stamped note
      * @return {@code true} when the toggle is allowed
      * @throws IllegalStateException unless the walk has decided the note
      */
     @Override
-    public boolean canToggle(Line line, int index) {
-        var note = (NoteElement) line.getElement(index);
-        var chained = note.chainedAccidental();
+    public boolean canToggle(Line line, int index, NoteElement element) {
+        var chained = element.chainedAccidental();
 
         return switch (chained.type()) {
-            case IN_KEY, ANCHOR -> accidental != keyAlterationAt(line, index, note);
+            case IN_KEY, ANCHOR -> accidental != keyAlterationAt(line, index, element);
             case REPETITION, IMPLICIT, CANCEL -> accidental != chained.sounding();
         };
     }
@@ -220,11 +220,15 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        if (!applyToSelectionIfActive()) {
-            getScoreViewController().updatePreviewDecorations();
-            return;
+        switch (applyToSelectionIfActive()) {
+            case NO_ELEMENTS_SELECTED -> getScoreViewController().updatePreviewDecorations();
+            case CHANGED -> playSelectedNote();
+            case NOTHING_TO_CHANGE, REFUSED -> {
+            }
         }
+    }
 
+    private void playSelectedNote() {
         // The modification bracket has closed and the song's chain walk has stamped the note,
         // so its pitch is the one it now sounds.
         if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {

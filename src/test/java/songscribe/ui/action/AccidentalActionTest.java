@@ -113,7 +113,7 @@ class AccidentalActionTest extends UnitTest {
         var action = actionFor(testCase.actionAccidental());
         var state = testCase.state();
 
-        assertThat(action.canToggle(state.line(), state.index()))
+        assertThat(action.canToggle(state.line(), state.index(), state.note()))
             .isEqualTo(expectedCanToggle(state, testCase.actionAccidental()));
     }
 

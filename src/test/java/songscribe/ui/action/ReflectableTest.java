@@ -21,7 +21,7 @@
 package songscribe.ui.action;
 
 import java.util.List;
-import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -34,6 +34,7 @@ import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -48,16 +49,36 @@ class ReflectableTest extends UnitTest {
 
     private static final int LINE_INDEX = 0;
 
+    private static final Predicate<StaffElement> NOTES = element -> !element.getType().isRest();
+    private static final Predicate<StaffElement> NONE = _ -> false;
+
+    /** The indices of a line that holds a quaver, a rest and a crotchet. */
+    private static final ElementRange WHOLE_LINE = new ElementRange(0, 2);
+
+    private static final ElementRange AFTER_THE_FIRST = new ElementRange(1, 2);
+
     /**
      * @param admits  the elements that the action acts on
-     * @param refuses the elements that it cannot toggle
+     * @param refuses the elements, with their indices in the line, that it cannot toggle
      * @param matches the elements that have what the action gives
      */
     private record PredicateAction(
         Predicate<StaffElement> admits,
-        Predicate<StaffElement> refuses,
+        BiPredicate<StaffElement, Integer> refuses,
         Predicate<StaffElement> matches)
         implements UIAction.Reflectable<StaffElement> {
+
+        private static PredicateAction refusing(
+            Predicate<StaffElement> admits, BiPredicate<StaffElement, Integer> refuses) {
+
+            return new PredicateAction(admits, refuses, NONE);
+        }
+
+        private static PredicateAction matching(
+            Predicate<StaffElement> admits, Predicate<StaffElement> matches) {
+
+            return new PredicateAction(admits, (_, _) -> false, matches);
+        }
 
         @Override
         public @Nullable StaffElement admit(StaffElement element) {
@@ -70,8 +91,8 @@ class ReflectableTest extends UnitTest {
         }
 
         @Override
-        public boolean canToggle(Line line, int index) {
-            return !refuses.test(line.getElement(index));
+        public boolean canToggle(Line line, int index, StaffElement element) {
+            return !refuses.test(element, index);
         }
 
         @Override
@@ -85,9 +106,11 @@ class ReflectableTest extends UnitTest {
     }
 
     /**
-     * @param applicable whether the action applies to a quaver, a rest and a crotchet
+     * @param run        the run to ask about, of a line that holds a quaver, a rest and a crotchet
+     * @param applicable whether the action applies to {@code run}
      */
-    private record ApplicabilityCase(String description, PredicateAction action, boolean applicable) {
+    private record ApplicabilityCase(
+        String description, PredicateAction action, ElementRange run, boolean applicable) {
 
         @Override
         public String toString() {
@@ -96,16 +119,18 @@ class ReflectableTest extends UnitTest {
     }
 
     static Stream<ApplicabilityCase> applicabilityCases() {
-        Predicate<StaffElement> notes = element -> !element.getType().isRest();
-        Predicate<StaffElement> none = _ -> false;
-
         return Stream.of(
-            new ApplicabilityCase("every admitted element toggles", new PredicateAction(notes, none, none), true),
+            new ApplicabilityCase("every admitted element toggles",
+                PredicateAction.refusing(NOTES, (_, _) -> false), WHOLE_LINE, true),
             new ApplicabilityCase("a refusal on an element not admitted",
-                new PredicateAction(notes, element -> !notes.test(element), none), true),
+                PredicateAction.refusing(NOTES, (element, _) -> !NOTES.test(element)), WHOLE_LINE, true),
             new ApplicabilityCase("one admitted element refuses",
-                new PredicateAction(notes, element -> element.getType() == ElementType.CROTCHET, none), false),
-            new ApplicabilityCase("nothing admitted", new PredicateAction(none, none, none), false));
+                PredicateAction.refusing(NOTES, (element, _) -> element.getType() == ElementType.CROTCHET),
+                WHOLE_LINE, false),
+            new ApplicabilityCase("a refusal at an index before the run",
+                PredicateAction.refusing(NOTES, (_, index) -> index == 0), AFTER_THE_FIRST, true),
+            new ApplicabilityCase("nothing admitted",
+                PredicateAction.refusing(NONE, (_, _) -> false), WHOLE_LINE, false));
     }
 
     /**
@@ -120,29 +145,30 @@ class ReflectableTest extends UnitTest {
     }
 
     static Stream<DescriptionCase> descriptionCases() {
-        Predicate<StaffElement> notes = element -> !element.getType().isRest();
-        Predicate<StaffElement> none = _ -> false;
-
         return Stream.of(
-            new DescriptionCase("every admitted element matches", new PredicateAction(notes, none, notes), true),
+            new DescriptionCase("every admitted element matches", PredicateAction.matching(NOTES, NOTES), true),
             new DescriptionCase("one admitted element differs",
-                new PredicateAction(notes, none, element -> element.getType() == ElementType.QUAVER), false),
-            new DescriptionCase("nothing admitted", new PredicateAction(none, none, notes), false));
+                PredicateAction.matching(NOTES, element -> element.getType() == ElementType.QUAVER), false),
+            new DescriptionCase("nothing admitted", PredicateAction.matching(NONE, NOTES), false));
+    }
+
+    private static ElementRangeInLine quaverRestAndCrotchet(ElementRange run) {
+        var line = songOfLines(List.of(List.of(quaver(), crotchetRest(), crotchet()))).getLine(LINE_INDEX);
+
+        return new ElementRangeInLine(line, run);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("applicabilityCases")
     void testAnActionAppliesWhenItAdmitsAnElementAndTogglesEveryOneItAdmits(ApplicabilityCase testCase) {
-        var line = songOfLines(List.of(List.of(quaver(), crotchetRest(), crotchet()))).getLine(LINE_INDEX);
-        var elementRange = Objects.requireNonNull(ElementRangeInLine.allEffectiveElements(line));
-
-        assertThat(testCase.action().appliesTo(elementRange)).isEqualTo(testCase.applicable());
+        assertThat(testCase.action().appliesTo(quaverRestAndCrotchet(testCase.run())))
+            .isEqualTo(testCase.applicable());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("descriptionCases")
     void testAnActionDescribesElementsWhenItAdmitsOneAndEveryAdmittedOneMatches(DescriptionCase testCase) {
-        assertThat(testCase.action().describes(List.of(quaver(), crotchetRest(), crotchet())))
+        assertThat(testCase.action().describes(quaverRestAndCrotchet(WHOLE_LINE)))
             .isEqualTo(testCase.described());
     }
 }

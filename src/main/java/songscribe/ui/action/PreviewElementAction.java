@@ -35,10 +35,8 @@ public class PreviewElementAction extends ToggleUIAction {
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        if (applyToSelectionIfActive()) {
-            return;
+        if (applyToSelectionIfActive() == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
+            getScoreViewController().updatePreviewDecorations();
         }
-
-        getScoreViewController().updatePreviewDecorations();
     }
 }

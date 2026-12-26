@@ -41,16 +41,12 @@ public final class HairpinAction extends UIAction {
     }
 
     private HairpinAction(MainFrame mainFrame, Hairpin.Kind kind) {
-        // DISABLE_IN_REST_MODE is deliberately absent. UIAction.enableInRestMode() is a
-        // conjunction: it disables both while the rest tool is armed and whenever the
-        // selection contains a rest — and a selection with a rest inside it, between
-        // two notes, must stay enabled. Because super.updateEnabledState() runs before
-        // resolveHairpinAction(), no resolution logic could recover from it. Leaving the
-        // flag off also makes the items available while the rest tool is armed, which
-        // is intended: input mode governs the next *inserted* element, not what a
-        // hairpin drawn over an existing selection may cover. resolveHairpinAction()
-        // answers for rests through Hairpin.spanning: rests inside the selection are
-        // fine, and a rest at either end makes the selection INELIGIBLE.
+        // DISABLE_IN_REST_MODE is deliberately absent. With it, a selection that contains a
+        // rest would disable both hairpins, and a selection with a rest between two notes
+        // must keep them enabled. Because super.updateEnabledState() runs before
+        // resolveHairpinAction(), the resolution could not recover from it.
+        // resolveHairpinAction() answers for rests through Hairpin.spanning: rests inside
+        // the selection are fine, and a rest at either end makes the selection INELIGIBLE.
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(new HairpinResolution.Ineligible(kind).nameKey()))

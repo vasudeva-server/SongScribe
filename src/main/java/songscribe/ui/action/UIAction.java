@@ -25,8 +25,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.TreeMap;
-import java.util.function.BiPredicate;
-import java.util.function.ObjIntConsumer;
+import java.util.function.Predicate;
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
 
@@ -138,10 +137,9 @@ public class UIAction extends AbstractAction {
         boolean matchesElement(E element);
 
         /**
-         * @param index the element's index in {@code line}; the element there is one
-         *              {@link #admit} returned
+         * @param element the element at {@code index} in {@code line}, one {@link #admit} returned
          */
-        default boolean canToggle(Line line, int index) {
+        default boolean canToggle(Line line, int index, E element) {
             return true;
         }
 
@@ -151,39 +149,49 @@ public class UIAction extends AbstractAction {
          */
         default boolean appliesTo(ElementRangeInLine elementRange) {
             var line = elementRange.line();
-            var begin = elementRange.range().begin();
 
             return holdsForEveryAdmitted(
-                elementRange.elements(), (admitted, position) -> canToggle(line, begin + position));
+                elementRange, admitted -> canToggle(line, admitted.index(), admitted.element()));
         }
 
         /**
-         * @return true when this action admits at least one of {@code elements} and every one it
-         *     admits matches
+         * @return true when this action admits at least one element of {@code elementRange} and
+         *     every one it admits matches
          */
-        default boolean describes(List<StaffElement> elements) {
-            return holdsForEveryAdmitted(elements, (admitted, position) -> matchesElement(admitted));
+        default boolean describes(ElementRangeInLine elementRange) {
+            return holdsForEveryAdmitted(elementRange, admitted -> matchesElement(admitted.element()));
         }
 
-        private boolean holdsForEveryAdmitted(List<StaffElement> elements, BiPredicate<E, Integer> test) {
-            var admitsAny = false;
+        private boolean holdsForEveryAdmitted(
+            ElementRangeInLine elementRange, Predicate<? super Admitted<E>> test) {
 
-            for (var i = 0; i < elements.size(); i++) {
-                var admitted = admit(elements.get(i));
+            var admitted = admittedOf(elementRange);
 
-                if (admitted == null) {
-                    continue;
+            return !admitted.isEmpty() && admitted.stream().allMatch(test);
+        }
+
+        default List<Admitted<E>> admittedOf(ElementRangeInLine elementRange) {
+            var line = elementRange.line();
+            var bounds = elementRange.range();
+            var admitted = new ArrayList<Admitted<E>>();
+
+            for (var i = bounds.begin(); i <= bounds.end(); i++) {
+                var element = admit(line.getElement(i));
+
+                if (element != null) {
+                    admitted.add(new Admitted<>(element, i));
                 }
-
-                if (!test.test(admitted, i)) {
-                    return false;
-                }
-
-                admitsAny = true;
             }
 
-            return admitsAny;
+            return admitted;
         }
+
+        /**
+         * An element of a line that an action acts on.
+         *
+         * @param index the index of the element in its line
+         */
+        record Admitted<E extends StaffElement>(E element, int index) {}
     }
 
     @FunctionalInterface
@@ -205,7 +213,7 @@ public class UIAction extends AbstractAction {
 
     public interface SelectionApplicable<E extends StaffElement> extends Reflectable<E> {
         /**
-         * Mutates nothing: the line changes only when the plan runs.
+         * Mutates nothing.
          *
          * @return the plan, or {@code null} when the action changes no element of
          *     {@code elementRange}
@@ -219,7 +227,7 @@ public class UIAction extends AbstractAction {
 
     public interface ElementModifiable<E extends StaffElement> extends SelectionApplicable<E> {
         /**
-         * Mutates nothing: the write is applied when the plan runs.
+         * Mutates nothing.
          *
          * @param element the element at {@code index} in {@code line}, one {@link #admit} returned
          */
@@ -230,8 +238,11 @@ public class UIAction extends AbstractAction {
             var line = elementRange.line();
             var writes = new ArrayList<SelectionActionApplier.Plan.PlannedWrite<?>>();
 
-            forEachAdmitted(this, elementRange, (admitted, index) -> writes.add(
-                new SelectionActionApplier.Plan.PlannedWrite<>(admitted, writeFor(line, index, admitted, toggle))));
+            for (var admitted : admittedOf(elementRange)) {
+                var element = admitted.element();
+                writes.add(new SelectionActionApplier.Plan.PlannedWrite<>(
+                    element, writeFor(line, admitted.index(), element, toggle)));
+            }
 
             return SelectionActionApplier.Plan.Writing.of(line, writes);
         }
@@ -267,8 +278,9 @@ public class UIAction extends AbstractAction {
 
             var newElements = new TreeMap<Integer, StaffElement>();
 
-            forEachAdmitted(
-                this, elementRange, (admitted, index) -> newElements.put(index, createReplacement(admitted)));
+            for (var admitted : admittedOf(elementRange)) {
+                newElements.put(admitted.index(), createReplacement(admitted.element()));
+            }
 
             if (newElements.isEmpty()) {
                 return null;
@@ -278,21 +290,6 @@ public class UIAction extends AbstractAction {
             var replacement = new ElementChange.Replacement(line, newElements);
 
             return new SelectionActionApplier.Plan.Replacing(replacement);
-        }
-    }
-
-    private static <E extends StaffElement> void forEachAdmitted(
-        Reflectable<E> action, ElementRangeInLine elementRange, ObjIntConsumer<E> visit) {
-
-        var line = elementRange.line();
-        var bounds = elementRange.range();
-
-        for (var i = bounds.begin(); i <= bounds.end(); i++) {
-            var admitted = action.admit(line.getElement(i));
-
-            if (admitted != null) {
-                visit.accept(admitted, i);
-            }
         }
     }
 
@@ -461,7 +458,12 @@ public class UIAction extends AbstractAction {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        getScoreView().getUndoHistory().withPendingOpName(getUndoOpName(), () -> performAction(e));
+        var scoreView = getScoreView();
+        scoreView.getUndoHistory().withPendingOpName(getUndoOpName(), () -> performAction(e));
+
+        if (this instanceof Reflectable<?>) {
+            scoreView.getActionReflector().describeSelectionAgain();
+        }
     }
 
     protected void performAction(ActionEvent e) {
@@ -481,7 +483,7 @@ public class UIAction extends AbstractAction {
                 enableFromMidiState() &&
                 enableFromDialogVisibility() &&
                 enableFromGraceModeState() &&
-                enableInRestMode() &&
+                enableInRestMode(activeSelection) &&
                 enableFromSelectionSize(scoreView) &&
                 enableFromBarSelection(activeSelection) &&
                 enableFromSelection(activeSelection, scoreView) &&
@@ -556,13 +558,16 @@ public class UIAction extends AbstractAction {
         updateEnabledState();
     }
 
-    protected boolean enableInRestMode() {
-        //noinspection SimplifiableIfStatement
+    protected boolean enableInRestMode(boolean activeSelection) {
         if (!hasFlag(Flag.DISABLE_IN_REST_MODE)) {
             return true;
         }
 
-        return !Actions.REST_ACTION.isSelected() && !getScoreView().getSelectionCoordinator().selectionHasRests();
+        // While elements are selected, the Rest button describes them, and it can still describe
+        // the selection before this one.
+        return activeSelection
+            ? !getScoreView().getSelectionCoordinator().selectionHasRests()
+            : !Actions.REST_ACTION.isSelected();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)
@@ -712,20 +717,20 @@ public class UIAction extends AbstractAction {
         updateEnabledState();
     }
 
-    protected boolean applyToSelectionIfActive() {
+    protected SelectionActionApplier.Outcome applyToSelectionIfActive() {
         if (!(this instanceof SelectionApplicable<?> applicable)) {
-            return false;
+            return SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED;
         }
 
         var score = getScoreView();
         var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
 
         if (elementRange == null) {
-            return false;
+            return SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED;
         }
 
-        SelectionActionApplier.apply(score, elementRange, applicable, Toggle.of(applicable.isSelected()));
-        return true;
+        return SelectionActionApplier.apply(
+            score, elementRange, applicable, Toggle.of(applicable.isSelected()));
     }
 
     private boolean hasSelectedElements() {

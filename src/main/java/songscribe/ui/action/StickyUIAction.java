@@ -25,8 +25,8 @@ import java.awt.event.ActionEvent;
 import songscribe.ui.component.MainFrame;
 
 /**
- * An action that a keyboard shortcut only checks: the shortcut does nothing when the action is
- * already checked, and otherwise checks it and performs it.
+ * An action that the user can check but not uncheck: choosing it again, by a click or by a keyboard
+ * shortcut, leaves it checked and does nothing.
  */
 public abstract non-sealed class StickyUIAction extends SelectableUIAction {
 
@@ -42,13 +42,18 @@ public abstract non-sealed class StickyUIAction extends SelectableUIAction {
             }
 
             setSelected(true);
+        } else if (!isSelected()) {
+            // A Swing check box menu item flips the state before it performs the action, so the
+            // action was checked when the user chose it.
+            setSelected(true);
+            return;
         }
 
         applySelectedState(e);
     }
 
     /**
-     * Called after a click has set the state, or after a keyboard shortcut has checked the action.
+     * Called only when the action has just been checked.
      */
     protected abstract void applySelectedState(ActionEvent e);
 }

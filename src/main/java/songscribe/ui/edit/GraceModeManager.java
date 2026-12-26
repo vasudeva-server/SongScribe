@@ -47,7 +47,6 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.ActionReflector;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -476,8 +475,6 @@ public final class GraceModeManager {
         NoteElement previewNote,
         MouseEvent e
     ) {
-        actionReflector.saveActionStates();
-
         var accepted = PreviewElementManager.acceptGraceNote(lineComponent, previewNote);
 
         if (accepted == null) {
@@ -650,8 +647,6 @@ public final class GraceModeManager {
     }
 
     private void resetState() {
-        actionReflector.restoreEnabledStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
-
         // Grace mode must be over before the message is posted, so that
         // enableFromGraceModeState() enables the actions lacking ENABLED_IN_GRACE_MODE again.
         activeGrace = null;
@@ -662,12 +657,6 @@ public final class GraceModeManager {
         pendingConnect = false;
 
         post(new GraceModeStateDidChangeNotification(false));
-
-        // Re-enable the grace note action (it was deselected when entering grace mode
-        // and the GraceModeStateChangedMessage handler may have left it disabled).
-        // Use invokeLater to ensure the setEnabled call (which can trigger button
-        // repaints via property change listeners) always runs on the EDT.
-        SwingUtilities.invokeLater(() -> Actions.GRACE_EIGHTH_NOTE_ACTION.setEnabled(true));
 
         // An abort posts no song change. A commit posts one while grace mode is still in
         // progress, when the preview has no position. The host preview's connecting glissando

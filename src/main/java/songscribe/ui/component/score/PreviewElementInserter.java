@@ -313,7 +313,7 @@ final class PreviewElementInserter {
      * @param element the element that the click places, which the error names
      */
     private static boolean fits(LineComponent lc, ProjectedEdit edit, StaffElement element) {
-        return FitRefusals.accepts(
+        return FitRefusals.fitsOrTellsUser(
             EditFitGate.judge(edit, lc.getLyricMeasurement()), null,
             FitRefusals.elementDoesNotFitAlert(element.getType().kind()));
     }

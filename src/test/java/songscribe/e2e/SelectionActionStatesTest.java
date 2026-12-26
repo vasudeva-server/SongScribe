@@ -20,14 +20,32 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
+
 import org.junit.jupiter.api.Test;
 
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The duration that the user chose comes back when a selection goes. */
+/**
+ * The toolbar actions follow the selection: each is enabled for the elements that are selected now,
+ * and the duration that the user chose comes back when a selection goes.
+ */
 class SelectionActionStatesTest extends E2ETest {
+
+    @Test
+    void testAnAccidentalIsEnabledForANoteSelectedAfterARest() {
+        var fixture = SongFixture.REST_AND_HALF_NOTES;
+        score.loadFixture(fixture);
+
+        score.selectNote(fixture.at(SongFixture.Place.REST));
+        assertThat(app.isEnabled(Actions.SHARP_ACTION)).as("the sharp is enabled for the rest").isFalse();
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+        assertThat(app.isEnabled(Actions.SHARP_ACTION)).as("the sharp is enabled for the note").isTrue();
+    }
 
     @Test
     void testTheChosenDurationComesBackWhenASelectedEmptyLineIsDeselected() {

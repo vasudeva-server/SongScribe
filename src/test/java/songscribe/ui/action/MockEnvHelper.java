@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import javax.swing.JRootPane;
 
 import songscribe.binding.ValueProperty;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -36,6 +37,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.selection.SelectionCoordinator;
+import songscribe.undo.UndoHistory;
 
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -86,6 +88,9 @@ public final class MockEnvHelper {
         var emptySong = new Song(SongFactory.TEST_LINE_WIDTH);
         when(mockScore.getLintReport()).thenReturn(new Linter(emptySong).getReport(Script.LATIN));
         when(mockScore.getDocument()).thenReturn(mock(SongDocument.class));
+
+        // Every action is performed through the undo history, which must run what it is given.
+        when(mockScore.getUndoHistory()).thenReturn(new UndoHistory(emptySong, ChangeReport.EMPTY));
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);
     }

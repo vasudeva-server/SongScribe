@@ -37,10 +37,10 @@ public final class FitRefusals {
     }
 
     /** What the user is told when the edited line has no room. */
-    public record LineFullAlert(String titleKey, LocalizedMessage message) {}
+    public record EditedLineFullAlert(String titleKey, LocalizedMessage message) {}
 
-    public static LineFullAlert elementDoesNotFitAlert(ElementType.Kind kind) {
-        return new LineFullAlert(Strings.ALERT_TITLE_INSERT_ERROR, elementDoesNotFit(kind));
+    public static EditedLineFullAlert elementDoesNotFitAlert(ElementType.Kind kind) {
+        return new EditedLineFullAlert(Strings.ALERT_TITLE_INSERT_ERROR, elementDoesNotFit(kind));
     }
 
     /**
@@ -54,8 +54,8 @@ public final class FitRefusals {
      * @param parent {@code null} for the default
      * @return whether the edit can go ahead; when false, the user has already been told why
      */
-    public static boolean accepts(
-        EditFitGate.Verdict verdict, @Nullable Component parent, LineFullAlert editedLineFull) {
+    public static boolean fitsOrTellsUser(
+        EditFitGate.Verdict verdict, @Nullable Component parent, EditedLineFullAlert editedLineFull) {
 
         switch (verdict) {
             case FITS -> {
