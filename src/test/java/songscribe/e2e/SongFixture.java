@@ -76,6 +76,13 @@ enum SongFixture {
     BELOW_STAFF_ANNOTATION("below-staff-annotation", Map.of(
         Place.FIRST_NOTE, onFirstLine(0))),
 
+    /** A note, a breath mark, a single barline, and a note on another pitch. */
+    BREATH_MARK_BEFORE_BARLINE("breath-mark-before-barline", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.BREATH_MARK, onFirstLine(1),
+        Place.BARLINE, onFirstLine(2),
+        Place.LAST_NOTE, onFirstLine(3))),
+
     /** A note, a breath mark, and a note on another pitch. */
     BREATH_MARK_BETWEEN_NOTES("breath-mark-between-notes", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
@@ -115,9 +122,13 @@ enum SongFixture {
     FERMATA_AND_TEMPO_CHANGE_ON_SECOND_NOTE("fermata-and-tempo-change-on-second-note", Map.of(
         Place.MARKED_NOTE, onFirstLine(1))),
 
-    /** One line with room at its start for a grace note but not for its host. */
+    /**
+     * One line with room at its start for a grace note but not for its host. It has room for one
+     * more quarter note, but not for two.
+     */
     FULL_LINE("full-line", Map.of(
-        Place.FIRST_NOTE, onFirstLine(0))),
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1))),
 
     /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2, joined by a glissando. */
     GRACE_PAIR("grace-pair", Map.of(

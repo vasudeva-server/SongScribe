@@ -1,0 +1,138 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.e2e;
+
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+import songscribe.Strings;
+import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.action.Actions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * When Paste is offered, and what a paste asks or refuses before it changes the song.
+ */
+class PasteTest extends E2ETest {
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
+
+    @Test
+    void testCopyingALonePairedGraceNoteLeavesNothingToPaste() {
+        var fixture = SongFixture.GRACE_PAIR;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.HOST_NOTE));
+        assertThat(isPasteEnabled()).as("Paste is offered after a note is copied").isTrue();
+
+        score.selectNote(fixture.at(Place.GRACE_NOTE));
+        var selection = score.selection();
+        assertThat(selection).isNotNull();
+        assertThat(selection.range()).as("the grace note alone is selected")
+            .isEqualTo(ElementRange.single(fixture.at(Place.GRACE_NOTE).elementIndex()));
+
+        app.pressShortcut(Actions.COPY_ACTION);
+
+        assertThat(isPasteEnabled()).as("the clipboard is empty").isFalse();
+    }
+
+    @Test
+    void testAPasteThatDoesNotFitShowsAnAlertAndKeepsPasteMode() {
+        var fixture = SongFixture.FULL_LINE;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
+        // The line has room for one more note, so the paste takes two.
+        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.SECOND_NOTE));
+        app.pressShortcut(Actions.COPY_ACTION);
+
+        try {
+            score.startPaste();
+            app.clickAt(score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+
+            var alert = dialogs.awaitAlert();
+            alert.requireTitle(Strings.get(Strings.ALERT_TITLE_INSERT_ERROR));
+            assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.get(Strings.ERROR_LINE_FULL_PASTE));
+            dialogs.dismissAlert(alert);
+
+            assertThat(score.isPlacementPending()).as("the user can pick another point").isTrue();
+            assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("nothing is pasted").isEqualTo(elementsBefore);
+            undo.assertUnmodified(cleanTitle, "after the alert");
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
+    void testATempoChangePastedBeforeTheFirstNoteAsksAboutTheStartingTempo() {
+        var fixture = SongFixture.TEMPO_CHANGE_ON_SECOND_NOTE;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var elementCount = score.elementCount(ScoreDriver.FIRST_LINE);
+        score.copyWithShortcut(fixture.at(Place.MARKED_NOTE));
+
+        try {
+            score.startPaste();
+            app.clickAt(score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+
+            var prompt = dialogs.awaitAlert();
+            prompt.requireTitle(Strings.get(Strings.CONFIRM_TITLE_STARTING_TEMPO));
+            dialogs.pressButtonWithKey(prompt, Strings.BUTTON_UPDATE);
+
+            assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the note is pasted")
+                .isEqualTo(elementCount + 1);
+            undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_PASTE, cleanTitle);
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
+    void testABarlinePastedAtTheStartOfTheSongIsLeftOut() {
+        var fixture = SongFixture.BREATH_MARK_BEFORE_BARLINE;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var typesBefore = score.elementTypes(ScoreDriver.FIRST_LINE);
+        var lastNote = fixture.at(Place.LAST_NOTE);
+        var typesAfterPaste = Stream.concat(Stream.of(typesBefore.get(lastNote.elementIndex())), typesBefore.stream())
+            .toList();
+        score.selectRange(fixture.at(Place.BARLINE), lastNote);
+        app.pressShortcut(Actions.COPY_ACTION);
+        score.deselectAll();
+
+        try {
+            score.startPaste();
+            app.clickAt(score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+
+            assertThat(score.elementTypes(ScoreDriver.FIRST_LINE)).as("the note is pasted, the barline is not")
+                .isEqualTo(typesAfterPaste);
+            undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_PASTE, cleanTitle);
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    private static boolean isPasteEnabled() {
+        return AppDriver.readOnEventThread(Actions.PASTE_ACTION::isEnabled);
+    }
+}

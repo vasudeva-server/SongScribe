@@ -35,6 +35,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
+import songscribe.dom.Trill;
 import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
@@ -52,8 +53,8 @@ import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
  * note carries a stored horizontal offset that would carry it past the next note of its beam gives
  * the note the offset that stops it short of that note, names the note in the panel and opens the
  * song modified; how far the offset is limited is unit-tested. A paste inside a hairpin takes the
- * dynamic of the pasted note, and a tuplet made over other tuplets replaces them; the panel reports
- * both.
+ * dynamic of the pasted note, a paste inside a trill removes the trill, and a tuplet made over other
+ * tuplets replaces them; the panel reports each.
  */
 class ChangeReportTest extends E2ETest {
 
@@ -110,7 +111,11 @@ class ChangeReportTest extends E2ETest {
     }
 
     private static List<String> firstLineRow(ChangeHeading heading, ChangeReason reason) {
-        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, FIRST_LINE_RANGE.firstLineNumber()),
+        return lineRow(FIRST_LINE_RANGE, heading, reason);
+    }
+
+    private static List<String> lineRow(LineRange line, ChangeHeading heading, ChangeReason reason) {
+        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, line.firstLineNumber()),
             reason.text());
     }
 
@@ -206,6 +211,37 @@ class ChangeReportTest extends E2ETest {
         undo.undo();
 
         assertThat(score.elementTypes(ScoreDriver.FIRST_LINE)).as("one Undo removes the note").isEqualTo(before);
+    }
+
+    @Test
+    void testANotePastedInsideATrillRemovesItReportsItAndOneUndoRestoresIt() {
+        var fixture = SongFixture.SPAN_MARKS;
+        score.loadFixture(fixture);
+        var trillNote = fixture.at(Place.TRILL_NOTE);
+        var lineIndex = trillNote.lineIndex();
+        var before = score.elementTypes(lineIndex);
+        assertThat(hasTrill(trillNote)).as("the note starts a trill").isTrue();
+        score.copyWithShortcut(trillNote);
+        score.startPaste();
+
+        app.clickAt(score.insertionPointAfter(trillNote, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        assertThat(score.elementTypes(lineIndex)).as("the note is pasted").hasSize(before.size() + 1);
+        assertThat(hasTrill(trillNote)).as("the trill is removed").isFalse();
+        assertThat(messages.drawnChangeRows()).containsOnly(lineRow(
+            new LineRange(lineIndex, lineIndex), ChangeHeading.TRILLS_REMOVED, ChangeReason.General.PASTE_STRADDLED));
+
+        undo.undo();
+
+        assertThat(score.elementTypes(lineIndex)).as("one Undo removes the note").isEqualTo(before);
+        assertThat(hasTrill(trillNote)).as("one Undo restores the trill").isTrue();
+    }
+
+    private boolean hasTrill(ElementLocation anchor) {
+        return AppDriver.readOnEventThread(() -> score.song().getLine(anchor.lineIndex()).spanRegistry().getSpans()
+            .stream()
+            .anyMatch(span -> span instanceof Trill
+                && span.getAnchorElement() == score.song().elementAt(anchor)));
     }
 
     @Test

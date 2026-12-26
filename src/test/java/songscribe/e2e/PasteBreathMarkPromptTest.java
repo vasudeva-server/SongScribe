@@ -21,6 +21,8 @@ package songscribe.e2e;
 
 import java.util.stream.Stream;
 
+import javax.swing.SwingUtilities;
+
 import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.junit.jupiter.api.Test;
 
@@ -36,11 +38,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * A paste asks first when the clipboard starts with a breath mark and no note stands in front of the
  * place of the paste. "Remove &amp; paste" pastes the rest of the clipboard in one undo step, and Cancel
- * changes nothing.
+ * changes nothing. A paste that cannot go ahead with or without the breath mark shows an alert and
+ * does not ask.
  */
 class PasteBreathMarkPromptTest extends E2ETest {
 
     private static final SongFixture FIXTURE = SongFixture.BREATH_MARK_BETWEEN_NOTES;
+    private static final SongFixture BARLINE_FIXTURE = SongFixture.BREATH_MARK_BEFORE_BARLINE;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -89,6 +93,97 @@ class PasteBreathMarkPromptTest extends E2ETest {
         } finally {
             score.cancelPendingPlacement();
         }
+    }
+
+    @Test
+    void testALoneBreathMarkPastedBeforeTheFirstNoteShowsAnAlertAndKeepsPasteMode() {
+        score.loadFixture(FIXTURE);
+        var cleanTitle = undo.cleanTitle();
+        var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
+        score.copyWithShortcut(FIXTURE.at(Place.BREATH_MARK));
+
+        try {
+            score.startPaste();
+            app.clickAt(score.insertionPointBefore(FIXTURE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+
+            dismissPasteAlert(dialogs.awaitAlert(), Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE);
+
+            assertThat(score.isPlacementPending()).as("the user can pick another point").isTrue();
+            assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("nothing is pasted").isEqualTo(elementsBefore);
+            undo.assertUnmodified(cleanTitle, "after the alert");
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
+    void testAPasteRefusedWithAndWithoutItsBreathMarkShowsOnlyTheAlertOfThePlace() {
+        score.loadFixture(BARLINE_FIXTURE);
+        var cleanTitle = undo.cleanTitle();
+        var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
+        copyTheBreathMarkAndTheBarline();
+
+        try {
+            score.startPaste();
+            app.clickAt(score.insertionPointBefore(
+                BARLINE_FIXTURE.at(Place.BREATH_MARK), ScoreDriver.MIDDLE_STAFF_LINE));
+
+            dismissPasteAlert(dialogs.awaitAlert(), Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK);
+
+            assertThat(score.isPlacementPending()).as("the user can pick another point").isTrue();
+            assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("nothing is pasted").isEqualTo(elementsBefore);
+            undo.assertUnmodified(cleanTitle, "after the alert");
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
+    void testABreathMarkAndABarlinePastedOverTheFirstNoteShowAnAlertAndKeepTheSelection() {
+        score.loadFixture(BARLINE_FIXTURE);
+        var cleanTitle = undo.cleanTitle();
+        var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
+        copyTheBreathMarkAndTheBarline();
+        score.selectNote(BARLINE_FIXTURE.at(Place.FIRST_NOTE));
+        var selectionBefore = score.selection();
+
+        var alert = dialogs.awaitAlertFromMenu(Actions.PASTE_ACTION);
+
+        dismissPasteAlert(alert, Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE);
+        assertThat(score.selection()).as("the selection stays").isEqualTo(selectionBefore);
+        assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("nothing changes").isEqualTo(elementsBefore);
+        undo.assertUnmodified(cleanTitle, "after the alert");
+    }
+
+    @Test
+    void testAPasteOverASelectionThatStartsWithABreathMarkAsksNothing() {
+        score.loadFixture(FIXTURE);
+        var cleanTitle = undo.cleanTitle();
+        var typesBefore = score.elementTypes(ScoreDriver.FIRST_LINE);
+        score.selectRange(FIXTURE.at(Place.BREATH_MARK), FIXTURE.at(Place.LAST_NOTE));
+        app.pressShortcut(Actions.COPY_ACTION);
+        score.selectRange(FIXTURE.at(Place.BREATH_MARK), FIXTURE.at(Place.LAST_NOTE));
+
+        // Queued, so that an alert this paste should not show fails the test and does not hold its thread.
+        SwingUtilities.invokeLater(app.menuItemClick(Actions.PASTE_ACTION));
+        app.robot().waitForIdle();
+
+        assertThat(dialogs.showingAlerts()).as("the breath mark stands where it did, so nothing is asked").isEmpty();
+        assertThat(score.elementTypes(ScoreDriver.FIRST_LINE)).as("the copy replaces what it was copied from")
+            .isEqualTo(typesBefore);
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_PASTE, cleanTitle);
+    }
+
+    private void copyTheBreathMarkAndTheBarline() {
+        score.selectRange(BARLINE_FIXTURE.at(Place.BREATH_MARK), BARLINE_FIXTURE.at(Place.BARLINE));
+        app.pressShortcut(Actions.COPY_ACTION);
+        score.deselectAll();
+    }
+
+    private void dismissPasteAlert(JOptionPaneFixture alert, String messageKey) {
+        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_PASTE));
+        assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.get(messageKey));
+        dialogs.dismissAlert(alert);
     }
 
     private JOptionPaneFixture pasteTheBreathMarkAndTheLastNoteBeforeTheFirstNote() {
