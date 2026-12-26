@@ -90,11 +90,15 @@ test paints the component into an image and checks its pixels, as
 `guides/conventions/testing-e2e.md` states.
 
 **Only an intended change goes to the user**, as a question about how the app
-must look. Send the two images of one song that shows it, from
+must look. Show the two images of one song that shows it, from
 `build/compare-rendering/base` and `build/compare-rendering/current`, and say
 where in them to look and what changed. Wait for the answer. With no intended
 change, ask nothing: mark 8b ✅ when the e2e tests pass, and the comparison where it
 runs.
+
+Send both images with `SendUserFile` and `display` `render`. Where that tool is
+deferred, load it with `ToolSearch`. Where the session does not have it, give both
+paths and offer to `open` them. Run `open` only when the user says yes.
 
 **Mark 8a and 8b separately, and snapshot after each.** The visual gate can wait for
 an answer of the user, so a resume has to be able to see that the suite is through
