@@ -4,10 +4,11 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `report`,
-  `smufl`, `ui/binding`
-- `font`: `AttributionFonts`, `DocumentFont`, `FontDescription`, `FontSize`, `InstalledFonts`,
-  `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
+- Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
+  `report`, `smufl`, `ui/binding`
+- `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
+  `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
+  `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui`: `EditResult`, `FlatLafKey`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
@@ -26,7 +27,7 @@ reviewed.
   `RecordingGraphics2D`, `RestRenderer`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`,
   `StaffElementRenderer`, `StaffHeaderRenderer`
 - `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `KeySignExtents`, `Outline`, `StaffAnchor`
-- `util`: `ClipScope`, `GraphicsState`
+- `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,

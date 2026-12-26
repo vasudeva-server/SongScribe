@@ -246,9 +246,8 @@ the reason for it is still in hand.
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
-  `prefs/Prefs` and `prefs/RecentDocumentsManager` (row 28a), `ui/playback/PlaybackController`
-  (row 26f11), `ui/dialog/BaseDialog`'s visible-dialog counter (row 23a), `ui/action/Actions`
-  (row 24j) and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
+  `ui/playback/PlaybackController` (row 26f11), `ui/dialog/BaseDialog`'s visible-dialog counter
+  (row 23a), `ui/action/Actions` (row 24j) and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
@@ -353,12 +352,36 @@ the reason for it is still in hand.
   `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:223` (25v),
   `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:48` (25x),
   `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
-- **→ Pass 26f9, Pass 26f11.** The bus holds a process listener strongly, and a subscription made with
+- **→ Pass 26f9.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
-  A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The callers: `ui/menu/MenuController.java:82` and
-  `ui/platform/mac/MacNativeMenuController.java:56` (26f9), and
-  `ui/playback/PlaybackController.java:125`, the nested `PrefsListener` (26f11).
+  A pass that judges its caller decides only whether the listener has an owner, not whether it stays
+  reachable. The caller: `ui/platform/mac/MacNativeMenuController.java:56`.
+- **→ Pass 26f9, Pass 26f11, Pass 25v.** Pass 28a made the property of a preference the only report of its
+  change, so no notification on the bus names a preference. `MenuController` follows
+  `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:83`), `PlaybackController` follows the
+  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:115`, `:148`), and
+  `ScoreViewController` follows `PAGE_SIZE` (`ui/component/ScoreViewController.java:145`), each through a
+  process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects that are kept in static
+  fields, and never `Prefs.property` or `Prefs.get`: a new object would put the controller after the
+  Preferences dialog in the order of observers, and the sample of a new instrument would play before the
+  song changes.
+- **→ Pass 26f10.** No test covers that a change of the volume preference reaches the synthesizer.
+  `MidiController.applyVolumeFromPrefs` (`ui/playback/MidiController.java:387`) does nothing without an open
+  receiver, and the observer that calls it registers only when the main window starts. `chosenProgram` (`:188`)
+  reads the store, and `programFor` (`:200`) takes the `MidiProgram` that the key decoded.
+- **→ Pass 26f11, Pass 26f9.** Two e2e tests that pass 28a added are untriaged:
+  `PlaybackTest.testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay` (26f11), and
+  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere` (26f9).
+- **→ Pass 24a.** `UIAction` observes `PLAY_WITH_REPEATS` through its own `Bindings`
+  (`ui/action/UIAction.java:292`, `:316`), and disposes it when its subscription ends (`:327`).
+- **→ Pass 23a.** `DialogGeometry` is a public record in `ui/dialog`, and the value of
+  `PrefsKey.DIALOG_GEOMETRY`. `prefs/PrefsKey.DialogGeometriesKind` (`prefs/PrefsKey.java:298`) converts it, so
+  `DialogGeometryStore` holds no state and no JSON name. The preference is keyed by the simple name of the
+  dialog class.
+- **→ Pass 26f3, Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
+  `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
+  refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
+  store then has no list of keys and cannot write each default.
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
   own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:378`), and
   `invalidateLyricTextViews` filters the batch in its own loop (`:453`). Pass 14b refused a
