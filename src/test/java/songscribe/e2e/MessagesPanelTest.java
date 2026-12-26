@@ -47,6 +47,7 @@ import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.layout.ElementHitGeometry;
 import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
@@ -520,7 +521,7 @@ class MessagesPanelTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(repeat.lineIndex());
             var layoutResult = lineComponent.requireLayoutResult();
-            var rectSs = layoutResult.elementHitRectSs(score.song().elementAt(repeat));
+            var rectSs = ElementHitGeometry.elementHitRectSs(layoutResult, score.song().elementAt(repeat));
 
             return score.layoutRectInLine(lineComponent, rectSs);
         });

@@ -24,7 +24,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
 import songscribe.dom.DynamicAttachment;
-import songscribe.layout.LayoutResult.DecorationLayout;
+import songscribe.layout.DecorationLayout;
 import songscribe.util.GraphicsState;
 
 public final class DynamicMarkingRenderer {
@@ -41,7 +41,7 @@ public final class DynamicMarkingRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame.InLine frame,
-        PlacedAttachment<DynamicAttachment, DecorationLayout> placed,
+        PlacedAttachment<DynamicAttachment, DecorationLayout.Plain> placed,
         Graphics2D g2
     ) {
         var glyph = placed.attachment().getType().getGlyph();

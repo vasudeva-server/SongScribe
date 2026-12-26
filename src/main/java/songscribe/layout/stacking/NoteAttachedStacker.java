@@ -285,7 +285,7 @@ public class NoteAttachedStacker {
             var bounds = stemLayout == null
                 ? computeNoteBounds(element)
                 : headBounds(element).union(
-                    new NoteBounds(stemLayout.topYSs(), stemLayout.bottomYSs()));
+                    new NoteBounds(stemLayout.tipYSs(), stemLayout.tipYSs()));
 
             var noteheadFootprint =
                 new Footprint(column.getXSs(), element.getType().getElementWidthSs());

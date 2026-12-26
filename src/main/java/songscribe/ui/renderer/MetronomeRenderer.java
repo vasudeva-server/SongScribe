@@ -23,7 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.MetronomeAttachment;
-import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
+import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.MetronomeContent;
 
 public abstract class MetronomeRenderer {

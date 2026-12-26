@@ -489,19 +489,6 @@ the reason for it is still in hand.
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:107` and
   `NoteAttachedStacker`.
-- **→ Pass 18m.** Each record of `LayoutResult.DecorationLayout` has a second method beside `shiftedBy`,
-  `movedTo`, which keeps the vertical values and takes a new horizontal place. `DisplacedDecorations`
-  (`layout/stacking/DisplacedDecorations.java`) is its caller. A type for the box must keep both methods.
-- **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
-  name, and it is not a test of `EndingBracketGeometry` (18i5).
-- **→ Pass 18m.** `SlideLayout` and `TieLayout` (`layout/TieLayout.java`) are top-level types, and each is
-  both the computed geometry of its mark and the result that `LayoutResult` stores. Do not nest either in
-  `LayoutResult`: the two would then depend on each other. Do not move the computation of either to a class
-  of its own. The constructor of `SlideLayout.Glissando` is private, and only the factory beside it stops a
-  glissando that is too short to draw. The constructor of `TieLayout` is private, and only `TieLayout.of`
-  (`:116`) seats a tie and refuses one with no room. A public record `TieLayout` beside a class that computes
-  it was refused: every reader and test could then build a tie that no rule seated.
-  `LayoutResult.tieLayouts()` therefore holds no layout for a tie that `of` refused.
 - **→ Pass 18o, 18q.** `LineColumns.displacedBy` constructs copies from placed columns, and is not a writer of a
   column's X. Keep it a construction, outside the placing operation `HorizontalPlacement.of`. The shift is in
   the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
@@ -511,22 +498,6 @@ the reason for it is still in hand.
   the width that the element answers. `StaffElementRun.glyphWidthSs(index, startKey)`
   (`dom/StaffElementRun.java:779`) gives that width; add no substitute element. Spacing and lyric code that reads columns by index takes the list of
   `LineColumns.columns()`.
-- **→ Pass 18m.** `LayoutResult` (`layout/LayoutResult.java`) owns the floor that makes a line's painted
-  extents reach every staff position, as two private constants, and `paintLineHeightSs` is the one line
-  height, which `StaffLinesLayout` and `LineComponent` read. Pass 18e refused `engraving/Staff` as the home
-  of the floor, because only the painted extents apply it.
-- **→ Pass 18m.** `LayoutResult` holds the `HorizontalPlacement` (the columns, with their nudges applied, the `StaffHeader`,
-  the `StaffFit`, the pinned element and the placed cautionary; `HorizontalPlacement.Placed` hands out the nudges). A reader that holds a layout asks it (`staffHeader()`,
-  `cautionaryPlacement()`, `isPinnedAtStaffEnd`) and derives none of them.
-- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:112,133`, seven
-  delegates at `:340-412`). Remove the delegation, so that its callers hold a tester:
-  `LineComponent.java:616,623,630`, `PreviewElementOverlay.java:82`, `InsertionMarkerOverlay.java:82`,
-  `PreviewElementManager.java:455,456`, `InsertionPointMode.java:338`. The tester reads the line from the
-  result; give no method a line of its own again. Hit resolution (18p) comes after
-  Layout result. `LayoutResult.elementHitRectSs` (`:190-192`)
-  delegates in the same way to `ElementHitGeometry`, a type of Hit resolution. Its callers are
-  `HitRegionBuilder.java:95`, `LineSelectionHandler.java:175`, and in the e2e tree
-  `ScoreDriver.java:659`, `MessagesPanelTest.java:523` and `MessagesPanelDriver.java:309`.
 - **→ Pass 18n.** `StackingUtils.STAFF_TOP_Y_SS` and `STAFF_BOT_Y_SS` (`layout/stacking/StackingUtils.java`)
   derive from `StaffPosition.OUTERMOST_STAFF_LINE_SP * Staff.HALF_SPACE_SS` the Y that `Staff.STAFF_HALF_SS`
   gives. `TupletGeometry` and `OpticalSpacing` read `Staff.STAFF_HALF_SS`.
@@ -543,17 +514,6 @@ the reason for it is still in hand.
   half stroke, arm depth or stem offset in a reader.
 - **→ Pass 18p.** `LayoutHitTesterTest.testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast` was added by
   pass 18i3 and is untriaged.
-- **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
-  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:629`), and
-  `TupletGeometry.BracketFrame.from(…, LayoutResult)` goes. Until then `BracketFrame` is a class with a private
-  constructor, because its extent and its layout both state the anchor X and the width.
-  `TupletGeometry.BracketExtent`, with its producer `of(…)`, stays in Tuplet geometry (reviewed) and is the type
-  that the layout entry stores. It is a class with a private constructor too: a record would accept a run
-  narrower than the least width, by which `clearanceChord` and `Sloped.topYAtSs` divide. The stacker (18n) writes the edges when it places the tuplet, and the
-  renderer and the hit region read them.
-  The entry takes its highest Y over the ink of the bracket (`BracketExtent.inkFootprint`).
-  `LayoutResult.DecorationLayout.Sloped.highestYSs` reads the height only over the run, so for a steep rising
-  bracket the height of the line's content misses the top of the right arm by about 0.25 staff spaces.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of
   constants and static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.
@@ -709,16 +669,10 @@ the reason for it is still in hand.
   engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionSpacingCalculatorTest`,
   `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
-- **→ Pass 18m.** The constructor of `LayoutResult` uses `HitRegistry.EMPTY` (`layout/LayoutResult.java:111`)
-  as a placeholder until `withHitRegistry` (`:136`) attaches the registry of the line. A built line always
-  has the region of its staff line, so nothing else needs an empty registry. Without the placeholder,
-  `HitRegistry.EMPTY` has no reader: delete it.
-- **→ Pass 18p.** Until pass 18m removes it, the delegate `LayoutResult.elementHitRectSs`
-  (`layout/LayoutResult.java:190-192`) is the one caller of `ElementHitGeometry.elementHitRectSs`
-  (`layout/ElementHitGeometry.java:44`, package-private). Decide where the click rectangle of an element is
-  built. It is the region of an element (`layout/HitRegionBuilder.java:95`) and also the box of a flagged
-  lint mark (`ui/component/score/LineSelectionHandler.java:175`), so `HitRegionBuilder` is not its only
-  reader. It cannot move to `hit`, which may not import `layout`.
+- **→ Pass 18p.** Decide where the click rectangle of an element is built
+  (`ElementHitGeometry.elementHitRectSs`). It is both the region of an element in `HitRegionBuilder` and the
+  box of a flagged lint mark in `LineSelectionHandler`, so `HitRegionBuilder` is not its only reader. It
+  cannot move to `hit`, which may not import `layout`.
 - **→ Pass 18p, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
@@ -739,19 +693,6 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:526`) and `Sloped` (`:585`)
-  need a type for the box. `Typeset` stores no width or height: it answers both from
-  `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
-  must not give `Typeset` stored dimensions. The constructors of `Plain` and `Sloped` pass the limit of four
-  parameters (`.claude/rules/java.md`), and the review of pass 18k left them to this row for that reason.
-- **→ Pass 18m.** `LayoutResult` holds the lyric layout of the line whole, as one `LyricLayoutBuilder.Result`,
-  and its builder takes that `Result` as a parameter of `build`. Add no lyric field, setter or default to the
-  builder: a call that leaves one out compiles, and the line then silently has no lyrics.
-- **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
-  box of every annotation (`LayoutResult.java:91`). That is an upper bound: the squiggle hangs from the
-  last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
-  and it sets the spacing between staff lines (`ui/component/score/StaffLinesLayout.java:100`), so a change
-  alters how songs are laid out and is a question for the user.
 - **→ Pass 19h.** `DecorationContentRenderer.draw` is the one loop that draws every `DecorationContent`; it
   switches on `TextItem` and `GlyphItem`. Do not merge the two into one record of a string and a font: the
   `SMuFLGlyph` would become a private-use `String` inside `layout`, and the music font would be a second
@@ -886,10 +827,7 @@ the reason for it is still in hand.
   the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
   were added by pass 19e and are untriaged. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
   only fixture whose marks stand over key signs, so `scripts/compare-rendering.sh` sees them only there.
-- **→ Pass 18m.** `LayoutResult.BeamLayout.stemInsetSs` (`layout/LayoutResult.java:467`) answers how far short of
-  its tip the stem of a member of a beam is drawn. It reads only the two layout records, so it stays there and not
-  on `BeamMetrics`. A reader computes no inset of its own.
-- **→ Pass 18m, Pass 18o, Pass 18q, Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
+- **→ Pass 18o, Pass 18q, Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
   signature: each sign with its X from the left edge of the run, and the width of the run. `KeySignatureExtent` is
   deleted. Walk no list of signs to add up a width or an X, and store no pair of keys to ask for them again.
 - **→ Pass 25r.** `e2e/LineOverlayTest.testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem` was added by pass

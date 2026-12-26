@@ -74,7 +74,7 @@ final class HitRegionDriver {
     Rectangle fallBoundsInLine(ElementLocation noteLocation) {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(noteLocation.lineIndex());
-            var note = score.song().elementAt(noteLocation);
+            var note = (NoteElement) score.song().elementAt(noteLocation);
             var fall = (SlideLayout.Fall) requireNonNull(
                 lineComponent.requireLayoutResult().getSlideLayout(note), "the note owns no drawn slide");
 
@@ -190,7 +190,7 @@ final class HitRegionDriver {
      * <p>It reads a live line component, so call it on the event thread.
      */
     private List<Point> hitPixelsOnEventThread(LineComponent lineComponent, HitTarget target) {
-        var registry = lineComponent.requireLayoutResult().getHitRegistry();
+        var registry = lineComponent.requireHitRegistry();
         var pixelsPerSs = score.scoreView().getViewScale().viewPxPerSs();
         var hits = new ArrayList<Point>();
 

@@ -95,7 +95,7 @@ class PreviewArticulationTest extends UnitTest {
         });
     }
 
-    private static LayoutResult.DecorationLayout placementOf(
+    private static DecorationLayout placementOf(
         NoteElement note, ArticulationType type, DecorationLayouts layouts) {
 
         var articulation = note.findArticulation(type);

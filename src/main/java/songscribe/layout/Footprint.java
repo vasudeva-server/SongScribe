@@ -38,6 +38,10 @@ public record Footprint(double xSs, double widthSs) {
         return xSs + widthSs;
     }
 
+    public Footprint shiftedBy(double offsetSs) {
+        return new Footprint(xSs + offsetSs, widthSs);
+    }
+
     public Footprint expandedBy(double marginSs) {
         return new Footprint(xSs - marginSs, widthSs + 2 * marginSs);
     }

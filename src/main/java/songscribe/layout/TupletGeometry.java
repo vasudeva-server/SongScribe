@@ -26,6 +26,7 @@ import java.util.List;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
+import songscribe.dom.UserOffset;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
@@ -120,12 +121,6 @@ public final class TupletGeometry {
             this.arms = arms;
         }
 
-        /** As {@link #of(Footprint, LineColumns.SpanColumns)}, for a bracket that no user offset moves. */
-        public static BracketExtent of(LineColumns.SpanColumns columns) {
-            return of(
-                Footprint.spanning(columns.anchorColumn().getXSs(), columns.endColumn().getXSs()), columns);
-        }
-
         /**
          * The path of the left arm stands {@link TupletMetrics#ARM_EXTENSION_SS} left of the anchor
          * element's bound edge, and that of the right arm the same distance right of the end
@@ -135,15 +130,16 @@ public final class TupletGeometry {
          * of the returned {@link #run}, and the end element's at its right end, so a widened run
          * moves the right arm out with it.
          *
-         * @param elementRun from the X of the anchor element to the X of the end element, as the
-         *                   bracket is drawn
-         * @param columns    the columns of those two elements; the arms are placed from their head
-         *                   and stem, not at the columns' own X
-         * @return an extent whose {@link #run} starts where {@code elementRun} does and is as wide,
-         *         but never narrower than {@value TupletGeometry#MIN_RUN_WIDTH_SS} staff spaces
+         * @param columns the columns of the anchor element and the end element; the arms are placed
+         *                from their head and stem, not at the columns' own X
+         * @return an extent that no user offset moves, whose {@link #run} reaches from the X of the
+         *         anchor column to the X of the end column, but is never narrower than
+         *         {@value TupletGeometry#MIN_RUN_WIDTH_SS} staff spaces
          */
-        public static BracketExtent of(Footprint elementRun, LineColumns.SpanColumns columns) {
-            var run = new Footprint(elementRun.xSs(), Math.max(MIN_RUN_WIDTH_SS, elementRun.widthSs()));
+        public static BracketExtent of(LineColumns.SpanColumns columns) {
+            var anchorXSs = columns.anchorColumn().getXSs();
+            var run = new Footprint(
+                anchorXSs, Math.max(MIN_RUN_WIDTH_SS, columns.endColumn().getXSs() - anchorXSs));
             var leftArmXSs = run.xSs() + boundEdgeOffsetSs(columns.anchorColumn(), SpanEnd.LEFT)
                 - TupletMetrics.ARM_EXTENSION_SS;
             var rightArmXSs = run.rightXSs() + boundEdgeOffsetSs(columns.endColumn(), SpanEnd.RIGHT)
@@ -167,6 +163,10 @@ public final class TupletGeometry {
         /** From the left edge of the left arm's stroke to the right edge of the right arm's stroke. */
         public Footprint inkFootprint() {
             return arms.expandedBy(TupletMetrics.BRACKET_STROKE_SS / 2);
+        }
+
+        public BracketExtent shiftedBy(double dxSs) {
+            return new BracketExtent(run.shiftedBy(dxSs), arms.shiftedBy(dxSs));
         }
 
         /**
@@ -286,25 +286,92 @@ public final class TupletGeometry {
     public record ScriptObstacle(double topYSs, double centerXSs) {}
 
     /** A laid-out tuplet's bracket in layout space. */
-    public static final class BracketFrame {
+    public static final class BracketFrame implements DecorationLayout {
 
         private final BracketExtent extent;
-        private final LayoutResult.DecorationLayout.Sloped layout;
+        private final Style style;
+        private final double topYSs;
+        private final double riseSs;
 
-        private BracketFrame(BracketExtent extent, LayoutResult.DecorationLayout.Sloped layout) {
+        private BracketFrame(BracketExtent extent, Style style, double topYSs, double riseSs) {
             this.extent = extent;
-            this.layout = layout;
+            this.style = style;
+            this.topYSs = topYSs;
+            this.riseSs = riseSs;
         }
 
-        public static BracketFrame from(
-            Tuplet tuplet, LayoutResult.DecorationLayout.Sloped layout, LayoutResult layoutResult
-        ) {
-            var columns = new LineColumns.SpanColumns(
-                layoutResult.requireElementColumn(tuplet.getAnchorElement()),
-                layoutResult.requireElementColumn(tuplet.getEndElement()));
-            var extent = BracketExtent.of(new Footprint(layout.xSs(), layout.widthSs()), columns);
+        /** A frame whose bracket line clears {@code obstacles} by the margin of {@code style}. */
+        public static BracketFrame clearing(
+            BracketExtent extent, Style style, List<ColumnObstacle> obstacles) {
 
-            return new BracketFrame(extent, layout);
+            var clearance = extent.clearanceChord(obstacles);
+
+            return new BracketFrame(
+                extent,
+                style,
+                clearance.yStartSs() - style.marginSs() - style.heightSs(),
+                clearance.yEndSs() - clearance.yStartSs());
+        }
+
+        public Style style() {
+            return style;
+        }
+
+        /** The left end of the run that the slope is expressed over. */
+        @Override
+        public double xSs() {
+            return extent.run().xSs();
+        }
+
+        /** The top of the box at {@link #xSs}. */
+        @Override
+        public double ySs() {
+            return topYSs;
+        }
+
+        @Override
+        public double widthSs() {
+            return extent.run().widthSs();
+        }
+
+        @Override
+        public double heightSs() {
+            return style.heightSs();
+        }
+
+        /** The horizontal room that the mark takes, which a mark stacked over it clears. */
+        public Footprint reservedFootprint() {
+            return switch (style) {
+                case BRACKETED -> extent.inkFootprint();
+                case NUMBER_ONLY -> extent.run();
+            };
+        }
+
+        /** Over the whole of {@link #reservedFootprint}. */
+        @Override
+        public double highestYSs() {
+            var reserved = reservedFootprint();
+
+            return Math.min(boxTopYAtSs(reserved.xSs()), boxTopYAtSs(reserved.rightXSs()));
+        }
+
+        /** Over the whole of {@link #reservedFootprint}. */
+        @Override
+        public double lowestYSs() {
+            var reserved = reservedFootprint();
+
+            return Math.max(boxTopYAtSs(reserved.xSs()), boxTopYAtSs(reserved.rightXSs())) + heightSs();
+        }
+
+        @Override
+        public BracketFrame shiftedBy(UserOffset offset) {
+            return new BracketFrame(
+                extent.shiftedBy(offset.xSs().value()), style, topYSs + offset.ySs().value(), riseSs);
+        }
+
+        /** The vertical values stay, the rise over the whole run included. */
+        public BracketFrame movedTo(BracketExtent movedExtent) {
+            return new BracketFrame(movedExtent, style, topYSs, riseSs);
         }
 
         public double leftArmXSs() {
@@ -320,7 +387,7 @@ public final class TupletGeometry {
             return extent.inkFootprint();
         }
 
-        public double numberCenterXSs(Style style) {
+        public double numberCenterXSs() {
             var middleXSs = (leftArmXSs() + rightArmXSs()) / 2;
 
             return switch (style) {
@@ -329,8 +396,9 @@ public final class TupletGeometry {
             };
         }
 
+        /** The slope holds past both ends of the run, so an X outside it extrapolates the slope. */
         public double boxTopYAtSs(double xSs) {
-            return layout.topYAtSs(xSs);
+            return topYSs + riseSs / widthSs() * (xSs - xSs());
         }
 
         public double bracketLineYAtSs(double xSs) {

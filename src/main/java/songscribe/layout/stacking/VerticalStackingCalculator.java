@@ -39,7 +39,7 @@ public class VerticalStackingCalculator {
     /**
      * @param builder the line that its columns lay out must be in its song
      */
-    public void calculate(LayoutResult.Builder builder) {
+    public LayoutResult.LineHeights calculate(LayoutResult.Builder builder) {
         var context = new StackingContext(builder);
 
         var noteAttachedExtents = new StaffExtents();
@@ -130,9 +130,7 @@ public class VerticalStackingCalculator {
         var contentAboveStaffSs = Math.max(0.0, -highestYSs - Staff.STAFF_HALF_SS);
         var markDepthBelowLyricsSs = lowestYSs - lyricBandBottomYSs;
 
-        builder.setContentAboveStaffSs(contentAboveStaffSs);
-        builder.setContentBelowStaffSs(contentBelowStaffSs);
-        builder.setMarkDepthBelowLyricsSs(markDepthBelowLyricsSs);
+        return new LayoutResult.LineHeights(contentAboveStaffSs, contentBelowStaffSs, markDepthBelowLyricsSs);
     }
 
     private static void reserveKeyChangeSigns(LayoutResult.Builder builder, StaffExtents extents) {

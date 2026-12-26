@@ -28,6 +28,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.UserOffset;
 import songscribe.engraving.AttributionMetrics;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.LayoutResult;
@@ -107,11 +108,8 @@ public class SystemStacker {
         var xSs = builder.staffHeader().rightEdgeXSs()
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
 
-        var placed = systemLayer.reserve(content.regions(), xSs, new StaffAnchor(
-            Direction.UP, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS));
-
-        builder.decorationLayouts().putSongTempoMark(
-            LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putSongTempoMark(systemLayer.reserveTypeset(content, xSs, new StaffAnchor(
+            Direction.UP, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS)));
     }
 
     /** It takes no room from a key sign, only from a mark that stands higher to clear one. */
@@ -122,13 +120,13 @@ public class SystemStacker {
 
         var creditsLayer = new StackingLayer(
             systemLayer.extents().without(keySignExtents), builder.decorationLayouts());
-        var placed = creditsLayer.reserve(content.regions(), xSs, new StaffAnchor(
+        var block = creditsLayer.reserveTypeset(content, xSs, new StaffAnchor(
             Direction.UP,
             StackingUtils.TOP_STAFF_LINE_POSITION,
             AttributionMetrics.BOTTOM_MARGIN_SS));
 
         builder.decorationLayouts().putAttribution(
-            LayoutResult.DecorationLayout.Typeset.of(placed, content), song.getAttributionUserYOffsetSs());
+            block.shiftedBy(UserOffset.vertical(song.getAttributionUserYOffsetSs())));
     }
 
     private void stackMetronome(
@@ -180,11 +178,8 @@ public class SystemStacker {
             ? ANNOTATION_MARGIN_SS
             : BELOW_LYRICS_ANNOTATION_MARGIN_SS;
 
-        var placed = systemLayer.reserve(content.regions(), xSs,
-            new StaffAnchor(placement, staffPosition, marginSs));
-
-        builder.decorationLayouts().putAnnotation(
-            annotation,LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putAnnotation(annotation,
+            systemLayer.reserveTypeset(content, xSs, new StaffAnchor(placement, staffPosition, marginSs)));
     }
 
     private void stackMetronomeAttachment(
@@ -206,10 +201,7 @@ public class SystemStacker {
             case TempoChangeAttachment ignored -> TEMPO_MARGIN_SS;
         };
 
-        var placed = systemLayer.reserve(
-            content.regions(), xSs, new StaffAnchor(Direction.UP, staffPosition, marginSs));
-
-        builder.decorationLayouts().putMetronome(
-            attachment,LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putMetronome(attachment,
+            systemLayer.reserveTypeset(content, xSs, new StaffAnchor(Direction.UP, staffPosition, marginSs)));
     }
 }

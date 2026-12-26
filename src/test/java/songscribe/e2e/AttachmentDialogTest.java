@@ -298,8 +298,7 @@ class AttachmentDialogTest extends E2ETest {
             var annotation = requireNonNull(
                 score.song().elementAt(note).findAttachment(AttachmentKind.ANNOTATION), "the note holds no annotation");
             var layoutResult = score.lineComponentOf(ScoreDriver.FIRST_LINE).requireLayoutResult();
-            var annotationLayout = requireNonNull(
-                layoutResult.decorationLayouts().getDecorationLayout(annotation), "the layout draws no annotation");
+            var annotationLayout = layoutResult.decorationLayouts().requireAnnotation(annotation);
 
             var box = score.layoutRectInLine(
                 score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationLayout.inkRectSs());

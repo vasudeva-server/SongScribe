@@ -59,10 +59,7 @@ public final class HitRegionBuilder {
     private HitRegionBuilder() {
     }
 
-    /**
-     * @param layoutResult that line's finished layout — every map this reads must already
-     *                     be populated
-     */
+    /** @param layoutResult the layout of {@code line} */
     public static HitRegistry build(Line line, LayoutResult layoutResult) {
         var builder = HitRegistry.builder();
 
@@ -91,7 +88,8 @@ public final class HitRegionBuilder {
         HitRegistry.Builder builder) {
 
         for (var element : line.getElements()) {
-            addRegion(builder, layoutResult.elementHitRectSs(element), new HitTarget.Element(element));
+            var rectSs = ElementHitGeometry.elementHitRectSs(layoutResult, element);
+            addRegion(builder, rectSs, new HitTarget.Element(element));
         }
     }
 
@@ -113,14 +111,22 @@ public final class HitRegionBuilder {
     }
 
     private static void addHairpins(LayoutResult layoutResult, HitRegistry.Builder builder) {
-        for (var entry : layoutResult.decorationLayouts().<Hairpin>getDecorationLayoutsByType(Hairpin.class)) {
-            addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Hairpin(entry.getKey()));
+        for (var entry : layoutResult.decorationLayouts().plainsOf(Hairpin.class)) {
+            var layout = entry.getValue();
+            addRegion(
+                builder,
+                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
+                new HitTarget.Hairpin(entry.getKey()));
         }
     }
 
     private static void addEndings(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().endings().entrySet()) {
-            addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Ending(entry.getKey()));
+            var layout = entry.getValue();
+            addRegion(
+                builder,
+                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
+                new HitTarget.Ending(entry.getKey()));
         }
     }
 
@@ -164,9 +170,10 @@ public final class HitRegionBuilder {
             }
 
             for (var articulation : note.getArticulations()) {
+                var layout = decorationLayouts.requirePlain(articulation);
                 addRegion(
                     builder,
-                    decorationHitRectSs(decorationLayouts.requireDecorationLayout(articulation)),
+                    decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
                     new HitTarget.Articulation(note, articulation.getType()));
             }
         }
@@ -188,8 +195,12 @@ public final class HitRegionBuilder {
     }
 
     private static void addTrills(LayoutResult layoutResult, HitRegistry.Builder builder) {
-        for (var entry : layoutResult.decorationLayouts().<Trill>getDecorationLayoutsByType(Trill.class)) {
-            addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Trill(entry.getKey()));
+        for (var entry : layoutResult.decorationLayouts().plainsOf(Trill.class)) {
+            var layout = entry.getValue();
+            addRegion(
+                builder,
+                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
+                new HitTarget.Trill(entry.getKey()));
         }
     }
 
@@ -199,8 +210,7 @@ public final class HitRegionBuilder {
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
-            addRegion(builder, tupletHitShapeSs(tuplet, layoutResult, entry.getValue()),
-                new HitTarget.Tuplet(tuplet));
+            addRegion(builder, tupletHitShapeSs(tuplet, entry.getValue()), new HitTarget.Tuplet(tuplet));
         }
     }
 
@@ -256,23 +266,17 @@ public final class HitRegionBuilder {
      * The margin is part of the clickable area for thin markings only. Attachments take the bare
      * box; see {@link #addAttachments}.
      */
-    private static Rectangle2D.Double decorationHitRectSs(LayoutResult.DecorationLayout layout) {
-        var rectSs = layout.inkRectSs();
-        rectSs.height += layout.marginSs();
+    private static Rectangle2D.Double decorationHitRectSs(Rectangle2D.Double inkRectSs, double marginSs) {
+        inkRectSs.height += marginSs;
 
-        return rectSs;
+        return inkRectSs;
     }
 
     /** A tilted bracket takes in no empty corners, and the whole tuplet is one target. */
-    private static Shape tupletHitShapeSs(
-        Tuplet tuplet,
-        LayoutResult layoutResult,
-        LayoutResult.DecorationLayout.Sloped layout) {
-
-        var frame = TupletGeometry.BracketFrame.from(tuplet, layout, layoutResult);
+    private static Shape tupletHitShapeSs(Tuplet tuplet, TupletGeometry.BracketFrame frame) {
         var numberRectSs = tupletNumberRectSs(tuplet, frame);
 
-        if (TupletGeometry.Style.from(tuplet) == TupletGeometry.Style.NUMBER_ONLY) {
+        if (frame.style() == TupletGeometry.Style.NUMBER_ONLY) {
             return numberRectSs;
         }
 
@@ -299,7 +303,7 @@ public final class HitRegionBuilder {
     }
 
     private static Rectangle2D.Double tupletNumberRectSs(Tuplet tuplet, TupletGeometry.BracketFrame frame) {
-        var centerXSs = frame.numberCenterXSs(TupletGeometry.Style.from(tuplet));
+        var centerXSs = frame.numberCenterXSs();
         var inkWidthSs = TupletGeometry.numberInkWidthSs(tuplet.getGrade());
 
         return new Rectangle2D.Double(

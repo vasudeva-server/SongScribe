@@ -236,7 +236,7 @@ class KeySignatureClearanceTest extends UnitTest {
         }
     }
 
-    private static LayoutResult.DecorationLayout creditsOf(LayoutResult layout) {
+    private static DecorationLayout creditsOf(LayoutResult layout) {
         var credits = layout.decorationLayouts().attribution();
         assertThat(credits).isNotNull();
 
@@ -290,7 +290,7 @@ class KeySignatureClearanceTest extends UnitTest {
             .toList();
     }
 
-    private static List<BBox> regionsSs(MarkRegions regions, LayoutResult.DecorationLayout placed) {
+    private static List<BBox> regionsSs(MarkRegions regions, DecorationLayout placed) {
         return regions.all().stream()
             .map(region -> {
                 var footprint = region.footprintAt(placed.xSs());

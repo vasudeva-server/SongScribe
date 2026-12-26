@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +39,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.Beam;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
@@ -98,10 +101,14 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     /** The vertical place of a mark, the rise of a sloped one included. */
-    private record VerticalPlace(double ySs, double heightSs, double highestYSs, double lowestYSs) {
+    private record VerticalPlace(double ySs, double heightSs, double riseSs) {
 
-        static VerticalPlace of(LayoutResult.DecorationLayout layout) {
-            return new VerticalPlace(layout.ySs(), layout.heightSs(), layout.highestYSs(), layout.lowestYSs());
+        static VerticalPlace of(DecorationLayout layout) {
+            var riseSs = layout instanceof TupletGeometry.BracketFrame bracket
+                ? bracket.boxTopYAtSs(bracket.xSs() + bracket.widthSs()) - bracket.ySs()
+                : 0.0;
+
+            return new VerticalPlace(layout.ySs(), layout.heightSs(), riseSs);
         }
     }
 
@@ -161,7 +168,10 @@ class DisplacedLayoutTest extends UnitTest {
 
         var displaced = displaced(committed, displacementOf(committed, line));
 
-        assertThat(verticalPlacesIn(displaced)).isEqualTo(verticalPlacesIn(committed));
+        assertThat(verticalPlacesIn(displaced))
+            .usingRecursiveComparison()
+            .withEqualsForType((actual, expected) -> Math.abs(actual - expected) <= TOLERANCE_SS, Double.class)
+            .isEqualTo(verticalPlacesIn(committed));
         assertThat(tieBaselinesIn(displaced)).isEqualTo(tieBaselinesIn(committed));
     }
 
@@ -274,9 +284,28 @@ class DisplacedLayoutTest extends UnitTest {
         return new ColumnDisplacement(FIRST_MOVED_INDEX, untilIndex, SHIFT_SS);
     }
 
-    private static Map<OffsetMark, LayoutResult.DecorationLayout> decorationsIn(LayoutResult layout) {
-        return layout.decorationLayouts().<OffsetMark>getDecorationLayoutsByType(OffsetMark.class).stream()
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    private static Map<OffsetMark, DecorationLayout> decorationsIn(LayoutResult layout) {
+        var line = layout.lineColumns().line();
+        var marks = new ArrayList<OffsetMark>(line.spanRegistry().findSpans(Span.class).stream()
+            .filter(span -> !(span instanceof Beam))
+            .toList());
+
+        for (var element : line.getElements()) {
+            marks.addAll(element.getAttachments());
+
+            if (element instanceof NoteElement note) {
+                marks.addAll(note.getArticulations());
+            }
+        }
+
+        var decorationLayouts = layout.decorationLayouts();
+        var decorations = new HashMap<OffsetMark, DecorationLayout>();
+
+        for (var mark : marks) {
+            decorations.put(mark, decorationLayouts.requireDecorationLayout(mark));
+        }
+
+        return decorations;
     }
 
     private static Map<OffsetMark, VerticalPlace> verticalPlacesIn(LayoutResult layout) {

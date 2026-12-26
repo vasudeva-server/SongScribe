@@ -34,6 +34,7 @@ import songscribe.dom.OffsetMark;
 import songscribe.dom.Tuplet;
 import songscribe.layout.Beaming;
 import songscribe.layout.Chord;
+import songscribe.layout.DecorationLayout;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.EndingBracketGeometry;
@@ -103,8 +104,6 @@ public class StructuralStacker {
     private void stackTuplets(LineColumns lineColumns, LayoutResult.Builder builder) {
         for (var tuplet : lineColumns.line().spanRegistry().findSpans(Tuplet.class)) {
             var style = TupletGeometry.Style.from(tuplet);
-            var heightSs = style.heightSs();
-            var marginSs = style.marginSs();
             var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
 
             var obstacles = collectNonRestSpannedColumns(tuplet, lineColumns).stream()
@@ -114,24 +113,15 @@ public class StructuralStacker {
 
             // The box is placed against the clearance line verbatim: combining it with the flat note
             // skyline (the expanded extents query) would flatten an ascending bracket up to its peak.
-            var clearance = extent.clearanceChord(obstacles);
-            var dySs = clearance.yEndSs() - clearance.yStartSs();
-            var finalLeftYSs = clearance.yStartSs() - marginSs - heightSs;
-
-            var run = extent.run();
-            var layout = new LayoutResult.DecorationLayout.Sloped(
-                run.xSs(), finalLeftYSs, dySs, run.widthSs(), heightSs, marginSs);
-            var reserved = switch (style) {
-                case BRACKETED -> extent.inkFootprint();
-                case NUMBER_ONLY -> run;
-            };
+            var layout = TupletGeometry.BracketFrame.clearing(extent, style, obstacles);
+            var reserved = layout.reservedFootprint();
             var leftXSs = reserved.xSs();
             var rightXSs = reserved.rightXSs();
 
             // The reservation keeps the slope, so that a later mark above the low end of the bracket
             // is not pushed up to the height of the high end.
             structuralLayer.extents().reserveSloped(Direction.UP, new Chord(
-                leftXSs, rightXSs, layout.topYAtSs(leftXSs), layout.topYAtSs(rightXSs)));
+                leftXSs, rightXSs, layout.boxTopYAtSs(leftXSs), layout.boxTopYAtSs(rightXSs)));
 
             builder.decorationLayouts().putTuplet(tuplet, layout);
         }
@@ -145,7 +135,7 @@ public class StructuralStacker {
         if (column.beaming() == Beaming.BEAMED
             && element instanceof NoteElement note
             && note.isStemUp()) {
-            return context.getBuilder().requireStemLayout(note).topYSs();
+            return context.getBuilder().requireStemLayout(note).tipYSs();
         }
 
         return naturalTopYSs;
@@ -168,7 +158,7 @@ public class StructuralStacker {
                 continue;
             }
 
-            var layout = builder.decorationLayouts().requireDecorationLayout(articulation);
+            var layout = builder.decorationLayouts().requirePlain(articulation);
 
             obstacles.add(
                 new TupletGeometry.ScriptObstacle(layout.ySs(), layout.xSs() + layout.widthSs() / 2.0));
@@ -291,11 +281,11 @@ public class StructuralStacker {
             var anchor = new StaffAnchor(
                 Direction.UP, ending.getAnchorElement().seatSp(), ENDING_MARGIN_SS);
 
-            var placed = structuralLayer.reserve(
+            var topYSs = structuralLayer.reserve(
                 regions, brackets.inkFootprint().xSs(), anchor);
 
             builder.decorationLayouts().putEnding(
-                ending, LayoutResult.DecorationLayout.Volta.of(placed, brackets));
+                ending, new DecorationLayout.Volta(topYSs, anchor.marginSs(), brackets));
         }
     }
 

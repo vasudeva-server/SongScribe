@@ -30,21 +30,20 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Ending;
+import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.OffsetMark;
-import songscribe.dom.Ss;
 import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
 import songscribe.error.RuntimeError;
-import songscribe.layout.LayoutResult.DecorationLayout;
-import songscribe.layout.LayoutResult.DecorationLayout.Plain;
-import songscribe.layout.LayoutResult.DecorationLayout.Sloped;
-import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
-import songscribe.layout.LayoutResult.DecorationLayout.Volta;
+import songscribe.layout.DecorationLayout.Plain;
+import songscribe.layout.DecorationLayout.Typeset;
+import songscribe.layout.DecorationLayout.Volta;
+import songscribe.layout.TupletGeometry.BracketFrame;
 
 /**
  * The decoration layouts of one line, as the stacking pass placed them. A tuplet's is always a
- * {@link Sloped}, an ending's a {@link Volta}, a typeset decoration's a {@link Typeset}, and every
+ * {@link BracketFrame}, an ending's a {@link Volta}, a typeset decoration's a {@link Typeset}, and every
  * other's a {@link Plain}.
  * <p>
  * The table is query-only; {@link Builder} is the only way to fill one, and nothing downstream
@@ -54,11 +53,10 @@ public final class DecorationLayouts {
 
     private final Map<OffsetMark, DecorationLayout> layouts;
     private final Map<OffsetMark, Plain> plains;
-    private final Map<Tuplet, Sloped> tuplets;
+    private final Map<Tuplet, BracketFrame> tuplets;
     private final Map<Ending, Volta> endings;
     private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations;
     private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes;
-    private final Map<Class<?>, List<Map.Entry<OffsetMark, DecorationLayout>>> layoutsByExactType;
     private final @Nullable Typeset<MetronomeContent> songTempoMark;
     private final @Nullable Typeset<TextBlock> attribution;
 
@@ -71,35 +69,32 @@ public final class DecorationLayouts {
         songTempoMark = builder.songTempoMark;
         attribution = builder.attribution;
         layouts = Map.copyOf(builder.allLayouts());
-
-        var byExactType = new HashMap<Class<?>, List<Map.Entry<OffsetMark, DecorationLayout>>>();
-
-        for (var entry : layouts.entrySet()) {
-            var element = entry.getKey();
-
-            byExactType.computeIfAbsent(element.getClass(), type -> new ArrayList<>()).add(entry);
-        }
-
-        layoutsByExactType = Map.copyOf(byExactType);
-    }
-
-    /** Null if not computed. */
-    public @Nullable DecorationLayout getDecorationLayout(OffsetMark element) {
-        return layouts.get(element);
     }
 
     public DecorationLayout requireDecorationLayout(OffsetMark element) {
         return require(layouts, element);
     }
 
-    /** Null if not computed, and for a mark that is laid out as another kind. */
-    public @Nullable Plain getPlain(OffsetMark mark) {
-        return plains.get(mark);
+    public <E extends OffsetMark & IntrinsicHeight> Plain requirePlain(E mark) {
+        return require(plains, mark);
     }
 
-    /** @param mark a mark that is laid out as a {@link Plain} */
-    public Plain requirePlain(OffsetMark mark) {
-        return require(plains, mark);
+    public <E extends OffsetMark & IntrinsicHeight> List<Map.Entry<E, Plain>> plainsOf(Class<E> kind) {
+        var result = new ArrayList<Map.Entry<E, Plain>>();
+
+        for (var entry : plains.entrySet()) {
+            var mark = entry.getKey();
+
+            if (kind.isInstance(mark)) {
+                result.add(Map.entry(kind.cast(mark), entry.getValue()));
+            }
+        }
+
+        return result;
+    }
+
+    Map<AnnotationAttachment, Typeset<TextBlock>> annotations() {
+        return annotations;
     }
 
     public Typeset<TextBlock> requireAnnotation(AnnotationAttachment annotation) {
@@ -122,23 +117,7 @@ public final class DecorationLayouts {
         return layout;
     }
 
-    public <T extends OffsetMark> List<Map.Entry<T, DecorationLayout>> getDecorationLayoutsByType(
-        Class<? extends T> type) {
-
-        var result = new ArrayList<Map.Entry<T, DecorationLayout>>();
-
-        for (var bucket : layoutsByExactType.entrySet()) {
-            if (type.isAssignableFrom(bucket.getKey())) {
-                for (var entry : bucket.getValue()) {
-                    result.add(Map.entry(type.cast(entry.getKey()), entry.getValue()));
-                }
-            }
-        }
-
-        return result;
-    }
-
-    public Map<Tuplet, Sloped> tuplets() {
+    public Map<Tuplet, BracketFrame> tuplets() {
         return tuplets;
     }
 
@@ -169,13 +148,12 @@ public final class DecorationLayouts {
         private final Map<OffsetMark, Plain> plains = new HashMap<>();
         private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations = new HashMap<>();
         private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes = new HashMap<>();
-        private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
+        private final Map<Tuplet, BracketFrame> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<MetronomeContent> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
-        private UserOffset attributionOffset = UserOffset.NONE;
 
-        public void putPlain(OffsetMark element, Plain layout) {
+        public <E extends OffsetMark & IntrinsicHeight> void putPlain(E element, Plain layout) {
             plains.put(element, layout);
         }
 
@@ -192,14 +170,13 @@ public final class DecorationLayouts {
         }
 
         /**
-         * @param userYOffsetSs the block's own offset, which {@link #applyUserOffsets} applies
+         * @param layout where the block is drawn, its own offset included
          */
-        public void putAttribution(Typeset<TextBlock> layout, Ss userYOffsetSs) {
+        public void putAttribution(Typeset<TextBlock> layout) {
             attribution = layout;
-            attributionOffset = UserOffset.vertical(userYOffsetSs);
         }
 
-        public void putTuplet(Tuplet tuplet, Sloped layout) {
+        public void putTuplet(Tuplet tuplet, BracketFrame layout) {
             tuplets.put(tuplet, layout);
         }
 
@@ -208,18 +185,10 @@ public final class DecorationLayouts {
         }
 
         /**
-         * @param element an element whose layout is already recorded
+         * @param mark a mark whose layout is already recorded
          */
-        public DecorationLayout requireDecorationLayout(OffsetMark element) {
-            for (var layoutsOfKind : List.of(plains, annotations, metronomes, tuplets, endings)) {
-                var layout = layoutsOfKind.get(element);
-
-                if (layout != null) {
-                    return layout;
-                }
-            }
-
-            throw RuntimeError.exit("No decoration layout is recorded for " + element);
+        public <E extends OffsetMark & IntrinsicHeight> Plain requirePlain(E mark) {
+            return require(plains, mark);
         }
 
         /**
@@ -230,12 +199,8 @@ public final class DecorationLayouts {
             shiftByUserOffsets(plains, Plain::shiftedBy);
             shiftByUserOffsets(annotations, Typeset::shiftedBy);
             shiftByUserOffsets(metronomes, Typeset::shiftedBy);
-            shiftByUserOffsets(tuplets, Sloped::shiftedBy);
+            shiftByUserOffsets(tuplets, BracketFrame::shiftedBy);
             shiftByUserOffsets(endings, Volta::shiftedBy);
-
-            if (attribution != null) {
-                attribution = attribution.shiftedBy(attributionOffset);
-            }
         }
 
         /** Every layout recorded, the song's tempo mark and the attribution block included. */

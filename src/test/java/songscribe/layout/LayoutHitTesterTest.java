@@ -309,7 +309,7 @@ class LayoutHitTesterTest extends UnitTest {
 
             assertThat(layout.isPinnedAtStaffEnd(line.getElement(closingIndex))).as("the bar is pinned").isTrue();
 
-            var previewXSs = layout.previewXSs(
+            var previewXSs = new LayoutHitTester(layout).previewXSs(
                 closingIndex, closingBarCenterXSs(layout, line), elementOf(type));
 
             replaceTheClosingBar(line, type);
@@ -355,7 +355,7 @@ class LayoutHitTesterTest extends UnitTest {
         var closingBar = line.getElement(closingIndex);
         var centerXSs = layout.getElementXSs(closingBar) + closingBar.getGlyphWidthSs() / 2;
 
-        assertThat(layout.findElementAtXSs(centerXSs))
+        assertThat(new LayoutHitTester(layout).findElementAtXSs(centerXSs))
             .as("the pointer is over the closing bar")
             .isEqualTo(closingIndex);
 
@@ -375,7 +375,7 @@ class LayoutHitTesterTest extends UnitTest {
 
         assertThat(layout.overflowsStaffWidth()).as("the line is overfull").isTrue();
         assertThat(previews).allSatisfy(preview -> {
-            var previewXSs = layout.previewXSs(closingIndex, closingBarCenterSs, preview);
+            var previewXSs = new LayoutHitTester(layout).previewXSs(closingIndex, closingBarCenterSs, preview);
 
             assertThat(previewXSs + preview.getGlyphWidthSs() / 2)
                 .as("the center of a preview of %s", preview.getType())
@@ -427,7 +427,7 @@ class LayoutHitTesterTest extends UnitTest {
         var halfwaySs = -beamLayout.direction().ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2;
         var ySs = beamLayout.line().yAtSs(xSs) + halfwaySs;
 
-        return layout.getHitRegistry().hitTest(new Point2D.Double(xSs, ySs));
+        return HitRegionBuilder.build(layout.lineColumns().line(), layout).hitTest(new Point2D.Double(xSs, ySs));
     }
 
     /** A line with no final barline, which only the last line of a song ends with. */
@@ -443,12 +443,12 @@ class LayoutHitTesterTest extends UnitTest {
     }
 
     private static double previewXSs(Line line, StaffElement appended, LyricMeasurement lyricMeasurement) {
-        return LineLayouts.layOut(line, lyricMeasurement)
+        return new LayoutHitTester(LineLayouts.layOut(line, lyricMeasurement))
             .previewXSs(insertionIndexPastTheLine(line), MOUSE_PAST_THE_LINE_SS, appended);
     }
 
     private static int insertionIndexPastTheLine(Line line) {
-        return LineLayouts.layOut(line).findInsertionIndex(MOUSE_PAST_THE_LINE_SS);
+        return new LayoutHitTester(LineLayouts.layOut(line)).findInsertionIndex(MOUSE_PAST_THE_LINE_SS);
     }
 
     /** From the origin of the last element of {@code line} to that of the preview after it. */

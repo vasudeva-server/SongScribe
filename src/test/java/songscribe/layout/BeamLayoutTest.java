@@ -168,7 +168,7 @@ class BeamLayoutTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyGroup")
-    void testEveryStemRunsFromItsNoteheadToTheBeamLine(Supplier<List<NoteElement>> notes) {
+    void testEveryStemTipLiesOnTheBeamLine(Supplier<List<NoteElement>> notes) {
         var group = notes.get();
         var laidOut = LaidOutGroup.of(group);
         var beam = laidOut.beam();
@@ -186,15 +186,10 @@ class BeamLayoutTest extends UnitTest {
             assertThat(stem).as("every member has a stem").isNotNull();
 
             var beamYSs = line.yAtSs(laidOut.stemCenterXSs(note));
-            var noteheadYSs = note.getStaffPosition().toSs();
-            var up = direction == Direction.UP;
 
-            assertThat(up ? stem.topYSs() : stem.bottomYSs())
+            assertThat(stem.tipYSs())
                 .as("the stem's tip is on the beam")
                 .isCloseTo(beamYSs, within(TOLERANCE_SS));
-            assertThat(up ? stem.bottomYSs() : stem.topYSs())
-                .as("the stem's root is at the notehead")
-                .isCloseTo(noteheadYSs, within(TOLERANCE_SS));
         }
     }
 

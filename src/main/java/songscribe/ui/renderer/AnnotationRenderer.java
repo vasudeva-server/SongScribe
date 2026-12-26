@@ -24,7 +24,7 @@ import java.awt.Graphics2D;
 
 import songscribe.dom.AnnotationAttachment;
 import songscribe.layout.AnnotationSquiggle;
-import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
+import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.TextBlock;
 import songscribe.util.GraphicsState;
 

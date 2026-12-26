@@ -31,8 +31,8 @@ import songscribe.dom.StaffElement;
 
 /**
  * Answers "what is under the mouse?" and where an inserted preview element is drawn, against a
- * finished {@link LayoutResult}. Call the delegating methods on the result rather than
- * constructing this directly, and only while the line holds the elements that the result lays out.
+ * finished {@link LayoutResult}. Use it only while the line holds the elements that the result lays
+ * out.
  * <p>
  * Two promises hold for the X of a preview or an insertion marker while the mouse is over no
  * element. After the last element of a line that has room to spare, the X is where the committed
@@ -53,7 +53,7 @@ public final class LayoutHitTester {
     private final LayoutResult layoutResult;
     private final Line line;
 
-    LayoutHitTester(LayoutResult layoutResult) {
+    public LayoutHitTester(LayoutResult layoutResult) {
         this.layoutResult = layoutResult;
         line = layoutResult.lineColumns().line();
     }

@@ -36,6 +36,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
+import songscribe.layout.ElementHitGeometry;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
@@ -120,7 +121,7 @@ class LineSelectionHandler {
      * @return {@code null} when the point landed on nothing clickable
      */
     @Nullable HitTarget hitTestViewPoint(Point pointViewPx) {
-        var registry = lc.requireLayoutResult().getHitRegistry();
+        var registry = lc.requireHitRegistry();
         return registry.hitTest(layoutPointSs(pointViewPx));
     }
 
@@ -172,19 +173,16 @@ class LineSelectionHandler {
      */
     static Rectangle2D markBoundsSs(LintMark mark, LayoutResult layoutResult) {
         return switch (mark) {
-            case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
+            case LintMark.Flagged flagged -> ElementHitGeometry.elementHitRectSs(layoutResult, flagged.element());
 
             case LintMark.FlaggedAnnotation flaggedAnnotation -> {
                 var annotation = flaggedAnnotation.element().findAttachment(AttachmentKind.ANNOTATION);
-                var annotationLayout = annotation == null
-                    ? null
-                    : layoutResult.decorationLayouts().getDecorationLayout(annotation);
 
-                if (annotationLayout == null) {
+                if (annotation == null) {
                     throw new IllegalStateException("layout has no annotation for lint mark: " + mark);
                 }
 
-                yield annotationLayout.inkRectSs();
+                yield layoutResult.decorationLayouts().requireAnnotation(annotation).inkRectSs();
             }
 
             case LintMark.MissingLyric missingLyric -> {

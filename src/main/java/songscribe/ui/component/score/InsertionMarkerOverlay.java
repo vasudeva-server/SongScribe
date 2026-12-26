@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementType;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.LayoutHitTester;
 import songscribe.smufl.BBox;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
@@ -79,7 +80,7 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
         var element = ElementType.CROTCHET.newInstance();
         // Center the marker on the head the insertion X was computed for, measured per type rather
         // than with the black-notehead constant.
-        var xSs = layoutResult.insertionMarkerXSs(targetIndex, element)
+        var xSs = new LayoutHitTester(layoutResult).insertionMarkerXSs(targetIndex, element)
             + element.getGlyphWidthSs() / 2;
 
         var middleLineYSs = line.getMiddleLineYSs();

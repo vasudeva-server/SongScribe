@@ -25,20 +25,21 @@ import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
+import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
-import songscribe.dom.UserOffset;
 import songscribe.layout.ColumnDisplacement;
+import songscribe.layout.DecorationLayout;
+import songscribe.layout.DecorationLayout.Plain;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.EndingBracketGeometry;
 import songscribe.layout.Footprint;
 import songscribe.layout.HairpinEndpoints;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LayoutResult.DecorationLayout.Plain;
 import songscribe.layout.LineColumns;
 import songscribe.layout.TrillGeometry;
 import songscribe.layout.TupletGeometry;
@@ -79,12 +80,12 @@ public final class DisplacedDecorations {
     }
 
     private void placeSpans() {
-        for (var entry : committed.<Trill>getDecorationLayoutsByType(Trill.class)) {
+        for (var entry : committed.plainsOf(Trill.class)) {
             var trill = entry.getKey();
             placePlain(trill, TrillGeometry.footprint(trill, lineColumns.spanColumns(trill)));
         }
 
-        for (var entry : committed.<Hairpin>getDecorationLayoutsByType(Hairpin.class)) {
+        for (var entry : committed.plainsOf(Hairpin.class)) {
             var hairpin = entry.getKey();
             placePlain(hairpin, HairpinEndpoints.footprint(hairpin, lineColumns));
         }
@@ -98,16 +99,16 @@ public final class DisplacedDecorations {
         }
     }
 
-    private void placePlain(OffsetMark mark, Footprint footprint) {
+    private <E extends OffsetMark & IntrinsicHeight> void placePlain(E mark, Footprint footprint) {
         displaced.putPlain(mark, committed.requirePlain(mark).movedTo(offsetByUser(mark, footprint)));
     }
 
-    private void placeTuplet(Tuplet tuplet, LayoutResult.DecorationLayout.Sloped layout) {
-        var run = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet)).run();
-        displaced.putTuplet(tuplet, layout.movedTo(offsetByUser(tuplet, run)));
+    private void placeTuplet(Tuplet tuplet, TupletGeometry.BracketFrame layout) {
+        var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
+        displaced.putTuplet(tuplet, layout.movedTo(extent.shiftedBy(userXOffsetSs(tuplet))));
     }
 
-    private void placeEnding(Ending ending, LayoutResult.DecorationLayout.Volta layout) {
+    private void placeEnding(Ending ending, DecorationLayout.Volta layout) {
         var brackets = EndingBracketGeometry.computeBracketRanges(ending, lineColumns.line(), lineColumns::require);
         displaced.putEnding(ending, layout.movedTo(brackets.shiftedBy(userXOffsetSs(ending))));
     }
@@ -138,11 +139,7 @@ public final class DisplacedDecorations {
         }
 
         for (var articulation : note.getArticulations()) {
-            var layout = committed.getPlain(articulation);
-
-            if (layout != null) {
-                displaced.putPlain(articulation, shifted(layout, shiftSs));
-            }
+            displaced.putPlain(articulation, shifted(committed.requirePlain(articulation), shiftSs));
         }
     }
 
@@ -179,8 +176,7 @@ public final class DisplacedDecorations {
         var attribution = committed.attribution();
 
         if (attribution != null) {
-            // The committed place already holds the user's offset.
-            displaced.putAttribution(attribution, UserOffset.NONE.ySs());
+            displaced.putAttribution(attribution);
         }
     }
 }

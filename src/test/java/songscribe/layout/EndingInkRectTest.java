@@ -39,7 +39,7 @@ import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 
 /**
- * The box of a placed ending, {@link LayoutResult.DecorationLayout#inkRectSs}, is the drawn box of
+ * The box of a placed ending, {@link DecorationLayout#inkRectSs}, is the drawn box of
  * its two brackets, with nothing added.
  */
 class EndingInkRectTest extends UnitTest {
@@ -79,7 +79,7 @@ class EndingInkRectTest extends UnitTest {
         assertThat(boxSs.getMaxY()).as("bottom edge").isCloseTo(inkSs.getMaxY(), TOLERANCE);
     }
 
-    private static LayoutResult.DecorationLayout.Volta placedEnding(String notation) {
+    private static DecorationLayout.Volta placedEnding(String notation) {
         var song = compactSong(Key.NO_ACCIDENTALS, notation);
         var line = song.getLine(0);
         var wholeLine = new ElementRange(0, line.elementCount() - 1);
@@ -90,7 +90,7 @@ class EndingInkRectTest extends UnitTest {
         return volta;
     }
 
-    private static Rectangle2D inkOfBothBracketsSs(LayoutResult.DecorationLayout.Volta volta) {
+    private static Rectangle2D inkOfBothBracketsSs(DecorationLayout.Volta volta) {
         var brackets = volta.brackets();
         var inkLeftXSs = brackets.inkFootprint().xSs();
 

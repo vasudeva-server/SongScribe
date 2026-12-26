@@ -45,6 +45,7 @@ import org.assertj.swing.timing.Timeout;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
+import songscribe.layout.ElementHitGeometry;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
@@ -306,9 +307,9 @@ final class MessagesPanelDriver {
             var lineComponent = score.lineComponentOf(lineIndex);
             var layoutResult = lineComponent.requireLayoutResult();
             var rectSs = switch (mark) {
-                case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
+                case LintMark.Flagged flagged -> ElementHitGeometry.elementHitRectSs(layoutResult, flagged.element());
                 case LintMark.FlaggedAnnotation annotation -> Objects.requireNonNull(
-                    layoutResult.decorationLayouts().getDecorationLayout(Objects.requireNonNull(
+                    layoutResult.decorationLayouts().requireAnnotation(Objects.requireNonNull(
                         annotation.element().findAttachment(AttachmentKind.ANNOTATION)))).inkRectSs();
                 case LintMark.MissingLyric missing -> layoutResult.lyricBoxRectSs(
                     Objects.requireNonNull(layoutResult.getLyricPlaceholder(missing.element())));

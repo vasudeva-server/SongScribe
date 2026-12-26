@@ -61,14 +61,14 @@ public final class AttachmentRenderer {
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element, fermata, decorationLayouts.requireDecorationLayout(fermata)),
+                        element, fermata, decorationLayouts.requirePlain(fermata)),
                     g2);
 
                 case DynamicAttachment dynamic -> DynamicMarkingRenderer.getInstance().render(
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element, dynamic, decorationLayouts.requireDecorationLayout(dynamic)),
+                        element, dynamic, decorationLayouts.requirePlain(dynamic)),
                     g2);
 
                 case AnnotationAttachment annotation -> AnnotationRenderer.getInstance().render(

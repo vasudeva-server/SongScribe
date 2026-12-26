@@ -37,6 +37,7 @@ import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
@@ -452,8 +453,9 @@ public final class PreviewElementManager {
             elementAtX = null;
         } else {
             currentMouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
-            xIndex = layoutResult.findInsertionIndex(currentMouseXSs);
-            elementAtX = layoutResult.findElementAtXSs(currentMouseXSs);
+            var hitTester = new LayoutHitTester(layoutResult);
+            xIndex = hitTester.findInsertionIndex(currentMouseXSs);
+            elementAtX = hitTester.findElementAtXSs(currentMouseXSs);
         }
 
         // Suppress preview over the song's auto-maintained terminal (unless the

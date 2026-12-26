@@ -50,9 +50,7 @@ public final class TupletRenderer {
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
-            var bracketFrame = TupletGeometry.BracketFrame.from(tuplet, entry.getValue(), layoutResult);
-
-            new TupletDrawing(g2, invariants, tuplet, bracketFrame).draw();
+            new TupletDrawing(g2, invariants, tuplet, entry.getValue()).draw();
         }
     }
 
@@ -69,10 +67,10 @@ public final class TupletRenderer {
 
         void draw() {
             var grade = tuplet.getGrade().number();
-            var style = TupletGeometry.Style.from(tuplet);
+            var style = bracketFrame.style();
             var leftArmXSs = bracketFrame.leftArmXSs();
             var rightArmXSs = bracketFrame.rightArmXSs();
-            var gapCenterXSs = bracketFrame.numberCenterXSs(style);
+            var gapCenterXSs = bracketFrame.numberCenterXSs();
 
             // Shape the number once; its bounds drive both the bracket gap and centering
             var glyphVector = TupletGeometry.TUPLET_FONT.createGlyphVector(

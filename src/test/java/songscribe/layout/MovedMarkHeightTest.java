@@ -114,7 +114,7 @@ class MovedMarkHeightTest extends UnitTest {
     private record MovableMark(
         Supplier<LayoutResult> layOut,
         DoubleFunction<LayoutResult> layOutMovedBy,
-        Function<LayoutResult, LayoutResult.DecorationLayout> placeIn
+        Function<LayoutResult, DecorationLayout> placeIn
     ) {
 
         static MovableMark of(Line line, OffsetMark mark) {
@@ -299,8 +299,8 @@ class MovedMarkHeightTest extends UnitTest {
             var placed = mark.placeIn().apply(result);
             var reason = "the fixture reaches the case only if the bracket slopes";
             assertThat(placed).as(reason).isInstanceOfSatisfying(
-                LayoutResult.DecorationLayout.Sloped.class,
-                sloped -> assertThat(sloped.dySs()).as(reason).isNotZero());
+                TupletGeometry.BracketFrame.class,
+                bracket -> assertThat(leftEndYSs(bracket)).as(reason).isNotEqualTo(rightEndYSs(bracket)));
 
             return placed;
         });
@@ -357,28 +357,28 @@ class MovedMarkHeightTest extends UnitTest {
         return compactSong(Key.NO_ACCIDENTALS, FOUR_NOTES, notation, EMPTY_LINE).getLine(1);
     }
 
-    private static double inkTopSs(LayoutResult.DecorationLayout placed) {
+    private static double inkTopSs(DecorationLayout placed) {
         return switch (placed) {
-            case LayoutResult.DecorationLayout.Sloped sloped -> Math.min(leftEndYSs(sloped), rightEndYSs(sloped));
-            case LayoutResult.DecorationLayout.Volta volta -> volta.ySs();
-            case LayoutResult.DecorationLayout.Plain plain -> plain.ySs();
-            case LayoutResult.DecorationLayout.Typeset<?> typeset -> typeset.ySs();
+            case TupletGeometry.BracketFrame bracket -> Math.min(leftEndYSs(bracket), rightEndYSs(bracket));
+            case DecorationLayout.Volta volta -> volta.ySs();
+            case DecorationLayout.Plain plain -> plain.ySs();
+            case DecorationLayout.Typeset<?> typeset -> typeset.ySs();
         };
     }
 
-    private static double inkBottomSs(LayoutResult.DecorationLayout placed) {
-        var lowestTopSs = placed instanceof LayoutResult.DecorationLayout.Sloped sloped
-            ? Math.max(leftEndYSs(sloped), rightEndYSs(sloped))
+    private static double inkBottomSs(DecorationLayout placed) {
+        var lowestTopSs = placed instanceof TupletGeometry.BracketFrame bracket
+            ? Math.max(leftEndYSs(bracket), rightEndYSs(bracket))
             : placed.ySs();
 
         return lowestTopSs + placed.heightSs();
     }
 
-    private static double leftEndYSs(LayoutResult.DecorationLayout.Sloped sloped) {
-        return sloped.topYAtSs(sloped.xSs());
+    private static double leftEndYSs(TupletGeometry.BracketFrame bracket) {
+        return bracket.boxTopYAtSs(bracket.inkFootprint().xSs());
     }
 
-    private static double rightEndYSs(LayoutResult.DecorationLayout.Sloped sloped) {
-        return sloped.topYAtSs(sloped.xSs() + sloped.widthSs());
+    private static double rightEndYSs(TupletGeometry.BracketFrame bracket) {
+        return bracket.boxTopYAtSs(bracket.inkFootprint().rightXSs());
     }
 }

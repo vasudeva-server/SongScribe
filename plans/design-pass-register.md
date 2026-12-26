@@ -236,7 +236,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | Layout | *Independent.* |
+| 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | 🔄 | Layout | *Independent.* |
 | 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | *Independent.* |
 | 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. `InsertionSpacingCalculator.calculateInsertion` reads a `LayoutResult` (18m). |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18m to 18p: it takes every system of row 18. |

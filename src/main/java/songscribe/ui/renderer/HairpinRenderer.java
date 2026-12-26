@@ -28,7 +28,7 @@ import java.awt.geom.Rectangle2D;
 import songscribe.dom.Hairpin;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutResult;
+import songscribe.layout.DecorationLayout;
 import songscribe.shape.HairpinShape;
 import songscribe.util.GraphicsState;
 
@@ -50,7 +50,7 @@ public final class HairpinRenderer {
     }
 
     private static Line2D.Double[] computeHairpinLines(
-        LayoutResult.DecorationLayout layout,
+        DecorationLayout layout,
         Hairpin hairpin,
         LineInvariants invariants
     ) {
@@ -65,7 +65,7 @@ public final class HairpinRenderer {
 
     private void renderSingleHairpin(
         Hairpin hairpin,
-        LayoutResult.DecorationLayout layout,
+        DecorationLayout layout,
         Graphics2D g2,
         LineInvariants invariants
     ) {
@@ -89,7 +89,7 @@ public final class HairpinRenderer {
     public void renderHairpinsFromLine(Graphics2D g2, LineInvariants invariants) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
-        for (var entry : decorationLayouts.getDecorationLayoutsByType(Hairpin.class)) {
+        for (var entry : decorationLayouts.plainsOf(Hairpin.class)) {
             renderSingleHairpin(entry.getKey(), entry.getValue(), g2, invariants);
         }
     }

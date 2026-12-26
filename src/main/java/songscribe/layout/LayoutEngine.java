@@ -31,7 +31,6 @@ import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
 import songscribe.layout.stacking.DisplacedDecorations;
@@ -129,7 +128,8 @@ public class LayoutEngine {
 
         return layOutMarks(builder, enteringLyricMark, () -> {
             DisplacedDecorations.place(committed, displacement, builder);
-            builder.copyHeightsFrom(committed);
+
+            return committed.heights();
         });
     }
 
@@ -181,11 +181,13 @@ public class LayoutEngine {
 
     /**
      * @param builder          holds the beam layouts
-     * @param placeDecorations writes the stacked decorations and the heights of the line; it can read the
-     *                         stems, the ties and the slides
+     * @param placeDecorations writes the stacked decorations and answers the heights of the line; it can
+     *                         read the stems, the ties and the slides
      */
     private static LayoutResult layOutMarks(
-        LayoutResult.Builder builder, LyricLayoutBuilder.EnteringMark enteringLyricMark, Runnable placeDecorations) {
+        LayoutResult.Builder builder,
+        LyricLayoutBuilder.EnteringMark enteringLyricMark,
+        Supplier<LayoutResult.LineHeights> placeDecorations) {
 
         var placement = builder.placement();
         var tieLimits = LineCrossingLimits.forTies(
@@ -194,10 +196,10 @@ public class LayoutEngine {
         calculateUnbeamedStems(builder);
         calculateTies(builder, tieLimits);
         calculateSlides(builder);
-        placeDecorations.run();
+        var heights = placeDecorations.get();
 
-        return buildLayoutResult(
-            builder, buildLyricLayout(placement, builder.lyricMeasurement(), enteringLyricMark));
+        return builder.build(
+            buildLyricLayout(placement, builder.lyricMeasurement(), enteringLyricMark), heights);
     }
 
     private static LyricLayoutBuilder.Result buildLyricLayout(
@@ -213,17 +215,6 @@ public class LayoutEngine {
             lineColumns.columns(),
             lyricMeasurement.metrics().widths(),
             new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
-    }
-
-    private static LayoutResult buildLayoutResult(
-        LayoutResult.Builder builder, LyricLayoutBuilder.Result lyricLayout) {
-
-        // The hit registry reads every other layout map, so it comes last. It is attached to the same
-        // built result, because build() copies every map.
-        var geometry = builder.build(lyricLayout);
-
-        return geometry.withHitRegistry(
-            HitRegionBuilder.build(builder.lineColumns().line(), geometry));
     }
 
     private static void calculateBeams(LayoutResult.Builder builder) {
@@ -298,7 +289,7 @@ public class LayoutEngine {
 
         var stemDirection = beam.direction();
         var members = beam.members();
-        var stemLayouts = new HashMap<StaffElement, LayoutResult.StemLayout>();
+        var stemLayouts = new HashMap<NoteElement, LayoutResult.StemLayout>();
 
         // Only members run to the beam: a grace note's stem stops at its own length, so
         // it is left to calculateUnbeamedStems rather than measured here.
@@ -310,9 +301,6 @@ public class LayoutEngine {
             var elementYSs = geometry.elementYSs();
             var beamYSs = geometry.beamYSs();
             var stemLenSs = geometry.stemLenSs();
-
-            var topYSs = stemDirection.isUp() ? beamYSs : elementYSs;
-            var bottomYSs = stemDirection.isUp() ? elementYSs : beamYSs;
 
             // How far back French beaming pulls the drawn stem. Resolved here rather
             // than in NoteRenderer so the per-paint path stays a field read.
@@ -333,7 +321,7 @@ public class LayoutEngine {
                     frenchShorteningLevels);
             }
 
-            stemLayouts.put(element, new LayoutResult.StemLayout(topYSs, bottomYSs, frenchShorteningLevels));
+            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, frenchShorteningLevels));
         }
 
         return new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);

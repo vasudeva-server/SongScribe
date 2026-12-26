@@ -166,9 +166,7 @@ class TupletGeometryTest extends UnitTest {
         }
 
         private TupletGeometry.BracketExtent extent() {
-            return TupletGeometry.BracketExtent.of(
-                Footprint.spanning(anchor.xSs(), end.xSs()),
-                new LineColumns.SpanColumns(anchor.toColumn(), end.toColumn()));
+            return TupletGeometry.BracketExtent.of(new LineColumns.SpanColumns(anchor.toColumn(), end.toColumn()));
         }
 
         @Override
@@ -201,15 +199,14 @@ class TupletGeometryTest extends UnitTest {
         var runStartXSs = NEAR_X_SS;
         var anchorColumn = column(armCase.anchor().get(), 0);
         var endElement = armCase.end().get();
-        var endColumn = column(endElement, 0);
+        var endColumn = column(endElement, armCase.elementRunSs());
         var expectedLeftArmXSs = runStartXSs + armCase.leftInsetSs() - TupletMetrics.ARM_EXTENSION_SS;
         var expectedRightArmXSs = runStartXSs + armCase.expectedRunSs() + endElement.getGlyphWidthSs()
             + TupletMetrics.ARM_EXTENSION_SS;
         var halfStrokeSs = TupletMetrics.BRACKET_STROKE_SS / 2;
 
-        var extent = TupletGeometry.BracketExtent.of(
-            new Footprint(runStartXSs, armCase.elementRunSs()),
-            new LineColumns.SpanColumns(anchorColumn, endColumn));
+        var extent = TupletGeometry.BracketExtent.of(new LineColumns.SpanColumns(anchorColumn, endColumn))
+            .shiftedBy(runStartXSs);
 
         assertThat(extent.run().xSs()).isCloseTo(runStartXSs, within(TOLERANCE_SS));
         assertThat(extent.run().widthSs()).isCloseTo(armCase.expectedRunSs(), within(TOLERANCE_SS));

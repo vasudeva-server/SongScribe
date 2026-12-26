@@ -15,6 +15,7 @@ Read `VerticalStackingCalculator` first.
 - `MarkRegions`
 - `IntrinsicHeight`
 - `DecorationLayouts`
+- `DecorationLayout`
 - `AttributionMetrics`
 
 ## Rules

@@ -25,8 +25,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
 import songscribe.layout.DecorationContent;
+import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.GlyphItem;
-import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
 

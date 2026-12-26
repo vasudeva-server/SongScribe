@@ -42,9 +42,12 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
+import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.ColumnDisplacement;
+import songscribe.layout.HitRegionBuilder;
 import songscribe.layout.LayoutEngine;
+import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.layout.LyricMeasurement;
@@ -92,8 +95,14 @@ public class LineComponent extends ScoreComponent
     /** {@code null} if none is playing. */
     private LineHighlights.@Nullable Playing playing;
 
-    @Nullable
-    private LayoutResult layoutResult;
+    /** A committed layout and the clickable areas of it. */
+    private record CommittedLayout(LayoutResult result, HitRegistry hitRegistry) {
+        static CommittedLayout of(Line line, LayoutResult result) {
+            return new CommittedLayout(result, HitRegionBuilder.build(line, result));
+        }
+    }
+
+    private @Nullable CommittedLayout committedLayout;
 
     private boolean layoutDirty = true;
 
@@ -201,7 +210,7 @@ public class LineComponent extends ScoreComponent
 
     public void invalidateLayout() {
         layoutDirty = true;
-        layoutResult = null;
+        committedLayout = null;
         revalidate();
         repaint();
     }
@@ -209,11 +218,11 @@ public class LineComponent extends ScoreComponent
     /** Null if layout hasn't been performed yet. */
     @Nullable
     public LayoutResult getLayoutResult() {
-        return layoutResult;
+        return committedLayout == null ? null : committedLayout.result();
     }
 
     private boolean layoutMissing() {
-        return layoutResult == null;
+        return committedLayout == null;
     }
 
     private boolean needsLayout() {
@@ -238,6 +247,18 @@ public class LineComponent extends ScoreComponent
         return result;
     }
 
+    public HitRegistry requireHitRegistry() {
+        ensureLayout();
+
+        var committed = committedLayout;
+
+        if (committed == null) {
+            throw unexpectedNullLayout();
+        }
+
+        return committed.hitRegistry();
+    }
+
     /**
      * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()}
      */
@@ -252,7 +273,7 @@ public class LineComponent extends ScoreComponent
         var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement());
         var result = layoutEngine.layout(line, enteringLyricMark);
 
-        layoutResult = result;
+        committedLayout = CommittedLayout.of(line, result);
         layoutDirty = false;
 
         if (result.overflowsStaffWidth()) {
@@ -300,7 +321,7 @@ public class LineComponent extends ScoreComponent
         // Layout always produces a result — an over-full line is placed on its collision floors
         // and drawn clipped, not abandoned — so a null here is a broken invariant,
         // not a line that would not fit.
-        var result = layoutResult;
+        var result = getLayoutResult();
 
         if (result == null) {
             throw unexpectedNullLayout();
@@ -322,7 +343,7 @@ public class LineComponent extends ScoreComponent
             performLayout();
         }
 
-        var result = layoutResult;
+        var result = getLayoutResult();
 
         if (result == null) {
             throw unexpectedNullLayout();
@@ -610,24 +631,24 @@ public class LineComponent extends ScoreComponent
      * {@link #editDoubleClickedAttachment} gives.
      */
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
-        var layoutResult = requireLayoutResult();
+        var hitTester = new LayoutHitTester(requireLayoutResult());
         var mouseXSs = selectionHandler.layoutXSs(e.getPoint());
         var mainFrame = MainFrame.getInstance();
-        var headerTarget = layoutResult.hitTestHeaderKeyEdit(mouseXSs);
+        var headerTarget = hitTester.hitTestHeaderKeyEdit(mouseXSs);
 
         if (headerTarget != null) {
             KeyChangeDialogController.editLineKey(mainFrame, headerTarget);
             return true;
         }
 
-        var midLineKeyChange = layoutResult.hitTestMidLineKeyEdit(mouseXSs);
+        var midLineKeyChange = hitTester.hitTestMidLineKeyEdit(mouseXSs);
 
         if (midLineKeyChange != null) {
             KeyChangeDialogController.editKeyChange(mainFrame, midLineKeyChange);
             return true;
         }
 
-        var cautionaryTarget = layoutResult.hitTestCautionaryKeyEdit(mouseXSs);
+        var cautionaryTarget = hitTester.hitTestCautionaryKeyEdit(mouseXSs);
 
         if (cautionaryTarget != null) {
             KeyChangeDialogController.editLineKey(mainFrame, cautionaryTarget);

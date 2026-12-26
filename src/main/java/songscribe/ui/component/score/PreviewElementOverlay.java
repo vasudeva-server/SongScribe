@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
+import songscribe.layout.LayoutHitTester;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ElementFrame;
@@ -79,7 +80,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return line.getGraceModeLockedXSs();
         }
 
-        return preview.layoutResult().previewXSs(
+        return new LayoutHitTester(preview.layoutResult()).previewXSs(
             preview.hover().insertionIndex(),
             // Not getMousePosition(): Swing can return null from it during a repaint, which
             // would break the snap to the final barline.

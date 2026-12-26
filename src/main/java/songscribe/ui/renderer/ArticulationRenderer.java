@@ -51,7 +51,7 @@ public final class ArticulationRenderer {
             var side = NoteAttachedStacker.articulationDirection(note);
 
             for (var articulation : note.getArticulations()) {
-                var layout = decorationLayouts.requireDecorationLayout(articulation);
+                var layout = decorationLayouts.requirePlain(articulation);
 
                 frame.setPartColor(
                     invariants, new HitTarget.Articulation(note, articulation.getType()), g2);

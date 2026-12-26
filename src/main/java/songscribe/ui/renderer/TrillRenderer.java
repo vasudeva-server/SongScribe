@@ -47,7 +47,7 @@ public final class TrillRenderer {
     public void renderTrillsFromLine(Graphics2D g2, LineInvariants invariants) {
         var layoutResult = invariants.layoutResult();
 
-        for (var entry : layoutResult.decorationLayouts().getDecorationLayoutsByType(Trill.class)) {
+        for (var entry : layoutResult.decorationLayouts().plainsOf(Trill.class)) {
             var trill = entry.getKey();
             var layout = entry.getValue();
 

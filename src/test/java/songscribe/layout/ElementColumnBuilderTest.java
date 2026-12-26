@@ -69,7 +69,7 @@ class ElementColumnBuilderTest extends UnitTest {
         var column = LineLayouts.columnsOf(line).columns().getFirst();
 
         assertThat(stemSideEdgeYSs(column, note))
-            .isCloseTo(stemLayout.tipYSs(note.direction()), within(TOLERANCE_SS));
+            .isCloseTo(stemLayout.tipYSs(), within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")

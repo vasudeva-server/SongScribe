@@ -534,7 +534,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             return !layout.overflowsStaffWidth();
         }
 
-        List<LayoutResult.DecorationLayout> wedges() {
+        List<DecorationLayout> wedges() {
             return hairpins.stream()
                 .map(hairpin -> layout.decorationLayouts().requireDecorationLayout(hairpin))
                 .toList();
@@ -642,7 +642,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 continue;
             }
 
-            var lengthsSs = wedged.wedges().stream().map(LayoutResult.DecorationLayout::widthSs).toList();
+            var lengthsSs = wedged.wedges().stream().map(DecorationLayout::widthSs).toList();
 
             for (var i = 0; i < lengthsSs.size(); i++) {
                 assertThat(lengthsSs.get(i))

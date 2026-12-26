@@ -30,7 +30,7 @@ import songscribe.dom.StaffElement;
  * The clickable rectangle of a note head, in the layout space of
  * {@link songscribe.hit.HitRegistry}.
  */
-final class ElementHitGeometry {
+public final class ElementHitGeometry {
 
     /**
      * A pixel constant is safe in layout geometry only because {@link DocumentScale} does not
@@ -41,7 +41,12 @@ final class ElementHitGeometry {
     private ElementHitGeometry() {
     }
 
-    static Rectangle2D.Double elementHitRectSs(double elementXSs, StaffElement element) {
+    /**
+     * @param element an element of the line that {@code layoutResult} lays out
+     * @return a new rectangle
+     */
+    public static Rectangle2D.Double elementHitRectSs(LayoutResult layoutResult, StaffElement element) {
+        var elementXSs = layoutResult.getElementXSs(element);
         var elementType = element.getType();
 
         // From the element, not from its type: a mid-line key change's type width is only a

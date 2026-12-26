@@ -55,6 +55,7 @@ import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
+import songscribe.layout.ElementHitGeometry;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
@@ -446,7 +447,7 @@ final class ScoreDriver {
      * It reads a live line component, so call it on the event thread.
      *
      * @param rectSs a rectangle in the layout's line-local, midline-relative staff spaces, as
-     *     {@link songscribe.layout.LayoutResult#elementHitRectSs} answers one
+     *     {@link songscribe.layout.ElementHitGeometry#elementHitRectSs} answers one
      */
     Rectangle layoutRectInLine(LineComponent lineComponent, Rectangle2D rectSs) {
         // The layout's Y origin is the staff midline; the component's is its top edge.
@@ -654,7 +655,7 @@ final class ScoreDriver {
 
     /** It reads a live line component, so call it on the event thread. */
     private static Rectangle2D elementHitRectSs(LineComponent lineComponent, int elementIndex) {
-        return lineComponent.requireLayoutResult()
-            .elementHitRectSs(lineComponent.getLine().getElement(elementIndex));
+        return ElementHitGeometry.elementHitRectSs(
+            lineComponent.requireLayoutResult(), lineComponent.getLine().getElement(elementIndex));
     }
 }

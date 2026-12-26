@@ -22,7 +22,7 @@ package songscribe.ui.renderer;
 import songscribe.dom.Attachment;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutResult.DecorationLayout;
+import songscribe.layout.DecorationLayout;
 
 /**
  * An attachment with the element that holds it and the layout it is drawn at.

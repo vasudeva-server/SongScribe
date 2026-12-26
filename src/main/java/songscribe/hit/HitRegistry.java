@@ -35,8 +35,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HitRegistry {
 
-    public static final HitRegistry EMPTY = new HitRegistry(List.of());
-
     private final List<HitRegion> regions;
 
     private HitRegistry(List<HitRegion> regions) {

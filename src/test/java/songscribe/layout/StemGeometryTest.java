@@ -90,7 +90,7 @@ class StemGeometryTest extends UnitTest {
         var noteType = note.getType();
 
         var stemLayout = LineLayouts.layOut(line).requireStemLayout(note);
-        var storedTipLocalSs = stemLayout.tipYSs(direction) - note.getStaffPosition().toSs();
+        var storedTipLocalSs = stemLayout.tipYSs() - note.getStaffPosition().toSs();
 
         var flagGlyph = noteType.getFlagGlyph(direction);
         assertThat(flagGlyph).as("the note has a flag").isNotNull();

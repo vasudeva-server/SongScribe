@@ -139,7 +139,7 @@ public final class NoteRenderer {
 
     /** @return the Y of the stem's tip from the note's origin */
     private static double stemTipYSs(NoteElement note, LayoutResult.StemLayout stemLayout) {
-        return stemLayout.tipYSs(note.direction()) - note.getStaffPosition().toSs();
+        return stemLayout.tipYSs() - note.getStaffPosition().toSs();
     }
 
     /**

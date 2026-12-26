@@ -29,21 +29,17 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
-import songscribe.dom.UserOffset;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
-import songscribe.hit.HitRegistry;
 
 /** Immutable result of laying out one line, in staff-space units. */
 public final class LayoutResult {
@@ -56,71 +52,31 @@ public final class LayoutResult {
 
     private final HorizontalPlacement placement;
     private final Map<Beam, BeamLayout> beamLayouts;
-    private final Map<StaffElement, StemLayout> allStemLayouts;
+    private final Map<NoteElement, StemLayout> allStemLayouts;
     private final List<TieLayout> tieLayouts;
     private final DecorationLayouts decorationLayouts;
-    private final Map<StaffElement, SlideLayout> slideLayouts;
-    private final double contentAboveStaffSs;
-    private final double contentBelowStaffSs;
-    private final double markDepthBelowLyricsSs;
-
-    /** 0, the middle staff line, when the line holds no annotation. */
-    private final double lowestSquiggleYSs;
-
+    private final Map<NoteElement, SlideLayout> slideLayouts;
+    private final LineHeights heights;
+    private final double paintBelowMidlineSs;
     private final LyricMeasurement lyricMeasurement;
     private final LyricLayoutBuilder.Result lyricLayout;
-    private final HitRegistry hitRegistry;
-    private final LayoutHitTester hitTester;
 
-    private LayoutResult(Builder builder, LyricLayoutBuilder.Result lyricLayout) {
+    private LayoutResult(Builder builder, LyricLayoutBuilder.Result lyricLayout, LineHeights heights) {
         placement = builder.placement;
         beamLayouts = Map.copyOf(builder.beamLayouts);
 
-        var mergedStems = new HashMap<>(builder.stemLayouts);
-
-        for (var beamLayout : builder.beamLayouts.values()) {
-            mergedStems.putAll(beamLayout.stems());
-        }
-
-        allStemLayouts = Map.copyOf(mergedStems);
+        allStemLayouts = Map.copyOf(builder.stemLayouts);
         tieLayouts = List.copyOf(builder.tieLayouts);
         decorationLayouts = builder.decorationLayouts.build();
-        lowestSquiggleYSs = decorationLayouts.getDecorationLayoutsByType(AnnotationAttachment.class).stream()
-            .mapToDouble(entry -> entry.getValue().lowestYSs() + AnnotationSquiggle.depthBelowBaselineSs())
-            .max()
-            .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
-        contentAboveStaffSs = builder.contentAboveStaffSs;
-        contentBelowStaffSs = builder.contentBelowStaffSs;
-        markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
+        this.heights = heights;
         lyricMeasurement = builder.lyricMeasurement;
         this.lyricLayout = lyricLayout;
-        // The registry is built from a finished result and attached with withHitRegistry, so a
-        // freshly built one has nothing clickable yet.
-        hitRegistry = HitRegistry.EMPTY;
-        hitTester = new LayoutHitTester(this);
-    }
 
-    private LayoutResult(LayoutResult source, HitRegistry hitRegistry) {
-        placement = source.placement;
-        beamLayouts = source.beamLayouts;
-        allStemLayouts = source.allStemLayouts;
-        tieLayouts = source.tieLayouts;
-        decorationLayouts = source.decorationLayouts;
-        lowestSquiggleYSs = source.lowestSquiggleYSs;
-        slideLayouts = source.slideLayouts;
-        contentAboveStaffSs = source.contentAboveStaffSs;
-        contentBelowStaffSs = source.contentBelowStaffSs;
-        markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
-        lyricMeasurement = source.lyricMeasurement;
-        lyricLayout = source.lyricLayout;
-        this.hitRegistry = hitRegistry;
-        // The copy answers hit tests against itself, not against source.
-        hitTester = new LayoutHitTester(this);
-    }
-
-    LayoutResult withHitRegistry(HitRegistry hitRegistry) {
-        return new LayoutResult(this, hitRegistry);
+        // Last, because belowMidlineSs() reads heights and lyricMeasurement.
+        paintBelowMidlineSs = decorationLayouts.annotations().values().stream()
+            .mapToDouble(layout -> layout.lowestYSs() + AnnotationSquiggle.depthBelowBaselineSs())
+            .reduce(Math.max(belowMidlineSs(), MIN_BELOW_MIDLINE_SS), Math::max);
     }
 
     /**
@@ -169,14 +125,6 @@ public final class LayoutResult {
         return element == placement.pinnedElement();
     }
 
-    /**
-     * @param element an element this result laid out
-     * @return a new rectangle in the layout space of {@link songscribe.hit.HitRegistry}
-     */
-    public Rectangle2D.Double elementHitRectSs(StaffElement element) {
-        return ElementHitGeometry.elementHitRectSs(getElementXSs(element), element);
-    }
-
     /** @param beam a beam of the line this result lays out */
     public BeamLayout requireBeamLayout(Beam beam) {
         var beamLayout = beamLayouts.get(beam);
@@ -189,16 +137,16 @@ public final class LayoutResult {
     }
 
     /**
-     * @param element an element of the line this result lays out, whose type satisfies
-     *                {@link ElementType#isNoteWithStem()}
+     * @param note a note of the line this result lays out, whose type satisfies
+     *             {@link ElementType#isNoteWithStem()}
      */
-    public StemLayout requireStemLayout(StaffElement element) {
-        return requireStemLayout(allStemLayouts.get(element), element);
+    public StemLayout requireStemLayout(NoteElement note) {
+        return requireStemLayout(allStemLayouts.get(note), note);
     }
 
-    private static StemLayout requireStemLayout(@Nullable StemLayout stemLayout, StaffElement element) {
+    private static StemLayout requireStemLayout(@Nullable StemLayout stemLayout, NoteElement note) {
         if (stemLayout == null) {
-            throw RuntimeError.exit("No stem layout is computed for " + element);
+            throw RuntimeError.exit("No stem layout is computed for " + note);
         }
 
         return stemLayout;
@@ -216,16 +164,12 @@ public final class LayoutResult {
      * @return null when the note owns no slide, or when its glissando is not drawn because it is too
      *     short or leads to no note
      */
-    public @Nullable SlideLayout getSlideLayout(StaffElement note) {
+    public @Nullable SlideLayout getSlideLayout(NoteElement note) {
         return slideLayouts.get(note);
     }
 
     public DecorationLayouts decorationLayouts() {
         return decorationLayouts;
-    }
-
-    public HitRegistry getHitRegistry() {
-        return hitRegistry;
     }
 
     public StaffHeader staffHeader() {
@@ -237,15 +181,19 @@ public final class LayoutResult {
         return placement.cautionaryPlacement();
     }
 
+    LineHeights heights() {
+        return heights;
+    }
+
     public double aboveMidlineSs() {
-        return Staff.STAFF_HALF_SS + contentAboveStaffSs;
+        return Staff.STAFF_HALF_SS + heights.contentAboveStaffSs();
     }
 
     /** Reaches the bottom of the lyric band, and past it the lowest mark under it. */
     public double belowMidlineSs() {
         return Staff.STAFF_HALF_SS
-            + lyricRowGeometry().bandBottomBelowStaffSs(contentBelowStaffSs)
-            + markDepthBelowLyricsSs;
+            + lyricRowGeometry().bandBottomBelowStaffSs(heights.contentBelowStaffSs())
+            + heights.markDepthBelowLyricsSs();
     }
 
     /**
@@ -265,7 +213,7 @@ public final class LayoutResult {
      * finding, so a finding never moves the score and the squiggle is not clipped.
      */
     public double paintBelowMidlineSs() {
-        return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), MIN_BELOW_MIDLINE_SS);
+        return paintBelowMidlineSs;
     }
 
     /** The height its bounds need for nothing it draws to be clipped. */
@@ -274,13 +222,13 @@ public final class LayoutResult {
     }
 
     /** The Y is in the painted frame of the line. */
-    public double staffBottomYSsInLine() {
+    private double staffBottomYSsInLine() {
         return paintAboveMidlineSs() + Staff.STAFF_HALF_SS;
     }
 
     /** The Y is in the painted frame of the line. A line has one baseline, whatever script is active. */
     public double lyricBaselineYSsInLine() {
-        return staffBottomYSsInLine() + lyricRowGeometry().baselineBelowStaffSs(contentBelowStaffSs);
+        return staffBottomYSsInLine() + lyricRowGeometry().baselineBelowStaffSs(heights.contentBelowStaffSs());
     }
 
     /** The one script whose lyrics this line is laid out for. */
@@ -325,40 +273,21 @@ public final class LayoutResult {
         return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
     }
 
-    /** The contract is that of {@link LayoutHitTester#hitTestHeaderKeyEdit}. */
-    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs) {
-        return hitTester.hitTestHeaderKeyEdit(mouseXSs);
-    }
-
-    /** The contract is that of {@link LayoutHitTester#hitTestCautionaryKeyEdit}. */
-    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs) {
-        return hitTester.hitTestCautionaryKeyEdit(mouseXSs);
-    }
-
-    /** The contract is that of {@link LayoutHitTester#hitTestMidLineKeyEdit}. */
-    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs) {
-        return hitTester.hitTestMidLineKeyEdit(mouseXSs);
-    }
-
     // Built on staffBottomYSsInLine() so the hit-test row rides the same painted frame as the
-    // baseline LyricTextRenderer draws at. Anchoring this on contentAboveStaffSs would put the
+    // baseline LyricTextRenderer draws at. Anchoring this on the content above the staff would put the
     // clickable row above the visible text on any line short enough to hit the floor.
     private double lyricAreaBaseYSs() {
-        return staffBottomYSsInLine() + lyricRowGeometry().rowTopBelowStaffSs(contentBelowStaffSs);
+        return staffBottomYSsInLine() + lyricRowGeometry().rowTopBelowStaffSs(heights.contentBelowStaffSs());
     }
 
     /** The Y is the line's single lyric baseline. */
     public LyricAnchor getLyricAnchor(StaffElement element) {
         var box = getLyricBox(element);
-        var baselineYSs = lyricBaselineYSsInLine();
+        var centerXSs = box != null
+            ? box.xSs() + box.widthSs() / 2.0
+            : requireElementColumn(element).getNoteheadCenterXSs();
 
-        if (box != null) {
-            var centerXSs = box.xSs() + box.widthSs() / 2.0;
-            return new LyricAnchor(new Ss(centerXSs), new Ss(baselineYSs));
-        }
-
-        var centerXSs = requireElementColumn(element).getNoteheadCenterXSs();
-        return new LyricAnchor(new Ss(centerXSs), new Ss(baselineYSs));
+        return new LyricAnchor(new Ss(centerXSs), new Ss(lyricBaselineYSsInLine()));
     }
 
     public List<LyricConnectorLayout> getLyricConnectors() {
@@ -377,26 +306,6 @@ public final class LayoutResult {
         return placement.staffFit() == StaffFit.OVERFLOWS;
     }
 
-    /** The contract is that of {@link LayoutHitTester#findElementAtXSs}. */
-    public @Nullable Integer findElementAtXSs(double mouseXSs) {
-        return hitTester.findElementAtXSs(mouseXSs);
-    }
-
-    /** The contract is that of {@link LayoutHitTester#findInsertionIndex}. */
-    public int findInsertionIndex(double mouseXSs) {
-        return hitTester.findInsertionIndex(mouseXSs);
-    }
-
-    /** The contract is that of {@link LayoutHitTester#previewXSs} and of its class. */
-    public double previewXSs(int insertionIndex, double mouseXSs, StaffElement previewElement) {
-        return hitTester.previewXSs(insertionIndex, mouseXSs, previewElement);
-    }
-
-    /** The contract is that of {@link LayoutHitTester#insertionMarkerXSs} and of its class. */
-    public double insertionMarkerXSs(int insertionIndex, StaffElement element) {
-        return hitTester.insertionMarkerXSs(insertionIndex, element);
-    }
-
     static Builder builder(LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
         return new Builder(lyricMeasurement, placement);
     }
@@ -407,24 +316,25 @@ public final class LayoutResult {
             "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
             lineColumns().size(),
             decorationLayouts.size(),
-            contentAboveStaffSs,
-            contentBelowStaffSs
+            heights.contentAboveStaffSs(),
+            heights.contentBelowStaffSs()
         );
     }
 
     /**
-     * A stem's two ends, Y down in staff spaces from the middle line. The end at the notehead lies
-     * at the notehead's center. For a member of a beamed group, the tip lies on the beam's outer
-     * edge at the member's column. For any other stem, the tip lies the standard stem length from
-     * the notehead's center, extended until it reaches the middle line when the stem points toward
-     * it, and shortened when the stem is forced against its natural direction; a grace stem keeps
-     * the grace length.
+     * The tip of a stem, which is its end away from the notehead; the other end is at the
+     * notehead's center. For a member of a beamed group, the tip lies on the beam's outer edge at
+     * the member's column. For any other stem, the tip lies the standard stem length from the
+     * notehead's center, extended until it reaches the middle line when the stem points toward it,
+     * and shortened when the stem is forced against its natural direction; a grace stem keeps the
+     * grace length.
      *
+     * @param tipYSs     Y down in staff spaces from the middle line
      * @param frenchShorteningLevels Number of beam levels (not staff spaces) the <em>drawn</em> stem
      *                   stops short of the outer beam under French beaming; 0 for unbeamed notes. See
      *                   {@link BeamMath#frenchBeamShortening}. The stored tip is unaffected.
      */
-    public record StemLayout(double topYSs, double bottomYSs, int frenchShorteningLevels) {
+    public record StemLayout(double tipYSs, int frenchShorteningLevels) {
 
         /**
          * The stem of a note that no beam joins, whether or not the note is on a line.
@@ -432,18 +342,8 @@ public final class LayoutResult {
          * @param note its type satisfies {@link ElementType#isNoteWithStem()}
          */
         public static StemLayout unbeamed(NoteElement note) {
-            var noteYSs = note.getStaffPosition().toSs();
-            var tipYSs = noteYSs + StemGeometry.unbeamedStemTipYSs(note);
-
-            return new StemLayout(Math.min(noteYSs, tipYSs), Math.max(noteYSs, tipYSs), 0);
-        }
-
-        /**
-         * @param direction the stem's own direction
-         * @return the end away from the notehead
-         */
-        public double tipYSs(Direction direction) {
-            return direction.isUp() ? topYSs : bottomYSs;
+            return new StemLayout(
+                note.getStaffPosition().toSs() + StemGeometry.unbeamedStemTipYSs(note), 0);
         }
     }
 
@@ -456,7 +356,7 @@ public final class LayoutResult {
         BeamLine line,
         Direction direction,
         double thickeningSs,
-        Map<StaffElement, StemLayout> stems) {
+        Map<NoteElement, StemLayout> stems) {
 
         private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
 
@@ -489,180 +389,18 @@ public final class LayoutResult {
         }
     }
 
-    /** The positioned bounds of a single decoration. */
-    public sealed interface DecorationLayout
-        permits DecorationLayout.Plain, DecorationLayout.Typeset, DecorationLayout.Sloped,
-                DecorationLayout.Volta {
-
-        double xSs();
-
-        double ySs();
-
-        double widthSs();
-
-        double heightSs();
-
-        double marginSs();
-
-        /**
-         * The drawn box of the decoration, with nothing added. For a {@link Sloped} tuplet bracket
-         * the box does not follow the tilt.
-         */
-        default Rectangle2D.Double inkRectSs() {
-            return new Rectangle2D.Double(xSs(), ySs(), widthSs(), heightSs());
-        }
-
-        default double highestYSs() {
-            return ySs();
-        }
-
-        default double lowestYSs() {
-            return ySs() + heightSs();
-        }
-
-        /**
-         * Each member implements this itself, so a component added to one of them cannot be
-         * silently dropped here and make a nudged decoration vanish from the score.
-         */
-        DecorationLayout shiftedBy(UserOffset offset);
-
-        record Plain(
-            double xSs,
-            double ySs,
-            double widthSs,
-            double heightSs,
-            double marginSs) implements DecorationLayout {
-
-            @Override
-            public Plain shiftedBy(UserOffset offset) {
-                return new Plain(xSs + offset.xSs().value(), ySs + offset.ySs().value(), widthSs, heightSs, marginSs);
-            }
-
-            /** The vertical values stay. */
-            public Plain movedTo(Footprint footprint) {
-                return new Plain(footprint.xSs(), ySs, footprint.widthSs(), heightSs, marginSs);
-            }
-        }
-
-        /**
-         * A decoration drawn from typeset content.
-         *
-         * @param <C> the kind of content laid out
-         */
-        record Typeset<C extends DecorationContent>(
-            double xSs,
-            double ySs,
-            double marginSs,
-            C content) implements DecorationLayout {
-
-            public static <C extends DecorationContent> Typeset<C> of(Plain placed, C content) {
-                return new Typeset<>(placed.xSs(), placed.ySs(), placed.marginSs(), content);
-            }
-
-            @Override
-            public double widthSs() {
-                return content.regions().widthSs();
-            }
-
-            @Override
-            public double heightSs() {
-                return content.regions().heightSs();
-            }
-
-            @Override
-            public Typeset<C> shiftedBy(UserOffset offset) {
-                return new Typeset<>(
-                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), marginSs, content);
-            }
-
-            /** The vertical values stay, and the width is that of the content. */
-            public Typeset<C> movedTo(double leftXSs) {
-                return new Typeset<>(leftXSs, ySs, marginSs, content);
-            }
-        }
-
-        /**
-         * {@code dySs} is the bracket line's rise over {@code widthSs}, from {@code xSs}; negative
-         * means an ascending contour. {@code widthSs} is greater than 0.
-         */
-        record Sloped(
-            double xSs,
-            double ySs,
-            double dySs,
-            double widthSs,
-            double heightSs,
-            double marginSs) implements DecorationLayout {
-
-            /** The slope holds past both ends, so an X outside the run extrapolates it. */
-            public double topYAtSs(double xSs) {
-                return ySs + dySs / widthSs * (xSs - this.xSs);
-            }
-
-            @Override
-            public double highestYSs() {
-                return Math.min(ySs, ySs + dySs);
-            }
-
-            @Override
-            public double lowestYSs() {
-                return Math.max(ySs, ySs + dySs) + heightSs;
-            }
-
-            @Override
-            public Sloped shiftedBy(UserOffset offset) {
-                return new Sloped(
-                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), dySs, widthSs, heightSs, marginSs);
-            }
-
-            /**
-             * The vertical values stay, the rise over the whole run included.
-             *
-             * @param run wider than 0
-             */
-            public Sloped movedTo(Footprint run) {
-                return new Sloped(run.xSs(), ySs, dySs, run.widthSs(), heightSs, marginSs);
-            }
-        }
-
-        /**
-         * The horizontal bounds are the outer edges of the brackets' ink.
-         *
-         * @param brackets the ending's two brackets, in the line's layout space
-         */
-        record Volta(
-            double ySs,
-            double heightSs,
-            double marginSs,
-            BracketRange.Pair brackets) implements DecorationLayout {
-
-            /** @param placed supplies the Y, the height and the margin; its X and width are ignored */
-            public static Volta of(Plain placed, BracketRange.Pair brackets) {
-                return new Volta(placed.ySs(), placed.heightSs(), placed.marginSs(), brackets);
-            }
-
-            @Override
-            public double xSs() {
-                return brackets.inkFootprint().xSs();
-            }
-
-            @Override
-            public double widthSs() {
-                return brackets.inkFootprint().widthSs();
-            }
-
-            @Override
-            public Volta shiftedBy(UserOffset offset) {
-                return new Volta(ySs + offset.ySs().value(), heightSs, marginSs, brackets.shiftedBy(offset.xSs().value()));
-            }
-
-            /** The vertical values stay. */
-            public Volta movedTo(BracketRange.Pair movedBrackets) {
-                return new Volta(ySs, heightSs, marginSs, movedBrackets);
-            }
-        }
-    }
-
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
+
+    /**
+     * The heights that the content of a line takes.
+     *
+     * @param contentAboveStaffSs    the true extent of the line's content above the staff top; not
+     *                               the staff top's Y position within the line
+     * @param contentBelowStaffSs    must never be negative; 0 means nothing below the staff
+     * @param markDepthBelowLyricsSs how far the lowest mark reaches below the lyric band
+     */
+    public record LineHeights(
+        double contentAboveStaffSs, double contentBelowStaffSs, double markDepthBelowLyricsSs) {}
 
     /**
      * Builder for creating {@link LayoutResult} instances incrementally.
@@ -671,13 +409,10 @@ public final class LayoutResult {
 
         private final HorizontalPlacement placement;
         private final Map<Beam, BeamLayout> beamLayouts;
-        private final Map<StaffElement, StemLayout> stemLayouts;
+        private final Map<NoteElement, StemLayout> stemLayouts;
         private final List<TieLayout> tieLayouts;
         private final DecorationLayouts.Builder decorationLayouts;
-        private final Map<StaffElement, SlideLayout> slideLayouts;
-        private double contentAboveStaffSs = 0;
-        private double contentBelowStaffSs = 0;
-        private double markDepthBelowLyricsSs = 0;
+        private final Map<NoteElement, SlideLayout> slideLayouts;
         private final LyricMeasurement lyricMeasurement;
 
         Builder(LyricMeasurement lyricMeasurement, HorizontalPlacement placement) {
@@ -711,45 +446,18 @@ public final class LayoutResult {
             return lyricMeasurement;
         }
 
-        void copyHeightsFrom(LayoutResult source) {
-            contentAboveStaffSs = source.contentAboveStaffSs;
-            contentBelowStaffSs = source.contentBelowStaffSs;
-            markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
-        }
-
-        /**
-         * @param contentAboveStaffSs the true extent of this line's content above the staff top;
-         *                            not the staff top's Y position within the line
-         */
-        public Builder setContentAboveStaffSs(double contentAboveStaffSs) {
-            this.contentAboveStaffSs = contentAboveStaffSs;
-            return this;
-        }
-
-        /**
-         * Must never be negative; 0 means nothing below the staff.
-         */
-        public Builder setContentBelowStaffSs(double contentBelowStaffSs) {
-            this.contentBelowStaffSs = contentBelowStaffSs;
-            return this;
-        }
-
-        public Builder setMarkDepthBelowLyricsSs(double markDepthBelowLyricsSs) {
-            this.markDepthBelowLyricsSs = markDepthBelowLyricsSs;
-            return this;
-        }
-
         public LyricRowGeometry lyricRowGeometry() {
             return lyricMeasurement.metrics().rowGeometry();
         }
 
         public Builder putBeamLayout(Beam beam, BeamLayout beamLayout) {
             beamLayouts.put(beam, beamLayout);
+            stemLayouts.putAll(beamLayout.stems());
             return this;
         }
 
-        public Builder putStemLayout(StaffElement element, StemLayout stemLayout) {
-            stemLayouts.put(element, stemLayout);
+        public Builder putStemLayout(NoteElement note, StemLayout stemLayout) {
+            stemLayouts.put(note, stemLayout);
             return this;
         }
 
@@ -761,7 +469,7 @@ public final class LayoutResult {
             return this;
         }
 
-        public Builder putSlideLayout(StaffElement note, SlideLayout slideLayout) {
+        public Builder putSlideLayout(NoteElement note, SlideLayout slideLayout) {
             slideLayouts.put(note, slideLayout);
             return this;
         }
@@ -778,26 +486,18 @@ public final class LayoutResult {
          * @return null if not yet computed
          */
         public @Nullable StemLayout getStemLayout(StaffElement element) {
-            for (var beamLayout : beamLayouts.values()) {
-                var stemLayout = beamLayout.stems().get(element);
-
-                if (stemLayout != null) {
-                    return stemLayout;
-                }
-            }
-
             return stemLayouts.get(element);
         }
 
         /**
-         * @param element a stemmed note of the line, after the stems are computed
+         * @param note a stemmed note of the line, after the stems are computed
          */
-        public StemLayout requireStemLayout(StaffElement element) {
-            return LayoutResult.requireStemLayout(getStemLayout(element), element);
+        public StemLayout requireStemLayout(NoteElement note) {
+            return LayoutResult.requireStemLayout(getStemLayout(note), note);
         }
 
-        public LayoutResult build(LyricLayoutBuilder.Result lyricLayout) {
-            return new LayoutResult(this, lyricLayout);
+        public LayoutResult build(LyricLayoutBuilder.Result lyricLayout, LineHeights heights) {
+            return new LayoutResult(this, lyricLayout, heights);
         }
     }
 }

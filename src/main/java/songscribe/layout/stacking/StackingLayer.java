@@ -26,11 +26,13 @@ import songscribe.dom.OffsetMark;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CollisionRegion;
+import songscribe.layout.DecorationContent;
+import songscribe.layout.DecorationLayout;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.MarkRegions;
 import songscribe.layout.StaffExtents;
+import songscribe.layout.VerticalBand;
 
 import static songscribe.layout.stacking.StackingUtils.STACCATO_QUANTIZE_ZONE_SS;
 import static songscribe.layout.stacking.StackingUtils.STAFF_BOT_INK_Y_SS;
@@ -43,8 +45,8 @@ import static songscribe.layout.stacking.StackingUtils.staccatoCenterYSs;
 /**
  * One {@link StaffExtents} layer and the decoration table its placements are recorded into, with
  * the collision-aware placement methods. A method named {@code stack…} reserves its footprint in
- * {@link #extents()} and records its {@link LayoutResult.DecorationLayout.Plain}; a method named
- * {@code reserve…} reserves it and returns the placement for the caller to wrap and record.
+ * {@link #extents()} and records its {@link DecorationLayout.Plain}; a method named
+ * {@code reserve…} reserves it and returns where it lies, for the caller to record.
  * <p>
  * Reserve-edge convention, shared by every placing method: the reservation is written at the
  * element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds its
@@ -70,11 +72,9 @@ final class StackingLayer {
      * marks.
      *
      * @param xSs the X of the mark's left edge on the line
-     * @return the placement, whose Y is the top edge of the mark and whose height is the full height
-     *         of the mark
+     * @return the Y of the top edge of the mark
      */
-    LayoutResult.DecorationLayout.Plain reserve(
-        MarkRegions regions, double xSs, StaffAnchor anchor) {
+    double reserve(MarkRegions regions, double xSs, StaffAnchor anchor) {
 
         var direction = anchor.direction();
         var demandedTopsYSs = regions.all().stream()
@@ -88,8 +88,17 @@ final class StackingLayer {
                 direction, region.footprintAt(xSs), topYSs + edgeOffsetYSs(region, direction));
         }
 
-        return new LayoutResult.DecorationLayout.Plain(
-            xSs, topYSs, regions.widthSs(), regions.heightSs(), anchor.marginSs());
+        return topYSs;
+    }
+
+    /**
+     * @param content reserved as {@link #reserve} reserves its regions
+     * @return the layout of {@code content} where it was reserved
+     */
+    <C extends DecorationContent> DecorationLayout.Typeset<C> reserveTypeset(
+        C content, double xSs, StaffAnchor anchor) {
+
+        return new DecorationLayout.Typeset<>(xSs, reserve(content.regions(), xSs, anchor), content);
     }
 
     /** @return the offset, from the top edge of the mark, of the edge that faces {@code facing} */
@@ -162,8 +171,8 @@ final class StackingLayer {
         var heightSs = element.intrinsicHeightSs();
         var topYSs = direction.isUp() ? edge.ySs() - heightSs : edge.ySs();
         var footprint = outline.footprint();
-        var placed = new LayoutResult.DecorationLayout.Plain(
-            footprint.xSs(), topYSs, footprint.widthSs(), heightSs, edge.marginSs());
+        var placed = new DecorationLayout.Plain(
+            footprint, new VerticalBand(topYSs, topYSs + heightSs), edge.marginSs());
 
         reserveAndRecord(direction, element, placed, outline.outer());
     }
@@ -200,19 +209,20 @@ final class StackingLayer {
         var centerYSs =
             quantizeStaccatoCenterSs(innerEdgeYSs + halfHeightOutwardSs, direction);
 
-        var placed = new LayoutResult.DecorationLayout.Plain(
-            footprint.xSs(), centerYSs - heightSs / 2.0, footprint.widthSs(), heightSs, marginSs);
+        var topYSs = centerYSs - heightSs / 2.0;
+        var placed = new DecorationLayout.Plain(
+            footprint, new VerticalBand(topYSs, topYSs + heightSs), marginSs);
 
         reserveAndRecord(direction, element, placed, outline.outer());
     }
 
-    private void reserveAndRecord(
+    private <E extends OffsetMark & IntrinsicHeight> void reserveAndRecord(
         Direction direction,
-        OffsetMark element,
-        LayoutResult.DecorationLayout.Plain placed,
+        E element,
+        DecorationLayout.Plain placed,
         StaffExtents.OuterProfile reserveProfile) {
 
-        var reserveEdgeYSs = direction.isUp() ? placed.ySs() : placed.ySs() + placed.heightSs();
+        var reserveEdgeYSs = direction.isUp() ? placed.band().topSs() : placed.band().bottomSs();
 
         decorationLayouts.putPlain(element, placed);
         extents.reserveProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
