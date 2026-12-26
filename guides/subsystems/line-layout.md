@@ -28,7 +28,6 @@ Read `LayoutEngine` first.
 - `BracketRange`
 - `SpanEnd`
 - `DynamicGeometry`
-- `ElementAtColumn`
 - `DecorationContent`
 - `TypesetItem`
 - `LineStack`

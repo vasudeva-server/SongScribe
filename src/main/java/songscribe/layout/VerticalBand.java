@@ -32,6 +32,11 @@ public record VerticalBand(double topSs, double bottomSs) {
         }
     }
 
+    /** @return the least band that holds both, with the gap between them when they are apart */
+    public VerticalBand union(VerticalBand other) {
+        return new VerticalBand(Math.min(topSs, other.topSs), Math.max(bottomSs, other.bottomSs));
+    }
+
     public VerticalBand shiftedBy(double offsetSs) {
         return new VerticalBand(topSs + offsetSs, bottomSs + offsetSs);
     }

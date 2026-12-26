@@ -130,6 +130,10 @@ public final class NoteElement extends StaffElement implements Dottable {
         };
     }
 
+    public Direction articulationDirection() {
+        return direction().opposite();
+    }
+
     /** A grace note does not, because its stem always points up. */
     public boolean acceptsStemDirection() {
         var type = getType();

@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.awt.Shape;
 
 import songscribe.smufl.BBox;
+import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -39,6 +40,9 @@ public sealed interface ArticulationInk {
 
     /** @return the box of the ink that is drawn on {@code side}, around the ink's own origin */
     BBox boundsSs(Direction side);
+
+    /** @return the outline of the ink that is drawn on {@code side}, around the ink's own origin */
+    Shape outlineSs(Direction side);
 
     /** The two glyphs must have boxes of one width and one height. */
     record Glyphs(SMuFLGlyph above, SMuFLGlyph below) implements ArticulationInk {
@@ -71,6 +75,11 @@ public sealed interface ArticulationInk {
         public BBox boundsSs(Direction side) {
             return SMuFLMetadata.bboxSs(on(side));
         }
+
+        @Override
+        public Shape outlineSs(Direction side) {
+            return BravuraFont.glyphOutline(on(side));
+        }
     }
 
     /** In staff spaces with Y down. */
@@ -89,6 +98,11 @@ public sealed interface ArticulationInk {
         @Override
         public BBox boundsSs(Direction side) {
             return BBox.of(shape.getBounds2D());
+        }
+
+        @Override
+        public Shape outlineSs(Direction side) {
+            return shape;
         }
     }
 }

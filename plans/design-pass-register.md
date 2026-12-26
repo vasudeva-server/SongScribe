@@ -235,7 +235,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | Layout | *Independent.* |
+| 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | 🔄 | Layout | *Independent.* |
 | 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18n and 18o + 18p: it takes every system of row 18. |
 | 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | Actions | *Independent.* It reads `ActionReflector` (20c), and `LocalizedMessage` and `OptionDialogs` (26c). *Up the table:* `PrefsKey` (28a), `UIAction` (24a), `Actions` (24j), `MidiController` (26f10), `EntryGesture` (25k), `InsertionPointOverlay` and `InsertionMarkerOverlay` (25l), `PreviewElementManager` and `AcceptedInsertion` (25r), `LineComponent` (25s), and `ScoreViewController` (25v). |

@@ -20,7 +20,9 @@
 
 package songscribe.layout;
 
+import java.awt.BasicStroke;
 import java.awt.Shape;
+import java.awt.geom.Area;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -86,8 +88,12 @@ public final class TieLayout {
     /** Tie apex thickness measured in LilyPond, as a multiple of staff line thickness. */
     private static final double APEX_THICKNESS_RATIO = 5.0 / 3.0;
     /** The width of the round pen that outlines {@link #lensSs()}, and is part of the thickness of the tie. */
-    public static final double OUTLINE_THICKNESS_SS = 0.05;
+    private static final double OUTLINE_THICKNESS_SS = 0.05;
     private static final double OUTLINE_HALF_WIDTH_SS = OUTLINE_THICKNESS_SS / 2;
+    // LilyPond outlines the bezier sandwich with a round pen of line-thickness, which blunts the
+    // otherwise-sharp cusps where the two curves meet.
+    private static final BasicStroke OUTLINE_STROKE =
+        new BasicStroke((float) OUTLINE_THICKNESS_SS, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     /**
      * The least width that a sideways offset of a note leaves the half of its broken tie. It must stay
      * below the width that spacing alone leaves on a line that fits, or no offset toward the open end is allowed.
@@ -204,13 +210,21 @@ public final class TieLayout {
         return side;
     }
 
-    /** The edge of {@link #lensSs()} on the side away from the notes, without the outline. */
+    /** The edge of the tie on the side away from the notes, without the outline that {@link #inkSs()} adds. */
     public BezierBow outerCurve() {
         return center.withRiseShiftedBy(side.ySign() * MID_THICKNESS_SS);
     }
 
-    /** The ink of the tie, to fill and to outline with a round pen {@link #OUTLINE_THICKNESS_SS} wide. */
-    public Shape lensSs() {
+    /** All the painted ink of the tie, to fill. Its outline does not cross itself. */
+    public Shape inkSs() {
+        var lens = lensSs();
+        var ink = new Area(lens);
+        ink.add(new Area(OUTLINE_STROKE.createStrokedShape(lens)));
+
+        return ink;
+    }
+
+    private Shape lensSs() {
         return center.lensSs(MID_THICKNESS_SS);
     }
 

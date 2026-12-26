@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.DoubleStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -137,7 +138,19 @@ public final class LineColumns {
      * column.
      */
     public double contentRightEdgeXSs() {
-        return columns.stream().mapToDouble(ElementColumn::getRightEdgeXSs).max().orElseThrow();
+        return columnRightEdgesXSs().max().orElseThrow();
+    }
+
+    /**
+     * @return the greater of {@code atLeastXSs} and the right edge of every column; a line with no
+     *     column answers {@code atLeastXSs}
+     */
+    public double rightmostXSs(double atLeastXSs) {
+        return columnRightEdgesXSs().reduce(atLeastXSs, Math::max);
+    }
+
+    private DoubleStream columnRightEdgesXSs() {
+        return columns.stream().mapToDouble(ElementColumn::getRightEdgeXSs);
     }
 
     /**

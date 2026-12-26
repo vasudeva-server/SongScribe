@@ -104,8 +104,4 @@ public final class NoteGeometry {
         return getNoteheadCenterXSs(element) - widthSs / 2.0;
     }
 
-    public static Footprint centeredOverNotehead(ElementAtColumn<?> host, double widthSs) {
-        return new Footprint(host.columnXSs() + centeredOffsetSs(host.element(), widthSs), widthSs);
-    }
-
 }

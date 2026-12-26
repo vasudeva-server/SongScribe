@@ -38,7 +38,7 @@ class KeySignExtents {
      */
     void reserveRun(Key.AccidentalRun run, double leftXSs) {
         for (var accidental : run.accidentals()) {
-            StackingUtils.reserveInk(extents, accidental.inkBoundsSs().translateXSs(leftXSs));
+            extents.reserveInk(accidental.inkBoundsSs().translateXSs(leftXSs));
         }
     }
 

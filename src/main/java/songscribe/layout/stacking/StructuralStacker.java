@@ -23,7 +23,6 @@ package songscribe.layout.stacking;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.dom.ArticulationType;
 import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Ending;
@@ -32,7 +31,6 @@ import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Tuplet;
-import songscribe.layout.Beaming;
 import songscribe.layout.Chord;
 import songscribe.layout.DecorationLayout;
 import songscribe.layout.DynamicGeometry;
@@ -49,7 +47,7 @@ import songscribe.layout.TupletGeometry;
  * Stacks structural-tier decorations (tier 3): tuplets, hairpins, text dynamics,
  * and endings (volta brackets).
  */
-public class StructuralStacker {
+class StructuralStacker {
 
     public static final double HAIRPIN_MARGIN_SS = 1.0;
     public static final double ENDING_MARGIN_SS = 1.0;
@@ -58,39 +56,35 @@ public class StructuralStacker {
      * How far below a dynamics group's shared reference line a text dynamic's glyph baseline sits,
      * from LilyPond's {@code DynamicText.Y-offset}.
      * <p>
-     * Not to be confused with {@link NoteAttachedStacker#DYNAMIC_PADDING_SS}, which happens to
-     * share this value but means something else entirely. Do not collapse the two.
+     * Not to be confused with {@link #DYNAMIC_PADDING_SS}, which happens to share this value but
+     * means something else entirely. Do not collapse the two.
      */
     public static final double DYNAMIC_TEXT_BASELINE_OFFSET_SS = 0.6;
+
+    // LilyPond define-grobs.scm DynamicLineSpanner padding
+    private static final double DYNAMIC_PADDING_SS = 0.60;
 
     // A text dynamic keeps one gap from whatever lies beneath it, notehead or staff line, so its
     // staff padding is its padding. LilyPond's smaller DynamicLineSpanner staff-padding would seat
     // a dynamic over a note inside the staff closer than one over a note above it. It looks for
     // supports as far as the structural horizontal margin.
     private static final AlignedSide DYNAMIC_SIDE = new AlignedSide(Direction.UP,
-        NoteAttachedStacker.DYNAMIC_PADDING_SS, NoteAttachedStacker.DYNAMIC_PADDING_SS,
-        StackingUtils.STRUCTURAL_HORIZONTAL_MARGIN_SS);
+        DYNAMIC_PADDING_SS, DYNAMIC_PADDING_SS, StackingLayer.STRUCTURAL_HORIZONTAL_MARGIN_SS);
 
-    private final StackingContext context;
+    private final LayoutResult.Builder builder;
     private final StackingLayer structuralLayer;
 
-    public StructuralStacker(StackingContext context, StaffExtents structuralExtents) {
-        this.context = context;
-        structuralLayer =
-            new StackingLayer(structuralExtents, context.getBuilder().decorationLayouts());
-    }
-
-    /** Split from {@link #stackRemaining} because the outside-priority scripts stack between the two. */
-    public void stackTuplets() {
-        stackTuplets(context.getLineColumns(), context.getBuilder());
+    StructuralStacker(LayoutResult.Builder builder, StaffExtents structuralExtents) {
+        this.builder = builder;
+        structuralLayer = new StackingLayer(structuralExtents, builder.decorationLayouts());
     }
 
     /**
      * Call it after {@link #stackTuplets} and after the outer scripts are stacked, because these
      * marks clear both.
      */
-    public void stackRemaining() {
-        var lineColumns = context.getLineColumns();
+    void stackRemaining() {
+        var lineColumns = builder.lineColumns();
 
         // Tier 3b/3c: hairpins and text dynamics, in left-to-right group order
         for (var group : DynamicGrouper.group(lineColumns.line())) {
@@ -98,10 +92,13 @@ public class StructuralStacker {
         }
 
         // Tier 3d: Volta brackets (endings)
-        stackEndings(lineColumns, context.getBuilder());
+        stackEndings(lineColumns);
     }
 
-    private void stackTuplets(LineColumns lineColumns, LayoutResult.Builder builder) {
+    /** Split from {@link #stackRemaining} because the outside-priority scripts stack between the two. */
+    void stackTuplets() {
+        var lineColumns = builder.lineColumns();
+
         for (var tuplet : lineColumns.line().spanRegistry().findSpans(Tuplet.class)) {
             var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
 
@@ -126,21 +123,14 @@ public class StructuralStacker {
         }
     }
 
-    /** A beamed up-stem's natural stem tip sits below the beam; the beam's outer edge is the real ceiling. */
     private double columnTopWithoutScriptsYSs(ElementColumn column) {
         var element = column.getElement();
-        var naturalTopYSs = column.absoluteBand().topSs();
 
-        if (column.beaming() == Beaming.BEAMED
-            && element instanceof NoteElement note
-            && note.isStemUp()) {
-            return context.getBuilder().requireStemLayout(note).tipYSs();
-        }
-
-        return naturalTopYSs;
+        return new ElementAtColumn<>(element, column.getXSs())
+            .drawnSpanSs(builder.getStemLayout(element))
+            .topSs();
     }
 
-    /** Only staccato and accent count; the outer scripts (trill, fermata) float outside the bracket. */
     private List<TupletGeometry.ScriptObstacle> scriptObstacles(ElementColumn column) {
         var obstacles = new ArrayList<TupletGeometry.ScriptObstacle>();
 
@@ -148,15 +138,7 @@ public class StructuralStacker {
             return obstacles;
         }
 
-        var builder = context.getBuilder();
-
-        for (var type : List.of(ArticulationType.STACCATO, ArticulationType.ACCENT)) {
-            var articulation = note.findArticulation(type);
-
-            if (articulation == null) {
-                continue;
-            }
-
+        for (var articulation : note.getArticulations()) {
             var layout = builder.decorationLayouts().requirePlain(articulation);
 
             obstacles.add(
@@ -267,7 +249,7 @@ public class StructuralStacker {
         }
     }
 
-    private void stackEndings(LineColumns lineColumns, LayoutResult.Builder builder) {
+    private void stackEndings(LineColumns lineColumns) {
         var line = lineColumns.line();
 
         for (var ending : line.spanRegistry().findSpans(Ending.class)) {

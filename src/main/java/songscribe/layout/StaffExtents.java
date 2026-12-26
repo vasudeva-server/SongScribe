@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.function.DoubleBinaryOperator;
 
 import songscribe.dom.Direction;
+import songscribe.smufl.BBox;
 
 /**
  * A skyline of a line: for each side of the staff, how far out from the staff the
@@ -145,6 +146,25 @@ public class StaffExtents {
      */
     public void reserve(Direction direction, Footprint footprint, double ySs) {
         reserveSloped(direction, new Chord(footprint.xSs(), footprint.rightXSs(), ySs, ySs));
+    }
+
+    /**
+     * @effects reserves the span of {@code footprint} above the staff out to the top of
+     *     {@code band}, and below it out to the bottom
+     */
+    public void reserveBothSides(Footprint footprint, VerticalBand band) {
+        reserve(Direction.UP, footprint, band.topSs());
+        reserve(Direction.DOWN, footprint, band.bottomSs());
+    }
+
+    /**
+     * @param boundsSs absolute on the line, its Y from the middle staff line
+     */
+    public void reserveInk(BBox boundsSs) {
+        reserveBothSides(
+            new Footprint(boundsSs.leftSs(), boundsSs.widthSs()),
+            new VerticalBand(boundsSs.topSs(), boundsSs.bottomSs())
+        );
     }
 
     /**

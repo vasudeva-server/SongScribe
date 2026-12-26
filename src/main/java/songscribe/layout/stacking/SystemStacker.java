@@ -46,7 +46,7 @@ import songscribe.smufl.SMuFLMetadata;
  * Everything stacks above the staff except an annotation placed below it, which stacks below the
  * line's lyric band.
  */
-public class SystemStacker {
+class SystemStacker {
 
     private static final double TEMPO_MARGIN_SS = 1.0;
     private static final double BEAT_CHANGE_MARGIN_SS = 1.0;
@@ -58,7 +58,7 @@ public class SystemStacker {
      */
     private static final double BELOW_LYRICS_ANNOTATION_MARGIN_SS = 1.0;
 
-    private final StackingContext context;
+    private final LayoutResult.Builder builder;
     private final StackingLayer systemLayer;
     private final Song song;
     private final KeySignExtents keySignExtents;
@@ -69,33 +69,31 @@ public class SystemStacker {
      * @param keySignExtents every key sign that {@code systemExtents} holds, or the attribution block
      *                       clears the ones left out
      */
-    SystemStacker(StackingContext context, StaffExtents systemExtents, KeySignExtents keySignExtents) {
-        this.context = context;
+    SystemStacker(LayoutResult.Builder builder, StaffExtents systemExtents, KeySignExtents keySignExtents) {
+        this.builder = builder;
         this.keySignExtents = keySignExtents;
-        systemLayer = new StackingLayer(systemExtents, context.getBuilder().decorationLayouts());
-        song = context.getLine().getSong();
+        systemLayer = new StackingLayer(systemExtents, builder.decorationLayouts());
+        song = builder.lineColumns().line().getSong();
     }
 
-    public void stack() {
-        var columns = context.getColumns();
-        var builder = context.getBuilder();
-        var line = context.getLine();
-        var isFirstLine = line.isFirst();
+    void stack() {
+        var lineColumns = builder.lineColumns();
+        var isFirstLine = lineColumns.line().isFirst();
 
         // Before the columns, so that a beat change or an annotation on the first column stacks above
         // it. It reserves no horizontal space, so spacing does not keep them apart.
         if (isFirstLine) {
-            stackTempoMark(builder);
+            stackTempoMark();
         }
 
-        for (var column : columns) {
-            stackMetronome(column, builder);
-            stackAnnotations(column, builder);
+        for (var column : lineColumns.columns()) {
+            stackMetronome(column);
+            stackAnnotations(column);
         }
 
         // After the columns, so that it clears every other mark of this tier.
         if (isFirstLine) {
-            stackAttribution(builder);
+            stackAttribution();
         }
     }
 
@@ -103,50 +101,42 @@ public class SystemStacker {
         return song.getFonts().getFont(FontKey.ANNOTATION);
     }
 
-    private void stackTempoMark(LayoutResult.Builder builder) {
+    private void stackTempoMark() {
         var content = MetronomeContent.forTempo(song.getTempo(), annotationFont());
 
         var xSs = builder.staffHeader().rightEdgeXSs()
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
 
-        builder.decorationLayouts().putSongTempoMark(systemLayer.reserveTypeset(content, xSs, new StaffAnchor(
-            Direction.UP, StackingUtils.TOP_STAFF_LINE_POSITION, TEMPO_MARGIN_SS)));
+        builder.decorationLayouts().putSongTempoMark(
+            systemLayer.reserveTypeset(content, xSs, StaffAnchor.aboveTopStaffLine(TEMPO_MARGIN_SS)));
     }
 
     /** It takes no room from a key sign, only from a mark that stands higher to clear one. */
-    private void stackAttribution(LayoutResult.Builder builder) {
+    private void stackAttribution() {
         var content = TextBlock.forAttributionLines(
             song.attributionLines(), song.getFonts().attributionFonts());
         var xSs = song.getLineWidthSs().value() - content.widthSs() - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var creditsLayer = new StackingLayer(
             keySignExtents.layerWithoutSigns(systemLayer.extents()), builder.decorationLayouts());
-        var block = creditsLayer.reserveTypeset(content, xSs, new StaffAnchor(
-            Direction.UP,
-            StackingUtils.TOP_STAFF_LINE_POSITION,
-            AttributionMetrics.BOTTOM_MARGIN_SS));
+        var block = creditsLayer.reserveTypeset(
+            content, xSs, StaffAnchor.aboveTopStaffLine(AttributionMetrics.BOTTOM_MARGIN_SS));
 
         builder.decorationLayouts().putAttribution(
             block.shiftedBy(UserOffset.vertical(song.getAttributionUserYOffsetSs())));
     }
 
-    private void stackMetronome(
-        ElementColumn column,
-        LayoutResult.Builder builder) {
-
+    private void stackMetronome(ElementColumn column) {
         var attachment = column.getElement().findAttachment(AttachmentKind.METRONOME);
 
         if (attachment == null) {
             return;
         }
 
-        stackMetronomeAttachment(attachment, column, builder);
+        stackMetronomeAttachment(attachment, column);
     }
 
-    private void stackAnnotations(
-        ElementColumn column,
-        LayoutResult.Builder builder) {
-
+    private void stackAnnotations(ElementColumn column) {
         var note = column.getElement();
         var annotation = note.findAttachment(AttachmentKind.ANNOTATION);
 
@@ -183,11 +173,7 @@ public class SystemStacker {
             systemLayer.reserveTypeset(content, xSs, new StaffAnchor(placement, staffPosition, marginSs)));
     }
 
-    private void stackMetronomeAttachment(
-        MetronomeAttachment attachment,
-        ElementColumn column,
-        LayoutResult.Builder builder) {
-
+    private void stackMetronomeAttachment(MetronomeAttachment attachment, ElementColumn column) {
         var xSs = column.getXSs();
         var staffPosition = column.getElement().seatSp();
         var font = annotationFont();

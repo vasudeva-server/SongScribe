@@ -44,13 +44,13 @@ import songscribe.layout.DynamicGeometry;
  *   <li>A text dynamic adjacent to no hairpin is a group of its own.</li>
  * </ul>
  */
-public final class DynamicGrouper {
+final class DynamicGrouper {
 
     private DynamicGrouper() {
     }
 
     /** One mark of a group. */
-    public sealed interface Member {
+    sealed interface Member {
 
         int leftIndex();
 
@@ -65,11 +65,11 @@ public final class DynamicGrouper {
                 range = hairpin.range();
             }
 
-            public Hairpin hairpin() {
+            Hairpin hairpin() {
                 return hairpin;
             }
 
-            public ElementRange range() {
+            ElementRange range() {
                 return range;
             }
 
@@ -99,7 +99,7 @@ public final class DynamicGrouper {
                 return geometry == null ? null : new OfDynamic(geometry, elementIndex);
             }
 
-            public DynamicGeometry geometry() {
+            DynamicGeometry geometry() {
                 return geometry;
             }
 
@@ -114,7 +114,7 @@ public final class DynamicGrouper {
      * A set of marks sharing one vertical reference line, its {@code members} in ascending
      * {@link Member#leftIndex()} order.
      */
-    public record Group(List<Member> members) {
+    record Group(List<Member> members) {
 
         int leftIndex() {
             return members.getFirst().leftIndex();
@@ -125,22 +125,22 @@ public final class DynamicGrouper {
      * The groups are in ascending X order of each group's leftmost member, and every hairpin and
      * text dynamic of {@code line} is in exactly one of them.
      */
-    public static List<Group> group(Line line) {
+    static List<Group> group(Line line) {
         var clusters = clusterHairpins(line);
         addDynamics(line, clusters);
 
         var groups = new ArrayList<Group>(clusters.size());
 
         for (var cluster : clusters) {
-            cluster.members.sort(Comparator.comparingInt(Member::leftIndex));
-            groups.add(new Group(List.copyOf(cluster.members)));
+            cluster.sort(Comparator.comparingInt(Member::leftIndex));
+            groups.add(new Group(List.copyOf(cluster)));
         }
 
         groups.sort(Comparator.comparingInt(Group::leftIndex));
         return groups;
     }
 
-    private static List<Cluster> clusterHairpins(Line line) {
+    private static List<List<Member>> clusterHairpins(Line line) {
         var hairpins = new ArrayList<Member.OfHairpin>();
 
         var spans = line.spanRegistry();
@@ -151,24 +151,24 @@ public final class DynamicGrouper {
 
         hairpins.sort(Comparator.comparingInt(hairpin -> hairpin.range().begin()));
 
-        var clusters = new ArrayList<Cluster>();
+        var clusters = new ArrayList<List<Member>>();
+        var endIndex = 0;
 
         for (var hairpin : hairpins) {
-            var current = clusters.isEmpty() ? null : clusters.getLast();
+            var range = hairpin.range();
 
-            if (current != null && hairpin.range().begin() <= current.hairpinEndIndex) {
-                current.addHairpin(hairpin);
-            } else {
-                var cluster = new Cluster();
-                cluster.addHairpin(hairpin);
-                clusters.add(cluster);
+            if (clusters.isEmpty() || range.begin() > endIndex) {
+                clusters.add(new ArrayList<>());
             }
+
+            clusters.getLast().add(hairpin);
+            endIndex = Math.max(endIndex, range.end());
         }
 
         return clusters;
     }
 
-    private static void addDynamics(Line line, List<Cluster> clusters) {
+    private static void addDynamics(Line line, List<List<Member>> clusters) {
         for (var i = 0; i < line.elementCount(); i++) {
             var member = Member.OfDynamic.on(line, i);
 
@@ -176,59 +176,43 @@ public final class DynamicGrouper {
                 continue;
             }
 
-            Cluster target = null;
+            List<Member> target = null;
 
             for (var iterator = clusters.iterator(); iterator.hasNext(); ) {
                 var cluster = iterator.next();
 
-                if (!cluster.abuts(i)) {
+                if (!abuts(cluster, i)) {
                     continue;
                 }
 
                 if (target == null) {
                     target = cluster;
                 } else {
-                    target.absorb(cluster);
+                    target.addAll(cluster);
                     iterator.remove();
                 }
             }
 
             if (target == null) {
-                target = new Cluster();
+                target = new ArrayList<>();
                 clusters.add(target);
             }
 
-            target.members.add(member);
+            target.add(member);
         }
     }
 
-    private static final class Cluster {
-
-        private final List<Member> members = new ArrayList<>();
-        private int hairpinEndIndex = Integer.MIN_VALUE;
-
-        private void addHairpin(Member.OfHairpin hairpin) {
-            members.add(hairpin);
-            hairpinEndIndex = Math.max(hairpinEndIndex, hairpin.range().end());
-        }
-
-        private boolean abuts(int index) {
-            for (var member : members) {
-                if (member instanceof Member.OfHairpin hairpin
-                    && (index == hairpin.range().begin() - 1
-                        || index == hairpin.range().begin()
-                        || index == hairpin.range().end()
-                        || index == hairpin.range().end() + 1)) {
-                    return true;
-                }
+    private static boolean abuts(List<Member> cluster, int index) {
+        for (var member : cluster) {
+            if (member instanceof Member.OfHairpin hairpin
+                && (index == hairpin.range().begin() - 1
+                    || index == hairpin.range().begin()
+                    || index == hairpin.range().end()
+                    || index == hairpin.range().end() + 1)) {
+                return true;
             }
-
-            return false;
         }
 
-        private void absorb(Cluster other) {
-            members.addAll(other.members);
-            hairpinEndIndex = Math.max(hairpinEndIndex, other.hairpinEndIndex);
-        }
+        return false;
     }
 }

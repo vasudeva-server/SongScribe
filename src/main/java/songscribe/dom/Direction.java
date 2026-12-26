@@ -20,6 +20,8 @@
 
 package songscribe.dom;
 
+import songscribe.engraving.StaffPosition;
+
 /**
  * The up-or-down sense shared by a stem, a tie's curve, and a tuplet bracket, and the side of the
  * staff that a mark is on: {@link #UP} above the staff, {@link #DOWN} below it.
@@ -48,5 +50,10 @@ public enum Direction {
     /** The sign of a step in this direction in layout space and in staff positions, where Y grows downward. */
     public int ySign() {
         return -sign();
+    }
+
+    /** @return whether {@code position} is on the outer staff line of this side, or farther out */
+    public boolean isAtOrBeyondStaffEdge(StaffPosition position) {
+        return isUp() ? position.isAtOrAboveTopStaffLine() : position.isAtOrBelowBottomStaffLine();
     }
 }

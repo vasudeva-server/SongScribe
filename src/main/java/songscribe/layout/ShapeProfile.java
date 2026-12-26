@@ -46,7 +46,7 @@ public final class ShapeProfile {
     /**
      * Flattening tolerance for the outline's curves, in staff spaces — an order of magnitude below
      * the smallest padding the profile is ever compared against (a script's
-     * {@value songscribe.layout.stacking.StackingUtils#SCRIPT_HORIZON_PADDING_SS} ss horizon
+     * {@value songscribe.layout.stacking.NoteAttachedStacker#SCRIPT_HORIZON_PADDING_SS} ss horizon
      * padding), so flattening never decides a placement.
      */
     public static final double FLATNESS_SS = 0.01;

@@ -21,6 +21,8 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
+import songscribe.engraving.EngravingConstants;
+import songscribe.engraving.Staff;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.SupportPadding;
 
@@ -35,5 +37,12 @@ record AlignedSide(
 
     SupportPadding supportPadding() {
         return new SupportPadding(paddingSs, horizonPaddingSs);
+    }
+
+    /** @return the Y of the inner edge of an element that the staff alone holds out */
+    double staffClampYSs() {
+        // Padding is ink to ink, so it starts at the outer ink edge of the staff line.
+        return direction.ySign()
+            * (Staff.STAFF_HALF_SS + EngravingConstants.STAFF_LINE_HALF_THICKNESS_SS + staffPaddingSs);
     }
 }

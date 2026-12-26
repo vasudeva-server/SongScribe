@@ -45,14 +45,14 @@ public class VerticalStackingCalculator {
      *     clear one
      */
     public LayoutResult.LineHeights calculate(LayoutResult.Builder builder) {
-        var context = new StackingContext(builder);
+        var lineColumns = builder.lineColumns();
 
         var noteAttachedExtents = new StaffExtents();
         var structuralExtents = new StaffExtents();
         var systemExtents = new StaffExtents();
 
         // Tier 0: note and tie bounds
-        var noteAttachedStacker = new NoteAttachedStacker(context, noteAttachedExtents);
+        var noteAttachedStacker = new NoteAttachedStacker(builder, noteAttachedExtents);
         noteAttachedStacker.seedNotesAndTies();
 
         // The content that no user offset of a mark moves, for the height of the line. The other
@@ -72,7 +72,7 @@ public class VerticalStackingCalculator {
 
         structuralExtents.copyAboveFrom(noteAttachedExtents);
 
-        var structuralStacker = new StructuralStacker(context, structuralExtents);
+        var structuralStacker = new StructuralStacker(builder, structuralExtents);
 
         // Tier 3a: tuplet brackets. The bracket derives its own ceiling from the note tips and the
         // inner scripts, which the pass above has therefore already placed. It reserves that
@@ -100,14 +100,11 @@ public class VerticalStackingCalculator {
         // enter their row. Do not reserve accidentals in the note-attached layer.
         var contentBelowStaffSs = keySignExtents.layerWithoutSigns(noteAttachedExtents)
             .outermostYSs(Direction.DOWN, Staff.STAFF_HALF_SS) - Staff.STAFF_HALF_SS;
-        var lineWidthSs = context.getLine().getSong().getLineWidthSs().value();
-        var columns = context.getColumns();
+        var lineWidthSs = lineColumns.line().getSong().getLineWidthSs().value();
 
         // On a line that is too long for the staff, the notes past the end of the staff have lyrics
         // and annotations too.
-        var lyricRowRightXSs = columns.isEmpty()
-            ? lineWidthSs
-            : Math.max(lineWidthSs, context.getLineColumns().contentRightEdgeXSs());
+        var lyricRowRightXSs = lineColumns.rightmostXSs(lineWidthSs);
         var lyricRowFootprint = new Footprint(0, lyricRowRightXSs);
         var lyricBandBottomYSs = Staff.STAFF_HALF_SS
             + builder.lyricRowGeometry().bandBottomBelowStaffSs(contentBelowStaffSs);
@@ -117,7 +114,7 @@ public class VerticalStackingCalculator {
         // the lyric band is the floor every below-staff annotation stacks under.
         systemExtents.copyAboveFrom(structuralExtents);
         systemExtents.reserve(Direction.DOWN, lyricRowFootprint, lyricBandBottomYSs);
-        new SystemStacker(context, systemExtents, keySignExtents).stack();
+        new SystemStacker(builder, systemExtents, keySignExtents).stack();
 
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();
@@ -172,8 +169,8 @@ public class VerticalStackingCalculator {
             }
 
             // The bounds are relative to the notehead, and their Y is relative to the note center.
-            StackingUtils.reserveInk(
-                extents, bounds.translateXSs(column.getXSs()).translateYSs(note.getStaffPosition().toSs()));
+            extents.reserveInk(
+                bounds.translateXSs(column.getXSs()).translateYSs(note.getStaffPosition().toSs()));
         }
     }
 }

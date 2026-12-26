@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
@@ -94,8 +95,6 @@ class TieLayoutTest extends UnitTest {
 
     /** Halves up to this many times the least width: the widest is close to its height limit. */
     private static final int WIDTH_STEPS = 50;
-
-    private static final int CURVE_SAMPLES = 1000;
 
     /** Stacking reserves a tie as chords, and a mark as a flattened outline, which lie this close to the curves. */
     private static final double STACKING_TOLERANCE_SS = 0.02;
@@ -430,10 +429,10 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lilyPondHeightCases")
     void testATieThatMeetsNoStaffLineIsAsHighAsInLilyPond(HeightCase testCase) {
-        var outerCurve = halfOfWidth(
+        var half = halfOfWidth(
             new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP), Dots.NONE, testCase.widthSs());
 
-        assertThat(outerInkRiseSs(outerCurve))
+        assertThat(Math.abs(inkEdgeYSs(half, half.side()) - half.outerCurve().baseYSs()))
             .isCloseTo(
                 BezierBow.APEX_RISE_FRACTION * testCase.heightSs() + LILYPOND_APEX_THICKNESS_SS / 2,
                 within(TOLERANCE_SS));
@@ -451,10 +450,12 @@ class TieLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("widthsAtEveryPosition")
     void testTheMiddleAndTheEndsOfATieTouchNoStaffLine(WidthCase testCase) {
-        var outerCurve = halfOfWidth(testCase.pair(), testCase.firstNoteDots(), testCase.widthSs());
+        var half = halfOfWidth(testCase.pair(), testCase.firstNoteDots(), testCase.widthSs());
+        var outerCurve = half.outerCurve();
         var ySign = Math.signum(outerCurve.riseSs());
-        var outerInkYSs = outerCurve.baseYSs() + ySign * outerInkRiseSs(outerCurve);
+        var outerInkYSs = inkEdgeYSs(half, half.side());
         var innerInkYSs = outerInkYSs - ySign * LILYPOND_APEX_THICKNESS_SS;
+        var endHalfWidthSs = Math.abs(inkEdgeYSs(half, half.side().opposite()) - outerCurve.baseYSs());
 
         assertThat(ySign).as("side of the tie")
             .isEqualTo(testCase.pair().stems() == StemPair.BOTH_UP ? 1 : -1);
@@ -465,17 +466,19 @@ class TieLayoutTest extends UnitTest {
                 .isGreaterThan((LILYPOND_APEX_THICKNESS_SS + EngravingConstants.LILYPOND_BASE_THICKNESS_SS) / 2);
             assertThat(Math.abs(outerCurve.baseYSs() - lineYSs))
                 .as("the ends from the staff line at %s", lineYSs)
-                .isGreaterThan(
-                    (TieLayout.OUTLINE_THICKNESS_SS + EngravingConstants.LILYPOND_BASE_THICKNESS_SS) / 2);
+                .isGreaterThan(endHalfWidthSs + EngravingConstants.LILYPOND_BASE_THICKNESS_SS / 2);
         }
     }
 
-    private static double outerInkRiseSs(BezierBow outerCurve) {
-        return BezierBow.APEX_RISE_FRACTION * Math.abs(outerCurve.riseSs()) + TieLayout.OUTLINE_THICKNESS_SS / 2;
+    /** @return the Y of the edge of the painted ink of {@code tie} that is farthest toward {@code side} */
+    private static double inkEdgeYSs(TieLayout tie, Direction side) {
+        var boundsSs = tie.inkSs().getBounds2D();
+
+        return side.isUp() ? boundsSs.getMinY() : boundsSs.getMaxY();
     }
 
-    /** @return the outer curve of the half that leaves the line, drawn {@code widthSs} wide */
-    private static BezierBow halfOfWidth(TiedPair pair, Dots firstNoteDots, double widthSs) {
+    /** @return the half that leaves the line, drawn {@code widthSs} wide */
+    private static TieLayout halfOfWidth(TiedPair pair, Dots firstNoteDots, double widthSs) {
         var line = songTiedAcrossALineBreak(pair, firstNoteDots).getLine(0);
         var placement = onlyTieOf(line);
         var columns = LineLayouts.columnsOf(line);
@@ -487,10 +490,9 @@ class TieLayoutTest extends UnitTest {
         var half = TieLayout.of(placement, columns, limits);
 
         assertThat(half).isNotNull();
-        var outerCurve = half.outerCurve();
-        assertThat(outerCurve.widthSs()).as("width").isCloseTo(widthSs, within(TOLERANCE_SS));
+        assertThat(half.outerCurve().widthSs()).as("width").isCloseTo(widthSs, within(TOLERANCE_SS));
 
-        return outerCurve;
+        return half;
     }
 
     /** The ends of a tie on these lines are at the centers of the noteheads, so it passes the marks of its notes. */
@@ -514,15 +516,13 @@ class TieLayoutTest extends UnitTest {
         var fermata = new FermataAttachment();
         var result = layOutTieWithMark(pair, new ElementWrite.PutAttachment(fermata));
         var fermataRectSs = result.decorationLayouts().requireDecorationLayout(fermata).inkRectSs();
-        var curve = result.tieLayouts().getFirst().outerCurve();
+        var inkUnderFermata = new Area(result.tieLayouts().getFirst().inkSs());
+        var inkBoundsSs = inkUnderFermata.getBounds2D();
+        inkUnderFermata.intersect(new Area(new Rectangle2D.Double(
+            inkBoundsSs.getMinX(), inkBoundsSs.getMinY(),
+            fermataRectSs.getMaxX() - inkBoundsSs.getMinX(), inkBoundsSs.getHeight())));
 
-        var highestYSs = IntStream.rangeClosed(0, CURVE_SAMPLES)
-            .mapToDouble(i -> (double) i / CURVE_SAMPLES)
-            .filter(t -> curve.xAtSs(t) <= fermataRectSs.getMaxX())
-            .map(curve::yAtSs)
-            .min();
-
-        assertThat(highestYSs.orElseThrow() - fermataRectSs.getMaxY())
+        assertThat(inkUnderFermata.getBounds2D().getMinY() - fermataRectSs.getMaxY())
             .isCloseTo(NoteAttachedStacker.FERMATA_PADDING_SS, within(STACKING_TOLERANCE_SS));
     }
 
@@ -541,7 +541,7 @@ class TieLayoutTest extends UnitTest {
         var wedge = AccentShape.accent();
         var wedgeBoundsSs = wedge.getBounds2D();
 
-        var tieInk = new Area(tie.lensSs());
+        var tieInk = new Area(tie.inkSs());
         assertThat(tieInk.intersects(accentRectSs)).as("the tie enters the box of the accent").isTrue();
 
         tieInk.intersect(new Area(AffineTransform.getTranslateInstance(

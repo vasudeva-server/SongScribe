@@ -21,11 +21,36 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
+import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.smufl.SMuFLGlyph;
+import songscribe.smufl.SMuFLMetadata;
 
 /**
  * The anchored ceiling or floor an element stacks against: the side of the staff, the staff
  * position the anchor is taken from, and the margin the element keeps beyond it.
  */
 record StaffAnchor(Direction direction, StaffPosition staffPosition, double marginSs) {
+
+    private static final double NOTE_HEAD_RADIUS_SS =
+        SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).heightSs() / 2.0;
+
+    private static final StaffPosition TOP_STAFF_LINE_POSITION =
+        new StaffPosition(-StaffPosition.OUTERMOST_STAFF_LINE_SP);
+
+    static StaffAnchor aboveTopStaffLine(double marginSs) {
+        return new StaffAnchor(Direction.UP, TOP_STAFF_LINE_POSITION, marginSs);
+    }
+
+    /**
+     * @return the Y that the margin is measured from: the outer edge of a notehead at the staff
+     *     position when that is on the outer staff line or beyond, and otherwise the outer staff line
+     */
+    double boundYSs() {
+        if (direction.isAtOrBeyondStaffEdge(staffPosition)) {
+            return staffPosition.toSs() + direction.ySign() * NOTE_HEAD_RADIUS_SS;
+        }
+
+        return direction.ySign() * Staff.STAFF_HALF_SS;
+    }
 }

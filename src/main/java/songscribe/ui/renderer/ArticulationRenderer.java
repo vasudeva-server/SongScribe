@@ -27,7 +27,6 @@ import java.awt.geom.Point2D;
 import songscribe.dom.ArticulationInk;
 import songscribe.dom.NoteElement;
 import songscribe.hit.HitTarget;
-import songscribe.layout.stacking.NoteAttachedStacker;
 import songscribe.util.GraphicsState;
 
 /**
@@ -48,7 +47,7 @@ public final class ArticulationRenderer {
         var decorationLayouts = frame.decorationLayoutsFor(note, invariants);
 
         try (var _ = GraphicsState.save(g2)) {
-            var side = NoteAttachedStacker.articulationDirection(note);
+            var side = note.articulationDirection();
 
             for (var articulation : note.getArticulations()) {
                 var layout = decorationLayouts.requirePlain(articulation);

@@ -20,7 +20,6 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 
 import songscribe.layout.TieLayout;
@@ -28,12 +27,6 @@ import songscribe.util.GraphicsState;
 
 /** Draws the ties of a staff line, including the half of a broken tie that is on it. */
 public final class TieRenderer {
-
-    private static final BasicStroke TIE_OUTLINE_STROKE = new BasicStroke(
-        (float) TieLayout.OUTLINE_THICKNESS_SS,
-        BasicStroke.CAP_ROUND,
-        BasicStroke.JOIN_ROUND
-    );
 
     private TieRenderer() {
     }
@@ -49,13 +42,7 @@ public final class TieRenderer {
             invariants.translateToLayoutSpace(g2);
             g2.setColor(invariants.highlights().tieColor(layout.placement()));
 
-            var tiePath = layout.lensSs();
-            g2.fill(tiePath);
-
-            // Round the tapered ends: LilyPond outlines the bezier sandwich with a round pen of
-            // line-thickness, which blunts the otherwise-sharp cusps where the two curves meet.
-            g2.setStroke(TIE_OUTLINE_STROKE);
-            g2.draw(tiePath);
+            g2.fill(layout.inkSs());
         }
     }
 }

@@ -18,13 +18,20 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.layout;
+package songscribe.layout.stacking;
 
-import songscribe.dom.StaffElement;
+import java.util.function.Function;
 
-/**
- * A staff element and the absolute X of its column: what a glyph drawn over the element's
- * notehead is positioned from.
- */
-public record ElementAtColumn<E extends StaffElement>(E element, double columnXSs) {
+import songscribe.dom.Direction;
+
+/** One value for each side of the staff. */
+record BySide<T>(T above, T below) {
+
+    static <T> BySide<T> of(Function<Direction, T> forSide) {
+        return new BySide<>(forSide.apply(Direction.UP), forSide.apply(Direction.DOWN));
+    }
+
+    T on(Direction side) {
+        return side.isUp() ? above : below;
+    }
 }
