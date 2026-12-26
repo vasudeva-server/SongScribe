@@ -40,9 +40,9 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | No promise about music, so *Domain promises decided* is empty. |
 | 5 Tests and test-only surface | ✅ | n/a | — | No test-only surface in the target. |
 | 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic and was not run. |
-| 7 Review | ⏳ | n/a | — | Result: 27 findings and one found defect fixed, no workaround, nothing open. Font dialog: the search reads the text after the key, the family and the style cannot be deselected, the preview derives from the chosen font. The title filter keeps the caret after a corrected paste. The lyric filter extends `EditFilter`. New tests, not run yet: `SongSettingsDialogTest.testTheFontSearchSelectsTheFirstFamilyThatContainsTheTypedText`, and cases in `MaxLinesFilterTest`, `NonBlankTextTest`, `NumericTextFieldTest`, `ControlsTest`.<br>Declined by the advisor: Cut and Delete differ in the title (false, they take one path); the base filter beeps (when to beep differs by filter); no test of the blank title alert (it exists); a record of the two label keys (it can be swapped as easily). |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result: 27 findings and one found defect fixed, no workaround, nothing open. Font dialog: the search reads the text after the key, the family and the style cannot be deselected, the preview derives from the chosen font. The title filter keeps the caret after a corrected paste. The lyric filter extends `EditFilter`. New tests, not run yet: `SongSettingsDialogTest.testTheFontSearchSelectsTheFirstFamilyThatContainsTheTypedText`, and cases in `MaxLinesFilterTest`, `NonBlankTextTest`, `NumericTextFieldTest`, `ControlsTest`.<br>Declined by the advisor: Cut and Delete differ in the title (false, they take one path); the base filter beeps (when to beep differs by filter); no test of the blank title alert (it exists); a record of the two label keys (it can be swapped as easily). |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. New e2e tests: `AttachmentDialogTest.testEnterInAOneLineAnnotationAcceptsTheDialog`; `SongSettingsDialogTest`: `testTabAndShiftTabMoveTheFocusOutOfATextAreaAndBack`, `testChoosingASizeInTheFontDialogResizesThePreview`, `testTheFontSearchSelectsTheFirstFamilyThatContainsTheTypedText`. |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

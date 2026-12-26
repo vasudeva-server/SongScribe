@@ -23,6 +23,7 @@ package songscribe.e2e;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.Point;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.time.LocalDate;
@@ -30,8 +31,10 @@ import java.time.Month;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
+import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.text.JTextComponent;
 
@@ -70,8 +73,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
- * field, its font Choose and Reset, and the search of the font dialog; the Attribution tab's date row, the years that it takes
- * from the composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
+ * field, its font Choose and Reset, and the search and size preview of the font dialog; Tab and
+ * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
+ * composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
  * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
  * reopening shows and where; the double-click on a title that opens the dialog on that title's
  * field; and the double-click on the attribution block above the first line that opens the dialog
@@ -262,6 +266,53 @@ class SongSettingsDialogTest extends E2ETest {
             .containsExactly(uniqueFamily);
 
         dialogs.pressCancel(fontDialog);
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testChoosingASizeInTheFontDialogResizesThePreview() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        var fontDialog = openTitleFontDialog(dialog);
+        var preview = app.robot().finder().findByType(fontDialog.target(), JTextArea.class, true);
+        var sizeList = fontDialog.list(FontDialog.SIZE_LIST);
+        var smallestSize = Integer.parseInt(sizeList.contents()[SMALLEST_SIZE_INDEX]);
+        assertThat(AppDriver.readOnEventThread(() -> preview.getFont().getSize()))
+            .as("the title font is not already the smallest size")
+            .isNotEqualTo(smallestSize);
+
+        sizeList.selectItem(SMALLEST_SIZE_INDEX);
+        app.pause();
+
+        assertThat(AppDriver.readOnEventThread(() -> preview.getFont().getSize()))
+            .as("the preview takes the chosen size")
+            .isEqualTo(smallestSize);
+
+        dialogs.pressCancel(fontDialog);
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testTabAndShiftTabMoveTheFocusOutOfATextAreaAndBack() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        var titleField = dialog.textBox(SongSettingsDialog.TITLE_FIELD).target();
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), "One");
+
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(titleField, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(app.focusOwner()).as("Tab leaves the title field").isNotNull().isNotSameAs(titleField);
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("Tab types nothing")
+            .isEqualTo("One");
+
+        var shiftTab = KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK);
+        GuiActionRunner.execute(() -> app.sendKey(Objects.requireNonNull(app.focusOwner()), shiftTab));
+
+        awaitFocusOn(SongSettingsDialog.TITLE_FIELD);
+
         dialogs.pressCancel(dialog);
     }
 

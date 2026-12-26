@@ -20,10 +20,13 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import javax.swing.KeyStroke;
 
+import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,7 +74,8 @@ import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
  * annotation dialog; that the offset survives a save and a load is unit-tested in
  * {@code MusicXmlAnnotationTest}. An annotation put below the staff moves the next line down to make
  * room for it, and two lines typed in the dialog are kept as two lines; where the layout places the
- * annotation is unit-tested in {@code AnnotationPlacementTest}.
+ * annotation is unit-tested in {@code AnnotationPlacementTest}. Enter in the text of a one-line
+ * annotation accepts the dialog.
  */
 class AttachmentDialogTest extends E2ETest {
 
@@ -329,6 +333,26 @@ class AttachmentDialogTest extends E2ETest {
         var saved = attachments.valueAt(ANNOTATION, note);
         assertThat(saved).isInstanceOf(Annotation.class);
         assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE, SECOND_TYPED_LINE);
+    }
+
+    @Test
+    void testEnterInAOneLineAnnotationAcceptsTheDialog() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var dialog = attachments.openDialog(ANNOTATION, note);
+        dialog.radioButton(AnnotationDialog.BELOW_STAFF_RADIO).requireNotSelected();
+        var textArea = dialog.textBox(AnnotationDialog.TEXT_AREA);
+        dialogs.enterText(textArea, FIRST_TYPED_LINE);
+        GuiActionRunner.execute(
+            () -> dialogs.dispatchKey(textArea.target(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(dialog.target().isShowing()).as("Enter accepts the dialog").isFalse();
+        var saved = attachments.valueAt(ANNOTATION, note);
+        assertThat(saved).isInstanceOf(Annotation.class);
+        assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE);
     }
 
     /** Puts the longest text the dialog offers below the staff on a note. */
