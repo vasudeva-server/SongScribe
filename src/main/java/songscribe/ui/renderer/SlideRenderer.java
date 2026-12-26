@@ -27,7 +27,7 @@ import java.awt.geom.Point2D;
 
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
-import songscribe.engraving.EngravingConstants;
+import songscribe.engraving.SlideMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
@@ -39,29 +39,18 @@ import songscribe.util.GraphicsState;
  */
 public final class SlideRenderer {
 
-    private static final double GLISSANDO_STROKE_MULTIPLIER = 1.75;
-
-    private static final double GLISSANDO_STROKE_WIDTH_SS =
-        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * GLISSANDO_STROKE_MULTIPLIER;
-
-    private static final SlideRenderer INSTANCE = new SlideRenderer();
-
     private SlideRenderer() {
     }
 
-    public static SlideRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void renderSlidesFromLine(Graphics2D g2, LineInvariants invariants) {
+    public static void render(LineInvariants invariants, Graphics2D g2) {
         var elementCount = invariants.line().effectiveElementCount();
 
         for (var i = 0; i < elementCount; i++) {
-            renderSlide(g2, i, invariants);
+            renderSlide(invariants, i, g2);
         }
     }
 
-    private void renderSlide(Graphics2D g2, int elementIndex, LineInvariants invariants) {
+    private static void renderSlide(LineInvariants invariants, int elementIndex, Graphics2D g2) {
         if (!(invariants.line().getElement(elementIndex) instanceof NoteElement note)) {
             return;
         }
@@ -72,11 +61,11 @@ public final class SlideRenderer {
             return;
         }
 
-        var color = determineSlideColor(note, elementIndex, invariants);
+        var color = determineSlideColor(invariants, note, elementIndex);
 
         switch (slideLayout) {
-            case SlideLayout.Fall fall -> drawFallGlyph(g2, fall, invariants, color);
-            case SlideLayout.Glissando glissando -> drawGlissando(g2, glissando, invariants, color);
+            case SlideLayout.Fall fall -> drawFallGlyph(invariants, fall, color, g2);
+            case SlideLayout.Glissando glissando -> drawGlissando(invariants, glissando, color, g2);
         }
     }
 
@@ -84,10 +73,10 @@ public final class SlideRenderer {
      * A connecting glissando belongs to both its notes, so selecting either colors it. A fall has
      * no target note and never picks up the following element's selection.
      */
-    private Color determineSlideColor(
+    private static Color determineSlideColor(
+        LineInvariants invariants,
         NoteElement note,
-        int noteIndex,
-        LineInvariants invariants
+        int noteIndex
     ) {
         var highlights = invariants.highlights();
         var color = highlights.elementHighlight(noteIndex);
@@ -115,16 +104,16 @@ public final class SlideRenderer {
      *
      * @param sourceIndex the index of a note
      */
-    public void renderPreviewGlissando(
-        Graphics2D g2,
+    public static void renderPreviewGlissando(
+        LineInvariants invariants,
         int sourceIndex,
-        LineInvariants invariants
+        Graphics2D g2
     ) {
         var target = invariants.line().pitchedNoteAfter(sourceIndex);
 
         if (target != null) {
             renderPreviewGlissandoTo(
-                g2, sourceIndex, noteAnchors(target, sourceIndex + 1, invariants), invariants);
+                invariants, sourceIndex, noteAnchors(invariants, target, sourceIndex + 1), g2);
         }
     }
 
@@ -133,22 +122,22 @@ public final class SlideRenderer {
      *
      * @param sourceIndex the index of a note
      */
-    public void renderPreviewGlissandoTo(
-        Graphics2D g2,
+    public static void renderPreviewGlissandoTo(
+        LineInvariants invariants,
         int sourceIndex,
         SlideLayout.NoteAnchors target,
-        LineInvariants invariants
+        Graphics2D g2
     ) {
         var source = invariants.line().noteAt(sourceIndex);
-        var glissando = noteAnchors(source, sourceIndex, invariants).glissandoTo(target);
+        var glissando = noteAnchors(invariants, source, sourceIndex).glissandoTo(target);
 
         if (glissando != null) {
-            drawGlissando(g2, glissando, invariants, g2.getColor());
+            drawGlissando(invariants, glissando, g2.getColor(), g2);
         }
     }
 
     private static SlideLayout.NoteAnchors noteAnchors(
-        NoteElement note, int noteIndex, LineInvariants invariants
+        LineInvariants invariants, NoteElement note, int noteIndex
     ) {
         return SlideLayout.NoteAnchors.of(
             note,
@@ -157,11 +146,11 @@ public final class SlideRenderer {
         );
     }
 
-    private void drawGlissando(
-        Graphics2D g2,
-        SlideLayout.Glissando glissando,
+    private static void drawGlissando(
         LineInvariants invariants,
-        Color color
+        SlideLayout.Glissando glissando,
+        Color color,
+        Graphics2D g2
     ) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
@@ -170,15 +159,15 @@ public final class SlideRenderer {
                 invariants.layoutYToComponentYSs(glissando.startYSs()),
                 glissando.endXSs(),
                 invariants.layoutYToComponentYSs(glissando.endYSs()));
-            GraphicUtils.drawRoundedLine(g2, line, GLISSANDO_STROKE_WIDTH_SS);
+            GraphicUtils.drawRoundedLine(g2, line, SlideMetrics.GLISSANDO_STROKE_SS);
         }
     }
 
-    private void drawFallGlyph(
-        Graphics2D g2,
-        SlideLayout.Fall fall,
+    private static void drawFallGlyph(
         LineInvariants invariants,
-        Color color
+        SlideLayout.Fall fall,
+        Color color,
+        Graphics2D g2
     ) {
         var originYSs = invariants.layoutYToComponentYSs(fall.originYSs());
 

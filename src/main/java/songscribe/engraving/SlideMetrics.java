@@ -18,31 +18,18 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.renderer;
+package songscribe.engraving;
 
-import java.awt.Graphics2D;
+/**
+ * Dimensions of slides, in staff spaces.
+ */
+public final class SlideMetrics {
 
-import songscribe.dom.TempoChangeAttachment;
-import songscribe.layout.DecorationLayout.Typeset;
-import songscribe.layout.MetronomeContent;
+    private static final double GLISSANDO_STROKE_MULTIPLIER = 1.75;
 
-public final class TempoChangeRenderer extends MetronomeRenderer {
+    public static final double GLISSANDO_STROKE_SS =
+        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * GLISSANDO_STROKE_MULTIPLIER;
 
-    private static final TempoChangeRenderer INSTANCE = new TempoChangeRenderer();
-
-    private TempoChangeRenderer() {
-    }
-
-    public static TempoChangeRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
-        LineInvariants invariants,
-        ElementFrame.InLine frame,
-        PlacedAttachment<TempoChangeAttachment, Typeset<MetronomeContent>> placed,
-        Graphics2D g2
-    ) {
-        renderAttachment(invariants, frame, placed, g2);
+    private SlideMetrics() {
     }
 }

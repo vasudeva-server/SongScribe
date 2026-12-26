@@ -21,15 +21,11 @@
 package songscribe.dom;
 
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * A fermata (pause/hold) attached to a note.
  */
-public final class FermataAttachment extends Attachment implements IntrinsicHeight {
-
-    private static final double FERMATA_HEIGHT_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).heightSs();
+public final class FermataAttachment extends GlyphAttachment {
 
     private static final int HELD_NUMERATOR = 3;
     private static final int HELD_DENOMINATOR = 2;
@@ -45,8 +41,8 @@ public final class FermataAttachment extends Attachment implements IntrinsicHeig
     }
 
     @Override
-    public double intrinsicHeightSs() {
-        return FERMATA_HEIGHT_SS;
+    public SMuFLGlyph glyph() {
+        return SMuFLGlyph.FERMATA_ABOVE;
     }
 
     /**

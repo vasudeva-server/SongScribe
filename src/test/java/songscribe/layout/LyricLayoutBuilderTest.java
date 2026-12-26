@@ -42,6 +42,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.LyricMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -470,7 +471,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
         assertThat(stop.getNoteheadRightEdgeXSs() - HEADER_ENTRY_XSS)
             .as("the fixture reaches the case only if the notehead stands past the minimum melisma length")
-            .isGreaterThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
+            .isGreaterThan(LyricMetrics.MIN_MELISMA_LENGTH_SS);
         assertThat(extender.extent().xSs())
             .as("the melisma starts where a mark enters the line")
             .isCloseTo(HEADER_ENTRY_XSS, within(TOLERANCE_SS));
@@ -505,7 +506,7 @@ class LyricLayoutBuilderTest extends UnitTest {
                 "the first syllable starts less than one word space past it", SPACE_WIDTH_SS / 2),
             new EnteringMelismaShortOfRoomCase(
                 "the room is shorter than the minimum melisma length",
-                SPACE_WIDTH_SS + LyricWidths.MIN_MELISMA_LENGTH_SS / 2)
+                SPACE_WIDTH_SS + LyricMetrics.MIN_MELISMA_LENGTH_SS / 2)
         );
     }
 
@@ -526,7 +527,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             .isCloseTo(endXSs, within(TOLERANCE_SS));
         assertThat(extender.extent().xSs())
             .as("the melisma has its minimum length")
-            .isCloseTo(endXSs - LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+            .isCloseTo(endXSs - LyricMetrics.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
         assertThat(result.markIntoNextLine()).isEqualTo(LyricLayoutBuilder.EnteringMark.NONE);
     }
 
@@ -596,7 +597,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var extender = onlyConnector(build(columns), LyricConnectorLayout.Kind.EXTENDER);
 
         var syllableEndXSs = start.getNoteheadCenterXSs() + testCase.syllableWidthSs() / 2.0;
-        var minimumEndXSs = syllableEndXSs + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        var minimumEndXSs = syllableEndXSs + LyricMetrics.MIN_MELISMA_LENGTH_SS;
         var rightEdgeXSs = stop.getNoteheadRightEdgeXSs();
         var expectedEndXSs = switch (testCase.decider()) {
             case NOTEHEAD_EDGE -> {
@@ -760,7 +761,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     static Stream<PairedSyllableCase> pairedSyllableCases() {
         var syllableCenteredOnNoteheadXSs = (GRACE_NOTEHEAD_WIDTH_SS - SYLLABLE_WIDTH_SS) / 2.0;
         var firstGraphemeCenteredOnNoteheadXSs = (GRACE_NOTEHEAD_WIDTH_SS - FIRST_GRAPHEME_WIDTH_SS) / 2.0;
-        var syllableAndMelismaWidthSs = SYLLABLE_THAT_FITS_ALONE_WIDTH_SS + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        var syllableAndMelismaWidthSs = SYLLABLE_THAT_FITS_ALONE_WIDTH_SS + LyricMetrics.MIN_MELISMA_LENGTH_SS;
 
         return Stream.of(
             new PairedSyllableCase("narrower than the grace notehead: centered on it",

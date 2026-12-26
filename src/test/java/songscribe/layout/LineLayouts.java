@@ -36,6 +36,7 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
+import songscribe.engraving.LyricMetrics;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 
@@ -157,7 +158,7 @@ public final class LineLayouts {
 
     /** The shortest that the connector which a syllable ending in {@code end} opens may be. */
     static double minimumConnectorLengthSs(SyllableEnd end, LyricWidths widths) {
-        return end.continuesWord() ? widths.hyphenWidthSs() : LyricWidths.MIN_MELISMA_LENGTH_SS;
+        return end.continuesWord() ? widths.hyphenWidthSs() : LyricMetrics.MIN_MELISMA_LENGTH_SS;
     }
 
     /** Where the barline stands that the cautionary of {@code layout} draws; it must draw one. */

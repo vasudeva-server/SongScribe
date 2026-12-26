@@ -155,11 +155,11 @@ class LineRenderer {
     }
 
     private void renderSongTempoMark(Graphics2D g2, LineInvariants invariants) {
-        SongTempoMarkRenderer.getInstance().render(invariants, g2);
+        SongTempoMarkRenderer.render(invariants, g2);
     }
 
     private void renderAttribution(Graphics2D g2, LineInvariants invariants) {
-        AttributionRenderer.getInstance().render(invariants, g2);
+        AttributionRenderer.render(invariants, g2);
     }
 
     private void renderElements(Graphics2D g2, LineInvariants invariants) {
@@ -192,7 +192,7 @@ class LineRenderer {
     }
 
     private void renderSlides(Graphics2D g2, LineInvariants invariants) {
-        SlideRenderer.getInstance().renderSlidesFromLine(g2, invariants);
+        SlideRenderer.render(invariants, g2);
         renderPendingConnectGlissando(g2, invariants);
     }
 
@@ -214,7 +214,7 @@ class LineRenderer {
 
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(ScoreColors.getPreviewElementColor());
-                SlideRenderer.getInstance().renderPreviewGlissando(g2, i, invariants);
+                SlideRenderer.renderPreviewGlissando(invariants, i, g2);
             }
 
             return;
@@ -260,7 +260,7 @@ class LineRenderer {
         TrillRenderer.render(invariants, g2);
 
         // Tier 5: Lyric span connectors (hyphens, extenders) — line-level
-        LyricConnectorRenderer.getInstance().render(g2, invariants);
+        LyricConnectorRenderer.render(invariants, g2);
     }
 
     private static void renderAttachmentsOf(
@@ -271,10 +271,10 @@ class LineRenderer {
             ArticulationRenderer.render(invariants, frame, note, g2);
         }
 
-        AttachmentRenderer.getInstance().render(invariants, frame, element, g2);
+        AttachmentRenderer.render(invariants, frame, g2);
 
         // Tier 5: Lyric syllable text, or a missing-lyric mark (below staff)
-        LyricTextRenderer.getInstance().render(invariants, frame, element, g2);
+        LyricTextRenderer.render(invariants, frame, g2);
     }
 
     void renderSelectionBand(Graphics2D g2) {

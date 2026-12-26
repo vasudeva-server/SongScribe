@@ -46,6 +46,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.HairpinMetrics;
+import songscribe.engraving.LyricMetrics;
 import songscribe.layout.LineLayouts.FittedLine;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,7 +127,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
                 () -> List.of(
                     pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA)),
-                LyricConnectorLayout.Kind.EXTENDER, LyricWidths.MIN_MELISMA_LENGTH_SS)),
+                LyricConnectorLayout.Kind.EXTENDER, LyricMetrics.MIN_MELISMA_LENGTH_SS)),
             connectorOpeningEnds().map(HorizontalSpacingCalculatorTest::narrowSyllableOnAPairCase)
         ).flatMap(Function.identity());
     }
@@ -307,7 +308,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         assertThat(extenders)
             .allSatisfy(extender -> assertThat(extender.extent().widthSs())
                 .as("the melisma after %s", syllable)
-                .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS));
+                .isGreaterThanOrEqualTo(LyricMetrics.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS));
 
         return extenders.size();
     }

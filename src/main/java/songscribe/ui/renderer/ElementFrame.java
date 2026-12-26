@@ -61,6 +61,10 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
     /** An element of the line, at {@code elementIndex}. */
     record InLine(int elementIndex) implements ElementFrame {
 
+        public StaffElement element(LineInvariants invariants) {
+            return invariants.line().getElement(elementIndex);
+        }
+
         @Override
         public double resolveElementXSs(StaffElement element, LineInvariants invariants) {
             return invariants.layoutResult().getElementXSs(element);

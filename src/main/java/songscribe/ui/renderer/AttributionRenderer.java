@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.layout.TextBlock;
+import songscribe.util.GraphicsState;
 
 /**
  * Draws the song's attribution block above the right end of the first line's staff. The block
@@ -30,16 +31,10 @@ import songscribe.layout.TextBlock;
  * {@link ScoreColors#ELEMENT_COLOR}. */
 public final class AttributionRenderer {
 
-    private static final AttributionRenderer INSTANCE = new AttributionRenderer();
-
     private AttributionRenderer() {
     }
 
-    public static AttributionRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(LineInvariants invariants, Graphics2D g2) {
+    public static void render(LineInvariants invariants, Graphics2D g2) {
         var typeset = invariants.layoutResult().decorationLayouts().attribution();
 
         // No layout means the block was never stacked: any line but the first.
@@ -47,13 +42,19 @@ public final class AttributionRenderer {
             return;
         }
 
-        DecorationContentRenderer.draw(g2, typeset, invariants, ScoreColors.ELEMENT_COLOR);
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
+            DecorationContentRenderer.draw(invariants, typeset, g2);
+        }
     }
 
     /**
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
-    public void renderAtOrigin(Graphics2D g2, TextBlock content) {
-        DecorationContentRenderer.drawAtOrigin(g2, content, ScoreColors.ELEMENT_COLOR);
+    public static void renderAtOrigin(TextBlock content, Graphics2D g2) {
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
+            DecorationContentRenderer.drawAtOrigin(content, g2);
+        }
     }
 }

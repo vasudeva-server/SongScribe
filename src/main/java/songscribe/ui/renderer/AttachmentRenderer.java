@@ -22,11 +22,8 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.DynamicAttachment;
-import songscribe.dom.FermataAttachment;
-import songscribe.dom.StaffElement;
-import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.GlyphAttachment;
+import songscribe.dom.MetronomeAttachment;
 
 /**
  * The one place that maps an attachment to its renderer, so that a new kind fails to compile
@@ -34,62 +31,37 @@ import songscribe.dom.TempoChangeAttachment;
  */
 public final class AttachmentRenderer {
 
-    private static final AttachmentRenderer INSTANCE = new AttachmentRenderer();
-
     private AttachmentRenderer() {
     }
 
-    public static AttachmentRenderer getInstance() {
-        return INSTANCE;
-    }
-
     /**
-     * @param element an element of the line that {@code invariants} lays out, whose layout holds a
-     *                decoration layout for each of the element's attachments
+     * @param frame an element of the line that {@code invariants} lays out, whose layout holds a
+     *              decoration layout for each of the element's attachments
      */
-    public void render(
-        LineInvariants invariants,
-        ElementFrame.InLine frame,
-        StaffElement element,
-        Graphics2D g2
-    ) {
+    public static void render(LineInvariants invariants, ElementFrame.InLine frame, Graphics2D g2) {
+        var element = frame.element(invariants);
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
         for (var attachment : element.getAttachments()) {
             switch (attachment) {
-                case FermataAttachment fermata -> FermataRenderer.getInstance().render(
+                case GlyphAttachment mark -> GlyphAttachmentRenderer.render(
                     invariants,
                     frame,
-                    new PlacedAttachment<>(
-                        element, fermata, decorationLayouts.requirePlain(fermata)),
+                    new PlacedAttachment<>(element, mark, decorationLayouts.requirePlain(mark)),
                     g2);
 
-                case DynamicAttachment dynamic -> DynamicMarkingRenderer.getInstance().render(
-                    invariants,
-                    frame,
-                    new PlacedAttachment<>(
-                        element, dynamic, decorationLayouts.requirePlain(dynamic)),
-                    g2);
-
-                case AnnotationAttachment annotation -> AnnotationRenderer.getInstance().render(
+                case AnnotationAttachment annotation -> AnnotationRenderer.render(
                     invariants,
                     frame,
                     new PlacedAttachment<>(
                         element, annotation, decorationLayouts.requireAnnotation(annotation)),
                     g2);
 
-                case TempoChangeAttachment tempo -> TempoChangeRenderer.getInstance().render(
+                case MetronomeAttachment metronome -> MetronomeRenderer.render(
                     invariants,
                     frame,
                     new PlacedAttachment<>(
-                        element, tempo, decorationLayouts.requireMetronome(tempo)),
-                    g2);
-
-                case BeatChangeAttachment beatChange -> BeatChangeRenderer.getInstance().render(
-                    invariants,
-                    frame,
-                    new PlacedAttachment<>(
-                        element, beatChange, decorationLayouts.requireMetronome(beatChange)),
+                        element, metronome, decorationLayouts.requireMetronome(metronome)),
                     g2);
             }
         }

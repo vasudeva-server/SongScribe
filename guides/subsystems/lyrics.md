@@ -38,6 +38,7 @@ Read `LyricChain` first.
 - `LyricFontMetrics`
 - `LyricRowGeometry`
 - `LyricWidths`
+- `LyricMetrics`
 - `LyricBoxMetrics`
 - `LyricTextRenderer`
 - `LyricConnectorRenderer`

@@ -23,39 +23,30 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
-import songscribe.dom.DynamicAttachment;
+import songscribe.dom.GlyphAttachment;
 import songscribe.layout.DecorationLayout;
 import songscribe.util.GraphicsState;
 
-public final class DynamicMarkingRenderer {
+/** Draws the attachments that are one glyph each. */
+final class GlyphAttachmentRenderer {
 
-    private static final DynamicMarkingRenderer INSTANCE = new DynamicMarkingRenderer();
-
-    private DynamicMarkingRenderer() {
+    private GlyphAttachmentRenderer() {
     }
 
-    public static DynamicMarkingRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
+    static void render(
         LineInvariants invariants,
         ElementFrame.InLine frame,
-        PlacedAttachment<DynamicAttachment, DecorationLayout.Plain> placed,
+        PlacedAttachment<? extends GlyphAttachment, DecorationLayout.Plain> placed,
         Graphics2D g2
     ) {
-        var glyph = placed.attachment().getType().getGlyph();
         var decorationLayout = placed.layout();
-        var dynamicTopYSs = invariants.layoutYToComponentYSs(decorationLayout.ySs());
-        var scaled = ScaledGlyph.atDesignSize(glyph);
+        var topYSs = invariants.layoutYToComponentYSs(decorationLayout.ySs());
+        var scaled = ScaledGlyph.atDesignSize(placed.attachment().glyph());
         var xSs = scaled.originXSs(decorationLayout.xSs());
-        var ySs = scaled.originYSs(dynamicTopYSs);
+        var ySs = scaled.originYSs(topYSs);
 
         try (var _ = GraphicsState.save(g2)) {
-            // The dynamic is selectable on its own, so the color is keyed on the attachment
-            // rather than on the note it hangs off.
-            g2.setColor(invariants.highlights().decorationColor(
-                placed.hitTarget(), frame.elementIndex()));
+            frame.setPartColor(invariants, placed.hitTarget(), g2);
             scaled.draw(g2, new Point2D.Double(xSs, ySs));
         }
     }

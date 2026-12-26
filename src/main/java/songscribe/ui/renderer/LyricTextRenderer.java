@@ -25,7 +25,6 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 
 import songscribe.dom.Ss;
-import songscribe.dom.StaffElement;
 import songscribe.layout.LyricBoxLayout;
 import songscribe.util.GraphicsState;
 
@@ -37,25 +36,14 @@ import songscribe.util.GraphicsState;
  */
 public final class LyricTextRenderer {
 
-    private static final LyricTextRenderer INSTANCE = new LyricTextRenderer();
-
     private LyricTextRenderer() {
     }
 
-    public static LyricTextRenderer getInstance() {
-        return INSTANCE;
-    }
+    public static void render(LineInvariants invariants, ElementFrame.InLine frame, Graphics2D g2) {
+        var element = frame.element(invariants);
 
-    public void render(
-        LineInvariants invariants,
-        ElementFrame.InLine frame,
-        StaffElement element,
-        Graphics2D g2
-    ) {
         // While the editor is open, the overlay is the sole representation of the box.
-        var editedLyric = invariants.editedLyric();
-
-        if (editedLyric != null && editedLyric.element() == element) {
+        if (invariants.editedLyricElement() == element) {
             return;
         }
 

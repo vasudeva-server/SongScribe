@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
@@ -59,6 +60,18 @@ public record LineInvariants(
 
     public Song getSong() {
         return line().getSong();
+    }
+
+    /**
+     * @return the element whose syllable of the drawn script the open lyric editor holds, or
+     *     {@code null} when no editor is open or it holds a syllable of another script
+     */
+    @Nullable StaffElement editedLyricElement() {
+        if (editedLyric == null || editedLyric.script() != layoutResult.script()) {
+            return null;
+        }
+
+        return editedLyric.element();
     }
 
     /** The zero of Y is then the middle staff line. The caller restores the transform. */

@@ -25,21 +25,23 @@ import java.awt.Graphics2D;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.MetronomeContent;
+import songscribe.util.GraphicsState;
 
-public abstract class MetronomeRenderer {
+/** Draws the metronome-style markings: tempo changes and beat changes. */
+public final class MetronomeRenderer {
 
-    protected void renderAttachment(
+    private MetronomeRenderer() {
+    }
+
+    public static void render(
         LineInvariants invariants,
         ElementFrame.InLine frame,
         PlacedAttachment<? extends MetronomeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {
-        // A metronome marking is selectable in its own right, so its selection is folded into
-        // the color resolved from the owner note rather than applied over it: an unselected
-        // marking still follows its note through playback, hover and range selection.
-        var color = invariants.highlights().decorationColor(
-            placed.hitTarget(), frame.elementIndex());
-
-        DecorationContentRenderer.draw(g2, placed.layout(), invariants, color);
+        try (var _ = GraphicsState.save(g2)) {
+            frame.setPartColor(invariants, placed.hitTarget(), g2);
+            DecorationContentRenderer.draw(invariants, placed.layout(), g2);
+        }
     }
 }

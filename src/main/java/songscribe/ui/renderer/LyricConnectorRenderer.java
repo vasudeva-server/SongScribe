@@ -22,12 +22,14 @@ package songscribe.ui.renderer;
 
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
+import java.awt.font.GlyphVector;
 import java.awt.geom.Line2D;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.engraving.LyricMetrics;
 import songscribe.layout.Footprint;
-import songscribe.layout.LyricFontMetrics;
 import songscribe.util.GraphicsState;
 
 /**
@@ -35,63 +37,43 @@ import songscribe.util.GraphicsState;
  */
 public final class LyricConnectorRenderer {
 
-    private static final double EXTENDER_STROKE_WIDTH_SS = 0.1045;
-
     private static final BasicStroke EXTENDER_STROKE = new BasicStroke(
-        (float) EXTENDER_STROKE_WIDTH_SS,
+        (float) LyricMetrics.EXTENDER_STROKE_SS,
         BasicStroke.CAP_BUTT,
         BasicStroke.JOIN_MITER);
-
-    private static final LyricConnectorRenderer INSTANCE = new LyricConnectorRenderer();
-
-    private record HyphenSpan(Footprint extent, double baselineYSs) {
-    }
 
     private LyricConnectorRenderer() {
     }
 
-    public static LyricConnectorRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(Graphics2D g2, LineInvariants invariants) {
+    public static void render(LineInvariants invariants, Graphics2D g2) {
         var layoutResult = invariants.layoutResult();
-        var connectors = layoutResult.getLyricConnectors();
-
-        if (connectors.isEmpty()) {
-            return;
-        }
-
         var lyricFontMetrics = invariants.lyricFontMetrics();
+        var lyricWidths = lyricFontMetrics.widths();
+        var hyphen = lyricFontMetrics.hyphenGlyphVector();
         var script = layoutResult.script();
-        var editedLyric = invariants.editedLyric();
-        var editedScript = editedLyric == null ? null : editedLyric.script();
         var ySs = layoutResult.lyricBaselineYSsInLine();
+        var previewEndXSs = hyphenChainPreviewEndXSs(invariants);
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(EXTENDER_STROKE);
 
-            for (var connector : connectors) {
+            for (var connector : layoutResult.getLyricConnectors()) {
                 g2.setColor(invariants.highlights().getLyricConnectorColor(connector.anchor(), script));
 
                 var extent = connector.extent();
                 var startXSs = extent.xSs();
 
                 switch (connector.kind()) {
-                    case HYPHEN -> drawHyphens(g2, new HyphenSpan(extent, ySs), lyricFontMetrics);
+                    case HYPHEN -> drawHyphens(hyphen, lyricWidths.spreadHyphenXSs(extent), ySs, g2);
 
                     case DANGLING_HYPHEN -> {
                         // While the lyric editor is open past the syllable that opened this chain, engrave
                         // the chain up to the edited element instead of parking a single hyphen in the first
                         // gap, so the chain visibly grows as the user hyphenates their way along the line.
-                        var previewEndXSs = hyphenChainPreviewEndXSs(invariants);
-
-                        if (script == editedScript && previewEndXSs != null && previewEndXSs > startXSs) {
-                            var previewSpan = new HyphenSpan(Footprint.spanning(startXSs, previewEndXSs), ySs);
-                            drawHyphens(g2, previewSpan, lyricFontMetrics);
-                        } else {
-                            drawSingleCenteredHyphen(g2, new HyphenSpan(extent, ySs), lyricFontMetrics);
-                        }
+                        var hyphenXSs = previewEndXSs != null && previewEndXSs > startXSs
+                            ? lyricWidths.spreadHyphenXSs(Footprint.spanning(startXSs, previewEndXSs))
+                            : List.of(lyricWidths.centeredHyphenXSs(extent));
+                        drawHyphens(hyphen, hyphenXSs, ySs, g2);
                     }
 
                     case EXTENDER -> g2.draw(new Line2D.Double(startXSs, ySs, extent.rightXSs(), ySs));
@@ -101,48 +83,24 @@ public final class LyricConnectorRenderer {
     }
 
     /**
-     * @return the left edge of the edited element's column, or {@code null} when no editor is open or the
-     *     edited element is not on this line
+     * @return the left edge of the edited element's column, or {@code null} when no editor holds a
+     *     syllable of the drawn script or its element is not on this line
      */
     private static @Nullable Double hyphenChainPreviewEndXSs(LineInvariants invariants) {
-        var editedLyric = invariants.editedLyric();
+        var editedElement = invariants.editedLyricElement();
 
-        if (editedLyric == null) {
+        if (editedElement == null) {
             return null;
         }
 
-        var editedColumn = invariants.layoutResult().getElementColumn(editedLyric.element());
+        var editedColumn = invariants.layoutResult().getElementColumn(editedElement);
 
         return editedColumn == null ? null : editedColumn.getLeftEdgeXSs();
     }
 
-    private static void drawHyphens(Graphics2D g2, HyphenSpan span, LyricFontMetrics metrics) {
-        var gapSs = span.extent().widthSs();
-        var preferredCellWidthSs = metrics.widths().hyphenCellWidthSs();
-        var count = (int) Math.floor(gapSs / preferredCellWidthSs);
-
-        if (count <= 1) {
-            drawSingleCenteredHyphen(g2, span, metrics);
-            return;
+    private static void drawHyphens(GlyphVector hyphen, List<Double> xSs, double baselineYSs, Graphics2D g2) {
+        for (var xPositionSs : xSs) {
+            g2.drawGlyphVector(hyphen, xPositionSs.floatValue(), (float) baselineYSs);
         }
-
-        var hyphenGv = metrics.hyphenGlyphVector();
-        var hyphenWidthSs = metrics.widths().hyphenWidthSs();
-        var offsetSs = (gapSs - count * preferredCellWidthSs) / 2.0;
-        var baselineYSs = (float) span.baselineYSs();
-
-        for (var i = 0; i < count; i++) {
-            var cellCenterXSs = span.extent().xSs() + offsetSs + (i + 0.5) * preferredCellWidthSs;
-            g2.drawGlyphVector(hyphenGv, (float) (cellCenterXSs - hyphenWidthSs / 2.0), baselineYSs);
-        }
-    }
-
-    private static void drawSingleCenteredHyphen(Graphics2D g2, HyphenSpan span, LyricFontMetrics metrics) {
-        var extent = span.extent();
-        var centerXSs = (extent.xSs() + extent.rightXSs()) / 2.0;
-        g2.drawGlyphVector(
-            metrics.hyphenGlyphVector(),
-            (float) (centerXSs - metrics.widths().hyphenWidthSs() / 2.0),
-            (float) span.baselineYSs());
     }
 }

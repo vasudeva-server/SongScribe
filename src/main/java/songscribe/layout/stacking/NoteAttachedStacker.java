@@ -45,7 +45,6 @@ import songscribe.shape.AccentShape;
 import songscribe.shape.BezierBow;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Seeds note and tie bounds and stacks note-attached decorations (tiers 0-2).
@@ -66,9 +65,6 @@ public class NoteAttachedStacker {
     // above it. A non-zero horizon would sample SCRIPT_HORIZON_PADDING_SS further up the rising arc
     // and over-clear it.
     private static final double FERMATA_HORIZON_PADDING_SS = 0.0;
-
-    private static final double FERMATA_WIDTH_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).widthSs();
 
     public static final double TRILL_SCRIPT_PADDING_SS = 0.40;  // LilyPond script.scm trill is 0.20
 
@@ -410,8 +406,8 @@ public class NoteAttachedStacker {
         }
 
         var host = new ElementAtColumn<>(note, column.getXSs());
-        // Centered on the notehead, because FermataRenderer draws the glyph there.
-        var footprint = NoteGeometry.centeredOverNotehead(host, FERMATA_WIDTH_SS);
+        var widthSs = fermata.boxSs().widthSs();
+        var footprint = NoteGeometry.centeredOverNotehead(host, widthSs);
 
         outerLayer.stackClamped(fermata, Outline.flat(footprint), FERMATA_SIDE);
     }

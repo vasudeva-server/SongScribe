@@ -39,6 +39,7 @@ import songscribe.dom.StaffElementFactory;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.BarStroke;
 import songscribe.engraving.EngravingConstants;
+import songscribe.engraving.LyricMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -245,7 +246,7 @@ class CautionaryKeySignatureTest extends UnitTest {
             .singleElement()
             .satisfies(extender -> assertThat(extender.extent().widthSs())
                 .as("the length of the melisma in front of the barline")
-                .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS)));
+                .isCloseTo(LyricMetrics.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS)));
     }
 
     @ParameterizedTest(name = "{0}")

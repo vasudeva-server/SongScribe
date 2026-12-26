@@ -31,6 +31,7 @@ import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.engraving.LyricMetrics;
 
 /**
  * The place on a line of one syllable, of the "?" of a missing one, or of no lyric text at all. It
@@ -223,7 +224,7 @@ sealed interface LyricPlace {
      */
     default double minMelismaDistanceToSs(LyricPlace next, LyricWidths widths) {
         // The reach of a pair whose host ends the melisma counts the minimum length already.
-        var melismaLengthSs = leavesMelismaOpen() ? LyricWidths.MIN_MELISMA_LENGTH_SS : 0;
+        var melismaLengthSs = leavesMelismaOpen() ? LyricMetrics.MIN_MELISMA_LENGTH_SS : 0;
 
         return rightReachSs(PairDistance.OFFSET)
             + melismaLengthSs
@@ -271,7 +272,7 @@ sealed interface LyricPlace {
      */
     private double gapToLineExitSs() {
         return leavesMelismaOpen()
-            ? Math.max(gapAfterSs(), LyricWidths.MIN_MELISMA_LENGTH_SS)
+            ? Math.max(gapAfterSs(), LyricMetrics.MIN_MELISMA_LENGTH_SS)
             : gapAfterSs();
     }
 
@@ -432,7 +433,7 @@ sealed interface LyricPlace {
     /**
      * The syllable of a paired grace note and its host, which are one unioned column for lyric
      * layout. A pair that carries its own melisma ({@link PairMelisma#CARRIED}) draws an extender
-     * at least {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long past the syllable.
+     * at least {@link LyricMetrics#MIN_MELISMA_LENGTH_SS} long past the syllable.
      *
      * @param firstGraphemeWidthSs measured in the font the syllable is drawn in
      * @param noteheadWidthSs      of the grace note
@@ -484,7 +485,7 @@ sealed interface LyricPlace {
         double rightInkSs() {
             var syllableEndSs = leftOffsetSs() + syllableWidthSs;
 
-            return drawsMelisma() ? syllableEndSs + LyricWidths.MIN_MELISMA_LENGTH_SS : syllableEndSs;
+            return drawsMelisma() ? syllableEndSs + LyricMetrics.MIN_MELISMA_LENGTH_SS : syllableEndSs;
         }
 
         /** Whether the pair carries its own melisma and the syllable leaves room to draw it. */
@@ -512,7 +513,7 @@ sealed interface LyricPlace {
         /** The syllable, with the least length of the melisma that the pair carries. */
         private double contentWidthSs() {
             return pairMelisma == PairMelisma.CARRIED
-                ? syllableWidthSs + LyricWidths.MIN_MELISMA_LENGTH_SS
+                ? syllableWidthSs + LyricMetrics.MIN_MELISMA_LENGTH_SS
                 : syllableWidthSs;
         }
     }

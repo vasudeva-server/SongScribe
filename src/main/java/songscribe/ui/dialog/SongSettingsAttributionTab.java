@@ -591,7 +591,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             try (var _ = GraphicsState.save(g2)) {
                 var viewPxPerSs = ViewScale.NATURAL.viewPxPerSs();
                 g2.scale(viewPxPerSs, viewPxPerSs);
-                AttributionRenderer.getInstance().renderAtOrigin(g2, content);
+                AttributionRenderer.renderAtOrigin(content, g2);
             }
         }
     }

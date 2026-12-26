@@ -35,16 +35,10 @@ import songscribe.util.GraphicsState;
  */
 public final class AnnotationRenderer {
 
-    private static final AnnotationRenderer INSTANCE = new AnnotationRenderer();
-
     private AnnotationRenderer() {
     }
 
-    public static AnnotationRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
+    public static void render(
         LineInvariants invariants,
         ElementFrame.InLine frame,
         PlacedAttachment<AnnotationAttachment, Typeset<TextBlock>> placed,
@@ -53,11 +47,10 @@ public final class AnnotationRenderer {
         var element = placed.element();
         var typeset = placed.layout();
 
-        // The annotation is selectable on its own, so its color is keyed on the attachment
-        // rather than on the note it hangs off.
-        var color = invariants.highlights().decorationColor(placed.hitTarget(), frame.elementIndex());
-
-        DecorationContentRenderer.draw(g2, typeset, invariants, color);
+        try (var _ = GraphicsState.save(g2)) {
+            frame.setPartColor(invariants, placed.hitTarget(), g2);
+            DecorationContentRenderer.draw(invariants, typeset, g2);
+        }
 
         if (invariants.highlights().lintOn(element).annotationFlagged()) {
             var xSs = typeset.xSs();

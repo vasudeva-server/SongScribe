@@ -23,12 +23,11 @@ package songscribe.dom;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * A dynamic marking attached to a note.
  */
-public final class DynamicAttachment extends Attachment implements IntrinsicHeight {
+public final class DynamicAttachment extends GlyphAttachment {
 
     /**
      * Limited to types with a glyph: a dynamic with none would be invisible yet still reserve
@@ -100,7 +99,7 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
     }
 
     @Override
-    public double intrinsicHeightSs() {
-        return SMuFLMetadata.bboxSs(type.getGlyph()).heightSs();
+    public SMuFLGlyph glyph() {
+        return type.getGlyph();
     }
 }

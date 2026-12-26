@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Lyric;
 import songscribe.dom.StaffElement;
+import songscribe.engraving.LyricMetrics;
 
 /**
  * Places the syllables of a line, and the hyphens and extenders that connect them. A word or a
@@ -127,12 +128,12 @@ public final class LyricLayoutBuilder {
      * extender at the syllable's end, and a melisma that enters the line opens one at
      * {@link LineCrossingLimits#entryXSs}. A {@link Lyric.Carrier.Kind#MELISMA_END} carrier, on a
      * note or a rest, ends it at the later of two places:
-     * {@value LyricWidths#MIN_MELISMA_LENGTH_SS} after its start, or the right edge of the notehead
+     * {@value LyricMetrics#MIN_MELISMA_LENGTH_SS} after its start, or the right edge of the notehead
      * or rest. The next syllable also ends it, and it stops one word space
      * ({@link LyricWidths#spaceWidthSs}) short of that syllable. It runs through every column that
      * holds neither. An extender that nothing ends runs off the line, and ends at
      * {@link LineCrossingLimits#exitXSs}. The extender of a melisma that enters the line is always
-     * drawn: when it would be shorter than {@value LyricWidths#MIN_MELISMA_LENGTH_SS}, it starts left
+     * drawn: when it would be shorter than {@value LyricMetrics#MIN_MELISMA_LENGTH_SS}, it starts left
      * of {@link LineCrossingLimits#entryXSs}, in the staff header, so that it has that length. A melisma
      * that starts on the line has no extender on it when its end would be at or left of its start,
      * which happens only on a line that overflows the staff.
@@ -290,7 +291,7 @@ public final class LyricLayoutBuilder {
 
         // The notehead's edge and not the column's, so that a stem, a flag or an augmentation
         // dot never shifts where the extender ends.
-        var minimumEndXSs = open.startXSs() + LyricWidths.MIN_MELISMA_LENGTH_SS;
+        var minimumEndXSs = open.startXSs() + LyricMetrics.MIN_MELISMA_LENGTH_SS;
         openMark = new EndedExtender(
             open.startXSs(),
             Math.max(minimumEndXSs, column.getNoteheadRightEdgeXSs()),
@@ -304,7 +305,7 @@ public final class LyricLayoutBuilder {
         if (anchor instanceof LyricConnectorLayout.OnEarlierLine) {
             // A syllable near the staff header can leave the melisma that entered the line no room at
             // all, and it must still be seen, so it takes its minimum length from the header.
-            startXSs = Math.min(startXSs, endXSs - LyricWidths.MIN_MELISMA_LENGTH_SS);
+            startXSs = Math.min(startXSs, endXSs - LyricMetrics.MIN_MELISMA_LENGTH_SS);
         } else if (endXSs <= startXSs) {
             return;
         }

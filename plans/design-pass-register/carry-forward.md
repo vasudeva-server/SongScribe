@@ -569,14 +569,6 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/MusicEditOperations.applySlides`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 19h, Pass 19i, Pass 19j.** Paint
-  state has two scopes in `util`, by decision of pass 19a. `GraphicsState.save(g2)`
-  (`util/GraphicsState.java:53`) restores the paint, font, stroke and transform. It takes no list of
-  properties, and gets none. `ClipScope.narrow(g2, shape)` (`util/ClipScope.java:51`) narrows the clip for a
-  block, never replaces it, and restores the clip and the transform. A scope that hands its block a
-  `g2.create()` child was refused, because a call on the parent still compiles: add none. Neither scope
-  restores rendering hints or the composite. A block that must hand those back paints on a copy of the
-  graphics, as `LineOverlayComponent.paintComponent` does.
 - **→ Pass 22, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
   component of an overlay covers every pixel that the overlay paints, which is the contract of
   `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (25l) and for the preview element and
@@ -647,7 +639,7 @@ the reason for it is still in hand.
   (`ElementHitGeometry.elementHitRectSs`). It is both the region of an element in `HitRegionBuilder` and the
   box of a flagged lint mark in `LintMarkGeometry`, so `HitRegionBuilder` is not its only reader. It
   cannot move to `hit`, which may not import `layout`.
-- **→ Pass 18p, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 18p, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind
@@ -667,13 +659,6 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 19h.** `DecorationContentRenderer.draw` is the one loop that draws every `DecorationContent`; it
-  switches on `TextItem` and `GlyphItem`. Do not merge the two into one record of a string and a font: the
-  `SMuFLGlyph` would become a private-use `String` inside `layout`, and the music font would be a second
-  producer of `DocumentScale.SsFont`. Do not merge `TextBlock` and `MetronomeContent`: only a text block has a
-  last baseline (`TextBlock.lastBaselineOffsetSs`), which `AnnotationSquiggle.centerline(TextBlock)` reads.
-  `AnnotationRenderer` builds the path of the squiggle on each paint, and only for an annotation with a lint
-  finding; add no cache.
 - **→ Pass 26f3.** Pass 26a rewrote `ui/AppearanceManager` and `util/SystemShadeDetector` in its check,
   without a review of them as a system. It refused a recovery when a theme change fails
   (`AppearanceManager.applyShade`, `:92`): a write of the old preference left the preference and the windows
@@ -731,24 +716,6 @@ the reason for it is still in hand.
   type carries that: a change of the width that the stacker gives an articulation must change the renderer.
   `ArticulationInk` answers its size with no side, and its box, `boundsSs(Direction)`, with one: the two
   staccato glyphs have one size, and boxes at different heights.
-- **→ Pass 19h.** A renderer draws `LineInvariants.layoutResult()`, which in the
-  grace-note preview is the displaced one (`LayoutEngine.displaced`, `ui/component/score/LineRenderer.java:115`).
-  So no renderer moves a mark for the preview: add no shift to `ElementFrame` (`ui/renderer/ElementFrame.java:35`,
-  sealed: `InLine`, `Preview`), which also answers the stem and the joining beam of the note that is drawn
-  (`stemLayoutOf`, `joiningBeamLayout`). The attachment renderers and `LyricTextRenderer` take `InLine` only.
-- **→ Pass 19h.** `ui/renderer/LineHighlights` owns every highlight: `null` means
-  none, and each caller has its own fallback. `decorationColor` takes the index of the owner element (`:345`) or
-  none (`:334`). Every ink color of the score is in `ScoreColors`. By decision, the beam and the slide decide their
-  own fact and ask `LineHighlights.colorOf` for its color (`BeamGroupRenderer.java:117,121`,
-  `SlideRenderer.java:106`): do not move their rules there.
-- **→ Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:29`) is an extent, a kind
-  and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:51`) keeps its width from
-  being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to
-  `dom/LyricChain`, and `LineHighlights` reads both. `Kind` has one value for each rule of drawing: `HYPHEN`,
-  `DANGLING_HYPHEN` (a hyphen that waits for a syllable on this line) and `EXTENDER`. Add no kind for a mark that
-  leaves the line: `LyricLayoutBuilder.Result.markIntoNextLine` states that. The box of a syllable and the box of
-  a "?" stay two lookups of `LayoutResult`, `getLyricBox` and `getLyricPlaceholder`, because each reader asks one
-  of the two questions.
 - **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
   (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:161`), and must grow
@@ -764,17 +731,6 @@ the reason for it is still in hand.
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
   that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
   displaced, is the subject of 25r.
-- **→ Pass 19h, Pass 19i, Pass 19j.** The renderers of these rows are stateless
-  singletons with a public `getInstance()`, a form that `guides/conventions/singletons.md` forbids. Pass 19e made
-  its renderers classes of static methods with a private constructor, `NoteRenderer` for example. Give each
-  renderer that the class design of the row keeps the same form. The renderers get no common interface: no code
-  would call through it, and their entries take different subjects. An entry takes its parameters in the order
-  invariants, frame, subject, graphics. The rule on color is stated once, in `ui/renderer/package-info.java`, and
-  the rule on recording once, on `ElementFrame.Preview`: do not repeat either on a renderer.
-- **→ Pass 19h, Pass 19i.** `LineInvariants.staffPositionToComponentYSs(StaffPosition)`
-  (`ui/renderer/LineInvariants.java:66`) is the one conversion of a staff position to a Y of the component. A
-  renderer adds no position to `middleLineYSs` by hand. `ElementFrame.setPartColor` (`ui/renderer/ElementFrame.java:59`)
-  sets the color of a part of an element, and does nothing in the preview: write no `instanceof` on the frame.
 - **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:86-89`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
@@ -829,13 +785,7 @@ the reason for it is still in hand.
 - **→ Pass 18p, Pass 18q, Pass 18n.** Pass 19d changed `layout/HitRegionBuilderTest` (18p),
   `layout/BeamLayoutTest`, `layout/DisplacedLayoutTest` (18q) and `layout/MovedMarkHeightTest` (18n). `BeamLayoutTest` also tests
   `LayoutResult.BeamLayout.stemInsetSs`. All are untriaged.
-- **→ Pass 19h, Pass 19i, Pass 19j.** The entry of a renderer that draws every mark of its kind on a line is
-  `static void render(LineInvariants invariants, Graphics2D g2)`, and `LineRenderer` makes one call for each kind. A
-  renderer of layout geometry moves the graphics once with `LineInvariants.translateToLayoutSpace`, inside
-  `GraphicsState.save`, and converts no Y. `ui/renderer/package-info.java` states that a graphics is scaled to staff
-  spaces: do not repeat it on a member. `ScaledGlyph` gets no guard and no scale type, because each production
-  scale is a constant.
-- **→ Pass 19h, Pass 19i, Pass 19j, Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.visualBounds` or
+- **→ Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.visualBounds` or
   `requireVisualBounds`, never with `getVisualBounds` of a glyph vector, which rounds to 1/64 of a unit.
   `RecordingGraphics2D.drawGlyphVector` records the rounded outline. That is correct only while a preview records
   no text but Bravura glyphs.

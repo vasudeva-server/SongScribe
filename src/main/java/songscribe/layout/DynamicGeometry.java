@@ -62,7 +62,7 @@ public final class DynamicGeometry {
     }
 
     private SMuFLGlyph glyph() {
-        return dynamic.getType().getGlyph();
+        return dynamic.glyph();
     }
 
     /**
@@ -70,7 +70,7 @@ public final class DynamicGeometry {
      * dynamic glyphs is narrower than the ink.
      */
     public BBox inkSs() {
-        return SMuFLMetadata.bboxSs(glyph());
+        return dynamic.boxSs();
     }
 
     private double inkLeftOffsetSs() {

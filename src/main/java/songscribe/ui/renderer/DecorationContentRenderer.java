@@ -20,7 +20,6 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
@@ -30,30 +29,30 @@ import songscribe.layout.GlyphItem;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
 
-/** Draws the typeset content of every decoration that has one. */
+/**
+ * Draws the typeset content of every decoration that has one, in the color that is set on the
+ * graphics.
+ */
 final class DecorationContentRenderer {
 
     private DecorationContentRenderer() {
     }
 
     static void draw(
-        Graphics2D g2,
-        Typeset<? extends DecorationContent> typeset,
         LineInvariants invariants,
-        Color color) {
+        Typeset<? extends DecorationContent> typeset,
+        Graphics2D g2) {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.translate(
                 typeset.xSs(), invariants.layoutYToComponentYSs(typeset.ySs()));
-            drawAtOrigin(g2, typeset.content(), color);
+            drawAtOrigin(typeset.content(), g2);
         }
     }
 
     /** The content's top-left corner is at the origin of {@code g2}. */
-    static void drawAtOrigin(Graphics2D g2, DecorationContent content, Color color) {
+    static void drawAtOrigin(DecorationContent content, Graphics2D g2) {
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(color);
-
             for (var item : content.items()) {
                 switch (item) {
                     case GlyphItem glyphItem -> {

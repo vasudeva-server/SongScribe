@@ -68,8 +68,9 @@ public record AttachmentCase(
     }
 
     /**
-     * @return every concrete attachment type, walking through {@link MetronomeAttachment}, which is
-     *         itself sealed and abstract rather than a class an element can carry
+     * @return every concrete attachment type, walking through {@link GlyphAttachment} and
+     *         {@link MetronomeAttachment}, which are themselves sealed and abstract rather than
+     *         classes an element can carry
      */
     public static List<Class<?>> concreteAttachmentClasses() {
         return Stream.of(Attachment.class.getPermittedSubclasses())

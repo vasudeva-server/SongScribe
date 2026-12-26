@@ -25,7 +25,7 @@ package songscribe.dom;
  * change.
  */
 public abstract sealed class Attachment extends OffsetMark implements LineContent
-    permits FermataAttachment, DynamicAttachment, AnnotationAttachment, MetronomeAttachment {
+    permits GlyphAttachment, AnnotationAttachment, MetronomeAttachment {
 
     /**
      * An implementation returns the {@link AttachmentKind} whose class is its own or its

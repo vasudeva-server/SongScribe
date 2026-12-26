@@ -22,6 +22,8 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
+import songscribe.util.GraphicsState;
+
 /**
  * Draws the song's tempo at the right edge of the first line's staff header. A double-click
  * on the mark opens the tempo dialog, but the mark can never be selected, hovered or played back,
@@ -29,22 +31,19 @@ import java.awt.Graphics2D;
  */
 public final class SongTempoMarkRenderer {
 
-    private static final SongTempoMarkRenderer INSTANCE = new SongTempoMarkRenderer();
-
     private SongTempoMarkRenderer() {
     }
 
-    public static SongTempoMarkRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(LineInvariants invariants, Graphics2D g2) {
+    public static void render(LineInvariants invariants, Graphics2D g2) {
         var typeset = invariants.layoutResult().decorationLayouts().songTempoMark();
 
         if (typeset == null) {
             return;
         }
 
-        DecorationContentRenderer.draw(g2, typeset, invariants, ScoreColors.ELEMENT_COLOR);
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(ScoreColors.ELEMENT_COLOR);
+            DecorationContentRenderer.draw(invariants, typeset, g2);
+        }
     }
 }

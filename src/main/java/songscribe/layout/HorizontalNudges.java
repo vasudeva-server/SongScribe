@@ -34,6 +34,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.NoteOffsetLimits.Cause;
 import songscribe.dom.NoteOffsetLimits.LimitedOffset;
 import songscribe.dom.Ss;
+import songscribe.engraving.LyricMetrics;
 
 /**
  * The notator's horizontal nudges of a line's columns, each the element's stored offset, with the
@@ -54,7 +55,7 @@ import songscribe.dom.Ss;
  *
  * <p>The note of a syllable
  * that starts a melisma, and the note of the next syllable, stand far enough apart that the melisma line
- * between them is at least {@value LyricWidths#MIN_MELISMA_LENGTH_SS} long, or as long as spacing left it
+ * between them is at least {@value LyricMetrics#MIN_MELISMA_LENGTH_SS} long, or as long as spacing left it
  * when that is shorter. A paired grace note at either end of a melisma line stays at least the least
  * distance that spacing allows from its host.
  *
@@ -278,7 +279,7 @@ final class HorizontalNudges {
         if (edges.enteringMark() == LyricLayoutBuilder.EnteringMark.EXTENDER && !syllables.isEmpty()) {
             var first = syllables.getFirst();
             var minXSs = limits.entryXSs()
-                + LyricWidths.MIN_MELISMA_LENGTH_SS
+                + LyricMetrics.MIN_MELISMA_LENGTH_SS
                 + first.minDistanceFromMelismaEndSs(lyricRoom.widths());
             limitLeftwardNudge(first.textColumn(), minXSs, Cause.MELISMA);
         }
@@ -287,7 +288,7 @@ final class HorizontalNudges {
 
         if (open != null && open.leavesMelismaOpen() && limits.exitAnchor() != LineEndAnchor.MUSIC) {
             var maxXSs = limits.exitXSs()
-                - LyricWidths.MIN_MELISMA_LENGTH_SS
+                - LyricMetrics.MIN_MELISMA_LENGTH_SS
                 - open.rightReachSs(LyricPlace.PairDistance.OFFSET);
             limitRightwardNudge(open.lastColumn(), maxXSs, Cause.MELISMA);
         }

@@ -60,8 +60,8 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             // A preview element is not on the line, so no beam can span it.
             var hostAnchors = SlideLayout.NoteAnchors.of(hostNote, hostPreview.hostXSs(), Beaming.UNBEAMED);
 
-            return DisplayList.record(g2 -> SlideRenderer.getInstance().renderPreviewGlissandoTo(
-                g2, hostPreview.graceIndex(), hostAnchors, line.buildInvariants()));
+            return DisplayList.record(g2 -> SlideRenderer.renderPreviewGlissandoTo(
+                line.buildInvariants(), hostPreview.graceIndex(), hostAnchors, g2));
         });
     }
 }

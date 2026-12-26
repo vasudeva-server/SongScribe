@@ -33,6 +33,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.engraving.HairpinMetrics;
+import songscribe.engraving.LyricMetrics;
 import songscribe.util.LogUtils;
 
 /**
@@ -317,7 +318,7 @@ public final class HorizontalSpacingCalculator {
      *     usual gap right of the element's origin. The host of a paired grace note that has a syllable is
      *     no such element, because the two notes share the syllable
      * @invariant a melisma line that the host of a paired grace note ends, where it is drawn, is at least
-     *     {@link LyricWidths#MIN_MELISMA_LENGTH_SS} long before the next syllable, also on a line that
+     *     {@link LyricMetrics#MIN_MELISMA_LENGTH_SS} long before the next syllable, also on a line that
      *     overflows the staff
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line) {

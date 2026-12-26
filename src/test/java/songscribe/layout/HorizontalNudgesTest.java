@@ -45,6 +45,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.StoredLayout;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.LyricMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -338,7 +339,7 @@ class HorizontalNudgesTest extends UnitTest {
                 .as("how far note %d moved the way of its offset", index)
                 .isGreaterThan(TOLERANCE_SS));
         assertThat(onlyMelismaLengthSs(nudged))
-            .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+            .isCloseTo(LyricMetrics.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
     }
 
     /** What links the held note to the note that ends its melisma. */
@@ -476,7 +477,7 @@ class HorizontalNudgesTest extends UnitTest {
         };
 
         assertThat(onlyMelismaLengthSs(layOutMoved(end.elements, nudgesSs)))
-            .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
+            .isGreaterThanOrEqualTo(LyricMetrics.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
     }
 
     @Test
@@ -485,7 +486,7 @@ class HorizontalNudgesTest extends UnitTest {
 
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isFalse();
         assertThat(onlyMelismaLengthSs(nudged))
-            .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+            .isCloseTo(LyricMetrics.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
     }
 
     @Test
@@ -496,7 +497,7 @@ class HorizontalNudgesTest extends UnitTest {
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
         assertThat(movedSs(spaced, nudged, 0)).isCloseTo(BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
         assertThat(onlyMelismaLengthSs(nudged))
-            .isGreaterThanOrEqualTo(LyricWidths.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
+            .isGreaterThanOrEqualTo(LyricMetrics.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
     }
 
     /** The first of two lines, whose one syllable starts a melisma that ends on the second. */
@@ -529,7 +530,7 @@ class HorizontalNudgesTest extends UnitTest {
                     nudged.staffHeader().rightEdgeXSs() + LineCrossingLimits.HEADER_GAP_SS, within(TOLERANCE_SS));
             assertThat(extender.extent().widthSs())
                 .as("the length of the melisma")
-                .isCloseTo(LyricWidths.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
+                .isCloseTo(LyricMetrics.MIN_MELISMA_LENGTH_SS, within(TOLERANCE_SS));
         });
     }
 
@@ -550,7 +551,7 @@ class HorizontalNudgesTest extends UnitTest {
 
         assertThat(onlyMelismaLengthSs(spaced))
             .as("the fixture reaches the case only if spacing leaves less than the minimum")
-            .isLessThan(LyricWidths.MIN_MELISMA_LENGTH_SS);
+            .isLessThan(LyricMetrics.MIN_MELISMA_LENGTH_SS);
         testCase.nudgesSs().keySet().forEach(index ->
             assertThat(movedSs(spaced, nudged, index))
                 .as("how far note %d moved", index)

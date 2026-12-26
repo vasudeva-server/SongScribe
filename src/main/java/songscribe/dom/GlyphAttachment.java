@@ -18,31 +18,32 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.renderer;
+package songscribe.dom;
 
-import java.awt.Graphics2D;
+import songscribe.smufl.BBox;
+import songscribe.smufl.SMuFLGlyph;
+import songscribe.smufl.SMuFLMetadata;
 
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.layout.DecorationLayout.Typeset;
-import songscribe.layout.MetronomeContent;
+/**
+ * A mark that is one SMuFL glyph: a fermata or a dynamic.
+ */
+public abstract sealed class GlyphAttachment extends Attachment implements IntrinsicHeight
+    permits FermataAttachment, DynamicAttachment {
 
-public final class BeatChangeRenderer extends MetronomeRenderer {
+    /**
+     * The mark must be drawn with this glyph, because the space reserved for it is {@link #boxSs}.
+     */
+    public abstract SMuFLGlyph glyph();
 
-    private static final BeatChangeRenderer INSTANCE = new BeatChangeRenderer();
-
-    private BeatChangeRenderer() {
+    /**
+     * The mark is reserved by this box, the one of {@link #glyph}.
+     */
+    public final BBox boxSs() {
+        return SMuFLMetadata.bboxSs(glyph());
     }
 
-    public static BeatChangeRenderer getInstance() {
-        return INSTANCE;
-    }
-
-    public void render(
-        LineInvariants invariants,
-        ElementFrame.InLine frame,
-        PlacedAttachment<BeatChangeAttachment, Typeset<MetronomeContent>> placed,
-        Graphics2D g2
-    ) {
-        renderAttachment(invariants, frame, placed, g2);
+    @Override
+    public final double intrinsicHeightSs() {
+        return boxSs().heightSs();
     }
 }

@@ -21,6 +21,8 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import songscribe.dom.SyllableEnd;
 import songscribe.font.TextMeasurement;
@@ -32,13 +34,6 @@ import songscribe.font.TextMeasurement;
  * @param hyphenWidthSs the width of the hyphen glyph in the lyrics font
  */
 public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
-
-    /**
-     * The least length of a melisma's extender, so a melisma over few or close notes still reads as
-     * a line. It is the minimum length of LilyPond's
-     * {@code LyricExtender} ({@code scm/define-grobs.scm}).
-     */
-    public static final double MIN_MELISMA_LENGTH_SS = 1.5;
 
     private static final double HYPHEN_WIDENING_FACTOR = 1.75;
 
@@ -61,6 +56,26 @@ public record LyricWidths(double spaceWidthSs, double hyphenWidthSs) {
      */
     public double hyphenCellWidthSs() {
         return HYPHEN_WIDENING_FACTOR * hyphenWidthSs;
+    }
+
+    /**
+     * @return the left X of the ink of each hyphen that is spread over {@code gap}, at least one
+     */
+    public List<Double> spreadHyphenXSs(Footprint gap) {
+        var cellWidthSs = hyphenCellWidthSs();
+        var count = Math.max(1, (int) Math.floor(gap.widthSs() / cellWidthSs));
+        var offsetSs = (gap.widthSs() - count * cellWidthSs) / 2;
+
+        return IntStream.range(0, count)
+            .mapToObj(i -> gap.xSs() + offsetSs + (i + 0.5) * cellWidthSs - hyphenWidthSs / 2)
+            .toList();
+    }
+
+    /**
+     * @return the left X of the ink of one hyphen that is centered in {@code gap}
+     */
+    public double centeredHyphenXSs(Footprint gap) {
+        return gap.xSs() + (gap.widthSs() - hyphenWidthSs) / 2;
     }
 
     /**
