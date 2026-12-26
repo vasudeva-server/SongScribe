@@ -9,7 +9,7 @@ Read `FragmentPaste` first.
 - `FragmentPaste`
 - `PasteSpanReconciliation`
 - `ClipboardDidChangeNotification`
-- `PasteModeManager`
+- `PastePlacement`
 - `ScoreFocusedEditAction`
 
 ## Rules
@@ -19,4 +19,4 @@ Read `FragmentPaste` first.
 - Ask the user every question before the bracket opens, because declining must change nothing and
   leave no undo step.
 - Keep a rule that holds for every placement in `InsertionPointMode`, never in a client,
-  because `PasteModeManager` is one of several clients.
+  because `PastePlacement` is one of several clients.

@@ -45,7 +45,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.BarWasSelectedNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DurationWasSelectedNotification;
-import songscribe.message.notification.GraceModeStateDidChangeNotification;
+import songscribe.message.notification.GraceEntryDidChangeNotification;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
@@ -61,7 +61,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.GraceModeManager;
+import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
@@ -93,12 +93,12 @@ public class UIAction extends AbstractAction {
         ENABLE_WHEN_DURATION_SELECTED(1 << 10),
         DISABLE_WHEN_SONG_EMPTY(1 << 11),
         /**
-         * Keeps the action enabled while {@link GraceModeManager#isInProgress()}. An action lacking
-         * it is disabled during grace mode, because one that inserts, removes or replaces an
+         * Keeps the action enabled while {@link GraceEntry#isInProgress()}. An action lacking
+         * it is disabled during a grace note entry, because one that inserts, removes or replaces an
          * element, replays undo, or replaces or serializes the document invalidates what the
-         * manager holds. An action carrying it states beside it why it is safe.
+         * entry holds. An action carrying it states beside it why it is safe.
          */
-        ENABLED_IN_GRACE_MODE(1 << 12),
+        ENABLED_DURING_GRACE_ENTRY(1 << 12),
         DISABLE_IN_SELECT_MODE(1 << 13),
         OPENS_DIALOG(1 << 14),
         DISABLE_WHEN_MIDI_UNAVAILABLE(1 << 15),
@@ -482,7 +482,7 @@ public class UIAction extends AbstractAction {
                 enableFromPlaybackBlock() &&
                 enableFromMidiState() &&
                 enableFromDialogVisibility() &&
-                enableFromGraceModeState() &&
+                enableFromGraceEntry() &&
                 enableInRestMode(activeSelection) &&
                 enableFromSelectionSize(scoreView) &&
                 enableFromBarSelection(activeSelection) &&
@@ -606,12 +606,12 @@ public class UIAction extends AbstractAction {
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)
-    public void graceModeStateDidChange(GraceModeStateDidChangeNotification message) {
+    public void graceEntryDidChange(GraceEntryDidChangeNotification message) {
         updateEnabledState();
     }
 
-    protected boolean enableFromGraceModeState() {
-        return hasFlag(Flag.ENABLED_IN_GRACE_MODE) || !EditModeManager.getGraceModeManager().isInProgress();
+    protected boolean enableFromGraceEntry() {
+        return hasFlag(Flag.ENABLED_DURING_GRACE_ENTRY) || !EditModeManager.getGraceEntry().isInProgress();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)

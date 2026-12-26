@@ -75,7 +75,9 @@ public abstract class ScoreComponent extends JComponent {
 
         @Override
         public void mouseReleased(MouseEvent e) {
-            released(e);
+            if (UIUtils.isLeftClick(e)) {
+                released(e);
+            }
         }
 
         @Override
@@ -199,8 +201,8 @@ public abstract class ScoreComponent extends JComponent {
     }
 
     /**
-     * Unlike {@link #clicked} and {@link #pressed}, not filtered by button: a release of any
-     * button reaches it.
+     * Reached only for the release of the left button. Unlike {@link #clicked} and
+     * {@link #pressed}, also called for the later clicks of a taken {@link EntryGesture}.
      */
     protected void released(MouseEvent e) {
     }

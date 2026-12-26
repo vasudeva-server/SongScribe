@@ -36,6 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Strings;
 import songscribe.dom.Accidental;
+import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
@@ -46,8 +47,8 @@ import songscribe.hit.HitTarget;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.StatusBar;
+import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
-import songscribe.ui.edit.EditModeManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -83,6 +84,9 @@ class PreviewTest extends E2ETest {
     /** Each position is one step from the one before, so each one names another pitch class. */
     private static final List<StaffPosition> HOVERED = List.of(
         FIRST_STEP, SECOND_STEP, THIRD_STEP, SECOND_STEP);
+
+    /** The property that a label reports when its text changes. */
+    private static final String TEXT_PROPERTY = "text";
 
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
@@ -244,15 +248,16 @@ class PreviewTest extends E2ETest {
         hoverAt(MIDDLE_STAFF_LINE);
 
         var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
+        var pitchLabel = labelShowing(statusBar, DiatonicPitch.at(MIDDLE_STAFF_LINE.value()).pitchClass().name());
         var shownNames = new CopyOnWriteArrayList<String>();
         var listener = new TextListener(shownNames);
-        GuiActionRunner.execute(() -> statusBar.addPitchTextListener(listener));
+        GuiActionRunner.execute(() -> pitchLabel.addPropertyChangeListener(TEXT_PROPERTY, listener));
 
         try {
             for (var staffPosition : HOVERED) {
                 hoverAt(staffPosition);
 
-                var preview = (NoteElement) AppDriver.readOnEventThread(EditModeManager::getPreviewElement);
+                var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
                 assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
                     .as("the preview follows the pointer")
                     .isEqualTo(staffPosition);
@@ -272,13 +277,18 @@ class PreviewTest extends E2ETest {
                     .anySatisfy(text -> assertThat(text).endsWith(duration));
             }
         } finally {
-            GuiActionRunner.execute(() -> statusBar.removePitchTextListener(listener));
+            GuiActionRunner.execute(() -> pitchLabel.removePropertyChangeListener(TEXT_PROPERTY, listener));
         }
 
         assertThat(shownNames)
             .as("the status bar names each new pitch once and is never cleared between two")
             .hasSize(HOVERED.size())
             .allSatisfy(name -> assertThat(name).isNotBlank());
+    }
+
+    private JLabel labelShowing(StatusBar statusBar, String text) {
+        return (JLabel) app.robot().finder().find(
+            statusBar, component -> component instanceof JLabel label && label.isShowing() && text.equals(label.getText()));
     }
 
     private List<String> shownTextsOf(StatusBar statusBar) {

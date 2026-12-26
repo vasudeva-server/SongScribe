@@ -458,13 +458,28 @@ public class MainFrame extends JFrame {
             addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowActivated(WindowEvent e) {
+                    // The user can come back from another application through another window of
+                    // the app, such as About, and the glass pane is still up then.
+                    if (isBetweenOwnWindows(e) && !ActivationGate.backgrounded) {
+                        return;
+                    }
+
                     ActivationGate.appRaisedToForeground();
                 }
 
                 @Override
                 public void windowDeactivated(WindowEvent e) {
+                    if (isBetweenOwnWindows(e)) {
+                        return;
+                    }
+
                     cancelPendingPlacement();
                     ActivationGate.activate();
+                }
+
+                private static boolean isBetweenOwnWindows(WindowEvent e) {
+                    // AWT gives the opposite window only when it belongs to this application.
+                    return e.getOppositeWindow() != null;
                 }
             });
         }

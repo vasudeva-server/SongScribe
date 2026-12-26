@@ -35,7 +35,7 @@ public final class SaveAction extends UIAction {
         return new SaveAction(mainFrame);
     }
 
-    // Not ENABLED_IN_GRACE_MODE: a save ends grace entry, which removes the grace note that
+    // Not ENABLED_DURING_GRACE_ENTRY: a save ends a grace note entry, which removes the grace note that
     // waits for its host.
     private SaveAction(MainFrame mainFrame) {
         super(

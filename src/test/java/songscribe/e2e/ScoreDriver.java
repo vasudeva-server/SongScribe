@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import javax.swing.AbstractButton;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -202,11 +203,18 @@ final class ScoreDriver {
         return AppDriver.readOnEventThread(Actions.CYCLE_MODE_ACTION::getCurrentAction);
     }
 
-    /** The component name of the mode cycle button is the action command of the current mode. */
     private void clickModeCycleButton() {
-        var button = app.findButtonByName(AppDriver.readOnEventThread(
+        app.click(modeCycleButton());
+    }
+
+    boolean isModeCycleButtonEnabled() {
+        return AppDriver.readOnEventThread(modeCycleButton()::isEnabled);
+    }
+
+    /** The component name of the mode cycle button is the action command of the current mode. */
+    private AbstractButton modeCycleButton() {
+        return app.findButtonByName(AppDriver.readOnEventThread(
             () -> Actions.CYCLE_MODE_ACTION.getCurrentAction().getActionCommand()));
-        app.click(button);
     }
 
     void enterRestMode() {
@@ -226,7 +234,6 @@ final class ScoreDriver {
         app.clickAt(elementScreenPoint(location));
     }
 
-    /** Selects the run of one line from {@code first} to {@code last}, with a click and a Shift-click. */
     void selectRange(ElementLocation first, ElementLocation last) {
         selectNote(first);
         app.shiftClickAt(elementScreenPoint(last));
@@ -237,20 +244,19 @@ final class ScoreDriver {
         app.clickAt(staffHeaderPoint(lineIndex));
     }
 
-    /** Copies the element with the keyboard shortcut and leaves nothing selected. */
+    /** Leaves nothing selected. */
     void copyWithShortcut(ElementLocation location) {
         selectNote(location);
         app.pressShortcut(Actions.COPY_ACTION);
         deselectAll();
     }
 
-    /** Chooses Paste from the menu, which leaves the paste waiting for its place. */
+    /** The paste is left waiting for its place. */
     void startPaste() {
         app.clickMenuItem(Actions.PASTE_ACTION);
         assertThat(isPlacementPending()).as("the paste starts paste mode").isTrue();
     }
 
-    /** Presses Escape when a paste or another placement is still waiting for its place. */
     void cancelPendingPlacement() {
         if (isPlacementPending()) {
             app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
@@ -587,7 +593,7 @@ final class ScoreDriver {
      * {@link #awaitHostCanBePlaced} before a step that needs the grace note to wait for its host.
      */
     boolean isGraceEntryInProgress() {
-        return AppDriver.readOnEventThread(() -> EditModeManager.getGraceModeManager().isInProgress());
+        return AppDriver.readOnEventThread(() -> EditModeManager.getGraceEntry().isInProgress());
     }
 
     /**
@@ -599,18 +605,23 @@ final class ScoreDriver {
         Pause.pause(new Condition("the grace note waits for its host") {
             @Override
             public boolean test() {
-                return AppDriver.readOnEventThread(ScoreDriver::canPlaceHost);
+                return AppDriver.readOnEventThread(ScoreDriver.this::canPlaceHost);
             }
         }, Timeout.timeout(HOST_TIMEOUT_MS));
     }
 
-    private static boolean canPlaceHost() {
-        return EditModeManager.getGraceModeManager().canPlaceHost();
+    /** It reads live line components, so call it on the event thread. */
+    private boolean canPlaceHost() {
+        var graceEntry = EditModeManager.getGraceEntry();
+
+        return song().getLines().stream()
+            .map(scoreView()::requireLineComponent)
+            .anyMatch(lineComponent -> graceEntry.hostPreviewOn(lineComponent) != null);
     }
 
     String describePreview() {
         return AppDriver.readOnEventThread(() -> "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
-            canPlaceHost(), EditModeManager.isPreviewElementVisible(), PreviewElementManager.hover()));
+            canPlaceHost(), PreviewElementManager.isPreviewElementVisible(), PreviewElementManager.hover()));
     }
 
     Point midpoint(ElementLocation first, ElementLocation second) {

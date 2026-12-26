@@ -46,7 +46,7 @@ public final class FocusScoreAction extends MirroredUIAction {
                 .withCommand("window-score")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_0, UIUtils.MENU_SHORTCUT_MASK)),
             // Moves focus only; the document is untouched.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

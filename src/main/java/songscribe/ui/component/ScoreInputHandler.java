@@ -119,8 +119,8 @@ public final class ScoreInputHandler extends KeyAdapter
             LineComponent.setAltPressed(true);
             callback.repaint();
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-            if (EditModeManager.getGraceModeManager().isInProgress()) {
-                EditModeManager.getGraceModeManager().cancel();
+            if (EditModeManager.getGraceEntry().isInProgress()) {
+                EditModeManager.getGraceEntry().cancel();
             } else if (EditModeManager.getInsertionPointMode().isInProgress()) {
                 // First Escape cancels the pending placement and leaves any selection intact;
                 // a second Escape then falls through to the deselect below.
@@ -216,11 +216,11 @@ public final class ScoreInputHandler extends KeyAdapter
             new AbstractAction() {
                 @Override
                 public boolean isEnabled() {
-                    // Grace mode and a pending placement own the keyboard while they are in
+                    // A grace note entry and a pending placement own the keyboard while they are in
                     // progress, matching the precedence the Escape branch establishes above.
                     // The mode test comes first so the manager is not consulted outside edit mode.
                     return callback.getMode() == Mode.EDIT
-                        && !EditModeManager.getGraceModeManager().isInProgress()
+                        && !EditModeManager.getGraceEntry().isInProgress()
                         && !EditModeManager.getInsertionPointMode().isInProgress();
                 }
 

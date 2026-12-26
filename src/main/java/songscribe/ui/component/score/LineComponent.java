@@ -68,7 +68,7 @@ import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.SongTempoController;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.GraceModeManager;
+import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
@@ -353,7 +353,7 @@ public class LineComponent extends ScoreComponent
         var pointViewPx = e.getPoint();
         var pointerHit = lookUpPointer(pointViewPx);
 
-        if (getGraceModeManager().mouseMoved(this, e)) {
+        if (getGraceEntry().mouseMoved(this, e)) {
             return;
         }
 
@@ -395,7 +395,7 @@ public class LineComponent extends ScoreComponent
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        if (getGraceModeManager().mouseDragged(this, e)) {
+        if (getGraceEntry().mouseDragged(this, e)) {
             return;
         }
 
@@ -419,24 +419,32 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void clicked(MouseEvent e) {
-        // Grace mode handles its own click logic. Returns true to consume the event.
-        if (getGraceModeManager().mouseClicked(this, e)) {
-            return;
-        }
-
-        // A pending placement lands at the clicked insertion point.
-        // Returns true to consume the event.
-        if (getInsertionPointMode().mouseClicked(this, e)) {
-            return;
-        }
-
         // DISABLE_WHEN_PLAYING does not stop what a click does below: an action that the program
         // invokes does not consult its enabled state, and the editors, the dialogs and the
-        // insertion do not all go through an action.
+        // insertion do not all go through an action. The test comes before the grace note entry,
+        // because no preview shows during playback, so the click would remove a grace note that
+        // waits for its host.
         if (PlaybackController.isPlaying()) {
             return;
         }
 
+        switch (EntryGesture.owner()) {
+            case GRACE_NOTE -> {
+                // The press did all the work. The platform can still send a click for it.
+            }
+            case HOST -> getGraceEntry().mouseClicked(this, e);
+            case PLACEMENT -> getInsertionPointMode().mouseClicked(this, e);
+            case ORDINARY -> {
+                // An interaction in progress here started after the press, or the press came while
+                // the score played, so the click is not for it.
+                if (!getGraceEntry().isInProgress() && !getInsertionPointMode().isInProgress()) {
+                    clickedOrdinarily(e);
+                }
+            }
+        }
+    }
+
+    private void clickedOrdinarily(MouseEvent e) {
         var clickHit = selectionHandler.hitTestViewPoint(e.getPoint());
 
         if (isLyricOrMissingLyric(clickHit)) {
@@ -617,27 +625,36 @@ public class LineComponent extends ScoreComponent
     protected void pressed(MouseEvent e) {
         selectionHandler.beginPress();
 
-        if (getGraceModeManager().mousePressed(this, e)) {
-            return;
-        }
-
-        // While a placement is pending, a press must not change the selection — it must be
-        // left for the click that follows to resolve as a placement or a cancel. Without
-        // this guard, a press on the staff lines in the header flips EDIT to SELECT and
-        // selects the whole line, leaving the placement stuck pending with nothing placed.
-        // Replacing a line means selecting it before Cmd+V.
-        if (getInsertionPointMode().isInProgress()) {
-            return;
-        }
-
         // An action that the program invokes does not consult its enabled state, so
         // DISABLE_WHEN_PLAYING on the mode actions — which stops the menu item, the keyboard
         // shortcut and the toolbar button — does not stop the mode switch below. Without this
         // guard a staff-line press in the header, or any alt+click, would flip EDIT to SELECT
-        // while the score plays, and a press could select or start a drag.
+        // while the score plays, and a press could select or start a drag. The test comes before
+        // the grace note entry and the placement, because a press during playback is for neither,
+        // even when playback stops before its click.
         if (PlaybackController.isPlaying()) {
+            EntryGesture.setOwner(EntryGesture.Owner.ORDINARY);
             return;
         }
+
+        var entryOwner = getGraceEntry().mousePressed(this, e);
+
+        if (entryOwner != null) {
+            EntryGesture.setOwner(entryOwner);
+            return;
+        }
+
+        // While a placement is pending, a press must not change the selection — it must be
+        // left for the click that follows, which places at a tracked point and does nothing
+        // anywhere else. Without this guard, a press on the staff lines in the header flips EDIT
+        // to SELECT and selects the whole line, while the placement is still pending.
+        // Replacing a line means selecting it before Cmd+V.
+        if (getInsertionPointMode().isInProgress()) {
+            EntryGesture.setOwner(EntryGesture.Owner.PLACEMENT);
+            return;
+        }
+
+        EntryGesture.setOwner(EntryGesture.Owner.ORDINARY);
 
         // In EDIT mode, alt+click anywhere and a plain click on the staff lines in the clef/key
         // signature area both switch to SELECT mode, then fall through to normal handling so the
@@ -682,7 +699,7 @@ public class LineComponent extends ScoreComponent
         // clicked can never read a value left over from an earlier press.
         pressHitIndex = noteDragHandler.getDragElementIndex();
 
-        if (getGraceModeManager().mouseReleased(this, e)) {
+        if (getGraceEntry().mouseReleased(this, e)) {
             return;
         }
 
@@ -808,42 +825,24 @@ public class LineComponent extends ScoreComponent
         return getScoreView().getLyricMeasurement();
     }
 
-    private GraceModeManager getGraceModeManager() {
-        return EditModeManager.getGraceModeManager();
+    private GraceEntry getGraceEntry() {
+        return EditModeManager.getGraceEntry();
     }
 
     private InsertionPointMode getInsertionPointMode() {
         return EditModeManager.getInsertionPointMode();
     }
 
-    /** Null if unavailable. */
-    @Nullable StaffElement getPreviewElement() {
-        return EditModeManager.getPreviewElement();
-    }
-
-    boolean isPreviewElementVisible() {
-        return EditModeManager.isPreviewElementVisible();
-    }
-
-    boolean isGraceModeInProgress() {
-        return EditModeManager.getGraceModeManager().isInProgress();
-    }
-
-    /** Null under the conditions of {@link GraceModeManager#getLockedInsertionXSs()}. */
-    @Nullable Double getGraceModeLockedXSs() {
-        return getGraceModeManager().getLockedInsertionXSs();
-    }
-
     boolean isPendingCancelElement(StaffElement element) {
-        return getGraceModeManager().isPendingCancel(element);
+        return getGraceEntry().isPendingCancel(element);
     }
 
     boolean isPendingConnectElement(StaffElement element) {
-        return getGraceModeManager().isPendingConnect(element);
+        return getGraceEntry().isPendingConnect(element);
     }
 
     boolean hasPendingConnect() {
-        return getGraceModeManager().hasPendingConnect();
+        return getGraceEntry().hasPendingConnect();
     }
 
     /**
@@ -878,15 +877,9 @@ public class LineComponent extends ScoreComponent
      *     none
      */
     private @Nullable ColumnDisplacement previewDisplacement(LayoutResult committed) {
-        var graceModeManager = EditModeManager.getGraceModeManager();
+        var hostPreview = getGraceEntry().hostPreviewOn(this);
 
-        if (graceModeManager.getGraceLineComponent() != this) {
-            return null;
-        }
-
-        var preview = graceModeManager.getHostInsertionPreview();
-
-        if (preview == null) {
+        if (hostPreview == null) {
             return null;
         }
 
@@ -899,9 +892,9 @@ public class LineComponent extends ScoreComponent
         }
 
         return new ColumnDisplacement(
-            graceModeManager.getHostInsertionIndex(),
+            hostPreview.hostIndex(),
             untilIndex,
-            preview.shiftForSubsequentElementsSs()
+            hostPreview.shiftForSubsequentElementsSs()
         );
     }
 

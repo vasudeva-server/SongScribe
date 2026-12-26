@@ -173,7 +173,6 @@ class SongRenderer extends UnitTest {
     private void render(ScoreView view, String name, ImageWriter writer) {
         var selection = view.getSelectionCoordinator();
         selection.clearSelection();
-        view.relayoutPage();
 
         var page = view.getMainPanel();
         writes.add(writer.write(name, paint(page, null)));

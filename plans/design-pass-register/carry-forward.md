@@ -440,7 +440,7 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.calculateInsertion` for the first and the appended element. `LayoutHitTester` keeps the hit tests and `findInsertionIndex`.
   - Give the measured place of the preview one owner, which serves both of these. `LayoutHitTester.insertion`
     projects the song and measures the whole line again each time the insertion index, the staff position or the
-    hover state changes while the mouse is past the last element. `GraceModeManager.HostPlace` holds the same
+    hover state changes while the mouse is past the last element. `GraceEntry.HostPlace` holds the same
     measurement for the host of a grace note until the layout or the preview changes. Do not add a cache to
     `LayoutHitTester`, and do not take the place from the columns of the old layout, because the new element can
     change the room that the line needs.
@@ -496,9 +496,6 @@ the reason for it is still in hand.
   is down. `ScoreDriver.isGraceEntryInProgress` is true also while the button is down. If the method fails
   again at the overlay, its message says whether a host can be placed, whether the preview is visible, and
   where it is.
-- **→ Pass 25r.** `PreviewElementManager.trackMouse` clears the preview when a grace entry is in progress and
-  no host can be placed (`ui/component/score/PreviewElementManager.java:434`). No test reaches that exit:
-  pass 19b found no sequence of user actions that arrives there with a visible preview.
 - **→ Pass 25g.** `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
   (`src/test/java/songscribe/e2e/ClickGestureTest.java:108`) failed one time during pass 19b (seed
   -3666209204793921821) and passed on the next run. The click reached the application and brought it to

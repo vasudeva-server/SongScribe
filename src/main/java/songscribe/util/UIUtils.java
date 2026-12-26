@@ -243,14 +243,22 @@ public final class UIUtils {
         Toolkit.getDefaultToolkit().beep();
     }
 
-    /** Modifiers are deliberately not consulted; each caller adds its own policy. */
+    /**
+     * Whether a press, a release or a click is that of the left button. False for one of another
+     * button while the left button is down. Modifiers are deliberately not consulted; each caller
+     * adds its own policy.
+     *
+     * @param e not a move or a drag, which name no button
+     */
     public static boolean isLeftClick(MouseEvent e) {
-        return SwingUtilities.isLeftMouseButton(e);
+        // SwingUtilities.isLeftMouseButton answers true for a press of any button while the left
+        // button is down.
+        return e.getButton() == MouseEvent.BUTTON1;
     }
 
     /** Modifiers are deliberately not consulted; callers disagree about them and add their own policy. */
     public static boolean isLeftDoubleClick(MouseEvent e) {
-        return SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
+        return isLeftClick(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
     }
 
     /*

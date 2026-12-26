@@ -173,8 +173,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Grace mode inserts its grace note with mutation tracking suspended, where a repair would be
-     * applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
+     * A grace note entry inserts its grace note with mutation tracking suspended, where a repair would
+     * be applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
      * that makes the grace-host pairing undoable and calls this from there.
      *
      * <p>The inserted note is on the run at {@code insertedIndex}. The repairs are recorded after

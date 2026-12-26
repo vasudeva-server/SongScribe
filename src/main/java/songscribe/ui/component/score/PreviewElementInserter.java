@@ -72,7 +72,7 @@ final class PreviewElementInserter {
 
         var line = lc.getLine();
         var hover = PreviewElementManager.hover();
-        var previewElement = EditModeManager.getPreviewElement();
+        var previewElement = PreviewElementManager.getPreviewElement();
 
         if (hover == null || previewElement == null) {
             return null;
@@ -88,8 +88,8 @@ final class PreviewElementInserter {
     }
 
     /**
-     * A grace-note preview is refused: a grace note enters a line only through grace mode, via
-     * {@link #acceptGraceNote}.
+     * A grace-note preview is refused: a grace note enters a line only through a grace note entry,
+     * via {@link #acceptGraceNote}.
      */
     static void handleClick(LineComponent lc) {
         var click = resolveClick(lc);
@@ -214,15 +214,16 @@ final class PreviewElementInserter {
     }
 
     /**
-     * As {@link #acceptGraceNote}, for the host of the grace note that {@code graceInsertion} put on
-     * the line.
+     * For the host of the grace note that {@code graceInsertion} put on the line. Call it only while
+     * {@link PreviewElementManager#isPreviewClickTarget} holds for {@code lc}.
+     *
+     * @return {@code null} when the line, or another line that the edit changes, has no room; the
+     *     user has then seen the alert
      */
     static @Nullable AcceptedInsertion<NoteElement> acceptHost(
         LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
 
-        return insertionClick(lc) == null
-            ? null
-            : accept(lc, graceInsertion.projectedPairing(previewNote), previewNote);
+        return accept(lc, graceInsertion.projectedPairing(previewNote), previewNote);
     }
 
     /**

@@ -35,7 +35,6 @@ import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
@@ -151,7 +150,6 @@ class NoteDragHandler {
         dragPressScreenYViewPx = e.getYOnScreen();
 
         PreviewElementManager.clearPreviewElement();
-        EditModeManager.setPreviewElementVisible(false);
 
         return true;
     }

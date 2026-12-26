@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
 import songscribe.layout.LayoutHitTester;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ElementFrame;
@@ -71,13 +72,17 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     }
 
     /**
-     * Null in grace mode with no locked X.
+     * Null when a grace note entry is in progress and {@code line} shows no host preview.
      */
     private static @Nullable Double calculateElementXSs(
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
-        if (line.isGraceModeInProgress()) {
-            return line.getGraceModeLockedXSs();
+        var graceEntry = EditModeManager.getGraceEntry();
+
+        if (graceEntry.isInProgress()) {
+            var hostPreview = graceEntry.hostPreviewOn(line);
+
+            return hostPreview == null ? null : hostPreview.hostXSs();
         }
 
         return new LayoutHitTester(preview.layoutResult()).previewXSs(

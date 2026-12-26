@@ -55,9 +55,10 @@ import songscribe.util.UIUtils;
  * {@link Placement#DECLINED} refuses that point and keeps the mode live. Every index handed to
  * a client is one its own {@link Client#acceptsInsertionIndex} accepted.
  *
- * <p>While the mode is active, presses on a line are inert, so the click that follows is
- * always a placement or a cancel. A click that chooses a point takes the {@link EntryGesture},
- * whether the client accepts the point or declines it.
+ * <p>While the mode is active, presses on a line are inert. A click at a tracked point offers it to
+ * the client. A click anywhere else on a line does nothing, and the placement stays pending. A click
+ * that chooses a point takes the {@link EntryGesture}, whether the client accepts the point or
+ * declines it.
  */
 public final class InsertionPointMode {
 
@@ -132,16 +133,10 @@ public final class InsertionPointMode {
 
     private final InsertionMarkerOverlay insertionMarkerOverlay;
 
+    /** @param scoreView already has its border layout and its main panel */
     public InsertionPointMode(ScoreView scoreView) {
         this.scoreView = scoreView;
         insertionMarkerOverlay = new InsertionMarkerOverlay(scoreView);
-    }
-
-    /**
-     * Call once, after the view has its border layout and its main panel, which the overlay needs.
-     * This mode is built before the view has them.
-     */
-    public void installOverlay() {
         scoreView.addOverlay(insertionMarkerOverlay);
     }
 
@@ -256,12 +251,15 @@ public final class InsertionPointMode {
         }
     }
 
-    /** @return true when the event is consumed, which is whenever a placement is pending */
-    public boolean mouseClicked(LineComponent lineComponent, MouseEvent e) {
+    /**
+     * For a click whose press belonged to {@link EntryGesture.Owner#PLACEMENT}. Does nothing when no
+     * placement is pending.
+     */
+    public void mouseClicked(LineComponent lineComponent, MouseEvent e) {
         var placement = pending;
 
         if (placement == null) {
-            return false;
+            return;
         }
 
         updateTarget(placement, lineComponent, new ViewPx(e.getX()));
@@ -271,7 +269,6 @@ public final class InsertionPointMode {
         }
 
         place();
-        return true;
     }
 
     /** Does nothing when no point is tracked. */
@@ -291,8 +288,8 @@ public final class InsertionPointMode {
         var line = target.lineComponent().getLine();
         var chosenIndex = target.index();
 
-        // A client can show a dialog while it answers, and the loss of focus that follows cancels
-        // the placement, which has then had its callback.
+        // A client can show a dialog while it answers. The user can switch to another application
+        // while it is open, which cancels the placement, and the client has then had its callback.
         if (placement.client.insertionPointChosen(line, chosenIndex) == Placement.COMPLETED
             && pending == placement) {
             exit(placement, new Outcome.Placed(line, chosenIndex));
@@ -306,12 +303,7 @@ public final class InsertionPointMode {
 
     private void updateTarget(PendingPlacement placement, LineComponent lineComponent, ViewPx mouseX) {
         var line = lineComponent.getLine();
-        var layoutResult = lineComponent.getLayoutResult();
-
-        if (layoutResult == null) {
-            return;
-        }
-
+        var layoutResult = lineComponent.requireLayoutResult();
         var mouseXSs = lineComponent.getScoreView().getViewScale().toSs(mouseX).value();
 
         // Nothing can be inserted into the staff header or past the staff's right edge,

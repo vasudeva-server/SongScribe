@@ -59,13 +59,13 @@ import songscribe.ui.playback.NotePreview;
 public final class AccidentalAction extends NoteOnlyAction implements UIAction.WidensColumn<NoteElement> {
 
     /**
-     * Live in grace mode, where no staff selection is possible, so the toggle only decorates
+     * Live during a grace note entry, where no staff selection is possible, so the toggle only decorates
      * the preview.
      */
     static final Flag[] ACCIDENTAL_FLAGS = withFlags(
         NoteOnlyAction.FLAGS,
         Flag.REQUIRES_OPTIONAL_SINGLE_SELECTION,
-        Flag.ENABLED_IN_GRACE_MODE
+        Flag.ENABLED_DURING_GRACE_ENTRY
     );
 
     public static final int ICON_SIZE_PT = 18;

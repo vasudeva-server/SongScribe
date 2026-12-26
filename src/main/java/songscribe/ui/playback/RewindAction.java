@@ -48,7 +48,7 @@ public final class RewindAction extends SequencerAction {
             Flag.DISABLE_WHEN_SONG_EMPTY,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
             // Rewinding only moves the sequencer and clears a highlight; it touches no grace state.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

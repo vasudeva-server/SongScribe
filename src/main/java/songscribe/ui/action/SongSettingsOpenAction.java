@@ -39,8 +39,8 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
         return new SongSettingsOpenAction(mainFrame);
     }
 
-    // Not ENABLED_IN_GRACE_MODE: the dialog commits into the song, and a key change there
-    // restamps the notes grace mode is holding for its pairing.
+    // Not ENABLED_DURING_GRACE_ENTRY: the dialog commits into the song, and a key change there
+    // restamps the notes that a grace note entry holds for its pairing.
     private SongSettingsOpenAction(MainFrame mainFrame) {
         super(
             mainFrame,

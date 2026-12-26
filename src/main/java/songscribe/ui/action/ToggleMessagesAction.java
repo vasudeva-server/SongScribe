@@ -55,7 +55,7 @@ public final class ToggleMessagesAction extends MirroredUIAction {
                     KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK)
                 ),
             // Shows and hides the panel only; the document is untouched.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
 
         setStatus(ReportStatus.EMPTY);

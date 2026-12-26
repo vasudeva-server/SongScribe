@@ -31,7 +31,7 @@ public final class CloseWindowAction extends UIAction {
         return new CloseWindowAction(mainFrame);
     }
 
-    // Not ENABLED_IN_GRACE_MODE: shutdown ends grace entry, which removes the grace note that
+    // Not ENABLED_DURING_GRACE_ENTRY: shutdown ends a grace note entry, which removes the grace note that
     // waits for its host, even when the user then cancels the shutdown.
     private CloseWindowAction(MainFrame mainFrame) {
         super(mainFrame, ActionPresentation.named(Strings.get(Strings.ACTION_FILE_CLOSE)));

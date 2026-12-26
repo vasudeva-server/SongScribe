@@ -44,7 +44,8 @@ public final class CycleModeAction extends UIAction {
             ActionPresentation.unnamed()
                 .withCommand("cycle-mode")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0)),
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            Flag.DISABLE_WHEN_EDITING_TEXT,
+            Flag.DISABLE_WHEN_PLAYING
         );
         currentAction = Actions.EDIT_MODE_ACTION;
     }

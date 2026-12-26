@@ -39,13 +39,12 @@ public final class AboutOpenAction extends UIAction implements UIAction.AppMenuA
     }
 
     private AboutOpenAction(MainFrame mainFrame) {
-        // Modeless and touching no document: the mouse interaction grace mode is in keeps
-        // going underneath it.
+        // Modeless and touching no document: a grace note entry keeps going underneath it.
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ABOUT)).withCommand("about"),
             Flag.OPENS_DIALOG,
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

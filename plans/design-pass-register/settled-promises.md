@@ -257,6 +257,8 @@ when the user changes the decision.
   glissando cannot join a grace note to a note of the same pitch."
 - Copy or Cut of a selection that holds only a paired grace note empties the clipboard. The user left this
   as it is for now: do not ask again, and do not change it without a request.
+- While a grace note waits for its host, a click to the right of it on its line where no preview of the
+  host shows, such as on a lyric, removes the grace note, with no alert and no undo step.
 
 **Dots**
 

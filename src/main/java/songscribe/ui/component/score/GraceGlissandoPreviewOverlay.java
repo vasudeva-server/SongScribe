@@ -49,7 +49,7 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        var hostPreview = EditModeManager.getGraceModeManager().hostPreviewOn(line);
+        var hostPreview = EditModeManager.getGraceEntry().hostPreviewOn(line);
 
         if (hostPreview == null) {
             return null;

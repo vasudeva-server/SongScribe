@@ -34,6 +34,7 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
@@ -70,8 +71,13 @@ class LastInsertionLifetimeTest extends UnitTest {
     }
 
     @Test
-    void testAPlacementWhoseElementTheEditDidNotLeaveOnALineIsNone() {
-        place(crotchet());
+    void testAPlacedElementThatItsOwnEditDeletesIsNotTheLastInsertion() {
+        var line = song.getLine(0);
+
+        song.edit(null, () -> {
+            LastInsertion.arm(placed);
+            line.deleteElements(line.effectiveRange(ElementRange.single(line.getElementIndex(placed))));
+        });
 
         assertThat(LastInsertion.get()).isNull();
     }

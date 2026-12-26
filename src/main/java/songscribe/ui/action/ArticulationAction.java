@@ -77,9 +77,9 @@ public final class ArticulationAction extends NoteOnlyAction {
         super(
             mainFrame,
             presentation,
-            // With no staff selection possible in grace mode this only decorates the preview,
+            // With no staff selection possible during a grace note entry this only decorates the preview,
             // which becomes the host note the user is placing.
-            withFlags(NoteOnlyAction.FLAGS, Flag.ENABLED_IN_GRACE_MODE)
+            withFlags(NoteOnlyAction.FLAGS, Flag.ENABLED_DURING_GRACE_ENTRY)
         );
         this.articulationType = articulationType;
         setUndoOpName(undoOpName);

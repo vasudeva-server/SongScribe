@@ -90,6 +90,7 @@ import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.MainPanel;
+import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
 import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
@@ -148,7 +149,7 @@ public final class ScoreViewController {
 
     @Handler
     public void elementTypeWasSelected(ElementTypeWasSelectedNotification message) {
-        score.setPreviewElement(NoteEntrySelection.newElement(message.getNoteType()));
+        PreviewElementManager.setPreviewElement(NoteEntrySelection.newElement(message.getNoteType()));
     }
 
     @Handler
@@ -161,15 +162,15 @@ public final class ScoreViewController {
      * rest back into a note.
      */
     public void rebuildPreviewElement() {
-        score.setPreviewElement(NoteEntrySelection.newElement());
+        PreviewElementManager.setPreviewElement(NoteEntrySelection.newElement());
     }
 
     public void updatePreviewDecorations() {
-        var previewElement = EditModeManager.getPreviewElement();
+        var previewElement = PreviewElementManager.getPreviewElement();
 
         if (previewElement != null) {
             NoteEntrySelection.decorate(previewElement);
-            score.setPreviewElement(previewElement);
+            PreviewElementManager.setPreviewElement(previewElement);
         } else {
             rebuildPreviewElement();
         }
@@ -774,7 +775,7 @@ public final class ScoreViewController {
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
-            EditModeManager.getPasteModeManager().enter();
+            EditModeManager.getPastePlacement().enter();
             return;
         }
 

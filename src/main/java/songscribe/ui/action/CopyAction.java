@@ -42,9 +42,9 @@ public final class CopyAction extends ScoreFocusedEditAction {
                 .withCommand("edit-copy")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_PLAYING,
-            // Acts only on a range selection, and none can exist in grace mode: it runs
+            // Acts only on a range selection, and none can exist during a grace note entry: it runs
             // inside EDIT mode, where a lyric is the only selectable thing.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

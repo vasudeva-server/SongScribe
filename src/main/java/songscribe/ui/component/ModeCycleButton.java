@@ -25,22 +25,16 @@ import javax.swing.DefaultButtonModel;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
-import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
-import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.util.UIUtils;
 
 import static songscribe.ui.action.Actions.CYCLE_MODE_ACTION;
 import static songscribe.ui.action.Actions.MODE_ACTION_GROUP;
+import static songscribe.ui.action.Actions.SELECT_MODE_ACTION;
 
-/**
- * A button that cycles between Edit Mode and Select Mode on each click,
- * updating its icon and tooltip to reflect the current mode.
- */
+/** A button that cycles between Edit Mode and Select Mode on each click. */
 public class ModeCycleButton extends ToolbarToggleButton {
 
     public ModeCycleButton() {
@@ -58,24 +52,16 @@ public class ModeCycleButton extends ToolbarToggleButton {
 
         addActionListener(e -> CYCLE_MODE_ACTION.perform(this));
 
+        // Not CYCLE_MODE_ACTION, which is disabled while the user edits text: this button stays
+        // enabled then. The two mode actions are always enabled and disabled together.
+        SELECT_MODE_ACTION.addPropertyChangeListener(_ -> setEnabled(SELECT_MODE_ACTION.isEnabled()));
+
         MessageSubscription.addProcessListener(this);
     }
 
     @Handler
     public void modeDidChange(ModeDidChangeNotification message) {
         updateButton(Actions.modeAction(message.getMode()));
-    }
-
-    @Handler
-    public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
-        setEnabled(
-            !PlaybackController.isPlaying()
-        );
-    }
-
-    @Handler
-    public void graceModeStateDidChange(GraceModeStateDidChangeNotification message) {
-        setEnabled(!EditModeManager.getGraceModeManager().isInProgress());
     }
 
     private void updateButton(ModeAction action) {

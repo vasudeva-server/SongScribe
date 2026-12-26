@@ -79,8 +79,8 @@ public final class ZoomAction extends UIAction {
             mainFrame,
             presentation,
             Flag.DISABLE_WHEN_EDITING_TEXT,
-            // Changes the view only; the preview it retargets keeps grace mode's locked x.
-            Flag.ENABLED_IN_GRACE_MODE
+            // Changes the view only; a host preview it retargets keeps its place on the line.
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
 
         this.zoomOperation = zoomOperation;

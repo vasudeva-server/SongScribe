@@ -32,12 +32,12 @@ public class PreferencesOpenAction
 
     public PreferencesOpenAction(MainFrame mainFrame) {
         // Modeless, and a preference change re-lays the score out without moving an element
-        // to another index, so the mouse interaction grace mode is in keeps going underneath it.
+        // to another index, so a grace note entry keeps going underneath it.
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_SETTINGS)).withCommand("settings"),
             PreferencesDialog::new,
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

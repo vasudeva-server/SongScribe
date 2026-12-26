@@ -1,6 +1,6 @@
 # Grace Note Entry
 
-Exercises: `GraceModeManager`, `LineRenderer`
+Exercises: `GraceEntry`, `LineRenderer`
 
 ## The end of the line while the grace note waits for its host
 

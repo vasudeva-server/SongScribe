@@ -5,15 +5,15 @@ Run by `/design-pass 22` — register row `22`, *Edit modes*.
 **Status:** ⏳ not started · 🔄 in progress · ✅ complete
 
 **Target.** Production: `src/main/java/songscribe/ui/edit/EditModeManager.java`,
-`src/main/java/songscribe/ui/edit/GraceModeManager.java`,
+`src/main/java/songscribe/ui/edit/GraceEntry.java`,
 `src/main/java/songscribe/ui/edit/InsertionPointMode.java`,
 `src/main/java/songscribe/ui/edit/Insertion.java`,
 `src/main/java/songscribe/ui/edit/LastInsertion.java`,
-`src/main/java/songscribe/ui/edit/PasteModeManager.java`,
+`src/main/java/songscribe/ui/edit/PastePlacement.java`,
 `src/main/java/songscribe/ui/edit/package-info.java`,
-`src/main/java/songscribe/message/notification/GraceModeStateDidChangeNotification.java`,
+`src/main/java/songscribe/message/notification/GraceEntryDidChangeNotification.java`,
 `src/main/java/songscribe/message/notification/InsertionPointModeDidChangeNotification.java`,
-`src/main/java/songscribe/message/notification/PreviewElementDidChangeNotification.java`,
+`src/main/java/songscribe/message/notification/PositionedPreviewDidChangeNotification.java`,
 `src/main/java/songscribe/ui/action/NoteEntrySelection.java`.
 Tests: `src/test/java/songscribe/ui/edit/LastInsertionLifetimeTest.java`. These reach the target
 through the app: `src/test/java/songscribe/e2e/GraceEntryTest.java`,
@@ -28,7 +28,7 @@ through the app: `src/test/java/songscribe/e2e/GraceEntryTest.java`,
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | `e2e/GraceEntryTest.testTheHostCarriesNoneOfTheAccidentalChosenForItsGraceNote` is new and has not run. |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result: 36 findings confirmed, 35 fixed, and one more defect found by the fixes and fixed. `PreviewElementManager` now owns the whole preview, the press decides who gets the click (`EntryGesture`), `GraceEntry.hostPreviewOn` is the one question about the host preview, and `GraceModeManager` and `PasteModeManager` are now `GraceEntry` and `PastePlacement`. The advisor kept the `@effects` clause of `NoteEntrySelection.clearNoteDecorations` (declined finding) and made `InsertionPointMode.updateTarget` require the layout. The user decided that a click where no host preview shows removes the grace note (*Settled promises*). No finding is open. The fix for a refused paste outside macOS (`MainFrame`) was not tried on another system. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -65,20 +65,19 @@ for the other rows that it names, without the tag of this pass.
 - *Shared with 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.* The name of an undo step is an
   `OpName` (`dom/OpName.java`), made only from a `Strings` key. A key is turned into an `OpName` where the
   edit is named. `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of
-  these keeps the type. The producer of this row: `ui/edit/PasteModeManager.java:87`.
-- `EditModeManager.renewPreviewElement` (`ui/edit/EditModeManager.java`) renews the
-  preview note after an insertion through `EditModeManager.setPreviewElement`, which does not ask
-  what is under the pointer, because the layout does not hold the placed element yet. Pass 31
-  made this change. `e2e/GraceEntryTest.testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost`
+  these keeps the type. The producer of this row: `ui/edit/PastePlacement.java:87`.
+- `PreviewElementManager.renewPreviewElement` (`ui/component/score/PreviewElementManager.java`) renews the
+  preview note after an insertion. It does not ask what is under the pointer, because the layout does
+  not hold the placed element yet. Pass 31 made this change. `e2e/GraceEntryTest.testAGraceNotePressedBetweenTwoNotesWaitsThereForItsHost`
   covers the provisional placement; no test covers the renewal after an edit.
 - `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged. Pass 13 added the grace pitch cases, and pass 18c2 the case of a grace note pressed
   between two notes; they are untriaged too.
 - `ui/action/NoteEntrySelection.decorate` writes the renewed preview element through
-  `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
+  `ElementWrite.writeDetached`. `ui/edit/GraceEntry` holds the live grace note as a
   `dom/ProvisionalInsertion`, which commits or aborts it, and
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
-  (`GraceModeManager.pair`). The edit-mode pass keeps the three routes: an element setter is package-private in
+  (`GraceEntry.pair`). The edit-mode pass keeps the three routes: an element setter is package-private in
   `dom`, so no other one compiles.
 - *Shared with 25v.* `Insertion` (`ui/edit/Insertion.java`) holds the placed
   `StaffElement` and derives the line and the index from it, because a modification rule can delete an element
@@ -110,12 +109,12 @@ for the other rows that it names, without the tag of this pass.
   (`ui/component/ScoreViewController.java:702`) run once, on the line as it was. Pass 21 kept this as a contract, with no
   flag: each caller lands in the edit that follows the preparation. Fresh clones inside `land` are refused, because the
   step that sets the starting mark holds an element that the preparation saw.
-- `PasteModeManager` does not hold the fragment that it pastes. `preparePaste` reads the clipboard, which
+- `PastePlacement` does not hold the fragment that it pastes. `preparePaste` reads the clipboard, which
   cannot change while the mode is pending, because every action is off then. A copy of the fragment in the singleton
   needs a nullable field and a check. The reasons why a paste stops are `ScoreViewController.PasteStopReason`
   (`ui/component/ScoreViewController.java:686`), with two values, `CANCELLED` and `DECLINED_BY_ALERT`.
 - `ActionReflector` alone saves and restores the user's choices, and only when a selection starts and
-  goes. `GraceModeManager` calls only `reflectElement` (`GraceModeManager.pair`), to show the host of a
+  goes. `GraceEntry` calls only `reflectElement` (`GraceEntry.pair`), to show the host of a
   grace note. It saves nothing, restores nothing, and sets the enabled state of no action: `UIAction.updateEnabledState`
   works that out from the flags of each action. Pass 26e added
   `testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback` to `e2e/GraceEntryTest`. It is
@@ -130,11 +129,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Pass 25r.** The preview element is held in two classes. `EditModeManager` holds the element and
-  whether it is visible; `ui/component/score/PreviewElementManager` holds where it is, makes five of
-  the six calls of `setPreviewElementVisible`, and clears the element on a change of mode
-  (`PreviewElementManager.java:116-119`). Pass 22 left the state in `EditModeManager`, because the
-  owner is a question about `PreviewElementManager`, which row 25r reads.
+None.
 
 ## Domain promises decided
 

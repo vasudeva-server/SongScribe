@@ -42,7 +42,7 @@ public final class MinimizeWindowAction extends UIAction {
                 .withCommand("window-minimize")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK)),
             // Changes the window only; the document is untouched.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
     }
 

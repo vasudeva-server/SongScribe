@@ -26,13 +26,13 @@ import songscribe.dom.StaffElement;
 import songscribe.message.Message;
 
 /** Tells which element at a place on the score there is to describe. */
-public class PreviewElementDidChangeNotification extends Message {
+public class PositionedPreviewDidChangeNotification extends Message {
 
     @Nullable
     private final StaffElement positionedElement;
 
     /** @param positionedElement null when no positioned element is described */
-    public PreviewElementDidChangeNotification(@Nullable StaffElement positionedElement) {
+    public PositionedPreviewDidChangeNotification(@Nullable StaffElement positionedElement) {
         this.positionedElement = positionedElement;
     }
 

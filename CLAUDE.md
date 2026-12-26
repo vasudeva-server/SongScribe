@@ -52,7 +52,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Key changes** — line keys and inheritance, mid-line key changes, cautionary rendering, or the cancellation policy: [Key Changes](guides/subsystems/key-changes.md) and [Key Change concepts](guides/concepts/key-changes.md).
 - **Spans** — beams, hairpins, endings, trills, tuplets, `LineSpans`, `Span.outcomeFor`, a `spanning` factory, or a `ModificationRule`: [Span Invalidation](guides/subsystems/span-invalidation.md).
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).
-- **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PasteModeManager`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
+- **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PastePlacement`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
 - **Line layout** — `LayoutEngine`, `LayoutResult`, the geometry of a note or a bracket, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md).
 - **Horizontal spacing** — columns, springs, `HorizontalSpacingCalculator`, or whether an edit fits on a line: [Horizontal Spacing](guides/subsystems/horizontal-spacing.md) and [Horizontal Spacing concepts](guides/concepts/horizontal-spacing.md).
 - **Vertical stacking** — `StaffExtents`, the stackers, or where a mark goes above or below the staff: [Vertical Stacking](guides/subsystems/vertical-stacking.md) and [Vertical Stacking concepts](guides/concepts/vertical-stacking.md).

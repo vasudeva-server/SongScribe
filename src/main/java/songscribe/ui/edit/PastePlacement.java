@@ -31,12 +31,12 @@ import songscribe.ui.component.ScoreViewController;
 /**
  * Paste's half of the click-to-place interaction.
  */
-public final class PasteModeManager implements InsertionPointMode.Client {
+public final class PastePlacement implements InsertionPointMode.Client {
 
     private final ScoreView scoreView;
     private final InsertionPointMode insertionPointMode;
 
-    public PasteModeManager(ScoreView scoreView, InsertionPointMode insertionPointMode) {
+    public PastePlacement(ScoreView scoreView, InsertionPointMode insertionPointMode) {
         this.scoreView = scoreView;
         this.insertionPointMode = insertionPointMode;
     }

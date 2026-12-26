@@ -179,7 +179,6 @@ public final class ScoreView
         selectionCoordinator = new SelectionCoordinator(this);
         actionReflector = new ActionReflector(selectionCoordinator, Actions::allActions);
         clipboardManager = new ClipboardManager();
-        EditModeManager.init(this);
 
         inputHandler = new ScoreInputHandler(this);
         setLayout(new BorderLayout());
@@ -213,7 +212,7 @@ public final class ScoreView
 
         // One preview overlay for this view's lifetime; it is retargeted, never recreated.
         PreviewElementManager.installOverlay(this);
-        EditModeManager.getInsertionPointMode().installOverlay();
+        EditModeManager.init(this);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);
         controller = new ScoreViewController(
@@ -354,7 +353,7 @@ public final class ScoreView
         return false;
     }
 
-    public void setKeyBindingsEnabled(boolean enabled) {
+    void setKeyBindingsEnabled(boolean enabled) {
         var inputMap = getInputMap(JComponent.WHEN_FOCUSED);
 
         if (enabled) {
@@ -399,26 +398,6 @@ public final class ScoreView
     @Override
     public boolean isOptimizedDrawingEnabled() {
         return false;
-    }
-
-    @Nullable
-    public StaffElement getPreviewElement() {
-        return EditModeManager.getPreviewElement();
-    }
-
-    /**
-     * The preview is placed under the pointer at once, so after a change of a line, discard the
-     * layout of that line first.
-     */
-    public void setPreviewElement(@Nullable StaffElement element) {
-        EditModeManager.setPreviewElement(element);
-
-        // The preview overlay caches the ink the renderers produced for the previous element,
-        // so a new element is a rebuild, not merely a repaint. It must also re-anchor to the
-        // real mouse position rather than whatever insertion index/staff position was last
-        // tracked, or the preview draws in the wrong spot until the mouse actually moves.
-        PreviewElementManager.previewElementDidChange();
-        repaint();
     }
 
     @Override
@@ -591,7 +570,7 @@ public final class ScoreView
      */
     public void setDocument(SongDocument newDocument) {
         // Both while the previous document is still in place: each action that hears the stop reads
-        // the document, and the removal of a waiting grace note changes its song.
+        // the document, and the removal of a grace note that has no host yet changes its song.
         PlaybackController.stop();
         cancelPendingEntry();
 
@@ -613,22 +592,22 @@ public final class ScoreView
     }
 
     /**
-     * Commits the lyric in an open editor, removes a grace note that waits for its host, and
-     * cancels a placement that waits for a click. Call it before the question whether the song is
-     * modified, because the lyric changes the song.
+     * Commits the lyric in an open editor, removes a grace note that has no host yet, and cancels
+     * a placement that waits for a click. Call it before the question whether the song is modified,
+     * because the lyric changes the song.
      *
      * @return false when the lyric does not fit on its line: the user has seen the alert and the
      *     editor is still open, so the caller must stop
      */
     boolean finishPendingEntry() {
-        EditModeManager.cancelWaitingElement();
+        EditModeManager.cancelGraceEntryAndPlacement();
 
         return activeLyricEditor == null || activeLyricEditor.finish();
     }
 
     /** Discards what {@link #finishPendingEntry} ends, and records nothing. */
     private void cancelPendingEntry() {
-        EditModeManager.cancelWaitingElement();
+        EditModeManager.cancelGraceEntryAndPlacement();
 
         if (activeLyricEditor != null) {
             activeLyricEditor.dismiss(LyricEditor.Closing.EDITING_ENDS);
@@ -695,7 +674,7 @@ public final class ScoreView
      * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
      * never records a document mutation or undo entry.
      */
-    public void relayoutPage() {
+    void relayoutPage() {
         var verticalMarginViewPx = verticalMarginViewPx();
         var horizontalMarginViewPx = viewScale
             .toViewPx(PageModel.getHorizontalMargin(getSong().getLineWidthSs()))

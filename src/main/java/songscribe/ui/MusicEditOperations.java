@@ -27,7 +27,6 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.Beam;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
@@ -53,7 +52,7 @@ import songscribe.ui.selection.TupletMenuState;
 import songscribe.undo.OpNames;
 
 /**
- * The music editing operations over the current selection, and the queries that enable them.
+ * The music editing operations over the current selection.
  *
  * <p>An instance edit acts on the selected range. The caller must have one selected, and the
  * edit's matching {@code can…} question must hold for it. A static edit acts on the last insertion.
@@ -104,8 +103,8 @@ public final class MusicEditOperations {
 
     /**
      * Grace notes are transparent. Unlike the select-mode toggle, a beam joining both elements
-     * is broken <em>between</em> them and its parts are kept, each only when
-     * {@link Beam#spanning} accepts it; grace notes between the two belong to neither part.
+     * is broken <em>between</em> them, and each part is kept only when it is still a valid beam;
+     * grace notes between the two belong to neither part.
      * Adding a beam absorbs every beam it overlaps, as in {@link #toggleBeaming}.
      */
     public static EditResult toggleBeamWithPredecessor(Insertion insertion) {
@@ -144,10 +143,7 @@ public final class MusicEditOperations {
             applyTieToggle(RangeQueries.tieToggle(requireSelectedRange())), "the selection cannot be tied");
     }
 
-    /**
-     * The tie is one that ends on the inserted element, as
-     * {@link RangeQueries#tieToggleWithPredecessor} chooses it.
-     */
+    /** The tie is one that ends on the inserted element. */
     public static EditResult toggleTieWithPredecessor(Insertion insertion) {
         return applyTieToggle(
             RangeQueries.tieToggleWithPredecessor(insertion.line(), insertion.elementIndex()));

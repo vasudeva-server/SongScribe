@@ -24,8 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.ui.edit.EditModeManager;
-
 /**
  * Owns the hover-preview overlays. Static like the rest of the preview subsystem's state: only
  * one line across all hosts can carry the preview at a time.
@@ -60,8 +58,6 @@ final class PreviewOverlayRegistry {
      * whether it is visible, so the caller need not know which one applies.
      */
     static void previewDidChange() {
-        EditModeManager.getGraceModeManager().previewDidChange();
-
         var previewLine = PreviewElementManager.getCurrentInsertionLine();
 
         for (var installed : installed()) {
@@ -81,19 +77,6 @@ final class PreviewOverlayRegistry {
     }
 
     /**
-     * For a preview element that was replaced or redecorated. The preview is placed again under
-     * the pointer before the overlays record it, because the insertion index and staff position
-     * last tracked can be stale, and only a placed preview is reported to the status bar.
-     */
-    static void previewTypeDidChange() {
-        // First, so that nothing the restore runs can read the place that the old element gave the
-        // host of a grace note.
-        EditModeManager.getGraceModeManager().previewDidChange();
-        PreviewElementManager.restorePreviewElement(PreviewElementManager.getCurrentMouseLine());
-        previewDidChange();
-    }
-
-    /**
      * Only legal when the glyphs the renderers would emit are unchanged and just the insertion X
      * moved. Never while a grace note awaits its host, whose slot is fixed.
      */
@@ -102,6 +85,13 @@ final class PreviewOverlayRegistry {
 
         if (overlay != null) {
             overlay.previewDidMove(previewLine);
+        }
+    }
+
+    /** Does nothing before {@link #install}. */
+    static void repaintHost() {
+        if (overlay != null) {
+            overlay.getHost().getHostComponent().repaint();
         }
     }
 

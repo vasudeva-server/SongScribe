@@ -29,9 +29,11 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 
 /**
- * When Paste is offered, and what a paste asks or refuses before it changes the song.
+ * When Paste is offered, what a paste asks or refuses before it changes the song, and that a paste
+ * cancelled between a press and its release changes nothing.
  */
 class PasteTest extends E2ETest {
 
@@ -130,6 +132,32 @@ class PasteTest extends E2ETest {
         } finally {
             score.cancelPendingPlacement();
         }
+    }
+
+    @Test
+    void testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+        score.enterEditMode();
+
+        try {
+            score.startPaste();
+            app.robot().pressMouse(
+                score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE), LEFT_BUTTON);
+            app.pause();
+        } finally {
+            score.cancelPendingPlacement();
+            app.robot().releaseMouseButtons();
+            app.pause();
+        }
+
+        assertThat(score.isPlacementPending()).as("Escape cancels the paste").isFalse();
+        assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("the release enters no note")
+            .isEqualTo(elementsBefore);
+        undo.assertUnmodified(cleanTitle, "after the release");
     }
 
     private static boolean isPasteEnabled() {

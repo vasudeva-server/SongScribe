@@ -46,11 +46,11 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         Flag.DISABLE_WHEN_EDITING_TEXT,
     };
 
-    // The six plain durations stay live in grace mode: with no staff selection possible there
+    // The six plain durations stay live during a grace note entry: with no staff selection possible there
     // they reach neither replaceTerminalIfSelected nor applyToSelectionIfActive and only re-arm
     // the preview duration, which is how the host note's duration is chosen — enterGraceNote
     // itself selects one through DURATION_ACTION_GROUP, which runs perform.
-    private static final Flag[] PLAIN_DURATION_FLAGS = withFlags(DURATION_FLAGS, Flag.ENABLED_IN_GRACE_MODE);
+    private static final Flag[] PLAIN_DURATION_FLAGS = withFlags(DURATION_FLAGS, Flag.ENABLED_DURING_GRACE_ENTRY);
 
     static final Flag[] NON_DURATION_FLAGS = new Flag[]{
         Flag.DISABLE_IN_REST_MODE,

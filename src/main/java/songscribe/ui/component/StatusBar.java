@@ -23,7 +23,6 @@ package songscribe.ui.component;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.beans.PropertyChangeListener;
 import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -43,7 +42,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.PreviewElementDidChangeNotification;
+import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.util.UIUtils;
 
@@ -54,7 +53,6 @@ import songscribe.util.UIUtils;
 public final class StatusBar extends JPanel {
 
     private static final String EMPTY_CONTENT = " ";
-    private static final String PITCH_TEXT_PROPERTY = "text";
 
     private final JLabel baseLabel = new JLabel(EMPTY_CONTENT);
     private final JLabel octaveDurationLabel = new JLabel();
@@ -90,15 +88,6 @@ public final class StatusBar extends JPanel {
         MessageSubscription.addProcessListener(this);
     }
 
-    /** Observes each text that the bar takes to name the previewed pitch, in order. */
-    public void addPitchTextListener(PropertyChangeListener listener) {
-        baseLabel.addPropertyChangeListener(PITCH_TEXT_PROPERTY, listener);
-    }
-
-    public void removePitchTextListener(PropertyChangeListener listener) {
-        baseLabel.removePropertyChangeListener(PITCH_TEXT_PROPERTY, listener);
-    }
-
     @Override
     public void updateUI() {
         // setUI() (called by super) triggers updateUI() before our fields are initialized
@@ -108,7 +97,7 @@ public final class StatusBar extends JPanel {
     }
 
     @Handler
-    public void previewElementDidChange(PreviewElementDidChangeNotification message) {
+    public void positionedPreviewDidChange(PositionedPreviewDidChangeNotification message) {
         setContent(message.getPositionedElement());
     }
 

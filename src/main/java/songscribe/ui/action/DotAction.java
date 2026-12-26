@@ -84,9 +84,9 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
             Flag.ENABLE_WHEN_DURATION_SELECTED,
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED,
-            // With no staff selection possible in grace mode this only decorates the preview,
+            // With no staff selection possible during a grace note entry this only decorates the preview,
             // which becomes the host note the user is placing.
-            Flag.ENABLED_IN_GRACE_MODE
+            Flag.ENABLED_DURING_GRACE_ENTRY
         );
         this.dots = dots;
         setUndoOpName(undoOpName);
