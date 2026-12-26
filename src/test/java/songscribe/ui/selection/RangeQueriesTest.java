@@ -70,9 +70,10 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * {@link RangeQueries#tieToggleWithPredecessor} gives for a tie that ends on a note, which never
  * is one for a tie that starts on it.
  * <p>
- * The tuplets the menu offers for a selection, and the one it shows as current: a grace note at
- * either end does not count, and a selection that shares elements with a tuplet and is not exactly
- * that tuplet offers none.
+ * The tuplets the menu offers for a selection, and the one it checks, which it does only when the
+ * selection is exactly a tuplet. A grace note at either end does not count. A selection of only
+ * some of the elements of one tuplet offers none. One that holds a tuplet and more, or crosses an
+ * end of one, is judged as a whole and offers each number that fits it, with none checked.
  * <p>
  * The source of the glissando the toggle adds or removes for a selection, or that there is none.
  * <p>
@@ -309,14 +310,14 @@ class RangeQueriesTest extends UnitTest {
      * @param line        builds the line
      * @param selection   the selected elements
      * @param offered     the grades the menu offers
-     * @param current     the grade the menu shows as current, or {@code null} for none
+     * @param checked     the grade the menu checks, or {@code null} for none
      */
     private record TupletSelectionCase(
         String description,
         Supplier<Line> line,
         ElementRange selection,
         Set<TupletGrade> offered,
-        @Nullable TupletGrade current
+        @Nullable TupletGrade checked
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -325,7 +326,7 @@ class RangeQueriesTest extends UnitTest {
         var selection = new ElementRangeInLine(testCase.line().get(), testCase.selection());
 
         assertThat(RangeQueries.tupletToggleInfo(selection))
-            .isEqualTo(new TupletToggleInfo(testCase.offered(), testCase.current()));
+            .isEqualTo(new TupletToggleInfo(testCase.offered(), testCase.checked()));
     }
 
     static Stream<TupletSelectionCase> tupletSelectionCases() {
@@ -335,9 +336,10 @@ class RangeQueriesTest extends UnitTest {
             new TupletSelectionCase("a barline between the quavers",
                 () -> songLineOf(quaver(), singleBarline(), quaver(), quaver()), FIRST_FOUR, Set.of(), null),
             new TupletSelectionCase("part of a triplet",
-                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_TWO, Set.of(), TupletGrade.TRIPLET),
-            new TupletSelectionCase("a triplet and the note after it",
-                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_FOUR, Set.of(), TupletGrade.TRIPLET),
+                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_TWO, Set.of(), null),
+            new TupletSelectionCase("three quavers that cross the end of a triplet",
+                RangeQueriesTest::lineWithTripletOverFirstThree, new ElementRange(1, 3),
+                GRADES_OF_THREE_QUAVERS, null),
             new TupletSelectionCase("exactly one triplet",
                 RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_THREE,
                 GRADES_OF_THREE_QUAVERS, TupletGrade.TRIPLET),

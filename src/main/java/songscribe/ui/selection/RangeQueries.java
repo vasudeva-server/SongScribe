@@ -324,13 +324,14 @@ public final class RangeQueries {
 
         record Matches(Tuplet.Site site, Tuplet tuplet) implements TupletOverlap {}
 
+        /** The site is some, and not all, of the elements of one tuplet. */
+        record Inside() implements TupletOverlap {}
+
         /**
-         * The site shares elements with a tuplet and is not exactly its range; it can be inside
-         * the tuplet, hold the whole tuplet, or cross one of its ends.
-         *
-         * @param tuplet the tuplet of the first element of the site that belongs to one
+         * The site shares elements with at least one tuplet and is not within its range: it holds
+         * that tuplet and more, or crosses one of its ends.
          */
-        record Conflicts(Tuplet tuplet) implements TupletOverlap {}
+        record Overlaps(Tuplet.Site site) implements TupletOverlap {}
     }
 
     public static TupletOverlap tupletOverlap(ElementRangeInLine elementRange) {
@@ -353,9 +354,13 @@ public final class RangeQueries {
             var tuplet = spans.findTupletAt(i);
 
             if (tuplet != null) {
-                return tuplet.range().equals(range)
-                    ? new TupletOverlap.Matches(site, tuplet)
-                    : new TupletOverlap.Conflicts(tuplet);
+                if (tuplet.range().equals(range)) {
+                    return new TupletOverlap.Matches(site, tuplet);
+                }
+
+                return tuplet.range().contains(range)
+                    ? new TupletOverlap.Inside()
+                    : new TupletOverlap.Overlaps(site);
             }
         }
 
@@ -364,17 +369,17 @@ public final class RangeQueries {
 
     /**
      * A grade is offered only when {@link Tuplet#spanning} accepts it under
-     * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. A selection that
-     * {@link TupletOverlap.Conflicts} with a tuplet offers none, since a new tuplet would destroy
-     * that one.
+     * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. The whole
+     * selection is judged, also when it holds a tuplet and more, or crosses an end of one. A
+     * selection {@link TupletOverlap.Inside} a tuplet offers none.
      */
     public static TupletToggleInfo tupletToggleInfo(ElementRangeInLine elementRange) {
         return switch (tupletOverlap(elementRange)) {
-            case TupletOverlap.NoSite() -> TupletToggleInfo.NONE;
+            case TupletOverlap.NoSite _, TupletOverlap.Inside _ -> TupletToggleInfo.NONE;
             case TupletOverlap.NoTuplet(var site) -> new TupletToggleInfo(validGradesAt(site), null);
             case TupletOverlap.Matches(var site, var tuplet) ->
                 new TupletToggleInfo(validGradesAt(site), tuplet.getGrade());
-            case TupletOverlap.Conflicts(var tuplet) -> new TupletToggleInfo(Set.of(), tuplet.getGrade());
+            case TupletOverlap.Overlaps(var site) -> new TupletToggleInfo(validGradesAt(site), null);
         };
     }
 

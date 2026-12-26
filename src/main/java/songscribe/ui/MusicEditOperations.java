@@ -294,8 +294,11 @@ public final class MusicEditOperations {
     /**
      * The caller must have {@link #tupletToggleInfo()} offer {@code grade} among its valid grades,
      * or have a selection that is, grace notes at its ends aside, exactly a tuplet of
-     * {@code grade}. In the second case this does nothing: it never deletes a tuplet. The removal
-     * of a replaced tuplet is not reported.
+     * {@code grade}. In the second case this does nothing: it never deletes a tuplet.
+     * <p>
+     * The new tuplet replaces each tuplet that shares an element with the selection. A tuplet
+     * that is exactly the selection is replaced without a report; any other is reported with
+     * {@link songscribe.dom.ChangeReason.General#REPLACED}.
      */
     public void toggleTuplet(TupletGrade grade) {
         switch (RangeQueries.tupletOverlap(requireSelectedRange())) {
@@ -306,12 +309,16 @@ public final class MusicEditOperations {
                 placeTuplet(site, grade, existing);
             case RangeQueries.TupletOverlap.Matches _ -> {
             }
-            case RangeQueries.TupletOverlap.Conflicts _ ->
-                throw RuntimeError.exit("the selection does not match the tuplet it shares elements with");
+            case RangeQueries.TupletOverlap.Overlaps(var site) -> placeTuplet(site, grade, null);
+            case RangeQueries.TupletOverlap.Inside _ ->
+                throw RuntimeError.exit("the selection is only a part of a tuplet");
         }
     }
 
-    /** @param replaced {@code null} when the new tuplet replaces none */
+    /**
+     * @param replaced the tuplet at exactly the site, which is removed without a report;
+     *                 {@code null} when there is none
+     */
     private static void placeTuplet(Tuplet.Site site, TupletGrade grade, @Nullable Tuplet replaced) {
         if (!(Tuplet.spanning(site, grade, TupletValidator.Strictness.STRICT)
                 instanceof Spanning.Spanned<Tuplet>(var tuplet, var _))) {

@@ -38,7 +38,7 @@ import songscribe.ui.component.MainFrame;
  * popup.
  * <p>
  * A grade the selection cannot become is left out rather than shown disabled. The grade of
- * the tuplet the selection already carries is always listed, so a selection that visibly is a
+ * the tuplet that the selection is exactly is always listed, so a selection that visibly is a
  * tuplet shows something checked.
  */
 public final class TupletMenuItems {
@@ -50,13 +50,14 @@ public final class TupletMenuItems {
     public static void rebuild(Container container) {
         container.removeAll();
 
-        var existingGrade = existingGrade();
+        var checkedGrade = checkedGrade();
         var addedGrade = false;
 
         // Radio items with no ButtonGroup: the grade of the selected tuplet is checked via
-        // Action.SELECTED_KEY, and a selection with no tuplet leaves all of them unchecked.
+        // Action.SELECTED_KEY, and a selection that is not exactly a tuplet leaves all of them
+        // unchecked.
         for (var action : Actions.TOGGLE_TUPLET_ACTIONS) {
-            if (action.isEnabled() || Objects.equals(action.getGrade(), existingGrade)) {
+            if (action.isEnabled() || Objects.equals(action.getGrade(), checkedGrade)) {
                 container.add(new JRadioButtonMenuItem(action));
                 addedGrade = true;
             }
@@ -69,9 +70,8 @@ public final class TupletMenuItems {
         }
     }
 
-    /** @return {@code null} when the selection carries no tuplet */
     @Nullable
-    private static TupletGrade existingGrade() {
-        return MainFrame.getInstance().getScoreViewController().tupletToggleInfo().existingGrade();
+    private static TupletGrade checkedGrade() {
+        return MainFrame.getInstance().getScoreViewController().tupletToggleInfo().checkedGrade();
     }
 }

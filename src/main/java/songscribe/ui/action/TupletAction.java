@@ -108,9 +108,9 @@ public final class TupletAction extends UIAction {
     }
 
     private void refreshSelectedState() {
-        // The existing grade stays checked even when the span could not be turned into that
-        // grade again — otherwise a selection that visibly is a tuplet would show nothing checked.
-        putValue(SELECTED_KEY, getScoreViewController().tupletToggleInfo().existingGrade() == grade);
+        // The grade stays checked even when the span could not be turned into that grade
+        // again — otherwise a selection that visibly is a tuplet would show nothing checked.
+        putValue(SELECTED_KEY, getScoreViewController().tupletToggleInfo().checkedGrade() == grade);
     }
 
     @Override
@@ -120,7 +120,7 @@ public final class TupletAction extends UIAction {
 
     @Override
     public OpName getUndoOpName() {
-        if (getScoreViewController().tupletToggleInfo().existingGrade() != null) {
+        if (getScoreViewController().tupletToggleInfo().checkedGrade() != null) {
             return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
         }
 

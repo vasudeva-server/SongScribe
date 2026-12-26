@@ -61,7 +61,8 @@ import static songscribe.dom.SpanFactory.tripletOver;
  * whole, and a tied note turns the note at the other end of its tie when neither is in a beam. A
  * beam and a note outside it do not turn each other, also when a tie joins them.
  * <p>
- * What an added hairpin or a replacing tuplet takes away is not reported to the user.
+ * What an added hairpin takes away is not reported to the user, and nor is the tuplet whose
+ * grade the user changes. A tuplet that a new one over other elements replaces is reported.
  */
 class MusicEditOperationsTest extends UnitTest {
 
@@ -200,6 +201,30 @@ class MusicEditOperationsTest extends UnitTest {
         assertThat(line.spanRegistry().findSpans(Tuplet.class))
             .extracting(Tuplet::getGrade)
             .containsExactly(TupletGrade.SEXTUPLET);
+    }
+
+    static Stream<ElementRange> selectionsThatOverlapATriplet() {
+        // The triplet is over the first three notes of six.
+        return Stream.of(new ElementRange(1, 3), new ElementRange(0, 5));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("selectionsThatOverlapATriplet")
+    void testATripletOverOtherNotesReplacesTheOldOneWithAReport(ElementRange selection) {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
+        coordinator.selectRange(line, selection);
+
+        ReportRecorder.whileRecording(recorder -> {
+            operations.toggleTuplet(TupletGrade.TRIPLET);
+
+            assertThat(recorder.reports()).hasSize(1);
+        });
+
+        assertThat(line.spanRegistry().findSpans(Tuplet.class))
+            .extracting(Tuplet::range)
+            .containsExactly(selection);
     }
 
     private void flipEveryNote(Song song) {

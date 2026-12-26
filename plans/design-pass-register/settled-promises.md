@@ -356,6 +356,12 @@ when the user changes the decision.
   the same way, so a tuplet's bracket always starts and stops on a main note or a rest.
 - A loaded tuplet whose number is not a tuplet grade, or whose ratio cannot be read, is dropped and
   reported; its notes stay and the file opens.
+- When the selection holds a whole tuplet and at least one more note, or crosses one end of a tuplet, the
+  tuplet menu offers each number that fits the whole selection, and the new tuplet replaces the one inside
+  it. Where the selection crosses one end, the notes of the old tuplet outside the selection become ordinary
+  notes. A selection of only some of the notes inside one tuplet offers nothing.
+- The tuplet menu checks a number only when the selection is exactly that tuplet. A click on the checked
+  number does nothing.
 - A mark placed after a tuplet, such as a tempo mark, a dynamic, a hairpin or an ending, keeps its normal
   gap from the whole bracket, the two arms included, and not only from the part over the notes.
 

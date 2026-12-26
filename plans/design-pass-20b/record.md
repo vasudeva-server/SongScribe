@@ -29,7 +29,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -123,3 +123,11 @@ list before the review starts.
   Not settled: no line in *Settled promises*. The Javadoc and the tests at the start commit say only
   that a selection that holds *part* of a tuplet offers none, and `git log -S'PartlyInside'` and
   `git log --grep=tuplet` show no commit that decided the case of a whole tuplet and more.
+
+  **Answer of the user: rejected.** The user chose *Offer what fits*: "The menu offers each number that
+  fits the whole selection, and the new tuplet replaces the one inside it." For a selection that crosses
+  one end, the notes of the old tuplet outside the selection become ordinary notes. A selection of only
+  some of the notes inside one tuplet still offers nothing. The replaced tuplet is reported with the
+  existing `ChangeReason.General.REPLACED`. *Tuplets* in `settled-promises.md` holds the promise.
+  The user then chose *Check nothing*: "A number has a check mark only when the selection is exactly that
+  tuplet." So the menu shows no current number for any other selection, one inside a tuplet included.
