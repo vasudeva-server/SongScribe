@@ -30,6 +30,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Tie;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
@@ -62,6 +63,12 @@ public final class TieLayout {
      */
     static final double NOTE_HEAD_GAP_SS = 0.2;
 
+    /**
+     * The gap that an end of a tie keeps to the outer edge of a stem that it faces. LilyPond's {@code stem-gap}
+     * is 0.35, from an extent of the stem that stands 0.015 inside that edge.
+     */
+    static final double STEM_GAP_SS = 0.335;
+
     /** From a staff line to an end of a tie, on the side of the arc (LilyPond tip-staff-line-clearance). */
     private static final double STAFF_LINE_CLEARANCE_SS = 0.225;
     /** The seat of a tie from a space, past the line at the edge of the space. */
@@ -85,7 +92,7 @@ public final class TieLayout {
      * The least width that a sideways offset of a note leaves the half of its broken tie. It must stay
      * below the width that spacing alone leaves on a line that fits, or no offset toward the open end is allowed.
      */
-    static final double MIN_HALF_WIDTH_SS = 0.5;
+    static final double MIN_HALF_WIDTH_SS = 0.4;
     /**
      * How far the rise of each edge of the lens is from the rise of its center curve, solved so that the
      * painted apex, outline included, is {@link #APEX_THICKNESS_RATIO} staff line thicknesses.
@@ -111,7 +118,10 @@ public final class TieLayout {
      *     moves up to the bar at the end of the staff
      * @invariant neither the middle of the tie nor either end touches a staff line
      * @invariant each end that is on a note keeps {@value #NOTE_HEAD_GAP_SS} staff space from the part of
-     *     the notehead that it attaches to
+     *     the notehead that it attaches to, or more where the stem or the flag needs it
+     * @invariant the tie crosses no stem and no flag of its notes: an end that faces a stem keeps
+     *     {@value #STEM_GAP_SS} staff space from it, and an end that faces a flag keeps at least
+     *     {@value #NOTE_HEAD_GAP_SS} staff space from it
      */
     static @Nullable TieLayout of(
         Line.TiePlacement placement, LineColumns columns, LineCrossingLimits crossingLimits) {
@@ -222,9 +232,45 @@ public final class TieLayout {
     private static double attachedXSs(Line.TiePlacement placement, ElementColumn column, SpanEnd end) {
         var attachment = Attachment.at(seatSs(placement));
         var edgeOffsetSs = attachment == Attachment.CENTER ? 0 : column.getNoteheadWidthSs() / 2;
-        var inwardOffsetSs = edgeOffsetSs + NOTE_HEAD_GAP_SS;
+        var inwardOffsetSs = Math.max(
+            edgeOffsetSs + NOTE_HEAD_GAP_SS, stemClearanceSs(placement.tie(), column, end));
 
         return column.getNoteheadCenterXSs() + end.inwardSign() * inwardOffsetSs;
+    }
+
+    /**
+     * @return the least distance from the center of the notehead to the end of the tie at which the tie clears
+     *     the stem and the flag of the note; 0 when neither is in its way
+     */
+    private static double stemClearanceSs(Tie tie, ElementColumn column, SpanEnd end) {
+        var side = tie.arcDirection();
+
+        if (column.stemDirection() != side) {
+            return 0;
+        }
+
+        // A stem that points up stands at the right edge of the notehead, and one that points down at the
+        // left edge.
+        var stemFacesTie = switch (end) {
+            case LEFT -> side.isUp();
+            case RIGHT -> !side.isUp();
+        };
+        var stemReachSs = stemFacesTie ? column.getNoteheadWidthSs() / 2 + STEM_GAP_SS : 0;
+
+        // A flag is on the right of its stem, whichever way the stem points.
+        if (end == SpanEnd.RIGHT) {
+            return stemReachSs;
+        }
+
+        var flagBoundsSs = StemGeometry.flagBBoxLocalSs(tie.anchor(), column.beaming());
+
+        if (flagBoundsSs == null) {
+            return stemReachSs;
+        }
+
+        var flagRightXSs = column.getXSs() + flagBoundsSs.rightSs();
+
+        return Math.max(stemReachSs, flagRightXSs - column.getNoteheadCenterXSs() + NOTE_HEAD_GAP_SS);
     }
 
     /** @return the distance from the center of the tied notes to the ends of the tie, on the side of the arc */

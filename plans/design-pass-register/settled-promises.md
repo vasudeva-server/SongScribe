@@ -15,6 +15,8 @@ when the user changes the decision.
   above or on the middle line of the staff, and below the noteheads when the notes are below it. Above
   and below the staff it attaches at the sides of the noteheads, on a ledger line as in a space. The one
   exception is a dotted first note on a ledger line above the staff: the tie goes over its dot.
+- A tie never crosses a stem of its two notes, nor the flag of its first note. An end that faces a stem stops
+  as far from it as in LilyPond, and an end that no stem or flag blocks keeps its place at the notehead.
 - Neither the middle of a tie nor either end touches one of the five staff lines. The curve can cross a staff
   line between an end and the middle. A ledger line is not a staff line here: the other lines of this list
   say where an end may be level with one.

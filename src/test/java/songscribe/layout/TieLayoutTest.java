@@ -83,6 +83,9 @@ class TieLayoutTest extends UnitTest {
     /** The seat of a tie over the dot of a note on a line, when a staff line or a ledger line is next above the dot. */
     private static final double LILYPOND_DOT_BY_LINE_SEAT_SS = 1.225;
 
+    /** From the outer edge of a stem to the end of a tie that faces it, in LilyPond's output. */
+    private static final double LILYPOND_STEM_GAP_SS = 0.335;
+
     /** The painted thickness of a LilyPond tie at its middle, 5/3 staff line thicknesses. */
     private static final double LILYPOND_APEX_THICKNESS_SS = 5.0 / 3.0 * EngravingConstants.LILYPOND_BASE_THICKNESS_SS;
 
@@ -266,6 +269,55 @@ class TieLayoutTest extends UnitTest {
 
         assertThat(tie.seatSs()).as("seat").isCloseTo(Staff.HALF_SPACE_SS, within(TOLERANCE_SS));
         assertEndsAttach(tie, Attachment.HEAD_SIDES);
+    }
+
+    /**
+     * The seat cases in the staff, each with opposed stems in place of the two equal ones that put the tie on the
+     * side where opposed stems put it.
+     */
+    static Stream<SeatCase> opposedStemCasesInTheStaff() {
+        return lilyPondSeatCases()
+            .filter(testCase -> {
+                var position = new StaffPosition(testCase.position());
+                var stemsForSide = position.isBelowMiddleLine() ? StemPair.BOTH_UP : StemPair.BOTH_DOWN;
+
+                return !position.isBeyondStaff() && testCase.stems() == stemsForSide;
+            })
+            .flatMap(testCase -> Stream.of(StemPair.UP_THEN_DOWN, StemPair.DOWN_THEN_UP)
+                .map(stems -> new SeatCase(testCase.position(), stems, testCase.dots(), testCase.seat())));
+    }
+
+    /**
+     * The corpus is LilyPond 2.26, {@code Tie.control-points} of two quarter notes with opposed stems: the end that
+     * faces a stem stops short of it, and the other end attaches as with equal stems.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("opposedStemCasesInTheStaff")
+    void testATieWithOpposedStemsStopsShortOfTheStemThatItFaces(SeatCase testCase) {
+        var tie = layOutTie(
+            new TiedPair(new StaffPosition(testCase.position()), testCase.stems()), testCase.dots());
+
+        assertThat(tie.seatSs()).as("seat").isCloseTo(testCase.seat().ss(), within(TOLERANCE_SS));
+        assertEndsAttach(tie, testCase.seat().attachment());
+    }
+
+    /** The pairs whose first note has its stem on the side of the tie. */
+    static Stream<TiedPair> pairsWithTheFirstStemOnTheSideOfTheTie() {
+        return Stream.concat(
+            tiedPairs(position -> !position.isBelowMiddleLine(), StemPair.UP_THEN_DOWN),
+            tiedPairs(StaffPosition::isBelowMiddleLine, StemPair.DOWN_THEN_UP));
+    }
+
+    /** The corpus is LilyPond, which starts a tie past the box of the flag of its first note. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pairsWithTheFirstStemOnTheSideOfTheTie")
+    void testATieStartsPastTheFlagOfItsFirstNote(TiedPair pair) {
+        var tie = layOutTie(ElementType.QUAVER, pair, Dots.NONE);
+        var flagBoundsSs = StemGeometry.flagBBoxLocalSs(tie.layout().placement().tie().anchor(), Beaming.UNBEAMED);
+
+        assertThat(flagBoundsSs).isNotNull();
+        assertThat(tie.layout().outerCurve().startXSs())
+            .isCloseTo(tie.anchorXSs() + flagBoundsSs.rightSs() + TieLayout.NOTE_HEAD_GAP_SS, within(TOLERANCE_SS));
     }
 
     /**
@@ -549,24 +601,38 @@ class TieLayoutTest extends UnitTest {
      */
     private record LaidOutTie(TieLayout layout, double anchorXSs, double endXSs, double seatSs) {}
 
+    /**
+     * Fails unless each end attaches at {@code attachment}, except an end that faces a stem, which must stop short
+     * of the stem. The notes have no flag.
+     */
     private static void assertEndsAttach(LaidOutTie tie, Attachment attachment) {
-        var headWidthSs = tie.layout().placement().tie().anchor().getType().getElementWidthSs();
+        var layout = tie.layout();
+        var notes = layout.placement().tie();
+        var headWidthSs = notes.anchor().getType().getElementWidthSs();
         var reachSs = attachment == Attachment.HEAD_SIDES ? headWidthSs : headWidthSs / 2;
         var insetSs = reachSs + TieLayout.NOTE_HEAD_GAP_SS;
-        var curve = tie.layout().outerCurve();
+        var stemInsetSs = headWidthSs + LILYPOND_STEM_GAP_SS;
+        var side = layout.side();
+        var startFacesStem = side == Direction.UP && notes.anchor().stemDirection() == Direction.UP;
+        var endFacesStem = side == Direction.DOWN && notes.end().stemDirection() == Direction.DOWN;
+        var curve = layout.outerCurve();
 
         assertThat(curve.startXSs())
             .as("start")
-            .isCloseTo(tie.anchorXSs() + insetSs, within(TOLERANCE_SS));
+            .isCloseTo(tie.anchorXSs() + (startFacesStem ? stemInsetSs : insetSs), within(TOLERANCE_SS));
         assertThat(curve.endXSs())
             .as("end")
-            .isCloseTo(tie.endXSs() + headWidthSs - insetSs, within(TOLERANCE_SS));
+            .isCloseTo(tie.endXSs() + headWidthSs - (endFacesStem ? stemInsetSs : insetSs), within(TOLERANCE_SS));
     }
 
     private static LaidOutTie layOutTie(TiedPair pair, Dots firstNoteDots) {
+        return layOutTie(ElementType.CROTCHET, pair, firstNoteDots);
+    }
+
+    private static LaidOutTie layOutTie(ElementType firstNoteType, TiedPair pair, Dots firstNoteDots) {
         var position = pair.position();
         var stems = pair.stems();
-        var first = noteOfType(ElementType.CROTCHET, position.value(), stems.first, firstNoteDots);
+        var first = noteOfType(firstNoteType, position.value(), stems.first, firstNoteDots);
         var second = note(position.value(), stems.second);
         var song = buildSong(line -> {
             line.append(first);
