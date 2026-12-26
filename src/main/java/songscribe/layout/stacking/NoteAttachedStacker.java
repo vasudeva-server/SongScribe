@@ -216,8 +216,10 @@ public class NoteAttachedStacker {
     }
 
     /**
-     * The note stands at X 0. The result holds only the staccato and the accent of the note, placed
-     * as if the note had no tie.
+     * The origin of the note is at X 0. The result holds only the staccato and the accent of the note.
+     *
+     * @invariant each articulation stands where the layout of a line puts it for the same note with no
+     *     tie, with its X measured from the origin of the note
      */
     public static DecorationLayouts computePreviewDecorationLayouts(NoteElement note) {
         var extents = new StaffExtents();

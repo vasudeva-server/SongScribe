@@ -27,10 +27,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -39,6 +42,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
 import songscribe.dom.Beam;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
@@ -57,9 +61,11 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.UserOffset;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
@@ -71,6 +77,8 @@ import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
+import static songscribe.dom.TempoSongs.tempoChange;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.layOut;
@@ -122,9 +130,45 @@ class DisplacedLayoutTest extends UnitTest {
                 "N N N N", (line, range) -> hairpinOver(line, Hairpin.Kind.CRESCENDO, range))),
             new MarkedLine("a trill", () -> spannedLine("N N N N", (line, range) -> trillOver(line, range))),
             new MarkedLine("an ending", () -> spannedLine("N :| N N", (line, range) -> endingOver(line, range))),
+            new MarkedLine("an ending that a pinned bar closes", () -> spanMovedByTheUser(
+                notatedLine("N :| N F"), (line, range) -> endingOver(line, range))),
             new MarkedLine("marks on notes that move and on one that does not", DisplacedLayoutTest::lineOfMarkedNotes),
+            new MarkedLine("a tempo change", DisplacedLayoutTest::lineWithTempoChange),
             new MarkedLine("a melisma", () -> LineLayouts.songWithMelisma().getLine(0)),
             new MarkedLine("a bar that is pinned at the end of the staff", () -> notatedLine("N ~ N N F")));
+    }
+
+    @Test
+    void testTheMarkedLinesCoverEveryKindOfMarkThatLayoutMoves() {
+        var kinds = markedLines()
+            .flatMap(markedLine -> decorationsIn(layOut(markedLine.line().get())).keySet().stream())
+            .<Class<?>>map(OffsetMark::getClass)
+            .collect(Collectors.toSet());
+
+        assertThat(kinds).containsExactlyInAnyOrderElementsOf(
+            SealedTypes.leavesOf(OffsetMark.class).stream().filter(leaf -> leaf != Beam.class).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markedLines")
+    void testTheSongTempoMarkAndTheCreditsKeepTheirPlace(MarkedLine markedLine) {
+        var line = markedLine.line().get();
+        var committed = layOut(line);
+        var committedMarks = committed.decorationLayouts();
+
+        var displacedMarks = displaced(committed, displacementOf(committed, line)).decorationLayouts();
+
+        assertSamePlace("the song's tempo mark", displacedMarks.songTempoMark(), committedMarks.songTempoMark());
+        assertSamePlace("the credits", displacedMarks.attribution(), committedMarks.attribution());
+    }
+
+    /** Fails also when the committed layout has no such mark. */
+    private static void assertSamePlace(
+        String description, @Nullable DecorationLayout displaced, @Nullable DecorationLayout committed) {
+
+        assertThat(committed).as("%s in the committed layout", description).isNotNull();
+        assertThat(displaced).as("%s in the displaced layout", description).isNotNull();
+        assertThat(displaced.inkRectSs()).as(description).isEqualTo(committed.inkRectSs());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -202,20 +246,31 @@ class DisplacedLayoutTest extends UnitTest {
             .isCloseTo(committedBeam.line().yAtSs(committedFootprint.rightXSs()), within(TOLERANCE_SS));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("markedLines")
-    void testAMarkOfALineWhereNothingMovesKeepsItsHorizontalPlace(MarkedLine markedLine) {
+    private static Stream<Arguments> markedLinesAndShifts() {
+        return markedLines().flatMap(
+            markedLine -> DoubleStream.of(0, SHIFT_SS).mapToObj(shiftSs -> arguments(markedLine, shiftSs)));
+    }
+
+    @ParameterizedTest(name = "{0}, shift {1}")
+    @MethodSource("markedLinesAndShifts")
+    void testAMarkMovesSidewaysByTheShiftOfItsElementsAndKeepsItsWidth(MarkedLine markedLine, double shiftSs) {
         var line = markedLine.line().get();
         var committed = layOut(line);
         var committedMarks = decorationsIn(committed);
+        var untilIndex = endOfMovableElements(committed, line);
 
-        var displaced = displaced(committed, new ColumnDisplacement(0, line.elementCount(), 0));
+        var displaced = displaced(committed, new ColumnDisplacement(0, untilIndex, shiftSs));
 
         assertThat(decorationsIn(displaced)).allSatisfy((mark, layout) -> {
+            // A mark that ends at a pinned bar, which stays, changes its width.
+            if (mark instanceof Span<?> span && span.range().end() >= untilIndex) {
+                return;
+            }
+
             var committedLayout = committedMarks.get(mark);
 
             assertThat(committedLayout).isNotNull();
-            assertThat(layout.xSs()).isCloseTo(committedLayout.xSs(), within(TOLERANCE_SS));
+            assertThat(layout.xSs()).isCloseTo(committedLayout.xSs() + shiftSs, within(TOLERANCE_SS));
             assertThat(layout.widthSs()).isCloseTo(committedLayout.widthSs(), within(TOLERANCE_SS));
         });
     }
@@ -278,10 +333,14 @@ class DisplacedLayoutTest extends UnitTest {
 
     /** Moves every element after the first, and leaves a pinned bar in place. */
     private static ColumnDisplacement displacementOf(LayoutResult committed, Line line) {
-        var elementCount = line.elementCount();
-        var untilIndex = committed.isPinnedAtStaffEnd(LineLayouts.lastElementOf(line)) ? elementCount - 1 : elementCount;
+        return new ColumnDisplacement(FIRST_MOVED_INDEX, endOfMovableElements(committed, line), SHIFT_SS);
+    }
 
-        return new ColumnDisplacement(FIRST_MOVED_INDEX, untilIndex, SHIFT_SS);
+    /** The index of a pinned bar, or the element count when no bar is pinned. */
+    private static int endOfMovableElements(LayoutResult committed, Line line) {
+        var elementCount = line.elementCount();
+
+        return committed.isPinnedAtStaffEnd(LineLayouts.lastElementOf(line)) ? elementCount - 1 : elementCount;
     }
 
     private static Map<OffsetMark, DecorationLayout> decorationsIn(LayoutResult layout) {
@@ -335,7 +394,11 @@ class DisplacedLayoutTest extends UnitTest {
 
     /** A line of {@code notation} with a span over all of it, which the user moved. */
     private static Line spannedLine(String notation, SpanBuilder builder) {
-        var line = compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE).getLine(0);
+        return spanMovedByTheUser(compactSong(Key.NO_ACCIDENTALS, notation, EMPTY_LINE).getLine(0), builder);
+    }
+
+    /** {@code line}, with a span over all of it, which the user moved. */
+    private static Line spanMovedByTheUser(Line line, SpanBuilder builder) {
         var span = addInEdit(line.getSong(), () -> builder.over(line, wholeRangeOf(line)));
         span.setUserOffset(USER_OFFSET);
 
@@ -350,7 +413,30 @@ class DisplacedLayoutTest extends UnitTest {
         }).getLine(0);
     }
 
-    /** A note with an articulation of each type and an attachment of each kind, which the user moved. */
+    /**
+     * The tempo change is on the second note, because the first element of a song holds none, and on a
+     * note of its own, because no note holds both a tempo change and a beat change.
+     */
+    private static Line lineWithTempoChange() {
+        var note = crotchet();
+        putMovedAttachment(note, tempoChange(BeatUnit.MINIM, SLOWER_BPM));
+
+        return buildSong(draft -> {
+            draft.append(crotchet());
+            draft.append(note);
+            draft.append(crotchet());
+        }).getLine(0);
+    }
+
+    private static void putMovedAttachment(NoteElement note, Attachment attachment) {
+        attachment.setUserOffset(USER_OFFSET);
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
+    }
+
+    /**
+     * A note with an articulation of each type, and an attachment of each kind but a tempo change, which
+     * the user moved.
+     */
     private static NoteElement markedNote() {
         var note = crotchet();
 
@@ -367,8 +453,7 @@ class DisplacedLayoutTest extends UnitTest {
             new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)));
 
         for (var attachment : attachments) {
-            attachment.setUserOffset(USER_OFFSET);
-            ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
+            putMovedAttachment(note, attachment);
         }
 
         return note;

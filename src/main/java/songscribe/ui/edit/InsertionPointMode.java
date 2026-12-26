@@ -107,24 +107,21 @@ public final class InsertionPointMode {
         record Cancelled() implements Outcome {}
     }
 
+    /** @param index the element the placement lands in front of */
+    private record Target(LineComponent lineComponent, int index) {}
+
     @Nullable
     private static InsertionPointMode instance = null;
 
     private final ScoreView scoreView;
 
-    private boolean active = false;
-
+    // Null means the mode is not active.
     @Nullable
     private Client client = null;
 
-    // The insertion point the next placement will use — the line and the index before which
-    // the client's content lands. Tracked from mouse movement; null means the mouse has
-    // not reached a position this client accepts, so Return is a no-op.
+    // Null means the mouse has not reached a position this client accepts, so Return is a no-op.
     @Nullable
-    private LineComponent targetLineComponent = null;
-
-    @Nullable
-    private Integer targetIndex = null;
+    private Target target = null;
 
     // The banner naming the pending operation, and the layered-pane bounds listener that keeps
     // it full-bleed. Both are created in enter() and torn down in exit().
@@ -153,37 +150,34 @@ public final class InsertionPointMode {
     }
 
     public static boolean isActive() {
-        return instance != null && instance.active;
+        return instance != null && instance.isInProgress();
     }
 
     public boolean isInProgress() {
-        return active;
+        return client != null;
     }
 
     /** Null when nothing is tracked. */
     @Nullable
     public LineComponent getTargetLineComponent() {
-        return targetLineComponent;
-    }
-
-    private void setActive(boolean active) {
-        this.active = active;
-        MessageCenter.post(new InsertionPointModeDidChangeNotification(active));
+        return target == null ? null : target.lineComponent();
     }
 
     /**
      * A second client asking while a placement is pending is refused (returns false) and gets no
-     * callbacks. The banner goes up after the target sync: a full-bleed overlay added first
-     * would shadow the score from {@link UIUtils#getComponentUnderMouse}.
+     * callbacks.
      */
     public boolean enter(Client client) {
-        if (active) {
+        if (isInProgress()) {
             return false;
         }
 
         this.client = client;
-        setActive(true);
+        MessageCenter.post(new InsertionPointModeDidChangeNotification(true));
         syncTargetToMouse();
+
+        // The banner goes up after the target sync: a full-bleed overlay added first would
+        // shadow the score from UIUtils.getComponentUnderMouse.
         raiseOverlay(client.overlayText());
         return true;
     }
@@ -246,22 +240,19 @@ public final class InsertionPointMode {
     }
 
     public void cancel() {
-        if (active) {
+        if (isInProgress()) {
             exit(Outcome.CANCELLED);
         }
     }
 
-    /**
-     * The single teardown funnel every exit routes through. The mode is idle before the client
-     * is called, so a client that re-enters from its callback starts a clean placement.
-     */
     private void exit(Outcome outcome) {
         var endingClient = client;
         client = null;
-        setActive(false);
+        MessageCenter.post(new InsertionPointModeDidChangeNotification(false));
         clearTarget();
         dropOverlay();
 
+        // The mode is idle first, so that a client can start a new placement from its callback.
         if (endingClient != null) {
             endingClient.insertionPointModeDidEnd(outcome);
         }
@@ -269,7 +260,7 @@ public final class InsertionPointMode {
 
     /** Returns true (consuming the event) whenever a placement is pending. */
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
-        if (!active) {
+        if (!isInProgress()) {
             return false;
         }
 
@@ -277,40 +268,48 @@ public final class InsertionPointMode {
         return true;
     }
 
-    /** Guarded on identity: the next line's {@code mouseMoved} may arrive first. */
     public void mouseExited(LineComponent lineComponent) {
-        if (active && lineComponent == targetLineComponent) {
+        // Guarded on identity: the next line's mouseMoved may arrive first.
+        if (isInProgress() && lineComponent == getTargetLineComponent()) {
             clearTarget();
         }
     }
 
     /** Returns true (consuming the event) whenever a placement is pending. */
     public boolean mouseClicked(LineComponent lineComponent, MouseEvent e) {
-        if (!active) {
+        if (!isInProgress()) {
             return false;
         }
 
         updateTarget(lineComponent, e);
 
-        if (targetIndex != null) {
+        if (target != null) {
             EntryGesture.take();
         }
 
-        placeAtTarget();
+        place();
         return true;
     }
 
+    /** Does nothing when no point is tracked. */
     public void place() {
-        if (!active) {
+        var currentTarget = target;
+        var currentClient = client;
+
+        if (currentTarget == null || currentClient == null) {
             return;
         }
 
-        placeAtTarget();
+        var line = currentTarget.lineComponent().getLine();
+        var chosenIndex = currentTarget.index();
+
+        if (currentClient.insertionPointChosen(line, chosenIndex) == Placement.COMPLETED) {
+            exit(new Outcome.Placed(line, chosenIndex));
+        }
     }
 
     private void clearTarget() {
-        targetLineComponent = null;
-        targetIndex = null;
+        target = null;
         insertionMarkerOverlay.clearTarget();
     }
 
@@ -353,27 +352,11 @@ public final class InsertionPointMode {
             return;
         }
 
-        if (lineComponent != targetLineComponent || targetIndex == null || index != targetIndex) {
-            targetLineComponent = lineComponent;
-            targetIndex = index;
+        var newTarget = new Target(lineComponent, index);
+
+        if (!newTarget.equals(target)) {
+            target = newTarget;
             insertionMarkerOverlay.setTarget(lineComponent, index);
-        }
-    }
-
-    /** Does nothing when no point is tracked. */
-    private void placeAtTarget() {
-        var lineComponent = targetLineComponent;
-        var currentClient = client;
-
-        if (lineComponent == null || targetIndex == null || currentClient == null) {
-            return;
-        }
-
-        var line = lineComponent.getLine();
-        var chosenIndex = targetIndex;
-
-        if (currentClient.insertionPointChosen(line, chosenIndex) == Placement.COMPLETED) {
-            exit(new Outcome.Placed(line, chosenIndex));
         }
     }
 }

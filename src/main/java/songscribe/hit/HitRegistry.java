@@ -30,8 +30,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Every clickable area of one staff line, immutable once built.
  *
- * <p>Coordinates are layout space: X in line-local staff spaces, Y in staff spaces relative to
- * the staff midline, positive downward.
+ * <p>Coordinates are in the layout space of the line, which {@link songscribe.layout} defines.
  */
 public final class HitRegistry {
 

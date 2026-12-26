@@ -150,7 +150,7 @@ final class HitRegionDriver {
         return target;
     }
 
-    /** A point on the screen at which a click reaches the target, found by asking the registry as a click does. */
+    /** A point on the screen at which a click reaches the target. */
     Point screenPointOf(int lineIndex, HitTarget target) {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(lineIndex);
@@ -183,8 +183,7 @@ final class HitRegionDriver {
     }
 
     /**
-     * The pixels of the line component at which the registry answers {@code target}. Each pixel is converted to
-     * the layout space as {@code LineSelectionHandler} converts the point of a mouse event. A part of the target's
+     * The pixels of the line component at which the registry answers {@code target}. A part of the target's
      * region that a region of higher priority covers is not a hit, which is also true of a click.
      *
      * <p>It reads a live line component, so call it on the event thread.
@@ -195,6 +194,8 @@ final class HitRegionDriver {
         var hits = new ArrayList<Point>();
 
         for (var y = 0; y < lineComponent.getHeight(); y++) {
+            // Each pixel is converted to the layout space as LineSelectionHandler converts the point of a
+            // mouse event.
             var ySs = y / pixelsPerSs - lineComponent.getMiddleLineYSs();
 
             for (var x = 0; x < lineComponent.getWidth(); x++) {

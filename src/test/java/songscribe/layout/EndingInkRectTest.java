@@ -44,7 +44,7 @@ import static songscribe.dom.SpanFactory.endingOver;
  */
 class EndingInkRectTest extends UnitTest {
 
-    private static final Offset<Double> TOLERANCE = within(0.0001);
+    private static final Offset<Double> TOLERANCE = within(LineLayouts.TOLERANCE_SS);
 
     /** @param notation a line that the ending covers from its first element to its last */
     private record EndingCase(String description, String notation, EndingBracketShape.Closure secondBracketClosure) {

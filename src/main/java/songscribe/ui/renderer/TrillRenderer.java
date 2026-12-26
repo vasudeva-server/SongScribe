@@ -54,9 +54,8 @@ public final class TrillRenderer {
             var color = invariants.highlights().decorationColor(
                 new HitTarget.Trill(trill), trill.requireAnchorElementIndex());
             var trillTopYSs = invariants.layoutYToComponentYSs(layout.ySs());
-            var extent = new Footprint(layout.xSs(), layout.widthSs());
 
-            new TrillDrawing(g2, trill, extent, trillTopYSs, color).draw();
+            new TrillDrawing(g2, trill, layout.footprint(), trillTopYSs, color).draw();
         }
     }
 

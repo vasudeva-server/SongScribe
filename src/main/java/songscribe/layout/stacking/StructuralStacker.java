@@ -284,8 +284,10 @@ public class StructuralStacker {
             var topYSs = structuralLayer.reserve(
                 regions, brackets.inkFootprint().xSs(), anchor);
 
+            var clearance = new DecorationLayout.Clearance(Direction.DOWN, anchor.marginSs());
+
             builder.decorationLayouts().putEnding(
-                ending, new DecorationLayout.Volta(topYSs, anchor.marginSs(), brackets));
+                ending, new DecorationLayout.Volta(topYSs, clearance, brackets));
         }
     }
 

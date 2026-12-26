@@ -204,11 +204,9 @@ public final class PreviewElementManager {
         restorePreviewElement(currentMouseLine);
     }
 
-    /**
-     * Null if the mouse is over no line. The {@link ScoreView} comes from {@link MainFrame}, not
-     * {@link #currentMouseLine}, which is the state this method recovers from.
-     */
+    /** Null if the mouse is over no line. */
     private static @Nullable LineComponent retargetMouseLine() {
+        // Not from currentMouseLine, which is the state this method recovers from.
         var scoreView = MainFrame.getInstance().getScoreView();
         var lineCount = scoreView.getSong().lineCount();
 
@@ -223,13 +221,7 @@ public final class PreviewElementManager {
         return null;
     }
 
-    /**
-     * Null if the mouse is on no part of the line. Tests the line's own bounds, because an overlay
-     * is a sibling of every {@code LineComponent} and stands in front of it:
-     * {@link LineComponent#getMousePosition()} answers null under one, and
-     * {@link SwingUtilities#getDeepestComponentAt} answers the overlay. The lyric editor is the
-     * exception, because it takes the mouse events of the line beneath it.
-     */
+    /** Null if the mouse is on no part of the line. */
     private static @Nullable Point mousePositionOn(LineComponent lc) {
         var scoreView = lc.getScoreView();
         var mousePosViewPx = scoreView.getMousePosition();
@@ -246,6 +238,10 @@ public final class PreviewElementManager {
 
         var localPointViewPx = SwingUtilities.convertPoint(scoreView, mousePosViewPx, lc);
 
+        // Tests the line's own bounds, because an overlay is a sibling of every LineComponent and stands
+        // in front of it: LineComponent.getMousePosition() answers null under one, and
+        // SwingUtilities.getDeepestComponentAt answers the overlay. The lyric editor is the exception,
+        // because it takes the mouse events of the line beneath it.
         return lc.contains(localPointViewPx) ? localPointViewPx : null;
     }
 

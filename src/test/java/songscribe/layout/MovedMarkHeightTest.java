@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.util.List;
 import java.util.function.DoubleFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -56,6 +57,7 @@ import songscribe.dom.OffsetMark;
 import songscribe.dom.Span;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.Stem;
 import songscribe.dom.StoredLayout;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -63,17 +65,22 @@ import songscribe.dom.TempoMarking;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.atLayout;
+import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.quaver;
 
 /**
  * The height of a line reaches exactly a mark that is moved past its other content, for each kind of
@@ -89,7 +96,7 @@ class MovedMarkHeightTest extends UnitTest {
     /** Less than the gap between the mark and the content that it stands clear of. */
     private static final double TOWARD_THE_STAFF_SS = 0.1;
 
-    private static final Offset<Double> TOLERANCE = within(0.0001);
+    private static final Offset<Double> TOLERANCE = within(LineLayouts.TOLERANCE_SS);
 
     private static final String FOUR_NOTES = "N N N N";
     private static final String NOTES_AROUND_A_REPEAT = "N :| N N";
@@ -97,6 +104,10 @@ class MovedMarkHeightTest extends UnitTest {
     /** The outer note above the staff gives the bracket its slope, because a tip inside the staff counts as the staff top. */
     private static final String ASCENDING_NOTES = "0 -4 -8";
     private static final String DESCENDING_NOTES = "-8 -4 0";
+
+    /** High enough that the stem tips of all three notes, which point up, are above the staff. */
+    private static final List<Integer> ASCENDING_POSITIONS = List.of(0, -2, -4);
+    private static final List<Integer> DESCENDING_POSITIONS = ASCENDING_POSITIONS.reversed();
 
     /** Their stems point up, so an articulation stands below them. */
     private static final String LOW_NOTES = "4 4 4 4";
@@ -169,8 +180,12 @@ class MovedMarkHeightTest extends UnitTest {
                 NOTES_AROUND_A_REPEAT, (line, range) -> endingOver(line, range))),
             new MarkCase("a trill", Trill.class, () -> spanOver(
                 FOUR_NOTES, (line, range) -> trillOver(line, range))),
-            new MarkCase("a tuplet whose bracket ascends", Tuplet.class, () -> tripletOf(ASCENDING_NOTES)),
-            new MarkCase("a tuplet whose bracket descends", Tuplet.class, () -> tripletOf(DESCENDING_NOTES))
+            new MarkCase("a tuplet whose bracket ascends", Tuplet.class, () -> bracketedTriplet(ASCENDING_NOTES)),
+            new MarkCase("a tuplet whose bracket descends", Tuplet.class, () -> bracketedTriplet(DESCENDING_NOTES)),
+            new MarkCase(
+                "a beamed tuplet that ascends", Tuplet.class, () -> beamedTriplet(ASCENDING_POSITIONS)),
+            new MarkCase(
+                "a beamed tuplet that descends", Tuplet.class, () -> beamedTriplet(DESCENDING_POSITIONS))
         );
     }
 
@@ -204,17 +219,20 @@ class MovedMarkHeightTest extends UnitTest {
             .collect(Collectors.toSet());
 
         assertThat(kinds).containsExactlyInAnyOrderElementsOf(
-            leavesOf(OffsetMark.class).filter(leaf -> leaf != Beam.class).toList());
+            SealedTypes.leavesOf(OffsetMark.class).stream().filter(leaf -> leaf != Beam.class).toList());
     }
 
-    private static Stream<Class<?>> leavesOf(Class<?> type) {
-        var permitted = type.getPermittedSubclasses();
+    @Test
+    void testTheCasesCoverEveryStyleOfTuplet() {
+        var styles = spanCases()
+            .map(testCase -> testCase.build().get())
+            .map(mark -> mark.placeIn().apply(mark.layOut().get()))
+            .flatMap(placed -> placed instanceof TupletGeometry.BracketFrame frame
+                ? Stream.of(frame.style())
+                : Stream.empty())
+            .collect(Collectors.toSet());
 
-        if (permitted == null) {
-            return Stream.of(type);
-        }
-
-        return Stream.of(permitted).flatMap(MovedMarkHeightTest::leavesOf);
+        assertThat(styles).containsExactlyInAnyOrder(TupletGeometry.Style.values());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -285,22 +303,48 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     private static MovableMark spanOver(String notation, SpanBuilder builder) {
-        var line = lineAfterTheFirst(notation);
+        return spanOver(lineAfterTheFirst(notation), builder);
+    }
+
+    private static MovableMark spanOver(Line line, SpanBuilder builder) {
         var wholeLine = new ElementRange(0, line.elementCount() - 1);
         var span = addInEdit(line.getSong(), () -> builder.over(line, wholeLine));
 
         return MovableMark.of(line, span);
     }
 
-    private static MovableMark tripletOf(String notation) {
+    private static MovableMark bracketedTriplet(String notation) {
         var mark = spanOver(notation, (line, range) -> tripletOver(line, range, NoteValue.QUARTER));
 
+        return slopedIn(TupletGeometry.Style.BRACKETED, mark);
+    }
+
+    /** Quavers under one beam, whose stems point up. */
+    private static MovableMark beamedTriplet(List<Integer> staffPositions) {
+        var line = buildSong(
+            draft -> draft.append(crotchet()),
+            draft -> staffPositions.forEach(
+                position -> draft.append(quaver(position, new Stem.Forced(Direction.UP)))),
+            draft -> {}).getLine(1);
+
+        spanOver(line, (beamedLine, range) -> beamOver(beamedLine, range));
+
+        var mark = spanOver(line, (beamedLine, range) -> tripletOver(beamedLine, range, NoteValue.EIGHTH));
+
+        return slopedIn(TupletGeometry.Style.NUMBER_ONLY, mark);
+    }
+
+    /** {@code mark}, failing where it is placed unless it is a tuplet of {@code style} that slopes. */
+    private static MovableMark slopedIn(TupletGeometry.Style style, MovableMark mark) {
         return new MovableMark(mark.layOut(), mark.layOutMovedBy(), result -> {
             var placed = mark.placeIn().apply(result);
-            var reason = "the fixture reaches the case only if the bracket slopes";
+            var reason = "the fixture reaches the case only if the tuplet slopes";
             assertThat(placed).as(reason).isInstanceOfSatisfying(
                 TupletGeometry.BracketFrame.class,
-                bracket -> assertThat(leftEndYSs(bracket)).as(reason).isNotEqualTo(rightEndYSs(bracket)));
+                bracket -> {
+                    assertThat(bracket.style()).isEqualTo(style);
+                    assertThat(leftEndYSs(bracket)).as(reason).isNotEqualTo(rightEndYSs(bracket));
+                });
 
             return placed;
         });
@@ -375,10 +419,10 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     private static double leftEndYSs(TupletGeometry.BracketFrame bracket) {
-        return bracket.boxTopYAtSs(bracket.inkFootprint().xSs());
+        return bracket.boxTopYAtSs(bracket.reservedFootprint().xSs());
     }
 
     private static double rightEndYSs(TupletGeometry.BracketFrame bracket) {
-        return bracket.boxTopYAtSs(bracket.inkFootprint().rightXSs());
+        return bracket.boxTopYAtSs(bracket.reservedFootprint().rightXSs());
     }
 }

@@ -130,8 +130,6 @@ public final class TupletGeometry {
          * of the returned {@link #run}, and the end element's at its right end, so a widened run
          * moves the right arm out with it.
          *
-         * @param columns the columns of the anchor element and the end element; the arms are placed
-         *                from their head and stem, not at the columns' own X
          * @return an extent that no user offset moves, whose {@link #run} reaches from the X of the
          *         anchor column to the X of the end column, but is never narrower than
          *         {@value TupletGeometry#MIN_RUN_WIDTH_SS} staff spaces
@@ -300,7 +298,6 @@ public final class TupletGeometry {
             this.riseSs = riseSs;
         }
 
-        /** A frame whose bracket line clears {@code obstacles} by the margin of {@code style}. */
         public static BracketFrame clearing(
             BracketExtent extent, Style style, List<ColumnObstacle> obstacles) {
 

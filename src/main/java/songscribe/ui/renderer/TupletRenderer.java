@@ -56,7 +56,7 @@ public final class TupletRenderer {
 
     /**
      * @param g2           graphics context, with the scale transform applied
-     * @param bracketFrame the tuplet's bracket edges and sloped top, in layout space
+     * @param bracketFrame in layout space
      */
     private record TupletDrawing(
         Graphics2D g2,
@@ -136,7 +136,7 @@ public final class TupletRenderer {
                     numberBaselineYSs = numberYSs - inkBounds.getCenterY();
                 }
 
-                var numberXSs = (float) (gapCenterXSs - inkBounds.getWidth() / 2.0);
+                var numberXSs = (float) (gapCenterXSs - inkBounds.getCenterX());
                 g2.drawGlyphVector(glyphVector, numberXSs, (float) numberBaselineYSs);
             }
         }

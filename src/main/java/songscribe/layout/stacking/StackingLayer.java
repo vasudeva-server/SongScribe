@@ -172,7 +172,9 @@ final class StackingLayer {
         var topYSs = direction.isUp() ? edge.ySs() - heightSs : edge.ySs();
         var footprint = outline.footprint();
         var placed = new DecorationLayout.Plain(
-            footprint, new VerticalBand(topYSs, topYSs + heightSs), edge.marginSs());
+            footprint,
+            new VerticalBand(topYSs, topYSs + heightSs),
+            new DecorationLayout.Clearance(direction.opposite(), edge.marginSs()));
 
         reserveAndRecord(direction, element, placed, outline.outer());
     }
@@ -186,7 +188,6 @@ final class StackingLayer {
         var direction = side.direction();
         var heightSs = element.intrinsicHeightSs();
         var footprint = outline.footprint();
-        var marginSs = side.paddingSs();
         var halfHeightOutwardSs = direction.ySign() * heightSs / 2.0;
 
         // The dot's edge nearest the staff: its bottom above the staff, its top below. It starts at
@@ -211,7 +212,9 @@ final class StackingLayer {
 
         var topYSs = centerYSs - heightSs / 2.0;
         var placed = new DecorationLayout.Plain(
-            footprint, new VerticalBand(topYSs, topYSs + heightSs), marginSs);
+            footprint,
+            new VerticalBand(topYSs, topYSs + heightSs),
+            new DecorationLayout.Clearance(direction.opposite(), side.paddingSs()));
 
         reserveAndRecord(direction, element, placed, outline.outer());
     }
@@ -242,12 +245,6 @@ final class StackingLayer {
             direction, footprint.expandedBy(STRUCTURAL_HORIZONTAL_MARGIN_SS), limitYSs);
     }
 
-    /**
-     * LilyPond {@code quantize-position} for a staccato dot center: within
-     * {@link StackingUtils#STACCATO_QUANTIZE_ZONE_SS} it snaps outward to a space, so a dot a tie
-     * has pushed off its anchor never rests on a staff line. Beyond the zone the dot keeps its raw
-     * padded position.
-     */
     private static double quantizeStaccatoCenterSs(double centerYSs, Direction direction) {
         if (Math.abs(centerYSs) > STACCATO_QUANTIZE_ZONE_SS) {
             return centerYSs;
@@ -256,7 +253,7 @@ final class StackingLayer {
         var position = centerYSs / Staff.HALF_SPACE_SS;
         var rounded = direction.isUp() ? Math.floor(position) : Math.ceil(position);
 
-        // An even staff position is a staff line; push one more half-space outward to the space.
+        // A dot that a tie pushed outward must not rest on a staff line, which every even position is.
         if (((int) rounded) % 2 == 0) {
             rounded += direction.ySign();
         }

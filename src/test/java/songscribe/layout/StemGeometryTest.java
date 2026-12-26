@@ -43,7 +43,6 @@ import songscribe.smufl.SMuFLMetadata;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.songOfLines;
-import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -54,7 +53,7 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
  */
 class StemGeometryTest extends UnitTest {
 
-    /** Far enough from the middle line that an auto stem is lengthened to reach it. */
+    /** Far enough from the middle line that a stem toward it is lengthened to reach it. */
     private static final int FAR_FROM_MIDDLE_POSITION = 10;
 
     private static final int GRACE_POSITION = 2;
@@ -74,10 +73,25 @@ class StemGeometryTest extends UnitTest {
     }
 
     private static Stream<StemCase> flaggedCases() {
-        return Stream.of(
-            new StemCase("full-size note", () -> List.of(quaver(FAR_FROM_MIDDLE_POSITION, Stem.AUTO))),
-            new StemCase("grace note",
-                () -> List.of(graceQuaver(GRACE_POSITION), quaver(HOST_POSITION, Stem.AUTO))));
+        var fullSizeCases = fullSizeTypes()
+            .filter(StemGeometryTest::isFlagged)
+            .flatMap(type -> Arrays.stream(Direction.values()).map(direction -> new StemCase(
+                "%s, stem forced %s".formatted(type, direction),
+                () -> List.of(
+                    noteOfType(type, FAR_FROM_MIDDLE_POSITION, new Stem.Forced(direction), Dots.NONE)))));
+        var graceCases = graceTypes()
+            .filter(StemGeometryTest::isFlagged)
+            .map(type -> new StemCase(
+                type.toString(),
+                () -> List.of(
+                    noteOfType(type, GRACE_POSITION, Stem.AUTO, Dots.NONE),
+                    quaver(HOST_POSITION, Stem.AUTO))));
+
+        return Stream.concat(fullSizeCases, graceCases);
+    }
+
+    private static boolean isFlagged(ElementType type) {
+        return type.getFlagGlyph(Direction.UP) != null;
     }
 
     @ParameterizedTest(name = "{0}")

@@ -20,14 +20,13 @@
 
 package songscribe.layout;
 
-import java.awt.geom.Point2D;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -37,8 +36,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
-import songscribe.dom.Direction;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -48,29 +45,26 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
-import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StaffPosition;
-import songscribe.engraving.StemMetrics;
 import songscribe.font.DocumentFonts;
-import songscribe.hit.HitTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
-import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -88,11 +82,13 @@ class LayoutHitTesterTest extends UnitTest {
 
     private static final int FULL_LINE_NOTE_COUNT = 4;
 
-    /** Below the middle line, where a stem points up. The same distance above it, a stem points down. */
-    private static final int UP_STEM_POSITION = 3;
+    /** Farther than the distance between two neighboring notes on a line with room to spare. */
+    private static final double PAST_THE_NEXT_NOTE_SS = 10.0;
 
-    /** Less than half the width of a stem. */
-    private static final double BESIDE_EDGE_SS = 0.01;
+    /** Moves a grace note so near its main note that the two overlap, which spacing alone never does. */
+    private static final double ONTO_THE_MAIN_NOTE_SS = 2.6;
+
+    private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     /** Makes a "?" far wider than a notehead. */
     private static final float LARGE_LYRIC_FONT_SCALE = 4;
@@ -283,20 +279,74 @@ class LayoutHitTesterTest extends UnitTest {
     @EnumSource(LineEnd.class)
     void testAPreviewThatDoesNotFitIsCenteredInTheRoomAfterTheLastElement(LineEnd lineEnd) {
         var line = narrowestSongToFit(lineEnd::song, 0).getLine(0);
+        var boundarySs = lineEnd.boundarySs(line, LineLayouts.layOut(line));
+
+        assertPreviewCenteredInTheRoomAfterTheLastElement(line, crotchet(), boundarySs);
+    }
+
+    @Test
+    void testAPreviewOfABarThatDoesNotFitBeforeACautionaryIsCenteredInTheRoomToTheEndOfTheStaff() {
+        var line = lineTooFullForABarBeforeACautionary(ElementType.DOUBLE_BARLINE);
+
+        assertPreviewCenteredInTheRoomAfterTheLastElement(
+            line, elementOf(ElementType.DOUBLE_BARLINE), line.getSong().getLineWidthSs().value());
+    }
+
+    /** Fails when {@code preview} fits after the last element of {@code line}, which then holds it. */
+    private static void assertPreviewCenteredInTheRoomAfterTheLastElement(
+        Line line, StaffElement preview, double boundarySs) {
+
         var index = insertionIndexPastTheLine(line);
         var layout = LineLayouts.layOut(line);
         var lastElement = line.getElement(index - 1);
-        var preview = crotchet();
-
         var previewXSs = previewXSs(line, preview, LineLayouts.LYRIC_MEASUREMENT);
         var roomBeforeSs = previewXSs - (layout.getElementXSs(lastElement) + lastElement.getGlyphWidthSs());
-        var roomAfterSs = lineEnd.boundarySs(line, layout) - (previewXSs + preview.getGlyphWidthSs());
+        var roomAfterSs = boundarySs - (previewXSs + preview.getGlyphWidthSs());
 
         assertThat(roomBeforeSs).isCloseTo(roomAfterSs, within(TOLERANCE_SS));
+        assertMarkerStandsAt(previewXSs, layout, index, preview);
 
         line.getSong().withModification(() -> line.insertRun(index, List.of(preview)));
 
-        assertThat(committedLineFits(line)).isFalse();
+        assertThat(committedLineFits(line)).as("the line fits with %s", preview.getType()).isFalse();
+    }
+
+    private static void assertMarkerStandsAt(
+        double previewXSs, LayoutResult layout, int index, StaffElement element) {
+
+        assertThat(new LayoutHitTester(layout).insertionMarkerXSs(index, element))
+            .as("the insertion marker")
+            .isCloseTo(previewXSs, within(TOLERANCE_SS));
+    }
+
+    /**
+     * A line in front of a cautionary that draws its own barline, at the widest line width where a bar
+     * after its last note ends past the end of the staff even with every gap at its narrowest.
+     */
+    private static Line lineTooFullForABarBeforeACautionary(ElementType barType) {
+        var narrowestFitSs =
+            narrowestSongToFit(LineEnd.BARLINE_OF_A_CAUTIONARY::song, 0).getLineWidthSs().value();
+        var lineWidthSs = DoubleStream
+            .iterate(narrowestFitSs, widthSs -> widthSs > 0, widthSs -> widthSs - LINE_WIDTH_STEP_SS)
+            .filter(widthSs -> barEndsPastTheStaff(lineBeforeACautionaryAt(widthSs), barType))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("the bar ends inside the staff at every width in the sweep"));
+
+        return lineBeforeACautionaryAt(lineWidthSs);
+    }
+
+    private static Line lineBeforeACautionaryAt(double lineWidthSs) {
+        return atLineWidth(lineWidthSs, LineEnd.BARLINE_OF_A_CAUTIONARY::song).getLine(0);
+    }
+
+    /** Puts the bar on {@code line}. */
+    private static boolean barEndsPastTheStaff(Line line, ElementType barType) {
+        var song = line.getSong();
+        var bar = elementOf(barType);
+        var index = insertionIndexPastTheLine(line);
+        song.withModification(() -> line.insertRun(index, List.of(bar)));
+
+        return LineLayouts.layOut(line).requireElementColumn(bar).getRightEdgeXSs() > song.getLineWidthSs().value();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -310,7 +360,7 @@ class LayoutHitTesterTest extends UnitTest {
             assertThat(layout.isPinnedAtStaffEnd(line.getElement(closingIndex))).as("the bar is pinned").isTrue();
 
             var previewXSs = new LayoutHitTester(layout).previewXSs(
-                closingIndex, closingBarCenterXSs(layout, line), elementOf(type));
+                closingIndex, lastElementCenterXSs(layout, line), elementOf(type));
 
             replaceTheClosingBar(line, type);
 
@@ -349,15 +399,14 @@ class LayoutHitTesterTest extends UnitTest {
         });
     }
 
-    /** Fails when a pointer at that X is not over the bar. */
-    private static double closingBarCenterXSs(LayoutResult layout, Line line) {
-        var closingIndex = line.elementCount() - 1;
-        var closingBar = line.getElement(closingIndex);
-        var centerXSs = layout.getElementXSs(closingBar) + closingBar.getGlyphWidthSs() / 2;
+    /** Fails when a pointer at that X is not over the last element. */
+    private static double lastElementCenterXSs(LayoutResult layout, Line line) {
+        var lastElement = LineLayouts.lastElementOf(line);
+        var centerXSs = layout.getElementXSs(lastElement) + lastElement.getGlyphWidthSs() / 2;
 
         assertThat(new LayoutHitTester(layout).findElementAtXSs(centerXSs))
-            .as("the pointer is over the closing bar")
-            .isEqualTo(closingIndex);
+            .as("the pointer is over the last element")
+            .isEqualTo(line.elementCount() - 1);
 
         return centerXSs;
     }
@@ -368,7 +417,7 @@ class LayoutHitTesterTest extends UnitTest {
         var line = closedLine.overfull();
         var layout = LineLayouts.layOut(line);
         var closingIndex = line.elementCount() - 1;
-        var closingBarCenterSs = closingBarCenterXSs(layout, line);
+        var closingBarCenterSs = lastElementCenterXSs(layout, line);
         var previews = StaffElementFactory.barTypes()
             .map(StaffElementFactory::elementOf)
             .toList();
@@ -383,51 +432,126 @@ class LayoutHitTesterTest extends UnitTest {
         });
     }
 
-    @ParameterizedTest
-    @EnumSource(Direction.class)
-    void testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast(Direction direction) {
-        var staffPosition = direction.isUp() ? UP_STEM_POSITION : -UP_STEM_POSITION;
-        var first = quaver(staffPosition, Stem.AUTO);
-        var last = quaver(staffPosition, Stem.AUTO);
-        var line = SpanFactory.beamedSong(List.of(first, last)).getLine(0);
-        var beam = line.spanRegistry().findBeamAt(0);
+    /** Which part of an element a preview over that element shares with it. */
+    private enum SharedPart {
+        CENTER {
+            @Override
+            double xSs(double leftXSs, double widthSs) {
+                return leftXSs + widthSs / 2;
+            }
+        },
+        RIGHT_EDGE {
+            @Override
+            double xSs(double leftXSs, double widthSs) {
+                return leftXSs + widthSs;
+            }
+        };
 
-        assertThat(beam).as("the notes are beamed").isNotNull();
-
-        var layout = LineLayouts.layOut(line);
-        var beamLayout = layout.requireBeamLayout(beam);
-
-        assertThat(beamLayout.direction()).isEqualTo(direction);
-
-        var columns = layout.lineColumns();
-        var firstStemLeftXSs = columns.stemCenterXSs(first, direction) - StemMetrics.halfWidthSs();
-        var lastStemRightXSs = columns.stemCenterXSs(last, direction) + StemMetrics.halfWidthSs();
-        var regionMarginSs = DocumentScale.toSs(HitRegionBuilder.INCLUSIVE_EDGE_MARGIN).value();
-        var target = new HitTarget.Beam(beam);
-
-        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs + BESIDE_EDGE_SS))
-            .as("just inside the left edge of the first stem")
-            .isEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs - BESIDE_EDGE_SS))
-            .as("just outside the left edge of the first stem")
-            .isNotEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - BESIDE_EDGE_SS))
-            .as("just inside the right edge of the last stem")
-            .isEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs + regionMarginSs + BESIDE_EDGE_SS))
-            .as("just outside the right edge of the last stem")
-            .isNotEqualTo(target);
+        abstract double xSs(double leftXSs, double widthSs);
     }
 
-    /** What a click at {@code xSs} finds, halfway through the thickness of a single beam. */
-    private static @Nullable HitTarget hitOnBeam(
-        LayoutResult layout, LayoutResult.BeamLayout beamLayout, double xSs) {
+    /** The mouse is over the last element of {@code line}. */
+    private record HoverCase(String description, Supplier<Line> line, StaffElement preview, SharedPart sharedPart) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
-        // The beam is on the side of its outer edge that the noteheads are on.
-        var halfwaySs = -beamLayout.direction().ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2;
-        var ySs = beamLayout.line().yAtSs(xSs) + halfwaySs;
+    static Stream<HoverCase> hoverCases() {
+        return Stream.of(
+            new HoverCase(
+                "over a note", () -> lineEndingIn(crotchet()), elementOf(ElementType.SEMIBREVE), SharedPart.CENTER),
+            new HoverCase(
+                "over a rest", () -> lineEndingIn(crotchetRest()), elementOf(ElementType.SEMIBREVE), SharedPart.CENTER),
+            new HoverCase(
+                "a note over the final barline",
+                () -> LineEnd.FINAL_BARLINE.song().getLine(0), crotchet(), SharedPart.RIGHT_EDGE),
+            new HoverCase(
+                "a note over a pinned bar in front of a cautionary",
+                () -> LineEnd.BARLINE_BEFORE_A_CAUTIONARY.song().getLine(0), crotchet(), SharedPart.CENTER));
+    }
 
-        return HitRegionBuilder.build(layout.lineColumns().line(), layout).hitTest(new Point2D.Double(xSs, ySs));
+    @ParameterizedTest
+    @MethodSource("hoverCases")
+    void testAPreviewOverAnElementIsPlacedOnThatElementWhateverTheInsertionIndex(HoverCase hoverCase) {
+        var line = hoverCase.line().get();
+        var layout = LineLayouts.layOut(line);
+        var hovered = LineLayouts.lastElementOf(line);
+        var preview = hoverCase.preview();
+        var hoveredWidthSs = hovered.getGlyphWidthSs();
+        var previewWidthSs = preview.getGlyphWidthSs();
+
+        assertThat(layout.isPinnedAtStaffEnd(hovered)).as("a bar is pinned").isEqualTo(hovered.getType().isBar());
+        assertThat(previewWidthSs)
+            .as("the widths differ, so that the centers and the edges cannot both agree")
+            .isNotCloseTo(hoveredWidthSs, within(TOLERANCE_SS));
+
+        // The insertion index of the first element, which is not the one under the mouse.
+        var previewXSs = new LayoutHitTester(layout).previewXSs(0, lastElementCenterXSs(layout, line), preview);
+        var sharedPart = hoverCase.sharedPart();
+
+        assertThat(sharedPart.xSs(previewXSs, previewWidthSs))
+            .isCloseTo(sharedPart.xSs(layout.getElementXSs(hovered), hoveredWidthSs), within(TOLERANCE_SS));
+    }
+
+    private static Line lineEndingIn(StaffElement lastElement) {
+        return lineNotLastInItsSong(draft -> {
+            draft.append(crotchet());
+            draft.append(lastElement);
+        });
+    }
+
+    @Test
+    void testAnElementIsFoundWhenTheElementBeforeItIsMovedPastIt() {
+        var moved = StaffElementFactory.movedSideways(crotchet(), PAST_THE_NEXT_NOTE_SS);
+        var next = crotchet();
+        var line = lineNotLastInItsSong(draft -> {
+            draft.append(moved);
+            draft.append(next);
+        });
+        var layout = LineLayouts.layOut(line);
+        var nextColumn = layout.requireElementColumn(next);
+
+        assertThat(layout.getElementXSs(moved))
+            .as("the whole of the next note, and so the mouse, is left of the moved note")
+            .isGreaterThan(nextColumn.getRightEdgeXSs());
+
+        assertThat(new LayoutHitTester(layout).findElementAtXSs(nextColumn.getNoteheadCenterXSs()))
+            .isEqualTo(line.getElementIndex(next));
+    }
+
+    @Test
+    void testAGraceNoteIsFoundWhereItOverlapsItsMainNote() {
+        var graceNote = StaffElementFactory.movedSideways(graceQuaver(), ONTO_THE_MAIN_NOTE_SS);
+        var mainNote = crotchet();
+        var line = lineNotLastInItsSong(draft -> {
+            draft.append(graceNote);
+            draft.append(mainNote);
+        });
+        var layout = LineLayouts.layOut(line);
+        var graceColumn = layout.requireElementColumn(graceNote);
+        var mainColumn = layout.requireElementColumn(mainNote);
+        var overlapLeftXSs = Math.max(graceColumn.getXSs(), mainColumn.getXSs());
+        var overlapRightXSs = Math.min(graceColumn.getRightEdgeXSs(), mainColumn.getRightEdgeXSs());
+
+        assertThat(overlapLeftXSs).as("the areas overlap").isLessThan(overlapRightXSs);
+
+        assertThat(new LayoutHitTester(layout).findElementAtXSs((overlapLeftXSs + overlapRightXSs) / 2))
+            .isEqualTo(line.getElementIndex(graceNote));
+    }
+
+    @Test
+    void testAnAccidentalIsNoPartOfTheAreaOfItsNote() {
+        var note = note(APPENDED_POSITION, Accidental.SHARP);
+        var layout = LineLayouts.layOut(lineNotLastInItsSong(draft -> draft.append(note)));
+        var column = layout.requireElementColumn(note);
+        var leftEdgeXSs = column.getLeftEdgeXSs();
+        var originXSs = column.getXSs();
+
+        assertThat(leftEdgeXSs).as("the accidental stands in front of the note").isLessThan(originXSs);
+
+        assertThat(new LayoutHitTester(layout).findElementAtXSs((leftEdgeXSs + originXSs) / 2)).isNull();
     }
 
     /** A line with no final barline, which only the last line of a song ends with. */
@@ -472,6 +596,8 @@ class LayoutHitTesterTest extends UnitTest {
 
         var index = insertionIndexPastTheLine(line);
         var previewXSs = previewXSs(line, appended, lyricMeasurement);
+
+        assertMarkerStandsAt(previewXSs, LineLayouts.layOut(line, lyricMeasurement), index, appended);
 
         line.getSong().withModification(() -> line.insertRun(index, List.of(appended)));
 

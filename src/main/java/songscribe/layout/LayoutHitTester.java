@@ -42,9 +42,6 @@ import songscribe.dom.StaffElement;
  * barline is the bar that ends the song, a bar in front of a cautionary key signature, or the barline
  * that a cautionary draws. A bar takes the place of the barline that a cautionary draws, so the room
  * for a bar goes on to the end of the staff.
- * <p>
- * A click finds a beam from the outer edge of its first stem to the outer edge of its last stem, which
- * is where the beam is drawn.
  */
 public final class LayoutHitTester {
 
@@ -101,8 +98,8 @@ public final class LayoutHitTester {
     }
 
     /**
-     * Only X is checked. The hit zone is the glyph body, {@link ElementColumn#getXSs()} to
-     * {@link ElementColumn#getRightEdgeXSs()}, so a leading accidental is not part of its element.
+     * Only X is checked. The area of an element reaches from its origin over its flag, its dots and the
+     * room for a fall, and an accidental in front of it is not part of it.
      * <p>
      * On an overlap the lower index wins: a grace note's column can overlap its host's, and the
      * grace note precedes its host.
@@ -110,14 +107,12 @@ public final class LayoutHitTester {
      * @return {@code null} if mouseXSs is not within any element column's bounds
      */
     public @Nullable Integer findElementAtXSs(double mouseXSs) {
+        // The columns are not always in order of X, because a stored offset can move a note past the next
+        // one, so a column that starts right of the mouse does not end the search.
         for (var i = 0; i < line.elementCount(); i++) {
             var column = layoutResult.requireElementColumn(line.getElement(i));
 
-            if (mouseXSs < column.getXSs()) {
-                break;
-            }
-
-            if (mouseXSs <= column.getRightEdgeXSs()) {
+            if (mouseXSs >= column.getXSs() && mouseXSs <= column.getRightEdgeXSs()) {
                 return i;
             }
         }
@@ -201,38 +196,34 @@ public final class LayoutHitTester {
 
     /** @return {@code null} when the mouse is over no element */
     private @Nullable Double onHoveredElementXSs(double mouseXSs, StaffElement previewElement) {
-        // The loop includes the terminal so hovering over it snaps the preview to its position.
-        for (var i = 0; i < line.elementCount(); i++) {
-            var element = line.getElement(i);
-            var column = layoutResult.requireElementColumn(element);
-            var elementXSs = column.getXSs();
-            var rightEdgeXSs = elementXSs + column.getRightExtentSs();
+        var hoveredIndex = findElementAtXSs(mouseXSs);
 
-            if (mouseXSs >= elementXSs && mouseXSs <= rightEdgeXSs) {
-                // The layout fixes the right edge of a pinned bar, so a wider or narrower
-                // replacement keeps that edge (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE).
-                if (layoutResult.isPinnedAtStaffEnd(element)
-                    && (line.isTerminalAt(i) || previewElement.getType().isBar())) {
-
-                    var measuredPreview = new ElementColumn.MeasuredElement(
-                        previewElement, previewElement.getGlyphWidthSs());
-
-                    return rightEdgeXSs
-                        - ElementColumn.Extents.of(measuredPreview, Beaming.UNBEAMED).right().fullSs();
-                }
-
-                // Center the preview's glyph on the hovered element's glyph rather than
-                // aligning the two origins: a preview narrower than what it would replace —
-                // a thin barline over a notehead — otherwise sits against that element's
-                // left edge instead of on it. Both widths are measured the same
-                // way, so a preview of the hovered element's own type still lands exactly
-                // on it.
-                return centeredInRoomSs(
-                    elementXSs, elementXSs + element.getGlyphWidthSs(), previewElement);
-            }
+        if (hoveredIndex == null) {
+            return null;
         }
 
-        return null;
+        var element = line.getElement(hoveredIndex);
+        var column = layoutResult.requireElementColumn(element);
+
+        // The layout fixes the right edge of a pinned bar, so a wider or narrower replacement keeps
+        // that edge (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE).
+        if (layoutResult.isPinnedAtStaffEnd(element)
+            && (line.isTerminalAt(hoveredIndex) || previewElement.getType().isBar())) {
+
+            var measuredPreview = new ElementColumn.MeasuredElement(
+                previewElement, previewElement.getGlyphWidthSs());
+
+            return column.getRightEdgeXSs()
+                - ElementColumn.Extents.of(measuredPreview, Beaming.UNBEAMED).right().fullSs();
+        }
+
+        // Center the preview's glyph on the hovered element's glyph rather than aligning the two
+        // origins: a preview narrower than what it would replace — a thin barline over a notehead —
+        // otherwise sits against that element's left edge instead of on it. Both widths are measured
+        // the same way, so a preview of the hovered element's own type still lands exactly on it.
+        var elementXSs = column.getXSs();
+
+        return centeredInRoomSs(elementXSs, elementXSs + element.getGlyphWidthSs(), previewElement);
     }
 
     private boolean isBarBeforeCautionaryAt(int index) {
@@ -240,11 +231,9 @@ public final class LayoutHitTester {
             && layoutResult.cautionaryPlacement() instanceof CautionaryKeySignature.Placement.AccidentalsOnly;
     }
 
-    /**
-     * Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
-     * either, so this does not ask whether the layout pins the bar.
-     */
     private int lastInsertionIndex() {
+        // Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
+        // either, so this does not ask whether the layout pins the bar.
         var lastIndex = line.elementCount() - 1;
 
         return isBarBeforeCautionaryAt(lastIndex) ? lastIndex : line.effectiveElementCount();

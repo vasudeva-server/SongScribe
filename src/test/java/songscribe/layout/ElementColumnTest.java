@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -34,9 +35,12 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
+import songscribe.engraving.StemMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
@@ -48,6 +52,20 @@ class ElementColumnTest extends UnitTest {
 
     /** Any height, for a neighbor that only has to end or begin at an edge of the flag. */
     private static final double NEIGHBOR_HEIGHT_SS = 1.0;
+
+    /** Far enough from the middle line that an unbeamed auto stem is longer than standard. */
+    private static final int FAR_FROM_MIDDLE_POSITION = 10;
+
+    private static final int OFF_MIDDLE_POSITION = 4;
+
+    /** The staff positions of the notes of one row, and the direction their stems take. */
+    private record StemCase(String description, int farPosition, int offPosition, Direction direction) {}
+
+    private static Stream<StemCase> stemCases() {
+        return Stream.of(
+            new StemCase("up stems", FAR_FROM_MIDDLE_POSITION, OFF_MIDDLE_POSITION, Direction.UP),
+            new StemCase("down stems", -FAR_FROM_MIDDLE_POSITION, -OFF_MIDDLE_POSITION, Direction.DOWN));
+    }
 
     private enum Charge {
         NOTEHEAD,
@@ -110,5 +128,44 @@ class ElementColumnTest extends UnitTest {
 
         assertThat(column.getRightExtentFacingSs(facingCase.neighborOfFlag().apply(flag)))
             .isCloseTo(expectedSs, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stemCases")
+    void testAnUnbeamedColumnsStemSideEdgeIsTheStoredStemTip(StemCase stemCase) {
+        var note = quaver(stemCase.farPosition(), Stem.AUTO);
+        assertThat(note.direction()).isEqualTo(stemCase.direction());
+        var line = songOfLines(List.of(List.of(note))).getLine(0);
+
+        var stemLayout = LineLayouts.layOut(line).requireStemLayout(note);
+        var column = LineLayouts.columnsOf(line).columns().getFirst();
+
+        assertThat(stemSideEdgeYSs(column, note))
+            .isCloseTo(stemLayout.tipYSs(), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stemCases")
+    void testABeamedColumnsStemSideEdgeIsAStemOfStandardLength(StemCase stemCase) {
+        var notes =
+            List.of(quaver(stemCase.farPosition(), Stem.AUTO), quaver(stemCase.offPosition(), Stem.AUTO));
+        var line = beamedSong(notes).getLine(0);
+        var columns = LineLayouts.columnsOf(line).columns();
+
+        for (var i = 0; i < notes.size(); i++) {
+            var note = notes.get(i);
+            assertThat(note.direction()).as("note %d", i).isEqualTo(stemCase.direction());
+            var standardLenSs = StemMetrics.STEM_LENGTH_SS;
+            var headYSs = note.getStaffPosition().toSs();
+            var expectedTipYSs = note.direction().isUp() ? headYSs - standardLenSs : headYSs + standardLenSs;
+
+            assertThat(stemSideEdgeYSs(columns.get(i), note)).as("note %d", i)
+                .isCloseTo(expectedTipYSs, within(TOLERANCE_SS));
+        }
+    }
+
+    private static double stemSideEdgeYSs(ElementColumn column, NoteElement note) {
+        var band = column.absoluteBand();
+        return note.direction().isUp() ? band.topSs() : band.bottomSs();
     }
 }

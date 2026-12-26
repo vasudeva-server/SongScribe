@@ -40,11 +40,6 @@ import songscribe.hit.HitTarget;
 /**
  * Turns a finished {@link LayoutResult} into the line's {@link HitRegistry}. How a region resolves
  * against the ones it overlaps is declared on {@link HitTarget}.
- *
- * <p><b>Registration happens at layout, never at render</b>, so a hit test before the first paint
- * still answers.
- *
- * <p>Coordinates are in the layout space of {@link songscribe.hit.HitRegistry}.
  */
 public final class HitRegionBuilder {
 
@@ -54,12 +49,19 @@ public final class HitRegionBuilder {
     private static final DocPx SLIDE_HIT_THICKNESS = new DocPx(8.0);
 
     /** How far a rectangular hit region's right and bottom edges reach past the extent they name. */
-    static final DocPx INCLUSIVE_EDGE_MARGIN = new DocPx(1.0);
+    public static final DocPx INCLUSIVE_EDGE_MARGIN = new DocPx(1.0);
 
     private HitRegionBuilder() {
     }
 
-    /** @param layoutResult the layout of {@code line} */
+    /**
+     * @param layoutResult the layout of {@code line}
+     * @invariant a beam is found from the outer edge of its first stem to the outer edge of its last stem
+     * @invariant the region of a hairpin, an ending and an articulation also covers the gap between the
+     *     mark and what it stands clear of
+     * @invariant the right and bottom edges of a rectangular region reach {@link #INCLUSIVE_EDGE_MARGIN}
+     *     past the extent drawn, because a Java rectangle does not contain its own right and bottom edges
+     */
     public static HitRegistry build(Line line, LayoutResult layoutResult) {
         var builder = HitRegistry.builder();
 
@@ -112,21 +114,13 @@ public final class HitRegionBuilder {
 
     private static void addHairpins(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().plainsOf(Hairpin.class)) {
-            var layout = entry.getValue();
-            addRegion(
-                builder,
-                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
-                new HitTarget.Hairpin(entry.getKey()));
+            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Hairpin(entry.getKey()));
         }
     }
 
     private static void addEndings(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().endings().entrySet()) {
-            var layout = entry.getValue();
-            addRegion(
-                builder,
-                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
-                new HitTarget.Ending(entry.getKey()));
+            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Ending(entry.getKey()));
         }
     }
 
@@ -173,15 +167,15 @@ public final class HitRegionBuilder {
                 var layout = decorationLayouts.requirePlain(articulation);
                 addRegion(
                     builder,
-                    decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
+                    layout.clearedRectSs(),
                     new HitTarget.Articulation(note, articulation.getType()));
             }
         }
     }
 
     /**
-     * Attachments take the bare box, with no margin: widening the largest targets in the score
-     * would steal clicks from the notes under them. See {@link #decorationHitRectSs}.
+     * Attachments take the bare box, without the gap to what they stand clear of: widening the largest
+     * targets in the score would steal clicks from the notes under them.
      */
     private static void addAttachments(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         var decorationLayouts = layoutResult.decorationLayouts();
@@ -196,11 +190,7 @@ public final class HitRegionBuilder {
 
     private static void addTrills(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().plainsOf(Trill.class)) {
-            var layout = entry.getValue();
-            addRegion(
-                builder,
-                decorationHitRectSs(layout.inkRectSs(), layout.marginSs()),
-                new HitTarget.Trill(entry.getKey()));
+            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Trill(entry.getKey()));
         }
     }
 
@@ -260,16 +250,6 @@ public final class HitRegionBuilder {
             layoutResult.staffHeader().rightEdgeXSs(),
             2 * STAFF_HIT_RADIUS_SS);
         addRegion(builder, rectSs, new HitTarget.StaffLine());
-    }
-
-    /**
-     * The margin is part of the clickable area for thin markings only. Attachments take the bare
-     * box; see {@link #addAttachments}.
-     */
-    private static Rectangle2D.Double decorationHitRectSs(Rectangle2D.Double inkRectSs, double marginSs) {
-        inkRectSs.height += marginSs;
-
-        return inkRectSs;
     }
 
     /** A tilted bracket takes in no empty corners, and the whole tuplet is one target. */

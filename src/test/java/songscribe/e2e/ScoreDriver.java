@@ -84,7 +84,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 final class ScoreDriver {
 
-    /** The line that the drivers of a single-line fixture read and build. */
     static final int FIRST_LINE = 0;
 
     static final int SECOND_LINE = 1;
@@ -96,19 +95,22 @@ final class ScoreDriver {
     static final StaffPosition MIDDLE_STAFF_LINE = new StaffPosition(0);
 
     /** Where a click lands on an empty line, measured from the line's left edge. */
-    private static final int EMPTY_LINE_X_VIEW_PX = 80;
+    private static final ViewPx EMPTY_LINE_X = new ViewPx(80);
 
     /** How far past the last element of a line a click lands, to insert after it. */
-    private static final int PAST_LAST_ELEMENT_X_VIEW_PX = 30;
+    private static final ViewPx PAST_LAST_ELEMENT_OFFSET = new ViewPx(30);
 
-    /** How far left of an element's layout position a click lands, to insert before it. */
-    private static final int BEFORE_ELEMENT_X_VIEW_PX = 10;
+    /**
+     * Where a click lands to insert before an element, as an offset from its layout position. It is
+     * negative because the click lands to the left.
+     */
+    private static final ViewPx BEFORE_ELEMENT_OFFSET = new ViewPx(-10);
 
     /**
      * How far right of an element's right edge a click lands, to insert after it. It is near enough
      * that a narrow preview, centered in the gap to the next element, does not cover the pointer.
      */
-    private static final int AFTER_ELEMENT_X_VIEW_PX = 4;
+    private static final ViewPx AFTER_ELEMENT_OFFSET = new ViewPx(4);
 
     /** How far past the clef's left edge a click on a staff header lands. */
     private static final double INTO_CLEF_SS = 1.0;
@@ -230,7 +232,6 @@ final class ScoreDriver {
         app.shiftClickAt(elementScreenPoint(last));
     }
 
-    /** Selects the line with a click on its staff header. */
     void selectLine(int lineIndex) {
         enterSelectMode();
         app.clickAt(staffHeaderPoint(lineIndex));
@@ -416,11 +417,11 @@ final class ScoreDriver {
      * The position is measured from the line's left edge. It reads a live line component, so call
      * it on the event thread.
      */
-    private ViewPx offsetFromElement(LineComponent lineComponent, int elementIndex, int offsetViewPx) {
+    private ViewPx offsetFromElement(LineComponent lineComponent, int elementIndex, ViewPx offset) {
         var element = lineComponent.getLine().getElement(elementIndex);
         var elementXSs = lineComponent.requireLayoutResult().getElementXSs(element);
 
-        return new ViewPx(toViewPx(elementXSs).value() + offsetViewPx);
+        return new ViewPx(toViewPx(elementXSs).value() + offset.value());
     }
 
     /** The box around the hit region of the element, in the pixels of its line component. */
@@ -479,8 +480,8 @@ final class ScoreDriver {
             var lineComponent = lineComponentOf(lineIndex);
             var elementCount = lineComponent.getLine().effectiveElementCount();
             var x = elementCount == 0
-                ? new ViewPx(EMPTY_LINE_X_VIEW_PX)
-                : offsetFromElement(lineComponent, elementCount - 1, PAST_LAST_ELEMENT_X_VIEW_PX);
+                ? EMPTY_LINE_X
+                : offsetFromElement(lineComponent, elementCount - 1, PAST_LAST_ELEMENT_OFFSET);
 
             return screenPointOnLine(lineComponent, x, staffPosition);
         });
@@ -545,7 +546,7 @@ final class ScoreDriver {
     Point insertionPointBefore(ElementLocation location, StaffPosition staffPosition) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(location.lineIndex());
-            var x = offsetFromElement(lineComponent, location.elementIndex(), -BEFORE_ELEMENT_X_VIEW_PX);
+            var x = offsetFromElement(lineComponent, location.elementIndex(), BEFORE_ELEMENT_OFFSET);
 
             return screenPointOnLine(lineComponent, x, staffPosition);
         });
@@ -562,7 +563,7 @@ final class ScoreDriver {
             var lineComponent = lineComponentOf(location.lineIndex());
             var element = lineComponent.getLine().getElement(location.elementIndex());
             var column = Objects.requireNonNull(lineComponent.requireLayoutResult().getElementColumn(element));
-            var x = new ViewPx(toViewPx(column.getRightEdgeXSs()).value() + AFTER_ELEMENT_X_VIEW_PX);
+            var x = new ViewPx(toViewPx(column.getRightEdgeXSs()).value() + AFTER_ELEMENT_OFFSET.value());
 
             return screenPointOnLine(lineComponent, x, staffPosition);
         });
@@ -607,7 +608,6 @@ final class ScoreDriver {
         return EditModeManager.getGraceModeManager().canPlaceHost();
     }
 
-    /** What decides whether the preview overlays show, for the description of an assertion. */
     String describePreview() {
         return AppDriver.readOnEventThread(() -> "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
             canPlaceHost(), EditModeManager.isPreviewElementVisible(), PreviewElementManager.hover()));

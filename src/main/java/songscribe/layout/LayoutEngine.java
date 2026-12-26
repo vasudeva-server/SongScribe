@@ -68,8 +68,9 @@ public class LayoutEngine {
     }
 
     /**
-     * @param line              must be in its song, since its position is read from
-     *                          {@link Line#isFirst()} and {@link Line#isLast()}
+     * @param line              must be in its song, because only the first line of a song has the song's
+     *                          tempo mark and the credits above it, and only the last line ends with
+     *                          the final barline at the end of the staff
      * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()},
      *                          or {@link LyricLayoutBuilder.EnteringMark#NONE} for the first line
      */
@@ -99,9 +100,7 @@ public class LayoutEngine {
     }
 
     /**
-     * The layout of a line with some of its elements moved, for a preview.
-     *
-     * @param committed         a result of {@link #layout}, whose line holds the elements that it laid out
+     * @param committed        a result of {@link #layout}, whose line holds the elements that it laid out
      * @param enteringLyricMark the mark that {@code committed} was laid out with
      * @invariant each element stands {@link ColumnDisplacement#shiftSsAt} of its index right of its X in
      *     {@code committed}
@@ -109,6 +108,7 @@ public class LayoutEngine {
      *     height that it has there
      * @invariant the horizontal extent of each mark is what the rule of that mark gives for the displaced
      *     columns
+     * @invariant the song's tempo mark and the credits stand where they stand in {@code committed}
      */
     public static LayoutResult displaced(
         LayoutResult committed, ColumnDisplacement displacement, LyricLayoutBuilder.EnteringMark enteringLyricMark) {

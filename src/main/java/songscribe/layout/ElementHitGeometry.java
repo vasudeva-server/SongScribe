@@ -26,10 +26,7 @@ import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.StaffElement;
 
-/**
- * The clickable rectangle of a note head, in the layout space of
- * {@link songscribe.hit.HitRegistry}.
- */
+/** The clickable rectangle of a staff element. */
 public final class ElementHitGeometry {
 
     /**

@@ -6,6 +6,7 @@ Read `LintRule` first.
 
 - `songscribe.lint`
 - `LintInputsDidChangeNotification`
+- `LintMarkGeometry`
 - `AnnotationSquiggle`
 - `LintCallout`
 - `LintCalloutController`

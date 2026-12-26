@@ -22,16 +22,15 @@ package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
 
+import songscribe.dom.Direction;
 import songscribe.dom.UserOffset;
 
 /**
- * The positioned bounds of a single decoration, in staff spaces: {@link #xSs} and {@link #ySs} are
- * the left and top of its box, the X from the left edge of the line and the Y down from the middle
- * staff line.
+ * The positioned bounds of a single decoration: {@link #xSs} and {@link #ySs} are the left and the top
+ * of its box.
  */
 public sealed interface DecorationLayout
-    permits DecorationLayout.Plain, DecorationLayout.Typeset, DecorationLayout.Volta,
-            TupletGeometry.BracketFrame {
+    permits DecorationLayout.Cleared, DecorationLayout.Typeset, TupletGeometry.BracketFrame {
 
     double xSs();
 
@@ -61,11 +60,35 @@ public sealed interface DecorationLayout
     DecorationLayout shiftedBy(UserOffset offset);
 
     /**
-     * The box of a mark that has an intrinsic height.
+     * The gap that stacking left between a mark and what the mark stands clear of.
      *
-     * @param marginSs the clearance that stacking left between the mark and what it stands clear of
+     * @param side the side of the mark on which the gap lies
      */
-    record Plain(Footprint footprint, VerticalBand band, double marginSs) implements DecorationLayout {
+    record Clearance(Direction side, double depthSs) {}
+
+    /** The layout of a mark that has one gap, on one side, to what it stands clear of. */
+    sealed interface Cleared extends DecorationLayout permits Plain, Volta {
+
+        Clearance clearance();
+
+        /** @return a new rectangle, the drawn box together with the gap of {@link #clearance} */
+        default Rectangle2D.Double clearedRectSs() {
+            var rectSs = inkRectSs();
+            var clearance = clearance();
+            var depthSs = clearance.depthSs();
+
+            if (clearance.side().isUp()) {
+                rectSs.y -= depthSs;
+            }
+
+            rectSs.height += depthSs;
+
+            return rectSs;
+        }
+    }
+
+    /** The box of a mark that has an intrinsic height. */
+    record Plain(Footprint footprint, VerticalBand band, Clearance clearance) implements Cleared {
 
         @Override
         public double xSs() {
@@ -90,12 +113,12 @@ public sealed interface DecorationLayout
         @Override
         public Plain shiftedBy(UserOffset offset) {
             return new Plain(
-                footprint.shiftedBy(offset.xSs().value()), band.shiftedBy(offset.ySs().value()), marginSs);
+                footprint.shiftedBy(offset.xSs().value()), band.shiftedBy(offset.ySs().value()), clearance);
         }
 
         /** The vertical values stay. */
         public Plain movedTo(Footprint movedFootprint) {
-            return new Plain(movedFootprint, band, marginSs);
+            return new Plain(movedFootprint, band, clearance);
         }
     }
 
@@ -130,10 +153,9 @@ public sealed interface DecorationLayout
     /**
      * The layout of an ending. The horizontal bounds are the outer edges of the brackets' ink.
      *
-     * @param marginSs the clearance that stacking left between the brackets and what they stand clear of
      * @param brackets the ending's two brackets, in the line's layout space
      */
-    record Volta(double ySs, double marginSs, BracketRange.Pair brackets) implements DecorationLayout {
+    record Volta(double ySs, Clearance clearance, BracketRange.Pair brackets) implements Cleared {
 
         @Override
         public double xSs() {
@@ -152,12 +174,12 @@ public sealed interface DecorationLayout
 
         @Override
         public Volta shiftedBy(UserOffset offset) {
-            return new Volta(ySs + offset.ySs().value(), marginSs, brackets.shiftedBy(offset.xSs().value()));
+            return new Volta(ySs + offset.ySs().value(), clearance, brackets.shiftedBy(offset.xSs().value()));
         }
 
         /** The vertical values stay. */
         public Volta movedTo(BracketRange.Pair movedBrackets) {
-            return new Volta(ySs, marginSs, movedBrackets);
+            return new Volta(ySs, clearance, movedBrackets);
         }
     }
 }

@@ -20,6 +20,9 @@
 
 package songscribe.layout;
 
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +35,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
+import songscribe.engraving.StaffPosition;
 import songscribe.layout.stacking.NoteAttachedStacker;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,38 +46,37 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * The articulations of a previewed note stand where those of the same note in a line do
- * ({@link songscribe.ui.renderer.ElementFrame#decorationLayoutsFor}).
+ * ({@link NoteAttachedStacker#computePreviewDecorationLayouts}).
  */
 class PreviewArticulationTest extends UnitTest {
 
-    /**
-     * @param staffPosition inside the staff, or so far outside it on the side of the articulations that
-     *                      the note and not the staff line decides how far out they stand
-     */
-    private record PreviewCase(String description, int staffPosition, Direction stemDirection) {
+    private record PreviewCase(
+        int staffPosition, Direction stemDirection, Set<ArticulationType> articulationTypes) {
 
         NoteElement articulatedNote() {
             var note = note(staffPosition, new Stem.Forced(stemDirection));
 
-            for (var type : ArticulationType.values()) {
+            for (var type : articulationTypes) {
                 ElementWrite.writeDetached(note, new ElementWrite.PutArticulation(new Articulation(type)));
             }
 
             return note;
         }
-
-        @Override
-        public String toString() {
-            return description;
-        }
     }
 
     static Stream<PreviewCase> previewCases() {
-        return Stream.of(
-            new PreviewCase("a stem up, inside the staff", 1, Direction.UP),
-            new PreviewCase("a stem up, far below the staff", 8, Direction.UP),
-            new PreviewCase("a stem down, inside the staff", -1, Direction.DOWN),
-            new PreviewCase("a stem down, far above the staff", -8, Direction.DOWN));
+        return IntStream.rangeClosed(StaffPosition.MIN.value(), StaffPosition.MAX.value())
+            .boxed()
+            .flatMap(staffPosition -> Stream.of(Direction.values())
+                .flatMap(stemDirection -> articulationCombinations()
+                    .map(types -> new PreviewCase(staffPosition, stemDirection, types))));
+    }
+
+    /** Each articulation alone, and all of them together. */
+    private static Stream<Set<ArticulationType>> articulationCombinations() {
+        return Stream.concat(
+            Stream.of(ArticulationType.values()).map(EnumSet::of),
+            Stream.of(EnumSet.allOf(ArticulationType.class)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -84,7 +87,7 @@ class PreviewArticulationTest extends UnitTest {
         var layout = LineLayouts.layOut(buildSong(line -> line.append(lineNote)).getLine(0));
         var previewLayouts = NoteAttachedStacker.computePreviewDecorationLayouts(previewNote);
 
-        assertThat(ArticulationType.values()).allSatisfy(type -> {
+        assertThat(testCase.articulationTypes()).allSatisfy(type -> {
             var inLine = placementOf(lineNote, type, layout.decorationLayouts());
             var inPreview = placementOf(previewNote, type, previewLayouts);
 

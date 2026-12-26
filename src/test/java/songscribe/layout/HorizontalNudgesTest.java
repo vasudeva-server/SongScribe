@@ -148,6 +148,8 @@ class HorizontalNudgesTest extends UnitTest {
                 List.of(0.0, 0.0, -CROSSING_NUDGE_SS), Set.of(2), Set.of(1)),
             new NudgeCase("the first note moved past a middle note moved a little right",
                 List.of(CROSSING_NUDGE_SS, SMALL_NUDGE_SS, 0.0), Set.of(0), Set.of(0)),
+            new NudgeCase("the first and last notes moved past each other",
+                List.of(CROSSING_NUDGE_SS, 0.0, -CROSSING_NUDGE_SS), Set.of(0, 2), Set.of(0, 1)),
             new NudgeCase("every note but the last moved right",
                 List.of(CROSSING_NUDGE_SS, CROSSING_NUDGE_SS, 0.0), Set.of(0, 1), Set.of(0, 1)),
             new NudgeCase("every note but the first moved left",

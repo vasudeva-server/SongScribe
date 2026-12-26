@@ -36,8 +36,8 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
-import songscribe.layout.ElementHitGeometry;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.LintMarkGeometry;
 import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
@@ -156,45 +156,15 @@ class LineSelectionHandler {
     ) {
         var mark = target == null ? null : lintMarkOf(target, report);
 
-        if (mark == null) {
-            return null;
-        }
-
-        return new LintMarkHit(mark, markBoundsSs(mark, layoutResult));
+        return mark == null ? null : hitOn(mark, layoutResult);
     }
 
     LintMarkHit lintMarkHit(LintMark mark) {
-        return new LintMarkHit(mark, markBoundsSs(mark, lc.requireLayoutResult()));
+        return hitOn(mark, lc.requireLayoutResult());
     }
 
-    /**
-     * The box is in the layout space of {@link songscribe.hit.HitRegistry}, before the registry's
-     * inclusive edge margin.
-     */
-    static Rectangle2D markBoundsSs(LintMark mark, LayoutResult layoutResult) {
-        return switch (mark) {
-            case LintMark.Flagged flagged -> ElementHitGeometry.elementHitRectSs(layoutResult, flagged.element());
-
-            case LintMark.FlaggedAnnotation flaggedAnnotation -> {
-                var annotation = flaggedAnnotation.element().findAttachment(AttachmentKind.ANNOTATION);
-
-                if (annotation == null) {
-                    throw new IllegalStateException("layout has no annotation for lint mark: " + mark);
-                }
-
-                yield layoutResult.decorationLayouts().requireAnnotation(annotation).inkRectSs();
-            }
-
-            case LintMark.MissingLyric missingLyric -> {
-                var placeholder = layoutResult.getLyricPlaceholder(missingLyric.element());
-
-                if (placeholder == null) {
-                    throw new IllegalStateException("layout draws no \"?\" for lint mark: " + mark);
-                }
-
-                yield layoutResult.lyricBoxRectSs(placeholder);
-            }
-        };
+    private static LintMarkHit hitOn(LintMark mark, LayoutResult layoutResult) {
+        return new LintMarkHit(mark, LintMarkGeometry.boundsSs(mark, layoutResult));
     }
 
     /**

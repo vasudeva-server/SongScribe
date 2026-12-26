@@ -21,7 +21,6 @@
 package songscribe.layout.stacking;
 
 import songscribe.dom.Direction;
-import songscribe.dom.Key;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
@@ -96,17 +95,6 @@ public final class StackingUtils {
         var footprint = new Footprint(boundsSs.leftSs(), boundsSs.widthSs());
         extents.reserve(Direction.UP, footprint, boundsSs.topSs());
         extents.reserve(Direction.DOWN, footprint, boundsSs.bottomSs());
-    }
-
-    /**
-     * Each sign takes its own footprint, so that a high sign does not push up a mark over a low one.
-     *
-     * @param leftXSs where the left edge of {@code run} is drawn, absolute on the line
-     */
-    static void reserveSignatureRun(StaffExtents extents, Key.AccidentalRun run, double leftXSs) {
-        for (var accidental : run.accidentals()) {
-            reserveInk(extents, accidental.inkBoundsSs().translateXSs(leftXSs));
-        }
     }
 
     public static double anchorCeilingSs(StaffPosition staffPosition) {

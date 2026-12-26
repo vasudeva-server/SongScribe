@@ -50,7 +50,7 @@ public final class HairpinRenderer {
     }
 
     private static Line2D.Double[] computeHairpinLines(
-        DecorationLayout layout,
+        DecorationLayout.Plain layout,
         Hairpin hairpin,
         LineInvariants invariants
     ) {
@@ -65,7 +65,7 @@ public final class HairpinRenderer {
 
     private void renderSingleHairpin(
         Hairpin hairpin,
-        DecorationLayout layout,
+        DecorationLayout.Plain layout,
         Graphics2D g2,
         LineInvariants invariants
     ) {

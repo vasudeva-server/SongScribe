@@ -41,13 +41,7 @@ import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 
-/**
- * Immutable result of laying out one line, in staff spaces.
- * <p>
- * An X is measured from the left edge of the line. A Y of the layout space is measured down from the
- * middle staff line, and a Y of the painted frame down from the top of the line's painted bounds. A Y
- * is one of the layout space unless its member says otherwise.
- */
+/** Immutable result of laying out one line. */
 public final class LayoutResult {
 
     /** The room a painted line needs above its midline for the pointer to reach every staff position. */
@@ -191,6 +185,11 @@ public final class LayoutResult {
         return heights;
     }
 
+    /**
+     * Reaches the highest content drawn on the line, and never less than the top of the staff. Each mark
+     * counts where the user's offset puts it. The signs of a key change and of a cautionary key signature
+     * do not count, because they reserve room for marks and not for the line.
+     */
     public double aboveMidlineSs() {
         return Staff.STAFF_HALF_SS + heights.contentAboveStaffSs();
     }
@@ -226,12 +225,15 @@ public final class LayoutResult {
         return new Ss(paintAboveMidlineSs() + paintBelowMidlineSs());
     }
 
-    /** The Y is in the painted frame of the line. */
+    /** The Y is measured from the top of the painted line. */
     private double staffBottomYSsInLine() {
         return paintAboveMidlineSs() + Staff.STAFF_HALF_SS;
     }
 
-    /** The Y is in the painted frame of the line. A line has one baseline, whatever script is active. */
+    /**
+     * The Y is measured from the top of the painted line. A line has one baseline, whatever script is
+     * active.
+     */
     public double lyricBaselineYSsInLine() {
         return staffBottomYSsInLine() + lyricRowGeometry().baselineBelowStaffSs(heights.contentBelowStaffSs());
     }
@@ -268,7 +270,7 @@ public final class LayoutResult {
     /**
      * @param box a syllable box ({@link #getLyricBox}) or a placeholder box
      *            ({@link #getLyricPlaceholder}) of this result
-     * @return a new rectangle in the layout space of {@link songscribe.hit.HitRegistry}
+     * @return a new rectangle in layout space
      */
     public Rectangle2D lyricBoxRectSs(LyricBoxLayout box) {
         // The lyric boxes are the one geometry source in line-top origin. paintAboveMidlineSs()
@@ -278,10 +280,11 @@ public final class LayoutResult {
         return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
     }
 
-    // Built on staffBottomYSsInLine() so the hit-test row rides the same painted frame as the
-    // baseline LyricTextRenderer draws at. Anchoring this on the content above the staff would put the
-    // clickable row above the visible text on any line short enough to hit the floor.
+    /** The Y is measured from the top of the painted line. */
     private double lyricAreaBaseYSs() {
+        // Built on staffBottomYSsInLine() so the hit-test row rides the same painted frame as the
+        // baseline LyricTextRenderer draws at. Anchoring this on the content above the staff would put
+        // the clickable row above the visible text on any line short enough to hit the floor.
         return staffBottomYSsInLine() + lyricRowGeometry().rowTopBelowStaffSs(heights.contentBelowStaffSs());
     }
 
@@ -337,7 +340,6 @@ public final class LayoutResult {
      * and shortened when the stem is forced against its natural direction; a grace stem keeps the
      * grace length.
      *
-     * @param tipYSs     Y down in staff spaces from the middle line
      * @param frenchShorteningLevels Number of beam levels (not staff spaces) the <em>drawn</em> stem
      *                   stops short of the outer beam under French beaming; 0 for unbeamed notes. See
      *                   {@link BeamMath#frenchBeamShortening}. The stored tip is unaffected.
@@ -386,11 +388,11 @@ public final class LayoutResult {
     }
 
     /**
-     * The outer edge of a beam group's outermost beam: a straight line in layout space, Y-down
-     * positive. Each member's stem ends on it at the stem's center.
+     * The outer edge of a beam group's outermost beam: a straight line. Each member's stem ends on it at
+     * the stem's center.
      *
      * @param originXSs the beam's left end, the outer edge of its first stem
-     * @param slope     the line's Y-down rise per unit of X (dimensionless)
+     * @param slope     the change of Y per unit of X
      */
     public record BeamLine(double originXSs, double originYSs, double slope) {
 
@@ -402,7 +404,7 @@ public final class LayoutResult {
     /**
      * The place of the lyric of one element.
      *
-     * @param baselineYSs a Y of the painted frame of the line
+     * @param baselineYSs measured from the top of the painted line
      */
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
 

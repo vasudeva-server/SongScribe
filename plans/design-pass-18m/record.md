@@ -16,7 +16,7 @@ Run by `/design-pass 18m` — register row `18m`, *Layout result*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result: every finding is fixed but one, and no fix is a workaround. What the app draws or does changed in three places: the number of a tuplet stands in the center of its gap; the clickable gap of an articulation below its note is on the side of the note; a click finds a note that another note was moved past. New types: `DecorationLayout.Clearance` and `Cleared`, `LintMarkGeometry`, `KeySignExtents`. The advisor decided that `LineComponent.layoutDirty` goes, that `BracketExtent.of` needs no `@param columns`, and that the precondition of `LayoutEngine.layout` states a reason from the domain. Declined: the coverage check of `MovedMarkHeightTest` leaves out `Beam`, because `OffsetMark.setUserOffset` states that layout does not move a beam. The fixes were compiled, and no test was run. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

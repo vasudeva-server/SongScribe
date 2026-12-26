@@ -41,7 +41,6 @@ import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
-import songscribe.error.RuntimeError;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.ColumnDisplacement;
@@ -103,8 +102,6 @@ public class LineComponent extends ScoreComponent
     }
 
     private @Nullable CommittedLayout committedLayout;
-
-    private boolean layoutDirty = true;
 
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
@@ -209,54 +206,36 @@ public class LineComponent extends ScoreComponent
     }
 
     public void invalidateLayout() {
-        layoutDirty = true;
         committedLayout = null;
         revalidate();
         repaint();
     }
 
-    /** Null if layout hasn't been performed yet. */
+    /**
+     * Null until the line is laid out, and again from a change that makes its layout out of date until
+     * the next layout.
+     */
     @Nullable
     public LayoutResult getLayoutResult() {
         return committedLayout == null ? null : committedLayout.result();
     }
 
-    private boolean layoutMissing() {
-        return committedLayout == null;
-    }
-
-    private boolean needsLayout() {
-        return layoutDirty || layoutMissing();
-    }
-
     public void ensureLayout() {
-        if (needsLayout()) {
-            performLayout();
-        }
+        requireCommittedLayout();
     }
 
     public LayoutResult requireLayoutResult() {
-        ensureLayout();
-
-        var result = getLayoutResult();
-
-        if (result == null) {
-            throw unexpectedNullLayout();
-        }
-
-        return result;
+        return requireCommittedLayout().result();
     }
 
     public HitRegistry requireHitRegistry() {
-        ensureLayout();
+        return requireCommittedLayout().hitRegistry();
+    }
 
+    private CommittedLayout requireCommittedLayout() {
         var committed = committedLayout;
 
-        if (committed == null) {
-            throw unexpectedNullLayout();
-        }
-
-        return committed.hitRegistry();
+        return committed == null ? performLayout() : committed;
     }
 
     /**
@@ -265,20 +244,22 @@ public class LineComponent extends ScoreComponent
     public void setEnteringLyricMark(LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         if (this.enteringLyricMark != enteringLyricMark) {
             this.enteringLyricMark = enteringLyricMark;
-            layoutDirty = true;
+            committedLayout = null;
         }
     }
 
-    private void performLayout() {
+    private CommittedLayout performLayout() {
         var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement());
         var result = layoutEngine.layout(line, enteringLyricMark);
+        var committed = CommittedLayout.of(line, result);
 
-        committedLayout = CommittedLayout.of(line, result);
-        layoutDirty = false;
+        committedLayout = committed;
 
         if (result.overflowsStaffWidth()) {
             warnLineOverflows();
         }
+
+        return committed;
     }
 
     /**
@@ -300,9 +281,7 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void render(Graphics2D g2) {
-        if (needsLayout()) {
-            performLayout();
-        }
+        requireCommittedLayout();
 
         // Paint pipeline: the zoom is applied EXACTLY ONCE, by the g2.scale below.
         //
@@ -318,15 +297,6 @@ public class LineComponent extends ScoreComponent
         //   pass: no renderer applies the zoom a second time.
         var scale = getViewScale().viewPxPerSs();
 
-        // Layout always produces a result — an over-full line is placed on its collision floors
-        // and drawn clipped, not abandoned — so a null here is a broken invariant,
-        // not a line that would not fit.
-        var result = getLayoutResult();
-
-        if (result == null) {
-            throw unexpectedNullLayout();
-        }
-
         try (var _ = GraphicsState.save(g2)) {
             g2.scale(scale, scale);
             lineRenderer.render(g2);
@@ -339,16 +309,6 @@ public class LineComponent extends ScoreComponent
 
     @Override
     public Dimension getPreferredSize() {
-        if (needsLayout()) {
-            performLayout();
-        }
-
-        var result = getLayoutResult();
-
-        if (result == null) {
-            throw unexpectedNullLayout();
-        }
-
         // A line always spans the full document width, never just the extent of its last
         // element: LineRenderer draws the staff lines out to song.getLineWidthSs(), and
         // a narrower component would clip them, and an element-less line would collapse to zero
@@ -359,7 +319,7 @@ public class LineComponent extends ScoreComponent
         //
         // The painted height, so the bounds hold everything this line draws — the measured
         // extents are the spacing input and can be shorter than the staff surround.
-        var heightSs = result.paintLineHeightSs();
+        var heightSs = requireCommittedLayout().result().paintLineHeightSs();
 
         return new Dimension(
             toViewPx(getSong().getLineWidthSs()).sizePx(),
@@ -373,10 +333,6 @@ public class LineComponent extends ScoreComponent
     @Override
     public Dimension getMinimumSize() {
         return new Dimension(getPreferredSize().width, 0);
-    }
-
-    private RuntimeException unexpectedNullLayout() {
-        return RuntimeError.exit("layout result is null after layout for line " + lineIndex);
     }
 
     public static void clearPreviewElement() {
@@ -509,9 +465,10 @@ public class LineComponent extends ScoreComponent
         // isSelectionActive gates only the three that act on notation. It requires SELECT mode —
         // a plain double-click in SELECT mode, or one in EDIT mode only once pressed has
         // already switched permanently to SELECT, which Alt does anywhere and a plain click does
-        // on the staff lines in the clef/key signature column. The attribution and the song's tempo
-        // run outside it on purpose; see their method.
+        // on the staff lines in the clef/key signature column.
         if (UIUtils.isLeftDoubleClick(e)) {
+            // Outside the isSelectionActive test on purpose, so the gesture works in EDIT mode as well as
+            // SELECT.
             if (editDoubleClickedSongMark(clickHit)) {
                 return;
             }
@@ -588,12 +545,10 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * For the two marks that belong to the song: the attribution and the song's tempo. Runs
-     * outside the {@code isSelectionActive} test on purpose, so the gesture works in EDIT mode as
-     * well as SELECT. The preview element takes precedence: both marks can reach into the
-     * insertable pitch range, and claiming the click there would make those staff positions
-     * unreachable in EDIT mode. A double-click whose first click made an entry never gets here; see
-     * {@link EntryGesture}.
+     * For the two marks that belong to the song: the attribution and the song's tempo. The preview
+     * element takes precedence: both marks can reach into the insertable pitch range, and claiming the
+     * click there would make those staff positions unreachable in EDIT mode. A double-click whose first
+     * click made an entry never gets here; see {@link EntryGesture}.
      */
     private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
         if (PreviewElementManager.isPreviewClickTarget(this)) {

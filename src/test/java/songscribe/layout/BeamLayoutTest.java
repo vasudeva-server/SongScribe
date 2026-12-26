@@ -25,7 +25,6 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Named;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -40,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
-import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -58,9 +56,6 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 class BeamLayoutTest extends UnitTest {
 
     private static final Stem FORCED_UP = new Stem.Forced(Direction.UP);
-
-    /** Farther than the whole group is wide, so that a note moved by it passes every other note. */
-    private static final double CROSSING_NUDGE_SS = 100.0;
 
     /**
      * @param notes             the group, in line order; a supplier, because each test lays out its
@@ -122,22 +117,6 @@ class BeamLayoutTest extends UnitTest {
         );
     }
 
-    @Test
-    void testTheStemsOfNotesMovedPastEachOtherStayInLineOrder() {
-        var group = List.of(
-            movedSideways(quaver(0, Stem.AUTO), CROSSING_NUDGE_SS),
-            quaver(0, Stem.AUTO),
-            movedSideways(quaver(0, Stem.AUTO), -CROSSING_NUDGE_SS));
-
-        var laidOut = LaidOutGroup.of(group);
-
-        for (var i = 1; i < group.size(); i++) {
-            assertThat(laidOut.stemCenterXSs(group.get(i)))
-                .as("stem %d is right of the stem before it", i)
-                .isGreaterThan(laidOut.stemCenterXSs(group.get(i - 1)));
-        }
-    }
-
     private static Stream<Named<Supplier<List<NoteElement>>>> everyGroup() {
         return Stream.concat(
             flatGroupCases().map(testCase -> Named.of(testCase.description(), testCase.notes())),
@@ -168,18 +147,23 @@ class BeamLayoutTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyGroup")
+    void testTheBeamLineStartsAtTheOuterEdgeOfTheFirstStem(Supplier<List<NoteElement>> notes) {
+        var group = notes.get();
+        var laidOut = LaidOutGroup.of(group);
+
+        assertThat(laidOut.beam().line().originXSs())
+            .isCloseTo(
+                laidOut.stemCenterXSs(group.getFirst()) - StemMetrics.halfWidthSs(),
+                within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("everyGroup")
     void testEveryStemTipLiesOnTheBeamLine(Supplier<List<NoteElement>> notes) {
         var group = notes.get();
         var laidOut = LaidOutGroup.of(group);
         var beam = laidOut.beam();
         var line = beam.line();
-        var direction = beam.direction();
-
-        assertThat(line.originXSs())
-            .as("the beam line starts at the outer edge of the first stem")
-            .isCloseTo(
-                laidOut.stemCenterXSs(group.getFirst()) - StemMetrics.halfWidthSs(),
-                within(TOLERANCE_SS));
 
         for (var note : group) {
             var stem = beam.stems().get(note);

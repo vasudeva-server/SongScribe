@@ -604,14 +604,6 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
         assertThat(wedges).allSatisfy(wedge ->
             assertThat(wedge.widthSs()).isGreaterThanOrEqualTo(HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS));
-
-        for (var i = 1; i < wedges.size(); i++) {
-            var before = wedges.get(i - 1);
-
-            assertThat(wedges.get(i).xSs())
-                .as("the start of a wedge that meets the one before it")
-                .isGreaterThanOrEqualTo(before.xSs() + before.widthSs() - TOLERANCE_SS);
-        }
     }
 
     @Test

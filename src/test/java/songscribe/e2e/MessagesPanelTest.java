@@ -47,7 +47,6 @@ import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.layout.ElementHitGeometry;
 import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
@@ -516,15 +515,7 @@ class MessagesPanelTest extends E2ETest {
     }
 
     private Rectangle barBounds() {
-        var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
-
-        return AppDriver.readOnEventThread(() -> {
-            var lineComponent = score.lineComponentOf(repeat.lineIndex());
-            var layoutResult = lineComponent.requireLayoutResult();
-            var rectSs = ElementHitGeometry.elementHitRectSs(layoutResult, score.song().elementAt(repeat));
-
-            return score.layoutRectInLine(lineComponent, rectSs);
-        });
+        return score.elementBoundsInLine(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT));
     }
 
     @ParameterizedTest(name = "{0}")

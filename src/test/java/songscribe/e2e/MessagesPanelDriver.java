@@ -43,9 +43,8 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
-import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
-import songscribe.layout.ElementHitGeometry;
+import songscribe.layout.LintMarkGeometry;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
@@ -305,15 +304,7 @@ final class MessagesPanelDriver {
     Rectangle markBoundsOnScreen(int lineIndex, LintMark mark) {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(lineIndex);
-            var layoutResult = lineComponent.requireLayoutResult();
-            var rectSs = switch (mark) {
-                case LintMark.Flagged flagged -> ElementHitGeometry.elementHitRectSs(layoutResult, flagged.element());
-                case LintMark.FlaggedAnnotation annotation -> Objects.requireNonNull(
-                    layoutResult.decorationLayouts().requireAnnotation(Objects.requireNonNull(
-                        annotation.element().findAttachment(AttachmentKind.ANNOTATION)))).inkRectSs();
-                case LintMark.MissingLyric missing -> layoutResult.lyricBoxRectSs(
-                    Objects.requireNonNull(layoutResult.getLyricPlaceholder(missing.element())));
-            };
+            var rectSs = LintMarkGeometry.boundsSs(mark, lineComponent.requireLayoutResult());
             var bounds = score.layoutRectInLine(lineComponent, rectSs);
             var origin = lineComponent.getLocationOnScreen();
             bounds.translate(origin.x, origin.y);
