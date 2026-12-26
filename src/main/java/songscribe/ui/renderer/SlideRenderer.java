@@ -113,7 +113,6 @@ public final class SlideRenderer {
      * Unlike a glissando of the song, this one is drawn also between two notes that sound the same
      * pitch. It takes the current color of {@code g2}.
      *
-     * @param g2          Graphics context (staff-space coordinate system)
      * @param sourceIndex the index of a note
      */
     public void renderPreviewGlissando(
@@ -132,7 +131,6 @@ public final class SlideRenderer {
     /**
      * The glissando takes the current color of {@code g2}.
      *
-     * @param g2         Graphics context (staff-space coordinate system)
      * @param sourceIndex the index of a note
      */
     public void renderPreviewGlissandoTo(
@@ -159,9 +157,6 @@ public final class SlideRenderer {
         );
     }
 
-    /**
-     * @param g2 Graphics context (staff-space coordinate system)
-     */
     private void drawGlissando(
         Graphics2D g2,
         SlideLayout.Glissando glissando,
@@ -179,9 +174,6 @@ public final class SlideRenderer {
         }
     }
 
-    /**
-     * @param g2 Graphics context (staff-space coordinate system)
-     */
     private void drawFallGlyph(
         Graphics2D g2,
         SlideLayout.Fall fall,

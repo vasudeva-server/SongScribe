@@ -21,7 +21,6 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
 
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
@@ -35,15 +34,15 @@ public final class EndingRenderer {
     private EndingRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var entry : invariants.layoutResult().decorationLayouts().endings().entrySet()) {
             var volta = entry.getValue();
 
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(invariants.highlights().decorationColor(new HitTarget.Ending(entry.getKey())));
+                invariants.translateToLayoutSpace(g2);
                 // A bracket's path and label origin have the Y of the arm's path as zero.
-                g2.translate(0, invariants.layoutYToComponentYSs(volta.armPathYSs()));
+                g2.translate(0, volta.armPathYSs());
 
                 for (var slot : BracketRange.Slot.values()) {
                     drawBracket(volta.brackets().get(slot), slot, g2);
@@ -55,13 +54,7 @@ public final class EndingRenderer {
     private static void drawBracket(BracketRange bracket, BracketRange.Slot slot, Graphics2D g2) {
         GraphicUtils.drawPath(g2, bracket.pathSs(), EngravingConstants.VOLTA_BRACKET_SS);
 
-        var glyphVector = slot.labelGlyphs();
-        // Widens the gap between the digit and the period by one device pixel.
-        var onePixelSs = 1.0 / g2.getTransform().getScaleX();
-        var periodPos = glyphVector.getGlyphPosition(1);
-        glyphVector.setGlyphPosition(1, new Point2D.Double(periodPos.getX() + onePixelSs, periodPos.getY()));
-
         var labelOriginSs = bracket.labelOriginSs(slot);
-        g2.drawGlyphVector(glyphVector, (float) labelOriginSs.getX(), (float) labelOriginSs.getY());
+        g2.drawGlyphVector(slot.labelGlyphs(), (float) labelOriginSs.getX(), (float) labelOriginSs.getY());
     }
 }

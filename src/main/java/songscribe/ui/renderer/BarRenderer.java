@@ -46,7 +46,8 @@ public final class BarRenderer {
         var barXSs = frame.resolveElementXSs(element, invariants);
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(barXSs, invariants.middleLineYSs());
+            invariants.translateToLayoutSpace(g2);
+            g2.translate(barXSs, 0);
             drawStrokes(g2, element.bar(), new Point2D.Double());
         }
     }

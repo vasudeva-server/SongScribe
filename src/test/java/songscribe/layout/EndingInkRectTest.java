@@ -20,7 +20,9 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
@@ -30,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.engraving.EngravingConstants;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -69,9 +72,8 @@ class EndingInkRectTest extends UnitTest {
         assertThat(volta.brackets().second().closure()).isEqualTo(testCase.secondBracketClosure());
 
         var boxSs = volta.inkRectSs();
-        var inkSs = inkOfBothBracketsSs(volta);
+        var inkSs = drawnInkOfBothBracketsSs(volta);
 
-        // The box contains every region when its four edges are those of their union.
         assertThat(boxSs.getMinX()).as("left edge").isCloseTo(inkSs.getMinX(), TOLERANCE);
         assertThat(boxSs.getMaxX()).as("right edge").isCloseTo(inkSs.getMaxX(), TOLERANCE);
         assertThat(boxSs.getMinY()).as("top edge").isCloseTo(inkSs.getMinY(), TOLERANCE);
@@ -89,15 +91,37 @@ class EndingInkRectTest extends UnitTest {
         return volta;
     }
 
-    private static Rectangle2D inkOfBothBracketsSs(DecorationLayout.Volta volta) {
+    private static Rectangle2D drawnInkOfBothBracketsSs(DecorationLayout.Volta volta) {
         var brackets = volta.brackets();
-        var inkLeftXSs = brackets.inkFootprint().xSs();
+        var armYSs = volta.armPathYSs();
 
-        return brackets.collisionRegions().all().stream()
-            .<Rectangle2D>map(region -> new Rectangle2D.Double(
-                inkLeftXSs + region.xOffsetSs(), volta.ySs() + region.yOffsetSs(),
-                region.widthSs(), region.heightSs()))
+        return inkOfBracketSs(brackets.first(), armYSs).createUnion(inkOfBracketSs(brackets.second(), armYSs));
+    }
+
+    private static Rectangle2D inkOfBracketSs(BracketRange bracket, double armYSs) {
+        var pathSs = bracket.pathSs();
+
+        return IntStream.range(1, pathSs.length)
+            .mapToObj(end -> inkOfSegmentSs(pathSs[end - 1], pathSs[end], armYSs))
             .reduce(Rectangle2D::createUnion)
             .orElseThrow();
+    }
+
+    /**
+     * The ink widens only across the segment, so that it ends exactly at a free end of the path. A
+     * corner needs nothing more, because the segment it joins widens the other way.
+     */
+    private static Rectangle2D inkOfSegmentSs(Point2D startSs, Point2D endSs, double armYSs) {
+        var segmentSs = new Rectangle2D.Double();
+        segmentSs.setFrameFromDiagonal(startSs.getX(), startSs.getY() + armYSs, endSs.getX(), endSs.getY() + armYSs);
+
+        var halfStrokeSs = EngravingConstants.VOLTA_BRACKET_SS / 2;
+        var isLeg = segmentSs.getWidth() == 0;
+        var widenXSs = isLeg ? halfStrokeSs : 0;
+        var widenYSs = isLeg ? 0 : halfStrokeSs;
+
+        return new Rectangle2D.Double(
+            segmentSs.getX() - widenXSs, segmentSs.getY() - widenYSs,
+            segmentSs.getWidth() + widenXSs * 2, segmentSs.getHeight() + widenYSs * 2);
     }
 }

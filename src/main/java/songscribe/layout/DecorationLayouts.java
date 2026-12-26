@@ -39,14 +39,14 @@ import songscribe.error.RuntimeError;
 import songscribe.layout.DecorationLayout.Plain;
 import songscribe.layout.DecorationLayout.Typeset;
 import songscribe.layout.DecorationLayout.Volta;
-import songscribe.layout.TupletGeometry.BracketFrame;
+import songscribe.layout.TupletGeometry.PlacedMark;
 
 /** The decoration layouts of one line. Immutable. */
 public final class DecorationLayouts {
 
     private final Map<OffsetMark, DecorationLayout> layouts;
     private final Map<OffsetMark, Plain> plains;
-    private final Map<Tuplet, BracketFrame> tuplets;
+    private final Map<Tuplet, PlacedMark> tuplets;
     private final Map<Ending, Volta> endings;
     private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations;
     private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes;
@@ -111,7 +111,7 @@ public final class DecorationLayouts {
         return layout;
     }
 
-    public Map<Tuplet, BracketFrame> tuplets() {
+    public Map<Tuplet, PlacedMark> tuplets() {
         return tuplets;
     }
 
@@ -139,7 +139,7 @@ public final class DecorationLayouts {
         private final Map<OffsetMark, Plain> plains = new HashMap<>();
         private final Map<AnnotationAttachment, Typeset<TextBlock>> annotations = new HashMap<>();
         private final Map<MetronomeAttachment, Typeset<MetronomeContent>> metronomes = new HashMap<>();
-        private final Map<Tuplet, BracketFrame> tuplets = new HashMap<>();
+        private final Map<Tuplet, PlacedMark> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<MetronomeContent> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
@@ -167,7 +167,7 @@ public final class DecorationLayouts {
             attribution = layout;
         }
 
-        public void putTuplet(Tuplet tuplet, BracketFrame layout) {
+        public void putTuplet(Tuplet tuplet, PlacedMark layout) {
             tuplets.put(tuplet, layout);
         }
 
@@ -191,7 +191,7 @@ public final class DecorationLayouts {
             shiftByUserOffsets(plains, Plain::shiftedBy);
             shiftByUserOffsets(annotations, Typeset::shiftedBy);
             shiftByUserOffsets(metronomes, Typeset::shiftedBy);
-            shiftByUserOffsets(tuplets, BracketFrame::shiftedBy);
+            shiftByUserOffsets(tuplets, PlacedMark::shiftedBy);
             shiftByUserOffsets(endings, Volta::shiftedBy);
         }
 

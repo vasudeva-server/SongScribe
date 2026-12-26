@@ -55,28 +55,12 @@ public final class BeamMetrics {
     }
 
     /**
-     * Total vertical extent of a stack of {@code beamCount} unthickened beams, in staff spaces,
-     * measured from the outer edge of the first beam to the inner edge of the last — the whole
-     * depth the stack occupies.
-     *
-     * <p>{@code beamCount} is a count, not a level: a lone eighth-note beam is 1 and occupies
-     * exactly {@link #BEAM_THICKNESS_SS}. Every further beam adds one
-     * {@link #BEAM_TRANSLATION_SS} step, since the stack grows by center-to-center distance
-     * rather than by thickness. LilyPond calls this quantity {@code height_of_beams}.
-     *
-     * @param beamCount how many beams stand in the stack, at least 1
-     * @return the extent in staff spaces
+     * @param beamCount at least 1
+     * @return from the outer edge of the first beam to the inner edge of the last, for unthickened
+     *         beams; each further beam adds one {@link #BEAM_TRANSLATION_SS}
      */
     public static double beamStackHeightSs(int beamCount) {
-        return beamStackHeightSs(beamCount, 0);
-    }
-
-    /**
-     * @param beamCount at least 1
-     */
-    public static double beamStackHeightSs(int beamCount, double thickeningSs) {
-        return BEAM_THICKNESS_SS + thickeningSs
-            + (beamCount - 1) * beamTranslationSs(thickeningSs);
+        return BEAM_THICKNESS_SS + (beamCount - 1) * BEAM_TRANSLATION_SS;
     }
 
     /**

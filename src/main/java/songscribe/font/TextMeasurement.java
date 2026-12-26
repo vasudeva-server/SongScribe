@@ -192,7 +192,8 @@ public final class TextMeasurement {
         return bounds;
     }
 
-    public static double inkHeight(Rectangle2D visualBounds) {
+    /** @return the distance from the baseline up to the top of the ink */
+    public static double inkAscent(Rectangle2D visualBounds) {
         return -visualBounds.getY();
     }
 
@@ -210,7 +211,7 @@ public final class TextMeasurement {
             return 0;
         }
 
-        return Math.max(0, (int) Math.ceil(inkHeight(lineBounds)) - ascent);
+        return Math.max(0, (int) Math.ceil(inkAscent(lineBounds)) - ascent);
     }
 
     /**

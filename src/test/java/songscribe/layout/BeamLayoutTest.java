@@ -46,7 +46,8 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * The beam line and the stems that {@link LayoutEngine} lays out for a beamed group.
+ * The beam line and the stems that {@link LayoutEngine} lays out for a beamed group, and where a stem
+ * that is drawn short ends on a given beam, which the test makes by hand.
  *
  * <p>Corpus of the flat groups: the beam position LilyPond 2.26 reports ({@code Beam.positions}) for
  * the same notes: the center of the outer beam, in staff spaces, Y up from the middle staff line. A
@@ -173,11 +174,12 @@ class BeamLayoutTest extends UnitTest {
             new LayoutResult.BeamLine(0, 0, BEAM_SLOPE), testCase.direction(), BEAM_THICKENING_SS, Map.of());
         var levelsIn = testCase.level().number() - BeamLevel.EIGHTH.number();
         var stem = new LayoutResult.StemLayout(0, levelsIn);
-        var towardNoteheads = testCase.direction().isUp() ? 1 : -1;
+        var towardNoteheads = testCase.direction().opposite().ySign();
 
         var drawnEndYSs = layout.line().yAtSs(STEM_X_SS) + towardNoteheads * layout.stemInsetSs(stem);
 
-        var centerYSs = layout.outerEdgeYSs(testCase.level(), STEM_X_SS) + layout.depthSs() / 2;
+        var level = testCase.level();
+        var centerYSs = (layout.outerEdgeYSs(level, STEM_X_SS) + layout.innerEdgeYSs(level, STEM_X_SS)) / 2;
         assertThat(drawnEndYSs).isCloseTo(centerYSs, within(TOLERANCE_SS));
     }
 

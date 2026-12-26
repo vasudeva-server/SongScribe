@@ -319,6 +319,8 @@ when the user changes the decision.
   with no breath mark.
 - A first and second ending made over a selection ignores the breath marks, grace notes and key changes at
   the two ends of the selection.
+- The label of an ending, "1." or "2.", is one string as the font lays it out. The app adds no gap between the
+  number and the period.
 
 **Marks moved by hand**
 

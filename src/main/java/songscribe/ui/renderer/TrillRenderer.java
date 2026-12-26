@@ -36,7 +36,6 @@ public final class TrillRenderer {
     private TrillRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
@@ -56,20 +55,23 @@ public final class TrillRenderer {
         var extent = layout.footprint();
 
         var ornament = ScaledGlyph.atDesignSize(SMuFLGlyph.ORNAMENT_TRILL);
-        var xSs = ornament.originXSs(extent.xSs());
-        var ySs = ornament.originYSs(invariants.layoutYToComponentYSs(layout.ySs()));
+        var originYSs = ornament.originYSs(invariants.layoutYToComponentYSs(layout.ySs()));
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(color);
-            ornament.draw(g2, new Point2D.Double(xSs, ySs));
+            ornament.draw(g2, new Point2D.Double(TrillGeometry.signOriginXSs(extent), originYSs));
 
             if (!trill.isSingleNote()) {
-                new GlyphRun(
-                    ScaledGlyph.atDesignSize(SMuFLGlyph.WIGGLE_TRILL_FASTER),
-                    TrillGeometry.wavyLine(extent),
-                    ySs
-                ).draw(g2);
+                drawWavyLine(TrillGeometry.wavyLine(extent), originYSs, g2);
             }
+        }
+    }
+
+    private static void drawWavyLine(TrillGeometry.WavyLine line, double originYSs, Graphics2D g2) {
+        var tile = ScaledGlyph.atDesignSize(line.tileGlyph());
+
+        for (var originXSs : line.tileOriginXsSs()) {
+            tile.draw(g2, new Point2D.Double(originXSs, originYSs));
         }
     }
 }

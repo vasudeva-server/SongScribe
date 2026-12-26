@@ -33,13 +33,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.BeamLevel;
 import songscribe.dom.Direction;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.SpanFactory;
 import songscribe.dom.Stem;
-import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
+import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,7 +61,7 @@ class HitRegionBuilderTest extends UnitTest {
     private static final double BESIDE_EDGE_SS = 0.01;
 
     private static final double REGION_MARGIN_SS =
-        DocumentScale.toSs(HitRegionBuilder.INCLUSIVE_EDGE_MARGIN).value();
+        DocumentScale.toSs(HitRegistry.INCLUSIVE_EDGE_MARGIN).value();
 
     @ParameterizedTest
     @EnumSource(Direction.class)
@@ -138,9 +139,7 @@ class HitRegionBuilderTest extends UnitTest {
     private static @Nullable HitTarget hitOnBeam(
         LayoutResult layout, LayoutResult.BeamLayout beamLayout, double xSs) {
 
-        // The beam is on the side of its outer edge that the noteheads are on.
-        var halfwaySs = -beamLayout.direction().ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2;
-        var ySs = beamLayout.line().yAtSs(xSs) + halfwaySs;
+        var ySs = (beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, xSs) + beamLayout.innerEdgeYSs(BeamLevel.EIGHTH, xSs)) / 2;
 
         return hitAt(layout, new Point2D.Double(xSs, ySs));
     }

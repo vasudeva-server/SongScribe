@@ -30,7 +30,7 @@ import songscribe.dom.UserOffset;
  * of its box.
  */
 public sealed interface DecorationLayout
-    permits DecorationLayout.Cleared, DecorationLayout.Typeset, TupletGeometry.BracketFrame {
+    permits DecorationLayout.Cleared, DecorationLayout.Typeset, TupletGeometry.PlacedMark {
 
     double xSs();
 
@@ -42,7 +42,7 @@ public sealed interface DecorationLayout
 
     /**
      * The drawn box of the decoration, with nothing added. For a tuplet's
-     * {@link TupletGeometry.BracketFrame} it is not the drawn box: it spans the run of the bracket at
+     * {@link TupletGeometry.PlacedMark} it is not the drawn box: it spans the run of the bracket at
      * the height of its left end, so it neither follows the tilt nor reaches the arms.
      */
     default Rectangle2D.Double inkRectSs() {

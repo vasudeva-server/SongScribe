@@ -200,7 +200,7 @@ class EndingBracketGeometryTest extends UnitTest {
         var closing = alignment.closing();
         var closingElement = closing.element().get();
         var closingType = closingElement.getType();
-        var fixture = standardFixture(opening.type(), SPLIT_TYPE, closingElement);
+        var fixture = standardFixture(opening.type(), closingElement);
         var ranges = fixture.bracketRanges();
         var columns = fixture.columns();
 
@@ -236,7 +236,7 @@ class EndingBracketGeometryTest extends UnitTest {
     @MethodSource("runOnAlignments")
     void testABracketClosingOnANoteRunsOnToTheFollowingBar(RunOn runOn) {
         var following = runOn.following();
-        var fixture = runOnFixture(SPLIT_TYPE, following);
+        var fixture = runOnFixture(following);
         var ranges = fixture.bracketRanges();
         var columns = fixture.columns();
 
@@ -286,10 +286,8 @@ class EndingBracketGeometryTest extends UnitTest {
      * repeat, two notes, and the closing element. A closing note or rest is followed by a note, so
      * the bracket has nothing beyond the end element to run on to.
      */
-    private static Fixture standardFixture(
-        ElementType opening, ElementType split, StaffElement closing
-    ) {
-        return fixtureOf(standardElements(opening, split, closing), StandardLine.ANCHOR_INDEX, StandardLine.END_INDEX);
+    private static Fixture standardFixture(ElementType opening, StaffElement closing) {
+        return fixtureOf(standardElements(opening, closing), StandardLine.ANCHOR_INDEX, StandardLine.END_INDEX);
     }
 
     /**
@@ -298,9 +296,9 @@ class EndingBracketGeometryTest extends UnitTest {
      * opening is held at a single barline: what opens the bracket has no bearing on where the
      * other end of it lands.
      */
-    private static Fixture runOnFixture(ElementType split, ElementType following) {
+    private static Fixture runOnFixture(ElementType following) {
         return fixtureOf(
-            standardElements(RUN_ON_OPENING_TYPE, split, elementOf(following)),
+            standardElements(RUN_ON_OPENING_TYPE, elementOf(following)),
             StandardLine.ANCHOR_INDEX,
             RunOnLine.END_INDEX);
     }
@@ -310,16 +308,14 @@ class EndingBracketGeometryTest extends UnitTest {
      * itself; otherwise the anchor is a note with an accidental. A closing note or rest takes a note
      * behind it, so that the bracket cannot run on past the element the ending ends on.
      */
-    private static List<StaffElement> standardElements(
-        ElementType opening, ElementType split, StaffElement closing
-    ) {
+    private static List<StaffElement> standardElements(ElementType opening, StaffElement closing) {
         var elements = new ArrayList<StaffElement>();
         elements.add(elementOf(opening));
         elements.add(opening == ElementType.CROTCHET_REST
             ? crotchetRest()
             : note(ANCHOR_STAFF_POSITION, Accidental.SHARP));
         elements.add(crotchet());
-        elements.add(elementOf(split));
+        elements.add(elementOf(SPLIT_TYPE));
         elements.add(crotchet());
         elements.add(crotchet());
         elements.add(closing);

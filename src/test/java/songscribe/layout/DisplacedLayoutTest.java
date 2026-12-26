@@ -112,7 +112,7 @@ class DisplacedLayoutTest extends UnitTest {
     private record VerticalPlace(double ySs, double heightSs, double riseSs) {
 
         static VerticalPlace of(DecorationLayout layout) {
-            var riseSs = layout instanceof TupletGeometry.BracketFrame bracket
+            var riseSs = layout instanceof TupletGeometry.PlacedMark bracket
                 ? bracket.boxTopYAtSs(bracket.xSs() + bracket.widthSs()) - bracket.ySs()
                 : 0.0;
 

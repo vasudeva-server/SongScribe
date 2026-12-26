@@ -27,12 +27,20 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.DocPx;
+import songscribe.dom.DocumentScale;
+
 /**
  * Every clickable area of one staff line, immutable once built.
  *
  * <p>Coordinates are in the layout space of the line, which {@link songscribe.layout} defines.
  */
 public final class HitRegistry {
+
+    /** How far past the right and the bottom edge of its shape a region still takes a click. */
+    public static final DocPx INCLUSIVE_EDGE_MARGIN = new DocPx(1.0);
+
+    private static final double INCLUSIVE_EDGE_MARGIN_SS = DocumentScale.toSs(INCLUSIVE_EDGE_MARGIN).value();
 
     private final List<HitRegion> regions;
 
@@ -46,9 +54,13 @@ public final class HitRegistry {
 
     /**
      * Of the regions containing the point, the highest {@link HitPriority} wins; equal
-     * priorities fall to the smallest bounding-box area. The order in which regions are added does
-     * not change the answer, except between two regions equal in both priority and bounding-box
-     * area, where either may win.
+     * priorities fall to the smallest bounding-box area of the shape. The order in which regions are
+     * added does not change the answer, except between two regions equal in both priority and
+     * bounding-box area, where either may win.
+     * <p>
+     * A region contains a point that is inside its shape, or that is less than
+     * {@link #INCLUSIVE_EDGE_MARGIN} past the right or the bottom edge of the shape. The margin is
+     * there because {@link Shape#contains(Point2D)} leaves out the right and the bottom edge.
      *
      * @param pointSs in layout space. A point in view pixels finds the wrong target or none.
      * @return the winning region's target, or {@code null} if no region contains the point
@@ -58,13 +70,11 @@ public final class HitRegistry {
         var bestArea = 0.0;
 
         for (var region : regions) {
-            var shape = region.shapeSs();
-
-            if (!shape.contains(pointSs)) {
+            if (!region.holds(pointSs)) {
                 continue;
             }
 
-            var bounds = shape.getBounds2D();
+            var bounds = region.shapeSs().getBounds2D();
             var area = bounds.getWidth() * bounds.getHeight();
 
             if (best != null && !winsOver(region, area, best, bestArea)) {
@@ -89,7 +99,18 @@ public final class HitRegistry {
         return area < bestArea;
     }
 
-    private record HitRegion(Shape shapeSs, HitTarget target) { }
+    private record HitRegion(Shape shapeSs, HitTarget target) {
+
+        boolean holds(Point2D.Double pointSs) {
+            // The shape is less than one margin left of and above the point when it reaches into the
+            // square whose right bottom corner is the point.
+            return shapeSs.contains(pointSs) || shapeSs.intersects(
+                pointSs.x - INCLUSIVE_EDGE_MARGIN_SS,
+                pointSs.y - INCLUSIVE_EDGE_MARGIN_SS,
+                INCLUSIVE_EDGE_MARGIN_SS,
+                INCLUSIVE_EDGE_MARGIN_SS);
+        }
+    }
 
     public static final class Builder {
 

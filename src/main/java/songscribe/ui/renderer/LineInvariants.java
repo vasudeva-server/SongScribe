@@ -20,6 +20,8 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Graphics2D;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
@@ -57,6 +59,11 @@ public record LineInvariants(
 
     public Song getSong() {
         return line().getSong();
+    }
+
+    /** The zero of Y is then the middle staff line. The caller restores the transform. */
+    void translateToLayoutSpace(Graphics2D g2) {
+        g2.translate(0, middleLineYSs);
     }
 
     double layoutYToComponentYSs(double layoutYSs) {

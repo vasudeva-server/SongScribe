@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -34,12 +35,16 @@ import static org.assertj.core.api.Assertions.within;
 
 /**
  * Where the wavy line of {@link TrillGeometry#wavyLine} starts, and how many tiles it holds: the
- * number of whole tiles that fit between the end of the sign and the right edge of the extent, never
+ * number of whole tiles that fit between its start and the right edge of the extent, never
  * fewer than one, and an extent a rounding error short of a whole number holds that number.
  */
 class TrillGeometryTest extends UnitTest {
 
     private static final double EXTENT_LEFT_XSS = 4.0;
+
+    private static final Footprint SHORT_EXTENT = new Footprint(EXTENT_LEFT_XSS, 1);
+
+    private static final double SIGN_ADVANCE_SS = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
 
     private static final double TOLERANCE_SS = 1.0e-9;
 
@@ -75,16 +80,22 @@ class TrillGeometryTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("countCases")
     void testWavyLineHoldsTheWholeTilesThatFit(CountCase testCase) {
-        var signAdvanceSs = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
-        var signLeftSs = SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).leftSs();
-        var tileAdvanceSs = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.WIGGLE_TRILL_FASTER);
-        var lineStartXSs = EXTENT_LEFT_XSS - signLeftSs + signAdvanceSs;
+        // Where the sign stands and which glyph the line repeats do not depend on where the extent ends.
+        var tileAdvanceSs = SMuFLMetadata.advanceWidthSs(TrillGeometry.wavyLine(SHORT_EXTENT).tileGlyph());
+        var lineStartXSs = TrillGeometry.signOriginXSs(SHORT_EXTENT) + SIGN_ADVANCE_SS;
         var extent = Footprint.spanning(
             EXTENT_LEFT_XSS, lineStartXSs + testCase.lengthInTiles() * tileAdvanceSs);
 
         var line = TrillGeometry.wavyLine(extent);
 
-        assertThat(line.startXSs()).isCloseTo(lineStartXSs, within(TOLERANCE_SS));
-        assertThat(line.tileCount()).isEqualTo(testCase.expectedCount());
+        assertThat(line.tileOriginXsSs()).hasSize(testCase.expectedCount());
+    }
+
+    @Test
+    void testTheFirstTileStartsOneAdvanceOfTheSignRightOfTheOriginOfTheSign() {
+        var line = TrillGeometry.wavyLine(SHORT_EXTENT);
+
+        assertThat(line.tileOriginXsSs().getFirst())
+            .isCloseTo(TrillGeometry.signOriginXSs(SHORT_EXTENT) + SIGN_ADVANCE_SS, within(TOLERANCE_SS));
     }
 }

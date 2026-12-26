@@ -4,11 +4,11 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
 
 **Status:** 🔄 in progress
 
-**Target.** Production, under `src/main/java/songscribe/`: `ui/renderer/GlyphRun.java`,
+**Target.** Production, under `src/main/java/songscribe/`: `ui/renderer/GlyphRun.java` (deleted),
 `ui/renderer/ScaledGlyph.java`, `ui/renderer/BeamGroupRenderer.java`, `ui/renderer/TieRenderer.java`,
 `ui/renderer/HairpinRenderer.java`, `ui/renderer/TrillRenderer.java`, `ui/renderer/TupletRenderer.java`,
 `ui/renderer/EndingRenderer.java`, `shape/HairpinShape.java`, `layout/BracketRange.java`,
-`layout/TupletGeometry.java` (`BracketFrame`). Tests: `src/test/java/songscribe/layout/TrillGeometryTest.java`,
+`layout/TupletGeometry.java` (`PlacedMark`). Tests: `src/test/java/songscribe/layout/TrillGeometryTest.java`,
 `BracketRangeTest.java`, `TupletGeometryTest.java` and `BeamLayoutTest.java` (the last for
 `LayoutResult.BeamLayout.stemInsetSs`) in the same directory.
 
@@ -20,7 +20,7 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | Mutation was not run |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | All 26 findings fixed, none declined, no advisor decision, no workaround. By the user's decision, the label of an ending is one string and the app adds no gap before the period. Intended changes on the page: that period; the number of a tuplet with no bracket moves 0.016 staff spaces, and a mark above a tuplet can move as much. Glissandos and bracketed tuplets can be clicked one document pixel further at the right and the bottom. `GlyphRun` and `ScaledGlyph.advanceSs` are deleted, `BracketFrame` is `PlacedMark`. The fixes were compiled, not tested |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -28,7 +28,7 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
 ## Findings claimed
 
 - **Span ink.** The ink of a span mark has one owner in `layout`, and the renderer and the hit region both
-  read it: `TupletGeometry.BracketExtent.inkFootprint`, `BracketFrame.armPathsSs`, `numberOriginSs` and
+  read it: `TupletGeometry.BracketExtent.inkFootprint`, `PlacedMark.armPathsSs`, `numberOriginSs` and
   `inkOutlineSs`; `BracketRange.pathSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
   `BeamEnds`, which gives the extent of a beam from the outer edge of its first stem to that of its last.
   Add no half stroke, arm depth or stem offset in a reader.

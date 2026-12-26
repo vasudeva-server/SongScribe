@@ -103,7 +103,7 @@ public final class DisplacedDecorations {
         displaced.putPlain(mark, committed.requirePlain(mark).movedTo(footprint.shiftedBy(userXOffsetSs(mark))));
     }
 
-    private void placeTuplet(Tuplet tuplet, TupletGeometry.BracketFrame layout) {
+    private void placeTuplet(Tuplet tuplet, TupletGeometry.PlacedMark layout) {
         var extent = TupletGeometry.BracketExtent.of(lineColumns.spanColumns(tuplet));
         displaced.putTuplet(tuplet, layout.movedTo(extent.shiftedBy(userXOffsetSs(tuplet))));
     }

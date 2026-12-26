@@ -112,7 +112,7 @@ public class StructuralStacker {
 
             // The box is placed against the clearance line verbatim: combining it with the flat note
             // skyline (the expanded extents query) would flatten an ascending bracket up to its peak.
-            var layout = TupletGeometry.BracketFrame.clearing(extent, tuplet, obstacles);
+            var layout = TupletGeometry.PlacedMark.clearing(extent, tuplet, obstacles);
             var reserved = layout.reservedFootprint();
             var leftXSs = reserved.xSs();
             var rightXSs = reserved.rightXSs();

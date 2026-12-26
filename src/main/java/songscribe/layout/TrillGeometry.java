@@ -20,6 +20,9 @@
 
 package songscribe.layout;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import songscribe.dom.Trill;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -33,50 +36,65 @@ public final class TrillGeometry {
     private static final double GLYPH_WIDTH_SS =
         SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).widthSs();
 
-    // A span is built from two edges, so a span exactly n glyphs wide can measure a rounding
+    // A span is built from two edges, so a span exactly n tiles wide can measure a rounding
     // error short of n advances.
-    private static final double WHOLE_GLYPH_TOLERANCE = 1e-9;
+    private static final double WHOLE_TILE_TOLERANCE = 1e-9;
 
     private TrillGeometry() {}
 
-    /** The wavy line that follows the sign of a trill over several notes. */
+    /**
+     * The wavy line that follows the sign of a trill over several notes. Each tile starts one
+     * advance width of the glyph right of the one before it, and the line is never stretched or
+     * squeezed to fit.
+     */
     public static final class WavyLine {
 
-        private final double startXSs;
-        private final int tileCount;
+        private static final SMuFLGlyph TILE_GLYPH = SMuFLGlyph.WIGGLE_TRILL_FASTER;
+
+        private static final double TILE_ADVANCE_SS = SMuFLMetadata.advanceWidthSs(TILE_GLYPH);
+
+        private final List<Double> tileOriginXsSs;
 
         private WavyLine(double startXSs, int tileCount) {
-            this.startXSs = startXSs;
-            this.tileCount = tileCount;
+            tileOriginXsSs = IntStream.range(0, tileCount)
+                .mapToObj(i -> startXSs + i * TILE_ADVANCE_SS)
+                .toList();
         }
 
-        /** @return where the first tile's pen origin sits */
-        public double startXSs() {
-            return startXSs;
+        /** @return the glyph that the line repeats, which is drawn at its design size */
+        public SMuFLGlyph tileGlyph() {
+            return TILE_GLYPH;
         }
 
-        /** @return how many tiles the line holds, at least one */
-        public int tileCount() {
-            return tileCount;
+        /** @return the X of the glyph origin of each tile, from left to right; at least one */
+        public List<Double> tileOriginXsSs() {
+            return tileOriginXsSs;
         }
     }
 
     /**
-     * The sign's ink starts at the extent's left edge, and the line starts one advance width of the
-     * sign right of the sign's origin. It holds as many whole tiles as fit from there to the right
-     * edge of the extent, and one when none fits, so its ink can end before or after that edge. It
-     * is never stretched or squeezed to fit. A length that measures a rounding error short of a
-     * whole number of tiles holds that whole number.
+     * @param extent the footprint of the layout of a trill
+     * @return the X of the glyph origin of the sign, which puts the left edge of its ink at the left
+     *         edge of the extent
+     */
+    public static double signOriginXSs(Footprint extent) {
+        return extent.xSs() - SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).leftSs();
+    }
+
+    /**
+     * The line starts one advance width of the sign right of the sign's origin, which
+     * {@link #signOriginXSs} answers. It holds as many whole tiles as fit from there to the right
+     * edge of the extent, and one when none fits, so its ink can end before or after that edge. A
+     * length that measures a rounding error short of a whole number of tiles holds that whole
+     * number.
      *
      * @param extent the footprint of the layout of a trill over several notes
      * @invariant the line holds at least one tile
      */
     public static WavyLine wavyLine(Footprint extent) {
-        var startXSs = extent.xSs()
-            - SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).leftSs()
-            + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
-        var tileAdvanceSs = SMuFLMetadata.advanceWidthSs(SMuFLGlyph.WIGGLE_TRILL_FASTER);
-        var tileCount = (int) Math.floor((extent.rightXSs() - startXSs) / tileAdvanceSs + WHOLE_GLYPH_TOLERANCE);
+        var startXSs = signOriginXSs(extent) + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
+        var lengthInTiles = (extent.rightXSs() - startXSs) / WavyLine.TILE_ADVANCE_SS;
+        var tileCount = (int) Math.floor(lengthInTiles + WHOLE_TILE_TOLERANCE);
 
         return new WavyLine(startXSs, Math.max(1, tileCount));
     }

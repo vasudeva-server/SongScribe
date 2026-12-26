@@ -26,7 +26,7 @@ import java.awt.Graphics2D;
 import songscribe.layout.TieLayout;
 import songscribe.util.GraphicsState;
 
-/** Draws a tie, or the half of a broken tie that is on one line. */
+/** Draws the ties of a staff line, including the half of a broken tie that is on it. */
 public final class TieRenderer {
 
     private static final BasicStroke TIE_OUTLINE_STROKE = new BasicStroke(
@@ -38,7 +38,6 @@ public final class TieRenderer {
     private TieRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var tieLayout : invariants.layoutResult().tieLayouts()) {
             renderTie(invariants, tieLayout, g2);
@@ -47,7 +46,7 @@ public final class TieRenderer {
 
     private static void renderTie(LineInvariants invariants, TieLayout layout, Graphics2D g2) {
         try (var _ = GraphicsState.save(g2)) {
-            g2.translate(0, invariants.middleLineYSs());
+            invariants.translateToLayoutSpace(g2);
             g2.setColor(invariants.highlights().tieColor(layout.placement()));
 
             var tiePath = layout.lensSs();

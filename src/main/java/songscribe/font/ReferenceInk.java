@@ -42,7 +42,7 @@ public record ReferenceInk(double aboveBaselineSs, double heightSs) {
         var bounds = TextMeasurement.requireVisualBounds(reference, font);
 
         return new ReferenceInk(
-            DocumentScale.pxToSs(TextMeasurement.inkHeight(bounds)),
+            DocumentScale.pxToSs(TextMeasurement.inkAscent(bounds)),
             DocumentScale.pxToSs(bounds.getHeight()));
     }
 

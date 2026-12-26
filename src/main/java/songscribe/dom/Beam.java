@@ -347,7 +347,7 @@ public final class Beam extends Span<NoteElement> {
     }
 
     private boolean graceStemTouchesBeamAbove(StaffPosition topStaffPosition) {
-        var beamBottomYSs = BeamMetrics.upwardStackBottomYSs(topStaffPosition, beamStackCount());
+        var beamBottomYSs = BeamMetrics.upwardStackBottomYSs(topStaffPosition, innermostLevel().number());
 
         for (var graceNote : graceNotes()) {
             var stemTopYSs = StemMetrics.graceStemTopYSs(graceNote.getStaffPosition());
@@ -360,14 +360,18 @@ public final class Beam extends Span<NoteElement> {
         return false;
     }
 
-    public int beamStackCount() {
-        var maxBeamCount = 0;
+    /** @return the innermost level that any member carries */
+    public BeamLevel innermostLevel() {
+        var members = members();
+        var innermostLevel = BeamLevel.EIGHTH;
 
-        for (var member : members()) {
-            maxBeamCount = Math.max(maxBeamCount, member.note().getType().beamCount());
+        for (var level : BeamLevel.values()) {
+            if (members.stream().anyMatch(member -> level.isCarriedBy(member.note().getType()))) {
+                innermostLevel = level;
+            }
         }
 
-        return maxBeamCount;
+        return innermostLevel;
     }
 
     /**

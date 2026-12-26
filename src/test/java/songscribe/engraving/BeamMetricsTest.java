@@ -41,7 +41,8 @@ class BeamMetricsTest extends UnitTest {
      *
      * @param description the case, as the test's display name
      * @param beamCount   how many beams stand in the stack
-     * @param expectedSs  the outer-edge-to-outer-edge extent, in staff spaces
+     * @param expectedSs  the extent from the outer edge of the first beam to the inner edge of the
+     *                    last, in staff spaces
      */
     private record BeamStackCase(String description, int beamCount, double expectedSs) {}
 

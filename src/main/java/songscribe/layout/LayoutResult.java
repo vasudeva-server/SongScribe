@@ -363,7 +363,7 @@ public final class LayoutResult {
      *
      * @param direction  The direction every stem of the group points ({@link Beam#direction()})
      * @param thickeningSs Extra thickness, in staff spaces, that an angled beam needs to look as thick
-     *                   as a level one; added symmetrically to the base depth.
+     *                   as a level one.
      */
     public record BeamLayout(
         BeamLine line,
@@ -380,16 +380,17 @@ public final class LayoutResult {
             var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
 
             return line.yAtSs(xSs)
-                + towardNoteheads() * translationsFromTip * BeamMetrics.beamTranslationSs(thickeningSs);
+                + direction.opposite().ySign() * translationsFromTip * BeamMetrics.beamTranslationSs(thickeningSs);
+        }
+
+        /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the note heads */
+        public double innerEdgeYSs(BeamLevel level, double xSs) {
+            return outerEdgeYSs(level, xSs) + depthSs();
         }
 
         /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
-        public double depthSs() {
-            return towardNoteheads() * (BeamMetrics.BEAM_THICKNESS_SS + thickeningSs);
-        }
-
-        private int towardNoteheads() {
-            return direction.isUp() ? 1 : -1;
+        private double depthSs() {
+            return direction.opposite().ySign() * (BeamMetrics.BEAM_THICKNESS_SS + thickeningSs);
         }
 
         /**

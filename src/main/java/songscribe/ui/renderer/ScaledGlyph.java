@@ -39,10 +39,6 @@ record ScaledGlyph(SMuFLGlyph glyph, double scale) {
         return new ScaledGlyph(glyph, DESIGN_SCALE);
     }
 
-    double advanceSs() {
-        return SMuFLMetadata.advanceWidthSs(glyph) * scale;
-    }
-
     /**
      * Negative when the ink rises above the baseline.
      */
@@ -60,11 +56,7 @@ record ScaledGlyph(SMuFLGlyph glyph, double scale) {
         return topYSs - inkTopYSs();
     }
 
-    /**
-     * Draws in the color that is set on {@code g2}.
-     *
-     * @param g2 scaled to staff spaces
-     */
+    /** Draws in the color that is set on {@code g2}. */
     void draw(Graphics2D g2, Point2D originSs) {
         try (var _ = GraphicsState.save(g2)) {
             g2.setFont(BravuraFont.fontAt(scale));

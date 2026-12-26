@@ -480,13 +480,13 @@ the reason for it is still in hand.
   derive from `StaffPosition.OUTERMOST_STAFF_LINE_SP * Staff.HALF_SPACE_SS` the Y that `Staff.STAFF_HALF_SS`
   gives. `TupletGeometry` and `OpticalSpacing` read `Staff.STAFF_HALF_SS`.
 - **→ Pass 18n.** `StructuralStacker.stackTuplets` gathers what each column presents
-  (`TupletGeometry.ColumnObstacle`) and passes the list to `BracketFrame.clearing`, which places the bracket from
+  (`TupletGeometry.ColumnObstacle`) and passes the list to `PlacedMark.clearing`, which places the bracket from
   `BracketExtent.clearanceChord`. That operation owns the slope and the clearance together. Do not split it into two operations: a rise computed from other obstacles or over
   another width would then compile. The list leaves out rests only. A barline, a breath mark or a key change
   inside a loaded tuplet stays in it, because the bracket clears it; the slope reads the notes only. The list
   always holds a note, because `TupletValidator` requires one, so add no guard for an empty list.
 - **→ Pass 18p.** The ink of a span mark has one owner in `layout`, and the renderer and the hit region
-  both read it: `TupletGeometry.BracketExtent.inkFootprint`, `BracketFrame.armPathsSs`, `numberOriginSs` and
+  both read it: `TupletGeometry.BracketExtent.inkFootprint`, `PlacedMark.armPathsSs`, `numberOriginSs` and
   `inkOutlineSs`; `BracketRange.pathSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
   `BeamEnds`, which gives the extent of a beam from the outer edge of its first stem to that of its last. Add no
   half stroke, arm depth or stem offset in a reader.
@@ -826,7 +826,7 @@ the reason for it is still in hand.
   of the note after it: add no early stop.
 - **→ Pass 18p.** `DecorationLayout.Cleared.clearedRectSs` is the click region of a hairpin, an ending, an articulation
   and a trill. A trill has a depth of 0, because the padding of a trill differs for each note under it.
-- **→ Pass 19g.** `TupletGeometry.BracketFrame` is the layout entry of a tuplet, and the renderer and the click region
+- **→ Pass 19g.** `TupletGeometry.PlacedMark` is the layout entry of a tuplet, and the renderer and the click region
   read the style and the edges from it. `TupletRenderer` draws the number off the center of the gap by the distance
   between the origin of the digit and its ink, by a decision of the user (*Settled promises*, *Tuplets*). Do not
   correct it.

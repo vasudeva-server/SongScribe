@@ -20,17 +20,16 @@
 
 package songscribe.layout;
 
-import java.awt.Shape;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Beam;
+import songscribe.dom.BeamLevel;
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Trill;
-import songscribe.engraving.BeamMetrics;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 
@@ -45,9 +44,6 @@ public final class HitRegionBuilder {
     /** Deliberately wider than the drawn line so a thin diagonal stays easy to click. */
     private static final DocPx SLIDE_HIT_THICKNESS = new DocPx(8.0);
 
-    /** How far a rectangular hit region's right and bottom edges reach past the extent they name. */
-    public static final DocPx INCLUSIVE_EDGE_MARGIN = new DocPx(1.0);
-
     private HitRegionBuilder() {
     }
 
@@ -56,8 +52,6 @@ public final class HitRegionBuilder {
      * @invariant a beam is found from the outer edge of its first stem to the outer edge of its last stem
      * @invariant the region of a hairpin, an ending and an articulation also covers the gap between the
      *     mark and what it stands clear of
-     * @invariant the right and bottom edges of a rectangular region reach {@link #INCLUSIVE_EDGE_MARGIN}
-     *     past the extent drawn, because a Java rectangle does not contain its own right and bottom edges
      */
     public static HitRegistry build(Line line, LayoutResult layoutResult) {
         var builder = HitRegistry.builder();
@@ -87,8 +81,7 @@ public final class HitRegionBuilder {
         HitRegistry.Builder builder) {
 
         for (var element : line.getElements()) {
-            var rectSs = ElementHitGeometry.elementHitRectSs(layoutResult, element);
-            addRegion(builder, rectSs, new HitTarget.Element(element));
+            builder.add(ElementHitGeometry.elementHitRectSs(layoutResult, element), new HitTarget.Element(element));
         }
     }
 
@@ -98,26 +91,26 @@ public final class HitRegionBuilder {
 
             if (box != null) {
                 var rectSs = layoutResult.lyricBoxRectSs(box);
-                addRegion(builder, rectSs, new HitTarget.Lyric(element, layoutResult.script()));
+                builder.add(rectSs, new HitTarget.Lyric(element, layoutResult.script()));
             }
 
             var placeholder = layoutResult.getLyricPlaceholder(element);
 
             if (placeholder != null) {
-                addRegion(builder, layoutResult.lyricBoxRectSs(placeholder), new HitTarget.MissingLyric(element));
+                builder.add(layoutResult.lyricBoxRectSs(placeholder), new HitTarget.MissingLyric(element));
             }
         }
     }
 
     private static void addHairpins(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().plainsOf(Hairpin.class)) {
-            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Hairpin(entry.getKey()));
+            builder.add(entry.getValue().clearedRectSs(), new HitTarget.Hairpin(entry.getKey()));
         }
     }
 
     private static void addEndings(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().endings().entrySet()) {
-            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Ending(entry.getKey()));
+            builder.add(entry.getValue().clearedRectSs(), new HitTarget.Ending(entry.getKey()));
         }
     }
 
@@ -141,11 +134,10 @@ public final class HitRegionBuilder {
             var target = HitTarget.ofSlide(note);
 
             switch (slideLayout) {
-                case SlideLayout.Fall fall -> addRegion(builder, fall.inkRectSs(), target);
+                case SlideLayout.Fall fall -> builder.add(fall.inkRectSs(), target);
                 // A strip and not the bounding box, which for a slanted line also covers space far
                 // from the line.
-                case SlideLayout.Glissando glissando -> addRegion(
-                    builder,
+                case SlideLayout.Glissando glissando -> builder.add(
                     glissando.stripSs(DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2),
                     target);
             }
@@ -161,10 +153,8 @@ public final class HitRegionBuilder {
             }
 
             for (var articulation : note.getArticulations()) {
-                var layout = decorationLayouts.requirePlain(articulation);
-                addRegion(
-                    builder,
-                    layout.clearedRectSs(),
+                builder.add(
+                    decorationLayouts.requirePlain(articulation).clearedRectSs(),
                     new HitTarget.Articulation(note, articulation.getType()));
             }
         }
@@ -180,14 +170,14 @@ public final class HitRegionBuilder {
         for (var element : line.getElements()) {
             for (var attachment : element.getAttachments()) {
                 var layout = decorationLayouts.requireDecorationLayout(attachment);
-                addRegion(builder, layout.inkRectSs(), HitTarget.Attachment.of(element, attachment));
+                builder.add(layout.inkRectSs(), HitTarget.Attachment.of(element, attachment));
             }
         }
     }
 
     private static void addTrills(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().plainsOf(Trill.class)) {
-            addRegion(builder, entry.getValue().clearedRectSs(), new HitTarget.Trill(entry.getKey()));
+            builder.add(entry.getValue().clearedRectSs(), new HitTarget.Trill(entry.getKey()));
         }
     }
 
@@ -197,14 +187,13 @@ public final class HitRegionBuilder {
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
-            addRegion(builder, entry.getValue().inkOutlineSs(), new HitTarget.Tuplet(tuplet));
+            builder.add(entry.getValue().inkOutlineSs(), new HitTarget.Tuplet(tuplet));
         }
     }
 
     private static void addTies(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var tieLayout : layoutResult.tieLayouts()) {
-            addRegion(
-                builder,
+            builder.add(
                 tieLayout.outerCurve().controlHullSs(),
                 new HitTarget.Tie(tieLayout.placement().tie()));
         }
@@ -212,7 +201,7 @@ public final class HitRegionBuilder {
 
     private static void addBeams(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            addRegion(builder, beamGroupRectSs(beam, layoutResult), new HitTarget.Beam(beam));
+            builder.add(beamGroupRectSs(beam, layoutResult), new HitTarget.Beam(beam));
         }
     }
 
@@ -224,7 +213,7 @@ public final class HitRegionBuilder {
         var attribution = layoutResult.decorationLayouts().attribution();
 
         if (attribution != null) {
-            addRegion(builder, attribution.inkRectSs(), new HitTarget.Attribution());
+            builder.add(attribution.inkRectSs(), new HitTarget.Attribution());
         }
     }
 
@@ -232,7 +221,7 @@ public final class HitRegionBuilder {
         var songTempoMark = layoutResult.decorationLayouts().songTempoMark();
 
         if (songTempoMark != null) {
-            addRegion(builder, songTempoMark.inkRectSs(), new HitTarget.SongTempo());
+            builder.add(songTempoMark.inkRectSs(), new HitTarget.SongTempo());
         }
     }
 
@@ -246,65 +235,22 @@ public final class HitRegionBuilder {
             -STAFF_HIT_RADIUS_SS,
             layoutResult.staffHeader().rightEdgeXSs(),
             2 * STAFF_HIT_RADIUS_SS);
-        addRegion(builder, rectSs, new HitTarget.StaffLine());
-    }
-
-    /**
-     * {@code Rectangle2D.contains} is half-open, so a rect covers one column and one row short of
-     * the glyph it was measured from; the far edges are extended by {@link #INCLUSIVE_EDGE_MARGIN}.
-     */
-    private static void addRegion(HitRegistry.Builder builder, Shape shapeSs, HitTarget target) {
-        builder.add(inclusiveOf(shapeSs), target);
-    }
-
-    private static Shape inclusiveOf(Shape shapeSs) {
-        if (!(shapeSs instanceof Rectangle2D rectSs)) {
-            return shapeSs;
-        }
-
-        var marginSs = DocumentScale.toSs(INCLUSIVE_EDGE_MARGIN).value();
-
-        return new Rectangle2D.Double(
-            rectSs.getX(),
-            rectSs.getY(),
-            rectSs.getWidth() + marginSs,
-            rectSs.getHeight() + marginSs);
-    }
-
-    /**
-     * @param coordsSs the points as alternating x, y values in staff spaces; at least one point,
-     *                 so an even count of at least two values
-     */
-    private static Rectangle2D.Double boundingBoxSs(double... coordsSs) {
-        var boundsSs = new Rectangle2D.Double(coordsSs[0], coordsSs[1], 0, 0);
-
-        for (var i = 2; i < coordsSs.length; i += 2) {
-            boundsSs.add(coordsSs[i], coordsSs[i + 1]);
-        }
-
-        return boundsSs;
+        builder.add(rectSs, new HitTarget.StaffLine());
     }
 
     /** The beams stack from the beam's line toward the note heads. */
     private static Rectangle2D.Double beamGroupRectSs(Beam beam, LayoutResult layoutResult) {
         var beamLayout = layoutResult.requireBeamLayout(beam);
-        var direction = beamLayout.direction();
-        var footprint = BeamEnds.of(beam).inkFootprint(direction, layoutResult);
+        var footprint = BeamEnds.of(beam).inkFootprint(beamLayout.direction(), layoutResult);
         var leftXSs = footprint.xSs();
         var rightXSs = footprint.rightXSs();
+        var innermostLevel = beam.innermostLevel();
 
-        var line = beamLayout.line();
-        var outerLeftYSs = line.yAtSs(leftXSs);
-        var outerRightYSs = line.yAtSs(rightXSs);
+        var rectSs = new Rectangle2D.Double(leftXSs, beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, leftXSs), 0, 0);
+        rectSs.add(rightXSs, beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, rightXSs));
+        rectSs.add(leftXSs, beamLayout.innerEdgeYSs(innermostLevel, leftXSs));
+        rectSs.add(rightXSs, beamLayout.innerEdgeYSs(innermostLevel, rightXSs));
 
-        var totalDepthSs =
-            BeamMetrics.beamStackHeightSs(beam.beamStackCount(), beamLayout.thickeningSs());
-        var innerOffsetSs = -direction.ySign() * totalDepthSs;
-
-        return boundingBoxSs(
-            leftXSs, outerLeftYSs,
-            rightXSs, outerRightYSs,
-            leftXSs, outerLeftYSs + innerOffsetSs,
-            rightXSs, outerRightYSs + innerOffsetSs);
+        return rectSs;
     }
 }

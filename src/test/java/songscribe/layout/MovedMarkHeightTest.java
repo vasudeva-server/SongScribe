@@ -227,7 +227,7 @@ class MovedMarkHeightTest extends UnitTest {
         var styles = spanCases()
             .map(testCase -> testCase.build().get())
             .map(mark -> mark.placeIn().apply(mark.layOut().get()))
-            .flatMap(placed -> placed instanceof TupletGeometry.BracketFrame frame
+            .flatMap(placed -> placed instanceof TupletGeometry.PlacedMark frame
                 ? Stream.of(frame.style())
                 : Stream.empty())
             .collect(Collectors.toSet());
@@ -340,7 +340,7 @@ class MovedMarkHeightTest extends UnitTest {
             var placed = mark.placeIn().apply(result);
             var reason = "the fixture reaches the case only if the tuplet slopes";
             assertThat(placed).as(reason).isInstanceOfSatisfying(
-                TupletGeometry.BracketFrame.class,
+                TupletGeometry.PlacedMark.class,
                 bracket -> {
                     assertThat(bracket.style()).isEqualTo(style);
                     assertThat(leftEndYSs(bracket)).as(reason).isNotEqualTo(rightEndYSs(bracket));
@@ -403,7 +403,7 @@ class MovedMarkHeightTest extends UnitTest {
 
     private static double inkTopSs(DecorationLayout placed) {
         return switch (placed) {
-            case TupletGeometry.BracketFrame bracket -> Math.min(leftEndYSs(bracket), rightEndYSs(bracket));
+            case TupletGeometry.PlacedMark bracket -> Math.min(leftEndYSs(bracket), rightEndYSs(bracket));
             case DecorationLayout.Volta volta -> volta.ySs();
             case DecorationLayout.Plain plain -> plain.ySs();
             case DecorationLayout.Typeset<?> typeset -> typeset.ySs();
@@ -411,18 +411,18 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     private static double inkBottomSs(DecorationLayout placed) {
-        var lowestTopSs = placed instanceof TupletGeometry.BracketFrame bracket
+        var lowestTopSs = placed instanceof TupletGeometry.PlacedMark bracket
             ? Math.max(leftEndYSs(bracket), rightEndYSs(bracket))
             : placed.ySs();
 
         return lowestTopSs + placed.heightSs();
     }
 
-    private static double leftEndYSs(TupletGeometry.BracketFrame bracket) {
+    private static double leftEndYSs(TupletGeometry.PlacedMark bracket) {
         return bracket.boxTopYAtSs(bracket.reservedFootprint().xSs());
     }
 
-    private static double rightEndYSs(TupletGeometry.BracketFrame bracket) {
+    private static double rightEndYSs(TupletGeometry.PlacedMark bracket) {
         return bracket.boxTopYAtSs(bracket.reservedFootprint().rightXSs());
     }
 }

@@ -50,7 +50,7 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
  * (an edit that deletes an endpoint of a beam, or puts an element that is not beamable inside it,
  * removes the beam and reports the reason, and every other edit keeps it), the tie rule
  * {@link Beam#spanning} judges a range by, what {@link Beam#breakBetween} leaves of a beam, and
- * what a beam derives from the beams its members carry: how many it stacks and how far French
+ * what a beam derives from the beams its members carry: its innermost level and how far French
  * beaming shortens a stem.
  */
 class BeamTest extends UnitTest {
@@ -68,10 +68,6 @@ class BeamTest extends UnitTest {
     private static final int OUTSIDE_INDEX = END_INDEX + 1;
 
     private static final int LINE_LENGTH = OUTSIDE_INDEX + 1;
-
-    private static final int ONE_BEAM = 1;
-    private static final int TWO_BEAMS = 2;
-    private static final int THREE_BEAMS = 3;
 
     private static final int NOT_SHORTENED = 0;
     private static final int SHORTENED_ONE_LEVEL = 1;
@@ -262,22 +258,25 @@ class BeamTest extends UnitTest {
     }
 
     /**
-     * A beamed group, how many beams it stacks, and how far each stem is shortened.
+     * A beamed group, its innermost level, and how far each stem is shortened.
      *
      * @param description        the group, as the test's display name
      * @param notes              makes the notes of the group, all of them beamed; the first and
      *                           the last are not grace notes
-     * @param stackCount         the number of beams stacked over the group
+     * @param innermostLevel     the innermost level that a member of the group carries
      * @param frenchShortenings  {@link Beam.Member#frenchShortening()} of each member, in order
      */
     private record GroupCase(
-        String description, Supplier<List<NoteElement>> notes, int stackCount, List<Integer> frenchShortenings
+        String description,
+        Supplier<List<NoteElement>> notes,
+        BeamLevel innermostLevel,
+        List<Integer> frenchShortenings
     ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("groupCases")
-    void testTheStackCountIsTheMostBeamsAnyMemberCarries(GroupCase testCase) {
-        assertThat(beamOverAll(testCase.notes().get()).beamStackCount()).isEqualTo(testCase.stackCount());
+    void testTheInnermostLevelIsTheInnermostThatAnyMemberCarries(GroupCase testCase) {
+        assertThat(beamOverAll(testCase.notes().get()).innermostLevel()).isEqualTo(testCase.innermostLevel());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -294,25 +293,28 @@ class BeamTest extends UnitTest {
         return Stream.of(
             new GroupCase("every stem carries a single beam",
                 () -> List.of(quaver(), quaver(), quaver()),
-                ONE_BEAM, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
+                BeamLevel.EIGHTH, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("sixteenths shorten the middle stem by one level",
                 () -> List.of(semiquaver(), semiquaver(), semiquaver()),
-                TWO_BEAMS, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
+                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
             new GroupCase("a 16th, two 32nds and a 16th shorten the 32nd stems by one level",
                 () -> List.of(semiquaver(), demiSemiquaver(), demiSemiquaver(), semiquaver()),
-                THREE_BEAMS, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
+                BeamLevel.THIRTY_SECOND,
+                List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
             new GroupCase("thirty-seconds throughout shorten the inner stems by two levels",
                 () -> List.of(demiSemiquaver(), demiSemiquaver(), demiSemiquaver(), demiSemiquaver()),
-                THREE_BEAMS, List.of(NOT_SHORTENED, SHORTENED_TWO_LEVELS, SHORTENED_TWO_LEVELS, NOT_SHORTENED)),
+                BeamLevel.THIRTY_SECOND,
+                List.of(NOT_SHORTENED, SHORTENED_TWO_LEVELS, SHORTENED_TWO_LEVELS, NOT_SHORTENED)),
             new GroupCase("a break in the secondary beam shortens no stem",
                 () -> List.of(semiquaver(), semiquaver(), quaver(), semiquaver(), semiquaver()),
-                TWO_BEAMS, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
+                BeamLevel.SIXTEENTH,
+                List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("a quaver among sixteenths leaves the sixteenths to stack the beams",
                 () -> List.of(quaver(), semiquaver(), quaver()),
-                TWO_BEAMS, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
+                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("a grace note between members is neither counted nor a neighbour",
                 () -> List.of(semiquaver(), graceQuaver(), semiquaver(), semiquaver()),
-                TWO_BEAMS, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED))
+                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED))
         );
     }
 }

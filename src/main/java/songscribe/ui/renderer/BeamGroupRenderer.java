@@ -25,6 +25,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.Path2D;
+import java.util.EnumSet;
 import java.util.List;
 
 import songscribe.dom.Beam;
@@ -58,7 +59,6 @@ public final class BeamGroupRenderer {
     private BeamGroupRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var beam : invariants.line().spanRegistry().findSpans(Beam.class)) {
             renderBeam(invariants, beam, g2);
@@ -70,8 +70,7 @@ public final class BeamGroupRenderer {
         var members = beam.members();
 
         try (var _ = GraphicsState.save(g2)) {
-            // The beam layout is in layout space.
-            g2.translate(0, invariants.middleLineYSs());
+            invariants.translateToLayoutSpace(g2);
 
             var group = new BeamDrawing(
                 g2,
@@ -97,15 +96,14 @@ public final class BeamGroupRenderer {
         }
 
         var line = invariants.line();
-        var anySelected = false;
-        var anyHovered = false;
+        var facts = EnumSet.noneOf(ColorPriority.class);
         var remainingBeamableNotes = 0;
 
         for (var i = beam.requireAnchorElementIndex(); i <= beam.requireEndElementIndex(); i++) {
             if (highlights.isElementSelected(i)) {
-                anySelected = true;
+                facts.add(ColorPriority.SELECTED);
             } else if (highlights.isElementHovered(i)) {
-                anyHovered = true;
+                facts.add(ColorPriority.HOVERED);
             } else if (line.getElement(i).getType().isBeamable()) {
                 remainingBeamableNotes++;
             }
@@ -115,15 +113,9 @@ public final class BeamGroupRenderer {
             return ScoreColors.ELEMENT_COLOR;
         }
 
-        if (anySelected) {
-            return LineHighlights.colorOf(ColorPriority.SELECTED);
-        }
+        var winner = ColorPriority.decide(facts);
 
-        if (anyHovered) {
-            return LineHighlights.colorOf(ColorPriority.HOVERED);
-        }
-
-        return ScoreColors.ELEMENT_COLOR;
+        return winner == null ? ScoreColors.ELEMENT_COLOR : LineHighlights.colorOf(winner);
     }
 
     /**
@@ -186,15 +178,13 @@ public final class BeamGroupRenderer {
         }
 
         private Shape beamShape(Footprint footprint, BeamLevel level) {
-            var depthSs = beamLayout.depthSs();
-
             var firstXSs = footprint.xSs();
             var firstOuterYSs = beamLayout.outerEdgeYSs(level, firstXSs);
-            var firstInnerYSs = firstOuterYSs + depthSs;
+            var firstInnerYSs = beamLayout.innerEdgeYSs(level, firstXSs);
 
             var lastXSs = footprint.rightXSs();
             var lastOuterYSs = beamLayout.outerEdgeYSs(level, lastXSs);
-            var lastInnerYSs = lastOuterYSs + depthSs;
+            var lastInnerYSs = beamLayout.innerEdgeYSs(level, lastXSs);
 
             // LilyPond's Lookup::beam pulls every corner half a blot diameter toward
             // the beam's interior, then strokes the result with a round pen of one
@@ -202,7 +192,7 @@ public final class BeamGroupRenderer {
             // the beam measures BEAM_THICKNESS_SS and only its corners round off.
             // Insetting without stroking would draw a beam one blot too thin.
             var blotRadiusSs = BeamMetrics.BEAM_BLOT_DIAMETER_SS / 2.0;
-            var towardInnerSs = Math.copySign(blotRadiusSs, depthSs);
+            var towardInnerSs = Math.copySign(blotRadiusSs, firstInnerYSs - firstOuterYSs);
 
             var beamShape = new Path2D.Double(Path2D.WIND_NON_ZERO, BEAM_SHAPE_CORNERS);
             beamShape.moveTo(firstXSs + blotRadiusSs, firstOuterYSs + towardInnerSs);

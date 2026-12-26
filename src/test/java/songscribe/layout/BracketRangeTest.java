@@ -27,11 +27,11 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.engraving.EngravingConstants;
-import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -140,7 +140,29 @@ class BracketRangeTest extends UnitTest {
             expected.add(new Point2D.Double(armEndXSs, tickSs));
         }
 
-        assertThat(bracket.pathSs()).containsExactlyElementsOf(expected);
+        var path = bracket.pathSs();
+
+        assertThat(path).hasSameSizeAs(expected);
+
+        for (var i = 0; i < path.length; i++) {
+            assertThat(path[i].getX()).as("X of point %d", i)
+                .isCloseTo(expected.get(i).getX(), within(TOLERANCE_SS));
+            assertThat(path[i].getY()).as("Y of point %d", i)
+                .isCloseTo(expected.get(i).getY(), within(TOLERANCE_SS));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(BracketRange.Slot.class)
+    void testTheLabelStandsItsInsetRightOfTheLeftLegAndItsOffsetBelowTheArm(BracketRange.Slot slot) {
+        var bracket = new BracketRange(FIRST_X1_SS, SPLIT_X_SS, BracketRange.Closure.CLOSED);
+
+        var originSs = bracket.labelOriginSs(slot);
+
+        var inkTopYSs = originSs.getY() + slot.labelGlyphs().getVisualBounds().getY();
+        assertThat(originSs.getX())
+            .isCloseTo(FIRST_X1_SS + EndingBracketGeometry.LABEL_X_INSET_SS, within(TOLERANCE_SS));
+        assertThat(inkTopYSs).isCloseTo(EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
     }
 
     @Test
@@ -174,21 +196,23 @@ class BracketRangeTest extends UnitTest {
         });
     }
 
-    /** The label's ink box sits at its inset right of the left leg's path and its offset below the arm's. */
+    /** The label's region is the ink of its glyphs, placed at the label's origin. */
     private static void assertLabel(
         List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
         var labelBounds = slot.labelGlyphs().getVisualBounds();
+        var originSs = bracket.labelOriginSs(slot);
+        var leftXSs = originSs.getX() + labelBounds.getX() - INK_X_SS;
+        // A region is measured from the top of the arm's ink, half a stroke above the arm's path.
+        var topYSs = originSs.getY() + labelBounds.getY() + HALF_STROKE_SS;
 
         assertThat(regions).as("%s label", slot).anySatisfy(region -> {
-            assertThat(region.xOffsetSs()).as("left edge").isCloseTo(
-                bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS + labelBounds.getX() - INK_X_SS,
-                within(TOLERANCE_SS));
-            assertThat(region.yOffsetSs()).as("top edge").isCloseTo(
-                HALF_STROKE_SS + EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
-            assertThat(region.widthSs()).as("width").isCloseTo(labelBounds.getWidth(), within(TOLERANCE_SS));
-            assertThat(region.heightSs()).as("height")
-                .isCloseTo(TextMeasurement.inkHeight(labelBounds), within(TOLERANCE_SS));
+            assertThat(region.xOffsetSs()).as("left edge").isCloseTo(leftXSs, within(TOLERANCE_SS));
+            assertThat(region.rightXSs()).as("right edge")
+                .isCloseTo(leftXSs + labelBounds.getWidth(), within(TOLERANCE_SS));
+            assertThat(region.yOffsetSs()).as("top edge").isCloseTo(topYSs, within(TOLERANCE_SS));
+            assertThat(region.bottomYSs()).as("bottom edge")
+                .isCloseTo(topYSs + labelBounds.getHeight(), within(TOLERANCE_SS));
         });
     }
 

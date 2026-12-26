@@ -45,7 +45,6 @@ public final class HairpinRenderer {
     private HairpinRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         var decorationLayouts = invariants.layoutResult().decorationLayouts();
 
@@ -63,8 +62,7 @@ public final class HairpinRenderer {
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(invariants.highlights().decorationColor(new HitTarget.Hairpin(hairpin)));
             g2.setStroke(HAIRPIN_STROKE);
-            // The layout's box is in layout space.
-            g2.translate(0, invariants.middleLineYSs());
+            invariants.translateToLayoutSpace(g2);
 
             for (var line : HairpinShape.lines(layout.inkRectSs(), hairpin.getKind().closedTip())) {
                 g2.draw(line);

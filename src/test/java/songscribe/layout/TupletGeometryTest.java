@@ -20,9 +20,9 @@
 
 package songscribe.layout;
 
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -35,11 +35,13 @@ import songscribe.UnitTest;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
-import songscribe.dom.Key;
+import songscribe.dom.Line;
 import songscribe.dom.NoteValue;
+import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
@@ -48,18 +50,19 @@ import songscribe.engraving.TupletMetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.ratioOf;
-import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.SpanFactory.tupletOver;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
-/** Where the arms of a tuplet bracket stand, and the line that the bracket stays above. */
+/**
+ * Where the arms of a tuplet bracket stand, the line that the bracket stays above, and where the ink
+ * of the number lies in the mark.
+ */
 class TupletGeometryTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 1.0e-9;
@@ -203,10 +206,30 @@ class TupletGeometryTest extends UnitTest {
     }
 
     /**
-     * @param notation  the notes of a line that one triplet covers
-     * @param slopeSign the sign of the bracket's rise over its run, in layout Y
+     * @param line      makes a line that holds one tuplet
+     * @param style     how the tuplet is marked
+     * @param slopeSign the sign of the mark's rise over its run, in layout Y
      */
-    private record OutlineCase(String description, String notation, double slopeSign) {
+    private record MarkCase(String description, Supplier<Line> line, TupletGeometry.Style style, double slopeSign) {
+
+        /** Lays the line out, and checks that the tuplet is the one that the row describes. */
+        private LaidOutMark laidOut() {
+            var result = LineLayouts.layOut(line.get());
+            var tuplets = result.decorationLayouts().tuplets();
+            assertThat(tuplets).as("the fixture's tuplets").hasSize(1);
+
+            var entry = tuplets.entrySet().iterator().next();
+            var tuplet = entry.getKey();
+            var mark = entry.getValue();
+            assertThat(TupletGeometry.Style.from(tuplet)).as("the fixture's style").isEqualTo(style);
+            var riseSs = mark.boxTopYAtSs(mark.xSs() + mark.widthSs()) - mark.ySs();
+            assertThat(Math.signum(riseSs)).as("the fixture's slope").isEqualTo(slopeSign);
+            var extent = TupletGeometry.BracketExtent.of(new LineColumns.SpanColumns(
+                result.requireElementColumn(tuplet.getAnchorElement()),
+                result.requireElementColumn(tuplet.getEndElement())));
+
+            return new LaidOutMark(mark, extent);
+        }
 
         @Override
         public String toString() {
@@ -214,8 +237,28 @@ class TupletGeometryTest extends UnitTest {
         }
     }
 
+    private record LaidOutMark(TupletGeometry.PlacedMark mark, TupletGeometry.BracketExtent extent) {
+
+        /** The visual bounds of the number's glyphs, placed at the number's origin. */
+        private Rectangle2D numberInkSs() {
+            var inkSs = mark.numberGlyphs().getVisualBounds();
+            var originSs = mark.numberOriginSs();
+
+            return new Rectangle2D.Double(
+                originSs.getX() + inkSs.getX(),
+                originSs.getY() + inkSs.getY(),
+                inkSs.getWidth(),
+                inkSs.getHeight());
+        }
+    }
+
+    @FunctionalInterface
+    private interface TupletMaker {
+        Tuplet over(Line line, ElementRange range, NoteValue value);
+    }
+
     @ParameterizedTest
-    @EnumSource(TupletGeometry.Style.class)
+    @EnumSource(value = TupletGeometry.Style.class, names = "BRACKETED", mode = EnumSource.Mode.EXCLUDE)
     void testTheMarkStandsAtTheSameHeightAboveWhatItClearsInEveryStyle(TupletGeometry.Style style) {
         var bracketed = TupletGeometry.Style.BRACKETED;
 
@@ -436,27 +479,19 @@ class TupletGeometryTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("outlineCases")
-    void testTheOutlineOfABracketedTupletHoldsTheInkBoxOfItsNumber(OutlineCase outlineCase) {
-        var line = compactSong(Key.NO_ACCIDENTALS, outlineCase.notation()).getLine(0);
-        var wholeLine = new ElementRange(0, line.elementCount() - 1);
-        var tuplet = addInEdit(line.getSong(), () -> tripletOver(line, wholeLine, NoteValue.QUARTER));
-        var result = LineLayouts.layOut(line);
-        var frame = Objects.requireNonNull(result.decorationLayouts().tuplets().get(tuplet));
-        assertThat(frame.armPathsSs()).as("the fixture is bracketed").isNotEmpty();
-        var riseSs = frame.boxTopYAtSs(frame.xSs() + frame.widthSs()) - frame.ySs();
-        assertThat(Math.signum(riseSs)).as("the fixture's slope").isEqualTo(outlineCase.slopeSign());
+    @MethodSource("markCases")
+    void testTheOutlineHoldsTheInkBoxOfTheNumber(MarkCase markCase) {
+        var laidOut = markCase.laidOut();
 
-        var outlineSs = frame.inkOutlineSs();
+        var outlineSs = laidOut.mark().inkOutlineSs();
 
-        var inkSs = frame.numberGlyphs().getVisualBounds();
-        var originSs = frame.numberOriginSs();
+        var inkSs = laidOut.numberInkSs();
 
         for (var i = 0; i < INK_SAMPLES_PER_SIDE; i++) {
             for (var j = 0; j < INK_SAMPLES_PER_SIDE; j++) {
                 // The middle of each cell, so that no sample lies on the edge of the box.
-                var xSs = originSs.getX() + inkSs.getX() + inkSs.getWidth() * (2 * i + 1) / (2 * INK_SAMPLES_PER_SIDE);
-                var ySs = originSs.getY() + inkSs.getY() + inkSs.getHeight() * (2 * j + 1) / (2 * INK_SAMPLES_PER_SIDE);
+                var xSs = inkSs.getX() + inkSs.getWidth() * (2 * i + 1) / (2 * INK_SAMPLES_PER_SIDE);
+                var ySs = inkSs.getY() + inkSs.getHeight() * (2 * j + 1) / (2 * INK_SAMPLES_PER_SIDE);
 
                 assertThat(outlineSs.contains(xSs, ySs)).as("the ink at %s, %s", xSs, ySs).isTrue();
             }
@@ -465,64 +500,128 @@ class TupletGeometryTest extends UnitTest {
 
     @Test
     void testTheInkOfTheNumberIsCenteredInTheGapOfABracket() {
-        var septuplet = layOutSeptuplet(TupletGeometry.Style.BRACKETED);
-        var arms = septuplet.frame().armPathsSs();
-        var gapCenterXSs = (arms.getFirst()[arms.getFirst().length - 1].getX() + arms.getLast()[0].getX()) / 2;
+        var laidOut = new MarkCase("a level bracketed septuplet",
+            () -> bracketedLine(TupletGeometryTest::septupletOver, -6, -6, -6, -6, -6, -6, -6),
+            TupletGeometry.Style.BRACKETED, 0).laidOut();
+        var arms = laidOut.mark().armPathsSs();
+        var leftPath = arms.getFirst();
+        var gapCenterXSs = (leftPath[leftPath.length - 1].getX() + arms.getLast()[0].getX()) / 2;
 
-        var inkSs = septuplet.frame().numberGlyphs().getVisualBounds();
-        var originXSs = septuplet.frame().numberOriginSs().getX();
-
-        assertThat(originXSs + inkSs.getCenterX()).isCloseTo(gapCenterXSs, within(TOLERANCE_SS));
+        assertThat(inkStartOffsetSs(laidOut.mark())).isNotCloseTo(0, within(TOLERANCE_SS));
+        assertThat(laidOut.numberInkSs().getCenterX()).isCloseTo(gapCenterXSs, within(TOLERANCE_SS));
     }
 
     @Test
     void testANumberAloneStartsHalfItsInkWidthLeftOfTheCenter() {
-        var septuplet = layOutSeptuplet(TupletGeometry.Style.NUMBER_ONLY);
-        var arms = septuplet.extent().arms();
+        var laidOut = new MarkCase("a level septuplet with no bracket",
+            () -> numberOnlyLine(TupletGeometryTest::septupletOver, 0, 0, 0, 0, 0, 0, 0),
+            TupletGeometry.Style.NUMBER_ONLY, 0).laidOut();
+        var arms = laidOut.extent().arms();
         var centerXSs = (arms.xSs() + arms.rightXSs()) / 2;
+        var originXSs = laidOut.mark().numberOriginSs().getX();
 
-        var inkSs = septuplet.frame().numberGlyphs().getVisualBounds();
-        var originXSs = septuplet.frame().numberOriginSs().getX();
-
-        assertThat(originXSs).isCloseTo(centerXSs - inkSs.getWidth() / 2, within(TOLERANCE_SS));
+        assertThat(inkStartOffsetSs(laidOut.mark())).isNotCloseTo(0, within(TOLERANCE_SS));
+        assertThat(originXSs)
+            .isCloseTo(centerXSs - laidOut.numberInkSs().getWidth() / 2, within(TOLERANCE_SS));
     }
 
-    private record LaidOutTuplet(TupletGeometry.BracketFrame frame, TupletGeometry.BracketExtent extent) {}
+    /** How far right of its origin the ink of the number starts, where the two placements differ. */
+    private static double inkStartOffsetSs(TupletGeometry.PlacedMark mark) {
+        return mark.numberGlyphs().getVisualBounds().getX();
+    }
 
-    /**
-     * Lays out seven quavers under a septuplet, beamed for a number with no bracket. The test
-     * fails unless the ink of the digit starts away from its origin, where the two placements differ.
-     */
-    private static LaidOutTuplet layOutSeptuplet(TupletGeometry.Style style) {
-        var line = buildSong(draft -> {
-            for (var i = 0; i < TupletGrade.SEPTUPLET.number(); i++) {
-                draft.append(quaver(0, new Stem.Forced(Direction.UP)));
-            }
-        }).getLine(0);
-        var wholeLine = new ElementRange(0, line.elementCount() - 1);
+    private static Tuplet septupletOver(Line line, ElementRange range, NoteValue value) {
+        return tupletOver(line, range, TupletGrade.SEPTUPLET, ratioOf(SEPTUPLET_NORMAL_NOTES, value));
+    }
 
-        if (style == TupletGeometry.Style.NUMBER_ONLY) {
-            addInEdit(line.getSong(), () -> beamOver(line, wholeLine));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markCases")
+    void testTheInkOfTheNumberLiesInsideTheReservedBox(MarkCase markCase) {
+        var laidOut = markCase.laidOut();
+        var mark = laidOut.mark();
+
+        var inkSs = laidOut.numberInkSs();
+
+        var boxTopYSs = mark.boxTopYAtSs(inkSs.getCenterX());
+        assertThat(inkSs.getMinY()).as("top of the ink").isGreaterThanOrEqualTo(boxTopYSs - TOLERANCE_SS);
+        assertThat(inkSs.getMaxY()).as("bottom of the ink")
+            .isLessThanOrEqualTo(boxTopYSs + mark.heightSs() + TOLERANCE_SS);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markCases")
+    void testTheHalvesOfABracketStandClearOfTheNumberAndANumberAloneHasNone(MarkCase markCase) {
+        var laidOut = markCase.laidOut();
+
+        var paths = laidOut.mark().armPathsSs();
+
+        if (markCase.style() == TupletGeometry.Style.NUMBER_ONLY) {
+            assertThat(paths).isEmpty();
+            return;
         }
 
-        var tuplet = addInEdit(line.getSong(), () -> tupletOver(
-            line, wholeLine, TupletGrade.SEPTUPLET, ratioOf(SEPTUPLET_NORMAL_NOTES, NoteValue.EIGHTH)));
-        var result = LineLayouts.layOut(line);
-        var frame = Objects.requireNonNull(result.decorationLayouts().tuplets().get(tuplet));
-        var extent = TupletGeometry.BracketExtent.of(new LineColumns.SpanColumns(
-            result.requireElementColumn(tuplet.getAnchorElement()),
-            result.requireElementColumn(tuplet.getEndElement())));
-        assertThat(frame.style()).isEqualTo(style);
-        assertThat(frame.numberGlyphs().getVisualBounds().getX()).isNotCloseTo(0, within(TOLERANCE_SS));
-
-        return new LaidOutTuplet(frame, extent);
+        var inkSs = laidOut.numberInkSs();
+        var leftPath = paths.getFirst();
+        var gapLeftOfInkSs = inkSs.getMinX() - leftPath[leftPath.length - 1].getX();
+        var gapRightOfInkSs = paths.getLast()[0].getX() - inkSs.getMaxX();
+        assertThat(gapLeftOfInkSs).as("gap left of the ink")
+            .isGreaterThanOrEqualTo(TupletMetrics.NUMBER_GAP_SS - TOLERANCE_SS);
+        assertThat(gapRightOfInkSs).as("gap right of the ink")
+            .isGreaterThanOrEqualTo(TupletMetrics.NUMBER_GAP_SS - TOLERANCE_SS);
     }
 
-    static Stream<OutlineCase> outlineCases() {
+    @Test
+    void testMarkCasesCoverEveryStyle() {
+        assertThat(markCases().map(MarkCase::style)).contains(TupletGeometry.Style.values());
+    }
+
+    static Stream<MarkCase> markCases() {
+        var bracketed = TupletGeometry.Style.BRACKETED;
+        var numberOnly = TupletGeometry.Style.NUMBER_ONLY;
+
         return Stream.of(
-            new OutlineCase("a level bracket", "-6 -6 -6", 0),
-            new OutlineCase("an ascending bracket", "0 -4 -8", -1),
-            new OutlineCase("a descending bracket", "-8 -4 0", 1));
+            new MarkCase("a level bracketed triplet",
+                () -> bracketedLine(SpanFactory::tripletOver, -6, -6, -6), bracketed, 0),
+            new MarkCase("an ascending bracketed triplet",
+                () -> bracketedLine(SpanFactory::tripletOver, 0, -4, -8), bracketed, -1),
+            new MarkCase("a descending bracketed triplet",
+                () -> bracketedLine(SpanFactory::tripletOver, -8, -4, 0), bracketed, 1),
+            new MarkCase("a level bracketed duplet",
+                () -> bracketedLine(SpanFactory::dupletOver, -6, -6), bracketed, 0),
+            new MarkCase("an ascending triplet with no bracket",
+                () -> numberOnlyLine(SpanFactory::tripletOver, 0, -2, -4), numberOnly, -1),
+            new MarkCase("a level duplet with no bracket",
+                () -> numberOnlyLine(SpanFactory::dupletOver, 0, 0), numberOnly, 0));
+    }
+
+    /** A line of quavers with no beam, which one tuplet covers. */
+    private static Line bracketedLine(TupletMaker tuplet, int... staffPositions) {
+        var line = lineOfQuavers(Stem.AUTO, staffPositions);
+        addInEdit(line.getSong(), () -> tuplet.over(line, wholeOf(staffPositions), NoteValue.EIGHTH));
+
+        return line;
+    }
+
+    /** A line of quavers that one beam and one tuplet cover, with an up-stem on the anchor. */
+    private static Line numberOnlyLine(TupletMaker tuplet, int... staffPositions) {
+        var line = lineOfQuavers(UP, staffPositions);
+        var range = wholeOf(staffPositions);
+        addInEdit(line.getSong(), () -> beamOver(line, range));
+        addInEdit(line.getSong(), () -> tuplet.over(line, range, NoteValue.EIGHTH));
+
+        return line;
+    }
+
+    private static Line lineOfQuavers(Stem anchorStem, int... staffPositions) {
+        return buildSong(draft -> {
+            for (var i = 0; i < staffPositions.length; i++) {
+                draft.append(quaver(staffPositions[i], i == 0 ? anchorStem : Stem.AUTO));
+            }
+        }).getLine(0);
+    }
+
+    private static ElementRange wholeOf(int... staffPositions) {
+        return new ElementRange(0, staffPositions.length - 1);
     }
 
     /**

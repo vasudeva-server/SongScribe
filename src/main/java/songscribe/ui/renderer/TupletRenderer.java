@@ -35,7 +35,6 @@ public final class TupletRenderer {
     private TupletRenderer() {
     }
 
-    /** @param g2 scaled to staff spaces */
     public static void render(LineInvariants invariants, Graphics2D g2) {
         for (var entry : invariants.layoutResult().decorationLayouts().tuplets().entrySet()) {
             renderTuplet(invariants, entry.getKey(), entry.getValue(), g2);
@@ -45,23 +44,22 @@ public final class TupletRenderer {
     private static void renderTuplet(
         LineInvariants invariants,
         Tuplet tuplet,
-        TupletGeometry.BracketFrame bracketFrame,
+        TupletGeometry.PlacedMark mark,
         Graphics2D g2
     ) {
-        var numberOriginSs = bracketFrame.numberOriginSs();
+        var numberOriginSs = mark.numberOriginSs();
 
         try (var _ = GraphicsState.save(g2)) {
-            // The bracket frame is in layout space.
-            g2.translate(0, invariants.middleLineYSs());
+            invariants.translateToLayoutSpace(g2);
             g2.setColor(invariants.highlights().decorationColor(new HitTarget.Tuplet(tuplet)));
 
             // Each side is a single path so its arm corner joins cleanly.
-            for (var armPathSs : bracketFrame.armPathsSs()) {
+            for (var armPathSs : mark.armPathsSs()) {
                 GraphicUtils.drawPath(g2, armPathSs, TupletMetrics.BRACKET_STROKE_SS);
             }
 
             g2.drawGlyphVector(
-                bracketFrame.numberGlyphs(), (float) numberOriginSs.getX(), (float) numberOriginSs.getY());
+                mark.numberGlyphs(), (float) numberOriginSs.getX(), (float) numberOriginSs.getY());
         }
     }
 }

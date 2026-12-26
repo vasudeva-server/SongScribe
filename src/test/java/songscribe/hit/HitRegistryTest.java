@@ -32,19 +32,24 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.DocumentScale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Of the regions that contain a point, {@link HitRegistry#hitTest} answers the target of the one
- * with the highest priority, and among equal priorities the one whose bounding box is smallest.
- * Each row is asked with its regions added in both orders.
+ * with the highest priority, and among equal priorities the one whose bounding box is smallest. A
+ * region of any shape also contains a point that is less than
+ * {@link HitRegistry#INCLUSIVE_EDGE_MARGIN} past its right or its bottom edge. Each row is asked
+ * with its regions added in both orders.
  */
 class HitRegistryTest extends UnitTest {
 
     private static final double SMALL_SIDE = 4;
     private static final double MEDIUM_SIDE = 8;
     private static final double LARGE_SIDE = 10;
+
+    private static final double MARGIN_SS = DocumentScale.toSs(HitRegistry.INCLUSIVE_EDGE_MARGIN).value();
 
     private static final HitTarget LOWER = new HitTarget.StaffLine();
 
@@ -87,6 +92,30 @@ class HitRegistryTest extends UnitTest {
     }
 
     static Stream<HitCase> hitCases() {
+        return Stream.concat(overlapCases(), Stream.of(
+            marginCases("a rectangle", square(SMALL_SIDE)),
+            marginCases("a path", new Path2D.Double(square(SMALL_SIDE)))).flatMap(cases -> cases));
+    }
+
+    /** @param shapeSs has its right and its bottom edge at {@link #SMALL_SIDE} */
+    private static Stream<HitCase> marginCases(String shapeName, Shape shapeSs) {
+        var regions = List.of(new Region(shapeSs, HIGHER));
+        var insideMargin = SMALL_SIDE + MARGIN_SS / 2;
+        var outsideMargin = SMALL_SIDE + MARGIN_SS * 2;
+
+        return Stream.of(
+            new HitCase(shapeName + " is hit inside the margin past its right edge",
+                regions, new Point2D.Double(insideMargin, 1), HIGHER),
+            new HitCase(shapeName + " is hit inside the margin past its bottom edge",
+                regions, new Point2D.Double(1, insideMargin), HIGHER),
+            new HitCase(shapeName + " is not hit outside the margin past its right edge",
+                regions, new Point2D.Double(outsideMargin, 1), null),
+            new HitCase(shapeName + " is not hit outside the margin past its bottom edge",
+                regions, new Point2D.Double(1, outsideMargin), null)
+        );
+    }
+
+    private static Stream<HitCase> overlapCases() {
         return Stream.of(
             new HitCase("no region holds the point",
                 List.of(new Region(square(SMALL_SIDE), LOWER)),
