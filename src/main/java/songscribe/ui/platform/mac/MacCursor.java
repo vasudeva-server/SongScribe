@@ -35,12 +35,10 @@ public final class MacCursor {
     private MacCursor() {
     }
 
-    /**
-     * Deliberately not {@code +[NSCursor hide]}: its hide count must be balanced with
-     * {@code unhide}, and one missed unhide leaves the user with no pointer at all. AppKit
-     * restores this one on the next mouse movement whatever else happens.
-     */
     public static void hideUntilMouseMoves() {
+        // Do not use +[NSCursor hide]: its hide count must be balanced with unhide, and one
+        // missed unhide leaves the user with no pointer at all. AppKit ends this form of
+        // hiding itself, on the next mouse movement.
         ObjC.msgSendVoid(ObjC.objcClass("NSCursor"), ObjC.selector("setHiddenUntilMouseMoves:"), true);
     }
 }

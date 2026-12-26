@@ -30,6 +30,10 @@ import songscribe.ui.platform.mac.MacSystemShade;
 /**
  * Detects the shade that the operating system uses, and tells its owner when it changes. Only
  * macOS is implemented; elsewhere {@link #shade()} is always {@link Shade#LIGHT}.
+ * <p>
+ * {@link #startWatching} and {@link #stopWatching} can each be called whether or not a watch
+ * runs. A change that the watch finds as it stops can still be reported after
+ * {@link #stopWatching} returns.
  */
 final class SystemShadeDetector {
 
@@ -54,6 +58,10 @@ final class SystemShadeDetector {
         return SystemInfo.isMacOS ? MacSystemShade.read() : Shade.LIGHT;
     }
 
+    /**
+     * A watch that this call starts never reports a change made before the call, so read
+     * {@link #shade()} after it, not before.
+     */
     synchronized void startWatching() {
         if (!SystemInfo.isMacOS || pollThread != null) {
             return;

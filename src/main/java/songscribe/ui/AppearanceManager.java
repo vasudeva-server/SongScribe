@@ -37,7 +37,7 @@ import songscribe.prefs.PrefsKey;
  * Makes the app show the appearance that the user chose.
  *
  * <p>Call it on the event thread. Call {@link #init} once, before anything reads a
- * {@link FlatLafKey}. From then on, a write of {@link PrefsKey#APPEARANCE} changes the theme.
+ * {@link FlatLafKey}.
  */
 public final class AppearanceManager {
 
@@ -54,6 +54,13 @@ public final class AppearanceManager {
     private AppearanceManager() {
     }
 
+    /**
+     * @effects the installed theme has the shade of the appearance that
+     *          {@link PrefsKey#APPEARANCE} holds, at this call and after each later write of it
+     * @effects while that appearance is {@link Appearance#SYSTEM}, the theme follows, after a
+     *          delay, each change of the system's shade; a system other than macOS counts as
+     *          {@link Shade#LIGHT}
+     */
     public static void init() {
         install(trackPreferredShade());
         PROCESS_BINDINGS.onNotify(PREFERENCE, AppearanceManager::followPreference);

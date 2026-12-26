@@ -36,15 +36,15 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Reusable bridge to the Objective-C runtime via the Java Foreign Function &amp;
- * Memory (FFM) API.
+ * Bridge to the Objective-C runtime.
  * <p>
  * <b>macOS only.</b> The static initializer loads native macOS libraries, so the
  * class must not be referenced on other platforms; callers guard with
  * {@link com.formdev.flatlaf.util.SystemInfo#isMacOS}.
  * <p>
- * Every {@code msgSend*} method wraps any failure of the native call in an
- * {@link IllegalStateException} naming the signature that failed.
+ * Send a selector only to a receiver that responds to it, through the {@code msgSend*}
+ * method whose parameter and return types match the selector's. Nothing checks this, and
+ * a mismatch can end the process.
  */
 final class ObjC {
 
@@ -259,7 +259,7 @@ final class ObjC {
         }
     }
 
-    /** Returns {@code null} when the string pointer is {@code nil}. */
+    /** @return {@code null} when {@code nsString} is nil or has no UTF-8 form */
     static @Nullable String nsStringToJava(MemorySegment nsString) {
         if (nsString.address() == 0) {
             return null;
@@ -287,8 +287,8 @@ final class ObjC {
     }
 
     /**
-     * Extract any Java values you need from native objects before returning. The body may
-     * return {@code null}.
+     * The objects that {@code body} autoreleases are gone when this returns, so
+     * {@code body} must return Java values, never one of those objects.
      */
     static <T extends @Nullable Object> T withAutoreleasePool(Supplier<T> body) {
         MemorySegment pool;

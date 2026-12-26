@@ -67,6 +67,7 @@ public enum AppLookAndFeel {
         return FlatLaf.isLafDark() ? Shade.DARK : Shade.LIGHT;
     }
 
+    /** A window that already exists keeps its look until {@link FlatLaf#updateUI}. */
     public void install() {
         try {
             UIManager.setLookAndFeel(create());

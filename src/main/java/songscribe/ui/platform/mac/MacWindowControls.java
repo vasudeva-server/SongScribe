@@ -54,9 +54,9 @@ public final class MacWindowControls {
     }
 
     /**
-     * A system metric, not a property of any one window: the first successful measurement is
-     * kept for as long as the app runs. Reports where the controls are, never whether a given
-     * window shows them (full screen hides them).
+     * A system metric, not a property of any one window, so an answer other than
+     * {@code null} never changes while the app runs. It does not say whether a given window
+     * shows the controls: full screen hides them.
      *
      * <p>Call on the event dispatch thread.
      *
@@ -75,8 +75,6 @@ public final class MacWindowControls {
     }
 
     /**
-     * Usable before the app comes to the front, which {@code -mainWindow} is not.
-     *
      * @return the right edge in points, or {@code null} when the app owns no
      *         window that carries the controls
      */
@@ -87,6 +85,7 @@ public final class MacWindowControls {
                 ObjC.selector("sharedApplication")
             );
 
+            // Not -mainWindow, which answers nil until the app comes to the front.
             var windows = ObjC.msgSend(application, ObjC.selector("windows"));
             var count = ObjC.msgSendLong(windows, ObjC.selector("count"));
 

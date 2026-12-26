@@ -73,7 +73,6 @@ final class AppearanceDriver {
         awaitTransition();
     }
 
-    /** Runs {@code body}, then switches back to the appearance that was current before it. */
     void restoringAppearance(Runnable body) {
         var original = current();
 
