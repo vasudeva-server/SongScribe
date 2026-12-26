@@ -20,9 +20,9 @@ and `describes`.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic. |
-| 7 Review | 🔄 | n/a | — | Review done: 16 findings, all fixed, plus 3 found by the fixes. No advisor decision, none declined. `ActionReflector` saves only which buttons are lit; `apply` reports its outcome; one walk in `Reflectable`; one place describes the selection again after an action. Visible changes: after a refused edit the buttons show what the notes have; a note selected after a rest has its accidentals and marks enabled; a lit note length, barline, repeat or breath mark chosen again in the menu stays lit; Rest is disabled while a line is selected; a note length chosen while a tie or another mark is selected is kept. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review done: 16 findings, all fixed, plus 3 found by the fixes. No advisor decision, none declined. `ActionReflector` saves only which buttons are lit; `apply` reports its outcome; one walk in `Reflectable`; one place describes the selection again after an action. Visible changes: after a refused edit the buttons show what the notes have; a note selected after a rest has its accidentals and marks enabled; a lit note length, barline, repeat or breath mark chosen again in the menu stays lit; a note length chosen while a tie or another mark is selected is kept. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. No test checks that a refused accidental plays no note. |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

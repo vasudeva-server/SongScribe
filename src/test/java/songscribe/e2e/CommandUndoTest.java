@@ -35,6 +35,7 @@ import songscribe.Strings;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementType;
 import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
@@ -195,6 +196,27 @@ class CommandUndoTest extends E2ETest {
         }
 
         return others;
+    }
+
+    @Test
+    void testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var note = fixture.at(Place.FIRST_NOTE);
+        var start = score.elementTypes(FIRST_LINE);
+        var expected = new ArrayList<>(start);
+        expected.set(note.elementIndex(), ElementType.MINIM);
+        score.selectNote(note);
+
+        app.clickMenuItem(Actions.HALF_NOTE_ACTION);
+
+        assertThat(score.elementTypes(FIRST_LINE)).as("the selected note is a half note")
+            .isEqualTo(expected);
+
+        undo.undo();
+        assertThat(score.elementTypes(FIRST_LINE)).as("one Undo takes back exactly the change")
+            .isEqualTo(start);
+        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
 
     @Test

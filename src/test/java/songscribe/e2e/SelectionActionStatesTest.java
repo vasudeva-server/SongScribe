@@ -35,6 +35,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SelectionActionStatesTest extends E2ETest {
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+
     @Test
     void testAnAccidentalIsEnabledForANoteSelectedAfterARest() {
         var fixture = SongFixture.REST_AND_HALF_NOTES;
@@ -57,6 +61,38 @@ class SelectionActionStatesTest extends E2ETest {
 
         score.deselectAll();
         assertThat(isEighthNoteChosen()).as("the eighth note is chosen again").isTrue();
+    }
+
+    @Test
+    void testARefusedDotLeavesItsButtonShowingWhatTheSelectedNotesHave() {
+        var fixture = SongFixture.FULL_LINE;
+        score.loadFixture(fixture);
+        score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
+        app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
+        assertThat(app.isEnabled(Actions.DOUBLE_DOT_ACTION)).as("the double dot is enabled for the notes").isTrue();
+
+        dialogs.dismissAlert(dialogs.awaitAlertFromMenu(Actions.DOUBLE_DOT_ACTION));
+        app.pause();
+
+        assertThat(app.isMenuItemChecked(Actions.DOUBLE_DOT_ACTION))
+            .as("the double dot is lit after the refusal")
+            .isFalse();
+        assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
+    }
+
+    @Test
+    void testADurationChosenWhileATieIsSelectedIsKeptWhenTheTieIsDeselected() {
+        var fixture = SongFixture.TIE_ACROSS_LINE_BREAK;
+        score.loadFixture(fixture);
+        var tie = hitRegions.tieTarget(fixture.at(SongFixture.Place.LAST_NOTE_OF_FIRST_LINE));
+        assertThat(isEighthNoteChosen()).as("the eighth note is not chosen at the start").isFalse();
+        hitRegions.selectDecoration(ScoreDriver.FIRST_LINE, tie);
+        assertThat(hitRegions.selectedTarget()).as("the click selects the tie").isEqualTo(tie);
+
+        app.clickMenuItem(Actions.EIGHTH_NOTE_ACTION);
+        score.deselectAll();
+
+        assertThat(isEighthNoteChosen()).as("the eighth note is still chosen").isTrue();
     }
 
     private static boolean isEighthNoteChosen() {

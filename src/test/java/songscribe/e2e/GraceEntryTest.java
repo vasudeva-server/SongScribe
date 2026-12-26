@@ -47,6 +47,7 @@ import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
+import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -89,6 +90,7 @@ class GraceEntryTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
+    private final PlaybackDriver playback = new PlaybackDriver();
 
     @AfterEach
     void forgetTheOpenedFile() {
@@ -223,6 +225,33 @@ class GraceEntryTest extends E2ETest {
             .isNotNull()
             .extracting(PreviewHover::insertionIndex)
             .isEqualTo(notesBefore);
+    }
+
+    @Test
+    void testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        var before = score.elementsOf(FIRST_LINE);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.awaitHostCanBePlaced();
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            playback.awaitPlaybackStart();
+
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+
+            assertThat(score.isGraceEntryInProgress()).as("Escape ends grace entry").isFalse();
+            assertThat(score.elementsOf(FIRST_LINE))
+                .as("Escape removes the grace note")
+                .containsExactlyElementsOf(before);
+            assertThat(playback.isPlaying()).as("the song is still playing").isTrue();
+            assertThat(app.isEnabled(Actions.GRACE_EIGHTH_NOTE_ACTION))
+                .as("the grace note button is enabled during playback")
+                .isFalse();
+        } finally {
+            playback.stopPlayback();
+        }
     }
 
     private void assertAGraceNoteWasPlaced(int sizeBefore) {
