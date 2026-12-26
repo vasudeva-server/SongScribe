@@ -250,7 +250,7 @@ the reason for it is still in hand.
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:723`, `ui/edit/EditModeManager.java:245`), and
+    `ui/component/score/PreviewElementManager.java:716`, `ui/edit/EditModeManager.java:245`), and
     `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
@@ -473,18 +473,18 @@ the reason for it is still in hand.
   reservation that need not be ink, such as a text line box. Settled at pass 18c1.
 - **→ Pass 18n.** The components of `Footprint` and `CollisionRegion` stay bare
   `double`s with the `Ss` suffix. Operations that build one from another value are on the records:
-  `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
-  `bottomYSs`, `rightXSs` and `translateYSs`. The sites that remain construct from named locals or
-  constants (for example `NoteAttachedStacker.java:230,301`, `StackingLayer.java:78`,
-  `VerticalStackingCalculator.java:100,149`, `DynamicGeometry.java:93`). A role type for each component
+  `Footprint.spanning(leftXSs, rightXSs)`, `expandedBy`, `shiftedBy` and `rightXSs`; `CollisionRegion.footprintAt`,
+  `bottomYSs`, `rightXSs` and `translateYSs`. Most sites that remain construct from named locals, accessors or
+  constants (for example `NoteAttachedStacker.java:228,293`, `StackingUtils.java:95`,
+  `VerticalStackingCalculator.java:111`, `DynamicGeometry.java:93`). A role type for each component
   was refused because each construction site would wrap a bare `double` in place (for example
-  `StackingLayer.java:78`), so a transposed argument still compiles: the role types prevent nothing.
+  `VerticalStackingCalculator.java:111`), so a transposed argument still compiles: the role types prevent nothing.
   Do not reopen it for a call site that transposes two arguments.
 - **→ Pass 18n.** `NoteGeometry.centeredOverNotehead` (`NoteGeometry.java:107`) and `ElementAtColumn`
-  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:379`, `:410`,
-  `:455`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
+  move to `NoteAttachedStacker`'s package: `NoteAttachedStacker` is the only caller (`:353`, `:379`,
+  `:414`), and `ElementAtColumn` exists for this operation alone. `getNoteheadCenterXSs` and
   `centeredOffsetSs` stay in `NoteGeometry`, because `DynamicGeometry.java:77` and
-  `TrillGeometry.java:39` call `centeredOffsetSs`. Settled at the map of pass 18c.
+  `TrillGeometry.java:40` call `centeredOffsetSs`. Settled at the map of pass 18c.
   `guides/subsystems/line-layout.md:31` lists `ElementAtColumn` under its membership; delete that line
   when the type moves. Until then `ElementAtColumn` sits in `songscribe.layout` unchanged: a record of
   `E extends StaffElement element` and `double columnXSs`, with two users, `NoteGeometry.java:107` and
@@ -502,8 +502,8 @@ the reason for it is still in hand.
   derive from `StaffPosition.OUTERMOST_STAFF_LINE_SP * Staff.HALF_SPACE_SS` the Y that `Staff.STAFF_HALF_SS`
   gives. `TupletGeometry` and `OpticalSpacing` read `Staff.STAFF_HALF_SS`.
 - **→ Pass 18n.** `StructuralStacker.stackTuplets` gathers what each column presents
-  (`TupletGeometry.ColumnObstacle`) and passes the list to `BracketExtent.clearanceChord`, which owns the slope
-  and the clearance together. Do not split it into two operations: a rise computed from other obstacles or over
+  (`TupletGeometry.ColumnObstacle`) and passes the list to `BracketFrame.clearing`, which places the bracket from
+  `BracketExtent.clearanceChord`. That operation owns the slope and the clearance together. Do not split it into two operations: a rise computed from other obstacles or over
   another width would then compile. The list leaves out rests only. A barline, a breath mark or a key change
   inside a loaded tuplet stays in it, because the bracket clears it; the slope reads the notes only. The list
   always holds a note, because `TupletValidator` requires one, so add no guard for an empty list.
@@ -512,8 +512,6 @@ the reason for it is still in hand.
   `numberCenterXSs`; `BracketRange.outlineSs` and `labelOriginSs`; `BracketRange.Pair.inkFootprint`; and
   `BeamEnds`, which gives the extent of a beam from the outer edge of its first stem to that of its last. Add no
   half stroke, arm depth or stem offset in a reader.
-- **→ Pass 18p.** `LayoutHitTesterTest.testABeamIsHitFromTheOuterEdgeOfItsFirstStemToThatOfItsLast` was added by
-  pass 18i3 and is untriaged.
 - **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of
   constants and static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.
@@ -528,9 +526,8 @@ the reason for it is still in hand.
 - **→ Pass 18n.** `StackingLayer.reserve(MarkRegions regions, double xSs, StaffAnchor anchor)` is the one
   way to place a mark made of regions, above or below the staff. It reserves each region separately, so
   that the space beside a shorter region stays open to later marks. It takes the regions of the mark and
-  the X of its left edge, and nothing else about its footprint: the X of the returned placement is `xSs`,
-  its Y is the top edge of the mark, and its width and height are `MarkRegions.widthSs()` and
-  `heightSs()`. A caller passes no separate footprint or width beside the regions, because the two could
+  the X of its left edge, and nothing else about its footprint. It answers only the Y of the top edge of the
+  mark: the X is `xSs`, and the width and height are `MarkRegions.widthSs()` and `heightSs()`. A caller passes no separate footprint or width beside the regions, because the two could
   disagree. The margin comes in the `StaffAnchor`, so that `xSs` is the only bare number and cannot be
   swapped with it silently.
 - **→ Pass 18n.** `StaffAnchor`, `AlignedSide` and `InnerEdge` (`layout/stacking`) stay three types: a request by staff
@@ -538,8 +535,9 @@ the reason for it is still in hand.
   type for a direction and a margin. The adjacent `double`s of `AlignedSide`, `SupportPadding` and `InnerEdge` stay bare,
   because each construction site would wrap a named constant in place, and a transposed argument would still compile.
   Do not reopen it. `StackingLayer.stackAtCenter` reads no `staffPaddingSs` of the `AlignedSide` it takes, on purpose.
-  The margin of zero that `NoteAttachedStacker` records for a trill is a true value and not filler: the padding of each
-  note is already in the edge of the trill.
+  The margin of zero that `NoteAttachedStacker` gives a trill (`TRILL_LAYOUT_MARGIN_SS`), which becomes the depth of its
+  `DecorationLayout.Clearance`, is a true value and not filler: the padding of each note is already in the edge of the
+  trill.
 - **→ Pass 18n.** `StackingLayer.expandedExtentYSs` widens the mark, and `StaffExtents.innerEdgeYSs` widens each
   reservation. The two differ over a slope only, and both stay, by a decision of the user (*Settled promises*,
   *Tuplets*). Do not merge them.
@@ -569,7 +567,7 @@ the reason for it is still in hand.
     `Beaming.UNBEAMED`.
 - **→ Pass 18o, 18p, 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
-  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:221`;
+  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:217`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
   `ElementFrame.Preview.joiningBeamLayout` answers none), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
@@ -617,7 +615,7 @@ the reason for it is still in hand.
   again at the overlay, its message says whether a host can be placed, whether the preview is visible, and
   where it is.
 - **→ Pass 25r.** `PreviewElementManager.trackMouse` clears the preview when a grace entry is in progress and
-  no host can be placed (`ui/component/score/PreviewElementManager.java:438`). No test reaches that exit:
+  no host can be placed (`ui/component/score/PreviewElementManager.java:434`). No test reaches that exit:
   pass 19b found no sequence of user actions that arrives there with a visible preview.
 - **→ Pass 25g.** `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
   (`src/test/java/songscribe/e2e/ClickGestureTest.java:108`) failed one time during pass 19b (seed
@@ -658,11 +656,12 @@ the reason for it is still in hand.
   shared when the class is divided. `horizontalNudges`, which limits the sideways offsets of a file at the load,
   uses the same lyric pass (`buildLyricLayout`), because the limit of a melisma needs the mark that the line
   before hands on, and the lyrics of a line alone do not always say that a melisma enters it.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for seventeen test
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` and `layOutInSong` for twenty-one test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
-  `DisplacedLayoutTest`, `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `HorizontalSpacingCalculatorTest`,
-  `InsertionSpacingCalculatorTest`, `LayoutEngineTest`, `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `MovedMarkHeightTest`,
-  `NoteOffsetReadTest`, `StaffHeaderTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
+  `DisplacedLayoutTest`, `ElementColumnTest`, `EndingInkRectTest`, `HitRegionBuilderTest`, `HorizontalNudgesTest`,
+  `HorizontalSpacingCalculatorTest`, `InsertionSpacingCalculatorTest`, `KeySignatureClearanceTest`, `LayoutEngineTest`,
+  `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `LyricRowGeometryTest`, `MovedMarkHeightTest`, `NoteOffsetReadTest`,
+  `PreviewArticulationTest`, `StaffHeaderTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
   added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test
   helpers; every list of bar types stays in `dom/StaffElementFactory`. Its
   `narrowestSongToFit`, `committedLineFits` and `assertAcceptedExactlyWhereTheLineLeftFits` drive no
@@ -671,7 +670,7 @@ the reason for it is still in hand.
   `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
 - **→ Pass 18p.** Decide where the click rectangle of an element is built
   (`ElementHitGeometry.elementHitRectSs`). It is both the region of an element in `HitRegionBuilder` and the
-  box of a flagged lint mark in `LineSelectionHandler`, so `HitRegionBuilder` is not its only reader. It
+  box of a flagged lint mark in `LintMarkGeometry`, so `HitRegionBuilder` is not its only reader. It
   cannot move to `hit`, which may not import `layout`.
 - **→ Pass 18p, Pass 19g, Pass 19h, Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
@@ -737,14 +736,14 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
-- **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:309`)
-  reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:198`), which leaves out the outline. The painted
+- **→ Pass 18n.** `NoteAttachedStacker.seedTieArcIntoExtents` (`layout/stacking/NoteAttachedStacker.java:306`)
+  reserves `TieLayout.outerCurve()` (`layout/TieLayout.java:208`), which leaves out the outline. The painted
   ink of a tie reaches `TieLayout.OUTLINE_THICKNESS_SS / 2` past that curve. State in the contract of
   `NoteAttachedStacker` that a tie reserves its painted ink, outline included, and make the reservation do
   so. A mark over a tie then stands 0.025 staff space farther away, so the visual gate of the pass covers it.
   State in the same contract that a mark clears the tie of its note by its padding. Move
   `testAFermataRestsOnTheTieOfItsNote` and `testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding`
-  (`src/test/java/songscribe/layout/TieLayoutTest.java:461,483`) to a new `NoteAttachedStackerTest`, measure
+  (`src/test/java/songscribe/layout/TieLayoutTest.java:513,535`) to a new `NoteAttachedStackerTest`, measure
   them from the edge of the ink, and add rows for a staccato and for a trill, which clear a tie by the same
   rule and have no test.
 - **→ Pass 18n.** `DynamicGrouper.Member.OfDynamic` stays a class with a private constructor: a record's
@@ -790,7 +789,8 @@ the reason for it is still in hand.
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
   (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:161`), and must grow
   with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
-  (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read `getLayoutResult`.
+  (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read the
+  committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).
 - **→ Pass 25p, Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
   `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and
   changed the playback helpers of that class. Pass 18k changed `LyricEditorDriver.openLyricEditorOn`, which now
@@ -811,7 +811,7 @@ the reason for it is still in hand.
   (`ui/renderer/LineInvariants.java:66`) is the one conversion of a staff position to a Y of the component. A
   renderer adds no position to `middleLineYSs` by hand. `ElementFrame.setPartColor` (`ui/renderer/ElementFrame.java:59`)
   sets the color of a part of an element, and does nothing in the preview: write no `instanceof` on the frame.
-- **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:85-88`) adds staff
+- **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:86-89`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
 - **→ Pass 18n.** `StaffExtents` has no line span and clamps no X, so a reservation left of 0 or past
@@ -820,9 +820,9 @@ the reason for it is still in hand.
   list of reservations and computes the extreme at each query. A change to a stored extreme breaks it.
 - **→ Pass 18n.** The signs of a key change inside a line and of a cautionary reserve room for marks only, by a
   decision of the user (*Settled promises*, *Spacing*). `VerticalStackingCalculator`
-  (`layout/stacking/VerticalStackingCalculator.java:62-64,86-89`) collects them apart, adds them to the layers of
+  (`layout/stacking/VerticalStackingCalculator.java:67-68,90-92`) collects them apart, in a `KeySignExtents`, adds them to the layers of
   the marks after it takes the content that sets the height of the line, takes them out again for the content below
-  the staff (`:98`), and `SystemStacker` (`layout/stacking/SystemStacker.java:124`) leaves them out for the
+  the staff (`:101`), and `SystemStacker` (`layout/stacking/SystemStacker.java:122`) leaves them out for the
   credits. Do not merge them into the content of
   the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
   were added by pass 19e and are untriaged. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
@@ -832,3 +832,51 @@ the reason for it is still in hand.
   deleted. Walk no list of signs to add up a width or an X, and store no pair of keys to ask for them again.
 - **→ Pass 25r.** `e2e/LineOverlayTest.testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem` was added by pass
   19e and is untriaged.
+- **→ Pass 18n.** `StackingLayer.reserveTypeset` reserves typeset content and answers its layout entry, for the four
+  sites of `SystemStacker`. `StackingLayer.reserve` stays beside it and answers only the top Y, because the brackets
+  of an ending are no `DecorationContent`. The `DecorationLayout.Clearance` of a mark that
+  is `DecorationLayout.Cleared` holds the side on which its gap lies, which is the opposite of the direction in which
+  the mark is stacked, and `clearedRectSs` reads it.
+- **→ Pass 18n.** `KeySignExtents` (`layout/stacking`) is the type of the room that only the key signs reserve, so that
+  a call of `SystemStacker` cannot swap it with the room of every mark. Do not make a record of the two: its own
+  constructor could be called with the two swapped.
+- **→ Pass 18n, Pass 18q.** `DecorationLayouts.Builder.applyUserOffsets` stays a call apart from `build`.
+  `VerticalStackingCalculator.calculate` needs the shifted layouts for the height of the line before the table is
+  built, and the marks of a displaced line already stand where their offsets put them, so a `build` that applied the
+  offsets would shift them twice. `VerticalStackingCalculator.calculate` returns the heights of the line as one
+  `LayoutResult.LineHeights`, which `LayoutResult.Builder.build` takes. Add no setter for a height to the builder.
+- **→ Pass 18q.** `LayoutResult.Builder` stays the one object that the passes of a layout write and that later passes
+  read. Pass 18m introduced no type for the result of each pass, because the order of the passes belongs to
+  `LayoutEngine`. Decide there whether the order needs a type.
+- **→ Pass 18n, Pass 18q.** `LayoutResult.StemLayout` stores the tip of the stem and no end at the notehead, which is the
+  staff position of the note. Nobody proved that `BeamScoring` never leaves a beam past the notehead of a member, so
+  do not store the two ends in a `VerticalBand`, which refuses that order.
+- **→ Pass 18p.** `LayoutResult` holds no hit tester and no hit registry. A caller builds a `LayoutHitTester` from the
+  layout that it holds, because `PreviewElementOverlay` tests against the layout that its preview captured and not
+  against the current one (`ui/component/score/PreviewElementOverlay.java:83`): store no tester in `LayoutResult` or in
+  `LineComponent`. `LayoutHitTester.findElementAtXSs` is
+  the one search for the element under an X. It looks at every element, because a stored offset can put a note right
+  of the note after it: add no early stop.
+- **→ Pass 18p.** `DecorationLayout.Cleared.clearedRectSs` is the click region of a hairpin, an ending, an articulation
+  and a trill. A trill has a depth of 0, because the padding of a trill differs for each note under it.
+- **→ Pass 19g.** `TupletGeometry.BracketFrame` is the layout entry of a tuplet, and the renderer and the click region
+  read the style and the edges from it. `TupletRenderer` draws the number off the center of the gap by the distance
+  between the origin of the digit and its ink, by a decision of the user (*Settled promises*, *Tuplets*). Do not
+  correct it.
+- **→ Pass 25s.** `LineComponent` holds its layout and the hit registry of that layout as one value, `CommittedLayout`,
+  so neither can be of an older layout than the other. A null one means that the line must be laid out, and
+  `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
+- **→ Pass 25n, Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
+  the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
+- **→ Pass 22.** `InsertionPointMode` is active when it has a client, and its line and index are one nullable `Target`.
+  Add no flag beside the client.
+- **→ Pass 18p.** `layout/HitRegionBuilderTest` was added by pass 18m, with the beam test that pass 18i3 added to
+  `LayoutHitTesterTest`. Pass 18m also added cases to `LayoutHitTesterTest`. All are untriaged.
+- **→ Pass 18n.** Pass 18m changed `layout/PreviewArticulationTest` and `layout/MovedMarkHeightTest`. Both are untriaged.
+- **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
+  `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
+- **→ Pass 18q.** Pass 18m changed `layout/DisplacedLayoutTest` and `layout/BeamLayoutTest`. Both are untriaged.
+- **→ Pass 25r, Pass 25s.** Pass 18m added
+  `e2e/PreviewTest.testAClickOnANoteThatAnOffsetMovedAnotherNotePastReplacesThatNote`, and to
+  `e2e/ScoreMarkSelectionTest` the two tests of a click between a mark and what it clears. All are untriaged. The
+  fixtures `moved-marks.musicxml` and `articulation-below-note.musicxml` serve `scripts/compare-rendering.sh` too.

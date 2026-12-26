@@ -100,7 +100,7 @@ public final class DisplacedDecorations {
     }
 
     private <E extends OffsetMark & IntrinsicHeight> void placePlain(E mark, Footprint footprint) {
-        displaced.putPlain(mark, committed.requirePlain(mark).movedTo(offsetByUser(mark, footprint)));
+        displaced.putPlain(mark, committed.requirePlain(mark).movedTo(footprint.shiftedBy(userXOffsetSs(mark))));
     }
 
     private void placeTuplet(Tuplet tuplet, TupletGeometry.BracketFrame layout) {
@@ -111,10 +111,6 @@ public final class DisplacedDecorations {
     private void placeEnding(Ending ending, DecorationLayout.Volta layout) {
         var brackets = EndingBracketGeometry.computeBracketRanges(ending, lineColumns.line(), lineColumns::require);
         displaced.putEnding(ending, layout.movedTo(brackets.shiftedBy(userXOffsetSs(ending))));
-    }
-
-    private static Footprint offsetByUser(OffsetMark mark, Footprint footprint) {
-        return new Footprint(footprint.xSs() + userXOffsetSs(mark), footprint.widthSs());
     }
 
     private static double userXOffsetSs(OffsetMark mark) {
@@ -163,7 +159,7 @@ public final class DisplacedDecorations {
     }
 
     private static Plain shifted(Plain layout, double shiftSs) {
-        return layout.movedTo(new Footprint(layout.xSs() + shiftSs, layout.widthSs()));
+        return layout.movedTo(layout.footprint().shiftedBy(shiftSs));
     }
 
     private void keepSongMarks() {

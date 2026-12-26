@@ -25,7 +25,7 @@ reviewed.
   `ElementFrame`, `KeySignatureRenderer`, `LineHighlights`, `LineInvariants`, `NoteRenderer`,
   `RecordingGraphics2D`, `RestRenderer`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`,
   `StaffElementRenderer`, `StaffHeaderRenderer`
-- `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `Outline`, `StaffAnchor`
+- `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `KeySignExtents`, `Outline`, `StaffAnchor`
 - `util`: `ClipScope`, `GraphicsState`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
@@ -40,7 +40,8 @@ reviewed.
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`, `BeamEnds`, `BracketRange`,
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
-  `ShapeProfile`, `StaffExtents`, `SupportPadding`
+  `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
+  `LintMarkGeometry`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
