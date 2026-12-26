@@ -21,7 +21,6 @@
 package songscribe.ui.dialog;
 
 import java.util.HashMap;
-import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -34,31 +33,16 @@ import songscribe.prefs.PrefsKey;
  */
 final class DialogGeometryStore {
 
-    private static final Map<Class<?>, DialogGeometry> GEOMETRY_BY_CLASS = new HashMap<>();
-
     private DialogGeometryStore() {}
 
     /**
-     * @return {@code null} if neither this process nor the preference has one
+     * @return null if no geometry is saved for the dialog
      */
     static @Nullable DialogGeometry load(Class<?> dialogClass) {
-        var geometry = GEOMETRY_BY_CLASS.get(dialogClass);
-
-        if (geometry == null) {
-            geometry = Prefs.get(PrefsKey.DIALOG_GEOMETRY).get(dialogClass.getSimpleName());
-
-            if (geometry != null) {
-                GEOMETRY_BY_CLASS.put(dialogClass, geometry);
-            }
-        }
-
-        return geometry;
+        return Prefs.get(PrefsKey.DIALOG_GEOMETRY).get(dialogClass.getSimpleName());
     }
 
     static void save(Class<?> dialogClass, DialogGeometry geometry) {
-        GEOMETRY_BY_CLASS.put(dialogClass, geometry);
-
-        // Every other dialog keeps its entry.
         var geometries = new HashMap<>(Prefs.get(PrefsKey.DIALOG_GEOMETRY));
         geometries.put(dialogClass.getSimpleName(), geometry);
         Prefs.put(PrefsKey.DIALOG_GEOMETRY, geometries);

@@ -72,12 +72,12 @@ public class MenuController {
     // Never disposed: the controller lives as long as the process.
     private final Bindings processBindings = new Bindings();
 
-    /** The controller, and on macOS the native app-menu controller, listen for the life of the process. */
+    /** Call it once: nothing releases what it creates. */
     public static void init(MainFrame mainFrame) {
         new MenuController(mainFrame);
     }
 
-    public MenuController(MainFrame mainFrame) {
+    private MenuController(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
         initMenus();
         processBindings.onNotify(RecentDocumentsManager.recents(), this::rebuildOpenRecentMenu);

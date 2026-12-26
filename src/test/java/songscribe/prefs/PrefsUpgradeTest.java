@@ -37,6 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.midi.MidiProgram;
+import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.util.LengthUnit;
 
@@ -47,7 +48,7 @@ class PrefsUpgradeTest extends UnitTest {
 
     private static final String METRIC = "metric";
     private static final MidiProgram STORED_INSTRUMENT = new MidiProgram(5);
-    private static final int PROGRAM_PAST_THE_LAST = 128;
+    private static final int PROGRAM_PAST_THE_LAST = MidiProgram.MAX_NUMBER + 1;
 
     // JUnit sets it before each test.
     @SuppressWarnings("NullAway.Init")
@@ -73,10 +74,10 @@ class PrefsUpgradeTest extends UnitTest {
 
     static Stream<StoreCase> storeCases() {
         var metric = new JsonPrimitive(true);
-        var units = PrefsKey.UNITS.key();
+        var units = PrefsKey.UNITS.storedName();
         var centimeters = PrefsKey.UNITS.encode(LengthUnit.CENTIMETERS);
         var inches = PrefsKey.UNITS.encode(LengthUnit.INCHES);
-        var firstRun = PrefsKey.FIRST_RUN.key();
+        var firstRun = PrefsKey.FIRST_RUN.storedName();
         var no = new JsonPrimitive(false);
 
         return Stream.of(
@@ -125,21 +126,30 @@ class PrefsUpgradeTest extends UnitTest {
     }
 
     private static <T> Map<String, JsonElement> entry(PrefsKey<T> key, T value) {
-        return Map.of(key.key(), key.encode(value));
+        return Map.of(key.storedName(), key.encode(value));
     }
 
     static Stream<ImportCase> importCases() {
-        var tempo = PlaybackTempo.values()[0];
+        var tempo = PlaybackTempo.PERCENT_50;
+        var noteDuration = PlaybackNoteDuration.PERCENT_32;
         Map<String, JsonElement> unreadableInstrument =
-            Map.of(PrefsKey.INSTRUMENT.key(), new JsonPrimitive("quick"));
+            Map.of(PrefsKey.INSTRUMENT.storedName(), new JsonPrimitive("quick"));
 
         return Stream.of(
-            new ImportCase("a yes/no value", "firstrun=false", entry(PrefsKey.FIRST_RUN, false)),
+            new ImportCase("first run", "firstrun=false", entry(PrefsKey.FIRST_RUN, false)),
             new ImportCase(
-                "an instrument",
+                "play an inserted note", "playinsertingnote=false", entry(PrefsKey.PLAY_INSERTED_NOTE, false)),
+            new ImportCase("play with repeats", "withrepeat=true", entry(PrefsKey.PLAY_WITH_REPEATS, true)),
+            new ImportCase("loop playback", "playcontinuously=true", entry(PrefsKey.LOOP_PLAYBACK, true)),
+            new ImportCase(
+                "instrument",
                 "instrument=" + STORED_INSTRUMENT.number(), entry(PrefsKey.INSTRUMENT, STORED_INSTRUMENT)),
             new ImportCase(
-                "a constant", "tempochange=" + tempo.storedValue(), entry(PrefsKey.PLAYBACK_TEMPO, tempo)),
+                "playback speed", "tempochange=" + tempo.storedValue(), entry(PrefsKey.PLAYBACK_TEMPO, tempo)),
+            new ImportCase(
+                "note duration",
+                "durationshortitude=" + noteDuration.storedValue(),
+                entry(PrefsKey.PLAYBACK_NOTE_DURATION, noteDuration)),
             new ImportCase("a number of no instrument", "instrument=" + PROGRAM_PAST_THE_LAST, Map.of()),
             new ImportCase("text for a number", "instrument=quick", Map.of()),
             new ImportCase("text for a yes/no value", "firstrun=quick", Map.of()),
@@ -155,7 +165,7 @@ class PrefsUpgradeTest extends UnitTest {
 
     @ParameterizedTest
     @MethodSource("importCases")
-    void testEachReadableValueOfTheOldPropertiesFileIsImportedAndTheFileIsDeleted(ImportCase testCase)
+    void testTheOldPropertiesFileSuppliesOnlyReadableValuesThatTheStoreLacksAndIsDeleted(ImportCase testCase)
         throws IOException {
         Files.writeString(oldPropsFile(), testCase.line(), StandardCharsets.UTF_8);
         var store = new HashMap<>(testCase.before());

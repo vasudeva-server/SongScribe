@@ -20,7 +20,6 @@
 
 package songscribe.ui.playback;
 
-import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaMessage;
 import javax.sound.midi.Sequence;
@@ -38,8 +37,11 @@ import songscribe.dom.PlayOrder;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.midi.MidiProgram;
 import songscribe.midi.MidiSequenceBuilder;
+import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
+import songscribe.midi.PlaybackTempo;
 import songscribe.midi.ReachedElementMarker;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -98,6 +100,26 @@ public final class PlaybackController {
     // Never disposed: the observations live as long as the process.
     private static final Bindings PROCESS_BINDINGS = new Bindings();
 
+    // Kept, because each call of Prefs.property returns a new object, and a computed value observes
+    // an object that its last run did not read anew. That would move the observation of the
+    // instrument after the one of the Preferences dialog. See observePreferences.
+    private static final ObservableValue<MidiProgram> INSTRUMENT = Prefs.property(PrefsKey.INSTRUMENT);
+    private static final ObservableValue<PlaybackTempo> TEMPO = Prefs.property(PrefsKey.PLAYBACK_TEMPO);
+    private static final ObservableValue<PlaybackNoteDuration> NOTE_DURATION =
+        Prefs.property(PrefsKey.PLAYBACK_NOTE_DURATION);
+    private static final ObservableValue<Boolean> PLAY_WITH_REPEATS =
+        Prefs.property(PrefsKey.PLAY_WITH_REPEATS);
+
+    // The body must read no preference through Prefs.get or MidiController.chosenProgram: a computed
+    // value cannot see such a read, so a change would not reach the song that plays.
+    private static final ObservableValue<PlaybackSettings> CHOSEN_SETTINGS =
+        PROCESS_BINDINGS.computed(() -> new PlaybackSettings(
+            MidiController.programFor(INSTRUMENT.get()),
+            TEMPO.get(),
+            NOTE_DURATION.get(),
+            PLAY_WITH_REPEATS.get() ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
+        ));
+
     public static PlayStopAction PLAY_STOP_ACTION;
     public static RewindAction REWIND_ACTION;
     public static PlayWithRepeatsAction PLAY_WITH_REPEATS_ACTION;
@@ -128,9 +150,9 @@ public final class PlaybackController {
             Prefs.property(PrefsKey.PLAYBACK_VOLUME),
             MidiController::applyVolumeFromPrefs);
 
-        for (var preference : chosenSettingsPreferences()) {
-            PROCESS_BINDINGS.onNotify(preference, PlaybackController::applyPrefsDuringPlayback);
-        }
+        PROCESS_BINDINGS.onNotify(CHOSEN_SETTINGS, PlaybackController::applyPrefsDuringPlayback);
+        // A computed value observes nothing, and so reports nothing, before its first read.
+        CHOSEN_SETTINGS.get();
     }
 
     public static void register(ScoreView score) {
@@ -213,28 +235,6 @@ public final class PlaybackController {
         }
 
         highlightedLines = null;
-    }
-
-    /**
-     * Exactly the preferences that {@link #chosenSettings} reads. One that is missing here has no
-     * effect on a song that plays, and one too many interrupts the sounding note for nothing.
-     */
-    private static List<ObservableValue<?>> chosenSettingsPreferences() {
-        return List.of(
-            Prefs.property(PrefsKey.INSTRUMENT),
-            Prefs.property(PrefsKey.PLAYBACK_TEMPO),
-            Prefs.property(PrefsKey.PLAYBACK_NOTE_DURATION),
-            Prefs.property(PrefsKey.PLAY_WITH_REPEATS)
-        );
-    }
-
-    private static PlaybackSettings chosenSettings() {
-        return new PlaybackSettings(
-            MidiController.chosenProgram(),
-            Prefs.get(PrefsKey.PLAYBACK_TEMPO),
-            Prefs.get(PrefsKey.PLAYBACK_NOTE_DURATION),
-            Prefs.get(PrefsKey.PLAY_WITH_REPEATS) ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
-        );
     }
 
     public static void togglePlayStop() {
@@ -330,6 +330,6 @@ public final class PlaybackController {
     ) throws InvalidMidiDataException {
         var start = elementRange == null ? ElementLocation.SONG_START : elementRange.startLocation();
 
-        return MidiSequenceBuilder.build(song, chosenSettings(), start);
+        return MidiSequenceBuilder.build(song, CHOSEN_SETTINGS.get(), start);
     }
 }

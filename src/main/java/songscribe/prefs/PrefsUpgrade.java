@@ -33,15 +33,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.util.LengthUnit;
 
-/**
- * Brings a freshly loaded preferences store up to date with the current release.
- *
- * <p>It operates only on the store handed to it — no singleton, no preferences file, no message
- * bus — so {@link PrefsStore} can apply it during construction.
- *
- * <p>It never writes the preferences file: {@link #apply} reports whether the store changed
- * and the owner persists. It does delete the old flat properties file once read.
- */
+/** Brings a freshly loaded preferences store up to date with the current release. */
 final class PrefsUpgrade {
 
     private static final Logger LOG = LoggerFactory.getLogger(PrefsUpgrade.class);
@@ -102,11 +94,11 @@ final class PrefsUpgrade {
     private boolean carryMetricOverToUnits() {
         var units = PrefsKey.UNITS;
 
-        if (store.containsKey(units.key()) || !new JsonPrimitive(true).equals(store.get(OBSOLETE_METRIC_KEY))) {
+        if (store.containsKey(units.storedName()) || !new JsonPrimitive(true).equals(store.get(OBSOLETE_METRIC_KEY))) {
             return false;
         }
 
-        store.put(units.key(), units.encode(LengthUnit.CENTIMETERS));
+        store.put(units.storedName(), units.encode(LengthUnit.CENTIMETERS));
 
         return true;
     }
@@ -160,9 +152,9 @@ final class PrefsUpgrade {
         var value = key.encodeText(text);
 
         if (value != null) {
-            store.putIfAbsent(key.key(), value);
+            store.putIfAbsent(key.storedName(), value);
         } else {
-            LOG.warn("Invalid value for key {}: {}", key.key(), text);
+            LOG.warn("Invalid value for key {}: {}", key.storedName(), text);
         }
     }
 }

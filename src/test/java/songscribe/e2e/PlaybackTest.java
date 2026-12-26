@@ -38,6 +38,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
@@ -64,6 +65,7 @@ class PlaybackTest extends E2ETest {
     private final PlaybackDriver playback = new PlaybackDriver();
     private final DialogDriver dialogs = new DialogDriver(app);
     private final Map<PrefsKey<Boolean>, Boolean> startValues = new HashMap<>();
+    private PlaybackTempo startTempo;
 
     /**
      * @param action answers the action, which exists only once the frame is built
@@ -88,13 +90,13 @@ class PlaybackTest extends E2ETest {
     void rememberPreferences() {
         toggleCases().forEach(testCase ->
             startValues.put(testCase.key(), AppDriver.readOnEventThread(() -> Prefs.get(testCase.key()))));
+        startTempo = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO));
     }
 
     @AfterEach
     void stopAndRestoreThePreferences() {
         playback.stopPlayback();
-        GuiActionRunner.execute(() ->
-            Prefs.put(PrefsKey.PLAYBACK_TEMPO, Prefs.getDefault(PrefsKey.PLAYBACK_TEMPO)));
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, startTempo));
         startValues.forEach((key, value) -> {
             var action = toggleCases().filter(testCase -> testCase.key() == key).findFirst().orElseThrow().action().get();
 

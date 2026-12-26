@@ -57,6 +57,7 @@ public final class PrefsKey<T> {
     private static final List<PrefsKey<?>> ALL = new ArrayList<>();
 
     public static final PrefsKey<Appearance> APPEARANCE = choice("appearance", Appearance.SYSTEM);
+    /** A stored entry without both coordinates is left out, and one without both sizes has no size. */
     public static final PrefsKey<Map<String, DialogGeometry>> DIALOG_GEOMETRY =
         register("dialogGeometry", new DialogGeometriesKind(), Map.of());
     public static final PrefsKey<Boolean> FIRST_RUN = yesNo("firstRun", true);
@@ -72,17 +73,17 @@ public final class PrefsKey<T> {
     public static final PrefsKey<Boolean> PLAY_WITH_REPEATS = yesNo("playWithRepeats", false);
     public static final PrefsKey<PlaybackNoteDuration> PLAYBACK_NOTE_DURATION =
         choice("playbackNoteDuration", PlaybackNoteDuration.PERCENT_83);
+    public static final PrefsKey<PlaybackTempo> PLAYBACK_TEMPO =
+        choice("tempoChangePercent", PlaybackTempo.PERCENT_100);
     public static final PrefsKey<PlaybackVolume> PLAYBACK_VOLUME =
         choice("playbackVolume", PlaybackVolume.PERCENT_100);
     /**
-     * Read and write it through {@link RecentDocumentsManager} only, which keeps the limit of the
-     * list and the form of its paths.
+     * A stored text that is no path is left out. A list with an item that is not text, a number or
+     * a yes/no value reads as the default.
      */
-    public static final PrefsKey<List<Path>> RECENT_FILES =
+    static final PrefsKey<List<Path>> RECENT_FILES =
         register("recentFiles", new PathListKind(), List.of());
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
-    public static final PrefsKey<PlaybackTempo> PLAYBACK_TEMPO =
-        choice("tempoChangePercent", PlaybackTempo.PERCENT_100);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 
     private final String name;
@@ -95,7 +96,7 @@ public final class PrefsKey<T> {
         this.defaultValue = defaultValue;
     }
 
-    public String key() {
+    String storedName() {
         return name;
     }
 
@@ -183,9 +184,16 @@ public final class PrefsKey<T> {
 
         @Override
         public @Nullable Integer decode(JsonElement element) {
-            return element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()
-                ? element.getAsInt()
-                : null;
+            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+                return null;
+            }
+
+            try {
+                return element.getAsBigDecimal().intValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                // Gson throws NumberFormatException for a number with an extreme exponent.
+                return null;
+            }
         }
 
         @Override
@@ -236,7 +244,6 @@ public final class PrefsKey<T> {
                 return null;
             }
 
-            // A file can hold the number of a percentage where this version writes its text.
             var stored = element.getAsString();
 
             for (var constant : type.getEnumConstants()) {
@@ -254,10 +261,6 @@ public final class PrefsKey<T> {
         }
     }
 
-    /**
-     * A list with an item that is not text, a number or a yes/no value is damaged, and holds no
-     * value. A text that is no path is left out.
-     */
     private record PathListKind() implements ValueKind<List<Path>> {
 
         @Override
@@ -292,7 +295,6 @@ public final class PrefsKey<T> {
         }
     }
 
-    /** An entry without both coordinates is left out, and one without both sizes has no size. */
     private record DialogGeometriesKind() implements ValueKind<Map<String, DialogGeometry>> {
 
         private static final String X = "x";

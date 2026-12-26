@@ -129,8 +129,7 @@ public final class InstalledFonts {
       Derives the closest Source Sans 3 SongScribe PostScript name from an arbitrary
       font name that was not found in the PS fonts map. The style is normalized via
       FontDescription so that abbreviations like "It" become "Italic".
-      Returns null if no Source Sans 3 SongScribe face is registered (e.g. during tests
-      before install() has been called).
+      Returns null if no Source Sans 3 SongScribe face is registered.
     */
     @Nullable
     private static Font findClosestSourceSans3Font(String psName) {

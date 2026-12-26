@@ -23,7 +23,7 @@ Tests: `src/test/java/songscribe/prefs/PrefsStoreTest.java`,
 | 4 Contracts | ✅ | n/a | — | No promise about music. |
 | 5 Tests and test-only surface | ✅ | n/a | — | `Prefs.reset`, `default-overrides.json` and `SourceSans3Font.install` are deleted; the test seed is `src/test/prefs/prefs.json`. `songscribe.prefsDir` stays. `PlaybackTest` and `PreferencesDialogTest` changed how they restore preferences and have not been run. |
 | 6 Coverage and mutation | ✅ | n/a | — | No mutation run. |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Result: 26 findings and 1 later one fixed, none left open. The user decided that an unreadable preferences file is replaced at the next write, with no copy. The playback settings are one computed value; the positions of dialogs live in the preferences only; a save follows a chain of links. The advisor declined the claim that the `props` import lost a spelling, and moved the reason for `FROM_SOURCE` to `PrefsStore.newView`. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

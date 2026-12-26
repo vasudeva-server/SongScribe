@@ -23,15 +23,9 @@ package songscribe.prefs;
 import songscribe.binding.StoredProperty;
 
 /**
- * The user's preferences: the store, the file behind it, and the observable views of it.
+ * The {@link PrefsStore} of the user's own files, for the whole process.
  *
- * <p>A {@code put} of one key notifies the views of that key and no other. The observers of one
- * key run in the order in which they registered. A view needs no release.
- *
- * <p>Reading and writing are EDT-only: every {@code put} notifies the views,
- * {@code songscribe.binding} is unsynchronized, and so is the store.
- *
- * <p>A stored value that its key cannot read, such as text for a number, reads as the default.
+ * <p>Reading and writing are allowed on the event thread only.
  */
 public final class Prefs {
 

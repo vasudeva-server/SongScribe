@@ -61,8 +61,8 @@ public final class PlatformFileDialog {
     }
 
     /**
-     * @return the chosen file as {@link SongFormat#withSavedExtension} gives it, or null if the user
-     * cancels
+     * @return the chosen file, with the extension of a saved song added when it does not have it, or
+     * null if the user cancels
      */
     public static @Nullable File showSaveDialog(Window mainFrame, String suggestedFileName) {
         var chooser = new SystemFileChooser();

@@ -116,6 +116,35 @@ class SongFileWriterTest extends UnitTest {
     }
 
     @Test
+    void testASaveThroughTwoLinksToNoFileKeepsBothLinksAndMakesTheFile(
+        @TempDir Path folder, @TempDir Path linkFolder) throws IOException {
+
+        var file = folder.resolve("new.musicxml");
+        var middle = Files.createSymbolicLink(linkFolder.resolve("middle.musicxml"), linkFolder.relativize(file));
+        var link = Files.createSymbolicLink(linkFolder.resolve("link.musicxml"), middle.getFileName());
+
+        save(link);
+
+        assertThat(link).isSymbolicLink();
+        assertThat(middle).isSymbolicLink();
+        assertHoldsTheSong(file);
+        assertOnlyFileIn(folder, file);
+    }
+
+    @Test
+    void testASaveThroughLinksThatFormACircleFailsAndKeepsThem(@TempDir Path folder) throws IOException {
+        var first = folder.resolve("first.musicxml");
+        var second = Files.createSymbolicLink(folder.resolve("second.musicxml"), first.getFileName());
+        Files.createSymbolicLink(first, second.getFileName());
+
+        assertThatIOException().isThrownBy(() -> save(first));
+
+        assertThat(first).isSymbolicLink();
+        assertThat(second).isSymbolicLink();
+        assertThat(folder.toFile().list()).hasSize(2);
+    }
+
+    @Test
     void testASaveWorksInAFolderThatRefusesANewFile(@TempDir Path folder) throws IOException {
         var file = oldFile(folder);
         var folderPermissions = Files.getPosixFilePermissions(folder);

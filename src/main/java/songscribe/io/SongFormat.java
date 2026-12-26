@@ -80,16 +80,25 @@ public enum SongFormat {
     /** The extension of {@code file} without the dot, in the case the name has, or empty for none. */
     public static String extensionOf(File file) {
         var name = file.getName();
-        var lastDot = name.lastIndexOf('.');
+        var start = extensionStart(name);
 
-        return lastDot == -1 ? "" : name.substring(lastDot + 1);
+        return start == name.length() ? "" : name.substring(start + 1);
     }
 
     public static String nameWithoutExtension(File file) {
         var name = file.getName();
+
+        return name.substring(0, extensionStart(name));
+    }
+
+    /**
+     * @return the index of the dot that starts the extension of {@code name}, or the length of
+     *     {@code name} when it has no extension
+     */
+    private static int extensionStart(String name) {
         var lastDot = name.lastIndexOf('.');
 
-        return lastDot == -1 ? name : name.substring(0, lastDot);
+        return lastDot == -1 ? name.length() : lastDot;
     }
 
     /**

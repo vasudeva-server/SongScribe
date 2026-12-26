@@ -32,8 +32,8 @@ import com.formdev.flatlaf.util.SystemInfo;
  * tests rely on.
  *
  * @param prefsFile the stored preferences
- * @param oldPropsFile the flat properties file of older versions, which the upgrade imports
- *     and then deletes
+ * @param oldPropsFile the flat properties file of older versions, which is imported and then
+ *     deleted
  */
 record PrefsLocation(Path prefsFile, Path oldPropsFile) {
 

@@ -47,11 +47,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
-import songscribe.binding.Property;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiProgram;
+import songscribe.midi.PlaybackNoteDuration;
+import songscribe.midi.PlaybackTempo;
 import songscribe.ui.Appearance;
 import songscribe.ui.dialog.DialogGeometry;
+import songscribe.ui.playback.PlaybackVolume;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,7 +65,7 @@ class PrefsStoreTest extends UnitTest {
     private static final MidiProgram SECOND_INSTRUMENT = new MidiProgram(90);
     private static final int FIRST_WIDTH = 240;
     private static final int SECOND_WIDTH = 480;
-    private static final int PROGRAM_PAST_THE_LAST = 128;
+    private static final int PROGRAM_PAST_THE_LAST = MidiProgram.MAX_NUMBER + 1;
 
     /** A stored value naming no constant, as a hand-edited or older file may hold. */
     private static final String UNREADABLE = "quarto";
@@ -75,15 +77,6 @@ class PrefsStoreTest extends UnitTest {
     @SuppressWarnings("NullAway.Init")
     @TempDir
     private Path directory;
-
-    /** The values written through one kind of view: the number view, the yes/no view or the choice view. */
-    private record RoundTripCase(
-        String description,
-        Function<PrefsStore, Property<Object>> view,
-        Object firstValue,
-        Object secondValue,
-        Function<PrefsStore, Object> stored
-    ) {}
 
     /** A value of one kind, kept by one store and read by a later one. */
     private record KeptCase<T>(String description, PrefsKey<T> key, T value) {
@@ -103,6 +96,15 @@ class PrefsStoreTest extends UnitTest {
         }
     }
 
+    /** A percentage as older versions stored it, and the constant that it stands for. */
+    private record PercentageCase<T>(PrefsKey<T> key, int percent, T constant) {
+
+        @Override
+        public String toString() {
+            return key.storedName() + ' ' + percent;
+        }
+    }
+
     private Path prefsFile() {
         return directory.resolve("prefs.json");
     }
@@ -117,7 +119,7 @@ class PrefsStoreTest extends UnitTest {
 
     private PrefsStore storeHolding(PrefsKey<?> key, JsonElement value) throws IOException {
         var json = new JsonObject();
-        json.add(key.key(), value);
+        json.add(key.storedName(), value);
         Files.writeString(prefsFile(), json.toString(), StandardCharsets.UTF_8);
 
         return store();
@@ -177,12 +179,31 @@ class PrefsStoreTest extends UnitTest {
 
     @ParameterizedTest
     @EnumSource(PageModel.Size.class)
-    void testStoredKeyReadsBackAsItsConstantWhateverItsCase(PageModel.Size size) throws IOException {
+    void testAStoredValueReadsAsItsConstantWhateverItsCase(PageModel.Size size) throws IOException {
         // A prefs.json file can hold the name() form of a constant, so a stored value in
         // the wrong case is an expected input.
         var store = storeHolding(PrefsKey.PAGE_SIZE, new JsonPrimitive(size.storedValue().toUpperCase(Locale.ROOT)));
 
         assertThat(store.get(PrefsKey.PAGE_SIZE)).isEqualTo(size);
+    }
+
+    static Stream<PercentageCase<?>> percentageCases() {
+        var tempos = Stream.of(PlaybackTempo.values())
+            .map(tempo -> new PercentageCase<>(PrefsKey.PLAYBACK_TEMPO, tempo.percent(), tempo));
+        var noteDurations = Stream.of(PlaybackNoteDuration.values())
+            .map(duration -> new PercentageCase<>(PrefsKey.PLAYBACK_NOTE_DURATION, duration.percent(), duration));
+        var volumes = Stream.of(PlaybackVolume.values())
+            .map(volume -> new PercentageCase<>(PrefsKey.PLAYBACK_VOLUME, volume.percent(), volume));
+
+        return Stream.of(tempos, noteDurations, volumes).flatMap(Function.identity());
+    }
+
+    @ParameterizedTest
+    @MethodSource("percentageCases")
+    <T> void testAPercentageStoredAsANumberReadsAsItsConstant(PercentageCase<T> testCase) throws IOException {
+        var store = storeHolding(testCase.key(), new JsonPrimitive(testCase.percent()));
+
+        assertThat(store.get(testCase.key())).isEqualTo(testCase.constant());
     }
 
     static Stream<UnreadableCase> unreadableCases() {
@@ -191,7 +212,9 @@ class PrefsStoreTest extends UnitTest {
         return Stream.of(
             new UnreadableCase("text for a yes/no value", PrefsKey.FIRST_RUN, text),
             new UnreadableCase("text for a number", PrefsKey.MESSAGES_PANEL_WIDTH, text),
-            new UnreadableCase("a name of no constant", PrefsKey.PAGE_SIZE, text),
+            new UnreadableCase("a fraction for a whole number", PrefsKey.MESSAGES_PANEL_WIDTH, "40.7"),
+            new UnreadableCase("a number past the range of an int", PrefsKey.MESSAGES_PANEL_WIDTH, "4294967297"),
+            new UnreadableCase("a name of no constant",PrefsKey.PAGE_SIZE, text),
             new UnreadableCase("an object for a constant", PrefsKey.PAGE_SIZE, "{}"),
             new UnreadableCase("a number of no instrument", PrefsKey.INSTRUMENT, "" + PROGRAM_PAST_THE_LAST),
             new UnreadableCase("text for a list", PrefsKey.RECENT_FILES, text),
@@ -211,7 +234,7 @@ class PrefsStoreTest extends UnitTest {
     }
 
     private static <T> void requireDefault(PrefsStore store, PrefsKey<T> key) {
-        assertThat(store.get(key)).as(key.key()).isEqualTo(key.defaultValue());
+        assertThat(store.get(key)).as(key.storedName()).isEqualTo(key.defaultValue());
     }
 
     @ParameterizedTest
@@ -227,14 +250,21 @@ class PrefsStoreTest extends UnitTest {
     @Test
     void testAnUnreadableValueAndAnUnknownEntryStayInTheFileWhenAnotherKeyIsWritten() throws IOException {
         var json = new JsonObject();
-        json.addProperty(PrefsKey.PAGE_SIZE.key(), UNREADABLE);
+        json.addProperty(PrefsKey.PAGE_SIZE.storedName(), UNREADABLE);
         json.addProperty(UNKNOWN_NAME, UNREADABLE);
         Files.writeString(prefsFile(), json.toString(), StandardCharsets.UTF_8);
 
         store().put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
 
-        assertThat(written().get(PrefsKey.PAGE_SIZE.key()).getAsString()).isEqualTo(UNREADABLE);
+        assertThat(written().get(PrefsKey.PAGE_SIZE.storedName()).getAsString()).isEqualTo(UNREADABLE);
         assertThat(written().get(UNKNOWN_NAME).getAsString()).isEqualTo(UNREADABLE);
+    }
+
+    @Test
+    void testTheFileHoldsTheDefaultOfAPreferenceThatWasNotPut() throws IOException {
+        store().put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
+
+        assertThat(written().get(PrefsKey.PAGE_SIZE.storedName())).isEqualTo(PrefsKey.PAGE_SIZE.encodedDefault());
     }
 
     static Stream<KeptCase<?>> keptCases() {
@@ -265,6 +295,15 @@ class PrefsStoreTest extends UnitTest {
         Files.writeString(
             oldPropsFile(), "instrument=" + PrefsKey.INSTRUMENT.defaultValue().number(), StandardCharsets.UTF_8);
 
+        assertThat(store().get(PrefsKey.INSTRUMENT)).isEqualTo(SECOND_INSTRUMENT);
+    }
+
+    @Test
+    void testALaterStoreReadsWhatWasImportedFromTheOldPropertiesFile() throws IOException {
+        Files.writeString(
+            oldPropsFile(), "instrument=" + SECOND_INSTRUMENT.number(), StandardCharsets.UTF_8);
+
+        assertThat(store().get(PrefsKey.INSTRUMENT)).isEqualTo(SECOND_INSTRUMENT);
         assertThat(store().get(PrefsKey.INSTRUMENT)).isEqualTo(SECOND_INSTRUMENT);
     }
 
@@ -302,63 +341,7 @@ class PrefsStoreTest extends UnitTest {
         // storedValue(), not name() — the two differ here, and storing the name would
         // write a file the running version reads back only because the match is
         // case-insensitive, so reading it back would not catch the mistake.
-        assertThat(written().get(PrefsKey.APPEARANCE.key()).getAsString()).isEqualTo(Appearance.DARK.storedValue());
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("roundTripCases")
-    void testWriteThroughTheViewReachesTheStoreAndTheView(RoundTripCase testCase) {
-        var store = store();
-        var view = testCase.view().apply(store);
-
-        view.set(testCase.firstValue());
-
-        assertThat(testCase.stored().apply(store)).isEqualTo(testCase.firstValue());
-        assertThat(view.get()).isEqualTo(testCase.firstValue());
-
-        // Twice, from two different starting values, so the assertions cannot pass on
-        // the default.
-        view.set(testCase.secondValue());
-
-        assertThat(testCase.stored().apply(store)).isEqualTo(testCase.secondValue());
-        assertThat(view.get()).isEqualTo(testCase.secondValue());
-    }
-
-    static Stream<RoundTripCase> roundTripCases() {
-        return Stream.of(
-            new RoundTripCase(
-                "number view writes through to the store",
-                view(store -> store.property(PrefsKey.MESSAGES_PANEL_WIDTH)),
-                FIRST_WIDTH,
-                SECOND_WIDTH,
-                store -> store.get(PrefsKey.MESSAGES_PANEL_WIDTH)
-            ),
-            new RoundTripCase(
-                "boolean view writes through to the store",
-                view(store -> store.property(PrefsKey.PLAY_SELECTED_NOTE)),
-                true,
-                false,
-                store -> store.get(PrefsKey.PLAY_SELECTED_NOTE)
-            ),
-            new RoundTripCase(
-                "choice view writes through to the store",
-                view(store -> store.property(PrefsKey.PAGE_SIZE)),
-                PageModel.Size.LETTER,
-                PageModel.Size.A4,
-                store -> store.get(PrefsKey.PAGE_SIZE)
-            )
-        );
-    }
-
-    /**
-     * Erases a view's value type, so one case table covers factories that differ only in
-     * the type they view.
-     *
-     * @param factory the factory under test
-     * @return the same factory, typed for the case table
-     */
-    @SuppressWarnings("unchecked")
-    private static Function<PrefsStore, Property<Object>> view(Function<PrefsStore, ? extends Property<?>> factory) {
-        return store -> (Property<Object>) factory.apply(store);
+        assertThat(written().get(PrefsKey.APPEARANCE.storedName()).getAsString())
+            .isEqualTo(Appearance.DARK.storedValue());
     }
 }

@@ -5,7 +5,7 @@ Rules for code that reads, writes or adds a user preference through `Prefs`.
 ## Rules
 
 - Reach preferences only through `Prefs`, never through the file.
-- Keep every global preference in `PrefsKey`. A constant holds the JSON name, the type of the value and the default.
+- Keep every global preference in `PrefsKey`.
 - Bind a control to the `Property` that `Prefs` hands out, and observe that property to react to a change of the preference. See [bindings](bindings.md).
 - Give an enum that a preference holds `PrefsValue`; do not convert at the bind site and do not give the enum its own `fromKey`.
 

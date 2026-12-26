@@ -52,12 +52,18 @@ import songscribe.util.FileUtils;
  *
  * <p>The file keeps what is put: a later store over the same location reads it. The flat properties
  * file of older versions supplies only the preferences for which this file holds no entry. A file
- * that cannot be written is logged and not thrown, and the value is lost with the store.
+ * that cannot be written is logged and not thrown, and the value is lost with the store. A file
+ * that cannot be read is replaced at the next write.
+ *
+ * <p>Once written, the file holds a value for every preference: one that was never put is written
+ * with its default, which then stays when a later version changes the default.
  *
  * <p>A stored value that its key cannot read, such as text for a number, reads as the default and
- * stays in the file until the key is written. An entry of the file that no key names and that no
- * older version used stays as it was read, so that an older version does not lose the preferences
- * of a newer one. The preferences that an older version used and that were removed are dropped.
+ * stays in the file until the key is written. A choice whose stored text is a number is also read
+ * from that number, as the files of older versions hold it. An entry of the file that no key names
+ * and that no older version used stays as it was read, so that an older version does not lose the
+ * preferences of a newer one. The preferences that an older version used and that were removed are
+ * dropped.
  */
 final class PrefsStore {
 
@@ -85,7 +91,7 @@ final class PrefsStore {
         }
 
         for (var key : PrefsKey.all()) {
-            defaults.put(key.key(), key.encodedDefault());
+            defaults.put(key.storedName(), key.encodedDefault());
         }
 
         store = loadStore();
@@ -96,19 +102,18 @@ final class PrefsStore {
     }
 
     <T> T get(PrefsKey<T> key) {
-        var value = key.decode(store.get(key.key()));
+        var value = key.decode(store.get(key.storedName()));
         return value != null ? value : key.defaultValue();
     }
 
     <T> void put(PrefsKey<T> key, T value) {
-        store.put(key.key(), key.encode(value));
+        store.put(key.storedName(), key.encode(value));
         save(key);
     }
 
     /**
      * The results for one key must share one {@link ViewProperty}: a put notifies that one alone,
-     * so a result of another would not report it. Its mode is {@link WriteNotification#FROM_SOURCE}
-     * because a write through a result is a put, which notifies.
+     * so a result of another would not report it.
      */
     // The map holds under each key the view that newView made for that key.
     @SuppressWarnings("unchecked")
@@ -116,6 +121,10 @@ final class PrefsStore {
         return ((ViewProperty<T>) properties.computeIfAbsent(key, _ -> newView(key))).stored();
     }
 
+    /**
+     * The mode is {@link WriteNotification#FROM_SOURCE} because a write through the view is a put,
+     * which notifies. Any other mode notifies twice for one write.
+     */
     private <T> ViewProperty<T> newView(PrefsKey<T> key) {
         return new ViewProperty<>(() -> get(key), value -> put(key, value), WriteNotification.FROM_SOURCE);
     }

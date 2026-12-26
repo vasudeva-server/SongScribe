@@ -309,6 +309,8 @@ when the user changes the decision.
 - The settings file `props` of an older version supplies only the settings that the new version has not
   saved. A value that the new version saved wins, also when the file cannot be deleted or the older version
   writes it again.
+- A preferences file that cannot be read is replaced at the next write. The app keeps no copy of it, and shows
+  no message.
 
 **Endings**
 

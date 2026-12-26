@@ -22,9 +22,11 @@ package songscribe.util;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
 import java.util.UUID;
 
 /** Writes that keep the old content of a file when they fail, where its folder allows a new file. */
@@ -47,21 +49,38 @@ public final class FileUtils {
      *          exception as a suppressed exception
      */
     public static void replaceContent(Path file, byte[] content) throws IOException {
-        if (Files.exists(file)) {
-            var target = file.toRealPath();
+        var target = endOfLinks(file.toAbsolutePath());
 
-            // A move over the file needs only the permission to change its folder.
-            if (!Files.isWritable(target)) {
-                throw new AccessDeniedException(target.toString());
+        // A move over the file needs only the permission to change its folder.
+        if (Files.exists(target) && !Files.isWritable(target)) {
+            throw new AccessDeniedException(target.toString());
+        }
+
+        replaceTarget(target, content);
+    }
+
+    /**
+     * @param path an absolute path
+     * @throws FileSystemLoopException when the links from {@code path} form a circle
+     */
+    // toRealPath cannot do this: it refuses a chain of links that ends at no file.
+    private static Path endOfLinks(Path path) throws IOException {
+        var visited = new HashSet<Path>();
+        var end = path;
+
+        while (Files.isSymbolicLink(end)) {
+            var folder = end.resolveSibling("");
+
+            // A relative target such as "sub/../a" lengthens the path at each turn of a circle, so the
+            // same link is recognized only by the real path of its folder.
+            if (!visited.add(folder.toRealPath().resolve(end.getFileName()))) {
+                throw new FileSystemLoopException(path.toString());
             }
 
-            replaceTarget(target, content);
-        } else if (Files.isSymbolicLink(file)) {
-            // toRealPath refuses a link that points to no file, and a move over the link would replace it.
-            replaceTarget(file.toAbsolutePath().resolveSibling(Files.readSymbolicLink(file)), content);
-        } else {
-            replaceTarget(file.toAbsolutePath(), content);
+            end = end.resolveSibling(Files.readSymbolicLink(end));
         }
+
+        return end;
     }
 
     /** @param target an absolute path, and not a symbolic link, which the move would replace */
