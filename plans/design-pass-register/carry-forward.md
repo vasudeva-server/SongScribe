@@ -747,9 +747,16 @@ the reason for it is still in hand.
   syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
   scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
-- **→ Pass 18n.** `dom/GlyphAttachment` is the base of the marks that are one SMuFL glyph, the fermata and the dynamic. Its
-  `boxSs()` is the box that the layout reserves, for both the width and the height. `NoteAttachedStacker.stackFermata` and
-  `DynamicGeometry.inkSs` read it: name no glyph and read no glyph box in a stacker.
+- **→ Pass 18p.** `TieLayout.inkSs()` is the painted ink of a tie, outline included. The renderer fills it, and
+  `NoteAttachedStacker.seedTieBounds` reserves its outer edge, so a mark clears that ink by its padding. `TieLayout.outerCurve()`
+  leaves out the outline, and its one production reader is the click region of the tie (`layout/HitRegionBuilder.java:197`),
+  so that region is not measured from the ink. Pass 18n left `outerCurve()` as it is for that reader.
+- **→ Pass 18q.** `VerticalStackingCalculator` is the only class that runs the tiers of the stacking, and its `calculate` owns
+  their order: the stackers, their constructors and their steps are package-private in `layout/stacking`. Its one caller is
+  `LayoutEngine.layoutHoldingBeamDirections` (`layout/LayoutEngine.java:179`). `StackingContext` is deleted: each stacker
+  takes the `LayoutResult.Builder`, reads its columns, stem layouts, tie layouts and staff header, and writes its decoration
+  layouts. So the builder must hold the staff header, the stems and the ties before `calculate` runs. Pass 18n refused a
+  context that hides the builder, because it would hand out the same mutable table and refuse no wrong call.
 - **→ Pass 26f11, Pass 25p.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays` (26f11),
   and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` (25p) to `e2e/PlaybackDriver` (26f11). All are untriaged.
 - **→ Pass 23g.** `AttributionRenderer.renderAtOrigin` is static, and draws the attribution preview of

@@ -4,7 +4,7 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `binding`, `engraving`, `hit`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
+- Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
   `report`, `smufl`, `ui/binding`, `ui/clipboard`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
@@ -31,12 +31,11 @@ reviewed.
   `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
   `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`
-- `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `KeySignExtents`, `Outline`, `StaffAnchor`
 - `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
 - `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
-  `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`, `ElementAtColumn`,
+  `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`,
   `ElementColumn`, `ElementColumn.MeasuredElement`, `ElementColumnBuilder`, `Footprint`, `GlyphItem`, `HairpinEndpoints`,
   `HairpinEndpoints.RequiredRoom`, `HorizontalNudges`, `HorizontalPlacement`,
   `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricBoxLayout`, `LyricConnectorLayout`,
