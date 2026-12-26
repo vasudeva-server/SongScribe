@@ -26,7 +26,7 @@ import songscribe.dom.RestElement;
 import songscribe.layout.DotGeometry;
 import songscribe.util.GraphicsState;
 
-/** Renders a rest and its dots, in the color the caller set. */
+/** Renders a rest and its dots. */
 public final class RestRenderer {
 
     private RestRenderer() {

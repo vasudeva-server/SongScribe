@@ -9,7 +9,7 @@ holds, never for a tonic. Modeled by `Key`.
 ## Key signature
 
 Only what is drawn from a key: the positioned box of accidentals in a staff header, and its
-painting. The notator changes the key, and the signature follows. Modeled by `KeySignatureExtent`.
+painting. The notator changes the key, and the signature follows. Modeled by `Key.AccidentalRun`.
 
 ## Own key
 

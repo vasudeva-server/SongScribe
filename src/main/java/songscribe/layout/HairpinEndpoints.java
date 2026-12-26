@@ -168,12 +168,12 @@ public final class HairpinEndpoints {
                 case LEFT -> columnRange.begin();
                 case RIGHT -> columnRange.end();
             };
-            var boundElement = columns.get(boundIndex).getElement();
+            var boundColumn = columns.get(boundIndex);
 
             // Own bound first: in <f> both this and the back-to-back rule apply, and LilyPond's
             // Hairpin::print tests the bound for Text_interface before it scans adjacent-spanners, so
             // the wedge clears the glyph rather than stopping at the notehead center. Do not reorder.
-            var ownDynamic = DynamicGeometry.on(boundElement);
+            var ownDynamic = DynamicGeometry.on(boundColumn.getElement());
 
             if (ownDynamic != null) {
                 return new Tip(boundIndex, dynamicTipOffsetSs(ownDynamic, end), Placer.DYNAMIC);
@@ -190,7 +190,7 @@ public final class HairpinEndpoints {
                 // with d == LEFT == -1.
                 return new Tip(
                     boundIndex,
-                    NoteGeometry.getNoteheadCenterXSs(boundElement)
+                    boundColumn.getNoteheadCenterOffsetSs()
                         + end.inwardSign() * HairpinMetrics.BACK_TO_BACK_PADDING_SS,
                     Placer.NOTE);
             }
@@ -207,14 +207,14 @@ public final class HairpinEndpoints {
                 return new Tip(outsideIndex, dynamicTipOffsetSs(outsideDynamic, end), Placer.DYNAMIC);
             }
 
-            return new Tip(boundIndex, bareTipOffsetSs(boundElement, end), Placer.NOTE);
+            return new Tip(boundIndex, bareTipOffsetSs(boundColumn, end), Placer.NOTE);
         }
     }
 
-    private static double bareTipOffsetSs(StaffElement element, SpanEnd end) {
+    private static double bareTipOffsetSs(ElementColumn column, SpanEnd end) {
         return switch (end) {
             case LEFT -> 0;
-            case RIGHT -> element.getGlyphWidthSs();
+            case RIGHT -> column.getNoteheadWidthSs();
         };
     }
 

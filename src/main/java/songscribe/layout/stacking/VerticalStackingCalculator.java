@@ -20,13 +20,10 @@
 
 package songscribe.layout.stacking;
 
-import java.util.List;
-
 import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.Staff;
 import songscribe.layout.AccidentalGeometry;
-import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.StaffExtents;
@@ -45,14 +42,13 @@ public class VerticalStackingCalculator {
      */
     public void calculate(LayoutResult.Builder builder) {
         var context = new StackingContext(builder);
-        var columns = context.getColumns();
 
         // The song's line width, not the line's content width, which varies with column count: every
         // line's extents then clamp alike.
-        var lineWidthSs = context.getLine().getSong().getLineWidthSs().value();
-        var noteAttachedExtents = new StaffExtents(lineWidthSs);
-        var structuralExtents = new StaffExtents(lineWidthSs);
-        var systemExtents = new StaffExtents(lineWidthSs);
+        var lineFootprint = new Footprint(0, context.getLine().getSong().getLineWidthSs().value());
+        var noteAttachedExtents = new StaffExtents(lineFootprint);
+        var structuralExtents = new StaffExtents(lineFootprint);
+        var systemExtents = new StaffExtents(lineFootprint);
 
         // Tier 0: note and tie bounds
         var noteAttachedStacker = new NoteAttachedStacker(context, noteAttachedExtents);
@@ -60,9 +56,9 @@ public class VerticalStackingCalculator {
 
         // The content that no user offset of a mark moves, for the height of the line. The other
         // layers also hold each mark where it stands before the user's offset moves it.
-        var fixedContentExtents = new StaffExtents(lineWidthSs);
+        var fixedContentExtents = new StaffExtents(lineFootprint);
         fixedContentExtents.copyTopFrom(noteAttachedExtents);
-        seedAccidentals(columns, fixedContentExtents);
+        seedAccidentals(builder, fixedContentExtents);
 
         // Tier 1: the inner, priority-less scripts
         noteAttachedStacker.stackArticulations();
@@ -83,7 +79,7 @@ public class VerticalStackingCalculator {
 
         // Must run after every script has been stacked so they all ignore accidentals, and before
         // the remaining structural elements, which do clear them.
-        seedAccidentals(columns, structuralExtents);
+        seedAccidentals(builder, structuralExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
@@ -97,7 +93,6 @@ public class VerticalStackingCalculator {
         var contentBelowStaffSs = Math.max(
             0.0,
             context.getBotContentExtentSs() - Staff.STAFF_HALF_SS);
-        var lineFootprint = new Footprint(0, lineWidthSs);
         var lyricBandBottomYSs = Staff.STAFF_HALF_SS
             + builder.lyricRowGeometry().bandBottomBelowStaffSs(contentBelowStaffSs);
 
@@ -127,11 +122,16 @@ public class VerticalStackingCalculator {
         builder.setMarkDepthBelowLyricsSs(markDepthBelowLyricsSs);
     }
 
-    private static void seedAccidentals(
-        List<ElementColumn> columns,
-        StaffExtents extents) {
+    /** The accidentals of the notes, and the signs of the cautionary when the line draws one. */
+    private static void seedAccidentals(LayoutResult.Builder builder, StaffExtents extents) {
+        var cautionaryPlacement = builder.cautionaryPlacement();
 
-        for (var column : columns) {
+        if (cautionaryPlacement != null) {
+            StackingUtils.reserveSignatureRun(
+                extents, cautionaryPlacement.run(), cautionaryPlacement.accidentalsXSs());
+        }
+
+        for (var column : builder.lineColumns().columns()) {
             if (!(column.getElement() instanceof NoteElement note)) {
                 continue;
             }
@@ -143,13 +143,8 @@ public class VerticalStackingCalculator {
             }
 
             // The bounds are relative to the notehead, and their Y is relative to the note center.
-            var accXSs = column.getXSs() + bounds.leftSs();
-            var centerYSs = note.getStaffPosition().toSs();
-
-            var accidentalFootprint = new Footprint(accXSs, bounds.widthSs());
-            extents.ySet(Direction.UP, accidentalFootprint, bounds.topSs() + centerYSs);
-            extents.ySet(
-                Direction.DOWN, accidentalFootprint, bounds.bottomSs() + centerYSs);
+            StackingUtils.reserveInk(
+                extents, bounds.translateXSs(column.getXSs()).translateYSs(note.getStaffPosition().toSs()));
         }
     }
 }

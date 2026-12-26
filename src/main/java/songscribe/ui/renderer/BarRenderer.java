@@ -31,7 +31,7 @@ import songscribe.engraving.Staff;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
-/** Renders barlines, in the color the caller set. */
+/** Renders barlines. */
 public final class BarRenderer {
 
     private BarRenderer() {

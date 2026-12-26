@@ -77,12 +77,16 @@ public record StaffHeader(Key key) {
         return SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF);
     }
 
+    private double signatureWidthSs() {
+        return key.signatureRun().widthSs();
+    }
+
     private boolean drawsNoSignature() {
-        return key.signatureWidthSs() == 0;
+        return signatureWidthSs() == 0;
     }
 
     public double rightEdgeXSs() {
-        return drawsNoSignature() ? CLEF_X_SS + clefWidthSs() : keySignatureXSs() + key.signatureWidthSs();
+        return drawsNoSignature() ? CLEF_X_SS + clefWidthSs() : keySignatureXSs() + signatureWidthSs();
     }
 
     /**

@@ -89,7 +89,12 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         }
     }
 
-    /** The insertion preview, which is not in the line. It is drawn at the origin of X. */
+    /**
+     * The insertion preview, which is not in the line. It is drawn at the origin of X.
+     * <p>
+     * Code that can be given this value draws under {@link DisplayList#record}, so it may not set a
+     * clip or use an operation that {@code record} refuses.
+     */
     record Preview() implements ElementFrame {
 
         @Override
@@ -99,7 +104,7 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
 
         @Override
         public DecorationLayouts decorationLayoutsFor(NoteElement note, LineInvariants invariants) {
-            return NoteAttachedStacker.computePreviewDecorationLayouts(note, 0);
+            return NoteAttachedStacker.computePreviewDecorationLayouts(note);
         }
 
         @Override

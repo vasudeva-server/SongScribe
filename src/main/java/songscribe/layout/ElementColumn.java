@@ -24,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
@@ -46,6 +45,7 @@ import songscribe.dom.StaffElement;
 public final class ElementColumn {
 
     private final StaffElement element;
+    private final double glyphWidthSs;
     private final Extents extents;
     private final LyricSlot lyricSlot;
     private final @Nullable Beam beam;
@@ -57,14 +57,15 @@ public final class ElementColumn {
      * @param beam null when the element is unbeamed
      */
     ElementColumn(
-        StaffElement element,
+        MeasuredElement measuredElement,
         LyricSlot lyricSlot,
         @Nullable Beam beam,
         LyricWidths widths) {
-        this.element = element;
+        element = measuredElement.element();
+        glyphWidthSs = measuredElement.glyphWidthSs();
         this.lyricSlot = lyricSlot;
         this.beam = beam;
-        extents = Extents.of(element, Beaming.of(beam));
+        extents = Extents.of(measuredElement, Beaming.of(beam));
 
         // A column with no syllable also keeps a gap, so a syllable after it stays clear.
         minGapToNextSyllableSs = lyricSlot instanceof MeasuredSyllable measured
@@ -74,6 +75,7 @@ public final class ElementColumn {
 
     private ElementColumn(ElementColumn source, double shiftSs) {
         element = source.element;
+        glyphWidthSs = source.glyphWidthSs;
         extents = source.extents;
         lyricSlot = source.lyricSlot;
         beam = source.beam;
@@ -93,25 +95,35 @@ public final class ElementColumn {
     }
 
     /**
+     * An element with the width of its glyph in the line under measurement.
+     *
+     * @param glyphWidthSs for a key change, it follows the key before the change in that line, as
+     *                     {@link songscribe.dom.StaffElementRun#glyphWidthSs} answers it. That key can
+     *                     differ from the one before the element on its own line.
+     */
+    record MeasuredElement(StaffElement element, double glyphWidthSs) {}
+
+    /**
      * The geometry extents of a column's element, all relative to the element's origin horizontally
      * and to its staff position vertically.
      */
     record Extents(double leftSs, RightExtents right, VerticalBand headAndStem) {
 
-        /**
-         * @param element a key change on no line must come from {@link KeyChangeElement#forMeasurement}
-         */
-        static Extents of(StaffElement element, Beaming beaming) {
-            return new Extents(leftSsOf(element), rightOf(element, beaming), headAndStemOf(element, beaming));
+        static Extents of(MeasuredElement measuredElement, Beaming beaming) {
+            var element = measuredElement.element();
+
+            return new Extents(leftSsOf(element), rightOf(measuredElement, beaming), headAndStemOf(element, beaming));
         }
 
         private static double leftSsOf(StaffElement element) {
             return element instanceof NoteElement note ? NoteGeometry.inkLeftSs(note) : 0.0;
         }
 
-        private static RightExtents rightOf(StaffElement element, Beaming beaming) {
+        private static RightExtents rightOf(MeasuredElement measuredElement, Beaming beaming) {
+            var element = measuredElement.element();
+            var glyphWidthSs = measuredElement.glyphWidthSs();
+
             if (!(element instanceof NoteElement note)) {
-                var glyphWidthSs = element.getGlyphWidthSs();
                 var fullSs = element instanceof RestElement rest
                     ? DotGeometry.dotsRightExtentSs(rest)
                     : glyphWidthSs;
@@ -121,7 +133,6 @@ public final class ElementColumn {
 
             var flagBoundsSs = StemGeometry.flagBBoxLocalSs(note, beaming);
             var flagRightSs = flagBoundsSs == null ? 0.0 : flagBoundsSs.rightSs();
-            var headRightSs = note.getType().getElementWidthSs();
             var headAndDotsRightSs = DotGeometry.dotsRightExtentSs(note, beaming);
             var fullSs = Math.max(headAndDotsRightSs, flagRightSs);
 
@@ -134,7 +145,7 @@ public final class ElementColumn {
                 fullSs = Math.max(fullSs, headAndDotsRightSs + SlideLayout.Fall.reservedWidthSs());
             }
 
-            return new RightExtents(fullSs, Math.max(headRightSs, flagRightSs));
+            return new RightExtents(fullSs, Math.max(glyphWidthSs, flagRightSs));
         }
 
         private static VerticalBand headAndStemOf(StaffElement element, Beaming beaming) {
@@ -308,11 +319,16 @@ public final class ElementColumn {
      *     element that is not a note, the width of its glyph
      */
     public double getNoteheadWidthSs() {
-        return element.getGlyphWidthSs();
+        return glyphWidthSs;
+    }
+
+    /** From the origin of the column, so it can be read before the line is spaced. */
+    double getNoteheadCenterOffsetSs() {
+        return NoteGeometry.noteheadCenterOffsetSs(glyphWidthSs);
     }
 
     public double getNoteheadCenterXSs() {
-        return getXSs() + NoteGeometry.getNoteheadCenterXSs(element);
+        return getXSs() + getNoteheadCenterOffsetSs();
     }
 
     /**

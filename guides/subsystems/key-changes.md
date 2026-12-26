@@ -10,7 +10,6 @@ Read `KeyChangeElement` first.
 - `KeyEdit`
 - `KeyChangeStranding`
 - `KeyInheritance`
-- `KeySignatureExtent`
 - `KeySignatureAppearance`
 - `KeySignatureRenderer`
 - `LineKeyChange`

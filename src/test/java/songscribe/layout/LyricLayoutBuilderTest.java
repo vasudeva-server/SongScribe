@@ -37,7 +37,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -49,6 +48,7 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.layout.LineLayouts.measuredAsItStands;
 
 /**
  * Where a melisma and a hyphen start and end, on a line and across its two ends, which columns get a
@@ -1026,8 +1026,10 @@ class LyricLayoutBuilderTest extends UnitTest {
             intervening("a rest", StaffElementFactory::crotchetRest),
             intervening("a barline", StaffElementFactory::singleBarline),
             intervening("a breath mark", StaffElementFactory::breathMark),
-            intervening("a key change",
-                () -> KeyChangeElement.forMeasurement(Key.FOUR_SHARPS, Key.NO_ACCIDENTALS))
+            new InterveningColumn("a key change", () -> column(1,
+                new ElementColumn.MeasuredElement(
+                    StaffElementFactory.keyChange(Key.FOUR_SHARPS), Key.FOUR_SHARPS.signatureRun().widthSs()),
+                new ElementColumn.NoLyric()))
         );
     }
 
@@ -1107,8 +1109,14 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static ElementColumn column(int index, StaffElement element, ElementColumn.LyricSlot lyricSlot) {
+        return column(index, measuredAsItStands(element), lyricSlot);
+    }
+
+    private static ElementColumn column(
+        int index, ElementColumn.MeasuredElement measuredElement, ElementColumn.LyricSlot lyricSlot) {
+
         var column = new ElementColumn(
-            element, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
+            measuredElement, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
 
         column.setSpacedXSs(index * COLUMN_PITCH_SS);
 

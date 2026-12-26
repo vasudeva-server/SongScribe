@@ -39,10 +39,7 @@ import songscribe.layout.StemGeometry;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-/**
- * Renders a note: its head, stem, flags, dots, ledger lines and accidental. All of it is painted in
- * the color the caller set.
- */
+/** Renders a note: its head, stem, flags, dots, ledger lines and accidental. */
 public final class NoteRenderer {
     // Stem end-cap arc diameter as a fraction of stem width (from LilyPond code analysis)
     private static final double STEM_ARC_RATIO = 0.615;

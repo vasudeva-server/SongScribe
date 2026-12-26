@@ -702,6 +702,11 @@ public final class LayoutResult {
             return placement;
         }
 
+        /** @return {@code null} when the line draws no cautionary key signature */
+        public CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
+            return placement.cautionaryPlacement();
+        }
+
         LyricMeasurement lyricMeasurement() {
             return lyricMeasurement;
         }

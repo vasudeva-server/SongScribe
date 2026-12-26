@@ -33,9 +33,6 @@ import songscribe.util.GraphicsState;
 /**
  * Renders the articulations of a note. Each is selectable on its own, so each takes its own color;
  * those of a previewed note are painted in the color the caller set.
- * <p>
- * The insertion preview is drawn under {@link DisplayList#record}, so nothing here may set a clip or
- * use an operation that {@code record} refuses.
  */
 public final class ArticulationRenderer {
 

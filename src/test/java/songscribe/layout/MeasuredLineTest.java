@@ -47,6 +47,7 @@ import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
 import static songscribe.layout.LineLayouts.fineLineWidths;
+import static songscribe.layout.LineLayouts.measuredAsItStands;
 import static songscribe.layout.LineLayouts.restOnSecondNote;
 
 /**
@@ -66,8 +67,9 @@ class MeasuredLineTest extends UnitTest {
 
     private static final int STAFF_POSITION = 3;
 
-    private static double offLineWidthSs(StaffElement element) {
-        var extents = ElementColumn.Extents.of(element, Beaming.UNBEAMED);
+    /** @param element on a line */
+    private static double widthOnItsLineSs(StaffElement element) {
+        var extents = ElementColumn.Extents.of(measuredAsItStands(element), Beaming.UNBEAMED);
 
         return extents.right().fullSs() - extents.leftSs();
     }
@@ -86,13 +88,18 @@ class MeasuredLineTest extends UnitTest {
         var existingKeyChange = line.getElement(MID_LINE_KEY_CHANGE_INDEX);
         var fragment = List.of(singleBarline(), keyChange(PASTED_CHANGE_KEY), crotchet());
 
-        var widthBeforePasteSs = offLineWidthSs(existingKeyChange);
+        var widthBeforePasteSs = widthOnItsLineSs(existingKeyChange);
         var projectedColumns = measuredLineOf(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment)).columns();
-        var projectedWidthSs = widthSs(projectedColumns.get(MID_LINE_KEY_CHANGE_INDEX + fragment.size()));
+        var projectedColumn = projectedColumns.get(MID_LINE_KEY_CHANGE_INDEX + fragment.size());
+        var projectedWidthSs = widthSs(projectedColumn);
+
+        assertThat(projectedColumn.getElement())
+            .as("the column holds the line's own key change")
+            .isSameAs(existingKeyChange);
 
         song.withModification(() -> line.insertRun(INSERTION_INDEX, fragment));
 
-        var committedWidthSs = offLineWidthSs(existingKeyChange);
+        var committedWidthSs = widthOnItsLineSs(existingKeyChange);
 
         assertThat(committedWidthSs)
             .as("the fixture reaches the case only if the pasted key changes what the existing key change draws")

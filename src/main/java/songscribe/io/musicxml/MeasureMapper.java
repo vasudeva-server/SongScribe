@@ -61,7 +61,7 @@ import songscribe.io.ReaderChanges;
  * cannot straddle a line.
  *
  * <p><b>Two children of {@code <key>} are deliberately not read.</b> {@code <cancel>} is derived
- * by {@code songscribe.dom.Key#accidentalsFrom}, so a document renders under this program's
+ * by {@code songscribe.dom.Key#signatureRunFrom}, so a document renders under this program's
  * cancellation policy; {@code <mode>} is never read because no SongScribe key has a mode.
  */
 final class MeasureMapper {

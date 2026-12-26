@@ -30,8 +30,7 @@ import songscribe.util.GraphicsState;
 
 /**
  * Renders the key signature runs of a staff line: the header's, a mid-line key change, and the
- * cautionary key change at the end of a line. What is drawn belongs to {@link Key}, because
- * layout and MusicXML need the same answers.
+ * cautionary key change at the end of a line.
  */
 public final class KeySignatureRenderer {
 
@@ -40,8 +39,7 @@ public final class KeySignatureRenderer {
 
     /**
      * The element's column and its hit target are sized from
-     * {@link KeyChangeElement#drawnAccidentals()}, so drawing anything else moves the ink off both.
-     * Painted in the color the caller set.
+     * {@link KeyChangeElement#drawnRun()}, so drawing anything else moves the ink off both.
      */
     public static void renderMidLine(
         LineInvariants invariants,
@@ -49,7 +47,7 @@ public final class KeySignatureRenderer {
         KeyChangeElement element,
         Graphics2D g2
     ) {
-        drawRun(invariants, element.drawnAccidentals(), frame.resolveElementXSs(element, invariants), g2);
+        drawRun(invariants, element.drawnRun(), frame.resolveElementXSs(element, invariants), g2);
     }
 
     /**
@@ -69,13 +67,10 @@ public final class KeySignatureRenderer {
                     g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.middleLineYSs()));
             }
 
-            drawRun(invariants, placement.extent().accidentals(), placement.accidentalsXSs(), g2);
+            drawRun(invariants, placement.run(), placement.accidentalsXSs(), g2);
         }
     }
 
-    /**
-     * Paints in the color the caller set.
-     */
     static void drawRun(
         LineInvariants invariants,
         Key.AccidentalRun run,

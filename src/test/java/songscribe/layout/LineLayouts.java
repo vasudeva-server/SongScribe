@@ -98,9 +98,23 @@ public final class LineLayouts {
 
     private LineLayouts() {}
 
-    /** A column of {@code element} with no lyric, built apart from any line. */
+    /**
+     * A column of {@code element} with no lyric, built apart from any line.
+     *
+     * @param element not a key change that is on no line
+     */
     static ElementColumn bareColumn(StaffElement element) {
-        return new ElementColumn(element, new ElementColumn.NoLyric(), null, LYRIC_MEASUREMENT.metrics().widths());
+        return new ElementColumn(
+            measuredAsItStands(element), new ElementColumn.NoLyric(), null, LYRIC_MEASUREMENT.metrics().widths());
+    }
+
+    /**
+     * {@code element} with the width that it answers itself.
+     *
+     * @param element not a key change that is on no line
+     */
+    static ElementColumn.MeasuredElement measuredAsItStands(StaffElement element) {
+        return new ElementColumn.MeasuredElement(element, element.getGlyphWidthSs());
     }
 
     /**

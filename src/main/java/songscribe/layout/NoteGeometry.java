@@ -85,7 +85,12 @@ public final class NoteGeometry {
      *     centered; the note's origin itself is not the center
      */
     public static double getNoteheadCenterXSs(StaffElement note) {
-        return note.getGlyphWidthSs() / 2.0;
+        return noteheadCenterOffsetSs(note.getGlyphWidthSs());
+    }
+
+    /** @return the center of a head of {@code noteheadWidthSs}, from the origin of its element */
+    static double noteheadCenterOffsetSs(double noteheadWidthSs) {
+        return noteheadWidthSs / 2.0;
     }
 
     /**

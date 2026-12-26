@@ -159,10 +159,11 @@ public class StaffExtents {
 
     private final List<Building> aboveBuildings = new ArrayList<>();
     private final List<Building> belowBuildings = new ArrayList<>();
-    private final double lineWidthSs;
+    private final Footprint lineFootprint;
 
-    public StaffExtents(double lineWidthSs) {
-        this.lineWidthSs = lineWidthSs;
+    /** @param lineFootprint every X outside it is moved onto its nearer edge */
+    public StaffExtents(Footprint lineFootprint) {
+        this.lineFootprint = lineFootprint;
     }
 
     public void ySet(Direction direction, Footprint footprint, double ySs) {
@@ -369,6 +370,6 @@ public class StaffExtents {
     }
 
     private double clampToLine(double xSs) {
-        return Math.clamp(xSs, 0.0, lineWidthSs);
+        return Math.clamp(xSs, lineFootprint.xSs(), lineFootprint.rightXSs());
     }
 }

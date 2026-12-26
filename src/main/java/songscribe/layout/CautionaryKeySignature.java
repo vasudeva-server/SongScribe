@@ -22,7 +22,7 @@ package songscribe.layout;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.KeySignatureExtent;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
 import songscribe.dom.StaffElement;
@@ -43,10 +43,10 @@ import songscribe.engraving.EngravingConstants;
  */
 public abstract sealed class CautionaryKeySignature {
 
-    private final KeySignatureExtent extent;
+    private final Key.AccidentalRun run;
 
-    private CautionaryKeySignature(KeySignatureExtent extent) {
-        this.extent = extent;
+    private CautionaryKeySignature(Key.AccidentalRun run) {
+        this.run = run;
     }
 
     /**
@@ -63,8 +63,8 @@ public abstract sealed class CautionaryKeySignature {
 
         private final LineRest lineRest;
 
-        private WithOwnBarLine(KeySignatureExtent extent, LineRest lineRest) {
-            super(extent);
+        private WithOwnBarLine(Key.AccidentalRun run, LineRest lineRest) {
+            super(run);
             this.lineRest = lineRest;
         }
 
@@ -105,8 +105,8 @@ public abstract sealed class CautionaryKeySignature {
      */
     public static final class BehindBarLine extends CautionaryKeySignature {
 
-        private BehindBarLine(KeySignatureExtent extent) {
-            super(extent);
+        private BehindBarLine(Key.AccidentalRun run) {
+            super(run);
         }
 
         /**
@@ -141,15 +141,15 @@ public abstract sealed class CautionaryKeySignature {
         CautionaryKeySignature cautionary();
 
         /** The accidentals drawn, never empty. */
-        default KeySignatureExtent extent() {
-            return cautionary().extent();
+        default Key.AccidentalRun run() {
+            return cautionary().run();
         }
 
         /** Both edges of the run of accidentals count as inside it. */
         default boolean accidentalsContainXSs(double xSs) {
             var startXSs = accidentalsXSs();
 
-            return xSs >= startXSs && xSs <= startXSs + extent().widthSs();
+            return xSs >= startXSs && xSs <= startXSs + run().widthSs();
         }
 
         /** @param anchor what the barline and the accidentals are positioned from */
@@ -196,16 +196,16 @@ public abstract sealed class CautionaryKeySignature {
             return null;
         }
 
-        var extent = new KeySignatureExtent(keyAtEndOfLine, nextRunningKey);
+        var run = nextRunningKey.signatureRunFrom(keyAtEndOfLine);
 
         return lastElement != null && lastElement.getType().isBar()
-            ? new BehindBarLine(extent)
-            : new WithOwnBarLine(extent, lineRest);
+            ? new BehindBarLine(run)
+            : new WithOwnBarLine(run, lineRest);
     }
 
     /** What the cautionary draws, never empty. */
-    public KeySignatureExtent extent() {
-        return extent;
+    public Key.AccidentalRun run() {
+        return run;
     }
 
     /** From the right extent of the music to the first accidental, the barline it may draw included. */
@@ -225,7 +225,7 @@ public abstract sealed class CautionaryKeySignature {
 
     /** From the first accidental to the staff's right edge, on a line that fits. */
     final double accidentalsToStaffEndSs() {
-        return extent.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
+        return run.widthSs() + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
     }
 
     /**

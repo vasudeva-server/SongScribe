@@ -23,7 +23,7 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.dom.KeyChangeElement;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.ProjectedLine;
@@ -50,30 +50,30 @@ public class ElementColumnBuilder {
 
     ElementColumn columnAt(Line line, int index) {
         return new ElementColumn(
-            line.getElement(index),
+            measuredElementAt(line, index, line.getRunningKey()),
             lyricSlotAt(line, index),
             line.spanRegistry().findBeamJoining(index),
             lyricFontMetrics.widths());
     }
 
-    /**
-     * A key change is measured against the key in effect before it in the projection, so its column
-     * holds a stand-in, not the element.
-     */
     public List<ElementColumn> buildColumns(ProjectedLine projectedLine) {
         var elementCount = projectedLine.elementCount();
+        var startKey = projectedLine.startKey();
         var columns = new ArrayList<ElementColumn>(elementCount);
 
         for (var i = 0; i < elementCount; i++) {
-            var element = projectedLine.getElement(i);
-            var measured = element instanceof KeyChangeElement keyChange
-                ? KeyChangeElement.forMeasurement(keyChange.getKey(), projectedLine.keyBefore(i))
-                : element;
             columns.add(new ElementColumn(
-                measured, lyricSlotAt(projectedLine, i), projectedLine.beamJoining(i), lyricFontMetrics.widths()));
+                measuredElementAt(projectedLine, i, startKey),
+                lyricSlotAt(projectedLine, i),
+                projectedLine.beamJoining(i),
+                lyricFontMetrics.widths()));
         }
 
         return columns;
+    }
+
+    private static ElementColumn.MeasuredElement measuredElementAt(StaffElementRun run, int index, Key startKey) {
+        return new ElementColumn.MeasuredElement(run.getElement(index), run.glyphWidthSs(index, startKey));
     }
 
     private ElementColumn.LyricSlot lyricSlotAt(StaffElementRun run, int index) {

@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.engraving.StaffPosition;
 
 /**
@@ -31,38 +29,15 @@ import songscribe.engraving.StaffPosition;
  * <p><b>Position invariant.</b> A key change element is never the element at index 0 of a
  * line, and is always immediately preceded by an element whose {@link ElementType#isBarLine()}
  * or {@link ElementType#isRepeat()} is true. A key change belongs at the head of a measure,
- * and every path that can create one keeps it there. Layout, width and MusicXML writing read
- * the invariant rather than re-checking it.
+ * and every path that can create one keeps it there.
  */
 public final class KeyChangeElement extends StructuralElement {
 
     private Key key;
 
-    /**
-     * The key this element changes <em>from</em> while it sits on no line — see
-     * {@link #forMeasurement}. Read only while {@link #getParentLine()} is null. Null on an
-     * element never given a key to measure against.
-     */
-    private @Nullable Key detachedPreviousKey;
-
     public KeyChangeElement(Key key) {
         super(ElementType.KEY_CHANGE);
         this.key = key;
-        detachedPreviousKey = null;
-    }
-
-    private KeyChangeElement(Key key, Key detachedPreviousKey) {
-        super(ElementType.KEY_CHANGE);
-        this.key = key;
-        this.detachedPreviousKey = detachedPreviousKey;
-    }
-
-    /**
-     * Lets an edit be sized before it is committed. Once the element has a line, the key handed
-     * here is never consulted again; build a plain {@link #KeyChangeElement(Key)} to commit.
-     */
-    public static KeyChangeElement forMeasurement(Key key, Key previousKey) {
-        return new KeyChangeElement(key, previousKey);
     }
 
     @Override
@@ -81,9 +56,7 @@ public final class KeyChangeElement extends StructuralElement {
      */
     @Override
     protected void copySubtypeStateFrom(StaffElement source) {
-        var sourceKeyChange = (KeyChangeElement) source;
-        key = sourceKeyChange.key;
-        detachedPreviousKey = sourceKeyChange.detachedPreviousKey;
+        key = ((KeyChangeElement) source).key;
     }
 
     public Key getKey() {
@@ -91,45 +64,27 @@ public final class KeyChangeElement extends StructuralElement {
     }
 
     /**
-     * On a line, the key changed from is the line's, re-read on every call so the extent tracks
-     * the line around it. On no line it is the key {@link #forMeasurement} was given; an element
-     * it did not build has none, and a guessed width would be too narrow for every change that
-     * cancels.
+     * The element must be on a line. The answer follows the key in effect before the element on that
+     * line.
      */
-    public KeySignatureExtent extent() {
-        return new KeySignatureExtent(previousKey(), key);
-    }
+    public Key.AccidentalRun drawnRun() {
+        var line = requireParentLine();
 
-    public Key.AccidentalRun drawnAccidentals() {
-        return extent().accidentals();
-    }
-
-    @Override
-    public double getGlyphWidthSs() {
-        return extent().widthSs();
-    }
-
-    private Key previousKey() {
-        var line = getParentLine();
-
-        if (line != null) {
-            return line.keyBefore(line.getElementIndex(this));
-        }
-
-        var detached = detachedPreviousKey;
-
-        if (detached == null) {
-            throw new IllegalStateException(
-                "key change for " + key + " is on no line and was not told the key it changes"
-                    + " from; build it with forMeasurement to measure it before it is committed");
-        }
-
-        return detached;
+        return key.signatureRunFrom(line.keyBefore(line.getElementIndex(this)));
     }
 
     /**
-     * A plain field write. Everything that follows from a key change is the caller's to drive
-     * through the mutation the edit belongs to, not a side effect of this setter.
+     * The element must be on a line. The answer follows the key in effect before the element on that
+     * line.
+     */
+    @Override
+    public double getGlyphWidthSs() {
+        return drawnRun().widthSs();
+    }
+
+    /**
+     * Everything that follows from a key change is the caller's to drive through the mutation the
+     * edit belongs to, not a side effect of this setter.
      */
     void setKey(Key key) {
         this.key = key;

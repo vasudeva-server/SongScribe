@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
-import songscribe.dom.KeySignatureExtent;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -154,7 +153,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     void testCautionaryAfterAKeyChangeInsideTheLineGoesFromThatKeyToTheNextLines() {
         var line = lineWithKeyChange(START_KEY);
 
-        assertThat(cautionaryOf(line).extent()).isEqualTo(new KeySignatureExtent(OTHER_KEY, START_KEY));
+        assertThat(cautionaryOf(line).run()).isEqualTo(START_KEY.signatureRunFrom(OTHER_KEY));
     }
 
     /** The staff end alone decides this placement, so an empty line is a case too. */
@@ -165,7 +164,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
         var placement = cautionaryOf(line).placeIn(LineLayouts.columnsOf(line), StaffFit.WITHIN_STAFF);
 
-        assertThat(placement.accidentalsXSs() + placement.extent().widthSs())
+        assertThat(placement.accidentalsXSs() + placement.run().widthSs())
             .isCloseTo(lineWidthSs - EngravingConstants.KEY_SIGNATURE_PADDING_SS, within(TOLERANCE_SS));
 
         assertBarLinePlacement(testCase, placement);

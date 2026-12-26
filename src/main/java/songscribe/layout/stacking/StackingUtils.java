@@ -20,14 +20,20 @@
 
 package songscribe.layout.stacking;
 
+import songscribe.dom.Direction;
+import songscribe.dom.Key;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.Footprint;
+import songscribe.layout.StaffExtents;
+import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
- * The staff geometry and pure functions of a staff position shared by all stacking delegates.
+ * The staff geometry, the functions of a staff position and the reservations of ink that all stacking
+ * delegates share.
  */
 public final class StackingUtils {
 
@@ -83,6 +89,24 @@ public final class StackingUtils {
     private StackingUtils() {
     }
 
+    /** @param boundsSs absolute on the line, its Y from the middle staff line */
+    static void reserveInk(StaffExtents extents, BBox boundsSs) {
+        var footprint = new Footprint(boundsSs.leftSs(), boundsSs.widthSs());
+        extents.ySet(Direction.UP, footprint, boundsSs.topSs());
+        extents.ySet(Direction.DOWN, footprint, boundsSs.bottomSs());
+    }
+
+    /**
+     * Each sign takes its own footprint, so that a high sign does not push up a mark over a low one.
+     *
+     * @param leftXSs where the left edge of {@code run} is drawn, absolute on the line
+     */
+    static void reserveSignatureRun(StaffExtents extents, Key.AccidentalRun run, double leftXSs) {
+        for (var accidental : run.accidentals()) {
+            reserveInk(extents, accidental.inkBoundsSs().translateXSs(leftXSs));
+        }
+    }
+
     public static double anchorCeilingSs(int staffPosition) {
         if (staffPosition > TOP_STAFF_LINE_POSITION) {
             return STAFF_TOP_Y_SS;
@@ -90,10 +114,6 @@ public final class StackingUtils {
 
         var noteHeadYSs = staffPosition * Staff.HALF_SPACE_SS;
         return noteHeadYSs - NOTE_HEAD_RADIUS_SS;
-    }
-
-    public static double staffTopClampSs(double obstacleTopYSs) {
-        return Math.min(obstacleTopYSs, STAFF_TOP_Y_SS);
     }
 
     public static double anchorFloorSs(int staffPosition) {

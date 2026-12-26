@@ -138,6 +138,9 @@ when the user changes the decision.
   damaged.
 - A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on
   screen uses it, and it gets an effect only when a UI edits it. Do not ask again before that UI exists.
+- A hairpin, an ending bracket, a trill line, a tempo text or an annotation clears the sharps, flats and
+  naturals of a key change inside a line and of a cautionary key signature, as it clears the accidentals of
+  notes. The mark then stands higher, and the lines can move farther apart.
 
 **Marks SongScribe never writes**
 

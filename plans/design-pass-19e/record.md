@@ -27,7 +27,7 @@ Tests: no test class carries the name of a target type. `src/test/java/songscrib
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
 | 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | The review is complete, and every fix is made and compiled; no test ran. By the user's decision, marks clear the signs of a key change and of a cautionary; a cautionary's signs also count in the height of its line, with no mark over them. `KeySignatureExtent` is deleted, `Key.AccidentalRun` is the one model of a drawn signature, and layout measures a key change through its line, with no substitute element. The accent of the insertion preview stands where the inserted accent stands. New tests: `KeySignatureClearanceTest`, `PreviewArticulationTest`, and cases in `KeyTest`. Declined, by the advisor: a clause for the height of each sign, because a corpus test checks it. No fix is a workaround. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

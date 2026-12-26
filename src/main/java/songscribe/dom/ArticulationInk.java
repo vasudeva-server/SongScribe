@@ -88,9 +88,7 @@ public sealed interface ArticulationInk {
 
         @Override
         public BBox boundsSs(Direction side) {
-            var bounds = shape.getBounds2D();
-
-            return new BBox(bounds.getMinX(), bounds.getMinY(), bounds.getMaxX(), bounds.getMaxY());
+            return BBox.of(shape.getBounds2D());
         }
     }
 }

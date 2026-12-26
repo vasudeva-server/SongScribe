@@ -23,8 +23,8 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.StaffPosition;
+import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.Copyable;
@@ -166,7 +166,7 @@ public enum Key implements Copyable<Key> {
     /**
      * The accidentals a key signature draws, laid out left to right.
      *
-     * @param widthSs from the left edge of the run to the pen after its last accidental
+     * @param widthSs from the left edge of the run to the end of the ink of its last accidental
      */
     public record AccidentalRun(List<DrawnAccidental> accidentals, double widthSs) {}
 
@@ -185,27 +185,23 @@ public enum Key implements Copyable<Key> {
         public static final double CANCELLATION_TO_KEY_GAP_SS = 0.5;
 
         /**
-         * Returns how wide an accidental's ink is, which is how far one key signature accidental
-         * carries the pen before the next one starts.
-         * <p>
-         * This is deliberately the ink extent, not the font's designed advance width that
+         * This is deliberately the width of the ink, not the font's designed advance width that
          * {@link SMuFLMetadata#advanceWidthSs} reports and the rest of the program uses.
          * LilyPond stacks key signature accidentals ink edge to ink edge; swapping in the
          * advance width would change the spacing of every key signature.
-         *
-         * @param glyph the accidental glyph
-         * @return the width of the glyph's bounding box, in staff spaces
          */
         public static double inkWidthSs(SMuFLGlyph glyph) {
             return SMuFLMetadata.bboxSs(glyph).widthSs();
         }
+
+        /** @return the box of the ink, its X from the left edge of the run and its Y from the middle staff line */
+        public BBox inkBoundsSs() {
+            return SMuFLMetadata.bboxSs(glyph).translateXSs(xSs).translateYSs(staffPosition.toSs());
+        }
     }
 
     /**
-     * Returns the accidentals to draw for a change from {@code sourceKey} into this key, left to
-     * right.
-     *
-     * <p><b>The cancellation policy</b>, this key being the one taking effect:
+     * <b>The cancellation policy</b>, this key being the one taking effect:
      *
      * <ul>
      *   <li><b>Same type, any change of count</b> — no naturals; this signature alone, which is
@@ -214,22 +210,22 @@ public enum Key implements Copyable<Key> {
      *       naturals for the <em>entire</em> previous signature, then this signature.</li>
      * </ul>
      *
-     * <p>Every consumer of the policy asks here rather than restating it: a mid-line key change's
-     * width, the layout reservation for a cautionary at the end of a line, the renderer that draws
-     * one, and the MusicXML writer deciding whether to emit a {@code <cancel>}. A second copy of
-     * the rule in any of them would go on answering the old question after the policy changed, and
-     * each subsystem's own tests would keep passing.
-     *
-     * <p>Cancellation naturals always come first, so a caller may rely on the result being a
-     * (possibly empty) run of naturals followed by a (possibly empty) run of sharps or flats.
-     * There is no case in which a cancellation follows the key it cancels, which is why only
-     * {@link DrawnAccidental#CANCELLATION_TO_KEY_GAP_SS} ever separates the two groups.
+     * <p>The result is a (possibly empty) group of naturals followed by a (possibly empty) group of
+     * sharps or flats.
      *
      * @param sourceKey the key in effect before the change
-     * @return the accidentals to draw, in drawing order; empty when {@code sourceKey} is this key,
-     *         since a key that does not change draws nothing. The run's list is immutable.
+     * @return the signs to draw, left to right. The run holds no sign exactly when {@code sourceKey}
+     *         is this key. Its list is immutable.
+     * @invariant each sign starts where the ink of the sign before it ends, plus only the space that
+     *     the next clauses name
+     * @invariant between two neighboring naturals there is no extra space, a small one or a larger
+     *     one, as their facing edges clear, touch or overlap
+     * @invariant no other two neighboring signs of one group have extra space
+     * @invariant {@link DrawnAccidental#CANCELLATION_TO_KEY_GAP_SS} alone separates the naturals from
+     *     the signs that follow them
+     * @invariant the width ends at the ink of the last sign
      */
-    public AccidentalRun accidentalsFrom(Key sourceKey) {
+    public AccidentalRun signatureRunFrom(Key sourceKey) {
         var accidentals = new ArrayList<DrawnAccidental>();
         var penXSs = 0.0;
 
@@ -262,23 +258,8 @@ public enum Key implements Copyable<Key> {
         return sourceKey != NO_ACCIDENTALS && Integer.signum(sourceKey.fifths) != Integer.signum(fifths);
     }
 
-    public AccidentalRun signatureAccidentals() {
-        return accidentalsFrom(NO_ACCIDENTALS);
-    }
-
-    /**
-     * Excludes {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}, which is the caller's to add.
-     */
-    public double widthSsFrom(Key sourceKey) {
-        return accidentalsFrom(sourceKey).widthSs();
-    }
-
-    /**
-     * {@link #widthSsFrom}'s answer for a change out of {@link #NO_ACCIDENTALS}, so a header
-     * signature and the same signature drawn as a cautionary cannot drift apart in width.
-     */
-    public double signatureWidthSs() {
-        return widthSsFrom(NO_ACCIDENTALS);
+    public AccidentalRun signatureRun() {
+        return signatureRunFrom(NO_ACCIDENTALS);
     }
 
     /**
@@ -310,17 +291,21 @@ public enum Key implements Copyable<Key> {
             // Only a natural has a vertical right edge to clear, and only within its own group:
             // the gap between two groups already holds them apart.
             if (glyph == SMuFLGlyph.ACCIDENTAL_NATURAL && i + 1 < key.accidentalCount) {
-                penXSs += naturalKerningSs(staffPositions[i], staffPositions[i + 1]);
+                penXSs += naturalKerningSs(new NaturalPair(
+                    new StaffPosition(staffPositions[i]), new StaffPosition(staffPositions[i + 1])));
             }
         }
 
         return penXSs;
     }
 
-    private static double naturalKerningSs(int staffPositionSp, int nextStaffPositionSp) {
+    /** Two neighboring naturals of one cancellation. */
+    private record NaturalPair(StaffPosition left, StaffPosition right) {}
+
+    private static double naturalKerningSs(NaturalPair pair) {
         // SongScribe staff positions grow downward, LilyPond's grow upward.
-        var upwardSp = -staffPositionSp;
-        var nextUpwardSp = -nextStaffPositionSp;
+        var upwardSp = -pair.left().value();
+        var nextUpwardSp = -pair.right().value();
 
         var rightEdgeBottom = 2 * upwardSp + RIGHT_EDGE_DESCENDER;
         var rightEdgeTop = 2 * upwardSp + RIGHT_EDGE_TOP_CORNER;

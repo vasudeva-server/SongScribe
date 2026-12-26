@@ -214,8 +214,11 @@ public final class LayoutHitTester {
                 if (layoutResult.isPinnedAtStaffEnd(element)
                     && (line.isTerminalAt(i) || previewElement.getType().isBar())) {
 
+                    var measuredPreview = new ElementColumn.MeasuredElement(
+                        previewElement, previewElement.getGlyphWidthSs());
+
                     return rightEdgeXSs
-                        - ElementColumn.Extents.of(previewElement, Beaming.UNBEAMED).right().fullSs();
+                        - ElementColumn.Extents.of(measuredPreview, Beaming.UNBEAMED).right().fullSs();
                 }
 
                 // Center the preview's glyph on the hovered element's glyph rather than

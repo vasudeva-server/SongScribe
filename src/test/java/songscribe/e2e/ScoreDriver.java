@@ -529,7 +529,7 @@ final class ScoreDriver {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
             var cautionaryPlacement = Objects.requireNonNull(lineComponent.requireLayoutResult().cautionaryPlacement());
-            var x = toViewPx(cautionaryPlacement.accidentalsXSs() + cautionaryPlacement.extent().widthSs() / 2);
+            var x = toViewPx(cautionaryPlacement.accidentalsXSs() + cautionaryPlacement.run().widthSs() / 2);
 
             return screenPointOnLine(lineComponent, x, MIDDLE_STAFF_LINE);
         });

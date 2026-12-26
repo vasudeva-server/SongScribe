@@ -29,8 +29,7 @@ import songscribe.smufl.SMuFLGlyph;
 import songscribe.util.GraphicsState;
 
 /**
- * Renders the staff header — the treble clef and the key signature — at the positions the
- * {@link StaffHeader} carries. The clef and the signature are both painted in the element color:
+ * Renders the staff header — the treble clef and the key signature. The clef and the signature are both painted in the element color:
  * the header is not an element of the line, so no paint loop colors it for selection or playback.
  */
 public final class StaffHeaderRenderer {
@@ -48,7 +47,7 @@ public final class StaffHeaderRenderer {
             ScaledGlyph.atDesignSize(SMuFLGlyph.G_CLEF)
                 .draw(g2, new Point2D.Double(header.clefXSs(), clefBaselineYSs));
             KeySignatureRenderer.drawRun(
-                invariants, header.key().signatureAccidentals(), header.keySignatureXSs(), g2);
+                invariants, header.key().signatureRun(), header.keySignatureXSs(), g2);
         }
     }
 }

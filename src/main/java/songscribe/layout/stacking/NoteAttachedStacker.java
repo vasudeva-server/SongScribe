@@ -26,6 +26,7 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
+import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
@@ -34,7 +35,6 @@ import songscribe.layout.DecorationLayouts;
 import songscribe.layout.ElementAtColumn;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.LineColumns;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.ShapeProfile;
@@ -152,6 +152,11 @@ public class NoteAttachedStacker {
     // edge it seats at.
     private static final double TRILL_LAYOUT_MARGIN_SS = 0.0;
 
+    // The span of a preview must reach past the widest articulation and its horizon padding on both
+    // sides of the notehead, or StaffExtents moves the part outside the span onto its edge and the mark
+    // loses that part in the comparison with the note.
+    private static final double PREVIEW_SPAN_MARGIN_SS = 1.0;
+
     private final StackingContext context;
     private final StackingLayer noteAttachedLayer;
 
@@ -210,30 +215,22 @@ public class NoteAttachedStacker {
         stackTrills(outerLayer);
     }
 
-    /** Shared by the layout path and the render path so the "opposite the stem" rule is defined once. */
     public static Direction articulationDirection(NoteElement note) {
         return note.direction().opposite();
     }
 
-    /**
-     * Used by the insertion note preview, where no {@link LayoutResult} is available. It
-     * intentionally skips the below-staff content extent update, since the preview does not size
-     * the line.
-     */
-    public static DecorationLayouts computePreviewDecorationLayouts(NoteElement note, double xSs) {
-        var noteheadWidthSs = note.getType().getElementWidthSs();
-
-        var lineWidthSs = xSs + noteheadWidthSs + 1.0;
-        var extents = new StaffExtents(lineWidthSs);
+    /** The note stands at X 0. */
+    public static DecorationLayouts computePreviewDecorationLayouts(NoteElement note) {
+        var noteheadFootprint = new Footprint(0, note.getType().getElementWidthSs());
+        var extents = new StaffExtents(noteheadFootprint.expandedBy(PREVIEW_SPAN_MARGIN_SS));
 
         var bounds = computeNoteBounds(note);
-        var noteheadFootprint = new Footprint(xSs, noteheadWidthSs);
         extents.ySet(Direction.UP, noteheadFootprint, bounds.topSs());
         extents.ySet(Direction.DOWN, noteheadFootprint, bounds.botSs());
 
         var decorationLayouts = new DecorationLayouts.Builder();
         var layer = new StackingLayer(extents, decorationLayouts);
-        var host = new ElementAtColumn<>(note, xSs);
+        var host = new ElementAtColumn<>(note, 0);
 
         // No tie in the preview: place the staccato, then the accent just outside it —
         // equivalent to the full pipeline with no tie seeded ahead of the two passes.
@@ -269,8 +266,16 @@ public class NoteAttachedStacker {
 
         for (var column : columns) {
             var element = column.getElement();
-            var stemLayout = builder.getStemLayout(element);
             var xSs = column.getXSs();
+
+            if (element instanceof KeyChangeElement keyChange) {
+                // The signs do not reach the content extent below the staff, so the lyrics keep their
+                // place under them, as they do under the accidentals of notes.
+                StackingUtils.reserveSignatureRun(extents, keyChange.drawnRun(), xSs);
+                continue;
+            }
+
+            var stemLayout = builder.getStemLayout(element);
 
             double topSs;
             double botSs;
@@ -361,8 +366,6 @@ public class NoteAttachedStacker {
     }
 
     /**
-     * Shared by the full pipeline's staccato pass and the no-tie preview so the two agree.
-     *
      * @param staccato {@code null} when the note has none
      * @return {@code null} when no staccato is present
      */
@@ -392,9 +395,8 @@ public class NoteAttachedStacker {
     }
 
     /**
-     * Serves both the full pipeline's accent pass and the no-tie preview. The collision footprint
-     * is centered on the notehead, where {@code ArticulationRenderer} draws the glyph, not
-     * anchored at the column x.
+     * The collision footprint is centered on the notehead, where {@code ArticulationRenderer} draws
+     * the glyph, not anchored at the column x.
      *
      * @param accent {@code null} when the note has none
      * @return {@code null} when no accent is present
@@ -420,17 +422,12 @@ public class NoteAttachedStacker {
         return layer.placeAndReserveClamped(accent, outline, side);
     }
 
-    /** The extent tracks its maximum, so the accent, the outermost articulation, ends up the constraint. */
     private void updateBelowStaffContentExtent(Direction direction, @Nullable Double edgeYSs) {
         if (direction.isDown() && edgeYSs != null) {
             context.updateBotContentExtentSs(edgeYSs);
         }
     }
 
-    /**
-     * The staff-padding a script clamps against the staff line by: the larger of its own neighbor
-     * padding and the floor {@link #SCRIPT_STAFF_PADDING_SS}.
-     */
     private static double scriptStaffPaddingSs(double neighborPaddingSs) {
         return Math.max(neighborPaddingSs, SCRIPT_STAFF_PADDING_SS);
     }
@@ -509,7 +506,7 @@ public class NoteAttachedStacker {
             } else {
                 // Later notes sit under the flat wavy line, which clears them by a notehead-wide box.
                 footprintXSs = column.getXSs();
-                profile = StaffExtents.Profile.flat(note.getType().getElementWidthSs());
+                profile = StaffExtents.Profile.flat(column.getNoteheadWidthSs());
                 paddingSs = TRILL_SPANNER_PADDING_SS;
             }
 

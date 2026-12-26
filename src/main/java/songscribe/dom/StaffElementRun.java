@@ -771,6 +771,20 @@ public interface StaffElementRun {
     }
 
     /**
+     * Unlike {@link StaffElement#getGlyphWidthSs}, it measures a key change against the key before it
+     * in this run, which need not be the line that the element is on.
+     *
+     * @param startKey the key to suppose this run begins in
+     */
+    default double glyphWidthSs(int index, Key startKey) {
+        var element = getElement(index);
+
+        return element instanceof KeyChangeElement keyChange
+            ? keyChange.getKey().signatureRunFrom(keyBefore(index, startKey)).widthSs()
+            : element.getGlyphWidthSs();
+    }
+
+    /**
      * @return {@code null} when no key change stands in {@code fromIndex..toIndex - 1}
      */
     private @Nullable Key lastKeyChangeKeyIn(int fromIndex, int toIndex) {
