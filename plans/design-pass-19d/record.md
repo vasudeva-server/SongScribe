@@ -20,9 +20,9 @@ Run by `/design-pass 19d` — register row `19d + 19g`, *Glyph run and span rend
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | Mutation was not run |
-| 7 Review | ⏳ | n/a | — | All 26 findings fixed, none declined, no advisor decision, no workaround. By the user's decision, the label of an ending is one string and the app adds no gap before the period. Intended changes on the page: that period; the number of a tuplet with no bracket moves 0.016 staff spaces, and a mark above a tuplet can move as much. Glissandos and bracketed tuplets can be clicked one document pixel further at the right and the bottom. `GlyphRun` and `ScaledGlyph.advanceSs` are deleted, `BracketFrame` is `PlacedMark`. The fixes were compiled, not tested |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | All 26 findings fixed, none declined, no advisor decision, no workaround. By the user's decision, the label of an ending is one string, never with a period moved by hand (step 8 gave its font tracking). Intended changes on the page: that period; the number of a tuplet with no bracket moves 0.016 staff spaces, and a mark above a tuplet can move as much. Glissandos and bracketed tuplets can be clicked one document pixel further at the right and the bottom. `GlyphRun` and `ScaledGlyph.advanceSs` are deleted, `BracketFrame` is `PlacedMark`. The fixes were compiled, not tested |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | The e2e tests passed. The comparison shows no regression: 66 of 532 images differ, all from intended changes (the period of an ending label; the number of a tuplet, centered on its ink, and the room for it, at most 1 image pixel). The user accepted the tuplet numbers, and decided that the label of an ending is one string in a font with increased tracking (`TextAttribute.TRACKING`, 0.15 as the example), so that a gap shows before the period, and never a period moved by hand. The user chose 0.05 from images of 0.05, 0.10 and 0.15 (`EndingBracketGeometry.LABEL_TRACKING`) |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

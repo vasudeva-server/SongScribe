@@ -319,8 +319,9 @@ when the user changes the decision.
   with no breath mark.
 - A first and second ending made over a selection ignores the breath marks, grace notes and key changes at
   the two ends of the selection.
-- The label of an ending, "1." or "2.", is one string as the font lays it out. The app adds no gap between the
-  number and the period.
+- The label of an ending, "1." or "2.", is one string with a visible gap between the number and the period. The
+  gap comes from the tracking of a derived font (`TextAttribute.TRACKING`, 0.05), and the app never moves the
+  period by hand.
 
 **Marks moved by hand**
 
@@ -383,6 +384,8 @@ when the user changes the decision.
   a beat change, an annotation or the attribution keeps its gap from the height that the slope reaches 0.75
   staff space beyond that edge. A dynamic keeps its gap only from the part of the slope directly under it.
   The difference is intended.
+- The ink of a tuplet's number is centered in the gap of its bracket, for every digit, and the room above the
+  notes holds the ink of the tallest digit.
 
 **Trills**
 

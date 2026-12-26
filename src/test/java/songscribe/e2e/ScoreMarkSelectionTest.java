@@ -297,11 +297,13 @@ class ScoreMarkSelectionTest extends E2ETest {
      * One mark that spans notes.
      *
      * @param description names the parameterized case
-     * @param lineIndex   the line of {@link SongFixture#SPAN_MARKS} that draws the mark
+     * @param fixture     the song that holds the mark
+     * @param lineIndex   the line of the fixture that draws the mark
      * @param target      answers the target of the mark in the loaded fixture
      */
     private record SpanMarkCase(
         String description,
+        SongFixture fixture,
         int lineIndex,
         Function<HitRegionDriver, HitTarget.Selectable> target
     ) {
@@ -318,35 +320,46 @@ class ScoreMarkSelectionTest extends E2ETest {
         return Stream.of(
             new SpanMarkCase(
                 "beam",
+                fixture,
                 FIRST_LINE,
                 regions -> regions.beamTarget(fixture.at(Place.BEAMED_TUPLET_NOTE))),
             new SpanMarkCase(
                 "tuplet bracket",
+                fixture,
                 FIRST_LINE,
                 regions -> regions.tupletTarget(fixture.at(Place.BRACKETED_TUPLET_NOTE))),
             new SpanMarkCase(
                 "tuplet number without a bracket",
+                fixture,
                 FIRST_LINE,
                 regions -> regions.tupletTarget(fixture.at(Place.BEAMED_TUPLET_NOTE))),
             new SpanMarkCase(
                 "trill",
+                fixture,
                 SECOND_LINE,
                 regions -> regions.trillTarget(fixture.at(Place.TRILL_NOTE))),
             new SpanMarkCase(
                 "ending",
+                fixture,
                 THIRD_LINE,
-                regions -> regions.endingTarget(fixture.at(Place.ENDING_NOTE)))
+                regions -> regions.endingTarget(fixture.at(Place.ENDING_NOTE))),
+            new SpanMarkCase(
+                "hairpin",
+                SongFixture.HAIRPINS,
+                FIRST_LINE,
+                regions -> regions.hairpinTarget(SongFixture.HAIRPINS.at(Place.FIRST_NOTE)))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("spanMarkCases")
-    void testAClickOnAMarkThatSpansNotesSelectsIt(SpanMarkCase testCase) {
-        score.loadFixture(SongFixture.SPAN_MARKS);
+    void testAClickOnAMarkThatSpansNotesSelectsItAndDrawsItSelected(SpanMarkCase testCase) {
+        score.loadFixture(testCase.fixture());
 
         var target = hitRegions.selectDecoration(testCase.lineIndex(), testCase.target().apply(hitRegions));
 
         assertThat(hitRegions.selectedTarget()).as("the click selects the mark").isEqualTo(target);
+        assertThat(hasSelectionColor(testCase.lineIndex())).as("the mark is drawn selected").isTrue();
     }
 
     @Test

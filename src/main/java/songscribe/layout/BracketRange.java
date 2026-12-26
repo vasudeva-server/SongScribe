@@ -56,7 +56,12 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
             labelBoundsSs = labelGlyphs.getVisualBounds();
         }
 
-        /** @return the glyphs of the label, which the caller does not change */
+        /**
+         * The ink of the number and the ink of the period are apart by
+         * {@value EndingBracketGeometry#LABEL_TRACKING} of the font size.
+         *
+         * @return the glyphs of the label, which the caller does not change
+         */
         public GlyphVector labelGlyphs() {
             return labelGlyphs;
         }

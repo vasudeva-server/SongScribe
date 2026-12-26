@@ -21,6 +21,8 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.awt.font.TextAttribute;
+import java.util.Map;
 import java.util.function.Function;
 
 import songscribe.dom.BarElement;
@@ -51,8 +53,15 @@ public final class EndingBracketGeometry {
 
     private static final float MUSIC_FONT_SIZE_SS = 4.0f;
 
+    /**
+     * The space added after each character of a label, as a fraction of the font size. It is what
+     * parts the number from the period: the font itself sets them against each other.
+     */
+    static final float LABEL_TRACKING = 0.05f;
+
     static final Font ENDING_FONT = LocalFonts.load(
-        "emmentaler-16.otf", MUSIC_FONT_SIZE_SS * LABEL_FONT_SCALE);
+            "emmentaler-16.otf", MUSIC_FONT_SIZE_SS * LABEL_FONT_SCALE)
+        .deriveFont(Map.of(TextAttribute.TRACKING, LABEL_TRACKING));
 
     private EndingBracketGeometry() {
     }

@@ -41,6 +41,9 @@ class BracketRangeTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 1.0e-9;
 
+    /** More than the space that the label's font itself leaves between its number and its period. */
+    private static final double FONT_SPACING_TOLERANCE_SS = 0.01;
+
     /** The stroke width of a bracket's path; its ink reaches half of this past the path. */
     private static final double STROKE_SS = EngravingConstants.VOLTA_BRACKET_SS;
 
@@ -163,6 +166,20 @@ class BracketRangeTest extends UnitTest {
         assertThat(originSs.getX())
             .isCloseTo(FIRST_X1_SS + EndingBracketGeometry.LABEL_X_INSET_SS, within(TOLERANCE_SS));
         assertThat(inkTopYSs).isCloseTo(EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest
+    @EnumSource(BracketRange.Slot.class)
+    void testTheInkOfTheNumberAndOfThePeriodStandTheTrackingApart(BracketRange.Slot slot) {
+        var glyphs = slot.labelGlyphs();
+
+        var numberInk = glyphs.getGlyphVisualBounds(0).getBounds2D();
+        var periodInk = glyphs.getGlyphVisualBounds(1).getBounds2D();
+
+        var trackingSs =
+            EndingBracketGeometry.LABEL_TRACKING * EndingBracketGeometry.ENDING_FONT.getSize2D();
+        assertThat(periodInk.getMinX() - numberInk.getMaxX())
+            .isCloseTo(trackingSs, within(FONT_SPACING_TOLERANCE_SS));
     }
 
     @Test

@@ -33,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Trill;
@@ -140,6 +141,23 @@ final class HitRegionDriver {
                 .orElseThrow(() -> new AssertionError("no ending opens on the element"));
 
             return new HitTarget.Ending(ending);
+        });
+    }
+
+    /** @param anchorLocation the element that a hairpin starts on */
+    HitTarget.Hairpin hairpinTarget(ElementLocation anchorLocation) {
+        return AppDriver.readOnEventThread(() -> {
+            var anchor = score.song().elementAt(anchorLocation);
+            var hairpin = score.song()
+                .getLine(anchorLocation.lineIndex())
+                .spanRegistry()
+                .findSpans(Hairpin.class)
+                .stream()
+                .filter(candidate -> candidate.getAnchorElement() == anchor)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no hairpin starts on the element"));
+
+            return new HitTarget.Hairpin(hairpin);
         });
     }
 
