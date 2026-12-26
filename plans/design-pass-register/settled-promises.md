@@ -25,6 +25,7 @@ when the user changes the decision.
 - A tie that meets no staff line is as high as a LilyPond tie of its width, which approaches 1.0 staff space.
 - A tie between undotted notes on the top or bottom staff line that curves into the staff, because the stems are
   flipped, is drawn as on an inner staff line: beside the noteheads, and completely in the space next to the line.
+- A tie is painted as one filled shape, its outline included, so each pixel of an edge is painted once.
 - A tie, a hyphen and a melisma line that continue on the next line all stop 0.25 staff space before the
   barline in front of the accidentals, when the line ends in a cautionary key signature.
 - A tie and a melisma line that continue from the line before start 1.0 staff space right of the staff

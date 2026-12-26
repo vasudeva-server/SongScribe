@@ -21,9 +21,9 @@ Run by `/design-pass 18n` — register row `18n`, *Stacking*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | Review complete, 18 findings fixed. A mark now asks its layer and one shared `KeySignExtents`, and no layer holds a key sign. A long annotation clears the key signature that opens the line; by the user's answer it does not clear the clef. A tie builds its ink once. The advisor declined three findings: a missing case for a new articulation, a swapped X and Y in `reserveProfile`, and two widths of a note. The new and changed tests are compiled and not yet run: `KeySignatureClearanceTest`, `NoteAttachedStackerTest`, `VerticalStackingCalculatorTest`, `StaffExtentsTest`. A tie case of `NoteAttachedStackerTest` that fails shows a defect of the code. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review complete, 18 findings fixed. A mark now asks its layer and one shared `KeySignExtents`, and no layer holds a key sign. A long annotation clears the key signature that opens the line; by the user's answer it does not clear the clef. A tie builds its ink once. The advisor declined three findings: a missing case for a new articulation, a swapped X and Y in `reserveProfile`, and two widths of a note. The new and changed tests are compiled and not yet run: `KeySignatureClearanceTest`, `NoteAttachedStackerTest`, `VerticalStackingCalculatorTest`, `StaffExtentsTest`. A tie case of `NoteAttachedStackerTest` that fails shows a defect of the code. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

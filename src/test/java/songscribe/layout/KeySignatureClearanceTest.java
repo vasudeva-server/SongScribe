@@ -35,6 +35,7 @@ import songscribe.dom.Attachment;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementWrite;
@@ -429,8 +430,9 @@ class KeySignatureClearanceTest extends UnitTest {
 
     /** On the first note of {@code line}, from which the text runs right. */
     private static OffsetMark attachLongTempoChange(Line line) {
+        // Not the speed of the song, because the edit removes a tempo change that changes no speed.
         return attach(line, 0, new TempoChangeAttachment(new Tempo(
-            BeatUnit.CROTCHET, Tempo.DEFAULT.beatsPerMinute(), new TempoMarking.TextOnly(LONG_TEXT))));
+            BeatUnit.CROTCHET, new BeatsPerMinute(BeatsPerMinute.MAX), new TempoMarking.TextOnly(LONG_TEXT))));
     }
 
     /** On the first note of {@code line}. */
