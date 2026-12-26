@@ -25,8 +25,10 @@ instruction to use in a new session in its worktree.
 Merge one pass at a time, and check the list again before each one, because each merge
 changes `develop`. Load a deferred tool with `ToolSearch` first.
 
-1. **Keep the report.** Give the user the report of step 9 from the
-   `<side-sessions-event>` message, because item 5 can delete the session that holds it.
+1. **Keep what is left.** Item 5 can delete the session that holds the report of step 9.
+   From that report, give the user only what they must still act on after the session is
+   gone, and that no file in the repository records. With nothing of that kind, say
+   nothing.
 2. **Go to the worktree in the user's Terminal panel.** Call
    `mcp__terminal__run_in_terminal` with the root of this checkout as `cwd`, the title
    `merge pass <row>`, and the command `cd <path of the worktree>`. Send the

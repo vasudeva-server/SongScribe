@@ -31,6 +31,22 @@ merge, and how this session merges it. Read it when the first pass waits for a m
 **Run this in the checkout that is on `develop` or `main`.** On another branch, say
 so and stop, because the register there is the register of one pass.
 
+### What to report
+
+**Report only what the user must act on, and that no session of a pass tells them.** This
+overrides every rule that asks this session to say what it did. Do not report a start, a
+merge, a row that waits, or the progress or question of a pass. Never repeat the report of
+a pass, except what *Keep what is left* in `merge-the-pass.md` states.
+
+This session reports only these:
+
+- a merge that failed, or that this session cannot run;
+- a pass that stopped;
+- a start that the app refused;
+- the end of the run.
+
+With none of these, the whole message is `Done.`
+
 ### Start the free rows
 
 1. List the open passes, and sort them as *Where each pass stands* states. Merge each
@@ -41,8 +57,7 @@ so and stop, because the register there is the register of one pass.
    `count` passes are at work or no row is free. A pass whose merge failed holds
    its lane and does not count. Do not try its merge again until its branch or `develop`
    changes.
-4. Say in one line each which passes you started, and which rows wait for which
-   pass. End the turn.
+4. End the turn.
 
 **Where the app refuses a start**, or the session has no such tool, print the two
 commands that step 0 gives for each row that you would have started, each in a code
@@ -72,13 +87,12 @@ worktree, which also goes on with an open review.
 The app continues this session with a `<side-sessions-event>` message when the session of
 a pass ends a turn. That is not always the end of the pass: the turn can wait for a
 workflow or for an answer. Look at the records and the register again, and merge each pass
-that is ready. Tell the user in one line each which pass you merged, which merge failed,
-which pass waits for an answer and in which session, and which stopped. Then start the
-next free rows. When nothing changed, end the turn with one line.
+that is ready. Then start the next free rows.
 
 **The files hold the whole state**, so `/design-run` in a new session goes on where
 this one was.
 
 **Never push, or answer a question for the user**, and never resume a pass
-that stopped. When no row is free and no pass is at work, say which merge the user must
-repair and what the user must answer, and stop. When no ⏳ row is left, say so.
+that stopped. The run ends when no row is free and no pass is at work, or when no ⏳ row
+is left. Name each merge that the user must repair and each session that waits for an
+answer, and stop.
