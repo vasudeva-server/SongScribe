@@ -56,7 +56,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * A mark above the staff stands clear of the ink of every sign under it: a hairpin and an ending over
  * the signs of a key change inside a line, and a tempo change over the signs of a cautionary. With no
- * mark over them, the signs add nothing to the height of their line.
+ * mark over them, the signs add nothing to the height of their line, above or below.
  */
 class KeySignatureClearanceTest extends UnitTest {
 
@@ -148,7 +148,7 @@ class KeySignatureClearanceTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyChangeCases")
-    void testTheSignsOfAKeyChangeWithNoMarkOverThemAddNoHeightAboveTheStaff(KeyChangeCase testCase) {
+    void testTheSignsOfAKeyChangeWithNoMarkOverThemAddNoHeight(KeyChangeCase testCase) {
         // Neither line is the first, whose tempo mark and credits can stand over the signs.
         var changed = buildSong(
             line -> {
@@ -167,18 +167,22 @@ class KeySignatureClearanceTest extends UnitTest {
                 line.append(crotchet());
             });
 
-        assertThat(LineLayouts.layOut(changed.getLine(1)).aboveMidlineSs())
-            .isEqualTo(LineLayouts.layOut(unchanged.getLine(1)).aboveMidlineSs());
+        var changedLayout = LineLayouts.layOut(changed.getLine(1));
+        var unchangedLayout = LineLayouts.layOut(unchanged.getLine(1));
+
+        assertThat(changedLayout.aboveMidlineSs()).isEqualTo(unchangedLayout.aboveMidlineSs());
+        assertThat(changedLayout.belowMidlineSs()).isEqualTo(unchangedLayout.belowMidlineSs());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyChangeCases")
-    void testTheSignsOfACautionaryWithNoMarkOverThemAddNoHeightAboveTheStaff(KeyChangeCase testCase) {
+    void testTheSignsOfACautionaryWithNoMarkOverThemAddNoHeight(KeyChangeCase testCase) {
         var changed = LineLayouts.layOut(songOfThreeLines(testCase.source(), testCase.target()).getLine(1));
         var unchanged = LineLayouts.layOut(songOfThreeLines(testCase.source(), testCase.source()).getLine(1));
 
         assertThat(changed.cautionaryPlacement()).isNotNull();
         assertThat(changed.aboveMidlineSs()).isEqualTo(unchanged.aboveMidlineSs());
+        assertThat(changed.belowMidlineSs()).isEqualTo(unchanged.belowMidlineSs());
     }
 
     @ParameterizedTest(name = "{0}")

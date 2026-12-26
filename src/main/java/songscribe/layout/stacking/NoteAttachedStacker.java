@@ -41,15 +41,20 @@ import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
- * Seeds note and tie bounds and stacks note-attached decorations (tiers 0-2).
+ * Places the staccatos, accents, fermatas and trills of a line against its notes and ties.
+ * <p>
+ * The layout of an articulation is as wide as the ink of its type
+ * ({@code ArticulationInk.widthSs()}), and its X is the left edge of that ink, which
+ * {@code ArticulationRenderer} relies on. {@code GlyphAttachmentRenderer} likewise draws the glyph
+ * of a fermata from the X of its layout. A change of either width or X must change the renderer.
  */
 public class NoteAttachedStacker {
 
-    public static final double STACCATO_PADDING_SS = 0.20;  // LilyPond script.scm staccato
+    static final double STACCATO_PADDING_SS = 0.20;  // LilyPond script.scm staccato
 
-    public static final double ACCENT_PADDING_SS = 0.20;  // LilyPond script.scm accent
+    static final double ACCENT_PADDING_SS = 0.20;  // LilyPond script.scm accent
 
-    public static final double FERMATA_PADDING_SS = 0.466;  // LilyPond script.scm fermata
+    static final double FERMATA_PADDING_SS = 0.466;  // LilyPond script.scm fermata
 
     // Horizontal collision margin for scripts (staccato, accent, fermata, trill). Scripts sit within
     // a note's own horizontal neighborhood, so they take a far tighter horizon than structural
@@ -66,13 +71,13 @@ public class NoteAttachedStacker {
     // and over-clear it.
     private static final double FERMATA_HORIZON_PADDING_SS = 0.0;
 
-    public static final double TRILL_SCRIPT_PADDING_SS = 0.40;  // LilyPond script.scm trill is 0.20
+    static final double TRILL_SCRIPT_PADDING_SS = 0.40;  // LilyPond script.scm trill is 0.20
 
     // LilyPond define-grobs.scm TrillSpanner padding is 0.50
-    public static final double TRILL_SPANNER_PADDING_SS = 0.70;
+    private static final double TRILL_SPANNER_PADDING_SS = 0.70;
 
     // LilyPond define-grobs.scm Script staff-padding
-    public static final double SCRIPT_STAFF_PADDING_SS = 0.25;
+    private static final double SCRIPT_STAFF_PADDING_SS = 0.25;
 
     // The fermata sits above the staff and keeps its full padding from the staff line as well as
     // from a tie or notehead.
@@ -153,22 +158,23 @@ public class NoteAttachedStacker {
         noteAttachedLayer = new StackingLayer(noteAttachedExtents, builder.decorationLayouts());
     }
 
+    /**
+     * Call it once the builder holds the stem layouts and the tie layouts of the line, because no
+     * mark clears one that is added later.
+     */
     void seedNotesAndTies() {
         seedNoteBounds();
         seedTieBounds();
     }
 
     /**
-     * Must run after {@link #seedNotesAndTies}. In LilyPond a script takes the tie as a side-support
-     * element ({@code Script_engraver::acknowledge_tie -> add_support}), so the tie is innermost,
-     * nearest the note, and each script stands just outside it wherever the two overlap
-     * horizontally. This is the opposite of a slur, which is stacked outside the scripts via
-     * {@code avoid-slur}.
-     * <p>
-     * It must also run before the tuplet brackets, whose clearance includes these scripts.
+     * Call it after {@link #seedNotesAndTies} and before the tuplet brackets are stacked, whose
+     * clearance includes these scripts.
      *
      * @invariant the ink of an accent clears the tie of its note by at least
      *     {@value #ACCENT_PADDING_SS} staff spaces
+     * @invariant the ink of a staccato stands at least {@value #STACCATO_PADDING_SS} staff spaces
+     *     from the ink of the tie of its note, in any direction
      */
     void stackArticulations() {
         var columns = builder.lineColumns().columns();
@@ -195,13 +201,16 @@ public class NoteAttachedStacker {
     }
 
     /**
-     * The outside-priority scripts (fermata, trill) float outside the tuplet bracket, so this runs
-     * after the bracket has reserved its footprint in {@code outerExtents}.
+     * Call it after the tuplet brackets have reserved their room in {@code outerExtents}, because a
+     * fermata and a trill stand outside a bracket.
      *
-     * @param outerExtents the layer to stack against and reserve into: the tuplet bracket's layer in
-     *                     the full pipeline, or this stacker's own layer where no bracket exists
+     * @param outerExtents holds what the fermatas and the trills clear: the notes, the ties, the
+     *                     articulations and the tuplet brackets
      * @invariant a fermata clears the tie of its note by at least {@value #FERMATA_PADDING_SS} staff
      *     spaces, and stands exactly that far from it when nothing else holds it out
+     * @invariant a trill stands above the staff, level, and clear of every note and tie of its range
+     * @invariant the ink of the "tr" sign of a trill clears the tie of its note by at least
+     *     {@value #TRILL_SCRIPT_PADDING_SS} staff spaces
      */
     void stackOuterScripts(StaffExtents outerExtents) {
         var outerLayer = new StackingLayer(outerExtents, builder.decorationLayouts());
@@ -302,7 +311,6 @@ public class NoteAttachedStacker {
         }
     }
 
-    /** Inside the staff the dot is placed by its center. */
     private static InnerEdge staccatoInnerEdge(
         Articulation staccato, NoteElement note, Outline outline, StackingLayer layer) {
 
@@ -394,7 +402,6 @@ public class NoteAttachedStacker {
         }
     }
 
-    /** A trill stands above the staff only, level, and clear of every note in its range. */
     private void stackSingleTrill(
         Trill trill,
         StackingLayer outerLayer,

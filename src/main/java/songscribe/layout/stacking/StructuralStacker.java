@@ -49,8 +49,8 @@ import songscribe.layout.TupletGeometry;
  */
 class StructuralStacker {
 
-    public static final double HAIRPIN_MARGIN_SS = 1.0;
-    public static final double ENDING_MARGIN_SS = 1.0;
+    private static final double HAIRPIN_MARGIN_SS = 1.0;
+    private static final double ENDING_MARGIN_SS = 1.0;
 
     /**
      * How far below a dynamics group's shared reference line a text dynamic's glyph baseline sits,
@@ -59,7 +59,7 @@ class StructuralStacker {
      * Not to be confused with {@link #DYNAMIC_PADDING_SS}, which happens to share this value but
      * means something else entirely. Do not collapse the two.
      */
-    public static final double DYNAMIC_TEXT_BASELINE_OFFSET_SS = 0.6;
+    private static final double DYNAMIC_TEXT_BASELINE_OFFSET_SS = 0.6;
 
     // LilyPond define-grobs.scm DynamicLineSpanner padding
     private static final double DYNAMIC_PADDING_SS = 0.60;
@@ -95,7 +95,10 @@ class StructuralStacker {
         stackEndings(lineColumns);
     }
 
-    /** Split from {@link #stackRemaining} because the outside-priority scripts stack between the two. */
+    /**
+     * Call it after the articulations of the line are stacked, because a bracket clears them. It is
+     * split from {@link #stackRemaining} because the outside-priority scripts stack between the two.
+     */
     void stackTuplets() {
         var lineColumns = builder.lineColumns();
 

@@ -65,6 +65,7 @@ public final class DisplacedDecorations {
     }
 
     /**
+     * @param committed    holds a layout for every mark of the line of {@code builder}
      * @param displacement what the columns of {@code builder} are displaced by from those of
      *                     {@code committed}
      * @param builder      holds no decoration layout

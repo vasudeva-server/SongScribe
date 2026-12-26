@@ -9,18 +9,18 @@ Run by `/design-pass 18n` — register row `18n`, *Stacking*.
 `NoteAttachedStacker.java`, `Outline.java`, `StackingLayer.java`, `BySide.java`,
 `StaffAnchor.java`, `StructuralStacker.java`, `SystemStacker.java`, `VerticalStackingCalculator.java`,
 `package-info.java`. Tests, all in `src/test/java/songscribe/layout/`: `AnnotationPlacementTest.java`,
-`KeySignatureClearanceTest.java`, `MovedMarkHeightTest.java`, `PreviewArticulationTest.java`, and in
-`TieLayoutTest.java` the two methods that *Findings claimed* names. No directory
-`src/test/java/songscribe/layout/stacking/` exists.
+`KeySignatureClearanceTest.java`, `MovedMarkHeightTest.java`, `PreviewArticulationTest.java`. In
+`src/test/java/songscribe/layout/stacking/`: `DynamicGrouperTest.java`, `NoteAttachedStackerTest.java`,
+`VerticalStackingCalculatorTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -88,8 +88,8 @@ each turned out to be. Deleted from that file when claimed.
   articulation at its natural place.
 - `AnnotationPlacementTest` (an annotation on a bar) was changed by pass 12c, and
   `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
-  by pass 12e. Both are untriaged. Pass 18e added rows to the second for a dynamic, a fermata, a tempo
-  change, a beat change and each articulation; they are untriaged.
+  by pass 12e. Pass 18e added rows to the second for a dynamic, a fermata, a tempo
+  change, a beat change and each articulation.
 - `StackingLayer.reserve(MarkRegions regions, double xSs, StaffAnchor anchor)` is the one
   way to place a mark made of regions, above or below the staff. It reserves each region separately, so
   that the space beside a shorter region stays open to later marks. It takes the regions of the mark and
@@ -141,7 +141,7 @@ each turned out to be. Deleted from that file when claimed.
   the staff (`:102-103`), and `SystemStacker` (`layout/stacking/SystemStacker.java:122`) leaves them out for the
   credits. Do not merge them into the content of
   the notes, as the accidentals of notes are. `layout/KeySignatureClearanceTest` and `layout/PreviewArticulationTest`
-  were added by pass 19e and are untriaged. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
+  were added by pass 19e. `src/test/resources/fixtures/marks-over-key-changes.musicxml` is the
   only fixture whose marks stand over key signs, so `scripts/compare-rendering.sh` sees them only there.
 - `StackingLayer.reserveTypeset` reserves typeset content and answers its layout entry, for the four
   sites of `SystemStacker`. `StackingLayer.reserve` stays beside it and answers only the top Y, because the brackets
@@ -160,7 +160,7 @@ each turned out to be. Deleted from that file when claimed.
   staff position of the note. Nobody proved that `BeamScoring` never leaves a beam past the notehead of a member, so
   do not store the two ends in a `VerticalBand`, which refuses that order.
 - Pass 19d changed `layout/MovedMarkHeightTest`. Pass 18m changed `layout/PreviewArticulationTest` and
-  `layout/MovedMarkHeightTest`. Both are untriaged.
+  `layout/MovedMarkHeightTest`.
 
 ## Findings raised
 
@@ -169,15 +169,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 4.** The `@param outerExtents` of `NoteAttachedStacker.stackOuterScripts` (`NoteAttachedStacker.java:205-206`)
-  names a second case, *this stacker's own layer where no bracket exists*; the one caller,
-  `VerticalStackingCalculator.java:85`, passes the structural layer.
-- **→ Step 4.** `NoteAttachedStacker.SCRIPT_HORIZON_PADDING_SS` is `public` and has no Java reference outside
-  the package; the Javadoc of `layout/ShapeProfile.java:49` names it with `{@value}`. The other `public` constants
-  of `NoteAttachedStacker`, except `FERMATA_PADDING_SS` and `ACCENT_PADDING_SS`, which `TieLayoutTest` reads, and
-  the `public` constants of `StructuralStacker` have none either.
-- **→ Step 4.** Write on `ArticulationRenderer`'s side of the contract of `NoteAttachedStacker` that the width of
-  an articulation's layout is that of its ink, which `ArticulationRenderer.render` relies on. No type carries it.
 
 ## Domain promises decided
 

@@ -20,9 +20,6 @@
 
 package songscribe.layout;
 
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
-import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
@@ -34,22 +31,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Articulation;
-import songscribe.dom.ArticulationType;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Stem;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
-import songscribe.layout.stacking.NoteAttachedStacker;
-import songscribe.shape.AccentShape;
 import songscribe.shape.BezierBow;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,8 +51,7 @@ import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * Where {@link TieLayout} puts the two ends of a tie, how high the tie rises from them, and how the marks
- * of its first note clear it.
+ * Where {@link TieLayout} puts the two ends of a tie, and how high the tie rises from them.
  *
  * <p>The seats come from engraving rules: the distance from the notes to the ends, and whether the
  * ends attach at the sides of the noteheads or at their centers.
@@ -95,9 +84,6 @@ class TieLayoutTest extends UnitTest {
 
     /** Halves up to this many times the least width: the widest is close to its height limit. */
     private static final int WIDTH_STEPS = 50;
-
-    /** Stacking reserves a tie as chords, and a mark as a flattened outline, which lie this close to the curves. */
-    private static final double STACKING_TOLERANCE_SS = 0.02;
 
     /** A staff too narrow to hold one note past its header. */
     private static final double OVERFULL_LINE_WIDTH_SS = 1.0;
@@ -493,78 +479,6 @@ class TieLayoutTest extends UnitTest {
         assertThat(half.outerCurve().widthSs()).as("width").isCloseTo(widthSs, within(TOLERANCE_SS));
 
         return half;
-    }
-
-    /** The ends of a tie on these lines are at the centers of the noteheads, so it passes the marks of its notes. */
-    static Stream<TiedPair> pairsOnOuterLines() {
-        return Stream.of(
-            tiedPairs(position -> position.value() <= -StaffPosition.OUTERMOST_STAFF_LINE_SP && position.isOnLine(),
-                StemPair.BOTH_DOWN),
-            tiedPairs(position -> position.value() >= StaffPosition.OUTERMOST_STAFF_LINE_SP && position.isOnLine(),
-                StemPair.BOTH_UP)
-        ).flatMap(pairs -> pairs);
-    }
-
-    static Stream<TiedPair> pairsAboveOrOnTheTopLine() {
-        return tiedPairs(position -> position.value() <= -StaffPosition.OUTERMOST_STAFF_LINE_SP, StemPair.BOTH_DOWN);
-    }
-
-    /** An invariant of stacking a mark after the tie of its note: it clears the tie by its padding, and no more. */
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("pairsAboveOrOnTheTopLine")
-    void testAFermataRestsOnTheTieOfItsNote(TiedPair pair) {
-        var fermata = new FermataAttachment();
-        var result = layOutTieWithMark(pair, new ElementWrite.PutAttachment(fermata));
-        var fermataRectSs = result.decorationLayouts().requireDecorationLayout(fermata).inkRectSs();
-        var inkUnderFermata = new Area(result.tieLayouts().getFirst().inkSs());
-        var inkBoundsSs = inkUnderFermata.getBounds2D();
-        inkUnderFermata.intersect(new Area(new Rectangle2D.Double(
-            inkBoundsSs.getMinX(), inkBoundsSs.getMinY(),
-            fermataRectSs.getMaxX() - inkBoundsSs.getMinX(), inkBoundsSs.getHeight())));
-
-        assertThat(inkUnderFermata.getBounds2D().getMinY() - fermataRectSs.getMaxY())
-            .isCloseTo(NoteAttachedStacker.FERMATA_PADDING_SS, within(STACKING_TOLERANCE_SS));
-    }
-
-    /**
-     * An invariant of stacking a mark after the tie of its note. The accent is a wedge, so its ink clears the
-     * tie and its box does not.
-     */
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("pairsOnOuterLines")
-    void testTheInkOfAnAccentClearsTheTieOfItsNoteByItsPadding(TiedPair pair) {
-        var accent = new Articulation(ArticulationType.ACCENT);
-        var result = layOutTieWithMark(pair, new ElementWrite.PutArticulation(accent));
-        var accentRectSs = result.decorationLayouts().requireDecorationLayout(accent).inkRectSs();
-        var tie = result.tieLayouts().getFirst();
-        var towardNoteYSign = -tie.side().ySign();
-        var wedge = AccentShape.accent();
-        var wedgeBoundsSs = wedge.getBounds2D();
-
-        var tieInk = new Area(tie.inkSs());
-        assertThat(tieInk.intersects(accentRectSs)).as("the tie enters the box of the accent").isTrue();
-
-        tieInk.intersect(new Area(AffineTransform.getTranslateInstance(
-            accentRectSs.getMinX() - wedgeBoundsSs.getMinX(),
-            accentRectSs.getMinY() - wedgeBoundsSs.getMinY()
-                + towardNoteYSign * (NoteAttachedStacker.ACCENT_PADDING_SS - STACKING_TOLERANCE_SS)
-        ).createTransformedShape(wedge)));
-
-        assertThat(tieInk.isEmpty()).as("an accent moved by its padding toward the tie still clears it").isTrue();
-    }
-
-    private static LayoutResult layOutTieWithMark(TiedPair pair, ElementWrite<? super NoteElement> addMark) {
-        var position = pair.position().value();
-        var anchor = note(position, pair.stems().first);
-        var song = buildSong(line -> {
-            line.append(anchor);
-            line.append(note(position, pair.stems().second));
-            line.line().addTie(anchor);
-        });
-        var line = song.getLine(0);
-        song.withModification(() -> line.write(anchor, addMark));
-
-        return LineLayouts.layOut(line);
     }
 
     private static Line.TiePlacement onlyTieOf(Line line) {

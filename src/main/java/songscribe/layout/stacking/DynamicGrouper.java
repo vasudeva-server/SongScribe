@@ -35,14 +35,6 @@ import songscribe.layout.DynamicGeometry;
  * Partitions a line's hairpins and text dynamics into the groups that must share one vertical
  * reference line, a port of LilyPond's {@code DynamicLineSpanner}
  * ({@code lily/dynamic-align-engraver.cc}).
- * <p>
- * The rule:
- * <ul>
- *   <li>Two hairpins whose inclusive element ranges share an element are in one group.</li>
- *   <li>A text dynamic joins a hairpin's group when it sits on one of the hairpin's own bounds or
- *       on the element immediately outside the span.</li>
- *   <li>A text dynamic adjacent to no hairpin is a group of its own.</li>
- * </ul>
  */
 final class DynamicGrouper {
 
@@ -122,8 +114,14 @@ final class DynamicGrouper {
     }
 
     /**
-     * The groups are in ascending X order of each group's leftmost member, and every hairpin and
-     * text dynamic of {@code line} is in exactly one of them.
+     * Two hairpins belong together when their inclusive element ranges share an element. A text
+     * dynamic belongs with a hairpin when it is on one of the bounds of the hairpin or on the element
+     * just outside it.
+     *
+     * @invariant every hairpin and text dynamic of {@code line} is in exactly one group
+     * @invariant two marks are in one group exactly when a chain of marks, each belonging with the
+     *     next, joins them, so a text dynamic that belongs with two hairpins joins their groups
+     * @invariant the groups are in ascending X order of their leftmost members
      */
     static List<Group> group(Line line) {
         var clusters = clusterHairpins(line);

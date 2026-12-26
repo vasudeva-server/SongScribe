@@ -30,14 +30,25 @@ import songscribe.layout.LayoutResult;
 import songscribe.layout.StaffExtents;
 
 /**
- * Orchestrates the vertical layout pipeline for a staff line.
+ * Stacks the marks of a staff line above and below it, and measures the height the line takes.
  * <p>
  * The fermata and the trill stand outside a tuplet bracket, as in LilyPond.
  */
 public class VerticalStackingCalculator {
 
     /**
-     * @param builder the line that its columns lay out must be in its song
+     * @param builder lays out a line that is in its song, and holds the beam, stem and tie layouts of
+     *                the line and no decoration layout
+     * @effects {@code builder} holds a layout for each mark of the line, with the user's offset
+     *     applied, so the offsets must not be applied again
+     * @invariant the heights reach each mark where it is drawn, after the user's offset, and a mark
+     *     that the offset moves leaves no room where it stood
+     * @invariant the height above the staff reaches the accidental signs of the notes
+     * @invariant a key sign by itself adds nothing to the heights
+     * @invariant a tuplet bracket stands clear of the articulations of its notes, before the user's
+     *     offset moves the bracket
+     * @invariant an annotation below the staff lies below the lyric band of its line, clear of the
+     *     other annotations below the staff, also past the end of the staff
      * @invariant a hairpin, a dynamic, an ending, a tempo mark, a beat change or an annotation above
      *     the staff stands clear of the ink of every key sign under it, before the user's offset
      *     moves the mark
