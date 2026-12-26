@@ -29,6 +29,9 @@ here.
 - Call coordinate lookups, and any assertion that reads a Swing component's model, inside
   `GuiActionRunner.execute()`.
 - Shift-click through `AppDriver.shiftClickAt`.
+- Click and drag through `AppDriver` where it has the operation, and not through `robot()`, because
+  `AppDriver` first brings the application to the front: an alert of another application that takes
+  the front makes the next press do nothing.
 - Switch to another application and back through `AppDriver.switchToOtherApplicationAndBack`, never
   with a script in the test. When the click that brings the application back is the promise, use
   `AppDriver.returnFromOtherApplicationWithClickAt`.

@@ -55,6 +55,7 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 
 class LineHighlightsTest extends UnitTest {
 
@@ -169,6 +170,11 @@ class LineHighlightsTest extends UnitTest {
             new ReachedCase("a carrier of a word whose later line starts with the next syllable",
                 () -> songWithNextSyllableOnLaterLine(SyllableEnd.CONTINUES, Lyric.Carrier.Kind.HYPHEN),
                 first(1), lines(FIRST_LINE, SECOND_LINE)),
+            new ReachedCase("the opener of a word that ends the song on a line of rests",
+                () -> songOfLines(List.of(
+                    List.of(syllable("a", SyllableEnd.CONTINUES)),
+                    List.of(crotchetRest()))),
+                first(0), lines(FIRST_LINE, SECOND_LINE)),
             new ReachedCase("the opener of a lyric span in a script other than Latin",
                 LineHighlightsTest::bengaliMelismaSong,
                 first(0), lines(FIRST_LINE, SECOND_LINE)),
@@ -229,7 +235,13 @@ class LineHighlightsTest extends UnitTest {
                 List.of(first(0), second(0)), List.of(SECOND_LINE)),
             new LyricSpanCase(word + " whose later line starts with the next syllable",
                 () -> songWithNextSyllableOnLaterLine(end, carrierKind),
-                List.of(first(0), first(1)), List.of(SECOND_LINE)));
+                List.of(first(0), first(1)), List.of(SECOND_LINE)),
+            new LyricSpanCase(word + " that crosses a line of rests",
+                () -> songOfLines(List.of(
+                    List.of(syllable("a", end)),
+                    List.of(crotchetRest()),
+                    List.of(syllable("b", SyllableEnd.WORD_END)))),
+                List.of(first(0), second(0)), List.of(SECOND_LINE, THIRD_LINE)));
     }
 
     /** Every song of the case tables of this class. */

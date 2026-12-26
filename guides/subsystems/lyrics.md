@@ -65,6 +65,8 @@ Read `LyricChain` first.
 - Read what stands under a column in the lyric row from its `ElementColumn.LyricSlot`, in spacing and in
   drawing, and never ask the run again whether a syllable is missing, because the columns of a projected
   edit answer for the projection, and the committed line can answer differently.
+- Take the mark that enters a line from the layout of the line before, at the load too, and never work it
+  out from the lyrics of the line alone, because those do not always say that a melisma enters it.
 - Ask through `SplitWordPrompt` before a command inserts or deletes a line, because the edit deletes
   each word that it splits.
 - Continue a word and a melisma across a line break and never across a repeat, so the keys that

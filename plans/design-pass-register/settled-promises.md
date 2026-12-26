@@ -85,7 +85,7 @@ when the user changes the decision.
   note holds a syllable or a melisma that does not stop there. SongScribe never writes such a file.
 - A melisma or a hyphen can pass a rest, but a rest never holds a syllable. A file in which a rest holds
   one, which an old SongScribe could write, opens without that syllable, and the Messages panel has one
-  entry for each line that lost one.
+  entry for each line that lost one: "One or more syllables were on rests and were removed."
 - A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
   ends on the same note as before. This holds for an edit and for a load.
 - The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,

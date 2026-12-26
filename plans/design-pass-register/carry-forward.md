@@ -666,7 +666,7 @@ the reason for it is still in hand.
   -3666209204793921821) and passed on the next run. The click reached the application and brought it to
   the front, and then for 10 seconds no component had the focus or the glass pane still blocked clicks:
   the run did not say which. The cause is not known. The timeout message of `AppDriver.awaitReturn`
-  (`src/test/java/songscribe/e2e/AppDriver.java:695`) now names the focus owner, the focused window, the
+  (`src/test/java/songscribe/e2e/AppDriver.java:749`) now names the focus owner, the focused window, the
   active window and the state of the glass pane, so read it at the next failure.
 - **→ Pass 19f.** `StaffHeader` and `CautionaryKeySignature` have no common supertype, by decision of pass 18h:
   add none for the two renderers.
@@ -700,7 +700,9 @@ the reason for it is still in hand.
   `TieLayout.of`, and `calculateTies` keeps only the loop.
 - **→ Pass 18q.** `LayoutEngine` has two entry points, `layout` and `displaced`, that share the tie, slide,
   unbeamed stem and lyric passes and the operation that makes a `BeamLayout` from a `BeamLine`. Keep them
-  shared when the class is divided.
+  shared when the class is divided. `horizontalNudges`, which limits the sideways offsets of a file at the load,
+  uses the same lyric pass (`buildLyricLayout`), because the limit of a melisma needs the mark that the line
+  before hands on, and the lyrics of a line alone do not always say that a melisma enters it.
 - **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` for seventeen test
   classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
   `DisplacedLayoutTest`, `ElementColumnBuilderTest`, `EndingInkRectTest`, `HorizontalNudgesTest`, `HorizontalSpacingCalculatorTest`,
@@ -745,7 +747,11 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `LayoutResult.DecorationLayout.Plain` (`LayoutResult.java:526`) and `Sloped` (`:585`)
   need a type for the box. `Typeset` stores no width or height: it answers both from
   `content.regions()`, so that the box of a typeset decoration is the box of its content. A box type
-  must not give `Typeset` stored dimensions.
+  must not give `Typeset` stored dimensions. The constructors of `Plain` and `Sloped` pass the limit of four
+  parameters (`.claude/rules/java.md`), and the review of pass 18k left them to this row for that reason.
+- **→ Pass 18m.** `LayoutResult` holds the lyric layout of the line whole, as one `LyricLayoutBuilder.Result`,
+  and its builder takes that `Result` as a parameter of `build`. Add no lyric field, setter or default to the
+  builder: a call that leaves one out compiles, and the line then silently has no lyrics.
 - **→ Pass 18m.** `LayoutResult` reserves `AnnotationSquiggle.depthBelowBaselineSs()` below the bottom of the
   box of every annotation (`LayoutResult.java:91`). That is an upper bound: the squiggle hangs from the
   last baseline, which is higher. Do not tighten it as a cleanup. `paintBelowMidlineSs` returns the value,
@@ -837,7 +843,11 @@ the reason for it is still in hand.
 - **→ Pass 19i.** `LyricConnectorLayout` (`layout/LyricConnectorLayout.java:29`) is an extent, a kind
   and an `AnchorSyllable`: `OnThisLine(elementIndex)` or `OnEarlierLine`; `between` (`:51`) keeps its width from
   being negative. Pass 19c added `syllableRunningInto` and `nextSyllableOfWord(LyricPosition)` to
-  `dom/LyricChain`, and `LineHighlights` reads both.
+  `dom/LyricChain`, and `LineHighlights` reads both. `Kind` has one value for each rule of drawing: `HYPHEN`,
+  `DANGLING_HYPHEN` (a hyphen that waits for a syllable on this line) and `EXTENDER`. Add no kind for a mark that
+  leaves the line: `LyricLayoutBuilder.Result.markIntoNextLine` states that. The box of a syllable and the box of
+  a "?" stay two lookups of `LayoutResult`, `getLyricBox` and `getLyricPlaceholder`, because each reader asks one
+  of the two questions.
 - **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
   (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:161`), and must grow
@@ -845,7 +855,8 @@ the reason for it is still in hand.
   (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read `getLayoutResult`.
 - **→ Pass 25p, Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
   `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and
-  changed the playback helpers of that class. All are untriaged. The class and its lyric fixtures are the subject
+  changed the playback helpers of that class. Pass 18k changed `LyricEditorDriver.openLyricEditorOn`, which now
+  asserts that the click selected a note and that Edit Lyric is enabled. All are untriaged. The class and its lyric fixtures are the subject
   of 25p; what stays lit during playback, which the two cases and the helpers test, is the subject of 26f11.
 - **→ Pass 22, Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
