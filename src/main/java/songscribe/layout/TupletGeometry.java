@@ -50,7 +50,7 @@ public final class TupletGeometry {
     private static final Font TUPLET_FONT = LocalFonts.load("C059-Italic.otf", TUPLET_FONT_SIZE_SS);
 
     private static final double GREATEST_NUMBER_INK_HEIGHT_SS = Arrays.stream(TupletGrade.values())
-        .mapToDouble(grade -> glyphsOf(grade).getVisualBounds().getHeight())
+        .mapToDouble(grade -> NumberShape.of(grade).inkSs().getHeight())
         .max()
         .orElseThrow();
 
@@ -68,8 +68,20 @@ public final class TupletGeometry {
 
     private TupletGeometry() {}
 
-    private static GlyphVector glyphsOf(TupletGrade grade) {
-        return TextMeasurement.glyphVector(String.valueOf(grade.number()), TUPLET_FONT);
+    /**
+     * The number of a tuplet as shaped.
+     *
+     * @param inkSs the box of the ink, from the glyph origin
+     */
+    private record NumberShape(GlyphVector glyphs, Rectangle2D inkSs) {
+
+        static NumberShape of(TupletGrade grade) {
+            var text = String.valueOf(grade.number());
+
+            return new NumberShape(
+                TextMeasurement.glyphVector(text, TUPLET_FONT),
+                TextMeasurement.requireVisualBounds(text, TUPLET_FONT));
+        }
     }
 
     /** How a tuplet is marked: by a bracket broken for its number, or by the number alone. */
@@ -301,16 +313,16 @@ public final class TupletGeometry {
     public static final class PlacedMark implements DecorationLayout {
 
         private final BracketExtent extent;
-        private final GlyphVector numberGlyphs;
+        private final NumberShape number;
         private final Style style;
         private final double topYSs;
         private final double riseSs;
 
         private PlacedMark(
-            BracketExtent extent, GlyphVector numberGlyphs, Style style, double topYSs, double riseSs
+            BracketExtent extent, NumberShape number, Style style, double topYSs, double riseSs
         ) {
             this.extent = extent;
-            this.numberGlyphs = numberGlyphs;
+            this.number = number;
             this.style = style;
             this.topYSs = topYSs;
             this.riseSs = riseSs;
@@ -324,7 +336,7 @@ public final class TupletGeometry {
 
             return new PlacedMark(
                 extent,
-                glyphsOf(tuplet.getGrade()),
+                NumberShape.of(tuplet.getGrade()),
                 style,
                 clearance.yStartSs() - style.marginSs() - style.heightSs(),
                 clearance.yEndSs() - clearance.yStartSs());
@@ -383,17 +395,29 @@ public final class TupletGeometry {
         @Override
         public PlacedMark shiftedBy(UserOffset offset) {
             return new PlacedMark(
-                extent.shiftedBy(offset.xSs().value()), numberGlyphs, style, topYSs + offset.ySs().value(), riseSs);
+                extent.shiftedBy(offset.xSs().value()), number, style, topYSs + offset.ySs().value(), riseSs);
         }
 
         /** The vertical values stay, the rise over the whole run included. */
         public PlacedMark movedTo(BracketExtent movedExtent) {
-            return new PlacedMark(movedExtent, numberGlyphs, style, topYSs, riseSs);
+            return new PlacedMark(movedExtent, number, style, topYSs, riseSs);
         }
 
         /** @return the glyphs of the number, which the caller does not change */
         public GlyphVector numberGlyphs() {
-            return numberGlyphs;
+            return number.glyphs();
+        }
+
+        /** @return a new rectangle, the box of the number's ink where it is drawn */
+        public Rectangle2D numberInkSs() {
+            var inkSs = number.inkSs();
+            var originSs = numberOriginSs();
+
+            return new Rectangle2D.Double(
+                originSs.getX() + inkSs.getX(),
+                originSs.getY() + inkSs.getY(),
+                inkSs.getWidth(),
+                inkSs.getHeight());
         }
 
         /**
@@ -404,7 +428,7 @@ public final class TupletGeometry {
          * @return the glyph origin of {@link #numberGlyphs}
          */
         public Point2D numberOriginSs() {
-            var inkBoundsSs = numberGlyphs.getVisualBounds();
+            var inkBoundsSs = number.inkSs();
             var centerXSs = numberCenterXSs();
 
             var originXSs = switch (style) {
@@ -429,7 +453,7 @@ public final class TupletGeometry {
                 return List.of();
             }
 
-            var halfGapSs = numberGlyphs.getLogicalBounds().getWidth() / 2.0 + TupletMetrics.NUMBER_GAP_SS;
+            var halfGapSs = number.glyphs().getLogicalBounds().getWidth() / 2.0 + TupletMetrics.NUMBER_GAP_SS;
             var centerXSs = numberCenterXSs();
             var gapLeftXSs = centerXSs - halfGapSs;
             var gapRightXSs = centerXSs + halfGapSs;
@@ -454,11 +478,10 @@ public final class TupletGeometry {
          *
          * @return the outline of the tuplet's ink: the box of the number's ink and, for a bracket,
          *         the area under the bracket line
-         * @invariant every point inside the box of the number's ink, which is the visual bounds of
-         *            {@link #numberGlyphs} placed at {@link #numberOriginSs}, is inside the outline
+         * @invariant every point inside {@link #numberInkSs} is inside the outline
          */
         public Shape inkOutlineSs() {
-            var numberBoxSs = numberInkBoxSs();
+            var numberBoxSs = numberInkSs();
 
             if (style == Style.NUMBER_ONLY) {
                 return numberBoxSs;
@@ -484,17 +507,6 @@ public final class TupletGeometry {
             outlineSs.append(numberBoxSs, false);
 
             return outlineSs;
-        }
-
-        private Rectangle2D numberInkBoxSs() {
-            var inkBoundsSs = numberGlyphs.getVisualBounds();
-            var originSs = numberOriginSs();
-
-            return new Rectangle2D.Double(
-                originSs.getX() + inkBoundsSs.getX(),
-                originSs.getY() + inkBoundsSs.getY(),
-                inkBoundsSs.getWidth(),
-                inkBoundsSs.getHeight());
         }
 
         private double leftArmXSs() {

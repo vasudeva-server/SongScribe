@@ -73,6 +73,9 @@ public final class TextMeasurement {
      */
     static final FontRenderContext SCREEN_FRC;
 
+    /** How many times its size a font is enlarged to measure the ink of a text. */
+    private static final int INK_MEASURE_ENLARGEMENT = 64;
+
     static {
         if (GraphicsEnvironment.isHeadless()) {
             MEASURING_GRAPHICS = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
@@ -165,9 +168,10 @@ public final class TextMeasurement {
     /**
      * Returns {@code null} if the text is empty and so has no ink at all.
      * <p>
-     * The bounds are a resolution-independent outline extent, not
+     * The bounds are a resolution-independent outline extent: that of the glyphs that are painted at
+     * any zoom, also for a font sized at a few units. They are not
      * {@link GlyphVector#getPixelBounds}: pixel snapping makes a measurement step as the zoom
-     * changes.
+     * changes. The {@link GlyphVector#getVisualBounds} of {@link #glyphVector} is not this extent.
      */
     @Nullable
     public static Rectangle2D visualBounds(String text, Font font) {
@@ -175,7 +179,16 @@ public final class TextMeasurement {
             return null;
         }
 
-        return glyphVector(text, font).getVisualBounds();
+        // The outline of a glyph is rounded to a 64th of a unit of the size it is shaped at, so it is
+        // shaped at a large size. Painting a scaled glyph does not round in this way.
+        var enlargedFont = font.deriveFont(font.getSize2D() * INK_MEASURE_ENLARGEMENT);
+        var enlarged = glyphVector(text, enlargedFont).getVisualBounds();
+
+        return new Rectangle2D.Double(
+            enlarged.getX() / INK_MEASURE_ENLARGEMENT,
+            enlarged.getY() / INK_MEASURE_ENLARGEMENT,
+            enlarged.getWidth() / INK_MEASURE_ENLARGEMENT,
+            enlarged.getHeight() / INK_MEASURE_ENLARGEMENT);
     }
 
     /**

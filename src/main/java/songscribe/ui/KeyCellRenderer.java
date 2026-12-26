@@ -139,7 +139,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
                 }
 
                 var glyphVector = TextMeasurement.glyphVector(glyph, FONT);
-                var visualBounds = glyphVector.getVisualBounds();
+                var visualBounds = TextMeasurement.requireVisualBounds(glyph, FONT);
                 maxGlyphWidth = Math.max(maxGlyphWidth, visualBounds.getWidth());
                 maxGlyphHeight = Math.max(maxGlyphHeight, visualBounds.getHeight());
 

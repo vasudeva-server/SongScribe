@@ -53,7 +53,7 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
 
         Slot(String label) {
             labelGlyphs = TextMeasurement.glyphVector(label, EndingBracketGeometry.ENDING_FONT);
-            labelBoundsSs = labelGlyphs.getVisualBounds();
+            labelBoundsSs = TextMeasurement.requireVisualBounds(label, EndingBracketGeometry.ENDING_FONT);
         }
 
         /**

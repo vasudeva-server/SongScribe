@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -32,6 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.engraving.EngravingConstants;
+import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -162,7 +164,7 @@ class BracketRangeTest extends UnitTest {
 
         var originSs = bracket.labelOriginSs(slot);
 
-        var inkTopYSs = originSs.getY() + slot.labelGlyphs().getVisualBounds().getY();
+        var inkTopYSs = originSs.getY() + labelInkSs(slot).getY();
         assertThat(originSs.getX())
             .isCloseTo(FIRST_X1_SS + EndingBracketGeometry.LABEL_X_INSET_SS, within(TOLERANCE_SS));
         assertThat(inkTopYSs).isCloseTo(EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
@@ -213,11 +215,21 @@ class BracketRangeTest extends UnitTest {
         });
     }
 
+    /** The ink of the label as it is painted, from the origin of the label. */
+    private static Rectangle2D labelInkSs(BracketRange.Slot slot) {
+        var label = switch (slot) {
+            case FIRST -> "1.";
+            case SECOND -> "2.";
+        };
+
+        return TextMeasurement.requireVisualBounds(label, EndingBracketGeometry.ENDING_FONT);
+    }
+
     /** The label's region is the ink of its glyphs, placed at the label's origin. */
     private static void assertLabel(
         List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
-        var labelBounds = slot.labelGlyphs().getVisualBounds();
+        var labelBounds = labelInkSs(slot);
         var originSs = bracket.labelOriginSs(slot);
         var leftXSs = originSs.getX() + labelBounds.getX() - INK_X_SS;
         // A region is measured from the top of the arm's ink, half a stroke above the arm's path.

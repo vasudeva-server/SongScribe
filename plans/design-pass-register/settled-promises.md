@@ -374,18 +374,17 @@ when the user changes the decision.
   notes. A selection of only some of the notes inside one tuplet offers nothing.
 - The tuplet menu checks a number only when the selection is exactly that tuplet. A click on the checked
   number does nothing.
-- The number of a tuplet is drawn from half the width of its ink left of the center of the beam or of the
-  gap in the bracket, with no correction for where the ink of the digit starts. Some digits then stand up to
-  a tenth of a staff space off the center, and the clickable area, which is centered, does not match the
-  digit exactly. The user saw both and chose this one: do not center the ink.
+- The horizontal place of a tuplet's number depends on its bracket. In a bracket, the ink of the number is
+  centered in the gap, for every digit. With no bracket, above or below a beam, the number is drawn from half
+  the width of its ink left of the center of the beam, with no correction for where the ink of the digit
+  starts: do not center the ink. The user saw both placements and chose so. The clickable area follows the
+  ink that is drawn, and the room above the notes holds the ink of the tallest digit.
 - A mark placed after a tuplet, such as a tempo mark, a dynamic, a hairpin or an ending, keeps its normal
   gap from the whole bracket, the two arms included, and not only from the part over the notes.
 - Over a slope that rises past its edge, such as a tuplet bracket or a tie, a hairpin, an ending, a tempo mark,
   a beat change, an annotation or the attribution keeps its gap from the height that the slope reaches 0.75
   staff space beyond that edge. A dynamic keeps its gap only from the part of the slope directly under it.
   The difference is intended.
-- The ink of a tuplet's number is centered in the gap of its bracket, for every digit, and the room above the
-  notes holds the ink of the tallest digit.
 
 **Trills**
 

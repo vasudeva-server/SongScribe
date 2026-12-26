@@ -22,11 +22,14 @@ package songscribe.font;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.font.TextAttribute;
 import java.awt.geom.Rectangle2D;
+import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -34,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -121,6 +125,47 @@ class TextMeasurementTest extends UnitTest {
         var expected = lineCount * (ascent + descent) + (lineCount - 1) * leading;
 
         assertThat(TextMeasurement.textBlockHeight(metrics, lineCount)).isEqualTo(expected);
+    }
+
+    /** The size of a font sized in staff spaces, at which an outline is visibly rounded. */
+    private static final float SMALL_SIZE = 1.5f;
+
+    private static final float LARGE_SIZE = 150f;
+
+    private static final float TRACKING = 0.05f;
+
+    /** Finer than the rounding of an outline, which is a 64th of a unit. */
+    private static final double INK_TOLERANCE = 1.0 / 256;
+
+    /** A text with more than one glyph, so that tracking changes its width. */
+    private static final String TRACKED_TEXT = "17.";
+
+    @ParameterizedTest
+    @ValueSource(floats = {0f, TRACKING})
+    void testTheInkOfASmallFontIsThatOfALargeSizeScaledDown(float tracking) {
+        var font = LocalFonts.load("C059-Italic.otf", SMALL_SIZE)
+            .deriveFont(Map.of(TextAttribute.TRACKING, tracking));
+        var large = TextMeasurement.glyphVector(TRACKED_TEXT, font.deriveFont(LARGE_SIZE)).getVisualBounds();
+        var scale = SMALL_SIZE / LARGE_SIZE;
+
+        var ink = TextMeasurement.requireVisualBounds(TRACKED_TEXT, font);
+
+        assertThat(ink.getX()).isCloseTo(large.getX() * scale, within(INK_TOLERANCE));
+        assertThat(ink.getY()).isCloseTo(large.getY() * scale, within(INK_TOLERANCE));
+        assertThat(ink.getWidth()).isCloseTo(large.getWidth() * scale, within(INK_TOLERANCE));
+        assertThat(ink.getHeight()).isCloseTo(large.getHeight() * scale, within(INK_TOLERANCE));
+    }
+
+    @Test
+    void testTheInkOfATrackedFontHoldsItsTracking() {
+        var font = LocalFonts.load("C059-Italic.otf", SMALL_SIZE);
+        var tracked = font.deriveFont(Map.of(TextAttribute.TRACKING, TRACKING));
+        var gapCount = TRACKED_TEXT.length() - 1;
+
+        var widening = TextMeasurement.requireVisualBounds(TRACKED_TEXT, tracked).getWidth()
+            - TextMeasurement.requireVisualBounds(TRACKED_TEXT, font).getWidth();
+
+        assertThat(widening).isCloseTo(gapCount * TRACKING * SMALL_SIZE, within(INK_TOLERANCE));
     }
 
     private record WidestLineCase(String description, String text, double expectedAdvance) {}

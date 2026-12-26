@@ -237,20 +237,7 @@ class TupletGeometryTest extends UnitTest {
         }
     }
 
-    private record LaidOutMark(TupletGeometry.PlacedMark mark, TupletGeometry.BracketExtent extent) {
-
-        /** The visual bounds of the number's glyphs, placed at the number's origin. */
-        private Rectangle2D numberInkSs() {
-            var inkSs = mark.numberGlyphs().getVisualBounds();
-            var originSs = mark.numberOriginSs();
-
-            return new Rectangle2D.Double(
-                originSs.getX() + inkSs.getX(),
-                originSs.getY() + inkSs.getY(),
-                inkSs.getWidth(),
-                inkSs.getHeight());
-        }
-    }
+    private record LaidOutMark(TupletGeometry.PlacedMark mark, TupletGeometry.BracketExtent extent) {}
 
     @FunctionalInterface
     private interface TupletMaker {
@@ -485,7 +472,7 @@ class TupletGeometryTest extends UnitTest {
 
         var outlineSs = laidOut.mark().inkOutlineSs();
 
-        var inkSs = laidOut.numberInkSs();
+        var inkSs = laidOut.mark().numberInkSs();
 
         for (var i = 0; i < INK_SAMPLES_PER_SIDE; i++) {
             for (var j = 0; j < INK_SAMPLES_PER_SIDE; j++) {
@@ -508,7 +495,7 @@ class TupletGeometryTest extends UnitTest {
         var gapCenterXSs = (leftPath[leftPath.length - 1].getX() + arms.getLast()[0].getX()) / 2;
 
         assertThat(inkStartOffsetSs(laidOut.mark())).isNotCloseTo(0, within(TOLERANCE_SS));
-        assertThat(laidOut.numberInkSs().getCenterX()).isCloseTo(gapCenterXSs, within(TOLERANCE_SS));
+        assertThat(laidOut.mark().numberInkSs().getCenterX()).isCloseTo(gapCenterXSs, within(TOLERANCE_SS));
     }
 
     @Test
@@ -522,7 +509,7 @@ class TupletGeometryTest extends UnitTest {
 
         assertThat(inkStartOffsetSs(laidOut.mark())).isNotCloseTo(0, within(TOLERANCE_SS));
         assertThat(originXSs)
-            .isCloseTo(centerXSs - laidOut.numberInkSs().getWidth() / 2, within(TOLERANCE_SS));
+            .isCloseTo(centerXSs - laidOut.mark().numberInkSs().getWidth() / 2, within(TOLERANCE_SS));
     }
 
     /** How far right of its origin the ink of the number starts, where the two placements differ. */
@@ -540,9 +527,14 @@ class TupletGeometryTest extends UnitTest {
         var laidOut = markCase.laidOut();
         var mark = laidOut.mark();
 
-        var inkSs = laidOut.numberInkSs();
+        var inkSs = laidOut.mark().numberInkSs();
 
-        var boxTopYSs = mark.boxTopYAtSs(inkSs.getCenterX());
+        // The height is measured at the number's center, which the ink of a number alone stands off.
+        var arms = laidOut.extent().arms();
+        var centerXSs = markCase.style() == TupletGeometry.Style.NUMBER_ONLY
+            ? (arms.xSs() + arms.rightXSs()) / 2
+            : inkSs.getCenterX();
+        var boxTopYSs = mark.boxTopYAtSs(centerXSs);
         assertThat(inkSs.getMinY()).as("top of the ink").isGreaterThanOrEqualTo(boxTopYSs - TOLERANCE_SS);
         assertThat(inkSs.getMaxY()).as("bottom of the ink")
             .isLessThanOrEqualTo(boxTopYSs + mark.heightSs() + TOLERANCE_SS);
@@ -560,7 +552,7 @@ class TupletGeometryTest extends UnitTest {
             return;
         }
 
-        var inkSs = laidOut.numberInkSs();
+        var inkSs = laidOut.mark().numberInkSs();
         var leftPath = paths.getFirst();
         var gapLeftOfInkSs = inkSs.getMinX() - leftPath[leftPath.length - 1].getX();
         var gapRightOfInkSs = paths.getLast()[0].getX() - inkSs.getMaxX();

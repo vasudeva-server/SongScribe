@@ -23,7 +23,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.font.FontRenderContext;
 import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
@@ -32,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteValue;
+import songscribe.font.TextMeasurement;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 
@@ -47,9 +47,7 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
     private static final int BASELINE_Y_VIEW_PX;
 
     static {
-        var frc = new FontRenderContext(null, false, false);
-        var glyphVector = FONT.createGlyphVector(frc, SMuFLGlyph.NOTE_QUARTER_UP.asString());
-        var bounds = glyphVector.getVisualBounds();
+        var bounds = TextMeasurement.requireVisualBounds(SMuFLGlyph.NOTE_QUARTER_UP.asString(), FONT);
         var cellWidth = (int) Math.ceil(bounds.getWidth()) * 2;
         var cellHeight = (int) Math.ceil(bounds.getHeight()) + VERTICAL_PADDING_VIEW_PX * 2;
         CELL_SIZE = new Dimension(cellWidth, cellHeight);
