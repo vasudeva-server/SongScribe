@@ -5,11 +5,11 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
-  `report`, `smufl`, `ui/binding`, `ui/clipboard`
+  `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
-- `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `PreferenceToggleAction`,
+- `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `NoteEntrySelection`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
 - `ui`: `EditResult`, `FitRefusals`, `FlatLafKey`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
   `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
@@ -52,7 +52,8 @@ reviewed.
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
-  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
+  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,

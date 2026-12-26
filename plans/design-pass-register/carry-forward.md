@@ -28,17 +28,17 @@ the reason for it is still in hand.
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
   the entire rewrite.
-- **→ Pass 25r.** The overlay state of `PreviewElementManager` and
-  `PreviewOverlayRegistry` is process-global. Move its ownership onto
+- **→ Pass 25r.** The overlays, held by `PreviewOverlayRegistry`, and the preview state,
+  held by `PreviewElementManager`, are process-global. Move the ownership of the overlays onto
   `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
   it.
 - **→ Pass 25r.** `PreviewElementManager` subscribes in its constructor, and
   `SongScribe.buildMainWindow` (`SongScribe.java:211`) constructs the one
   instance and drops it, since the bus holds it strongly. A headless conversion
   never calls `buildMainWindow`, so it subscribes no preview handler. The
-  instance exists only to be subscribed: all of its state — `hover`,
-  `currentMouseLine`, `currentMouseXSs` — is `private static`, and 31 static
-  methods, which 11 other files call, read and write it. That is the state of a
+  instance exists only to be subscribed: all of its state about the preview — `previewElement`,
+  `previewElementIsVisible`, `hover`, `currentMouseLine`, `currentMouseXSs` — is
+  `private static`, and 41 static methods, which 12 other files call, read and write it. That is the state of a
   singleton with no singleton to own it. Make it instance state of one owned
   instance, per `guides/conventions/singletons.md`, or move it to the owner the
   overlay finding above names, so a discarded view takes its hover state with it.
@@ -209,7 +209,7 @@ the reason for it is still in hand.
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:716`, `ui/edit/EditModeManager.java:245`), and
+    `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:89-90`), and
     `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
@@ -236,13 +236,14 @@ the reason for it is still in hand.
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
   `ui/playback/PlaybackController` (row 26f11), `ui/dialog/BaseDialog`'s visible-dialog counter
-  (row 23a), `ui/action/Actions` (row 24j) and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
+  (row 23a), `ui/action/Actions` (row 24j), `ui/component/score/PreviewElementManager` (row 25r)
+  and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 23a, Pass 24j, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
+- **→ Pass 23a, Pass 24j, Pass 25r, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
   the message bus (see the **→ Pass 28e** entry on the bus as an object): `BaseDialog`'s
-  visible-dialog counter (23a), `Actions` (24j), `MainFrame`'s `InstanceHolder` (25z),
+  visible-dialog counter (23a), `Actions` (24j), `PreviewElementManager` (25r), `MainFrame`'s `InstanceHolder` (25z),
   `PlaybackController` (26f11). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
@@ -278,8 +279,7 @@ the reason for it is still in hand.
   `StaffElement` and derives the line and the index from it, because a modification rule can delete an element
   beside it when the edit closes. `LastInsertion.songDidChange` (`ui/edit/LastInsertion.java`) keeps a pending
   insertion only while its element has a parent line. The four edits at the last insertion are statics of `MusicEditOperations` that take an `Insertion`:
-  give none of them a line with an index. `e2e/LastInsertionTest`, added by pass 20b, tests the keys that make these
-  edits and is untriaged.
+  give none of them a line with an index. `e2e/LastInsertionTest` tests the keys that make these edits.
 - **→ Pass 25v.** The state of the tuplet menu is in a `SelectionCache` of `SelectionCoordinator`
   (`ui/selection/SelectionCoordinator.java:76`, `:464`), and `invalidateSelectionCaches` (`:468`) clears it. Hold no
   answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
@@ -310,8 +310,9 @@ the reason for it is still in hand.
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:96`), and
   its Javadoc (`:92-95`) needs only "after `ScoreViewController`'s handler", which runs at
   `ABOVE_HIGH` (`ui/component/ScoreViewController.java:118`, `:282`, `:283`). Pass 14a checked
-  `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
-  written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
+  `reanchorPreviewElement` and the handler that is now `LastInsertion.songDidChange`: nothing the reanchor
+  read was written by a `LOW` handler there. Pass 22 did not repeat the check, and the reanchor now also
+  reads `GraceEntry.hostPreviewOn`. These `SongDidChangeNotification` handlers were not traced:
   `ui/component/TupletPopupButton.java:78` (`LOW`), `ui/action/TrillAction.java:86` (`LOW`),
   `ui/action/TupletAction.java:107` (`LOW`)
   and `ActionReflector.songDidChange` (`ui/action/ActionReflector.java:142`, `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
@@ -484,12 +485,12 @@ the reason for it is still in hand.
   `InsertionSpacingCalculator.hasRoomForSlides` checks none of its indices: its one caller, `ui/MusicEditOperations.applySlides`,
   passes only notes that do not have that slide. `LineKeys` is built only by its two `from` factories: keys that the song does not
   hold come from a `ProjectedLine`.
-- **→ Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
+- **→ Pass 25k, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
   component of an overlay covers every pixel that the overlay paints, which is the contract of
   `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (25l) and for the preview element and
   the preview glissando (25r). The pass also changed `e2e/PixelCapture` (it paints a component into an image
   with a margin) and `e2e/ScoreDriver`: `awaitHostCanBePlaced` waits until a grace note can take its host,
-  and `e2e/GraceEntryTest` and `e2e/ClickGestureTest` now call it (22). Those two are untriaged.
+  and `e2e/ClickGestureTest` calls it, which is untriaged: its subject is `EntryGesture` (25k).
   `LineOverlayTest.testTheGlissandoRunsFromTheGraceNoteToTheHost` failed one time before that wait existed
   (seed -1016183275521521532): no glissando overlay showed. The cause is not confirmed. One state fits it:
   the release of the mouse button had not reached the application, and no glissando shows while the button
@@ -619,9 +620,9 @@ the reason for it is still in hand.
   asserts that the click selected a note and that Edit Lyric is enabled. All are untriaged. The class and its lyric fixtures are the subject
   of 25p; what stays lit during playback, which the two cases and the helpers test, is the subject of 26f11.
 - **→ Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
-  pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. All are untriaged. The grace entry
-  that waits for its host is the subject of 22; the preview under the pointer, for which the line is drawn
-  displaced, is the subject of 25r.
+  pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. Pass 22 triaged
+  `GraceEntryTest`; the changes to the two drivers are untriaged. The preview under the pointer, for which
+  the line is drawn displaced, is the subject of 25r.
 - **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:86-89`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
@@ -727,3 +728,50 @@ the reason for it is still in hand.
 - **→ Pass 23g.** `AttributionRenderer.renderAtOrigin` is static, and draws the attribution preview of
   `SongSettingsAttributionTab`. The tab passes the two keys of a pair of labels as one private record,
   `ColumnLabelKeys`, so that a call cannot swap them.
+- **→ Pass 25r, Pass 25v.** `PreviewElementManager` owns the whole preview: the element, its place, whether it shows,
+  and the report to the status bar (`PositionedPreviewDidChangeNotification`). Put none of it back into
+  `EditModeManager` or `ScoreView`. Three rules bind the class. `setPreviewElement`
+  (`ui/component/score/PreviewElementManager.java:161`) discards the measured place of a grace note's host before
+  it places the preview. Each path that changes the preview tells the overlays exactly once.
+  `renewPreviewElement` (`:182`) stays apart and places nothing, because after an insertion the layout does not
+  hold the placed element yet. A visible preview is not always placed, so derive no place from the visibility.
+- **→ Pass 25k, Pass 25s.** The press decides who gets the click. `EntryGesture.Owner`
+  (`ui/component/score/EntryGesture.java:31`) is `GRACE_NOTE`, `HOST`, `PLACEMENT` or `ORDINARY`, and
+  `LineComponent.clicked` (`ui/component/score/LineComponent.java:421`) gives the click to that owner only. When the
+  interaction of the owner is over, the click does nothing. `EntryGesture.begin` does not change the owner,
+  because the application can go to the background between a press and its click. Both `pressed` (`:625`) and
+  `clicked` ask whether the score plays before the event reaches an entry or a placement. Add no flag
+  for this to `GraceEntry` or `InsertionPointMode`.
+- **→ Pass 25r, Pass 25s.** `GraceEntry.hostPreviewOn(LineComponent)` (`ui/edit/GraceEntry.java:280`) is the one question
+  about the preview of a host. It answers null for a line that does not hold the grace note. Do not split it
+  into questions for the index, the place and the line.
+- **→ Pass 24b, Pass 24c.** `ui/action/NoteEntrySelection` holds the dot, accidental and articulation toggles in two lists: one that
+  `decorate` (`:84`) reads and one that `clearNoteDecorations` (`:100`) clears. An action that adds a decoration of
+  a new note goes into both. `NoteEntrySelectionTest` has a case for each member of the dot and accidental
+  groups, and names the accent and the staccato: add a new articulation to it.
+- **→ Pass 24a.** `GraceEntryDidChangeNotification` and `InsertionPointModeDidChangeNotification` carry no value, and
+  stay two types. A supertype for the notifications that change the enabled state of an action is a question about
+  `UIAction`, which pass 22 did not decide. A grace note entry keeps an action with
+  `ENABLED_DURING_GRACE_ENTRY` on, and a pending placement turns every action off.
+- **→ Pass 24b, Pass 25y.** `ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`
+  (`ui/component/ModeCycleButton.java:57`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
+  while the user edits text, because M is a letter.
+- **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:177`) needs
+  `EditModeManager.init` to be complete. `ScoreView` calls that in its constructor
+  (`ui/component/ScoreView.java:215`), after the overlay of the preview is installed, because
+  `InsertionPointMode` adds its marker to the view when it is built.
+- **→ Pass 25l.** `InsertionPointMode.enter` builds an `InsertionPointOverlay` before it finds the component under the
+  mouse, and shows it afterwards. The constructor of `InsertionPointOverlay` must put nothing on the screen.
+- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:429`) ignores a change
+  between two windows of the app, except while `ActivationGate.backgrounded` is true, so that a refused paste is not
+  cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
+  another system.
+- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:253`) is the one rule for the left button, and asks
+  `MouseEvent.getButton()`. `SwingUtilities.isLeftMouseButton` also answers yes for a right press while the left
+  button is down: do not go back to it.
+- **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
+  `testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode` and
+  `testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace` (25v); in `PreviewTest`,
+  `testAChoiceMadeByKeyShowsInThePreviewUnderThePointer` and
+  `testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader` (25r); and
+  `PlaybackTest.testTheModeButtonAndItsShortcutAreOffDuringPlayback` (26f11).
