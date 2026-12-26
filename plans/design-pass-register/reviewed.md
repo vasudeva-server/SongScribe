@@ -22,10 +22,11 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
-- `ui/renderer`: `ArticulationRenderer`, `BarRenderer`, `ColorPriority`, `DisplayList`, `DotRowRenderer`,
-  `ElementFrame`, `KeySignatureRenderer`, `LineHighlights`, `LineInvariants`, `NoteRenderer`,
-  `RecordingGraphics2D`, `RestRenderer`, `ScoreColors`, `SelectionProvider`, `SlideRenderer`,
-  `StaffElementRenderer`, `StaffHeaderRenderer`
+- `ui/renderer`: `ArticulationRenderer`, `BarRenderer`, `BeamGroupRenderer`, `ColorPriority`, `DisplayList`,
+  `DotRowRenderer`, `ElementFrame`, `EndingRenderer`, `HairpinRenderer`, `KeySignatureRenderer`, `LineHighlights`,
+  `LineInvariants`, `NoteRenderer`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
+  `SelectionProvider`, `SlideRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
+  `TrillRenderer`, `TupletRenderer`
 - `layout/stacking`: `AlignedSide`, `DisplacedDecorations`, `InnerEdge`, `KeySignExtents`, `Outline`, `StaffAnchor`
 - `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
 - `ui/playback`: `ScalePlayer`
@@ -43,7 +44,7 @@ reviewed.
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
   `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
   `LintMarkGeometry`
-- `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`
+- `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,

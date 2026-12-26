@@ -826,10 +826,25 @@ the reason for it is still in hand.
   of the note after it: add no early stop.
 - **→ Pass 18p.** `DecorationLayout.Cleared.clearedRectSs` is the click region of a hairpin, an ending, an articulation
   and a trill. A trill has a depth of 0, because the padding of a trill differs for each note under it.
-- **→ Pass 19g.** `TupletGeometry.PlacedMark` is the layout entry of a tuplet, and the renderer and the click region
-  read the style and the edges from it. `TupletRenderer` draws the number off the center of the gap by the distance
-  between the origin of the digit and its ink, by a decision of the user (*Settled promises*, *Tuplets*). Do not
-  correct it.
+- **→ Pass 18p.** `HitRegistry.hitTest` applies the margin at the right and the bottom edge (`INCLUSIVE_EDGE_MARGIN`) to every
+  shape, because `Shape.contains` leaves those edges out. Add no margin to a region in `HitRegionBuilder`, and
+  promise no Java class for an outline.
+- **→ Pass 18p, Pass 18q, Pass 18n.** Pass 19d changed `layout/HitRegionBuilderTest` (18p),
+  `layout/BeamLayoutTest`, `layout/DisplacedLayoutTest` (18q) and `layout/MovedMarkHeightTest` (18n). `BeamLayoutTest` also tests
+  `LayoutResult.BeamLayout.stemInsetSs`. All are untriaged.
+- **→ Pass 19h, Pass 19i, Pass 19j.** The entry of a renderer that draws every mark of its kind on a line is
+  `static void render(LineInvariants invariants, Graphics2D g2)`, and `LineRenderer` makes one call for each kind. A
+  renderer of layout geometry moves the graphics once with `LineInvariants.translateToLayoutSpace`, inside
+  `GraphicsState.save`, and converts no Y. `ui/renderer/package-info.java` states that a graphics is scaled to staff
+  spaces: do not repeat it on a member. `ScaledGlyph` gets no guard and no scale type, because each production
+  scale is a constant.
+- **→ Pass 19h, Pass 19i, Pass 19j, Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.visualBounds` or
+  `requireVisualBounds`, never with `getVisualBounds` of a glyph vector, which rounds to 1/64 of a unit.
+  `RecordingGraphics2D.drawGlyphVector` records the rounded outline. That is correct only while a preview records
+  no text but Bravura glyphs.
+- **→ Pass 25r.** Pass 19d added the hairpin case to
+  `e2e/ScoreMarkSelectionTest.testAClickOnAMarkThatSpansNotesSelectsItAndDrawsItSelected`, which now also checks the color of the
+  selection, and `HitRegionDriver.hairpinTarget`. Both are untriaged.
 - **→ Pass 25s.** `LineComponent` holds its layout and the hit registry of that layout as one value, `CommittedLayout`,
   so neither can be of an older layout than the other. A null one means that the line must be laid out, and
   `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
