@@ -51,7 +51,7 @@ import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
- * What {@link Song#edit}, {@link Song#editForResult} and {@link Song#whenAccepted} promise about an edit
+ * What {@link Song#edit} and {@link Song#whenAccepted} promise about an edit
  * that the song refuses, about one it accepts, and about one whose body throws.
  */
 class EditRefusalTest extends UnitTest {
@@ -208,20 +208,14 @@ class EditRefusalTest extends UnitTest {
     }
 
     @Test
-    void testARefusedEditAnswersNoValueAndTheNextEditIsAccepted() {
+    void testTheEditAfterARefusedOneIsAccepted() {
         var song = fastSong();
 
-        var refused = song.editForResult(() -> {
-            setTempo(song, SLOWEST_BPM);
-            return true;
-        });
-        var accepted = song.editForResult(() -> {
-            setTempo(song, SLIGHTLY_FASTER_BPM);
-            return true;
-        });
+        var refused = song.edit(null, () -> setTempo(song, SLOWEST_BPM));
+        var accepted = song.edit(null, () -> setTempo(song, SLIGHTLY_FASTER_BPM));
 
-        assertThat(refused).isEqualTo(new EditAnswer.Refused<Boolean>());
-        assertThat(accepted).isEqualTo(new EditAnswer.Accepted<>(true));
+        assertThat(refused).isEqualTo(EditOutcome.REFUSED);
+        assertThat(accepted).isEqualTo(EditOutcome.ACCEPTED);
         assertThat(song.getTempo()).isEqualTo(tempo(BeatUnit.CROTCHET, SLIGHTLY_FASTER_BPM));
     }
 

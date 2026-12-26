@@ -20,14 +20,7 @@
 
 package songscribe.ui;
 
-/**
- * What an edit operation did, which tells its caller whether the user still owes an explanation
- * and whether anything was committed.
- *
- * <p>Three-way rather than a boolean because a refusal for want of horizontal room already puts
- * an error dialog on screen; a caller that beeped on every falsy outcome would beep the moment
- * the user dismisses that dialog.
- */
+/** What an edit operation did. */
 public enum EditResult {
 
     /** The line was modified, in exactly one undo step. */

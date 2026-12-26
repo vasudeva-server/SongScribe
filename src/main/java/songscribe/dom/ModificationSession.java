@@ -21,7 +21,6 @@ package songscribe.dom;
 
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -59,8 +58,6 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
     abstract void withModification(OpName label, Runnable body);
 
     abstract EditOutcome edit(@Nullable OpName label, Runnable body);
-
-    abstract <T> EditAnswer<T> editForResult(Supplier<T> body);
 
     abstract void whenAccepted(Runnable followUp);
 

@@ -49,8 +49,9 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
  * The beam rules that hold across calls: the sweep every edit runs through {@link Beam#outcomeFor}
  * (an edit that deletes an endpoint of a beam, or puts an element that is not beamable inside it,
  * removes the beam and reports the reason, and every other edit keeps it), the tie rule
- * {@link Beam#spanning} judges a range by, and what a beam derives from the beams its members
- * carry: how many it stacks and how far French beaming shortens a stem.
+ * {@link Beam#spanning} judges a range by, what {@link Beam#breakBetween} leaves of a beam, and
+ * what a beam derives from the beams its members carry: how many it stacks and how far French
+ * beaming shortens a stem.
  */
 class BeamTest extends UnitTest {
 
@@ -78,6 +79,43 @@ class BeamTest extends UnitTest {
 
     /** A line of quavers, and the beam over {@link #BEAMED}. */
     private record BeamedLine(Song song, Line line, Beam beam) {}
+
+    /**
+     * Where a beam is broken, and the beams left.
+     *
+     * @param description the break, as the test's display name
+     * @param pair        the two elements the beam is broken between
+     * @param left        the ranges of the beams left, in line order
+     */
+    private record BreakCase(String description, ElementRange pair, List<ElementRange> left) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("breakCases")
+    void testBreakingABeamKeepsOnEachSideOfThePairTheBeamThatCanStandThere(BreakCase testCase) {
+        var beamed = beamedLine();
+
+        beamed.song().withModification(() -> beamed.beam().breakBetween(testCase.pair()));
+
+        assertThat(beamed.line().spanRegistry().findSpans(Beam.class))
+            .extracting(Span::range)
+            .containsExactlyElementsOf(testCase.left());
+    }
+
+    static Stream<BreakCase> breakCases() {
+        var begin = BEAMED.begin();
+        var end = BEAMED.end();
+
+        return Stream.of(
+            new BreakCase("in the middle", new ElementRange(begin + 1, end - 1),
+                List.of(new ElementRange(begin, begin + 1), new ElementRange(end - 1, end))),
+            new BreakCase("after the first note", new ElementRange(begin, begin + 1),
+                List.of(new ElementRange(begin + 1, end))),
+            new BreakCase("before the last note", new ElementRange(end - 1, end),
+                List.of(new ElementRange(begin, end - 1))),
+            new BreakCase("with a note between the pair", new ElementRange(begin + 1, end),
+                List.of(new ElementRange(begin, begin + 1)))
+        );
+    }
 
     /**
      * One edit to a beamed line that removes the beam, and why.

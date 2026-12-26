@@ -22,8 +22,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -249,18 +247,6 @@ final class EditSession extends ModificationSession {
         }
 
         return inBracket(label, body);
-    }
-
-    @Override
-    <T> EditAnswer<T> editForResult(Supplier<T> body) {
-        var refused = new EditAnswer.Refused<T>();
-        var answer = new AtomicReference<EditAnswer<T>>(refused);
-        var outcome = edit(null, () -> answer.set(new EditAnswer.Accepted<>(body.get())));
-
-        return switch (outcome) {
-            case ACCEPTED -> answer.get();
-            case REFUSED -> refused;
-        };
     }
 
     @Override

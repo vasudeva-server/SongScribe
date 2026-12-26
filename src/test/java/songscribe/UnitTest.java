@@ -25,7 +25,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
@@ -35,7 +34,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import songscribe.dom.EditAnswer;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
@@ -147,9 +145,9 @@ public abstract class UnitTest {
 
     /**
      * Creates a minimal Song mock that records no change, with both
-     * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
+     * {@code withModification} overloads (plain and labeled), {@code edit},
      * {@code withoutMutationTracking}, {@code applyChange} and {@code applyWrite} delegating directly
-     * to the caller's code. {@code edit} and {@code editForResult} accept every edit.
+     * to the caller's code. {@code edit} accepts every edit.
      *
      * <p>Every one of these is a chokepoint that wraps the caller's real work, so an
      * unstubbed mock would swallow the runnable entirely and the edit under test would
@@ -175,8 +173,6 @@ public abstract class UnitTest {
             invocation.<Runnable>getArgument(1).run();
             return EditOutcome.ACCEPTED;
         }).when(songMock).edit(any(), any());
-        doAnswer(invocation -> new EditAnswer.Accepted<>(invocation.<Supplier<?>>getArgument(1).get()))
-            .when(songMock).editForResult(any());
         SongMockStubs.runUntrackedBodies(songMock);
         SongMockStubs.runEveryChange(songMock);
         SongMockStubs.installTerminal(songMock);

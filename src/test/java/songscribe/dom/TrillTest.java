@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -45,7 +46,8 @@ import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * The trill invariant, as {@link Trill#spanning} judges a range by it and as the sweep every edit
+ * The range {@link Trill#spanningContentOf} takes from a selection: from its first pitched note to
+ * its last. And the trill invariant, as {@link Trill#spanning} judges a range by it and as the sweep every edit
  * runs through {@link Trill#outcomeFor} keeps it: an edit that leaves an endpoint that is not a
  * pitched note, or a rest or a breath mark inside the trill, removes the trill and reports the
  * reason, and every other edit keeps it.
@@ -73,6 +75,58 @@ class TrillTest extends UnitTest {
      * @param elements    makes the line's elements, in order
      */
     private record RangeCase(String description, Supplier<List<StaffElement>> elements) {}
+
+    /**
+     * A selected line, and what the trill over the selection covers.
+     *
+     * @param description the selection, as the test's display name
+     * @param elements    makes the line's elements, in order; the whole line is selected
+     * @param trilled     the range the trill covers, or {@code null} when it is refused
+     * @param reason      the refusal, or {@code null} when it is not
+     */
+    private record SelectionCase(
+        String description,
+        Supplier<List<StaffElement>> elements,
+        @Nullable ElementRange trilled,
+        @Nullable ChangeReason reason
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("selectionCases")
+    void testATrillCoversTheSelectionFromItsFirstPitchedNoteToItsLast(SelectionCase testCase) {
+        var line = lineOf(testCase.elements().get().toArray(StaffElement[]::new));
+        var answer = Trill.spanningContentOf(line, wholeRangeOf(line));
+        var trilled = testCase.trilled();
+
+        if (trilled == null) {
+            assertThat(answer).isInstanceOf(Spanning.Refused.class);
+            assertThat(((Spanning.Refused<Trill>) answer).reason()).isEqualTo(testCase.reason());
+            return;
+        }
+
+        assertThat(answer).isInstanceOf(Spanning.Spanned.class);
+
+        var trill = ((Spanning.Spanned<Trill>) answer).span();
+
+        assertThat(trill.getAnchorElement()).isSameAs(line.getElement(trilled.begin()));
+        assertThat(trill.getEndElement()).isSameAs(line.getElement(trilled.end()));
+    }
+
+    static Stream<SelectionCase> selectionCases() {
+        return Stream.of(
+            new SelectionCase("notes only",
+                () -> List.of(quaver(), quaver(), quaver()), new ElementRange(0, 2), null),
+            new SelectionCase("a rest before the first note and a barline after the last",
+                () -> List.of(crotchetRest(), quaver(), quaver(), singleBarline()), new ElementRange(1, 2), null),
+            new SelectionCase("a breath mark before a single note",
+                () -> List.of(breathMark(), quaver()), new ElementRange(1, 1), null),
+            new SelectionCase("no pitched note",
+                () -> List.of(crotchetRest(), crotchetRest()), null, ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
+            new SelectionCase("a rest between the first note and the last",
+                () -> List.of(crotchetRest(), quaver(), crotchetRest(), quaver()),
+                null, ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
+        );
+    }
 
     /**
      * A line a trill is refused over, from its first element to its last, and why.

@@ -22,6 +22,7 @@ package songscribe.ui.selection;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -31,7 +32,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
@@ -39,10 +39,8 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Song;
-import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.Trill;
 import songscribe.dom.TupletGrade;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
@@ -54,8 +52,8 @@ import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
-import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
@@ -65,16 +63,16 @@ import static songscribe.dom.StaffElementFactory.semibreve;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * The range {@link RangeQueries#trillOver} asks {@link Trill#spanning} about: the selection
- * trimmed to its first and last pitched notes.
+ * The trill toggle removes a trill the selection overlaps, also where it could not add one.
  * <p>
- * The selections {@link RangeQueries#canToggleTie} accepts: those that name one tie that holds. The
- * tie {@link RangeQueries#boundaryTieAt} gives for the note of a one-note line: the tie in before the
- * tie out. The toggle {@link RangeQueries#tieToggleWithPredecessor} gives for a tie that ends
- * on a note, which never is one for a tie that starts on it.
+ * The tie {@link RangeQueries#tieToggle} acts on for a selection, or that it names none; across the
+ * edges of a one-note line the tie in comes before the tie out. The toggle
+ * {@link RangeQueries#tieToggleWithPredecessor} gives for a tie that ends on a note, which never
+ * is one for a tie that starts on it.
  * <p>
  * The tuplets the menu offers for a selection, and the one it shows as current: a grace note at
- * either end does not count, and part of a tuplet offers none.
+ * either end does not count, and a selection that shares elements with a tuplet and is not exactly
+ * that tuplet offers none.
  * <p>
  * The source of the glissando the toggle adds or removes for a selection, or that there is none.
  * <p>
@@ -106,96 +104,92 @@ class RangeQueriesTest extends UnitTest {
     /** The elements of one line of a song that a test selects. */
     private record Selected(int line, ElementRange range) {}
 
+    /** The toggle expected of a song, which names the notes of the song. */
+    private interface ExpectedToggle extends Function<Song, RangeQueries.TieToggle> {}
+
+    /** Adds a tie from the first note of the line at {@code anchorLine}. */
+    private static ExpectedToggle adds(int anchorLine) {
+        return song -> new RangeQueries.TieToggle.Add(firstNote(song, anchorLine));
+    }
+
+    /** Removes the tie from the first note of the line at {@code anchorLine}. */
+    private static ExpectedToggle removes(int anchorLine) {
+        return song -> new RangeQueries.TieToggle.Remove(firstNote(song, anchorLine));
+    }
+
+    private static ExpectedToggle ineligible() {
+        return song -> new RangeQueries.TieToggle.Ineligible();
+    }
+
+    private static NoteElement firstNote(Song song, int line) {
+        return (NoteElement) song.getLine(line).getElement(FIRST_ELEMENT);
+    }
+
     /**
-     * A song, a selection in it, and whether the tie toggle accepts that selection.
+     * A song, a selection in it, and what the tie toggle does for that selection.
      *
      * @param description the selection, as the test's display name
      * @param song        builds the song
      * @param selected    the selection
-     * @param accepted    whether {@link RangeQueries#canToggleTie} accepts it
+     * @param expected    the toggle
      */
-    private record TieSelectionCase(String description, Supplier<Song> song, Selected selected, boolean accepted) {}
+    private record TieSelectionCase(
+        String description, Supplier<Song> song, Selected selected, ExpectedToggle expected
+    ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tieSelectionCases")
-    void testTheTieToggleAcceptsASelectionThatNamesOneTieThatHolds(TieSelectionCase testCase) {
+    void testTheTieToggleActsOnTheOneTieThatASelectionNames(TieSelectionCase testCase) {
         var song = testCase.song().get();
         var selected = testCase.selected();
         var selection = new ElementRangeInLine(song.getLine(selected.line()), selected.range());
 
-        assertThat(RangeQueries.canToggleTie(selection)).isEqualTo(testCase.accepted());
+        assertThat(RangeQueries.tieToggle(selection)).isEqualTo(testCase.expected().apply(song));
     }
 
     static Stream<TieSelectionCase> tieSelectionCases() {
         return Stream.of(
             new TieSelectionCase("two adjacent notes at one staff position",
-                notated(PITCH + " " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), true),
+                notated(PITCH + " " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), adds(FIRST_LINE)),
             new TieSelectionCase("two notes at one staff position on either side of a barline",
-                notated(PITCH + " | " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), true),
+                notated(PITCH + " | " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), adds(FIRST_LINE)),
             new TieSelectionCase("a note and the barline after it",
-                notated(PITCH + " | " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), false),
+                notated(PITCH + " | " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), ineligible()),
             new TieSelectionCase("a note and the two barlines after it",
-                notated(PITCH + " | | " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), false),
+                notated(PITCH + " | | " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), ineligible()),
             new TieSelectionCase("three notes at one staff position",
-                notated(PITCH + " " + PITCH + " " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), false),
+                notated(PITCH + " " + PITCH + " " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), ineligible()),
+            new TieSelectionCase("four notes at one staff position",
+                notated(PITCH + " " + PITCH + " " + PITCH + " " + PITCH), new Selected(FIRST_LINE, FIRST_FOUR),
+                ineligible()),
             new TieSelectionCase("two notes at one staff position on either side of a key change",
-                notated(PITCH + " K:" + Key.ONE_FLAT.name() + " " + PITCH), new Selected(FIRST_LINE, FIRST_THREE), false),
+                notated(PITCH + " K:" + Key.ONE_FLAT.name() + " " + PITCH),
+                new Selected(FIRST_LINE, FIRST_THREE), ineligible()),
             new TieSelectionCase("two notes at different staff positions",
-                notated(PITCH + " " + OTHER_PITCH), new Selected(FIRST_LINE, FIRST_TWO), false),
+                notated(PITCH + " " + OTHER_PITCH), new Selected(FIRST_LINE, FIRST_TWO), ineligible()),
             new TieSelectionCase("two quavers that one beam holds",
-                beamedOverFirstTwo("Q Q"), new Selected(FIRST_LINE, FIRST_TWO), false),
+                beamedOverFirstTwo("Q Q"), new Selected(FIRST_LINE, FIRST_TWO), ineligible()),
             new TieSelectionCase("two tied notes",
-                notated(PITCH + " ~ " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), true),
+                notated(PITCH + " ~ " + PITCH), new Selected(FIRST_LINE, FIRST_TWO), removes(FIRST_LINE)),
             new TieSelectionCase("a line's last note, with the same note starting the next line",
-                notated("" + PITCH, "" + PITCH), new Selected(FIRST_LINE, FIRST_ONLY), true),
+                notated("" + PITCH, "" + PITCH), new Selected(FIRST_LINE, FIRST_ONLY), adds(FIRST_LINE)),
             new TieSelectionCase("the first of several notes, with the same note ending the previous line",
-                notated("" + PITCH, PITCH + " " + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY), true),
+                notated("" + PITCH, PITCH + " " + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY),
+                adds(FIRST_LINE)),
             new TieSelectionCase("a line's last note, with another staff position starting the next line",
-                notated("" + PITCH, "" + OTHER_PITCH), new Selected(FIRST_LINE, FIRST_ONLY), false),
-            new TieSelectionCase("a one-note line that the previous line cannot tie into, but that ties to the next",
-                notated("" + OTHER_PITCH, "" + PITCH, "" + PITCH), new Selected(SECOND_LINE, FIRST_ONLY), true),
+                notated("" + PITCH, "" + OTHER_PITCH), new Selected(FIRST_LINE, FIRST_ONLY), ineligible()),
+            new TieSelectionCase("a one-note line that only the previous line can tie to",
+                notated("" + PITCH, "" + PITCH, "" + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY),
+                adds(FIRST_LINE)),
+            new TieSelectionCase("a one-note line that only the next line can tie to",
+                notated("" + OTHER_PITCH, "" + PITCH, "" + PITCH), new Selected(SECOND_LINE, FIRST_ONLY),
+                adds(SECOND_LINE)),
+            new TieSelectionCase("a one-note line with a tie in and a tie out",
+                notated("" + PITCH, "" + PITCH, "" + PITCH), new Selected(SECOND_LINE, FIRST_ONLY),
+                adds(FIRST_LINE)),
             new TieSelectionCase("a one-note line that neither neighboring line can tie to",
-                notated("" + OTHER_PITCH, "" + PITCH, "" + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY), false)
-        );
-    }
-
-    /**
-     * A one-note line between two others, and the tie across its edges.
-     *
-     * @param description the ties the note can take part in, as the test's display name
-     * @param song        builds the song
-     * @param anchorLine  the index of the line whose note anchors the tie, or {@code null} when there is
-     *                    no tie
-     */
-    private record BoundaryTieCase(String description, Supplier<Song> song, @Nullable Integer anchorLine) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("boundaryTieCases")
-    void testTheTieAcrossAnEdgeOfAOneNoteLineIsTheTieInBeforeTheTieOut(BoundaryTieCase testCase) {
-        var song = testCase.song().get();
-        var tie = RangeQueries.boundaryTieAt(song.getLine(SECOND_LINE), FIRST_ELEMENT);
-        var anchorLine = testCase.anchorLine();
-
-        if (anchorLine == null) {
-            assertThat(tie).isNull();
-            return;
-        }
-
-        assertThat(tie).isNotNull();
-        assertThat(tie.anchor()).isSameAs(song.getLine(anchorLine).getElement(FIRST_ELEMENT));
-        assertThat(tie.end()).isSameAs(song.getLine(anchorLine + 1).getElement(FIRST_ELEMENT));
-    }
-
-    static Stream<BoundaryTieCase> boundaryTieCases() {
-        return Stream.of(
-            new BoundaryTieCase("only a tie in",
-                notated("" + PITCH, "" + PITCH, "" + OTHER_PITCH), FIRST_LINE),
-            new BoundaryTieCase("only a tie out",
-                notated("" + OTHER_PITCH, "" + PITCH, "" + PITCH), SECOND_LINE),
-            new BoundaryTieCase("a tie in and a tie out",
-                notated("" + PITCH, "" + PITCH, "" + PITCH), FIRST_LINE),
-            new BoundaryTieCase("no tie",
-                notated("" + OTHER_PITCH, "" + PITCH, "" + OTHER_PITCH), null)
+                notated("" + OTHER_PITCH, "" + PITCH, "" + OTHER_PITCH), new Selected(SECOND_LINE, FIRST_ONLY),
+                ineligible())
         );
     }
 
@@ -206,38 +200,35 @@ class RangeQueriesTest extends UnitTest {
      * @param song        builds the song
      * @param line        the index of the note's line
      * @param index       the index of the note in its line
-     * @param anchorLine  the index of the line whose first note anchors the tie to add, or
-     *                    {@code null} when no tie can end on the note
+     * @param expected    the toggle
      */
     private record TieCandidateCase(
-        String description, Supplier<Song> song, int line, int index, @Nullable Integer anchorLine
+        String description, Supplier<Song> song, int line, int index, ExpectedToggle expected
     ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tieCandidateCases")
     void testTheTieCandidateOfANoteIsForATieThatEndsOnIt(TieCandidateCase testCase) {
         var song = testCase.song().get();
-        var anchorLine = testCase.anchorLine();
-        var expected = anchorLine == null
-            ? new RangeQueries.TieToggle.Ineligible()
-            : new RangeQueries.TieToggle.Add((NoteElement) song.getLine(anchorLine).getElement(FIRST_ELEMENT));
 
         assertThat(RangeQueries.tieToggleWithPredecessor(song.getLine(testCase.line()), testCase.index()))
-            .isEqualTo(expected);
+            .isEqualTo(testCase.expected().apply(song));
     }
 
     static Stream<TieCandidateCase> tieCandidateCases() {
         return Stream.of(
             new TieCandidateCase("an adjacent pair",
-                notated(PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, FIRST_LINE),
+                notated(PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, adds(FIRST_LINE)),
+            new TieCandidateCase("a tied pair",
+                notated(PITCH + " ~ " + PITCH), FIRST_LINE, SECOND_ELEMENT, removes(FIRST_LINE)),
             new TieCandidateCase("a pair around a barline",
-                notated(PITCH + " | " + PITCH), FIRST_LINE, THIRD_ELEMENT, FIRST_LINE),
+                notated(PITCH + " | " + PITCH), FIRST_LINE, THIRD_ELEMENT, adds(FIRST_LINE)),
             new TieCandidateCase("a tie back to the previous line",
-                notated("" + PITCH, "" + PITCH), SECOND_LINE, FIRST_ELEMENT, FIRST_LINE),
+                notated("" + PITCH, "" + PITCH), SECOND_LINE, FIRST_ELEMENT, adds(FIRST_LINE)),
             new TieCandidateCase("only a tie forward to the next line",
-                notated("" + PITCH, "" + PITCH), FIRST_LINE, FIRST_ELEMENT, null),
+                notated("" + PITCH, "" + PITCH), FIRST_LINE, FIRST_ELEMENT, ineligible()),
             new TieCandidateCase("a grace note",
-                notated(PITCH + " g" + PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, null)
+                notated(PITCH + " g" + PITCH + " " + PITCH), FIRST_LINE, SECOND_ELEMENT, ineligible())
         );
     }
 
@@ -258,55 +249,53 @@ class RangeQueriesTest extends UnitTest {
     }
 
     /**
-     * A selected line, and what the trill toggle answers for it.
+     * A selection on a line that has a trill over its first element or none, and what the trill
+     * toggle does for it.
      *
      * @param description the selection, as the test's display name
      * @param elements    makes the line's elements, in order; the whole line is selected
-     * @param trilled     the range the trill covers, or {@code null} when it is refused
-     * @param reason      the refusal, or {@code null} when it is not
+     * @param trilled     whether a trill already stands on the first element
+     * @param expected    the kind of toggle
      */
-    private record TrillSelectionCase(
+    private record TrillToggleCase(
         String description,
         Supplier<List<StaffElement>> elements,
-        @Nullable ElementRange trilled,
-        @Nullable ChangeReason reason
+        ExistingTrill trilled,
+        Class<? extends RangeQueries.TrillToggle> expected
     ) {}
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("trillSelectionCases")
-    void testATrillCoversTheSelectionFromItsFirstPitchedNoteToItsLast(TrillSelectionCase testCase) {
-        var line = lineOf(testCase.elements().get().toArray(StaffElement[]::new));
-        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
-        var answer = RangeQueries.trillOver(selection);
-        var trilled = testCase.trilled();
-
-        if (trilled == null) {
-            assertThat(answer).isInstanceOf(Spanning.Refused.class);
-            assertThat(((Spanning.Refused<Trill>) answer).reason()).isEqualTo(testCase.reason());
-            return;
-        }
-
-        assertThat(answer).isInstanceOf(Spanning.Spanned.class);
-
-        var trill = ((Spanning.Spanned<Trill>) answer).span();
-
-        assertThat(trill.getAnchorElement()).isSameAs(line.getElement(trilled.begin()));
-        assertThat(trill.getEndElement()).isSameAs(line.getElement(trilled.end()));
+    private enum ExistingTrill {
+        NONE,
+        ON_FIRST_ELEMENT
     }
 
-    static Stream<TrillSelectionCase> trillSelectionCases() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("trillToggleCases")
+    void testTheTrillToggleRemovesAnOverlappedTrillEvenWhereItCouldNotAddOne(TrillToggleCase testCase) {
+        var line = songLineOf(testCase.elements().get().toArray(StaffElement[]::new));
+
+        if (testCase.trilled() == ExistingTrill.ON_FIRST_ELEMENT) {
+            addInEdit(line.getSong(), () -> trillOver(line, FIRST_ONLY));
+        }
+
+        var selection = new ElementRangeInLine(line, wholeRangeOf(line));
+
+        assertThat(RangeQueries.trillToggle(selection)).isInstanceOf(testCase.expected());
+    }
+
+    static Stream<TrillToggleCase> trillToggleCases() {
+        Supplier<List<StaffElement>> notes = () -> List.of(quaver(), quaver());
+        Supplier<List<StaffElement>> notesAroundARest = () -> List.of(quaver(), crotchetRest(), quaver());
+
         return Stream.of(
-            new TrillSelectionCase("notes only",
-                () -> List.of(quaver(), quaver(), quaver()), new ElementRange(0, 2), null),
-            new TrillSelectionCase("a rest before the first note and a barline after the last",
-                () -> List.of(crotchetRest(), quaver(), quaver(), singleBarline()), new ElementRange(1, 2), null),
-            new TrillSelectionCase("a breath mark before a single note",
-                () -> List.of(breathMark(), quaver()), new ElementRange(1, 1), null),
-            new TrillSelectionCase("no pitched note",
-                () -> List.of(crotchetRest(), crotchetRest()), null, ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
-            new TrillSelectionCase("a rest between the first note and the last",
-                () -> List.of(crotchetRest(), quaver(), crotchetRest(), quaver()),
-                null, ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
+            new TrillToggleCase("notes with no trill", notes, ExistingTrill.NONE,
+                RangeQueries.TrillToggle.Add.class),
+            new TrillToggleCase("notes that overlap a trill", notes, ExistingTrill.ON_FIRST_ELEMENT,
+                RangeQueries.TrillToggle.Remove.class),
+            new TrillToggleCase("a rest between two notes", notesAroundARest, ExistingTrill.NONE,
+                RangeQueries.TrillToggle.Ineligible.class),
+            new TrillToggleCase("a rest between two notes, overlapping a trill", notesAroundARest,
+                ExistingTrill.ON_FIRST_ELEMENT, RangeQueries.TrillToggle.Remove.class)
         );
     }
 
@@ -347,6 +336,8 @@ class RangeQueriesTest extends UnitTest {
                 () -> songLineOf(quaver(), singleBarline(), quaver(), quaver()), FIRST_FOUR, Set.of(), null),
             new TupletSelectionCase("part of a triplet",
                 RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_TWO, Set.of(), TupletGrade.TRIPLET),
+            new TupletSelectionCase("a triplet and the note after it",
+                RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_FOUR, Set.of(), TupletGrade.TRIPLET),
             new TupletSelectionCase("exactly one triplet",
                 RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_THREE,
                 GRADES_OF_THREE_QUAVERS, TupletGrade.TRIPLET),
@@ -367,7 +358,7 @@ class RangeQueriesTest extends UnitTest {
     }
 
     private static Line lineWithTripletOverFirstThree() {
-        var line = songLineOf(quaver(), quaver(), quaver());
+        var line = songLineOf(quaver(), quaver(), quaver(), quaver());
         addInEdit(line.getSong(), () -> tripletOver(line, FIRST_THREE, NoteValue.EIGHTH));
 
         return line;

@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.Beam;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
@@ -75,7 +76,8 @@ public final class MusicEditOperations {
 
     /**
      * A selection inside a beam removes the whole beam, unlike
-     * {@link #toggleBeamWithPredecessor}, which breaks it.
+     * {@link #toggleBeamWithPredecessor}, which breaks it. Adding a beam absorbs every beam it
+     * overlaps.
      */
     public void toggleBeaming() {
         var elementRange = requireSelectedRange();
@@ -132,6 +134,10 @@ public final class MusicEditOperations {
         }
     }
 
+    /**
+     * The tie is one that ends on the inserted element, as
+     * {@link RangeQueries#tieToggleWithPredecessor} chooses it.
+     */
     public static EditResult toggleTieWithPredecessor(EditModeManager.Insertion insertion) {
         return makeTieToggle(
             RangeQueries.tieToggleWithPredecessor(insertion.line(), insertion.elementIndex()));
@@ -155,6 +161,10 @@ public final class MusicEditOperations {
         };
     }
 
+    /**
+     * True also when the line has no room for the glissando; the toggle then shows an error and
+     * changes nothing.
+     */
     public boolean canToggleGlissando() {
         var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleGlissando(range);
@@ -189,7 +199,10 @@ public final class MusicEditOperations {
         return applySlides(range.line(), new int[] { sourceIndex }, Slide.GLISSANDO, lyricMeasurement);
     }
 
-    /** True also when the line has no room for the falls; the toggle then refuses. */
+    /**
+     * True also when the line has no room for the falls; the toggle then shows an error and
+     * changes nothing.
+     */
     public boolean canToggleFall() {
         var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.canToggleFall(range);
@@ -279,20 +292,22 @@ public final class MusicEditOperations {
     }
 
     /**
-     * Does nothing when the selection is exactly a tuplet of {@code grade}. Deleting a tuplet is
-     * not a toggle. The removal of a replaced tuplet is not reported.
+     * The caller must have {@link #tupletToggleInfo()} offer {@code grade} among its valid grades,
+     * or have a selection that is, grace notes at its ends aside, exactly a tuplet of
+     * {@code grade}. In the second case this does nothing: it never deletes a tuplet. The removal
+     * of a replaced tuplet is not reported.
      */
     public void toggleTuplet(TupletGrade grade) {
         switch (RangeQueries.tupletOverlap(requireSelectedRange())) {
             case RangeQueries.TupletOverlap.NoSite() ->
                 throw RuntimeError.exit("the selection cannot hold a tuplet");
             case RangeQueries.TupletOverlap.NoTuplet(var site) -> placeTuplet(site, grade, null);
-            case RangeQueries.TupletOverlap.Covers(var site, var existing) when existing.getGrade() != grade ->
+            case RangeQueries.TupletOverlap.Matches(var site, var existing) when existing.getGrade() != grade ->
                 placeTuplet(site, grade, existing);
-            case RangeQueries.TupletOverlap.Covers _ -> {
+            case RangeQueries.TupletOverlap.Matches _ -> {
             }
-            case RangeQueries.TupletOverlap.PartlyInside _ ->
-                throw RuntimeError.exit("the selection holds part of a tuplet");
+            case RangeQueries.TupletOverlap.Conflicts _ ->
+                throw RuntimeError.exit("the selection does not match the tuplet it shares elements with");
         }
     }
 
@@ -313,6 +328,12 @@ public final class MusicEditOperations {
         });
     }
 
+    /**
+     * The caller must have {@link #resolveHairpinAction} answer
+     * {@link RangeQueries.HairpinResolution.Applicable} for {@code kind}. Each text dynamic
+     * between the two ends of the hairpin is removed, without a report; one on either end note
+     * stays.
+     */
     public void addHairpinToSelection(Hairpin.Kind kind) {
         var elementRange = requireSelectedRange();
 
@@ -367,6 +388,10 @@ public final class MusicEditOperations {
         return (range != null) && RangeQueries.canModifyStemDirection(range);
     }
 
+    /**
+     * Notes outside the selection turn too when a {@link StemGroup} of a selected note holds them.
+     * {@link #autoStemDirection} has the same reach.
+     */
     public void flipStemDirection() {
         modifyStemDirection(StemDirectionChange.FLIP);
     }
@@ -380,7 +405,7 @@ public final class MusicEditOperations {
         return (range != null) && RangeQueries.canToggleTrill(range);
     }
 
-    /** True when the toggle would remove a trill. */
+    /** True when {@link #toggleTrill} would remove a trill. */
     public boolean selectionHasTrill() {
         var range = coordinator.getRangeInLine();
         return (range != null) && RangeQueries.trillToggle(range) instanceof RangeQueries.TrillToggle.Remove;

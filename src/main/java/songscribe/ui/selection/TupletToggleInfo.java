@@ -27,11 +27,12 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.TupletGrade;
 
 /**
- * What the tuplet menu shows for a selection: {@link RangeQueries#tupletToggleInfo}'s answer.
- * It enables and checks the menu items only; the edit asks its own question when it runs.
+ * What the tuplet menu shows for a selection: the grades it enables and the one it checks.
  *
- * @param validGrades   empty when the selection holds part of a tuplet
- * @param existingGrade {@code null} when the selection holds no element of a tuplet
+ * @param validGrades   empty when the selection can take no grade, as when it shares elements
+ *                      with a tuplet and is not exactly that tuplet
+ * @param existingGrade {@code null} when no selected element other than a grace note belongs to a
+ *                      tuplet
  */
 public record TupletToggleInfo(Set<TupletGrade> validGrades, @Nullable TupletGrade existingGrade) {
 

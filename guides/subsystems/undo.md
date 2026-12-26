@@ -6,7 +6,6 @@ Read `ModificationSession` first.
 
 - `ModificationSession`
 - `EditOutcome`
-- `EditAnswer`
 - `songscribe.message.mutation`
 - `ModificationRule`
 - `ModificationRules`

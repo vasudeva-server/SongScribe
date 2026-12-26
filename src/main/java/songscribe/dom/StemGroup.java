@@ -40,7 +40,7 @@ public sealed interface StemGroup {
      * of the other notes of a beam are not followed, because those notes turn only as part of the
      * beam.
      *
-     * @param elements elements of one line
+     * @param elements elements that are each on a line
      */
     static Set<StemGroup> groupsOf(List<? extends StaffElement> elements) {
         var groups = new LinkedHashSet<StemGroup>();

@@ -26,16 +26,26 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.Direction;
+import songscribe.dom.DynamicAttachment;
+import songscribe.dom.DynamicAttachment.DynamicType;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.Tuplet;
+import songscribe.dom.TupletGrade;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.selection.SelectionCoordinator;
 
@@ -44,16 +54,21 @@ import static org.mockito.Mockito.mock;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.tripletOver;
 
 /**
  * When the user flips the stems of the selection or returns them to automatic, a beam turns as a
  * whole, and a tied note turns the note at the other end of its tie when neither is in a beam. A
  * beam and a note outside it do not turn each other, also when a tie joins them.
+ * <p>
+ * What an added hairpin or a replacing tuplet takes away is not reported to the user.
  */
 class MusicEditOperationsTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
+
+    private static final ElementRange THREE_NOTES = new ElementRange(0, 2);
 
     private SelectionCoordinator coordinator;
     private MusicEditOperations operations;
@@ -145,6 +160,46 @@ class MusicEditOperationsTest extends UnitTest {
         operations.autoStemDirection();
 
         assertOpposedTo(flipped, song, testCase.turned().elements(song));
+    }
+
+    @Test
+    void testAHairpinAddedOverDynamicsRemovesTheInteriorOnesWithoutAReport() {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        song.withModification(() -> {
+            for (var element : line.getElements()) {
+                line.write(element, new ElementWrite.PutAttachment(new DynamicAttachment(DynamicType.FORTE)));
+            }
+        });
+        coordinator.selectRange(line, THREE_NOTES);
+
+        ReportRecorder.whileRecording(recorder -> {
+            operations.addHairpinToSelection(Hairpin.Kind.CRESCENDO);
+
+            assertThat(recorder.reports()).isEmpty();
+        });
+
+        assertThat(line.getElements(THREE_NOTES))
+            .extracting(element -> element.findAttachment(AttachmentKind.DYNAMIC) != null)
+            .containsExactly(true, false, true);
+    }
+
+    @Test
+    void testATupletThatReplacesAnotherIsNotReported() {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
+        coordinator.selectRange(line, THREE_NOTES);
+
+        ReportRecorder.whileRecording(recorder -> {
+            operations.toggleTuplet(TupletGrade.SEXTUPLET);
+
+            assertThat(recorder.reports()).isEmpty();
+        });
+
+        assertThat(line.spanRegistry().findSpans(Tuplet.class))
+            .extracting(Tuplet::getGrade)
+            .containsExactly(TupletGrade.SEXTUPLET);
     }
 
     private void flipEveryNote(Song song) {

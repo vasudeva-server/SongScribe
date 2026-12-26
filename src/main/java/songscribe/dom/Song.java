@@ -22,7 +22,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -550,7 +549,7 @@ public final class Song {
      * <p>The song refuses an edit that leaves the speed outside the range of
      * {@link QuarterNotesPerMinute} at any element. It judges only when the outermost bracket
      * closes, so nothing here tells the caller of a refusal: a caller that acts on it opens the
-     * outermost bracket with {@link #edit} or {@link #editForResult}. A change that {@code body}
+     * outermost bracket with {@link #edit}. A change that {@code body}
      * makes to state outside the song goes through {@link #whenAccepted}.
      *
      * @effects a refused edit leaves the song as it was before the outermost bracket opened, posts
@@ -589,18 +588,6 @@ public final class Song {
      */
     public EditOutcome edit(@Nullable OpName label, Runnable body) {
         return modifications.edit(label, body);
-    }
-
-    /**
-     * As {@link #edit}, under the same obligations and with the same refusal, for a caller that
-     * also needs a value from {@code body}.
-     *
-     * @return the value of {@code body}, or that the song refused the edit; during a load, always
-     *     the value
-     * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
-     */
-    public <T> EditAnswer<T> editForResult(Supplier<T> body) {
-        return modifications.editForResult(body);
     }
 
     /**

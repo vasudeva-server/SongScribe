@@ -18,16 +18,17 @@ Tests:
 - `src/test/java/songscribe/ui/selection/RangeQueriesTest.java`
 - `src/test/java/songscribe/ui/MusicEditOperationsTest.java`
 
-`TupletToggleInfo` and `EditResult` have no test class.
+`TupletToggleInfo` and `EditResult` have no test class. Steps 4 to 6 also changed
+`dom/HairpinDynamicRuleTest`, `dom/BeamTest`, `dom/TrillTest` and `dom/EditRefusalTest`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -102,14 +103,23 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 5.** **`Song.editForResult` has no production caller.** `ide_find_references` answers
-  `EditRefusalTest`, the mock of `UnitTest.minimalSongMock`, and a Javadoc link in
-  `Song.withModification`.
-- **→ Step 5.** No test covers `HairpinDynamicRule`, in an edit or in a load (`SongLoad.run`, the
-  `DYNAMICS_REMOVED` invariant).
-
 ## Domain promises decided
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+`RangeQueries.tupletToggleInfo`
+
+  Proposing: when the selection holds a whole tuplet and at least one more note (for example a triplet
+  and the eighth note after it), the tuplet menu offers no grade, and shows the grade of that tuplet as
+  current. The same holds when the selection crosses one end of a tuplet.
+
+  Today: the same, so the proposal is a description.
+
+  Also defensible: the menu offers each grade that fits the whole selection, and the new tuplet
+  replaces the one inside it.
+
+  Not settled: no line in *Settled promises*. The Javadoc and the tests at the start commit say only
+  that a selection that holds *part* of a tuplet offers none, and `git log -S'PartlyInside'` and
+  `git log --grep=tuplet` show no commit that decided the case of a whole tuplet and more.

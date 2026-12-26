@@ -44,8 +44,8 @@ import songscribe.dom.TupletValidator;
 /**
  * What a run of elements on a line may become.
  * <p>
- * Every answer is a pure function of {@code (line, begin, end)}; none reads or writes what is
- * currently selected.
+ * No answer depends on what is selected. An answer holds for the song as it is when asked, so do
+ * not keep one across an edit.
  */
 public final class RangeQueries {
 
@@ -69,17 +69,8 @@ public final class RangeQueries {
         return range.range().size() == 1 && range.line().takesBeatChangeAt(range.range().begin());
     }
 
-    /**
-     * The tie across an edge of {@code line} that the note at {@code index} can take part in. The
-     * tie in from the previous line comes first: it is the answer when {@code index} is the line's
-     * first element that is not a legal tie separator, and that tie holds. Otherwise the answer is
-     * the tie out to the next line, when {@code index} is the line's last such element and that
-     * tie holds. A tie holds when {@link Tie#judge} gives {@link Tie.Judgment.Holds} for its
-     * anchor.
-     *
-     * @return {@code null} when the element at {@code index} is not a note, or neither tie holds
-     */
-    public static @Nullable Tie boundaryTieAt(Line line, int index) {
+    /** @return {@code null} when no tie that holds across an edge of {@code line} is at {@code index} */
+    private static @Nullable Tie boundaryTieAt(Line line, int index) {
         if (!(line.getElement(index) instanceof NoteElement note)) {
             return null;
         }
@@ -144,13 +135,6 @@ public final class RangeQueries {
         return !(beamToggle(elementRange) instanceof BeamToggle.Ineligible);
     }
 
-    /**
-     * Whether the tie toggle can add or remove a tie for {@code range}. A selection of two or
-     * three elements is accepted when its first element is the anchor of a tie that holds
-     * ({@link Tie#judge} gives {@link Tie.Judgment.Holds}), that tie ends on its last element, and
-     * no beam holds both notes of that tie. A single selected element is accepted when
-     * {@link #boundaryTieAt} gives a tie for it. Every other selection is refused.
-     */
     public static boolean canToggleTie(ElementRangeInLine range) {
         return !(tieToggle(range) instanceof TieToggle.Ineligible);
     }
@@ -172,7 +156,21 @@ public final class RangeQueries {
         record Ineligible() implements TieToggle {}
     }
 
-    /** What the tie toggle does for {@code range}, which {@link #canToggleTie} describes. */
+    /**
+     * Which tie a selection names, and what the toggle does with it. A tie holds when
+     * {@link Tie#judge} gives {@link Tie.Judgment.Holds} for its anchor.
+     * <p>
+     * A selection of two or three elements names the tie that holds on its first element, when
+     * that tie ends on its last element and no beam holds both of its notes. A single selected
+     * element names the tie in from the previous line, when the element is the line's first that
+     * is not a legal tie separator and that tie holds. Otherwise it names the tie out to the next
+     * line, when the element is the line's last such element and that tie holds. Every other
+     * selection names no tie.
+     *
+     * @return {@link TieToggle.Remove} when the two notes of the named tie are tied,
+     *     {@link TieToggle.Add} when they are not, and {@link TieToggle.Ineligible} when the
+     *     selection names no tie
+     */
     public static TieToggle tieToggle(ElementRangeInLine range) {
         var line = range.line();
         var bounds = range.range();
@@ -209,6 +207,7 @@ public final class RangeQueries {
      * separator. A tie into the next line is never taken.
      *
      * @param index an index of {@code line}
+     * @return {@link TieToggle.Ineligible} when no tie can end on the element
      */
     public static TieToggle tieToggleWithPredecessor(Line line, int index) {
         var adjacent = tieToggleEndingAt(line, index, TIE_SELECTION_SIZE_WITHOUT_SEPARATOR);
@@ -249,9 +248,12 @@ public final class RangeQueries {
     }
 
     /**
-     * {@code null} when the range is ineligible. A single selected element is read as the
-     * glissando's target (its source is the element before it), a pair as source and target in
-     * order. Removing an existing glissando is never blocked.
+     * A single selected element is read as the glissando's target (its source is the element
+     * before it), a pair as source and target in order. Adding a glissando needs two pitched
+     * notes that sound different pitches. Removing an existing glissando is never blocked.
+     *
+     * @return the index of the glissando's first note, or {@code null} when the range is
+     *     ineligible
      */
     public static @Nullable Integer glissandoSourceIndex(ElementRangeInLine range) {
         var line = range.line();
@@ -290,8 +292,9 @@ public final class RangeQueries {
     }
 
     /**
-     * Includes any element that already carries a fall, whatever its type, so one from a
-     * MusicXML import can still be toggled off.
+     * @return the indices of the elements of {@code range} that the fall toggle acts on: every
+     *     pitched note, and every element that already carries a fall, whatever its type, so that
+     *     a fall from a MusicXML file can still be removed
      */
     public static int[] fallIndices(ElementRangeInLine range) {
         var line = range.line();
@@ -319,10 +322,15 @@ public final class RangeQueries {
 
         record NoTuplet(Tuplet.Site site) implements TupletOverlap {}
 
-        record Covers(Tuplet.Site site, Tuplet tuplet) implements TupletOverlap {}
+        record Matches(Tuplet.Site site, Tuplet tuplet) implements TupletOverlap {}
 
-        /** @param tuplet the tuplet of the first range element that belongs to one */
-        record PartlyInside(Tuplet tuplet) implements TupletOverlap {}
+        /**
+         * The site shares elements with a tuplet and is not exactly its range; it can be inside
+         * the tuplet, hold the whole tuplet, or cross one of its ends.
+         *
+         * @param tuplet the tuplet of the first element of the site that belongs to one
+         */
+        record Conflicts(Tuplet tuplet) implements TupletOverlap {}
     }
 
     public static TupletOverlap tupletOverlap(ElementRangeInLine elementRange) {
@@ -346,8 +354,8 @@ public final class RangeQueries {
 
             if (tuplet != null) {
                 return tuplet.range().equals(range)
-                    ? new TupletOverlap.Covers(site, tuplet)
-                    : new TupletOverlap.PartlyInside(tuplet);
+                    ? new TupletOverlap.Matches(site, tuplet)
+                    : new TupletOverlap.Conflicts(tuplet);
             }
         }
 
@@ -356,16 +364,17 @@ public final class RangeQueries {
 
     /**
      * A grade is offered only when {@link Tuplet#spanning} accepts it under
-     * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. A selection
-     * holding part of a tuplet offers none, since a new tuplet would destroy it.
+     * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. A selection that
+     * {@link TupletOverlap.Conflicts} with a tuplet offers none, since a new tuplet would destroy
+     * that one.
      */
     public static TupletToggleInfo tupletToggleInfo(ElementRangeInLine elementRange) {
         return switch (tupletOverlap(elementRange)) {
             case TupletOverlap.NoSite() -> TupletToggleInfo.NONE;
             case TupletOverlap.NoTuplet(var site) -> new TupletToggleInfo(validGradesAt(site), null);
-            case TupletOverlap.Covers(var site, var tuplet) ->
+            case TupletOverlap.Matches(var site, var tuplet) ->
                 new TupletToggleInfo(validGradesAt(site), tuplet.getGrade());
-            case TupletOverlap.PartlyInside(var tuplet) -> new TupletToggleInfo(Set.of(), tuplet.getGrade());
+            case TupletOverlap.Conflicts(var tuplet) -> new TupletToggleInfo(Set.of(), tuplet.getGrade());
         };
     }
 
@@ -478,7 +487,7 @@ public final class RangeQueries {
      * </ul>
      *
      * @param elementRange the elements the hairpin would cover
-     * @param kind      the hairpin kind the menu item adds
+     * @param kind         the hairpin kind the menu item adds
      */
     public static HairpinResolution resolveHairpin(ElementRangeInLine elementRange, Hairpin.Kind kind) {
         var range = elementRange.range();
@@ -507,14 +516,6 @@ public final class RangeQueries {
         return Ending.spanningContentOf(elementRange.line(), elementRange.range());
     }
 
-    /**
-     * Rests and barlines before the first pitched note or after the last do not refuse the trill. A
-     * run with no pitched note is refused.
-     */
-    public static Spanning<Trill> trillOver(ElementRangeInLine elementRange) {
-        return Trill.spanningContentOf(elementRange.line(), elementRange.range());
-    }
-
     /** What the trill toggle does. */
     public sealed interface TrillToggle {
 
@@ -527,20 +528,23 @@ public final class RangeQueries {
         record Ineligible() implements TrillToggle {}
     }
 
+    /**
+     * A selection that overlaps a trill removes it, also when the selection could not carry a
+     * trill. Otherwise a new trill is judged as {@link Trill#spanningContentOf} judges the
+     * selection.
+     */
     public static TrillToggle trillToggle(ElementRangeInLine elementRange) {
-        if (elementRange.line().spanRegistry().hasTrillOverlapping(elementRange.range())) {
+        var line = elementRange.line();
+
+        if (line.spanRegistry().hasTrillOverlapping(elementRange.range())) {
             return new TrillToggle.Remove();
         }
 
-        return trillOver(elementRange) instanceof Spanning.Spanned<Trill>(var trill, var _)
+        return Trill.spanningContentOf(line, elementRange.range()) instanceof Spanning.Spanned<Trill>(var trill, var _)
             ? new TrillToggle.Add(trill)
             : new TrillToggle.Ineligible();
     }
 
-    /**
-     * True also for a selection {@link #trillOver} refuses that overlaps a trill, because the
-     * toggle must still remove that trill.
-     */
     public static boolean canToggleTrill(ElementRangeInLine elementRange) {
         return !(trillToggle(elementRange) instanceof TrillToggle.Ineligible);
     }

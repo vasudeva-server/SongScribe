@@ -21,7 +21,6 @@ package songscribe.dom;
 
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -83,11 +82,6 @@ final class LoadSession extends ModificationSession {
     EditOutcome edit(@Nullable OpName label, Runnable body) {
         body.run();
         return EditOutcome.ACCEPTED;
-    }
-
-    @Override
-    <T> EditAnswer<T> editForResult(Supplier<T> body) {
-        return new EditAnswer.Accepted<>(body.get());
     }
 
     @Override
