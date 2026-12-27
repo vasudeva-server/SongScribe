@@ -27,7 +27,6 @@ Read `LyricChain` first.
 - `ActiveScriptDidChangeNotification`
 - `LyricEditor`
 - `EditLyricAction`
-- `LyricsContext`
 - `LyricLayoutBuilder`
 - `LyricBoxLayout`
 - `LyricConnectorLayout`

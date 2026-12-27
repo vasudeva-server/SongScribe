@@ -31,7 +31,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
-import javax.swing.SpinnerModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.text.JTextComponent;
 
@@ -43,6 +42,7 @@ import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.dom.ViewPx;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
@@ -62,7 +62,7 @@ import songscribe.ui.component.Rows;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
 
-final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettingsOutput>.ValidatingTab {
+final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettings>.ValidatingTab {
 
     private static final Columns NUMBER_FIELD_COLUMNS = new Columns(3);
 
@@ -86,11 +86,19 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     private final Property<String> title =
         Controls.text(titleField, Timing.WHILE_TYPING, SongTitle::cleanedText);
 
-    // The title-font chooser's description label. The title font is this tab's own
-    // context — no Swing component holds it — so titleFont is where it lives, and
-    // the label and the preview are both written from it.
-    private final FontSettingRow.DescriptionLabel titleFontLabel = FontSettingRow.createFontDescriptionLabel();
-    private final SpinnerModel takeFirstWordsSpinnerModel =
+    private final FontSettingRow titleFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        FontSettingRow.Spec.captionedFont(
+            FontKey.TITLE,
+            new FontSettingRow.Names(
+                SongSettingsDialog.TITLE_FONT_LABEL,
+                SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.TITLE_FONT_RESET_BUTTON
+            )
+        )
+    );
+    private final SpinnerNumberModel takeFirstWordsSpinnerModel =
         new SpinnerNumberModel(TAKE_FIRST_WORDS_DEFAULT, TAKE_FIRST_WORDS_MIN, TAKE_FIRST_WORDS_MAX, 1);
 
     private final JButton takeButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAKE));
@@ -99,7 +107,18 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     private final BaseTextField subtitleField = new BaseTextField(TITLE_FIELD_COLUMNS);
     private final Property<String> subtitle =
         Controls.text(subtitleField, Timing.WHILE_TYPING, text -> new SongSubtitle(text).text());
-    private final FontSettingRow.DescriptionLabel subtitleFontLabel = FontSettingRow.createFontDescriptionLabel();
+    private final FontSettingRow subtitleFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        FontSettingRow.Spec.captionedFont(
+            FontKey.SUBTITLE,
+            new FontSettingRow.Names(
+                SongSettingsDialog.SUBTITLE_FONT_LABEL,
+                SongSettingsDialog.SUBTITLE_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON
+            )
+        )
+    );
     private final TitlePreview subtitlePreview = new TitlePreview(TitleKind.SUBTITLE);
 
     // The page-colored rows the two previews sit in. Fields rather than locals in
@@ -107,11 +126,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     // which runs before the layout is built.
     private final FixedWidthPreviewRow titlePreviewRow = new FixedWidthPreviewRow(titlePreview);
     private final FixedWidthPreviewRow subtitlePreviewRow = new FixedWidthPreviewRow(subtitlePreview);
-
-    // The two stated fonts. Seeded with the built-in defaults, which the chooser rows
-    // need something to answer with before populate replaces them on every opening.
-    private final ValueProperty<DocumentFont> titleFont;
-    private final ValueProperty<DocumentFont> subtitleFont;
 
     // Whether the subtitle preview is currently collapsed (empty). A ValueProperty
     // notifies only on a real change, so the effect over it re-packs the dialog on
@@ -135,7 +149,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         subtitleField.setName(SongSettingsDialog.SUBTITLE_FIELD);
         titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
         subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
-        titleFontLabel.setName(SongSettingsDialog.TITLE_FONT_LABEL);
         takeButton.setName(SongSettingsDialog.TAKE_BUTTON);
         takeButton.addActionListener(_ -> takeTitleFromLyrics());
 
@@ -145,19 +158,14 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         // what holds the area to that many lines.
         MaxLinesFilter.install(titleField, SongTitle.LINE_BUDGET);
 
-        // Seeded because FontSettingRow.create captures titleFont::get during initContents();
-        // populate replaces both on every opening.
-        titleFont = new ValueProperty<>(FontKey.TITLE.builtInFont());
-        subtitleFont = new ValueProperty<>(FontKey.SUBTITLE.builtInFont());
-
         // A song has to have a title, so OK is unavailable while the field is blank. The
         // condition reads the property, which follows the document, so it answers to a
         // paste or a cut as readily as to typing — where titleField's own guard speaks
         // only once focus leaves.
         requireValid(bindings().computed(() -> !cleanedTitle().isEmpty()));
 
-        // Each preview sizes itself to its text and is centered in a PreviewRow, which carries
-        // the page colour and is one score line wide.
+        // Each preview sizes itself to its text and is centered in a FixedWidthPreviewRow, which
+        // carries the page colour and is one score line wide.
 
         // Both previews read the title and the subtitle as the song would hold them, and not what
         // the property answers: the property normalizes on focus loss, so a preview reading it raw
@@ -182,15 +190,13 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         // Both rows are as wide as the line the previews wrap at, so the wrap the user
         // sees is the wrap the page performs. Bound rather than set once, because the
         // width is the song's and arrives with populate.
-        WritableValue<Integer> titleRowWidthViewPx = titlePreviewRow::setLineWidthViewPx;
-        WritableValue<Integer> subtitleRowWidthViewPx = subtitlePreviewRow::setLineWidthViewPx;
-        dialogBindings.bind(titleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
-        dialogBindings.bind(subtitleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
+        WritableValue<ViewPx> titleRowWidth = titlePreviewRow::setLineWidth;
+        WritableValue<ViewPx> subtitleRowWidth = subtitlePreviewRow::setLineWidth;
+        dialogBindings.bind(titleRowWidth, wrapWidthSs, SongSettingsTitleTab::lineWidth);
+        dialogBindings.bind(subtitleRowWidth, wrapWidthSs, SongSettingsTitleTab::lineWidth);
 
-        dialogBindings.bind(Widgets.font(titlePreview), titleFont, DocumentFont::resolve);
-        dialogBindings.bind(Widgets.labelText(titleFontLabel), titleFont, FontSettingRow::describe);
-        dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFont, DocumentFont::resolve);
-        dialogBindings.bind(Widgets.labelText(subtitleFontLabel), subtitleFont, FontSettingRow::describe);
+        dialogBindings.bind(Widgets.font(titlePreview), titleFontRow.font(), DocumentFont::resolve);
+        dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFontRow.font(), DocumentFont::resolve);
     }
 
     @Override
@@ -200,7 +206,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         add(createSubtitleSection());
         addSectionGap();
 
-        // The background must match the page color so createPreviewSection's matte
+        // The background must match the page color so the preview section's matte
         // border bleeds correctly into the section border.
         var stackedPreview = new JPanel();
         stackedPreview.setLayout(new BoxLayout(stackedPreview, BoxLayout.Y_AXIS));
@@ -209,15 +215,15 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         stackedPreview.add(titlePreviewRow);
         stackedPreview.add(subtitlePreviewRow);
 
-        add(SongSettingsLayout.createPreviewSection(stackedPreview));
+        add(new SongSettingsPreviewSection(stackedPreview));
     }
 
     /**
      * At {@link ViewScale#NATURAL}, the scale the previews draw at, the row is as wide as the
      * line they wrap at.
      */
-    private static int lineWidthViewPx(Ss lineWidthSs) {
-        return ViewScale.NATURAL.toViewPx(lineWidthSs).sizePx();
+    private static ViewPx lineWidth(Ss lineWidthSs) {
+        return ViewScale.NATURAL.toViewPx(lineWidthSs);
     }
 
     /**
@@ -226,12 +232,12 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
      * height stays the preview's own, so an empty preview collapses the row instead of leaving a
      * colored band.
      */
-    static final class FixedWidthPreviewRow extends SongSettingsLayout.PreviewRow {
+    static final class FixedWidthPreviewRow extends SongSettingsPreviewRow {
 
         private final int horizontalPaddingViewPx =
             FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
 
-        private int lineWidthViewPx = 0;
+        private ViewPx lineWidth = new ViewPx(0);
 
         private FixedWidthPreviewRow(JComponent preview) {
             super(preview);
@@ -244,14 +250,14 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         }
 
         private int paddedWidthViewPx() {
-            return lineWidthViewPx + 2 * horizontalPaddingViewPx;
+            return lineWidth.sizePx() + 2 * horizontalPaddingViewPx;
         }
 
         /**
          * A width set after layout still takes effect.
          */
-        private void setLineWidthViewPx(int lineWidthViewPx) {
-            this.lineWidthViewPx = lineWidthViewPx;
+        private void setLineWidth(ViewPx lineWidth) {
+            this.lineWidth = lineWidth;
             revalidate();
         }
 
@@ -286,18 +292,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
 
         section.add(Gap.NORMAL.vertical());
 
-        section.add(FontSettingRow.create(
-            getMainFrame(),
-            new FontSettingRow.Spec(
-                titleFontLabel,
-                FontKey.TITLE,
-                titleFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.TITLE_FONT_RESET_BUTTON
-                )
-            )
-        ));
+        section.add(titleFontRow);
 
         section.add(Gap.LARGE.vertical());
         section.add(createTakePanel());
@@ -317,27 +312,14 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         ));
 
         section.add(Gap.NORMAL.vertical());
-        section.add(FontSettingRow.create(
-            getMainFrame(),
-            new FontSettingRow.Spec(
-                subtitleFontLabel,
-                FontKey.SUBTITLE,
-                subtitleFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.SUBTITLE_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON
-                )
-            )
-        ));
+        section.add(subtitleFontRow);
 
         UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 
     DocumentFonts withChosenFonts(DocumentFonts fonts) {
-        return fonts
-            .withFont(FontKey.TITLE, titleFont.get())
-            .withFont(FontKey.SUBTITLE, subtitleFont.get());
+        return subtitleFontRow.applyTo(titleFontRow.applyTo(fonts));
     }
 
     SongSubtitle getSongSubtitle() {
@@ -398,14 +380,15 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
      * Whatever is put in comes back out.
      */
     void populate(SongSettingsInput input) {
-        var metadata = input.metadata();
-        var fonts = input.fonts();
+        var settings = input.settings();
+        var metadata = settings.metadata();
+        var fonts = settings.fonts();
 
         // First: the Take button's enablement at the end of this method reads it.
-        lyricWords = input.lyrics().words();
+        lyricWords = input.lyricWords();
         wrapWidthSs.set(input.lineWidthSs());
-        titleFont.set(fonts.get(FontKey.TITLE));
-        subtitleFont.set(fonts.get(FontKey.SUBTITLE));
+        titleFontRow.show(fonts);
+        subtitleFontRow.show(fonts);
         number.set(metadata.number().text());
         title.set(metadata.title().text());
         subtitle.set(metadata.subtitle().text());
@@ -414,7 +397,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     }
 
     private void takeTitleFromLyrics() {
-        var maxWords = ((Number) takeFirstWordsSpinnerModel.getValue()).intValue();
+        var maxWords = takeFirstWordsSpinnerModel.getNumber().intValue();
         title.set(SongTitle.textFromLyricWords(lyricWords, maxWords));
     }
 }

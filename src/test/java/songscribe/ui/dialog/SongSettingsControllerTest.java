@@ -43,11 +43,9 @@ import songscribe.font.FontSize;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.LyricMeasurement;
-import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
@@ -138,7 +136,7 @@ class SongSettingsControllerTest extends UnitTest {
         var controller = controllerFor(song, fonts);
 
         try (var undo = new SongUndo(song)) {
-            var outcome = controller.ops().submit().apply(new SongSettingsOutput(song.getMetadata(), fonts));
+            var outcome = controller.ops().submit().apply(new SongSettings(song.getMetadata(), fonts));
 
             assertThat(outcome).as("the outcome of the OK").isEqualTo(AfterCommit.CLOSE);
             assertThat(undo.history().canUndo()).as("an undo step").isFalse();
@@ -154,7 +152,7 @@ class SongSettingsControllerTest extends UnitTest {
         var metadataBefore = song.getMetadata();
 
         try (var undo = new SongUndo(song)) {
-            var outcome = controller.ops().submit().apply(new SongSettingsOutput(
+            var outcome = controller.ops().submit().apply(new SongSettings(
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE),
                 fontsWithLyrics(widerLyricsFont())));
 
@@ -202,10 +200,7 @@ class SongSettingsControllerTest extends UnitTest {
     private static SongSettingsController controllerFor(Song song, DocumentFonts fonts) {
         song.setFonts(fonts);
 
-        var env = MockEnvHelper.setupMockEnv();
-        when(env.score().getSong()).thenReturn(song);
-
-        return new SongSettingsController(env.frame());
+        return new SongSettingsController(song, Script.LATIN);
     }
 
     private static DocumentFont lyricsFont() {
@@ -224,8 +219,8 @@ class SongSettingsControllerTest extends UnitTest {
         return DocumentFonts.defaultFonts().withFont(FontKey.LYRICS, lyricsFont);
     }
 
-    private static SongSettingsOutput outputWithLyrics(Song song, DocumentFont lyricsFont) {
-        return new SongSettingsOutput(song.getMetadata(), fontsWithLyrics(lyricsFont));
+    private static SongSettings outputWithLyrics(Song song, DocumentFont lyricsFont) {
+        return new SongSettings(song.getMetadata(), fontsWithLyrics(lyricsFont));
     }
 
     private static LyricMeasurement measurementFor(DocumentFont lyricsFont) {

@@ -36,14 +36,17 @@ public sealed interface PartialDate {
 
     int MAX_YEAR = 9999;
 
+    /** How many digits a year is written with. */
+    int YEAR_DIGITS = 4;
+
     /**
      * @param text surrounding whitespace is ignored
-     * @return {@code null} when the text is not a year of four digits
+     * @return {@code null} when the text is not a year of {@value #YEAR_DIGITS} digits
      */
     static @Nullable Year parseYear(String text) {
         var stripped = text.strip();
 
-        return stripped.matches("\\d{4}") ? Year.of(Integer.parseInt(stripped)) : null;
+        return stripped.matches("\\d{" + YEAR_DIGITS + "}") ? Year.of(Integer.parseInt(stripped)) : null;
     }
 
     /**
@@ -66,17 +69,17 @@ public sealed interface PartialDate {
     }
 
     /**
-     * A date that names at least a year. The year always has four digits.
+     * A date that names at least a year. The year always has {@value PartialDate#YEAR_DIGITS} digits.
      */
     sealed interface Stated extends PartialDate {
 
         Year year();
 
         /**
-         * Four digits, each of them 0 to 9 in every locale.
+         * {@value PartialDate#YEAR_DIGITS} digits, each of them 0 to 9 in every locale.
          */
         default String yearText() {
-            return String.format(Locale.ROOT, "%04d", year().getValue());
+            return String.format(Locale.ROOT, "%0" + YEAR_DIGITS + "d", year().getValue());
         }
 
         /**

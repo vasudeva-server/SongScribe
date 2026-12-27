@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import java.awt.Component;
+import java.awt.FlowLayout;
 import java.time.Month;
 import java.util.Arrays;
 import java.util.List;
@@ -27,8 +29,8 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,9 +54,8 @@ import songscribe.ui.component.NumericTextField;
  * A date-input row (year, month, day). It owns no {@code Bindings} of its own: it takes one from
  * the tab that builds it, so the dialog disposes every binding this row declares.
  */
-final class SongSettingsDateInputRow {
+final class SongSettingsDateInputRow extends JPanel {
 
-    private static final int MAX_YEAR_CHARS = 4;
     private static final Columns YEAR_FIELD_COLUMNS = new Columns(4);
     private static final int DAYS_IN_LONGEST_MONTH = 31;
 
@@ -95,7 +96,7 @@ final class SongSettingsDateInputRow {
 
     private final Supplier<PersonYears> years;
     private final NumericTextField yearField =
-        new NumericTextField(YEAR_FIELD_COLUMNS, this::yearRange, MAX_YEAR_CHARS);
+        new NumericTextField(YEAR_FIELD_COLUMNS, this::yearRange, PartialDate.YEAR_DIGITS);
     private final JComboBox<MonthChoice> monthCombo = uneditableCombo(MonthChoice.all());
     private final JComboBox<DayChoice> dayCombo = uneditableCombo(DayChoice.upTo(DAYS_IN_LONGEST_MONTH));
     private final ObservableValue<String> typedYear = Controls.typedText(yearField);
@@ -114,12 +115,18 @@ final class SongSettingsDateInputRow {
      * derives through a {@link ValueProperty}.
      *
      * @param years reads the name of the person through a property only
+     * @param yearLabel the year field's label, already sized by the caller
      */
-    SongSettingsDateInputRow(Bindings bindings, Names names, Supplier<PersonYears> years) {
+    SongSettingsDateInputRow(Bindings bindings, Names names, Supplier<PersonYears> years, JLabel yearLabel) {
+        super(new FlowLayout(FlowLayout.LEFT, 0, 0));
         this.years = years;
+        setAlignmentX(Component.LEFT_ALIGNMENT);
         yearField.setName(names.year());
         monthCombo.setName(names.month());
         dayCombo.setName(names.day());
+        add(LabeledField.beside(yearLabel, yearField));
+        add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_MONTH), monthCombo));
+        add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_DAY), dayCombo));
 
         // From the year as it is typed, because Swing picks the next control for Tab before the year
         // field commits, and passes over a disabled one.
@@ -190,15 +197,6 @@ final class SongSettingsDateInputRow {
         combo.setEditable(false);
 
         return combo;
-    }
-
-    /**
-     * @param yearLabel the year field's label, already sized by the caller
-     */
-    void addTo(JComponent panel, JLabel yearLabel) {
-        panel.add(LabeledField.beside(yearLabel, yearField));
-        panel.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_MONTH), monthCombo));
-        panel.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_DAY), dayCombo));
     }
 
     void setDate(PartialDate date) {

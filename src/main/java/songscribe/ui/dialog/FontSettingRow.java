@@ -31,62 +31,63 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import songscribe.Strings;
-import songscribe.binding.Property;
+import songscribe.binding.Bindings;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
 import songscribe.font.DocumentFont;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
+import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ThemeAwareMatteBorder;
 
 /**
- * Factory for the reusable "font setting" row, which knows nothing about any particular tab or
- * document font. The row lays the description label out but never writes it: the tab derives the
- * label from the chosen font, and a second route would fire only when the font is chosen through
- * this row.
+ * The editor of the font of one role. A font that neither of its buttons writes keeps its stated
+ * name, installed or not.
  */
-final class FontSettingRow {
+final class FontSettingRow extends JPanel {
 
-    private FontSettingRow() {
+    /**
+     * @param fontKey the role that the row edits
+     */
+    record Spec(JLabel caption, FontKey fontKey, Names names) {
+
+        /** A row whose caption is the word for a font. */
+        static Spec captionedFont(FontKey fontKey, Names names) {
+            return new Spec(new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_FONT)), fontKey, names);
+        }
     }
 
     /**
-     * @param fontKey the font this row sets, which is also the key Reset restores from
-     * @param font holds the stated font. The row resolves it to seed the chooser. Choose writes
-     *     the chosen font to it, and Reset writes the built-in default for {@code fontKey}. A font
-     *     that neither button writes keeps its stated name, installed or not.
-     * @param buttonNames the component names of the row's Choose and Reset buttons
+     * The component names of the row's description label and its two buttons, each unique within
+     * its dialog.
      */
-    record Spec(DescriptionLabel description, FontKey fontKey, Property<DocumentFont> font, ButtonNames buttonNames) {}
+    record Names(String description, String choose, String reset) {}
 
-    /**
-     * Each name is unique within its dialog.
-     */
-    record ButtonNames(String choose, String reset) {}
+    private final FontKey fontKey;
+    private final ValueProperty<DocumentFont> font;
 
-    /**
-     * Its own type so that it cannot be passed where a row's caption belongs.
-     */
-    static final class DescriptionLabel extends JLabel {}
+    FontSettingRow(MainFrame mainFrame, Bindings bindings, Spec spec) {
+        super(new GridBagLayout());
+        fontKey = spec.fontKey();
+        font = new ValueProperty<>(fontKey.builtInFont());
+        setAlignmentX(Component.LEFT_ALIGNMENT);
 
-    static JPanel create(MainFrame mainFrame, Spec spec) {
-        return create(mainFrame, new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_FONT)), spec);
-    }
+        var names = spec.names();
+        var description = createDescriptionLabel();
+        description.setName(names.description());
+        bindings.bind(Widgets.labelText(description), font, FontSettingRow::describe);
 
-    static JPanel create(MainFrame mainFrame, JLabel rowLabel, Spec spec) {
-        var fontDescription = spec.description();
-        var fontKey = spec.fontKey();
-        var font = spec.font();
         var gap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
-        var row = new JPanel(new GridBagLayout());
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-
         var constraints = new GridBagConstraints();
         constraints.gridy = 0;
         constraints.anchor = GridBagConstraints.WEST;
 
-        rowLabel.setLabelFor(fontDescription);
+        var caption = spec.caption();
+        caption.setLabelFor(description);
         constraints.gridx = 0;
         constraints.weightx = 0;
         constraints.fill = GridBagConstraints.NONE;
@@ -94,19 +95,18 @@ final class FontSettingRow {
         // FlowLayout-based rows in the other sections (which carry the gap
         // either as the layout's leading hgap or a leading empty border).
         constraints.insets = new Insets(0, gap, 0, gap);
-        row.add(rowLabel, constraints);
+        add(caption, constraints);
 
         constraints.gridx = 1;
         constraints.weightx = 1;
         constraints.fill = GridBagConstraints.HORIZONTAL;
-        row.add(fontDescription, constraints);
+        add(description, constraints);
 
-        var buttonNames = spec.buttonNames();
         var chooseButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_CHOOSE));
-        chooseButton.setName(buttonNames.choose());
-        chooseButton.addActionListener(_ -> choose(mainFrame, font));
+        chooseButton.setName(names.choose());
+        chooseButton.addActionListener(_ -> choose(mainFrame));
         var resetButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_RESET));
-        resetButton.setName(buttonNames.reset());
+        resetButton.setName(names.reset());
         resetButton.addActionListener(_ -> font.set(fontKey.builtInFont()));
 
         var buttons = new JPanel();
@@ -119,14 +119,29 @@ final class FontSettingRow {
         constraints.weightx = 0;
         constraints.fill = GridBagConstraints.NONE;
         constraints.insets = new Insets(0, gap, 0, 0);
-        row.add(buttons, constraints);
+        add(buttons, constraints);
 
-        UIUtils.flexWidthAtPreferredHeight(row);
-        return row;
+        UIUtils.flexWidthAtPreferredHeight(this);
     }
 
-    static DescriptionLabel createFontDescriptionLabel() {
-        var label = new DescriptionLabel();
+    /** The stated font of the role. */
+    ObservableValue<DocumentFont> font() {
+        return font;
+    }
+
+    void show(DocumentFonts fonts) {
+        font.set(fonts.get(fontKey));
+    }
+
+    /**
+     * @return {@code fonts} with this row's font for its role
+     */
+    DocumentFonts applyTo(DocumentFonts fonts) {
+        return fonts.withFont(fontKey, font.get());
+    }
+
+    private static JLabel createDescriptionLabel() {
+        var label = new JLabel();
         label.setBorder(BorderFactory.createCompoundBorder(
             new ThemeAwareMatteBorder(
                 EnumSet.allOf(ThemeAwareMatteBorder.Side.class),
@@ -137,11 +152,11 @@ final class FontSettingRow {
         return label;
     }
 
-    static String describe(DocumentFont font) {
+    private static String describe(DocumentFont font) {
         return FontDescription.full(font.resolve());
     }
 
-    private static void choose(MainFrame mainFrame, Property<DocumentFont> font) {
+    private void choose(MainFrame mainFrame) {
         var seed = font.get().resolve();
         var chosen = FontDialog.showDialog(mainFrame, seed);
 

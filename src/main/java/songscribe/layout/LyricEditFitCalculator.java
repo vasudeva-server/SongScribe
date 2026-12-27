@@ -20,12 +20,17 @@
 
 package songscribe.layout;
 
+import java.awt.Font;
+
 import songscribe.dom.Line;
 import songscribe.dom.LyricChain;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.ProjectedLine;
 import songscribe.dom.ProjectedSong;
+import songscribe.dom.Script;
+import songscribe.dom.Song;
+import songscribe.font.FontKey;
 
 /**
  * Answers "will this lyric still fit?", so a widening edit can be refused <em>before</em> it is
@@ -43,6 +48,40 @@ public final class LyricEditFitCalculator {
         return MeasuredLine
             .from(ProjectedSong.asItStands(line.getSong()).projectedLine(line), lyricMeasurement)
             .fits();
+    }
+
+    /**
+     * Answers whether {@code candidate} can replace the lyrics font of {@code song}: it must not
+     * push a line that fits today past the staff margin.
+     *
+     * <p><strong>A line that already overflows never refuses the change</strong>, so a narrower
+     * font stays reachable from a document that is already broken.
+     */
+    public static boolean fontFits(Song song, Script script, Font candidate) {
+        var currentFont = song.getFonts().getFont(FontKey.LYRICS);
+
+        if (candidate.equals(currentFont)) {
+            return true;
+        }
+
+        var currentMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(currentFont), script);
+        var candidateMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(candidate), script);
+
+        for (var i = 0; i < song.lineCount(); i++) {
+            var line = song.getLine(i);
+
+            // Probe the candidate first: it accepts almost every real change, and continuing
+            // here spares the baseline its own rebuild-and-solve of the line.
+            if (lineFits(line, candidateMeasurement)) {
+                continue;
+            }
+
+            if (lineFits(line, currentMeasurement)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

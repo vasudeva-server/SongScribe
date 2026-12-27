@@ -19,17 +19,21 @@
  */
 package songscribe.ui.dialog;
 
-import songscribe.dom.SongMetadata;
-import songscribe.font.DocumentFonts;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
 
-/**
- * What {@code SongSettingsDialog} says when OK is pressed — the answering half of
- * {@link SongSettingsInput}.
- *
- * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
- * be committed is {@link DialogController#validate}'s question.
- *
- * @param fonts a role that the dialog does not edit keeps the font of the {@link SongSettingsInput}
- */
-public record SongSettingsOutput(SongMetadata metadata, DocumentFonts fonts) {
+import songscribe.ui.FlatLafKey;
+
+/** A page-colored row carrying one preview, centered within it. */
+class SongSettingsPreviewRow extends JPanel {
+
+    SongSettingsPreviewRow(JComponent preview) {
+        super(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        setOpaque(true);
+        setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
+        setAlignmentX(Component.LEFT_ALIGNMENT);
+        add(preview);
+    }
 }

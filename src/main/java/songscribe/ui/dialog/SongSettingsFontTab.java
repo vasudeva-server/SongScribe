@@ -28,7 +28,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import songscribe.Strings;
-import songscribe.binding.ValueProperty;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
@@ -44,7 +43,18 @@ import songscribe.util.GraphicUtils;
  */
 final class SongSettingsFontTab extends BaseDialog.Tab {
 
-    private final FontSettingRow.DescriptionLabel lyricsFontLabel = FontSettingRow.createFontDescriptionLabel();
+    private final FontSettingRow lyricsFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        FontSettingRow.Spec.captionedFont(
+            FontKey.LYRICS,
+            new FontSettingRow.Names(
+                SongSettingsDialog.LYRICS_FONT_LABEL,
+                SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
+            )
+        )
+    );
     private final ScoreTextPreview lyricsFontPreview = new ScoreTextPreview(
         "I shall bind myself at Your Feet.",
         "With this hope I have come to You",
@@ -55,19 +65,21 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         "   Of my surrender."
     );
 
-    private final FontSettingRow.DescriptionLabel annotationFontLabel = FontSettingRow.createFontDescriptionLabel();
+    private final FontSettingRow annotationFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        FontSettingRow.Spec.captionedFont(
+            FontKey.ANNOTATION,
+            new FontSettingRow.Names(
+                SongSettingsDialog.ANNOTATION_FONT_LABEL,
+                SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
+            )
+        )
+    );
     private final ScoreTextPreview annotationFontPreview = new ScoreTextPreview(
         "D.C. al fine (a tempo)"
     );
-
-    // The two stated fonts are this tab's own context: no Swing component holds either,
-    // so these are where they live, and each one's description label and sample are
-    // derived from it. Seeded with the built-in defaults, which the chooser rows need
-    // something to answer with before populate replaces them on every opening.
-    private final ValueProperty<DocumentFont> lyricsFont =
-        new ValueProperty<>(FontKey.LYRICS.builtInFont());
-    private final ValueProperty<DocumentFont> annotationFont =
-        new ValueProperty<>(FontKey.ANNOTATION.builtInFont());
 
     SongSettingsFontTab(SongSettingsDialog dialog) {
         dialog.super(
@@ -75,47 +87,21 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
             FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PADDING
         );
 
-        var pageBackground = FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get();
-
-        for (var preview : new ScoreTextPreview[]{ lyricsFontPreview, annotationFontPreview }) {
-            preview.setBackground(pageBackground);
-            preview.setForeground(Color.BLACK);
-            preview.setOpaque(true);
-        }
-
-        // Each chosen font drives both a sample rendered in it and a label describing it.
-        // Declared here rather than in initContents because the font rows built there read
-        // the properties these bindings settle.
         var dialogBindings = bindings();
-        dialogBindings.bind(Widgets.font(lyricsFontPreview), lyricsFont, DocumentFont::resolve);
-        dialogBindings.bind(Widgets.labelText(lyricsFontLabel), lyricsFont, FontSettingRow::describe);
-        dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFont, DocumentFont::resolve);
-        dialogBindings.bind(Widgets.labelText(annotationFontLabel), annotationFont, FontSettingRow::describe);
+        dialogBindings.bind(Widgets.font(lyricsFontPreview), lyricsFontRow.font(), DocumentFont::resolve);
+        dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFontRow.font(), DocumentFont::resolve);
     }
 
     @Override
     protected void initContents() {
-        var mainFrame = getMainFrame();
-
         var previewPadding = FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING.get();
 
         var lyricsSection = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION)
         );
-        lyricsSection.add(FontSettingRow.create(
-            mainFrame,
-            new FontSettingRow.Spec(
-                lyricsFontLabel,
-                FontKey.LYRICS,
-                lyricsFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
-                )
-            )
-        ));
+        lyricsSection.add(lyricsFontRow);
         lyricsSection.add(Gap.LARGE.vertical());
-        lyricsSection.add(SongSettingsLayout.createPreviewWrapper(lyricsFontPreview, previewPadding));
+        lyricsSection.add(new SongSettingsPreviewPadding(lyricsFontPreview, previewPadding));
         UIUtils.flexWidthAtPreferredHeight(lyricsSection);
         add(lyricsSection);
 
@@ -124,20 +110,9 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         var annotationSection = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ANNOTATION)
         );
-        annotationSection.add(FontSettingRow.create(
-            mainFrame,
-            new FontSettingRow.Spec(
-                annotationFontLabel,
-                FontKey.ANNOTATION,
-                annotationFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
-                )
-            )
-        ));
+        annotationSection.add(annotationFontRow);
         annotationSection.add(Gap.LARGE.vertical());
-        annotationSection.add(SongSettingsLayout.createPreviewWrapper(annotationFontPreview, previewPadding));
+        annotationSection.add(new SongSettingsPreviewPadding(annotationFontPreview, previewPadding));
         UIUtils.flexWidthAtPreferredHeight(annotationSection);
         add(annotationSection);
     }
@@ -152,16 +127,17 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
 
         private ScoreTextPreview(String... lines) {
             this.lines = List.of(lines);
+            setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
+            setForeground(Color.BLACK);
+            setOpaque(true);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             var g2 = (Graphics2D) g;
 
-            if (isOpaque()) {
-                g2.setColor(getBackground());
-                g2.fillRect(0, 0, getWidth(), getHeight());
-            }
+            g2.setColor(getBackground());
+            g2.fillRect(0, 0, getWidth(), getHeight());
 
             GraphicUtils.setRenderingHints(g2);
             g2.setFont(getFont());
@@ -179,13 +155,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
 
         @Override
         public Dimension getPreferredSize() {
-            var font = getFont();
-
-            if (font == null) {
-                return new Dimension(0, 0);
-            }
-
-            var metrics = getFontMetrics(font);
+            var metrics = getFontMetrics(getFont());
             var width = 0;
 
             for (var line : lines) {
@@ -202,14 +172,12 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
      * Whatever is put in comes back out of {@link #withChosenFonts}.
      */
     void populate(SongSettingsInput input) {
-        var fonts = input.fonts();
-        lyricsFont.set(fonts.get(FontKey.LYRICS));
-        annotationFont.set(fonts.get(FontKey.ANNOTATION));
+        var fonts = input.settings().fonts();
+        lyricsFontRow.show(fonts);
+        annotationFontRow.show(fonts);
     }
 
     DocumentFonts withChosenFonts(DocumentFonts fonts) {
-        return fonts
-            .withFont(FontKey.LYRICS, lyricsFont.get())
-            .withFont(FontKey.ANNOTATION, annotationFont.get());
+        return annotationFontRow.applyTo(lyricsFontRow.applyTo(fonts));
     }
 }

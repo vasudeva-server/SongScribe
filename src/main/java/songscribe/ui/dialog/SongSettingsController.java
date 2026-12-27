@@ -19,8 +19,6 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Font;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -29,11 +27,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
-import songscribe.layout.LyricFontMetrics;
-import songscribe.layout.LyricMeasurement;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 
 /**
  * The document half of {@link SongSettingsDialog}: what it shows, what it may refuse, and what OK
@@ -41,27 +35,29 @@ import songscribe.ui.component.ScoreView;
  *
  * <p><strong>The line width is read but never written.</strong> It belongs to page setup.
  */
-public final class SongSettingsController extends DialogController<SongSettingsInput, SongSettingsOutput> {
+public final class SongSettingsController extends DialogController<SongSettingsInput, SongSettings> {
 
-    /** A proposed change of lyrics font, in which the two may be equal. */
-    private record LyricsFontChange(Font current, Font candidate) {}
+    private final Song song;
+    private final Script activeScript;
 
-    private final MainFrame mainFrame;
-
-    public SongSettingsController(MainFrame mainFrame) {
-        this.mainFrame = mainFrame;
+    public SongSettingsController(Song song, Script activeScript) {
+        this.song = song;
+        this.activeScript = activeScript;
     }
 
     @Override
     protected SongSettingsInput read() {
-        var song = getSong();
-
         return new SongSettingsInput(
-            song.getMetadata(),
-            song.getFonts(),
+            currentSettings(),
             song.getLineWidthSs(),
-            new LyricsContext(song.lyricWords(getScoreView().getActiveScript()), song.hasTranslation())
+            song.lyricWords(activeScript),
+            song.hasTranslation()
         );
+    }
+
+    @Override
+    protected boolean wouldChange(SongSettings values) {
+        return !values.equals(currentSettings());
     }
 
     /**
@@ -69,15 +65,8 @@ public final class SongSettingsController extends DialogController<SongSettingsI
      * it is here and not in a tab.
      */
     @Override
-    protected @Nullable ValidationFailure validate(SongSettingsOutput values) {
-        var scoreView = getScoreView();
-        var song = scoreView.getSong();
-        var lyricsFontChange = new LyricsFontChange(
-            song.getFonts().getFont(FontKey.LYRICS),
-            values.fonts().getFont(FontKey.LYRICS)
-        );
-
-        if (lyricsFit(song, scoreView.getActiveScript(), lyricsFontChange)) {
+    protected @Nullable ValidationFailure validate(SongSettings values) {
+        if (LyricEditFitCalculator.fontFits(song, activeScript, values.fonts().getFont(FontKey.LYRICS))) {
             return null;
         }
 
@@ -92,56 +81,14 @@ public final class SongSettingsController extends DialogController<SongSettingsI
      * clean.
      */
     @Override
-    protected AfterCommit commit(SongSettingsOutput values) {
-        var song = getSong();
-
+    protected AfterCommit commit(SongSettings values) {
         return AfterCommit.from(song.edit(OpName.of(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
-            // The song records nothing for an equal value, so an unchanged commit needs no change
-            // detection here.
             song.setMetadata(values.metadata());
             song.setFonts(values.fonts());
         }));
     }
 
-    private ScoreView getScoreView() {
-        return mainFrame.getScoreView();
-    }
-
-    private Song getSong() {
-        return getScoreView().getSong();
-    }
-
-    /**
-     * Refuses a wider lyrics font that pushes a fitting line past the staff margin.
-     *
-     * <p><strong>A line that already overflows never refuses the change</strong>, so a narrower
-     * font stays reachable from a document that is already broken.
-     */
-    private static boolean lyricsFit(Song song, Script activeScript, LyricsFontChange lyricsFont) {
-        var currentFont = lyricsFont.current();
-        var newFont = lyricsFont.candidate();
-
-        if (newFont.equals(currentFont)) {
-            return true;
-        }
-
-        var currentMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(currentFont), activeScript);
-        var newMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(newFont), activeScript);
-
-        for (var i = 0; i < song.lineCount(); i++) {
-            var line = song.getLine(i);
-
-            // Probe the candidate first: it accepts almost every real change, and continuing
-            // here spares the baseline its own rebuild-and-solve of the line.
-            if (LyricEditFitCalculator.lineFits(line, newMeasurement)) {
-                continue;
-            }
-
-            if (LyricEditFitCalculator.lineFits(line, currentMeasurement)) {
-                return false;
-            }
-        }
-
-        return true;
+    private SongSettings currentSettings() {
+        return new SongSettings(song.getMetadata(), song.getFonts());
     }
 }

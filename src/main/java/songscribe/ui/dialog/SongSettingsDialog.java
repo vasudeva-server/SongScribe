@@ -35,7 +35,7 @@ import songscribe.ui.component.MainFrame;
  * metadata is split between the Title and Attribution tabs and the fonts across three tabs.
  */
 @TestName("song-settings")
-public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettingsOutput> {
+public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettings> {
 
     public static final String TITLE_FIELD = "title-field";
     public static final String NUMBER_FIELD = "number-field";
@@ -44,6 +44,11 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String SUBTITLE_PREVIEW = "subtitle-preview";
     public static final String TITLE_FONT_LABEL = "title-font-label";
     public static final String TAKE_BUTTON = "take-button";
+    public static final String SUBTITLE_FONT_LABEL = "subtitle-font-label";
+    public static final String ATTRIBUTION_FONT_LABEL = "attribution-font-label";
+    public static final String SUB_ATTRIBUTION_FONT_LABEL = "sub-attribution-font-label";
+    public static final String LYRICS_FONT_LABEL = "lyrics-font-label";
+    public static final String ANNOTATION_FONT_LABEL = "annotation-font-label";
     public static final String COMPOSER_FIELD = "composer-field";
     public static final String LYRICIST_FIELD = "lyricist-field";
     public static final String DIFFERENT_DATE_CHECK = "different-date-check";
@@ -78,7 +83,6 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         TITLE,
         SUBTITLE,
         ATTRIBUTION,
-        FONT,
     }
 
     private final SongSettingsFontTab fontTab = new SongSettingsFontTab(this);
@@ -87,7 +91,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
 
     private DocumentFonts shownFonts = DocumentFonts.defaultFonts();
 
-    public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettingsOutput> ops) {
+    public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettings> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_SONG_SETTINGS_TITLE), ops);
 
         var tabbedContent = createTabbedContent(titleTab, attributionTab, fontTab);
@@ -100,24 +104,23 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
             case TITLE -> showTab(titleTab, titleTab.getTitleField());
             case SUBTITLE -> showTab(titleTab, titleTab.getSubtitleField());
 
-            // These tabs have no single obvious field to land on, so the platform's
+            // The tab has no single obvious field to land on, so the platform's
             // default first-focusable control is left in charge.
             case ATTRIBUTION -> showTab(attributionTab, null);
-            case FONT -> showTab(fontTab, null);
         }
     }
 
     @Override
     protected void populate(SongSettingsInput values) {
-        shownFonts = values.fonts();
+        shownFonts = values.settings().fonts();
         titleTab.populate(values);
         attributionTab.populate(values);
         fontTab.populate(values);
     }
 
     @Override
-    protected SongSettingsOutput gather() {
-        return new SongSettingsOutput(gatherMetadata(), gatherFonts());
+    protected SongSettings gather() {
+        return new SongSettings(gatherMetadata(), gatherFonts());
     }
 
     private SongMetadata gatherMetadata() {

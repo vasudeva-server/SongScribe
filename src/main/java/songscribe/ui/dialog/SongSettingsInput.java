@@ -19,9 +19,9 @@
  */
 package songscribe.ui.dialog;
 
-import songscribe.dom.SongMetadata;
+import java.util.List;
+
 import songscribe.dom.Ss;
-import songscribe.font.DocumentFonts;
 import songscribe.util.Copyable;
 
 /**
@@ -29,17 +29,22 @@ import songscribe.util.Copyable;
  * about the document. Read once per opening and treated as a snapshot; the dialog is modal, so
  * nothing changes the document underneath it.
  *
- * <p>{@link SongSettingsOutput} is the answering half. The line width and the lyrics context are
- * read-only: the dialog never writes them back.
+ * <p>Only {@code settings} is edited. The other components are read-only: the dialog never writes
+ * them back.
  *
  * @param lineWidthSs read and never written back — the width belongs to page setup
+ * @param lyricWords the words of the lyrics in song order, empty when the song has no lyrics
  */
 public record SongSettingsInput(
-    SongMetadata metadata,
-    DocumentFonts fonts,
+    SongSettings settings,
     Ss lineWidthSs,
-    LyricsContext lyrics
+    List<String> lyricWords,
+    boolean hasTranslation
 ) implements Copyable<SongSettingsInput> {
+
+    public SongSettingsInput {
+        lyricWords = List.copyOf(lyricWords);
+    }
 
     @Override
     public SongSettingsInput copy() {

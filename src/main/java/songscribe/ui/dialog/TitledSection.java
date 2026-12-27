@@ -27,7 +27,7 @@ import javax.swing.JPanel;
 import songscribe.ui.FlatLafKey;
 
 /** A titled section of a dialog, which stacks its controls vertically. */
-final class TitledSection extends JPanel {
+class TitledSection extends JPanel {
 
     TitledSection(String title) {
         this(title, FlatLafKey.DIALOG_TITLED_BORDER_PADDING.get());

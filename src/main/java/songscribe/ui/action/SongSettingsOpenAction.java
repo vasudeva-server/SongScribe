@@ -47,7 +47,12 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
             ActionPresentation.named(Strings.get(Strings.ACTION_SONG_SETTINGS))
                 .withCommand("song-settings")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, MENU_SHORTCUT_MASK)),
-            frame -> new SongSettingsDialog(frame, new SongSettingsController(frame).ops()),
+            frame -> {
+                var scoreView = frame.getScoreView();
+                var controller = new SongSettingsController(scoreView.getSong(), scoreView.getActiveScript());
+
+                return new SongSettingsDialog(frame, controller.ops());
+            },
             Flag.DISABLE_WHEN_PLAYING
         );
     }

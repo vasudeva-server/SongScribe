@@ -85,12 +85,6 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 23g.** `SongSettingsController` holds the `MainFrame`, and has the private members
-  `getScoreView` and `getSong`. Whether the controller holds a `MainFrame` or is handed what it edits
-  is not judged. The lifetime of the dialog does not require the lookup of the song on each call, because
-  `SongSettingsOpenAction` makes a new dialog and a new controller for each opening.
-- **→ Pass 23g.** `ui/dialog/SongSettingsControllerTest` was changed by passes 12e and 15b, and is
-  untriaged.
 - **→ Pass 25o.** `ui/component/ReportPanelStatusTest` was changed by pass 15b and is untriaged.
 - **→ Pass 25o.** `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for
   redo, and `ReportPanel.editWasReplayed` (`ui/component/ReportPanel.java:193`) is its only handler.
@@ -102,7 +96,7 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -116,7 +110,6 @@ the reason for it is still in hand.
     `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
-  - row 23g, a dialog controller: `SongSettingsController.java:98`.
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -165,8 +158,8 @@ the reason for it is still in hand.
   `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
   `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
   place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
-- **→ Pass 23g, Pass 23h.** These e2e tests were promoted from manual dialog
-  checks and are untriaged: `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
+- **→ Pass 23h.** `PreferencesDialogTest` was promoted from manual dialog
+  checks and is untriaged. Pass 27 added
   `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
 - **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
   calls two protected methods when the focus changes, and the editor overrides both
@@ -175,9 +168,6 @@ the reason for it is still in hand.
   that post stays there is this row's decision. The rule for typed text is `LyricEditor.FirstWordFilter`
   (`:514`), which extends the shared `EditFilter`. It cuts a paste to its first word with no beep, and it
   beeps when it refuses an edit.
-- **→ Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
-  program writes through its property or `setText`, and restores it when the user leaves the field blank.
-  A dialog makes no call for it. A write through `append`, `insert` or `replaceRange` is not remembered.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
@@ -365,14 +355,8 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 23f, Pass 23g.** The `/check` of pass 16d1 (commit d88aa4fb1) changed `ui/dialog/FontSettingRow`
-  and the three song settings tabs (`SongSettingsTitleTab`, `SongSettingsFontTab`,
-  `SongSettingsAttributionTab`), which are in row 23g, and `ui/dialog/fontchooser/panes/SizePane`, which
-  is in row 23f. Each tab holds a `DocumentFont` for each role.
-  `FontSettingRow` writes the chooser's font only when it differs from the font the chooser opened with,
-  so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
-  `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
-  untriaged.
+- **→ Pass 23f.** The `/check` of pass 16d1 (commit d88aa4fb1) changed
+  `ui/dialog/fontchooser/panes/SizePane`. `SizePane` takes its bounds from `FontSize.MIN` and `FontSize.MAX`.
 - **→ Pass 25v (Score view).** `ScoreView.openFile` (`ui/component/ScoreView.java:280-346`) is the one
   place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
   writing its own log line and yielding `refuse(...)` (`:349`), which shows the error alert under
@@ -448,16 +432,13 @@ the reason for it is still in hand.
   the line under the pointer shows a preview. A new condition in one must be in the other.
 - **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
   and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
-- **→ Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
+- **→ Pass 23h.** Pass 23a settled the window that every dialog extends.
   Every `BaseDialog` is modal, so do not add a parameter or an enum for its modality. A subclass adds its content in
   its constructor, and `StandardDialog.willShow` adds the button row, always at the bottom. `BaseDialog.Tab` stays an
   inner class: an interface for its host was refused, because it states the same methods a second time with one
   implementation. A labeled row is a `LabeledField`, whose constructor links the label to the control, a gap is a `Gap`,
   and a titled block is a `TitledSection`. No method takes a container to add a row to.
-- **→ Pass 23g, Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
-  `SongSettingsDialogTest.testOneClickOnCancelClosesTheDialogWhenLeavingTheYearResizesIt`,
-  `testAFontDialogThatWasMadeLargerReopensAtThatSize`, `testAnOpenDialogDisablesTheCommandThatOpensAnotherUntilItCloses`
-  and `testEachListAndFieldOfTheFontDialogHasASpokenName` (23g);
+- **→ Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
   `PreferencesDialogTest.testTheInstrumentsTabStopsTheScore`, `testTheSettingsMenuItemIsDimmedWhileTheWindowIsOpen`,
   `testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent`, `testTheWindowBlocksTheMainWindow` and
   `testTheScaleStopsWhenTheUserLeavesItsTabOrClosesTheWindow` (23h);
@@ -469,9 +450,6 @@ the reason for it is still in hand.
   `scoreView.getMousePosition()` immediately after the window is disposed. That method answers null when the system
   still places the closed window under the pointer, and the preview is then taken down until the mouse moves. When the
   test fails again, log the pointer in that handler and each enter and exit of a line, before any change.
-- **→ Pass 23g.** `e2e/SongSettingsDialogTest.testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed once
-  in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as open.
-  It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known.
 - **→ Pass 25z.** `ui/component/OpenRequests`, which `MainFrame` builds, holds each file that the system asks the app to
   open until the main window shows and no modal window or native file dialog is up. It opens them at
   `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
@@ -597,9 +575,6 @@ the reason for it is still in hand.
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
 - **→ Pass 26f11, Pass 25p.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays` (26f11),
   and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` (25p) to `e2e/PlaybackDriver` (26f11). All are untriaged.
-- **→ Pass 23g.** `AttributionRenderer.renderAtOrigin` is static, and draws the attribution preview of
-  `SongSettingsAttributionTab`. The tab passes the two keys of a pair of labels as one private record,
-  `ColumnLabelKeys`, so that a call cannot swap them.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` owns the whole preview: the element, its place, whether it shows,
   and the report to the status bar (`PositionedPreviewDidChangeNotification`). Put none of it back into
   `EditModeManager` or `ScoreView`. Three rules bind the class. `setPreviewElement`
@@ -683,26 +658,11 @@ the reason for it is still in hand.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
   `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
   `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
-- **→ Pass 23g.** Pass 23b settled what a dialog with an OK button is built on. `DialogController.submit`
-  (`ui/dialog/DialogController.java:94`) is final, and it alone keeps the order of an OK: `wouldChange`, `validate`, `commit`. Its
-  answer is a `SubmitOutcome`, which is an `AfterCommit` or a `ValidationFailure`. A test calls `submit`, and never `validate` or
-  `commit` alone. `DialogOps` has a package-private constructor and three functions, `read`, `submit` and `removal`. Do not
-  make it an interface that a controller implements: a dialog holds no controller. A controller that edits one value
-  extends `SingleValueController`, which compares the old value with the new one; `KeyChangeDialogController` does not,
-  because it asks the place of the edit. The text of the OK button is `StandardDialog.okButtonLabel`
-  (`ui/dialog/StandardDialog.java:185`), and only `MarkDialog` overrides it.
-- **→ Pass 23g, Pass 23h.** Only a `StandardDialog` has `requireValid` (`ui/dialog/StandardDialog.java:143`), because only its OK
+- **→ Pass 23h.** Only a `StandardDialog` has `requireValid` (`ui/dialog/StandardDialog.java:143`), because only its OK
   button reads the conditions. A tab that states one extends `StandardDialog.ValidatingTab` (`:218`), as
   `SongSettingsTitleTab` does. `BaseDialog.Tab`, which `PreferencesDialog` uses, has none.
-- **→ Pass 23g.** Pass 23b added tests that are untriaged for this row:
-  `SongSettingsControllerTest.testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits`
-  and `SongSettingsDialogTest.testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled`, with
-  the fixture `title-font-not-installed.musicxml`.
 - **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
-- **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A
-  change to `Section` corrects `ui/component/score/TitleKind.java`. A `TitlePreview` starts with empty content, because
-  `SongSettingsTitleTab` builds it before the properties that the content is computed from have a value.
 - **→ Pass 23h.** `TickSlider<E>` takes the enum of its steps, and `TickSlider.step()` (`ui/component/TickSlider.java:90`) is a
   `Property<E>`, so `PreferencesDialog` binds each slider to its preference with no `Transform`. Pass 25d also added the
   private enum `ScaleState` (`ui/dialog/PreferencesDialog.java:409`), which holds the color, the label and the tooltips
@@ -745,10 +705,9 @@ the reason for it is still in hand.
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
 - **→ Pass 28e.** `Utils.getPlatformKeyString` (`util/Utils.java:106`) casts only the key codes that equal their character,
   and answers `KeyEvent.getKeyText` for any other code that it does not list. The tests are in `ui/ToolTipTest`.
-- **→ Pass 25j, Pass 25l, Pass 23g, Pass 26f9, Pass 26f11.** Pass 26f4 added these e2e tests, which are untriaged:
+- **→ Pass 25j, Pass 25l, Pass 26f9, Pass 26f11.** Pass 26f4 added these e2e tests, which are untriaged:
   `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (25j),
   `LineOverlayTest.testAPasteStartedWithThePointerAtRestShowsItsMarkerThere` (25l),
-  `SongSettingsDialogTest.testTheFrameOfAFontNameTakesTheColorOfANewTheme` (23g),
   `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9), and
   `PlaybackTest.testThePlayButtonShowsTheStopSignWhileTheSongPlays` (26f11).
 - **→ Pass 25k.** `EntryGesture.install` (`ui/component/score/EntryGesture.java:65`) adds one application-wide listener

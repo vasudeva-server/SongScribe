@@ -22,7 +22,6 @@ package songscribe.ui.dialog;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
@@ -53,7 +52,6 @@ import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 import songscribe.dom.Ss;
 import songscribe.font.AttributionFonts;
-import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.TextBlock;
@@ -124,6 +122,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
     private final Property<Boolean> arrangement = Controls.selected(arrangementCheck);
 
+    private final ColumnLabels dateLabels = columnLabels(
+        new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
+
     // Declared after the name properties, because each row asks for the years of its person while it
     // is built. dialog.super(...) completes before any field initializer here runs, so the inherited
     // bindings() already answers.
@@ -134,7 +135,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             SongSettingsDialog.MUSIC_MONTH_COMBO,
             SongSettingsDialog.MUSIC_DAY_COMBO
         ),
-        () -> getComposer().years()
+        () -> getComposer().years(),
+        dateLabels.first()
     );
     private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
         bindings(),
@@ -143,20 +145,38 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             SongSettingsDialog.WORDS_MONTH_COMBO,
             SongSettingsDialog.WORDS_DAY_COMBO
         ),
-        () -> getLyricist().years()
+        () -> getLyricist().years(),
+        new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_YEAR))
     );
 
-    // The attribution and sub-attribution fonts are this tab's own context: no Swing
-    // component holds either, so these are where they live, and the chooser rows'
-    // description labels and the preview are both written from them. Seeded with the
-    // built-in defaults, which the chooser rows need something to answer with before
-    // populate replaces them on every opening.
-    private final FontSettingRow.DescriptionLabel attributionFontLabel = FontSettingRow.createFontDescriptionLabel();
-    private final FontSettingRow.DescriptionLabel subAttributionFontLabel = FontSettingRow.createFontDescriptionLabel();
-    private final ValueProperty<DocumentFont> attributionFont =
-        new ValueProperty<>(FontKey.ATTRIBUTION.builtInFont());
-    private final ValueProperty<DocumentFont> subAttributionFont =
-        new ValueProperty<>(FontKey.SUB_ATTRIBUTION.builtInFont());
+    private final ColumnLabels fontLabels = columnLabels(new ColumnLabelKeys(
+        Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
+    private final FontSettingRow attributionFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        new FontSettingRow.Spec(
+            fontLabels.first(),
+            FontKey.ATTRIBUTION,
+            new FontSettingRow.Names(
+                SongSettingsDialog.ATTRIBUTION_FONT_LABEL,
+                SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON
+            )
+        )
+    );
+    private final FontSettingRow subAttributionFontRow = new FontSettingRow(
+        getMainFrame(),
+        bindings(),
+        new FontSettingRow.Spec(
+            fontLabels.second(),
+            FontKey.SUB_ATTRIBUTION,
+            new FontSettingRow.Names(
+                SongSettingsDialog.SUB_ATTRIBUTION_FONT_LABEL,
+                SongSettingsDialog.SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON
+            )
+        )
+    );
 
     // Whether the song carries a translation, which decides both whether the
     // unofficial-translation checkbox is shown at all and whether the preview renders the
@@ -205,11 +225,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // date fields leaves what the preview draws untouched.
         dialogBindings.onNotify(differentDate, this::repackToContent);
 
-        dialogBindings.bind(
-            Widgets.labelText(attributionFontLabel), attributionFont, FontSettingRow::describe);
-        dialogBindings.bind(
-            Widgets.labelText(subAttributionFontLabel), subAttributionFont, FontSettingRow::describe);
-
         // The preview is one derivation over every value above, folded through a
         // ValueProperty so the re-pack below runs on a change to what is drawn rather
         // than on every notification a dependency makes. Seeding the property from the
@@ -237,8 +252,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         add(createFontsSection());
         addSectionGap();
 
-        var previewRow = new SongSettingsLayout.PreviewRow(attributionPreview);
-        add(SongSettingsLayout.createPreviewSection(previewRow));
+        add(new SongSettingsPreviewSection(new SongSettingsPreviewRow(attributionPreview)));
     }
 
     private static void addHorizontalDivider(JComponent container) {
@@ -271,11 +285,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         wordsDatePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         addHorizontalDivider(wordsDatePanel);
 
-        var wordsYearLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_YEAR));
-        var wordsDateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        wordsDateRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        wordsDate.addTo(wordsDateRow, wordsYearLabel);
-        wordsDatePanel.add(wordsDateRow);
+        wordsDatePanel.add(wordsDate);
         section.add(wordsDatePanel);
 
         UIUtils.flexWidthAtPreferredHeight(section);
@@ -313,14 +323,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         addHorizontalDivider(section);
 
-        var dateLabels = columnLabels(
-            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
-
-        var datePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        datePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        section.add(datePanel);
-
-        musicDate.addTo(datePanel, dateLabels.first());
+        section.add(musicDate);
 
         section.add(Gap.NORMAL.vertical());
 
@@ -335,49 +338,16 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS)
         );
 
-        var labels = columnLabels(new ColumnLabelKeys(
-            Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
-
-        var mainFrame = getMainFrame();
-
-        section.add(FontSettingRow.create(
-            mainFrame,
-            labels.first(),
-            new FontSettingRow.Spec(
-                attributionFontLabel,
-                FontKey.ATTRIBUTION,
-                attributionFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON
-                )
-            )
-        ));
-
+        section.add(attributionFontRow);
         section.add(Gap.NORMAL.vertical());
-
-        section.add(FontSettingRow.create(
-            mainFrame,
-            labels.second(),
-            new FontSettingRow.Spec(
-                subAttributionFontLabel,
-                FontKey.SUB_ATTRIBUTION,
-                subAttributionFont,
-                new FontSettingRow.ButtonNames(
-                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON
-                )
-            )
-        ));
+        section.add(subAttributionFontRow);
 
         UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 
     DocumentFonts withChosenFonts(DocumentFonts fonts) {
-        return fonts
-            .withFont(FontKey.ATTRIBUTION, attributionFont.get())
-            .withFont(FontKey.SUB_ATTRIBUTION, subAttributionFont.get());
+        return subAttributionFontRow.applyTo(attributionFontRow.applyTo(fonts));
     }
 
     /** The labels of two rows, one above the other, whose fields line up. */
@@ -411,7 +381,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
         return new AttributionPreviewWidget.PreviewState(
-            new AttributionFonts(attributionFont.get().resolve(), subAttributionFont.get().resolve()),
+            new AttributionFonts(
+                attributionFontRow.font().get().resolve(), subAttributionFontRow.font().get().resolve()),
             getAttribution().lines(hasTranslation.get())
         );
     }
@@ -444,15 +415,16 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      * stores it that way.
      */
     void populate(SongSettingsInput input) {
-        var attribution = input.metadata().attribution();
+        var settings = input.settings();
+        var attribution = settings.metadata().attribution();
         var music = attribution.music();
         var musicCredit = music.credit();
         var wordsCredit = attribution.words();
-        var fonts = input.fonts();
+        var fonts = settings.fonts();
 
-        hasTranslation.set(input.lyrics().hasTranslation());
-        attributionFont.set(fonts.get(FontKey.ATTRIBUTION));
-        subAttributionFont.set(fonts.get(FontKey.SUB_ATTRIBUTION));
+        hasTranslation.set(input.hasTranslation());
+        attributionFontRow.show(fonts);
+        subAttributionFontRow.show(fonts);
         place.set(attribution.place());
         composer.set(musicCredit.name().text());
         lyricist.set(wordsCredit.name().text());

@@ -19,12 +19,16 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.List;
+import songscribe.dom.SongMetadata;
+import songscribe.font.DocumentFonts;
 
 /**
- * The two things Song Settings needs to know about the song's lyrics, neither of which it
- * edits: facts about the document as it stands when the dialog opens.
+ * The part of a song that {@code SongSettingsDialog} edits.
  *
- * @param words the words of the lyrics in song order, empty when the song has no lyrics
+ * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
+ * be committed is {@link DialogController#validate}'s question.
+ *
+ * @param fonts a role that the dialog does not edit keeps the font that the dialog was shown
  */
-public record LyricsContext(List<String> words, boolean hasTranslation) {}
+public record SongSettings(SongMetadata metadata, DocumentFonts fonts) {
+}
