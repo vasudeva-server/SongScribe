@@ -26,6 +26,8 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -35,13 +37,15 @@ import javax.swing.SwingConstants;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.plaf.UIResource;
 
+import songscribe.Strings;
 import songscribe.font.FontSize;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 import songscribe.ui.dialog.FontDialog;
+import songscribe.ui.dialog.LabeledField;
 
-public class SizePane extends JPanel {
+public class SizePane extends JPanel implements LabeledField.Composite {
 
     private static final int DEFAULT_FONT_SIZE = 12;
     private static final NumericRange.Bounds FONT_SIZE_BOUNDS =
@@ -65,6 +69,11 @@ public class SizePane extends JPanel {
         initSizeSpinner();
         addSizeSpinner();
         addSizeScrollPane();
+    }
+
+    @Override
+    public JComponent labeledControl() {
+        return sizeList;
     }
 
     private void addSizeScrollPane() {
@@ -95,6 +104,13 @@ public class SizePane extends JPanel {
         sizeSpinner.setPreferredSize(new Dimension(SIZE_COLUMN_WIDTH, spinnerHeight));
         sizeSpinner.setName(FontDialog.SIZE_SPINNER);
         setupSpinnerEditor(sizeSpinner);
+
+        var spokenName = Strings.get(Strings.LABEL_FONT_SIZE);
+        sizeSpinner.getAccessibleContext().setAccessibleName(spokenName);
+
+        // The text field takes the focus, and a screen reader speaks the name of what has the focus.
+        editorTextField(sizeSpinner).getAccessibleContext().setAccessibleName(spokenName);
+
         sizeSpinner.addChangeListener(event -> {
             var value = (Integer) sizeSpinner.getValue();
             var model = (DefaultListModel<Integer>) sizeList.getModel();
@@ -108,13 +124,15 @@ public class SizePane extends JPanel {
     }
 
     private static void setupSpinnerEditor(JSpinner spinner) {
-        var editor = (JSpinner.DefaultEditor) spinner.getEditor();
-        var textField = editor.getTextField();
         var border = new JScrollPane().getBorder();
 
         if ((border != null) && !(border instanceof UIResource)) {
-            textField.setBorder(border);
+            editorTextField(spinner).setBorder(border);
         }
+    }
+
+    private static JFormattedTextField editorTextField(JSpinner spinner) {
+        return ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
     }
 
     private void initSizeList() {

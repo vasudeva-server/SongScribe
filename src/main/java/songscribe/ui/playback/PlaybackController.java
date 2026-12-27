@@ -100,9 +100,6 @@ public final class PlaybackController {
     // Never disposed: the observations live as long as the process.
     private static final Bindings PROCESS_BINDINGS = new Bindings();
 
-    // Kept, because each call of Prefs.property returns a new object, and a computed value observes
-    // an object that its last run did not read anew. That would move the observation of the
-    // instrument after the one of the Preferences dialog. See observePreferences.
     private static final ObservableValue<MidiProgram> INSTRUMENT = Prefs.property(PrefsKey.INSTRUMENT);
     private static final ObservableValue<PlaybackTempo> TEMPO = Prefs.property(PrefsKey.PLAYBACK_TEMPO);
     private static final ObservableValue<PlaybackNoteDuration> NOTE_DURATION =
@@ -140,11 +137,6 @@ public final class PlaybackController {
         observePreferences();
     }
 
-    /**
-     * Must run before any dialog observes {@link PrefsKey#INSTRUMENT}, because the observers of a
-     * key run in the order of registration: the sequence that plays is replaced before the
-     * Preferences dialog plays its sample of the instrument.
-     */
     private static void observePreferences() {
         PROCESS_BINDINGS.onNotify(
             Prefs.property(PrefsKey.PLAYBACK_VOLUME),
@@ -283,10 +275,9 @@ public final class PlaybackController {
 
     /**
      * Leaves the music selection alone so the next {@link #play} resumes at the beginning of
-     * it. Also stops the instrument scale.
+     * it.
      */
     public static void stop() {
-        ScalePlayer.stop();
         endPlayback(PlaybackState.STOPPED);
     }
 

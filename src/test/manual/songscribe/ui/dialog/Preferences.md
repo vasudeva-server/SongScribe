@@ -27,5 +27,4 @@ Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `P
 13. Clicking an instrument that is already selected while no scale is playing previews it again, also after the arrow keys selected it, and also with Command held.
 14. Selecting a different instrument while the scale is playing restarts the scale on the newly chosen one.
 18. Clicking the instrument that is already selected while the scale is playing lets the scale continue without a restart.
-20. The scale button during score playback silences the score and plays the scale.
-21. Play in the main window during the scale silences the scale and plays the score, and nothing plays after the score ends.
+20. Selecting the Instruments tab during score playback silences the score.

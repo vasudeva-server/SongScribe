@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Point;
 import java.awt.event.InputEvent;
@@ -31,6 +32,7 @@ import java.time.Month;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
@@ -45,6 +47,8 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -64,8 +68,12 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.dialog.DialogGeometry;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 
@@ -77,10 +85,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog; a
- * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
- * reopening shows and where; the double-click on a title that opens the dialog on that title's
- * field; and the double-click on the attribution block above the first line that opens the dialog
- * on the Attribution tab, in select mode and in edit mode.
+ * title font in the score through OK, Undo and File &gt; New; an OK that changes nothing and makes
+ * no undo step; the guard on a blank title; what a reopening shows and where, and the size at which
+ * the font dialog reopens; the command that an open dialog disables; the double-click on a title
+ * that opens the dialog on that title's field; and the double-click on the attribution block above
+ * the first line that opens the dialog on the Attribution tab, in select mode and in edit mode.
  */
 class SongSettingsDialogTest extends E2ETest {
 
@@ -126,6 +135,9 @@ class SongSettingsDialogTest extends E2ETest {
 
     private static final int MOVE_OFFSET_VIEW_PX = 40;
 
+    /** Added to both sides of the font dialog, small enough for the result to stay on the screen. */
+    private static final int RESIZE_OFFSET_VIEW_PX = 40;
+
     private static final int FOCUS_TIMEOUT_MS = 5_000;
 
     /** How far below a button's top edge a press lands, less than one line of the attribution. */
@@ -134,6 +146,17 @@ class SongSettingsDialogTest extends E2ETest {
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+    private Map<String, DialogGeometry> storedDialogGeometries = Map.of();
+
+    @BeforeEach
+    void rememberDialogGeometries() {
+        storedDialogGeometries = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.DIALOG_GEOMETRY));
+    }
+
+    @AfterEach
+    void restoreDialogGeometries() {
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.DIALOG_GEOMETRY, storedDialogGeometries));
+    }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(EditorMode.class)
@@ -326,21 +349,21 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
 
         assertThat(previewHeight(dialog)).as("the fixture has no subtitle, so its preview is collapsed").isZero();
-        var windowHeight = dialog.target().getHeight();
+        var heightAtOpening = windowHeight(dialog);
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD), TYPED_SUBTITLE);
         assertThat(previewHeight(dialog)).as("typing a subtitle expands its preview").isPositive();
-        assertThat(dialog.target().getHeight()).as("the tab has room for the subtitle, so the window keeps its height")
-            .isEqualTo(windowHeight);
+        assertThat(windowHeight(dialog)).as("the tab has room for the subtitle, so the window keeps its height")
+            .isEqualTo(heightAtOpening);
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD), EMPTY);
         assertThat(previewHeight(dialog)).as("emptying the subtitle collapses its preview").isZero();
-        assertThat(dialog.target().getHeight()).as("collapsing it leaves the window's height alone")
-            .isEqualTo(windowHeight);
+        assertThat(windowHeight(dialog)).as("collapsing it leaves the window's height alone")
+            .isEqualTo(heightAtOpening);
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD), TYPED_SUBTITLE);
-        assertThat(dialog.target().getHeight()).as("expanding it again leaves the window's height alone")
-            .isEqualTo(windowHeight);
+        assertThat(windowHeight(dialog)).as("expanding it again leaves the window's height alone")
+            .isEqualTo(heightAtOpening);
 
         dialogs.pressCancel(dialog);
     }
@@ -564,27 +587,28 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
 
-        var heightWithoutYear = dialog.target().getHeight();
+        var heightWithoutYear = windowHeight(dialog);
         var previewHeightWithoutYear = preferredAttributionPreviewHeight(dialog);
         commitYear(dialog, TYPED_YEAR);
-        assertThat(dialog.target().getHeight())
+        assertThat(windowHeight(dialog))
             .as("the year moves the buttons past the pressed point")
             .isGreaterThan(heightWithoutYear + PRESS_DEPTH_PX);
         commitYear(dialog, EMPTY);
-        assertThat(dialog.target().getHeight()).as("emptying the year restores the height").isEqualTo(heightWithoutYear);
+        assertThat(windowHeight(dialog)).as("emptying the year restores the height").isEqualTo(heightWithoutYear);
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD), TYPED_YEAR);
         var cancel = dialogs.button(dialog, Strings.get(Strings.BUTTON_CANCEL)).target();
+        var cancelWidth = AppDriver.readOnEventThread(cancel::getWidth);
 
         // The top edge: a button that moves down during the press leaves this point.
-        app.robot().pressMouse(cancel, new Point(cancel.getWidth() / 2, PRESS_DEPTH_PX));
+        app.robot().pressMouse(cancel, new Point(cancelWidth / 2, PRESS_DEPTH_PX));
 
         try {
             app.pause();
             assertThat(preferredAttributionPreviewHeight(dialog))
                 .as("the press commits the year, and the preview gains a line")
                 .isGreaterThan(previewHeightWithoutYear);
-            assertThat(dialog.target().getHeight())
+            assertThat(windowHeight(dialog))
                 .as("the dialog keeps its height while the button is down")
                 .isEqualTo(heightWithoutYear);
         } finally {
@@ -625,16 +649,51 @@ class SongSettingsDialogTest extends E2ETest {
         score.newSong();
         var dialog = dialogs.openSongSettings();
 
-        var location = dialog.target().getLocation();
+        var location = windowLocation(dialog);
         dialog.moveTo(new Point(location.x + MOVE_OFFSET_VIEW_PX, location.y + MOVE_OFFSET_VIEW_PX));
         app.robot().waitForIdle();
-        var leftAt = dialog.target().getLocation();
+        var leftAt = windowLocation(dialog);
         dialogs.pressCancel(dialog);
 
         dialog = dialogs.openSongSettings();
-        assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
+        assertThat(windowLocation(dialog)).as("the dialog reopens where it was closed").isEqualTo(leftAt);
 
         dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testAFontDialogThatWasMadeLargerReopensAtThatSize() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+        var fontDialog = openTitleFontDialog(dialog);
+
+        var openedAt = windowSize(fontDialog);
+        fontDialog.resizeTo(
+            new Dimension(openedAt.width + RESIZE_OFFSET_VIEW_PX, openedAt.height + RESIZE_OFFSET_VIEW_PX));
+        app.robot().waitForIdle();
+        var leftAt = windowSize(fontDialog);
+        assertThat(leftAt).as("the font dialog was made larger").isNotEqualTo(openedAt);
+        dialogs.pressCancel(fontDialog);
+
+        fontDialog = openTitleFontDialog(dialog);
+        assertThat(windowSize(fontDialog)).as("the font dialog reopens at the size it was closed with")
+            .isEqualTo(leftAt);
+
+        dialogs.pressCancel(fontDialog);
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testAnOpenDialogDisablesTheCommandThatOpensAnotherUntilItCloses() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+
+        assertThat(app.isEnabled(Actions.PREFERENCES_ACTION)).as("Settings while a dialog is open").isFalse();
+
+        dialogs.pressCancel(dialog);
+        app.pause();
+
+        assertThat(app.isEnabled(Actions.PREFERENCES_ACTION)).as("Settings after the dialog closed").isTrue();
     }
 
     private enum TitleBlockPart {
@@ -716,6 +775,7 @@ class SongSettingsDialogTest extends E2ETest {
     @Test
     void testOkOnASongWithEveryPartOfItsHeaderOtherThanTheDefaultChangesNothing() {
         score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var cleanTitle = undo.cleanTitle();
         var before = metadata();
         assertThat(before.number()).as("the fixture has a number").isInstanceOf(SongNumber.Numbered.class);
         assertThat(before.title().text()).as("the fixture has a title of its own").isEqualTo("Morning light");
@@ -736,6 +796,7 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
 
         assertThat(metadata()).as("OK keeps every value of the Attribution tab").isEqualTo(before);
+        undo.assertUnmodified(cleanTitle, "an unchanged OK");
     }
 
     private enum OkGesture {
@@ -762,12 +823,16 @@ class SongSettingsDialogTest extends E2ETest {
             }
         }
 
-        assertThat(dialog.target().isShowing()).as("the warning leaves the dialog open").isTrue();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing))
+            .as("the warning leaves the dialog open")
+            .isTrue();
         requireNoMusicDate(dialog);
 
         dialogs.pressOk(dialog);
 
-        assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing))
+            .as("the next OK closes the dialog")
+            .isFalse();
         var credit =metadata().attribution().music().credit();
         assertThat(credit.name()).as("it commits the composer").isEqualTo(CreditedName.SRI_CHINMOY);
         assertThat(credit.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
@@ -837,7 +902,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.pressCancel(dialog);
 
         assertThat(dialogs.showingAlerts()).as("Cancel warns of nothing").isEmpty();
-        assertThat(dialog.target().isShowing()).as("Cancel closes the dialog").isFalse();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("Cancel closes the dialog").isFalse();
         assertThat(metadata()).as("Cancel changes nothing").isEqualTo(before);
     }
 
@@ -1012,8 +1077,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private void clickOn(DialogFixture dialog, String name) {
-        app.robot().click(namedComponent(dialog, name));
-        app.pause();
+        app.click(namedComponent(dialog, name));
     }
 
     private JComponent namedComponent(DialogFixture dialog, String name) {
@@ -1032,6 +1096,18 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(PixelCapture.samePixels(before, after)).as(previewName + " changes " + when).isFalse();
 
         return after;
+    }
+
+    private static int windowHeight(DialogFixture dialog) {
+        return windowSize(dialog).height;
+    }
+
+    private static Dimension windowSize(DialogFixture dialog) {
+        return AppDriver.readOnEventThread(dialog.target()::getSize);
+    }
+
+    private static Point windowLocation(DialogFixture dialog) {
+        return AppDriver.readOnEventThread(dialog.target()::getLocation);
     }
 
     private int previewHeight(DialogFixture dialog) {

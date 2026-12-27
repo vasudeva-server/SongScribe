@@ -106,7 +106,8 @@ class NumericSpinnerRangeTest extends E2ETest {
             dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))));
         app.pause();
 
-        assertThat(walked.dialog().target().isShowing()).as("Enter on a value above the maximum leaves the dialog open")
+        assertThat(AppDriver.readOnEventThread(walked.dialog().target()::isShowing))
+            .as("Enter on a value above the maximum leaves the dialog open")
             .isTrue();
         assertThat(valueOf(walked.spinner())).as("the value above the maximum does not commit on Enter")
             .isEqualTo(initial);
@@ -185,7 +186,9 @@ class NumericSpinnerRangeTest extends E2ETest {
         app.pause();
 
         assertThat(valueOf(opened.spinner())).as("Enter commits the value").isEqualTo(opened.max());
-        assertThat(opened.dialog().target().isShowing()).as("the same Enter accepts the dialog").isFalse();
+        assertThat(AppDriver.readOnEventThread(opened.dialog().target()::isShowing))
+            .as("the same Enter accepts the dialog")
+            .isFalse();
 
         if (which == Spinner.FONT_SIZE) {
             dialogs.pressCancel(dialogs.awaitDialog(SongSettingsDialog.class));

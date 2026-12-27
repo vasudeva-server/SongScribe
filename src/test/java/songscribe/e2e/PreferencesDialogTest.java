@@ -48,8 +48,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.checks.TestNames;
-import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.PageModel;
 import songscribe.lookandfeel.Shade;
 import songscribe.midi.PlaybackNoteDuration;
@@ -59,8 +57,6 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
-import songscribe.ui.action.Actions;
-import songscribe.ui.action.NewAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
@@ -75,8 +71,8 @@ import static songscribe.e2e.PixelCapture.samePixels;
 
 /**
  * The Preferences window's controls along the paths a user takes: a radio click on the General
- * tab, a reopening, a second invocation, a slider drag and the Instruments tab, and the use of the
- * main window while the scale plays.
+ * tab, a reopening, a slider drag and the Instruments tab, and what the open window stops and
+ * blocks.
  * <p>
  * Every key a test writes gets back the value it had before the method, because every later method
  * in the JVM reads the same preferences store.
@@ -93,7 +89,8 @@ class PreferencesDialogTest extends E2ETest {
         PrefsKey.PLAYBACK_VOLUME,
         PrefsKey.PLAYBACK_TEMPO,
         PrefsKey.INSTRUMENT,
-        PrefsKey.LOOP_PLAYBACK
+        PrefsKey.LOOP_PLAYBACK,
+        PrefsKey.DIALOG_GEOMETRY
     );
 
     private final DialogDriver dialogs = new DialogDriver(app);
@@ -124,8 +121,7 @@ class PreferencesDialogTest extends E2ETest {
     /** A list must have more than one instrument for the stored one to need scrolling to. */
     private static final int MIN_INSTRUMENT_COUNT = 2;
 
-    /** How far right of a note the Preferences window stands, so that it does not cover the note. */
-    private static final int NOTE_CLEARANCE_VIEW_PX = 40;
+    private static final String SETTINGS_ITEM_PREFIX = "Settings";
 
     @BeforeEach
     void rememberPreferences() {
@@ -141,7 +137,6 @@ class PreferencesDialogTest extends E2ETest {
 
     @AfterEach
     void stopSoundAndClosePreferences() {
-        // Stops the scale as well as the score.
         playback.stopPlayback();
 
         for (var dialog : showingPreferencesWindows()) {
@@ -198,13 +193,18 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testInvokingPreferencesWhileTheWindowIsOpenShowsNoSecondWindow() {
-        var dialog = dialogs.openPreferences();
+    void testTheSettingsMenuItemIsDimmedWhileTheWindowIsOpen() {
+        score.newSong();
 
-        GuiActionRunner.execute(() -> Actions.PREFERENCES_ACTION.open());
+        app.selectApplicationMenuItem(SETTINGS_ITEM_PREFIX);
+        var dialog = dialogs.awaitDialog(PreferencesDialog.class);
+
+        assertThat(app.isApplicationMenuItemEnabled(SETTINGS_ITEM_PREFIX)).as("dimmed under the window").isFalse();
+
+        app.robot().close(dialog.target());
         app.robot().waitForIdle();
 
-        assertThat(showingPreferencesWindows()).singleElement().isSameAs(dialog.target());
+        assertThat(app.isApplicationMenuItemEnabled(SETTINGS_ITEM_PREFIX)).as("enabled after the window").isTrue();
     }
 
     @Test
@@ -418,63 +418,61 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testPlayAndANewSongEachStopTheScaleWhilePreferencesHasTheFocus() {
+    void testTheInstrumentsTabStopsTheScore() {
         score.loadFixture(SongFixture.THREE_NOTES);
         playback.loopPlayback();
-        var dialog = openInstrumentsTab();
-
-        // By its shortcut, because a click on its toolbar button takes the focus from Preferences.
-        requireCommandStopsTheScale(dialog, "Play", () -> app.pressShortcut(PlaybackController.PLAY_STOP_ACTION));
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
         playback.awaitPlaybackStart();
-        playback.stopPlayback();
+        var dialog = dialogs.openPreferences();
+        assertThat(playback.isPlaying()).as("the score plays before the tab is selected").isTrue();
 
-        requireCommandStopsTheScale(
-            dialog, "File > New",
-            () -> app.clickMenuItem("File > New", item -> item.getAction() instanceof NewAction));
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        app.robot().waitForIdle();
+
+        assertThat(playback.isPlaying()).as("the score plays after the tab is selected").isFalse();
     }
 
     @Test
-    void testAClickOnTheScaleButtonStopsTheScoreAndPlaysTheScale() {
-        score.loadFixture(SongFixture.THREE_NOTES);
-        playback.loopPlayback();
+    void testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent() {
         var dialog = openInstrumentsTab();
-        app.pressShortcut(PlaybackController.PLAY_STOP_ACTION);
-        playback.awaitPlaybackStart();
-
         clickScaleButton(dialog);
+        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
 
-        assertThat(playback.isPlaying()).as("the score plays after the click").isFalse();
-        assertScaleLabel(dialog, "after the click", Strings.LABEL_PREFS_STOP_SCALE);
+        app.switchToOtherApplicationAndBack();
+        app.robot().waitForIdle();
+
+        playback.awaitSequencerStop();
+        assertScaleLabel(dialog, "after the return", Strings.LABEL_PREFS_PLAY_SCALE);
+        app.pause();
+        assertThat(playback.isSequencerRunning()).as("the scale stays silent").isFalse();
     }
 
     @Test
-    void testOneClickInTheScoreStopsTheScaleAndSelectsTheNote() {
-        var fixture = SongFixture.THREE_NOTES;
-        score.loadFixture(fixture);
-        // Preferences can cover the button of the mode.
-        score.enterSelectMode();
-        var note = fixture.at(Place.FIRST_NOTE);
-        var notePoint = score.elementScreenPoint(note);
-        var dialog = openInstrumentsTab();
-        var openedAt = AppDriver.readOnEventThread(() -> dialog.target().getLocation());
+    void testTheWindowBlocksTheMainWindow() {
+        score.newSong();
+        var loop = PlaybackController.LOOP_PLAYBACK_ACTION;
+        var dialog = dialogs.openPreferences();
+        moveBelowTheToolbar(dialog);
+        var before = AppDriver.readOnEventThread(loop::isSelected);
 
-        try {
-            dialog.moveTo(new Point(notePoint.x + NOTE_CLEARANCE_VIEW_PX, openedAt.y));
-            clickScaleButton(dialog);
-            assertScaleLabel(dialog, "before the click on the note", Strings.LABEL_PREFS_STOP_SCALE);
+        app.clickToolbarButton(loop);
+        app.robot().waitForIdle();
 
-            app.clickAt(notePoint);
+        assertThat(AppDriver.readOnEventThread(loop::isSelected))
+            .as("the click does not reach the Loop button")
+            .isEqualTo(before);
+        dialog.requireVisible();
+    }
 
-            var selection = score.selection();
-            assertThat(selection).as("the click selects").isNotNull();
-            assertThat(selection.range())
-                .as("the click selects the note alone")
-                .isEqualTo(ElementRange.single(note.elementIndex()));
-            assertScaleLabel(dialog, "after the click on the note", Strings.LABEL_PREFS_PLAY_SCALE);
-        } finally {
-            // The window reopens where it was closed, also for a later method.
-            dialog.moveTo(openedAt);
-        }
+    /** The dialog stays in front of the main window, where it can cover the button. */
+    private void moveBelowTheToolbar(DialogFixture dialog) {
+        var below = AppDriver.readOnEventThread(() -> {
+            var button = app.findButtonByName(PlaybackController.LOOP_PLAYBACK_ACTION.getActionCommand());
+            var location = button.getLocationOnScreen();
+            return new Point(location.x, location.y + button.getHeight());
+        });
+        dialog.moveTo(below);
+        app.robot().waitForIdle();
     }
 
     private DialogFixture openInstrumentsTab() {
@@ -489,21 +487,6 @@ class PreferencesDialogTest extends E2ETest {
         dialog.button(PreferencesDialog.SCALE_BUTTON).click();
         app.robot().waitForIdle();
         app.pause();
-    }
-
-    private void requireCommandStopsTheScale(DialogFixture dialog, String name, Runnable command) {
-        clickScaleButton(dialog);
-        assertScaleLabel(dialog, "before " + name, Strings.LABEL_PREFS_STOP_SCALE);
-
-        command.run();
-        app.robot().waitForIdle();
-
-        assertScaleLabel(dialog, "after " + name, Strings.LABEL_PREFS_PLAY_SCALE);
-
-        // The loss of the focus also stops the scale, and would hide a command that does not.
-        assertThat(AppDriver.readOnEventThread(dialog.target()::isFocused))
-            .as("Preferences has the focus after " + name)
-            .isTrue();
     }
 
     private static void assertScaleLabel(DialogFixture dialog, String when, String expectedKey) {

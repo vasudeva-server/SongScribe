@@ -23,18 +23,13 @@ import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.BaseDialog;
 
 /**
- * An action that opens a dialog, built per opening so that it can be disposed on close. See
- * {@link BaseDialog}, which states that rule and the one {@link #open()} keeps.
+ * An action that builds a dialog for each opening, because a dialog serves one.
  */
 public class DialogOpenAction<T extends BaseDialog> extends UIAction {
-
-    private @Nullable T openDialog = null;
 
     private final Function<? super MainFrame, ? extends T> dialogFactory;
 
@@ -51,14 +46,6 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        open();
-    }
-
-    /**
-     * The entry point every caller uses: its already-open check keeps a repeat invocation of a
-     * non-modal dialog from putting a second window beside the first.
-     */
-    public void open() {
         open(BaseDialog::show);
     }
 
@@ -67,28 +54,6 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
      * must not retain it, since a dialog serves one opening and is disposed on close.
      */
     protected void open(Consumer<? super T> show) {
-        var current = openDialog;
-
-        if (current != null && current.isShowing()) {
-            current.toFront();
-            return;
-        }
-
-        var dialog = newDialog();
-        openDialog = dialog;
-        show.accept(dialog);
-
-        // A modal show returns only once the window is gone. The dialog is then spent, so let go
-        // of it rather than hold a disposed instance until the next opening.
-        if (!dialog.isShowing()) {
-            openDialog = null;
-        }
-    }
-
-    /**
-     * Reachable only through {@link #open(Consumer)}; nothing may hold a dialog past its opening.
-     */
-    protected T newDialog() {
-        return dialogFactory.apply(getMainFrame());
+        show.accept(dialogFactory.apply(getMainFrame()));
     }
 }

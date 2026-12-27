@@ -324,14 +324,15 @@ when the user changes the decision.
 - In Preferences, the label and the tooltip of the scale button name what the next click does, to play
   the scale or to stop it. They follow the scale however it started or stopped. The words are in
   `strings.properties`, and the user approved them.
-- The instrument scale of Preferences and the playback of the score never sound together: the scale
-  button stops the score, and Play stops the scale. The scale also stops at Stop, at a new or opened
-  song, at a change of tab, and when the Preferences window loses the focus. It stays silent when the
-  user comes back.
-- While the instrument scale plays, the mouse selects and drags in the score as it does in silence. Only
-  playback of the score refuses the mouse.
+- The instrument scale of Preferences and the playback of the score never sound together: the Instruments
+  tab stops the score when it is shown. The scale stops at a change of tab, when the window closes, and when
+  the window loses the focus. It stays silent when the user comes back.
 
 **Preferences**
+
+- The Settings window blocks the app while it is open, as every other dialog does.
+- A song that the user opens from the Finder while a dialog is open waits. It opens when the user closes the
+  dialog with OK or Cancel, after the usual question about unsaved changes.
 
 - A preferences file that is empty, is not JSON or does not hold a JSON object does not stop the app: it
   starts with the default settings. A preference that holds a damaged list reads as its default, and the

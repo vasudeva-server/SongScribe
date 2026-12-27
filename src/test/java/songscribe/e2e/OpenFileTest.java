@@ -26,22 +26,36 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import javax.swing.SwingUtilities;
 
+import org.assertj.swing.timing.Condition;
+import org.assertj.swing.timing.Pause;
+import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
+import songscribe.dom.Song;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenRecentAction;
+import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
 
 /**
- * Opening a file: which file an opened song saves to, and what happens when SongScribe refuses the
- * file.
+ * Opening a file: which file an opened song saves to, what happens when SongScribe refuses the
+ * file, and when a file that the system asks for opens.
+ * <p>
+ * A file that the system asks for while Song Settings, the question about unsaved changes or the
+ * native save panel is up opens after that window has closed. OK in Song Settings changes the song
+ * that was open, and several files open in the order of the requests.
  * <p>
  * The save format clause of the contract of {@link songscribe.ui.component.ScoreView#openFile}
  * decides which file an opened song saves to. That one alert explains a refusal and the open song
@@ -57,6 +71,13 @@ class OpenFileTest extends E2ETest {
 
     /** Distinct from every fixture name, so that only this test's item matches. */
     private static final String RECENT_FILE_NAME = "recently-opened";
+
+    private static final String TYPED_TITLE = "Typed before the request";
+
+    /** The title that {@link SongFixture#TITLE_AND_SUBTITLE} states. */
+    private static final String REQUESTED_TITLE = "Rock and roll";
+
+    private static final int OPEN_TIMEOUT_MS = 10_000;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -91,8 +112,7 @@ class OpenFileTest extends E2ETest {
         throws IOException, URISyntaxException {
         score.newSong();
         var recentFile = directory.resolve(RECENT_FILE_NAME + ".musicxml");
-        Files.copy(fixtureFile(SongFixture.THREE_NOTES), recentFile);
-        app.openFile(recentFile.toFile());
+        app.openFile(copyOf(SongFixture.THREE_NOTES, recentFile));
         score.newSong();
 
         app.clickMenuItem(
@@ -149,6 +169,105 @@ class OpenFileTest extends E2ETest {
 
         assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
             .isEqualTo(Strings.get(Strings.ERROR_FILE_NOT_FOUND, missingFile.getName()));
+    }
+
+    @Test
+    void testASongRequestedWhileSongSettingsIsOpenWaitsForOkAndOkChangesTheOldSong(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        var oldFile = directory.resolve("open.musicxml");
+        score.newSong(oldFile.toFile());
+        var openSong = currentSong();
+        var requestedFile = copyOf(SongFixture.TITLE_AND_SUBTITLE, directory.resolve("requested.musicxml"));
+        var dialog = dialogs.openSongSettings();
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TYPED_TITLE);
+
+        requestFromTheSystem(requestedFile);
+        assertThat(currentSong()).as("the song stays while the dialog is open").isSameAs(openSong);
+
+        dialogs.pressOk(dialog);
+        var saveChanges = dialogs.awaitAlert();
+        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        dialogs.pressSave(saveChanges);
+
+        assertThat(Files.readString(oldFile)).as("OK changes the old song").contains(TYPED_TITLE);
+        assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);
+        assertThat(currentSong().getMetadata().title().text()).as("the requested song keeps its own title")
+            .isEqualTo(REQUESTED_TITLE);
+    }
+
+    @Test
+    void testTwoSongsRequestedWhileSongSettingsIsOpenOpenInTheirOrderAfterCancel(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        var firstFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("first.musicxml"));
+        var secondFile = copyOf(SongFixture.TITLE_AND_SUBTITLE, directory.resolve("second.musicxml"));
+        var dialog = dialogs.openSongSettings();
+
+        requestFromTheSystem(firstFile);
+        requestFromTheSystem(secondFile);
+        dialogs.pressCancel(dialog);
+
+        assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
+    }
+
+    @Test
+    void testASongRequestedWhileNewAsksAboutUnsavedChangesOpensAfterTheAnswer(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        var openSong = currentSong();
+        var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
+        var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
+
+        requestFromTheSystem(requestedFile);
+        assertThat(currentSong()).as("the song stays while the question is open").isSameAs(openSong);
+        assertThat(dialogs.showingAlerts()).as("the request asks no second question").hasSize(1);
+
+        dialogs.pressButtonWithKey(saveChanges, Strings.BUTTON_DONT_SAVE);
+
+        assertThat(app.currentFile()).as("the requested song replaces the blank one").isEqualTo(requestedFile);
+    }
+
+    @Test
+    void testASongRequestedWhileTheSavePanelIsOpenOpensAfterThePanelCloses(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        var openSong = currentSong();
+        var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
+
+        // The panel holds the event thread until it closes.
+        SwingUtilities.invokeLater(app.menuItemClick(
+            SaveAsAction.class.getSimpleName(), item -> item.getAction() instanceof SaveAsAction));
+        requestFromTheSystem(requestedFile);
+        assertThat(currentSong()).as("the song stays while the panel is open").isSameAs(openSong);
+
+        app.cancelSavePanel();
+        awaitCurrentFile(requestedFile);
+
+        assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);
+    }
+
+    /** AWT queues the request in the same way when the user double-clicks a file in the Finder. */
+    private static void requestFromTheSystem(File file) {
+        SwingUtilities.invokeLater(() -> MainFrame.getInstance().openRequestedFiles(List.of(file)));
+    }
+
+    private Song currentSong() {
+        return AppDriver.readOnEventThread(score::song);
+    }
+
+    /** The native panel closes in its own time, and no event of the event queue shows it. */
+    private void awaitCurrentFile(File file) {
+        Pause.pause(new Condition("the current file is " + file.getName()) {
+            @Override
+            public boolean test() {
+                return file.equals(app.currentFile());
+            }
+        }, Timeout.timeout(OPEN_TIMEOUT_MS));
+    }
+
+    private static File copyOf(SongFixture fixture, Path target) throws IOException, URISyntaxException {
+        return Files.copy(fixtureFile(fixture), target).toFile();
     }
 
     /**

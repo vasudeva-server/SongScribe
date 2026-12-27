@@ -49,13 +49,8 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     @Override
     protected JComponent getPaddedComponent() {
-        // The insets of contentPanel would indent the button panel too.
+        // The insets of contentPanel would indent the button row too.
         return chooser;
-    }
-
-    @Override
-    protected Object modifyButtonPanel() {
-        return BorderLayout.PAGE_END;
     }
 
     public static Font showDialog(MainFrame mainFrame, Font initialFont) {

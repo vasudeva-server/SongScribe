@@ -14,7 +14,6 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
   words joined by hyphens, such as `key-combo`, and unique within that dialog only.
 - Have whoever opens the dialog construct the controller and pass `controller.ops()`.
 - Take a dialog's input from `read` on each opening, never at construction; a dialog that seems to need no input is smuggling it in through the constructor.
-- Own every dialog by the main frame, `MODELESS` ones included, and do not unown one to push it behind the score, because an unowned window carries no menu bar.
 - Take all spacing from FlatLaf props and the framework's spacer struts; never write a pixel gap in a dialog. See [flatlaf-props](flatlaf-props.md).
 - Build an action that opens a `BaseDialog` with `DialogOpenAction` or set `UIAction.Flag.OPENS_DIALOG` on it, because the flag is what disables the action while another dialog is visible.
 - State a rule on one control's own value, which the user can break while typing, as `requireValid` and not in `validate`, because OK is then unavailable the moment the rule breaks.
@@ -26,18 +25,12 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Write `values == null ? values : values.copy()` where a generic method passes a nullable type variable through, because NullAway reads a bare type variable as non-null and rejects a `null` literal against it.
 - Report a failure that a control checks before OK through `showFailure`, with the same function the controller's `validate` calls. See [bindings](bindings.md).
 - Leave repainting to the `SongDidChangeNotification` of the modification bracket that the commit opens. See [undo](../subsystems/undo.md).
-- Return where the button row should attach from the hook for a different button row, and never add the row to the content panel yourself, because the row then lands twice.
 
 ### Tabs
 
-- Pass the title to `super(title)` in the `Tab` constructor and not at the `createTabbedContent()` call site.
 - Apply constraints through the tab's own `add`, never a `GridBagConstraints`, and declare at most one expanding component per tab.
 - Reach the dialog from a tab only through `bindings()`, `getMainFrame()` for parenting, the re-pack, and `requireValid`; a tab does not hold its dialog.
-- Use a plain `JButton` with a listener in a tab, never a `UIAction`.
 - Set enablement that depends on the song once in `populate`, and put enablement that must follow main-window state in the dialog's bindings.
-- Keep commit and validation out of a tab, because a rule spanning tabs cannot be checked from inside one and a commit split across tabs is several undo steps for one edit.
 - Hand a tab the same named function the controller's `validate` calls, as a function reference, when a live-typed check must match it, and express the check as a binding on `bindings()`.
 - Give a field that must never be left blank a `NonBlankTextField` or `NonBlankTextArea` in addition to the `requireValid` condition, because the condition speaks while the user types and the guard once they move on.
-- Override `getInitialFocus()` for a control that should hold the caret whenever the tab appears, and use `showTab`'s `focus` for one particular opening.
-- Name a tab to `showTab` by object, never by index.
 - Give a dialog its own typed entry point over the protected `showTab`, with one exhaustive switch that maps each section to a tab and a field, as `SongSettingsDialog.show(Section)` does.

@@ -28,8 +28,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 
 /**
- * Where each dialog class's window geometry lives between openings, backed by the
- * {@link PrefsKey#DIALOG_GEOMETRY} preference. EDT-only by contract.
+ * Where each dialog class's window geometry lives between openings. EDT-only by contract.
  *
  * <p>An entry is named by the simple name of the dialog class, so renaming a dialog class loses
  * its saved geometry.

@@ -24,49 +24,74 @@ import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 
 /**
- * The count of the dialogs that are on screen. It posts
- * {@link DialogVisibilityDidChangeNotification} when the first one appears and when the last one
- * goes.
+ * The count of the open dialogs that extend {@link BaseDialog}. It posts
+ * {@link DialogVisibilityDidChangeNotification} when the first one opens and when the last one
+ * closes.
  */
 public final class VisibleDialogs {
 
     private int count = 0;
 
     /**
-     * @return whether more dialogs have been {@linkplain #shown() shown} than
-     *     {@linkplain #hidden() hidden}
+     * @return whether a dialog is open
      */
     public boolean any() {
         return count > 0;
     }
 
-    /**
-     * Call it once for a dialog, before its window is made visible: a modal window blocks in that
-     * call, and the actions that open a dialog must be disabled by then.
-     *
-     * @effects posts {@link DialogVisibilityDidChangeNotification} with
-     *     {@link Dialogs#ON_SCREEN} when {@link #any()} was false, and nothing otherwise
-     */
-    void shown() {
-        count++;
-
-        if (count == 1) {
-            MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.ON_SCREEN));
-        }
+    Membership newMembership() {
+        return new Membership();
     }
 
-    /**
-     * Call it once for each {@link #shown()}, and only after the window is disposed: a handler of
-     * the notification reads it as the dialog being gone.
-     *
-     * @effects posts {@link DialogVisibilityDidChangeNotification} with
-     *     {@link Dialogs#NONE_ON_SCREEN} when {@link #any()} becomes false, and nothing otherwise
-     */
-    void hidden() {
-        count--;
+    /** The place of one dialog in the count. */
+    public final class Membership {
 
-        if (count == 0) {
-            MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.NONE_ON_SCREEN));
+        private boolean isOpen = false;
+
+        private Membership() {}
+
+        /**
+         * Call it before the window is made visible: the window blocks in that call, and the
+         * actions that open a dialog must be disabled by then. A membership that is already open
+         * is left as it is.
+         *
+         * @effects posts {@link DialogVisibilityDidChangeNotification} with
+         *     {@link Dialogs#ON_SCREEN} when {@link #any()} was false, and nothing otherwise.
+         *     {@link #any()} already gives the new answer when a handler receives the notification
+         */
+        void open() {
+            if (isOpen) {
+                return;
+            }
+
+            isOpen = true;
+            count++;
+
+            if (count == 1) {
+                MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.ON_SCREEN));
+            }
+        }
+
+        /**
+         * Call it only after the window is disposed: a handler of the notification reads it as the
+         * dialog being gone. A membership that is not open is left as it is.
+         *
+         * @effects posts {@link DialogVisibilityDidChangeNotification} with
+         *     {@link Dialogs#NONE_ON_SCREEN} when {@link #any()} becomes false, and nothing
+         *     otherwise. {@link #any()} already gives the new answer when a handler receives the
+         *     notification
+         */
+        void close() {
+            if (!isOpen) {
+                return;
+            }
+
+            isOpen = false;
+            count--;
+
+            if (count == 0) {
+                MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.NONE_ON_SCREEN));
+            }
         }
     }
 }

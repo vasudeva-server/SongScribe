@@ -1,12 +1,14 @@
 # Main Frame
 
-Exercises: `MainFrame`, `ScoreView`, `PrefsStore`
+Exercises: `MainFrame`, `OpenRequests`, `ScoreView`, `PrefsStore`
 
 ## Files from the Finder
 
 1. Opening two song files together from the Finder shows the first song, and then one alert that the other files were not opened.
 2. Opening a damaged song file and a good one together from the Finder, with the damaged one first, keeps the song, and shows the alert about the file and then that alert.
 3. Opening two song files together with an unsaved change, and choosing Cancel at the save question, keeps the song and shows no other alert.
+11. Double-clicking a song file in the Finder while Song Settings is open leaves the dialog and the song as they are, and the file opens after Cancel.
+12. With the startup action Open most recent, and then with Show file chooser, a double-click on a song that is not the most recent one, while the application is not running, shows that song, and no file dialog.
 
 ## Command line
 

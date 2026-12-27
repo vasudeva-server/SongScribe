@@ -183,7 +183,7 @@ class AttachmentDialogTest extends E2ETest {
             .contains(Strings.get(Strings.ERROR_TEMPO_CHANGE_REDUNDANT));
         dialogs.dismissAlert(alert);
 
-        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(TEMPO_CHANGE, bareNote)).as("nothing is written").isNull();
         undo.assertUnmodified(cleanTitle, "the refused OK");
 
@@ -349,7 +349,7 @@ class AttachmentDialogTest extends E2ETest {
         app.robot().waitForIdle();
         app.pause();
 
-        assertThat(dialog.target().isShowing()).as("Enter accepts the dialog").isFalse();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("Enter accepts the dialog").isFalse();
         var saved = attachments.valueAt(ANNOTATION, note);
         assertThat(saved).isInstanceOf(Annotation.class);
         assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE);

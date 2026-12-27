@@ -35,26 +35,45 @@ import songscribe.ui.FlatLafKey;
 /** A field of a form together with its label. */
 public final class LabeledField extends JPanel {
 
-    private LabeledField() {
+    /** Implemented by a pane when the label describes a control inside the pane. */
+    public interface Composite {
+
+        JComponent labeledControl();
+    }
+
+    private LabeledField(JLabel label, JComponent control) {
         setAlignmentX(Component.LEFT_ALIGNMENT);
+        label.setLabelFor(control);
     }
 
     public static LabeledField stacked(String labelText, JComponent field) {
         var label = new JLabel(labelText);
+        var row = new LabeledField(label, field);
+        row.stack(label, field);
+
+        return row;
+    }
+
+    public static <P extends JComponent & Composite> LabeledField stackedComposite(String labelText, P pane) {
+        var label = new JLabel(labelText);
+        var row = new LabeledField(label, pane.labeledControl());
+        row.stack(label, pane);
+
+        return row;
+    }
+
+    private void stack(JLabel label, JComponent content) {
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         var indent = FlatLafKey.DIALOG_LABEL_INDENT.get();
         label.setBorder(BorderFactory.createEmptyBorder(0, indent, 0, 0));
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        content.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // Stacked in a panel of its own, because the layout manager of the container that takes
         // the row is the caller's choice, and only a BoxLayout stacks bare children.
-        var row = new LabeledField();
-        row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
-        row.add(label);
-        row.add(field);
-
-        return row;
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        add(label);
+        add(content);
     }
 
     public static LabeledField beside(String labelText, JComponent field) {
@@ -62,13 +81,12 @@ public final class LabeledField extends JPanel {
     }
 
     public static LabeledField beside(JLabel label, JComponent field) {
-        var row = new LabeledField();
+        var row = new LabeledField(label, field);
         row.setLayout(
             new FlowLayout(FlowLayout.LEFT, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(), 0)
         );
         row.setBorder(BorderFactory.createEmptyBorder());
 
-        label.setLabelFor(field);
         row.add(label);
         row.add(field);
 
@@ -80,12 +98,14 @@ public final class LabeledField extends JPanel {
      * would have the label at its middle: use {@link #scrolled}.
      */
     public static LabeledField filled(JLabel label, JComponent field) {
-        label.setLabelFor(field);
-        return filledRow(label, field);
+        var row = new LabeledField(label, field);
+        row.fill(label, field);
+
+        return row;
     }
 
     /**
-     * As {@link #filled}, with the field in a scroll pane.
+     * For a field taller than one line, which takes the width that the label leaves.
      *
      * @param label its border and vertical alignment are replaced, to put the text level with the
      *              first line of the field
@@ -103,23 +123,22 @@ public final class LabeledField extends JPanel {
         ));
 
         // The field, not the scroll pane: a viewport takes no focus and no caret.
-        label.setLabelFor(field);
-        return filledRow(label, scroll);
+        var row = new LabeledField(label, field);
+        row.fill(label, scroll);
+
+        return row;
     }
 
-    private static LabeledField filledRow(JLabel label, JComponent filler) {
+    private void fill(JLabel label, JComponent filler) {
         var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
-        var row = new LabeledField();
-        row.setLayout(new BorderLayout(horizontalGap, 0));
+        setLayout(new BorderLayout(horizontalGap, 0));
 
         // Carry the leading gap on the row rather than the label so the label's width
         // stays exactly the shared column width, matching the leading inset that the
         // FlowLayout of a neighboring row gives.
-        row.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
 
-        row.add(label, BorderLayout.WEST);
-        row.add(filler, BorderLayout.CENTER);
-
-        return row;
+        add(label, BorderLayout.WEST);
+        add(filler, BorderLayout.CENTER);
     }
 }

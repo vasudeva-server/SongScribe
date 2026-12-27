@@ -24,6 +24,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.util.Objects;
 import javax.swing.DefaultListModel;
+import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.event.ChangeEvent;
@@ -32,10 +33,11 @@ import javax.swing.event.ListSelectionListener;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.FontFamilies;
 import songscribe.ui.dialog.fontchooser.model.FontSelectionModel;
 
-public class StylePane extends JScrollPane implements ChangeListener {
+public class StylePane extends JScrollPane implements ChangeListener, LabeledField.Composite {
 
     private final JList<StyleEntry> styleList = new JList<>();
 
@@ -51,6 +53,11 @@ public class StylePane extends JScrollPane implements ChangeListener {
         setMinimumSize(new Dimension(160, 100));
         setPreferredSize(new Dimension(200, 100));
         setViewportView(styleList);
+    }
+
+    @Override
+    public JComponent labeledControl() {
+        return styleList;
     }
 
     public void addListSelectionListener(ListSelectionListener listener) {

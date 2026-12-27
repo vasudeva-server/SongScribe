@@ -26,7 +26,6 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.InputVerifier;
 import javax.swing.JCheckBox;
@@ -250,17 +249,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         container.add(Gap.LARGE.vertical());
     }
 
-    private static JPanel createSourceRow(JLabel label, JComboBox<?> combo) {
-        var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
-        var row = new JPanel(new FlowLayout(FlowLayout.LEFT, horizontalGap, 0));
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        label.setLabelFor(combo);
-        row.add(label);
-        row.add(combo);
-
-        return row;
-    }
-
     private JPanel createWordsSection() {
         var section = new TitledSection(
             Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
@@ -271,7 +259,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         section.add(LabeledField.scrolled(labels.first(), lyricistField));
         section.add(Gap.NORMAL.vertical());
 
-        var sourceRow = createSourceRow(labels.second(), lyricsSourceCombo);
+        var sourceRow = LabeledField.beside(labels.second(), lyricsSourceCombo);
         sourceRow.add(Gap.LARGE.vertical());
         sourceRow.add(Gap.LARGE.vertical());
         sourceRow.add(differentDateCheckbox);
@@ -304,17 +292,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         var composerRow = new JPanel(new BorderLayout(horizontalGap, 0));
         composerRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        var composerPanel = new JPanel(new BorderLayout(horizontalGap, 0));
         var sourceLabels = columnLabels(
             new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE));
-        var composerLabel = sourceLabels.first();
-        composerLabel.setLabelFor(composerField);
-
-        // Match the FlowLayout leading gap of the single-field rows below.
-        composerLabel.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
-        composerPanel.add(composerLabel, BorderLayout.WEST);
-        composerPanel.add(composerField, BorderLayout.CENTER);
-        composerRow.add(composerPanel, BorderLayout.CENTER);
+        composerRow.add(LabeledField.filled(sourceLabels.first(), composerField), BorderLayout.CENTER);
 
         // Arrangement checkbox, anchored to the right. BorderLayout.EAST
         // stretches it to the field's height; the checkbox centers its own
@@ -322,7 +302,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         composerRow.add(arrangementCheck, BorderLayout.EAST);
         section.add(composerRow);
         section.add(Gap.NORMAL.vertical());
-        section.add(createSourceRow(sourceLabels.second(), musicSourceCombo));
+        section.add(LabeledField.beside(sourceLabels.second(), musicSourceCombo));
 
         translationRow.setLayout(new BoxLayout(translationRow, BoxLayout.Y_AXIS));
         translationRow.setAlignmentX(Component.LEFT_ALIGNMENT);

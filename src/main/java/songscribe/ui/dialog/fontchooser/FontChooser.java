@@ -161,18 +161,18 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.insets = new Insets(0, 0, gap, 0);
 
         var familyColumn = createColumn();
-        familyColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_FAMILY), familyPane));
+        familyColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_FAMILY), familyPane));
         gbc.weightx = 1.0;
         add(familyColumn, gbc);
 
         var styleColumn = createColumn();
-        styleColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_STYLE), stylePane));
+        styleColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_STYLE), stylePane));
         gbc.weightx = 0;
         gbc.insets = new Insets(0, gap, gap, 0);
         add(styleColumn, gbc);
 
         var sizeColumn = createColumn();
-        sizeColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_SIZE), sizePane));
+        sizeColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_SIZE), sizePane));
         add(sizeColumn, gbc);
 
         gbc.gridy = 1;
@@ -181,7 +181,7 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.weighty = 0;
         gbc.insets = new Insets(0, 0, 0, 0);
         var previewColumn = createColumn();
-        previewColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_PREVIEW), previewPane));
+        previewColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_PREVIEW), previewPane));
         add(previewColumn, gbc);
     }
 

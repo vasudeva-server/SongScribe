@@ -60,8 +60,7 @@ import songscribe.util.UIUtils;
  * takes the release with it, so the button's action never runs. A dismissing button outside this
  * class exempts itself the same way.
  *
- * <p><strong>Always modal</strong>, because Cancel promises that nothing happened. A dialog that
- * applies each edit as it is made extends {@link BaseDialog} directly.
+ * <p>A dialog that applies each edit as it is made extends {@link BaseDialog} directly.
  *
  * <p><strong>A commit becomes visible through the notification it posts.</strong> A commit that
  * reaches the screen some other way arranges that itself.
@@ -74,7 +73,7 @@ import songscribe.util.UIUtils;
  */
 public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends @Nullable Object> extends BaseDialog {
 
-    protected JPanel buttonPanel = new JPanel(
+    private final JPanel buttonRow =new JPanel(
         new FlowLayout(FlowLayout.RIGHT, FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP.get(), 0)
     );
     protected final JButton okButton;
@@ -82,7 +81,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     private final DialogOps<? extends I, ? super O> ops;
 
     protected StandardDialog(MainFrame mainFrame, String title, DialogOps<? extends I, ? super O> ops) {
-        super(mainFrame, title, Modality.MODAL);
+        super(mainFrame, title);
         this.ops = ops;
 
         okButton = new JButton(Strings.get(Strings.DIALOG_BUTTON_OK));
@@ -105,9 +104,9 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         cancelButton.addActionListener(_ -> close());
         dismissWithoutVerifying(cancelButton);
 
-        buttonPanel.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_BUTTON_PANEL_PADDING));
-        buttonPanel.add(cancelButton);
-        buttonPanel.add(okButton);
+        buttonRow.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_BUTTON_ROW_PADDING));
+        buttonRow.add(cancelButton);
+        buttonRow.add(okButton);
 
         var remove = ops.remove();
 
@@ -121,7 +120,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
                 }
             });
             dismissWithoutVerifying(removeButton);
-            buttonPanel.add(removeButton, 0);
+            buttonRow.add(removeButton, 0);
         }
     }
 
@@ -153,16 +152,9 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         return true;
     }
 
-    /**
-     * The return value is the {@code BorderLayout} constraint used to attach the panel.
-     */
-    protected Object modifyButtonPanel() {
-        return BorderLayout.SOUTH;
-    }
-
     @Override
     protected final void willShow() {
-        getButtonPanelContainer().add(buttonPanel, modifyButtonPanel());
+        getButtonRowContainer().add(buttonRow, BorderLayout.SOUTH);
     }
 
     /**

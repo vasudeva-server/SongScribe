@@ -51,7 +51,7 @@ final class TabbedContent {
     private final JList<String> tabList;
     private final JPanel tabCards = new JPanel(new CardLayout());
     // The column to the right of the full-height sidebar: holds the tab cards and,
-    // for a StandardDialog, its button panel — so the sidebar spans the full dialog
+    // for a StandardDialog, its button row — so the sidebar spans the full dialog
     // height while the buttons sit only under the content (macOS System Settings look).
     private final JPanel tabContentArea = new JPanel(new BorderLayout());
     private final JPanel component = new JPanel(new BorderLayout());

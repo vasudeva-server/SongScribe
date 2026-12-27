@@ -72,7 +72,7 @@ import songscribe.util.UIUtils;
  *
  * <p>The undo op-name is captured only by a modification bracket opened synchronously during
  * dispatch (a modal dialog qualifies). A bracket opened off-stack ({@code invokeLater},
- * {@code Timer}, {@code SwingWorker}, a non-modal dialog) declares its name with the labeled
+ * {@code Timer}, {@code SwingWorker}) declares its name with the labeled
  * {@code withModification(String, Runnable)} overload instead.
  */
 public class UIAction extends AbstractAction {

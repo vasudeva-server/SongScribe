@@ -37,39 +37,71 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VisibleDialogsTest extends UnitTest {
 
     private static final class RecordingListener {
+        private final VisibleDialogs visibleDialogs;
         private final List<Dialogs> received = new ArrayList<>();
+        private final List<Boolean> anyAtDelivery = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
+
+        private RecordingListener(VisibleDialogs visibleDialogs) {
+            this.visibleDialogs = visibleDialogs;
+        }
 
         @Handler
         void onDialogVisibilityDidChange(DialogVisibilityDidChangeNotification notification) {
             received.add(notification.dialogs());
+            anyAtDelivery.add(visibleDialogs.any());
         }
     }
 
     @Test
     void testOnlyTheFirstDialogToAppearAndTheLastToGoArePosted() {
-        var listener = new RecordingListener();
         var dialogs = new VisibleDialogs();
+        var listener = new RecordingListener(dialogs);
+        var first = dialogs.newMembership();
+        var second = dialogs.newMembership();
 
         try {
             assertThat(dialogs.any()).isFalse();
 
-            dialogs.shown();
-            dialogs.shown();
+            first.open();
+            second.open();
             assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
+            assertThat(listener.anyAtDelivery).containsExactly(true);
 
-            dialogs.hidden();
+            first.close();
             assertThat(dialogs.any()).isTrue();
             assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
 
-            dialogs.hidden();
+            second.close();
             assertThat(dialogs.any()).isFalse();
             assertThat(listener.received)
                 .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN);
+            assertThat(listener.anyAtDelivery).containsExactly(true, false);
 
-            dialogs.shown();
+            first.open();
             assertThat(listener.received)
                 .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN, Dialogs.ON_SCREEN);
+        } finally {
+            listener.subscription.dispose();
+        }
+    }
+
+    @Test
+    void testASecondCloseOfOneDialogLeavesTheOtherCounted() {
+        var dialogs = new VisibleDialogs();
+        var listener = new RecordingListener(dialogs);
+        var first = dialogs.newMembership();
+        var second = dialogs.newMembership();
+
+        try {
+            first.open();
+            second.open();
+            first.close();
+            listener.received.clear();
+
+            first.close();
+            assertThat(listener.received).isEmpty();
+            assertThat(dialogs.any()).isTrue();
         } finally {
             listener.subscription.dispose();
         }

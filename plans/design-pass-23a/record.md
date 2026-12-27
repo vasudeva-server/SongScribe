@@ -6,7 +6,7 @@ Run by `/design-pass 23a` — register row `23a`, *Dialog window*.
 
 **Target.** Production:
 `src/main/java/songscribe/ui/dialog/BaseDialog.java`,
-`src/main/java/songscribe/ui/dialog/Modality.java`,
+`src/main/java/songscribe/ui/component/OpenRequests.java`,
 `src/main/java/songscribe/ui/dialog/DialogGeometry.java`,
 `src/main/java/songscribe/ui/dialog/DialogGeometryStore.java`,
 `src/main/java/songscribe/message/notification/DialogVisibilityDidChangeNotification.java`,
@@ -16,7 +16,8 @@ Run by `/design-pass 23a` — register row `23a`, *Dialog window*.
 `src/main/java/songscribe/ui/dialog/Gap.java`,
 `src/main/java/songscribe/ui/dialog/TitledSection.java`,
 `src/main/java/songscribe/ui/dialog/StandardTitledBorder.java`.
-Tests: `src/test/java/songscribe/ui/dialog/VisibleDialogsTest.java`. The other tests that name one
+Tests: `src/test/java/songscribe/ui/dialog/VisibleDialogsTest.java`,
+`src/test/java/songscribe/ui/component/OpenRequestsTest.java`. The other tests that name one
 of these types are
 `src/test/java/songscribe/prefs/PrefsStoreTest.java` (the stored form of `DialogGeometry`),
 `src/test/java/songscribe/e2e/DialogDriver.java` and
@@ -30,7 +31,7 @@ of these types are
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | `/check --pass 23a`: 22 fixes, none declined, no decision of the advisor, no workaround. The user decided that Settings is modal, so `Modality` is deleted, and that a song opened from the Finder under a dialog waits (`ui/component/OpenRequests`). A dialog holds a membership in `VisibleDialogs`, so a second close does not lower the count. A song that launches the app is no longer replaced by the startup action: nobody asked the user about this. Each labeled field has a spoken name. Only compiled: no test of the review has run. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

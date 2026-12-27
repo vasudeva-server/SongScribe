@@ -87,6 +87,7 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
 import songscribe.ui.dialog.PropertiesStateStore;
@@ -129,6 +130,8 @@ public class MainFrame extends JFrame {
     private final ReportPanel reportPanel = new ReportPanel(this);
 
     private final VisibleDialogs visibleDialogs = new VisibleDialogs();
+
+    private final OpenRequests openRequests = new OpenRequests(this::openFirstOf);
 
     // Never disposed: the frame lives for the process.
     private final Bindings bindings = new Bindings();
@@ -341,7 +344,7 @@ public class MainFrame extends JFrame {
 
     /**
      * Call once per process, on the event thread. Until then the window does not ignore the click
-     * that brings the application to the front.
+     * that brings the application to the front. Until then no file that the system asks for opens.
      */
     public void showWindow() {
         setVisible(true);
@@ -359,6 +362,7 @@ public class MainFrame extends JFrame {
         forceInitialPaint();
         ActivationGate.install(this);
         focusScore();
+        openRequests.start();
     }
 
     /**
@@ -388,6 +392,12 @@ public class MainFrame extends JFrame {
     }
 
     static void performStartupAction(@Nullable Path mostRecentPath) {
+        // A double-click on a song can launch the app, and the startup action would replace or
+        // cover that song.
+        if (getInstance().openRequests.isWaiting()) {
+            return;
+        }
+
         var startupAction = Prefs.get(PrefsKey.STARTUP_ACTION);
 
         if (ModifierState.isAltPressed()) {
@@ -505,15 +515,15 @@ public class MainFrame extends JFrame {
         var desktop = Desktop.getDesktop();
 
         if (desktop.isSupported(Desktop.Action.APP_ABOUT)) {
-            desktop.setAboutHandler(_ -> Actions.ABOUT_ACTION.perform(this));
+            desktop.setAboutHandler(_ -> performFromApplicationMenu(Actions.ABOUT_ACTION));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_PREFERENCES)) {
-            desktop.setPreferencesHandler(_ -> handlePrefs());
+            desktop.setPreferencesHandler(_ -> performFromApplicationMenu(Actions.PREFERENCES_ACTION));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_OPEN_FILE)) {
-            desktop.setOpenFileHandler(event -> openFirstOf(event.getFiles()));
+            desktop.setOpenFileHandler(event -> openRequestedFiles(event.getFiles()));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
@@ -521,6 +531,16 @@ public class MainFrame extends JFrame {
                 Shutdown.requestQuit();
                 response.cancelQuit();
             });
+        }
+    }
+
+    /**
+     * Does nothing while a dialog is up: the system can queue a second request before the menu item
+     * is dimmed, and a modal window still lets that request run.
+     */
+    private void performFromApplicationMenu(UIAction action) {
+        if (!visibleDialogs.any()) {
+            action.perform(this);
         }
     }
 
@@ -881,13 +901,6 @@ public class MainFrame extends JFrame {
         LOG.info("New song");
     }
 
-    /**
-     * Never opens a second Preferences window, although Preferences is not modal.
-     */
-    public void handlePrefs() throws IllegalStateException {
-        Actions.PREFERENCES_ACTION.open();
-    }
-
     private void installShutdownTasks() {
         Shutdown.registerConfirmTask("save-dirty-doc", this::showSaveDialog);
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
@@ -957,11 +970,11 @@ public class MainFrame extends JFrame {
     }
 
     public void showOpenDialog() {
-        var file = PlatformFileDialog.showOpenDialog(
+        var file = openRequests.<@Nullable File>holdWhile(() -> PlatformFileDialog.showOpenDialog(
             this,
             Strings.get(Strings.DIALOG_OPEN_TITLE),
             openFilters()
-        );
+        ));
 
         if (file != null) {
             openFile(file);
@@ -970,6 +983,14 @@ public class MainFrame extends JFrame {
 
     public void openFile(File file) {
         openFirstOf(List.of(file));
+    }
+
+    /**
+     * For files that the system asks the app to open, which can happen while a window blocks the
+     * app. They open when no window does, each request in its turn. {@code files} must not be empty.
+     */
+    public void openRequestedFiles(List<File> files) {
+        openRequests.add(files);
     }
 
     /** The document must have a file: {@link SongDocument#getFile()} is not null. */
@@ -1046,7 +1067,8 @@ public class MainFrame extends JFrame {
         var suggestedFileName = document.getFile() == null
             ? scoreView.getSong().getMetadata().suggestedFileName()
             : getDisplayName();
-        var saveFile = PlatformFileDialog.showSaveDialog(this, suggestedFileName);
+        var saveFile = openRequests.<@Nullable File>holdWhile(
+            () -> PlatformFileDialog.showSaveDialog(this, suggestedFileName));
 
         if (saveFile == null) {
             return false;

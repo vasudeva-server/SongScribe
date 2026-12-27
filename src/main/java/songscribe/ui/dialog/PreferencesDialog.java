@@ -88,9 +88,9 @@ import songscribe.util.LengthUnit;
 import songscribe.util.UIUtils;
 
 /**
- * The non-modal preferences window. There is no OK/Cancel cycle and nothing to revert: an edit is
- * stored the moment it is made. A change made by anything else while the window is open moves the
- * control that shows it.
+ * The Settings window. There is no OK/Cancel cycle and nothing to revert: an edit is stored the
+ * moment it is made. A change made by anything else while the window is open moves the control that
+ * shows it.
  */
 @TestName("preferences")
 public class PreferencesDialog extends BaseDialog {
@@ -117,7 +117,7 @@ public class PreferencesDialog extends BaseDialog {
     public static final String SCALE_LABEL = "scale-label";
 
     public PreferencesDialog(MainFrame mainFrame) {
-        super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE), Modality.MODELESS);
+        super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE));
 
         var tabbedContent = createTabbedContent(new GeneralTab(), new PlayTab(), new InstrumentsTab());
 

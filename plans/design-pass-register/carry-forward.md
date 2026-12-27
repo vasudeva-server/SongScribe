@@ -324,12 +324,10 @@ the reason for it is still in hand.
 - **→ Pass 26f9, Pass 26f11, Pass 25v.** Pass 28a made the property of a preference the only report of its
   change, so no notification on the bus names a preference. `MenuController` follows
   `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:83`), `PlaybackController` follows the
-  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:115`, `:148`), and
+  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:112`, `:140`), and
   `ScoreViewController` follows `PAGE_SIZE` (`ui/component/ScoreViewController.java:145`), each through a
-  process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects that are kept in static
-  fields, and never `Prefs.property` or `Prefs.get`: a new object would put the controller after the
-  Preferences dialog in the order of observers, and the sample of a new instrument would play before the
-  song changes.
+  process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects and never `Prefs.get`,
+  because a computed value cannot see such a read.
 - **→ Pass 26f10.** No test covers that a change of the volume preference reaches the synthesizer.
   `MidiController.applyVolumeFromPrefs` (`ui/playback/MidiController.java:387`) does nothing without an open
   receiver, and the observer that calls it registers only when the main window starts. `chosenProgram` (`:188`)

@@ -20,13 +20,11 @@
 
 package songscribe.e2e;
 
-import java.awt.Point;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import javax.sound.midi.Sequence;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
@@ -54,9 +52,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * The Play button starts the song at the selection and ends the scale of the preferences, and a
- * preference changed while the song plays applies to it. The Loop and Play with Repeats buttons each
- * toggle their selected state. While the song's repeats are unbalanced, Play with repeats disables
+ * The Play button starts the song at the selection, and a preference changed while the song plays
+ * applies to it. The Loop and Play with Repeats buttons each toggle their selected state. While the
+ * song's repeats are unbalanced, Play with repeats disables
  * the Play button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the score refuses on the current selection stays
  * disabled when playback ends, since playback disables every command here and its end recomputes
@@ -179,45 +177,6 @@ class PlaybackTest extends E2ETest {
         } finally {
             close(dialog);
         }
-    }
-
-    @Test
-    void testPlayTakesTheSequencerFromTheScaleOfThePreferences() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        score.deselectAll();
-        // Without a loop the song can end before the last check.
-        playback.loopPlayback();
-        var dialog = dialogs.openPreferences();
-        Sequence scale;
-
-        try {
-            dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
-            dialog.button(PreferencesDialog.SCALE_BUTTON).click();
-            app.robot().waitForIdle();
-            assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
-            scale = playback.sequence();
-
-            moveBelowThePlayButton(dialog);
-            app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
-            playback.awaitPlaybackStart();
-        } finally {
-            close(dialog);
-        }
-
-        assertThat(playback.isPlaying()).as("the app shows that the song plays").isTrue();
-        assertThat(playback.isSequencerRunning()).as("the close of Preferences leaves the song playing").isTrue();
-        assertThat(playback.sequence()).as("the sequence that plays").isNotSameAs(scale);
-    }
-
-    /** The dialog stays in front of the main window, where it can cover the button. */
-    private void moveBelowThePlayButton(DialogFixture dialog) {
-        var below = AppDriver.readOnEventThread(() -> {
-            var button = app.findButtonByName(PlaybackController.PLAY_STOP_ACTION.getActionCommand());
-            var location = button.getLocationOnScreen();
-            return new Point(location.x, location.y + button.getHeight());
-        });
-        dialog.moveTo(below);
-        app.robot().waitForIdle();
     }
 
     private void close(DialogFixture dialog) {

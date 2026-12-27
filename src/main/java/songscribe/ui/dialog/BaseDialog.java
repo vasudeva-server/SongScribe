@@ -57,12 +57,8 @@ import songscribe.util.UIUtils;
  * A window of the application, owned by the main frame.
  *
  * <p><strong>An instance serves one opening.</strong> The opener builds a dialog, shows it, and
- * drops it; closing the dialog disposes it. The window's geometry outlives a close in
- * {@link DialogGeometryStore}; nothing else may be carried from one opening to the next.
- *
- * <p><strong>A non-modal dialog must not be built a second time while one is showing.</strong> The
- * opener keeps the instance while {@link #isShowing()} answers true, and answers a repeat
- * invocation with {@link #toFront()}.
+ * drops it; closing the dialog disposes it. The window's geometry outlives a close; nothing else
+ * may be carried from one opening to the next.
  */
 @RequiresTestName
 public abstract class BaseDialog implements Disposable {
@@ -71,6 +67,7 @@ public abstract class BaseDialog implements Disposable {
 
     private final MainFrame mainFrame;
     private final JDialog dialog;
+    private final VisibleDialogs.Membership membership;
     protected final JPanel contentPanel = new JPanel(new BorderLayout());
     private final Bindings bindings = new Bindings();
 
@@ -87,18 +84,7 @@ public abstract class BaseDialog implements Disposable {
 
     private @Nullable TabbedContent tabbedContent = null;
 
-    private @Nullable Component savedFocusOwner;
-
     private final RepackHold repackHold = new RepackHold();
-
-    public boolean isShowing() {
-        return dialog.isShowing();
-    }
-
-    public void toFront() {
-        dialog.toFront();
-        dialog.requestFocus();
-    }
 
     /**
      * Every binding that the dialog declares goes on these, so that {@link #dispose()} cancels it.
@@ -123,21 +109,20 @@ public abstract class BaseDialog implements Disposable {
         Toolkit.getDefaultToolkit().removeAWTEventListener(repackHold);
     }
 
-    protected BaseDialog(MainFrame mainFrame, String title, Modality modality) {
+    protected BaseDialog(MainFrame mainFrame, String title) {
         this.mainFrame = mainFrame;
+        membership = mainFrame.visibleDialogs().newMembership();
 
-        // Owned even when modeless. An unowned window carries no menu bar, so the menus
-        // go away for as long as it is frontmost. The cost of ownership is that AWT keeps
-        // an owned window above its owner for as long as it exists, so a modeless dialog
-        // cannot be pushed behind the score — that is the lesser of the two.
-        dialog = new JDialog(mainFrame, title, modality.isModal());
+        // Owned, because an unowned window carries no menu bar, so the menus would go away
+        // while it is in front.
+        dialog = new JDialog(mainFrame, title, true);
     }
 
     /**
      * The container that takes the button row. A tabbed dialog must call
      * {@link #createTabbedContent} before it asks, or the row goes beside the sidebar.
      */
-    protected Container getButtonPanelContainer() {
+    protected Container getButtonRowContainer() {
         return tabbedContent != null ? tabbedContent.buttonRowContainer() : contentPanel;
     }
 
@@ -159,7 +144,7 @@ public abstract class BaseDialog implements Disposable {
     private record ShowRequest(Tab tab, @Nullable JComponent focus) {}
 
     /**
-     * Opens the dialog on a given tab, in place of {@link #show}, and returns as that does.
+     * Call it in place of {@link #show}; it returns as that does.
      *
      * @param tab one of the tabs given to {@link #createTabbedContent}
      * @param focus the control that holds the caret on this opening, in place of the one that
@@ -171,7 +156,7 @@ public abstract class BaseDialog implements Disposable {
 
     /**
      * Posted because {@link JComponent#requestFocusInWindow} is a no-op while the window is not
-     * showing, and showing a modal window blocks.
+     * showing, and showing the window blocks.
      *
      * @param component null to ask for no focus
      */
@@ -181,9 +166,7 @@ public abstract class BaseDialog implements Disposable {
         }
     }
 
-    /**
-     * A modal dialog returns from this only when it has closed; a modeless one returns at once.
-     */
+    /** Returns only when the dialog has closed. */
     public final void show() {
         open(null);
     }
@@ -202,8 +185,6 @@ public abstract class BaseDialog implements Disposable {
         dialog.setName(TestNames.of(getClass()));
         dialog.setResizable(isResizable());
 
-        // These anonymous listeners are also what keeps a modeless dialog reachable after its
-        // opener returns: AWT holds the showing JDialog, and the JDialog holds them.
         dialog.addWindowListener(
             new WindowAdapter() {
                 @Override
@@ -216,18 +197,8 @@ public abstract class BaseDialog implements Disposable {
             new WindowAdapter() {
                 @Override
                 public void windowLostFocus(WindowEvent e) {
-                    savedFocusOwner = dialog.getFocusOwner();
-
                     if (tabbedContent != null) {
                         tabbedContent.windowDidLoseFocus();
-                    }
-                }
-
-                @Override
-                public void windowGainedFocus(WindowEvent e) {
-                    if (savedFocusOwner != null) {
-                        savedFocusOwner.requestFocusInWindow();
-                        savedFocusOwner = null;
                     }
                 }
             }
@@ -275,7 +246,7 @@ public abstract class BaseDialog implements Disposable {
         // Force layout commitment before showing to prevent flash on first display
         dialog.validate();
 
-        mainFrame.visibleDialogs().shown();
+        membership.open();
 
         requestFocusLater(initialFocus);
         Toolkit.getDefaultToolkit().addAWTEventListener(repackHold, AWTEvent.MOUSE_EVENT_MASK);
@@ -288,9 +259,7 @@ public abstract class BaseDialog implements Disposable {
         }
     }
 
-    /**
-     * Call it only on a showing dialog, and once: {@link VisibleDialogs} counts each close.
-     */
+    /** Call it only on a showing dialog. */
     protected final void close() {
         try {
             if (tabbedContent != null) {
@@ -308,7 +277,7 @@ public abstract class BaseDialog implements Disposable {
         // dialog being gone (Component.getMousePosition() on a component that the dialog covered
         // returns a real value only once the window is removed).
         dialog.dispose();
-        mainFrame.visibleDialogs().hidden();
+        membership.close();
         dispose();
     }
 
@@ -371,7 +340,7 @@ public abstract class BaseDialog implements Disposable {
     protected void repackToContent() {
         // The window is not up while the dialog is built and filled, and content-population code
         // (document listeners on a tab's fields, say) calls this then.
-        if (!isShowing() || repackHold.deferWhileButtonDown()) {
+        if (!dialog.isShowing() || repackHold.deferWhileButtonDown()) {
             return;
         }
 

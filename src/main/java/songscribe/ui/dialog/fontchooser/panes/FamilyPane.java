@@ -25,6 +25,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.Locale;
+import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -39,9 +40,10 @@ import songscribe.binding.Bindings;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.component.BaseTextField;
 import songscribe.ui.dialog.FontDialog;
+import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.model.FamilyListModel;
 
-public class FamilyPane extends JPanel {
+public class FamilyPane extends JPanel implements LabeledField.Composite {
 
     private final JList<String> familyList = new JList<>();
 
@@ -55,6 +57,11 @@ public class FamilyPane extends JPanel {
         setLayout(new GridBagLayout());
         addSearchField(bindings);
         addScrollPane();
+    }
+
+    @Override
+    public JComponent labeledControl() {
+        return familyList;
     }
 
     private void initializeList() {
@@ -72,10 +79,9 @@ public class FamilyPane extends JPanel {
         var searchField = new BaseTextField();
         searchField.setName(FontDialog.SEARCH_FIELD);
         searchField.setMargin(new Insets(4, 4, 4, 4));
-        searchField.putClientProperty(
-            FlatClientProperties.PLACEHOLDER_TEXT,
-            Strings.get(Strings.LABEL_FONT_SEARCH)
-        );
+        var searchLabel = Strings.get(Strings.LABEL_FONT_SEARCH);
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, searchLabel);
+        searchField.getAccessibleContext().setAccessibleName(searchLabel);
         searchField.putClientProperty(
             FlatClientProperties.TEXT_FIELD_LEADING_ICON,
             new FlatSearchIcon()

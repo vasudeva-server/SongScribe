@@ -80,7 +80,7 @@ class SpeedRangeTest extends E2ETest {
             .contains(Strings.get(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE));
         dialogs.dismissAlert(alert);
 
-        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(BEAT_CHANGE, bareNote)).as("nothing is written").isNull();
 
         dialogs.pressCancel(dialog);
@@ -99,7 +99,7 @@ class SpeedRangeTest extends E2ETest {
         dialog.spinner(TempoDialog.TEMPO_SPINNER).select(SLOWEST_BPM);
         dismissRefusal(dialogs.awaitAlertFromButton(dialog, modifyLabel()));
 
-        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
         assertThat(score.songTempo().beatsPerMinute().value()).as("the tempo is not changed")
             .isEqualTo(TWICE_SLOWEST_BPM);
         assertThat(attachments.valueAt(BEAT_CHANGE, beatChangeNote)).as("the beat change stands").isEqualTo(halving);
@@ -115,7 +115,7 @@ class SpeedRangeTest extends E2ETest {
         var dialog = attachments.openDialog(TEMPO_CHANGE, tempoChangeNote);
         dismissRefusal(dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)));
 
-        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
 
         dialogs.pressCancel(dialog);
@@ -202,7 +202,7 @@ class SpeedRangeTest extends E2ETest {
     private void dismissRefusal(JOptionPaneFixture alert) {
         var owner = GuiActionRunner.execute(() -> SwingUtilities.getWindowAncestor(alert.target()).getOwner());
         assertThat(owner).as("the alert belongs to a window on screen, so it is centered on it").isNotNull();
-        assertThat(owner.isShowing()).as("the alert's owner is on screen").isTrue();
+        assertThat(AppDriver.readOnEventThread(owner::isShowing)).as("the alert's owner is on screen").isTrue();
 
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")

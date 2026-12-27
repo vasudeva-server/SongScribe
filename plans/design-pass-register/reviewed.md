@@ -20,7 +20,7 @@ reviewed.
   `InvalidPropertiesException`
 - `ui/component`: `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `ChevronMenuButton`, `Columns`, `DigitsFilter`, `EditFilter`, `LinePlacement`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
-  `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `ReportStatus`, `Rows`,
+  `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`

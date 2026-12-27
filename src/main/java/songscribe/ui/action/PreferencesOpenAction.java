@@ -31,8 +31,8 @@ public class PreferencesOpenAction
     private static final String NATIVE_MENU_TITLE = "Settings";
 
     public PreferencesOpenAction(MainFrame mainFrame) {
-        // Modeless, and a preference change re-lays the score out without moving an element
-        // to another index, so a grace note entry keeps going underneath it.
+        // A preference change re-lays the score out without moving an element to another index,
+        // so a grace note entry keeps going underneath the dialog.
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_SETTINGS)).withCommand("settings"),
