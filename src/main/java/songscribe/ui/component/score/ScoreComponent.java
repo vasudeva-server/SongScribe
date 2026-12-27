@@ -36,7 +36,6 @@ import songscribe.font.TextMeasurement;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
 
 /**
@@ -179,10 +178,7 @@ public abstract class ScoreComponent extends JComponent {
      * {@link EntryGesture}.
      */
     protected void clicked(MouseEvent e) {
-        // Playback state is read from the playback controller rather than from the
-        // sequencer because the action layer's DISABLE_WHEN_PLAYING flag does not reach
-        // a mouse handler.
-        if (UIUtils.isLeftDoubleClick(e) && !PlaybackController.isPlaying() && openEditor()) {
+        if (UIUtils.isLeftDoubleClick(e) && openEditor()) {
             return;
         }
 

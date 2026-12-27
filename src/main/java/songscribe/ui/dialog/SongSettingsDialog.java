@@ -29,6 +29,9 @@ import songscribe.ui.component.MainFrame;
 
 /**
  * The Song Settings dialog: the title, the attribution and the fonts of a song.
+ *
+ * <p>Values that the user does not edit come back from {@link #gather} equal to what
+ * {@link #populate} was given, because otherwise an OK that changes nothing would add an undo step.
  */
 @TestName("song-settings")
 public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettings> {

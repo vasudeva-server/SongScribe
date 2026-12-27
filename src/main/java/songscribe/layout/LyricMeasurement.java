@@ -20,10 +20,26 @@
 
 package songscribe.layout;
 
+import java.awt.Font;
+
 import songscribe.dom.Script;
+import songscribe.dom.Song;
+import songscribe.font.FontKey;
 
 /**
  * How a line's lyrics are measured: the script whose syllables take room, and the lyrics font that
  * measures them.
  */
-public record LyricMeasurement(LyricFontMetrics metrics, Script script) {}
+public record LyricMeasurement(LyricFontMetrics metrics, Script script) {
+
+    public static LyricMeasurement of(Font lyricsFont, Script script) {
+        return new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont), script);
+    }
+
+    /**
+     * @param song its lyrics font at the time of the call measures the lyrics
+     */
+    public static LyricMeasurement of(Song song, Script script) {
+        return of(song.getFonts().getFont(FontKey.LYRICS), script);
+    }
+}

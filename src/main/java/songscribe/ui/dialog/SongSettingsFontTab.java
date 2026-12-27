@@ -53,13 +53,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         )
     );
     private final ScoreTextPreview lyricsFontPreview = new ScoreTextPreview(
-        "I shall bind myself at Your Feet.",
-        "With this hope I have come to You",
-        "   With tear-filled eyes.",
-        "I shall worship You within the tumult",
-        "   Of this life.",
-        "I shall satisfy You on the strength",
-        "   Of my surrender."
+        Strings.get(Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS)
     );
 
     private final FontSettingRow annotationFontRow = new FontSettingRow(
@@ -75,7 +69,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         )
     );
     private final ScoreTextPreview annotationFontPreview = new ScoreTextPreview(
-        "D.C. al fine (a tempo)"
+        Strings.get(Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION)
     );
 
     SongSettingsFontTab(SongSettingsDialog dialog) {
@@ -124,8 +118,8 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
 
         private final List<String> lines;
 
-        private ScoreTextPreview(String... lines) {
-            this.lines = List.of(lines);
+        private ScoreTextPreview(String text) {
+            lines = text.lines().toList();
             setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
             setForeground(Color.BLACK);
             setOpaque(true);
@@ -167,9 +161,6 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         }
     }
 
-    /**
-     * Whatever is put in comes back out of {@link #withChosenFonts}.
-     */
     void populate(SongSettingsInput input) {
         var fonts = input.settings().fonts();
         lyricsFontRow.show(fonts);

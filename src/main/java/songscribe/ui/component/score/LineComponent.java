@@ -416,11 +416,11 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void clicked(MouseEvent e) {
-        // DISABLE_WHEN_PLAYING does not stop what a click does below: an action that the program
-        // invokes does not consult its enabled state, and the editors, the dialogs and the
-        // insertion do not all go through an action. The test comes before the grace note entry,
-        // because no preview shows during playback, so the click would remove a grace note that
-        // waits for its host.
+        // DISABLE_WHEN_PLAYING does not stop all that a click does below, because the editors, the
+        // dialogs other than Song Settings and the insertion do not all go through an action that
+        // consults its enabled state. The test comes before the grace note entry, because no
+        // preview shows during playback, so the click would remove a grace note that waits for its
+        // host.
         if (PlaybackController.isPlaying()) {
             return;
         }
@@ -561,10 +561,8 @@ public class LineComponent extends ScoreComponent
         }
 
         return switch (clickHit) {
-            case HitTarget.Attribution _ -> {
+            case HitTarget.Attribution _ ->
                 Actions.SONG_SETTINGS_ACTION.openAt(SongSettingsDialog.Section.ATTRIBUTION);
-                yield true;
-            }
             case HitTarget.SongTempo _ -> {
                 SongTempoController.edit(MainFrame.getInstance(), getSong());
                 yield true;

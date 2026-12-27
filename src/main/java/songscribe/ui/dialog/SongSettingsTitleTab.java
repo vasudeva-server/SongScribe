@@ -320,10 +320,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         return new SongSubtitle(subtitle.get());
     }
 
-    /**
-     * The control is the text area itself, not the scroll pane: a viewport takes no caret and no
-     * focus.
-     */
     JTextComponent getTitleField() {
         return titleField;
     }
@@ -370,9 +366,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         return SongNumber.from(number.get());
     }
 
-    /**
-     * Whatever is put in comes back out.
-     */
     void populate(SongSettingsInput input) {
         var settings = input.settings();
         var metadata = settings.metadata();

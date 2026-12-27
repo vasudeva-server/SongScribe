@@ -217,7 +217,7 @@ class StaffHeaderTest extends UnitTest {
         var hugeFont = new Font(Font.SANS_SERIF, Font.PLAIN, HUGE_LYRICS_FONT_SIZE);
         var layout = layOut(
             lineWithFirstNote(key, null, null),
-            new LyricMeasurement(LyricFontMetrics.forFont(hugeFont), Script.LATIN));
+            LyricMeasurement.of(hugeFont, Script.LATIN));
         var columns = layout.lineColumns().columns();
         var column = columns.getFirst();
         var header = new StaffHeader(key);

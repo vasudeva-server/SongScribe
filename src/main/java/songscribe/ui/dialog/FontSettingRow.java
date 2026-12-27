@@ -53,7 +53,6 @@ final class FontSettingRow extends JPanel {
     /** What tells one row from another. */
     record Spec(JLabel caption, FontKey fontKey, Names names) {
 
-        /** A row whose caption is the word for a font. */
         static Spec captionedFont(FontKey fontKey, Names names) {
             return new Spec(new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_FONT)), fontKey, names);
         }

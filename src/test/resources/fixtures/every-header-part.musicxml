@@ -23,7 +23,11 @@
       <miscellaneous-field name="music-source">OTHER</miscellaneous-field>
       <miscellaneous-field name="unofficial-translation">true</miscellaneous-field>
       <miscellaneous-field name="sub-attribution-font">SourceSans3SongScribe-MediumItalic</miscellaneous-field>
-      <miscellaneous-field name="sub-attribution-font-size">15</miscellaneous-field>
+      <miscellaneous-field name="sub-attribution-font-size">13</miscellaneous-field>
+      <miscellaneous-field name="bangla-font">TiroBangla</miscellaneous-field>
+      <miscellaneous-field name="bangla-font-size">20</miscellaneous-field>
+      <miscellaneous-field name="footnote-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="footnote-font-size">12</miscellaneous-field>
     </miscellaneous>
   </identification>
   <defaults>
@@ -39,49 +43,49 @@
       <staff-distance>0</staff-distance>
     </staff-layout>
     <music-font font-family="Bravura" font-size="32"/>
-    <word-font font-family="SourceSans3SongScribe-Medium" font-size="16"/>
-    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="18"/>
+    <word-font font-family="SourceSans3SongScribe-Medium" font-size="12"/>
+    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="20"/>
     <lyric-language xml:lang="en"/>
   </defaults>
   <credit>
     <credit-type>title</credit-type>
-    <credit-words justify="center" font-family="SourceSans3SongScribe-SemiBold" font-style="normal" font-size="32" font-weight="normal">7. Morning light</credit-words>
+    <credit-words justify="center" font-family="SourceSans3SongScribe-SemiBold" font-style="normal" font-size="28" font-weight="normal">7. Morning light</credit-words>
   </credit>
   <credit>
     <credit-type>subtitle</credit-type>
-    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="24" font-weight="normal">A song of dawn</credit-words>
+    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="20" font-weight="normal">A song of dawn</credit-words>
   </credit>
   <credit>
     <credit-type>composer</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Traditional</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">Traditional</credit-words>
   </credit>
   <credit>
     <credit-type>lyricist</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Rabindranath Tagore</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">Rabindranath Tagore</credit-words>
   </credit>
   <credit>
     <credit-type>arranger</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Sri Chinmoy</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">Sri Chinmoy</credit-words>
   </credit>
   <credit>
     <credit-type>composition date</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">2008-03-14</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">2008-03-14</credit-words>
   </credit>
   <credit>
     <credit-type>lyrics date</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">2005-06-02</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">2005-06-02</credit-words>
   </credit>
   <credit>
     <credit-type>rights</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</credit-words>
   </credit>
   <credit>
     <credit-type>place</credit-type>
-    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Annam Brahma, Queens</credit-words>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">Annam Brahma, Queens</credit-words>
   </credit>
   <credit>
     <credit-type>translation</credit-type>
-    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="18" font-weight="normal">A translation</credit-words>
+    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="20" font-weight="normal">A translation</credit-words>
   </credit>
   <part-list>
     <score-part id="P1">

@@ -25,12 +25,7 @@ import songscribe.dom.Ss;
 import songscribe.util.Copyable;
 
 /**
- * Everything {@code SongSettingsDialog} shows, as values: the whole of what the dialog knows
- * about the document. Read once per opening and treated as a snapshot; the dialog is modal, so
- * nothing changes the document underneath it.
- *
- * <p>Only {@code settings} is edited. The other components are read-only: the dialog never writes
- * them back.
+ * What the Song Settings dialog shows of a song, as a snapshot.
  *
  * @param lyricWords the words of the lyrics in song order, empty when the song has no lyrics
  */

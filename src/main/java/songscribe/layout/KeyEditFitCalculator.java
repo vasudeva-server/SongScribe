@@ -30,7 +30,7 @@ import songscribe.dom.ProjectedLine;
  * The answer is for the whole edit: every line it changes. An edit this accepts is one the layout
  * can always place.
  *
- * <p><b>Deliberate divergence from {@link LyricEditFitCalculator}, decided by the domain owner.</b>
+ * <p><b>Deliberate divergence from {@link LyricFitCalculator}, decided by the domain owner.</b>
  * That class lets the edit through when the line was <em>already</em> overflowing, so a user can
  * still shorten a syllable to recover. Key edits get no such escape for the lines they change, and this class deliberately
  * exposes no query that would grant one; do not "fix" it.

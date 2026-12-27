@@ -30,7 +30,7 @@ Read `LyricChain` first.
 - `LyricLayoutBuilder`
 - `LyricBoxLayout`
 - `LyricConnectorLayout`
-- `LyricEditFitCalculator`
+- `LyricFitCalculator`
 - `LyricLift`
 - `LyricPlace`
 - `LyricMeasurement`

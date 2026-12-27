@@ -23,7 +23,7 @@ Run by `/design-pass 23g` — register row `23g`, *Song settings*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Review complete; no finding declined, no workaround. `SongSettingsOpenAction.openAt` asks the enabled state of the command and answers whether it opened, so a double-click on a title is refused as the menu is. `LyricEditFitCalculator` is now `LyricFitCalculator`; its font rule is tested in `LyricFitCalculatorTest`. `LyricMeasurement` has factories from a font and from a song. Advisor: the Javadoc of `SongSettingsController.validate` states the outcome and links `fontFits` as the one definition of the rule. New `Strings` keys with unchanged texts, to show to the user at step 9: `dialog.song.settings.preview.annotation`, `dialog.song.settings.preview.lyrics`. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -126,8 +126,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 7.** The sample texts of the two previews of `SongSettingsFontTab` are string literals in
-  the class, and no `Strings` key holds them.
 
 ## Domain promises decided
 

@@ -76,7 +76,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 import songscribe.font.FontKey;
-import songscribe.layout.LyricEditFitCalculator;
+import songscribe.layout.LyricFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
@@ -743,7 +743,7 @@ public final class LyricEditor extends BaseTextField {
 
         var baselineYViewPx = viewScale.toViewPx(anchor.baselineYSs()).positionPx();
         var fieldViewSlopViewPx = contentHeightViewPx - fontMetrics.getHeight();
-        var contentTopViewPx = baselineYViewPx -fontMetrics.getAscent() - fieldViewSlopViewPx / 2;
+        var contentTopViewPx = baselineYViewPx - fontMetrics.getAscent() - fieldViewSlopViewPx / 2;
 
         var xLineViewPx = contentLeftViewPx - insets.left;
         var yLineViewPx = contentTopViewPx - insets.top;
@@ -773,7 +773,7 @@ public final class LyricEditor extends BaseTextField {
         }
 
         var lyricMeasurement = new LyricMeasurement(score.getLyricFontMetrics(), activeScript);
-        var verdict = LyricEditFitCalculator.judge(position(), edit, lyricMeasurement);
+        var verdict = LyricFitCalculator.judge(position(), edit, lyricMeasurement);
 
         trace("fit check: {} at {}: {}", edit, line.getElementIndex(element), verdict);
         showingLyricFitAlert = true;

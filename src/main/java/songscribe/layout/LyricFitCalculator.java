@@ -33,21 +33,24 @@ import songscribe.dom.Song;
 import songscribe.font.FontKey;
 
 /**
- * Answers "will this lyric still fit?", so a widening edit can be refused <em>before</em> it is
- * written to the model. A line it finds room on is one the layout can always place.
+ * Answers "will the lyrics still fit?", so that a wider lyric or a new lyrics font can be refused
+ * <em>before</em> it is written to the model. A line that it finds room on is one that the layout
+ * can always place.
  */
-public final class LyricEditFitCalculator {
+public final class LyricFitCalculator {
 
-    private LyricEditFitCalculator() {
+    private LyricFitCalculator() {
     }
 
     /**
      * An empty line always fits.
      */
     public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement) {
-        return MeasuredLine
-            .from(ProjectedSong.asItStands(line.getSong()).projectedLine(line), lyricMeasurement)
-            .fits();
+        return fits(ProjectedSong.asItStands(line.getSong()).projectedLine(line), lyricMeasurement);
+    }
+
+    private static boolean fits(ProjectedLine projectedLine, LyricMeasurement lyricMeasurement) {
+        return MeasuredLine.from(projectedLine, lyricMeasurement).fits();
     }
 
     /**
@@ -61,25 +64,24 @@ public final class LyricEditFitCalculator {
      *     {@link #lineFits} answers, does not fit with {@code candidate}
      */
     public static boolean fontFits(Song song, Script script, Font candidate) {
-        var currentFont = song.getFonts().getFont(FontKey.LYRICS);
-
-        if (candidate.equals(currentFont)) {
+        if (candidate.equals(song.getFonts().getFont(FontKey.LYRICS))) {
             return true;
         }
 
-        var currentMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(currentFont), script);
-        var candidateMeasurement = new LyricMeasurement(LyricFontMetrics.forFont(candidate), script);
+        var currentMeasurement = LyricMeasurement.of(song, script);
+        var candidateMeasurement = LyricMeasurement.of(candidate, script);
+        var projectedSong = ProjectedSong.asItStands(song);
 
-        for (var i = 0; i < song.lineCount(); i++) {
-            var line = song.getLine(i);
+        for (var i = 0; i < projectedSong.lineCount(); i++) {
+            var projectedLine = projectedSong.run(i);
 
-            // Probe the candidate first: it accepts almost every real change, and continuing
-            // here spares the baseline its own rebuild-and-solve of the line.
-            if (lineFits(line, candidateMeasurement)) {
+            // Probe the candidate first: almost every real change fits, and a line that fits the
+            // candidate needs no second measurement.
+            if (fits(projectedLine, candidateMeasurement)) {
                 continue;
             }
 
-            if (lineFits(line, currentMeasurement)) {
+            if (fits(projectedLine, currentMeasurement)) {
                 return false;
             }
         }
@@ -88,9 +90,8 @@ public final class LyricEditFitCalculator {
     }
 
     /**
-     * Judges the edit on every line where it changes a lyric, or changes whether a syllable is
-     * missing. A line that overflows before the edit never refuses it, so that the user can still
-     * shorten a syllable to recover.
+     * A line that overflows before the edit never refuses it, so that the user can still shorten a
+     * syllable to recover.
      *
      * @param position the element that the edit is made on
      * @param edit     in the script that is measured; one that {@link LyricChain#commit} refuses
@@ -106,7 +107,7 @@ public final class LyricEditFitCalculator {
         var script = lyricMeasurement.script();
         var filledLines = ProjectedSong.afterLyricEdit(position, script, edit)
             .linesWithChangedLyrics(script).stream()
-            .filter(projectedLine -> !MeasuredLine.from(projectedLine, lyricMeasurement).fits())
+            .filter(projectedLine -> !fits(projectedLine, lyricMeasurement))
             .map(ProjectedLine::line)
             .filter(line -> lineFits(line, lyricMeasurement))
             .toList();

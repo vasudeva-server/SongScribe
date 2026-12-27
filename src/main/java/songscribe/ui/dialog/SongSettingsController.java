@@ -26,7 +26,7 @@ import songscribe.dom.OpName;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
-import songscribe.layout.LyricEditFitCalculator;
+import songscribe.layout.LyricFitCalculator;
 import songscribe.ui.LocalizedMessage;
 
 /**
@@ -59,12 +59,13 @@ public final class SongSettingsController extends DialogController<SongSettingsI
     }
 
     /**
-     * @return a failure exactly when {@link LyricEditFitCalculator#fontFits} refuses the lyrics
-     *     font of {@code values}; nothing else about the values is refused
+     * @return a failure exactly when the lyrics font of {@code values} cannot replace that of the
+     *     song, as {@link LyricFitCalculator#fontFits} answers; nothing else about the values is
+     *     refused
      */
     @Override
     protected @Nullable ValidationFailure validate(SongSettings values) {
-        if (LyricEditFitCalculator.fontFits(song, activeScript, values.fonts().getFont(FontKey.LYRICS))) {
+        if (LyricFitCalculator.fontFits(song, activeScript, values.fonts().getFont(FontKey.LYRICS))) {
             return null;
         }
 

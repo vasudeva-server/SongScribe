@@ -39,8 +39,6 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
         return new SongSettingsOpenAction(mainFrame);
     }
 
-    // Not ENABLED_DURING_GRACE_ENTRY: the dialog commits into the song, and a key change there
-    // restamps the notes that a grace note entry holds for its pairing.
     private SongSettingsOpenAction(MainFrame mainFrame) {
         super(
             mainFrame,
@@ -58,10 +56,14 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
     }
 
     /**
-     * The caller must have established that the song is not playing: {@link Flag#DISABLE_WHEN_PLAYING}
-     * does not guard this entry point, and the dialog it opens is modal.
+     * @return {@code false} when the command is unavailable, and then nothing opens
      */
-    public void openAt(SongSettingsDialog.Section section) {
+    public boolean openAt(SongSettingsDialog.Section section) {
+        if (!updateEnabledState()) {
+            return false;
+        }
+
         open(dialog -> dialog.show(section));
+        return true;
     }
 }

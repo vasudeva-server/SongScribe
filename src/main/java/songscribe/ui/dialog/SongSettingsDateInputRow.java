@@ -114,8 +114,9 @@ final class SongSettingsDateInputRow extends JPanel {
     record Names(String year, String month, String day) {}
 
     /**
-     * @param years reads the name of the person through a property only
-     * @param yearLabel the year field's label, already sized by the caller
+     * @param years reads the name of the person through a property only. The row recalculates only
+     *     when a property that it read changes, so a name read straight from a control would leave
+     *     the month and day lists enabled or disabled for the previous name.
      */
     SongSettingsDateInputRow(Bindings bindings, Names names, Supplier<PersonYears> years, JLabel yearLabel) {
         super(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -167,9 +168,9 @@ final class SongSettingsDateInputRow extends JPanel {
     }
 
     private boolean isValidYear(String text) {
-        var year = PartialDate.parseYear(text);
+        var parsedYear = PartialDate.parseYear(text);
 
-        return year != null && years.get().contains(new PartialDate.YearOnly(year));
+        return parsedYear != null && years.get().contains(new PartialDate.YearOnly(parsedYear));
     }
 
     private int daysInChosenMonth() {
@@ -221,7 +222,7 @@ final class SongSettingsDateInputRow extends JPanel {
     }
 
     /**
-     * {@link #getDate} leaves out a date that is out of range, so it cannot answer this.
+     * Judges the date that the controls show, which can be a date that {@link #getDate} leaves out.
      */
     boolean isDateInRange() {
         return years.get().contains(shownDate());

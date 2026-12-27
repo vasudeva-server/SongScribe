@@ -126,8 +126,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final ColumnLabels dateLabels = columnLabels(
         new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
 
-    // Declared after the name properties, because each row asks for the years of its person while it
-    // is built. dialog.super(...) completes before any field initializer here runs, so the inherited
+    // dialog.super(...) completes before any field initializer here runs, so the inherited
     // bindings() already answers.
     private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(
         bindings(),
@@ -399,10 +398,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         );
     }
 
-    /**
-     * An unchecked "different date" box contributes no date at all, whatever its fields still
-     * hold.
-     */
     private PartialDate getWordsDate() {
         if (!differentDate.get()) {
             return PartialDate.EmptyDate.INSTANCE;
@@ -411,9 +406,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         return wordsDate.getDate();
     }
 
-    /**
-     * Whatever is put in comes back out.
-     */
     void populate(SongSettingsInput input) {
         var settings = input.settings();
         var attribution = settings.metadata().attribution();
@@ -428,9 +420,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         place.set(attribution.place());
         composer.set(musicCredit.name().text());
         lyricist.set(wordsCredit.name().text());
-
-        // After the composer and the lyricist, because a date row that holds the years of another
-        // person can find the year out of range, and then drops the month and the day.
         musicDate.setDate(musicCredit.date());
         lyricsSource.set(wordsCredit.source());
         musicSource.set(musicCredit.source());
@@ -471,14 +460,13 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         }
 
         /**
-         * At most one date is out of range, because one name changes at a time and a lyricist that
-         * the user leaves is never blank.
-         *
          * @return the years of the person whose date was cleared, or {@code null} when the user has
          *     nothing to be told
          */
         private @Nullable PersonYears clearDateOutOfRange() {
             if (musicDate.clearDateOutOfRange()) {
+                // At most one date is out of range, because one name changes at a time and a
+                // lyricist that the user leaves is never blank.
                 return getComposer().years();
             }
 
@@ -492,10 +480,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         }
     }
 
-    /**
-     * Typesets through the same {@link TextBlock} and {@link AttributionRenderer} as the
-     * score, so the preview cannot depict something the score would set differently.
-     */
+    /** A preview of the attribution, set as the score sets it. */
     private static final class AttributionPreviewWidget extends JComponent {
 
         private TextBlock content;

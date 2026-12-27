@@ -796,7 +796,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private DocumentFont statedTitleFont() {
-        return AppDriver.readOnEventThread(() -> score.song().getFonts().get(FontKey.TITLE));
+        return fonts().get(FontKey.TITLE);
     }
 
     @Test
@@ -827,6 +827,11 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(attribution.music().credit().source()).isEqualTo(MusicSource.OTHER);
         assertThat(attribution.music().arrangement()).isTrue();
         assertThat(attribution.unofficialTranslation()).isTrue();
+        var fontsBefore = fonts();
+        assertThat(FontKey.values()).allSatisfy(fontKey ->
+            assertThat(fontsBefore.get(fontKey))
+                .as("the fixture has a font of its own for " + fontKey)
+                .isNotEqualTo(fontKey.builtInFont()));
 
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
@@ -835,6 +840,7 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
 
         assertThat(metadata()).as("OK keeps every value of the Attribution tab").isEqualTo(before);
+        assertThat(fonts()).as("OK keeps every font").isEqualTo(fontsBefore);
         undo.assertUnmodified(cleanTitle, "an unchanged OK");
     }
 
@@ -872,7 +878,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing))
             .as("the next OK closes the dialog")
             .isFalse();
-        var credit =metadata().attribution().music().credit();
+        var credit = metadata().attribution().music().credit();
         assertThat(credit.name()).as("it commits the composer").isEqualTo(CreditedName.SRI_CHINMOY);
         assertThat(credit.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
     }
@@ -1164,6 +1170,10 @@ class SongSettingsDialogTest extends E2ETest {
 
     private SongMetadata metadata() {
         return AppDriver.readOnEventThread(() -> score.song().getMetadata());
+    }
+
+    private DocumentFonts fonts() {
+        return AppDriver.readOnEventThread(() -> score.song().getFonts());
     }
 
     private Component titleComponent() {

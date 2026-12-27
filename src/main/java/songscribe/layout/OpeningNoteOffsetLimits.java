@@ -27,7 +27,6 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.font.FontKey;
 
 /**
  * The limits that the view applies when it lays the lines of a song out as the song opens, with Latin
@@ -47,8 +46,7 @@ public final class OpeningNoteOffsetLimits implements NoteOffsetLimits {
             return List.of();
         }
 
-        var lyricsFont = song.getFonts().getFont(FontKey.LYRICS);
-        var engine = new LayoutEngine(new LyricMeasurement(LyricFontMetrics.forFont(lyricsFont), Script.LATIN));
+        var engine = new LayoutEngine(LyricMeasurement.of(song, Script.LATIN));
         var limitedOffsets = new ArrayList<LimitedOffset>();
         var enteringMark = LyricLayoutBuilder.EnteringMark.NONE;
 

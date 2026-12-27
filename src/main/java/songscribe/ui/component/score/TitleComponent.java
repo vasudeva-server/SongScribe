@@ -50,13 +50,11 @@ public final class TitleComponent extends ScoreComponent {
      * is a click on the title.
      * <p>
      * {@code SONG_SETTINGS_ACTION} is deliberately not null-guarded, so a startup-ordering
-     * regression fails loudly instead of becoming a gesture that silently does nothing. The
-     * playback condition is applied by {@link ScoreComponent} before this method is reached.
+     * regression fails loudly instead of becoming a gesture that silently does nothing.
      */
     @Override
     protected boolean openEditor() {
-        Actions.SONG_SETTINGS_ACTION.openAt(kind.editorSection());
-        return true;
+        return Actions.SONG_SETTINGS_ACTION.openAt(kind.editorSection());
     }
 
     private TitleText.Block block() {

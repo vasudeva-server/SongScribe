@@ -34,10 +34,12 @@ import songscribe.Strings;
  */
 public sealed interface PartialDate {
 
-    int MAX_YEAR = 9999;
-
     /** How many digits a year is written with. */
     int YEAR_DIGITS = 4;
+
+    int FIRST_YEAR_WITHOUT_LEADING_ZERO = smallestNumberWithDigits(YEAR_DIGITS);
+
+    int MAX_YEAR = smallestNumberWithDigits(YEAR_DIGITS + 1) - 1;
 
     /**
      * @param text surrounding whitespace is ignored
@@ -58,7 +60,13 @@ public sealed interface PartialDate {
             : new MonthOfYear(yearMonth);
     }
 
-    private static void requireFourDigitYear(int year) {
+    private static int smallestNumberWithDigits(int digitCount) {
+        final var decimalBase = 10;
+
+        return (int) Math.pow(decimalBase, digitCount - 1);
+    }
+
+    private static void requireWritableYear(int year) {
         if (year < 0 || year > MAX_YEAR) {
             throw new IllegalArgumentException("Year out of range: " + year);
         }
@@ -99,7 +107,7 @@ public sealed interface PartialDate {
     record YearOnly(Year year) implements Stated {
 
         public YearOnly {
-            requireFourDigitYear(year.getValue());
+            requireWritableYear(year.getValue());
         }
 
         @Override
@@ -116,7 +124,7 @@ public sealed interface PartialDate {
     record MonthOfYear(YearMonth yearMonth) implements Stated {
 
         public MonthOfYear {
-            requireFourDigitYear(yearMonth.getYear());
+            requireWritableYear(yearMonth.getYear());
         }
 
         @Override
@@ -138,7 +146,7 @@ public sealed interface PartialDate {
     record YearMonthDay(LocalDate date) implements Stated {
 
         public YearMonthDay {
-            requireFourDigitYear(date.getYear());
+            requireWritableYear(date.getYear());
         }
 
         @Override

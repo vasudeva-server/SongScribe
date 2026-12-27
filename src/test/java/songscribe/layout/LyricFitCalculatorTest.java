@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -36,6 +37,7 @@ import songscribe.dom.LyricWrite;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
+import songscribe.font.DocumentFont;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
@@ -45,15 +47,23 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.NARROWER_LYRICS_FONT;
 import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
 import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.WIDER_LYRICS_FONT;
+import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fontsWithLyrics;
+import static songscribe.layout.LineLayouts.narrowestSongToFit;
+import static songscribe.layout.LineLayouts.songThatJustFits;
 
 /**
- * {@link LyricEditFitCalculator#judge}'s promise: a lyric edit is refused exactly where a line that it
- * changes fits before the edit and not after it, on the line of the edit or on another line.
+ * The two promises of {@link LyricFitCalculator}. That of {@link LyricFitCalculator#judge}: a lyric edit is
+ * refused exactly where a line that it changes fits before the edit and not after it, on the line of the
+ * edit or on another line. That of {@link LyricFitCalculator#fontFits}: a lyrics font is refused exactly
+ * when a line that fits with the lyrics font of the song does not fit with the new one.
  */
-class LyricEditFitCalculatorTest extends UnitTest {
+class LyricFitCalculatorTest extends UnitTest {
 
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
@@ -130,7 +140,7 @@ class LyricEditFitCalculatorTest extends UnitTest {
                 var measuredLine = song.getLine(testCase.measuredLineIndex());
                 var index = testCase.index();
 
-                var verdict = LyricEditFitCalculator.judge(
+                var verdict = LyricFitCalculator.judge(
                     LyricPosition.at(editedLine, index), edit, LYRIC_MEASUREMENT);
                 var fitsBefore = committedLineFits(measuredLine);
                 song.withModification(() -> editedLine.lyricChain(Script.LATIN).commit(index, edit));
@@ -162,5 +172,91 @@ class LyricEditFitCalculatorTest extends UnitTest {
                 .as("the widths measured include one that the edit fills")
                 .anySatisfy(verdict -> assertThat(verdict.fitsBefore() && !verdict.fitsAfter()).isTrue());
         }
+    }
+
+    private record LineFit(boolean withCurrentFont, boolean withNewFont) {}
+
+    private static final LineFit OVERFLOWS_WITH_BOTH = new LineFit(false, false);
+
+    private static final LineFit FITS_WITH_THE_CURRENT_FONT_ONLY = new LineFit(true, false);
+
+    private static final LineFit FITS_WITH_THE_NEW_FONT_ONLY = new LineFit(false, true);
+
+    private static final LineFit FITS_WITH_BOTH = new LineFit(true, true);
+
+    /**
+     * A change of the lyrics font of a song.
+     *
+     * @param script   the script that the lyrics are measured in
+     * @param lineFits how each line of the song fits, in song order
+     */
+    private record LyricsFontCase(
+        String description, Supplier<Song> newSong, DocumentFont currentFont, DocumentFont newFont, Script script,
+        List<LineFit> lineFits, boolean refused) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LyricsFontCase> lyricsFontCases() {
+        return Stream.of(
+            new LyricsFontCase("a wider font on a line that just fits the current one",
+                () -> songThatJustFits(NARROWER_LYRICS_FONT),
+                NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
+                List.of(FITS_WITH_THE_CURRENT_FONT_ONLY), true),
+            new LyricsFontCase("a wider font on that line, measured in a script that it has no lyrics in",
+                () -> songThatJustFits(NARROWER_LYRICS_FONT),
+                NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.BENGALI,
+                List.of(FITS_WITH_BOTH), false),
+            new LyricsFontCase("a wider font on a line that already overflows",
+                () -> atOverfullWidth(LineLayouts::songWithLongSyllable),
+                NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
+                List.of(OVERFLOWS_WITH_BOTH), false),
+            new LyricsFontCase("a wider font on a line that already overflows, then a line that just fits the current one",
+                () -> narrowestSongToFit(
+                    LyricFitCalculatorTest::songWithALongerFirstLine, 1,
+                    LyricMeasurement.of(NARROWER_LYRICS_FONT.resolve(), Script.LATIN)),
+                NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
+                List.of(OVERFLOWS_WITH_BOTH, FITS_WITH_THE_CURRENT_FONT_ONLY), true),
+            new LyricsFontCase("a wider font that the line just fits",
+                () -> songThatJustFits(WIDER_LYRICS_FONT),
+                NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
+                List.of(FITS_WITH_BOTH), false),
+            new LyricsFontCase("a narrower font that a line which already overflows just fits",
+                () -> songThatJustFits(NARROWER_LYRICS_FONT),
+                WIDER_LYRICS_FONT, NARROWER_LYRICS_FONT, Script.LATIN,
+                List.of(FITS_WITH_THE_NEW_FONT_ONLY), false));
+    }
+
+    /** Two lines: the first has two notes that each sing a long syllable, and the second has one. */
+    private static Song songWithALongerFirstLine() {
+        return buildSong(
+            line -> {
+                line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            },
+            line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lyricsFontCases")
+    void testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits(LyricsFontCase testCase) {
+        var song = testCase.newSong().get();
+        var script = testCase.script();
+        var newFont = testCase.newFont().resolve();
+        var currentMeasurement = LyricMeasurement.of(testCase.currentFont().resolve(), script);
+        var newMeasurement = LyricMeasurement.of(newFont, script);
+        song.setFonts(fontsWithLyrics(testCase.currentFont()));
+
+        assertThat(song.getLines())
+            .as("how each line fits")
+            .extracting(line -> new LineFit(
+                LyricFitCalculator.lineFits(line, currentMeasurement),
+                LyricFitCalculator.lineFits(line, newMeasurement)))
+            .containsExactlyElementsOf(testCase.lineFits());
+
+        assertThat(LyricFitCalculator.fontFits(song, script, newFont)).isEqualTo(!testCase.refused());
     }
 }

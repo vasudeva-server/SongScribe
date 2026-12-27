@@ -26,8 +26,8 @@ public enum PersonYears {
     /** The range of Sri Chinmoy alone, not of a name that holds a second person. */
     SRI_CHINMOY(1940, 2007),
 
-    /** Every year that has four digits without a leading zero. */
-    ANYONE_ELSE(1000, PartialDate.MAX_YEAR);
+    /** Every year that has {@value PartialDate#YEAR_DIGITS} digits without a leading zero. */
+    ANYONE_ELSE(PartialDate.FIRST_YEAR_WITHOUT_LEADING_ZERO, PartialDate.MAX_YEAR);
 
     private final int firstYear;
     private final int lastYear;

@@ -37,8 +37,10 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
 import songscribe.engraving.LyricMetrics;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -91,14 +93,31 @@ public final class LineLayouts {
 
     private static final int SANS_SERIF_FONT_SIZE = 12;
 
-    public static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
-        LyricFontMetrics.forFont(DocumentFonts.defaultFonts().getFont(FontKey.LYRICS)), Script.LATIN);
+    private static final int NARROWER_LYRICS_FONT_SIZE = 12;
+
+    private static final int WIDER_LYRICS_FONT_SIZE = 2 * NARROWER_LYRICS_FONT_SIZE;
+
+    public static final DocumentFont NARROWER_LYRICS_FONT = lyricsFontAt(NARROWER_LYRICS_FONT_SIZE);
+
+    public static final DocumentFont WIDER_LYRICS_FONT = lyricsFontAt(WIDER_LYRICS_FONT_SIZE);
+
+    public static final LyricMeasurement LYRIC_MEASUREMENT = LyricMeasurement.of(
+        DocumentFonts.defaultFonts().getFont(FontKey.LYRICS), Script.LATIN);
 
     /** Latin lyrics in a plain sans serif font. */
-    static final LyricMeasurement SANS_SERIF_MEASUREMENT = new LyricMeasurement(
-        LyricFontMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, SANS_SERIF_FONT_SIZE)), Script.LATIN);
+    static final LyricMeasurement SANS_SERIF_MEASUREMENT = LyricMeasurement.of(
+        new Font(Font.SANS_SERIF, Font.PLAIN, SANS_SERIF_FONT_SIZE), Script.LATIN);
 
     private LineLayouts() {}
+
+    private static DocumentFont lyricsFontAt(int size) {
+        return new DocumentFont(FontKey.LYRICS.builtInFont().psName(), new FontSize(size));
+    }
+
+    /** The default document fonts, but with {@code lyricsFont} for the lyrics. */
+    public static DocumentFonts fontsWithLyrics(DocumentFont lyricsFont) {
+        return DocumentFonts.defaultFonts().withFont(FontKey.LYRICS, lyricsFont);
+    }
 
     /**
      * A column of {@code element} with no lyric, built apart from any line.
@@ -135,12 +154,26 @@ public final class LineLayouts {
         while (lineWidths.hasNext()) {
             var song = atLineWidth(lineWidths.nextDouble(), build);
 
-            if (LyricEditFitCalculator.lineFits(song.getLine(lineIndex), lyricMeasurement)) {
+            if (LyricFitCalculator.lineFits(song.getLine(lineIndex), lyricMeasurement)) {
                 return song;
             }
         }
 
         throw new AssertionError("the line fits at no width in the sweep");
+    }
+
+    /** One line, whose only note sings a long syllable. */
+    public static Song songWithLongSyllable() {
+        return buildSong(line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
+    }
+
+    /**
+     * {@link #songWithLongSyllable} at the narrowest line width at which its line fits with Latin lyrics
+     * in {@code lyricsFont}. The song itself has the default document fonts.
+     */
+    public static Song songThatJustFits(DocumentFont lyricsFont) {
+        return narrowestSongToFit(
+            LineLayouts::songWithLongSyllable, 0, LyricMeasurement.of(lyricsFont.resolve(), Script.LATIN));
     }
 
     /**

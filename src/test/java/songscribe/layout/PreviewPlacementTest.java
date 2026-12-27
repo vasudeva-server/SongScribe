@@ -94,8 +94,7 @@ class PreviewPlacementTest extends UnitTest {
     private static LyricMeasurement largeLyrics() {
         var font = DocumentFonts.defaultFonts().getFont(FontKey.LYRICS);
 
-        return new LyricMeasurement(
-            LyricFontMetrics.forFont(font.deriveFont(font.getSize2D() * LARGE_LYRIC_FONT_SCALE)), Script.LATIN);
+        return LyricMeasurement.of(font.deriveFont(font.getSize2D() * LARGE_LYRIC_FONT_SCALE), Script.LATIN);
     }
 
     /**
