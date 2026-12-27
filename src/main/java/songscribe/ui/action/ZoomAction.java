@@ -35,6 +35,9 @@ import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Zoom In or Zoom Out: takes the score to the nearest {@link ZoomStop} in its direction.
+ */
 public final class ZoomAction extends UIAction {
 
     private static final int ZOOM_ICON_SIZE = 18;

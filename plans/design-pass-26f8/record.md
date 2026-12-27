@@ -15,9 +15,9 @@ members that hold the zoom operations: `ScoreView.zoomTo`, `zoomByWheel` and `zo
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: C1 dissolves a type, so step 3 has its own document |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `findings-3.md` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | no domain promise is unsettled |
+| 5 Tests and test-only surface | ✅ | n/a | — | `ZoomPercentTest`: the factor lists merged, every case kept |
+| 6 Coverage and mutation | ✅ | n/a | — | Every line of `scaledByWheel` runs under `ZoomPercentTest`; the other members of the target are UI wiring that no unit test reaches. No mutation run |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

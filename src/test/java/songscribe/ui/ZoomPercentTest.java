@@ -44,17 +44,12 @@ class ZoomPercentTest extends UnitTest {
         ZoomPercent.MAX
     );
 
-    /** Too near 1 to change any percent by half a percent. */
-    private static final double BARELY_ABOVE_1 = 1.0001;
-    private static final double BARELY_BELOW_1 = 0.9999;
-
-    /** Each passes a limit from every percent. */
-    private static final double PAST_THE_HIGHEST = 100;
-    private static final double PAST_THE_LOWEST = 0.01;
-
-    private static final List<Double> FACTORS_ABOVE_1 = List.of(BARELY_ABOVE_1, 1.005, 1.05, 1.73, PAST_THE_HIGHEST);
-    private static final List<Double> FACTORS_BELOW_1 =
-        List.of(BARELY_BELOW_1, 0.995, 0.95, 0.6, PAST_THE_LOWEST, 0.0, -1.0);
+    /**
+     * Factors that give products within the limits, on them and past them, and products too near
+     * a whole percent to differ from it by half a percent.
+     */
+    private static final List<Double> FACTORS =
+        List.of(-1.0, 0.0, 0.01, 0.6, 0.95, 0.995, 0.9999, 1.0, 1.0001, 1.005, 1.05, 1.73, 100.0);
 
     private static final double HALF_A_PERCENT = 0.5;
     private static final double FLOATING_POINT_ERROR = 1e-9;
@@ -89,32 +84,16 @@ class ZoomPercentTest extends UnitTest {
         return ZoomPercent.nearestTo(testCase.percent().value() * factor);
     }
 
-    private static Stream<ScaleCase> casesOf(List<Double> factors) {
-        return PERCENTS.stream().flatMap(percent -> factors.stream().map(factor -> new ScaleCase(percent, factor)));
-    }
-
-    private static Stream<ScaleCase> casesAbove1() {
-        return casesOf(FACTORS_ABOVE_1);
-    }
-
-    private static Stream<ScaleCase> casesBelow1() {
-        return casesOf(FACTORS_BELOW_1);
-    }
-
-    private static Stream<ScaleCase> allCases() {
-        return Stream.of(casesBelow1(), casesOf(List.of(1.0)), casesAbove1()).flatMap(cases -> cases);
+    private static Stream<ScaleCase> scaleCases() {
+        return PERCENTS.stream().flatMap(percent -> FACTORS.stream().map(factor -> new ScaleCase(percent, factor)));
     }
 
     private static Stream<ZoomPercent> percents() {
         return PERCENTS.stream();
     }
 
-    private static ZoomPercent nearestToTheProduct(ScaleCase testCase) {
-        return ZoomPercent.nearestTo(testCase.percent().value() * testCase.factor());
-    }
-
     @ParameterizedTest
-    @MethodSource("allCases")
+    @MethodSource("scaleCases")
     void testNearestToGivesTheNearestWholePercentWithinTheLimits(ScaleCase testCase) {
         var product = testCase.percent().value() * testCase.factor();
         var productWithinTheLimits = Math.clamp(product, ZoomPercent.MIN.value(), ZoomPercent.MAX.value());

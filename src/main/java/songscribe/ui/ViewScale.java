@@ -83,10 +83,15 @@ public final class ViewScale {
         }
 
         /**
-         * The percent after a turn of the mouse wheel. {@code preciseWheelRotation} counts
-         * notches, and each changes the zoom by {@value #WHEEL_ZOOM_FACTOR_PER_NOTCH} of this
-         * percent. A negative rotation zooms in, and a positive one zooms out. Each rotation other
-         * than zero changes the zoom by at least one percent, except at the limit in its direction.
+         * @param preciseWheelRotation the turn of the mouse wheel in notches, which can be a
+         *     fraction of one. A negative rotation zooms in, and a positive one zooms out.
+         * @invariant The result is the whole percent nearest to this percent changed by
+         *     {@value #WHEEL_ZOOM_FACTOR_PER_NOTCH} of itself for each notch, or the limit,
+         *     {@link #MIN} or {@link #MAX}, that this value is past, except where a rotation other
+         *     than zero would then leave the percent unchanged.
+         * @invariant Where a rotation other than zero would leave the percent unchanged in that
+         *     way, the result is one percent further in the direction of the rotation, except at
+         *     the limit in that direction, where the percent does not change.
          */
         public ZoomPercent scaledByWheel(double preciseWheelRotation) {
             return scaledByAtLeastOnePercent(1 - preciseWheelRotation * WHEEL_ZOOM_FACTOR_PER_NOTCH);

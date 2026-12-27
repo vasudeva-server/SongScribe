@@ -24,6 +24,7 @@ import java.awt.Point;
 import java.awt.event.MouseWheelEvent;
 
 import songscribe.ui.Mode;
+import songscribe.ui.ViewScale;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
@@ -73,7 +74,9 @@ public interface InputHandlerCallback {
     void editLyricOnSelection();
 
     /**
-     * Negative {@code preciseWheelRotation} zooms in, positive zooms out.
+     * One step of the wheel, by the contract of {@link ViewScale.ZoomPercent#scaledByWheel}. The
+     * point of the score at {@code viewPoint}, which is in the score view's coordinates, stays in
+     * place, as far as the edges of the page permit.
      */
     void zoomByWheel(double preciseWheelRotation, Point viewPoint);
 

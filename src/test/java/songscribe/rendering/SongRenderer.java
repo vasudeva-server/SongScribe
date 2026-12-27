@@ -22,6 +22,7 @@ package songscribe.rendering;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -62,8 +63,8 @@ class SongRenderer extends UnitTest {
 
     private static final String SONG_EXTENSION = ".musicxml";
 
-    /** Gives a zoom percent that is not a zoom stop. */
-    private static final double MAGNIFICATION = 0.73;
+    /** A turn of the mouse wheel, in notches, that gives a zoom percent that is not a zoom stop. */
+    private static final double WHEEL_ROTATION = -14.6;
 
     private static final Dimension VIEWPORT_SIZE = new Dimension(1800, 1400);
 
@@ -160,7 +161,7 @@ class SongRenderer extends UnitTest {
         for (var song : songs) {
             if (view.openFile(song.file())) {
                 render(view, song.name() + "-default", writer);
-                view.zoomByMagnification(MAGNIFICATION, null);
+                view.zoomByWheel(WHEEL_ROTATION, new Point());
                 render(view, song.name() + "-magnified", writer);
             } else {
                 refusedSongs.add(song.name());

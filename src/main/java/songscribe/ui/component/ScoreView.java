@@ -478,11 +478,6 @@ public final class ScoreView
         LyricEditor.deselectAndOpenOn(this, line, line.getElementIndex(holder));
     }
 
-    /**
-     * One step of the wheel, by the contract of {@link ViewScale.ZoomPercent#scaledByWheel}. The
-     * point of the score at {@code viewPoint} stays in place, as far as the edges of the page
-     * permit.
-     */
     @Override
     public void zoomByWheel(double preciseWheelRotation, Point viewPoint) {
         zoomTo(viewScale.getZoomPercent().scaledByWheel(preciseWheelRotation), viewPoint);
@@ -490,10 +485,11 @@ public final class ScoreView
 
     /**
      * One step of a trackpad pinch, by the contract of {@link PinchZoom#step}. The point of the
-     * score at {@code viewPoint} stays in place, as far as the edges of the page permit; null
-     * means that there is no pointer.
+     * score at {@code viewPoint}, which is in this view's coordinates, stays in place, as far as
+     * the edges of the page permit. A null {@code viewPoint} means that there is no pointer, and
+     * the point that stays is that of {@link #zoomTo(ViewScale.ZoomPercent)}.
      */
-    public void zoomByMagnification(double magnification, @Nullable Point viewPoint) {
+    private void zoomByMagnification(double magnification, @Nullable Point viewPoint) {
         zoomTo(pinchZoom.step(viewScale.getZoomPercent(), magnification), viewPoint);
     }
 
@@ -755,6 +751,11 @@ public final class ScoreView
         return zoomPercent;
     }
 
+    /**
+     * The point of the score at the viewport's horizontal center and top edge stays in place, as
+     * far as the edges of the page permit. A {@code percent} that the view has now changes nothing
+     * and notifies nothing.
+     */
     public void zoomTo(ViewScale.ZoomPercent percent) {
         zoomTo(percent, null);
     }

@@ -41,7 +41,11 @@ public final class PinchGesture {
     @FunctionalInterface
     public interface Listener {
 
-        /** A null {@code componentPoint} means that the pointer is unavailable or outside the component. */
+        /**
+         * @param magnification the size of this step as a fraction of the present size: positive
+         *     zooms in, and negative zooms out
+         * @param componentPoint null when the pointer is unavailable or outside the component
+         */
         void magnified(double magnification, @Nullable Point componentPoint);
     }
 
@@ -61,9 +65,8 @@ public final class PinchGesture {
     /** {@code null} when the pointer is unavailable or outside the component. */
     @Nullable
     private static Point cursorAnchor(JComponent component) {
-        // A MagnificationEvent carries no location (it is an InputEvent, not a
-        // MouseEvent), so — unlike the wheel path, which reads the event's own point —
-        // the cursor position must be queried globally and converted to view-local space.
+        // A MagnificationEvent carries no location, because it is an InputEvent and not a
+        // MouseEvent, so the pointer position must be queried globally.
         var pointerInfo = MouseInfo.getPointerInfo();
 
         if (pointerInfo == null) {
