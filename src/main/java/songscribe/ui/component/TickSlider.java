@@ -32,8 +32,6 @@ import songscribe.prefs.SliderStep;
 /**
  * A {@link JSlider} with labeled, evenly spaced stops, one for each step of a {@link SliderStep}
  * enum.
- *
- * <p>{@link #step} notifies at each stop that a drag reaches, not only at the end of the drag.
  */
 public class TickSlider<E extends Enum<E> & SliderStep> extends JSlider {
 
@@ -87,6 +85,7 @@ public class TickSlider<E extends Enum<E> & SliderStep> extends JSlider {
         });
     }
 
+    /** Notifies at each stop that a drag reaches, not only at the end of the drag. */
     public Property<E> step() {
         return step;
     }

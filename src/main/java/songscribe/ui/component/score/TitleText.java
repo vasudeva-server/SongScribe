@@ -62,9 +62,9 @@ final class TitleText {
         }
 
         /**
-         * Centers the ink, not the advance box, and pulls a negative left bearing back inside the
-         * component. Fractional, so a component sized to {@link #widthViewPx()} contains its widest
-         * line exactly.
+         * The ink is what is centered, so a negative left bearing stays inside the component.
+         * Fractional, so that a component sized to {@link #widthViewPx()} contains its widest line
+         * exactly.
          */
         float centeredXViewPx(int containerWidthViewPx) {
             return (float) ((containerWidthViewPx - inkViewPx.getWidth()) / 2 - inkViewPx.getX());
@@ -116,12 +116,10 @@ final class TitleText {
     }
 
     /**
-     * The ink padding keeps a face whose glyphs overshoot the nominal ascent and descent — a deep
-     * script descender, say — from being clipped by the component's own bounds.
+     * @return a size that holds the ink of glyphs that overshoot the nominal ascent and descent of
+     *     their face, such as a deep script descender, so that bounds of this size do not clip it
      */
     Dimension preferredSizeViewPx(Block block) {
-        // Settled before measuring: a block of text with no words may have no font to build metrics
-        // from.
         if (block.text().isBlank()) {
             return new Dimension(0, 0);
         }
@@ -149,9 +147,6 @@ final class TitleText {
             var metrics = measured.metrics();
             g2.setFont(metrics.getFont());
 
-            // The overflow color is the whole of the signal that the text runs past what this
-            // block draws; there is no alert, and no selection color on a title to take
-            // precedence over it.
             g2.setColor(
                 measured.clamped()
                     ? ScoreColors.getOverflowColor()

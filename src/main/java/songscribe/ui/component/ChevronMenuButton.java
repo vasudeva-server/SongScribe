@@ -57,10 +57,6 @@ public class ChevronMenuButton extends JButton {
     // initializers run, so an initializer here would overwrite the measured side with 0.
     private int sideViewPx;
 
-    /**
-     * @param labels   the popup's items, in order
-     * @param onChosen receives the label of the item the user chose
-     */
     public ChevronMenuButton(List<String> labels, Consumer<String> onChosen) {
         super(new ChevronIcon());
         var menu = new JPopupMenu();
@@ -75,10 +71,6 @@ public class ChevronMenuButton extends JButton {
         addActionListener(_ -> menu.show(this, 0, getHeight()));
     }
 
-    /**
-     * The side of the square is the height of a one-row text field, which the look and feel
-     * decides.
-     */
     @Override
     public void updateUI() {
         super.updateUI();

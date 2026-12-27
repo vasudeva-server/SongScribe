@@ -221,6 +221,12 @@ class BalancedWrapTest extends UnitTest {
             ),
             new WrapCase("empty text yields no line", "", 20, List.of()),
             new WrapCase(
+                "white space outside ASCII alone yields no line",
+                "\u3000",
+                20,
+                List.of()
+            ),
+            new WrapCase(
                 // Both words fit on one line at this width, so only the break splits them.
                 "a line break ends a line the width would have kept together",
                 "one\ntwo",

@@ -43,7 +43,8 @@ final class BalancedWrap {
 
     /**
      * Words are separated by runs of ASCII white space, so a no-break space holds two words
-     * together. A segment is the part of {@code text} between two line feeds.
+     * together. A segment is the part of {@code text} between two line feeds. A text or a segment
+     * that {@link String#isBlank} accepts holds no words.
      *
      * @param metrics  of the font as it is drawn, at the same zoom as {@code maxWidth}
      * @invariant the result is empty exactly when {@code text} holds no words

@@ -81,7 +81,6 @@ public enum TitleKind {
         return editorSection;
     }
 
-    /** The gap above the text, drawn only when there is text. */
     int topGapViewPx(ViewScale scale) {
         return switch (this) {
             case TITLE -> 0;

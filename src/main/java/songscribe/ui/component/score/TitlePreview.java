@@ -31,14 +31,14 @@ import songscribe.util.GraphicUtils;
 
 /**
  * Shows unsaved title or subtitle text as the page draws it, at its natural size: no zoom
- * applies. Sizes as {@link TitleText} does.
+ * applies. The font set on it is in document pixels.
+ * <p>
+ * Its preferred size is exactly what it draws: the width is that of the widest wrapped line, not
+ * the wrap width, and text with no words has size {@code (0, 0)}.
  */
 public final class TitlePreview extends JComponent {
 
-    /**
-     * Lets a settings dialog show unsaved text without holding the document: both values travel
-     * together, since supplying only one would still need a song for the other.
-     */
+    /** What a preview shows, which a dialog supplies without holding the document. */
     public record Content(String text, Ss wrapWidthSs) {}
 
     private final TitleText titleText;

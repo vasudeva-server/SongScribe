@@ -32,8 +32,6 @@ import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import javax.swing.JComponent;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.error.RuntimeError;
@@ -73,7 +71,6 @@ public final class TextMeasurement {
      */
     static final FontRenderContext SCREEN_FRC;
 
-    /** How many times its size a font is enlarged to measure the ink of a text. */
     private static final int INK_MEASURE_ENLARGEMENT = 64;
 
     static {
@@ -146,8 +143,6 @@ public final class TextMeasurement {
     }
 
     /**
-     * The three components come from one layout of one string.
-     *
      * @param font sized in document pixels
      * @param text empty yields {@link LyricBoxMetrics#EMPTY}
      */
@@ -166,17 +161,18 @@ public final class TextMeasurement {
     }
 
     /**
-     * Returns {@code null} if the text is empty and so has no ink at all.
-     * <p>
-     * The bounds are a resolution-independent outline extent: that of the glyphs that are painted at
-     * any zoom, also for a font sized at a few units. They are not
-     * {@link GlyphVector#getPixelBounds}: pixel snapping makes a measurement step as the zoom
-     * changes. The {@link GlyphVector#getVisualBounds} of {@link #glyphVector} is not this extent.
+     * Not {@link GlyphVector#getPixelBounds}: pixel snapping makes a measurement step as the zoom
+     * changes. The {@link GlyphVector#getVisualBounds} of {@link #glyphVector} is not this extent
+     * either.
+     *
+     * @param text must not be empty: empty text is shown as a fatal error and the application exits
+     * @return the extent of the ink, relative to the drawing origin with y growing downward
+     * @invariant the extent is that of the glyphs painted at any zoom, tracking included, also for
+     *     a font sized at a few units
      */
-    @Nullable
-    public static Rectangle2D visualBounds(String text, Font font) {
+    public static Rectangle2D requireVisualBounds(String text, Font font) {
         if (text.isEmpty()) {
-            return null;
+            throw RuntimeError.exit("cannot measure the ink of empty text");
         }
 
         // The outline of a glyph is rounded to a 64th of a unit of the size it is shaped at, so it is
@@ -191,38 +187,28 @@ public final class TextMeasurement {
             enlarged.getHeight() / INK_MEASURE_ENLARGEMENT);
     }
 
-    /**
-     * For a caller whose text cannot be empty. An empty {@code text} is shown as a fatal error
-     * and the application exits, so this method does not return in that case.
-     */
-    public static Rectangle2D requireVisualBounds(String text, Font font) {
-        var bounds = visualBounds(text, font);
-
-        if (bounds == null) {
-            throw RuntimeError.exit("cannot measure the ink of empty text");
-        }
-
-        return bounds;
-    }
-
     /** @return the distance from the baseline up to the top of the ink */
     public static double inkAscent(Rectangle2D visualBounds) {
         return -visualBounds.getY();
     }
 
     /**
-     * Some fonts (e.g. script fonts like Sign Painter) render glyph ink beyond the font's
-     * nominal ascent and descent. Only the first and last lines of a block sit at its top
-     * and bottom edges, so only their ink can be clipped; excess ink on interior lines
-     * bleeds into the inter-line gap instead. The overshoot is rounded up, because it is
-     * a size: a fraction of a pixel left unpadded is a fraction of a pixel clipped.
+     * Script faces such as Sign Painter draw ink past their nominal ascent and descent. In a block
+     * of lines only the ink of the first line can be clipped above, and only that of the last below:
+     * excess on an interior line bleeds into the inter-line gap.
+     *
+     * @param lineBounds the ink of a line, relative to its baseline
+     * @return how far the ink reaches above {@code ascent}, rounded up to a whole unit because a
+     *     fraction left unpadded is clipped, and 0 when it stays within
      */
     public static int extraInkAbove(Rectangle2D lineBounds, int ascent) {
         return Math.max(0, (int) Math.ceil(inkAscent(lineBounds)) - ascent);
     }
 
     /**
-     * Rounded up for the same reason as {@link #extraInkAbove}.
+     * @param lineBounds the ink of a line, relative to its baseline
+     * @return how far the ink reaches below {@code descent}, rounded up as for
+     *     {@link #extraInkAbove}, and 0 when it stays within
      */
     public static int extraInkBelow(Rectangle2D lineBounds, int descent) {
         return Math.max(0, (int) Math.ceil(lineBounds.getMaxY()) - descent);
@@ -238,13 +224,11 @@ public final class TextMeasurement {
     }
 
     /**
-     * Returns the tight height of a text block with {@code lineCount} lines in the
-     * given {@code metrics}: each line is ascent + descent tall, with the font's
-     * leading inserted only between lines, never below the last descender.
-     *
      * @param metrics   the metrics of the font the block is set in
      * @param lineCount the number of lines in the block, at least 1
-     * @return the block's height in whole pixels, in the units {@code metrics} answers in
+     * @return the block's tight height in the units {@code metrics} answers in: each line is
+     *     ascent + descent tall, with the font's leading only between lines, never below the last
+     *     descender
      */
     public static int textBlockHeight(FontMetrics metrics, int lineCount) {
         var glyphHeight = metrics.getAscent() + metrics.getDescent();
