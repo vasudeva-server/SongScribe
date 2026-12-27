@@ -281,6 +281,8 @@ when the user changes the decision.
   user is about to type may be empty, and a space typed into an empty title stays. A deletion is never
   refused: an empty first line that it leaves goes when the user types on the second line or leaves the
   field.
+- Titles, subtitles and the credits are centered or aligned by the ink as it is painted, with kerning. The
+  user saw the images from before and after, and accepted the few pixels that the text moved.
 - A title can break between lines at a wide space, such as an em space, a thin space or the ideographic
   space of a Japanese keyboard. Where the line does not break there, the gap is drawn as typed. A
   no-break space holds its two words together.

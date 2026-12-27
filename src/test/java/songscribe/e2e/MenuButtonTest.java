@@ -161,6 +161,9 @@ class MenuButtonTest extends E2ETest {
         Pause.pause(REOPENING_MS);
         app.robot().waitForIdle();
         assertThat(showingMenuOf(button)).as(promise).isEmpty();
+        assertThat(AppDriver.readOnEventThread(button::isSelected))
+            .as("the button is not selected when its menu is closed")
+            .isFalse();
     }
 
     private void click(AbstractButton button) {
