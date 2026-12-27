@@ -82,8 +82,8 @@ the reason for it is still in hand.
   handler that branches on it. The poster is `EditSession.deliver` (`dom/EditSession.java:209`); both
   replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
   `:76`).
-- **→ Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
-  `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
+- **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
+  `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
 - **→ Pass 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
@@ -612,10 +612,10 @@ the reason for it is still in hand.
   `renewPreviewElement` (`:182`) stays apart and places nothing, because after an insertion the layout does not
   hold the placed element yet. A visible preview is not always placed, so derive no place from the visibility.
 - **→ Pass 25k, Pass 25s.** The press decides who gets the click. `EntryGesture.Owner`
-  (`ui/component/score/EntryGesture.java:31`) is `GRACE_NOTE`, `HOST`, `PLACEMENT` or `ORDINARY`, and
-  `LineComponent.clicked` (`ui/component/score/LineComponent.java:421`) gives the click to that owner only. When the
-  interaction of the owner is over, the click does nothing. `EntryGesture.begin` does not change the owner,
-  because the application can go to the background between a press and its click. Both `pressed` (`:625`) and
+  (`ui/component/score/EntryGesture.java:40`) is `GRACE_NOTE`, `HOST`, `PLACEMENT` or `ORDINARY`, and
+  `LineComponent.clicked` (`ui/component/score/LineComponent.java:418`) gives the click to that owner only. When the
+  interaction of the owner is over, the click does nothing. `EntryGesture.begin` (`:89`) does not change the owner,
+  because the application can go to the background between a press and its click. Both `pressed` (`:622`) and
   `clicked` ask whether the score plays before the event reaches an entry or a placement. Add no flag
   for this to `GraceEntry` or `InsertionPointMode`.
 - **→ Pass 25r, Pass 25s.** `GraceEntry.hostPreviewOn(LineComponent)` (`ui/edit/GraceEntry.java:280`) is the one question
@@ -638,9 +638,10 @@ the reason for it is still in hand.
   `InsertionPointMode` adds its marker to the view when it is built.
 - **→ Pass 25l.** `InsertionPointMode.enter` builds an `InsertionPointOverlay` before it finds the component under the
   mouse, and shows it afterwards. The constructor of `InsertionPointOverlay` must put nothing on the screen.
-- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:429`) ignores a change
-  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true, so that a refused paste is not
-  cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
+- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:495`) ignores a change
+  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true (`:528`), so that a refused paste
+  is not cancelled by its own alert, and so that an alert that closes does not show the preview note 0.3 seconds later:
+  each raise that the gate is told of leads to `MouseInputDidBecomeAvailableNotification`. No test covers it, because macOS takes the other path. It was not tried on
   another system.
 - **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
   `testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode` and
@@ -765,3 +766,35 @@ the reason for it is still in hand.
   `SongSettingsDialogTest.testTheFrameOfAFontNameTakesTheColorOfANewTheme` (23g),
   `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9), and
   `PlaybackTest.testThePlayButtonShowsTheStopSignWhileTheSongPlays` (26f11).
+- **→ Pass 25k.** `EntryGesture.install` (`ui/component/score/EntryGesture.java:65`) adds one application-wide listener
+  that forgets the last entry at each left press with click count 1 in any window, and at each window that stops being
+  active. `SongScribe.buildMainWindow` calls it one time (`SongScribe.java:248`). `EntryGesture` owns the rule, so that no
+  window or owner resets it. Refused: a reset when a dialog closes, because an alert and a file dialog post no
+  `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
+  handles it, so a slow double-click could enter two notes. No test covers a double-click on a button of a native file
+  dialog. The e2e tests set the click count through the Java robot, so they do not show that the system carries the count
+  from one window to another.
+- **→ Pass 25k.** `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
+  (`src/test/java/songscribe/e2e/ClickGestureTest.java:143`) failed one time during pass 19b (seed
+  -3666209204793921821). The click brought the application to the front, and then for 10 seconds no component had the
+  focus or the glass pane still blocked clicks. The cause is not known. It passed in pass 25g, which rewrote the gate.
+  The timeout message of `AppDriver.awaitReturn` (`src/test/java/songscribe/e2e/AppDriver.java:865`) names the focus
+  owner, the focused window, the active window and the state of the glass pane, so read it at the next failure.
+- **→ Pass 25r.** `PreviewElementManager.mouseInputDidBecomeAvailable`
+  (`ui/component/score/PreviewElementManager.java:262`) places the preview under a pointer at rest. The message also
+  comes 0.3 seconds after the first raise at launch, and `settled-promises.md` keeps the preview at launch as it is: do
+  not place the preview in `LineComponent.entered` or in `MainFrame.showWindow`, because each can change the launch.
+- **→ Pass 25s.** `LineComponent.pressed` calls `mouseMoved` first (`ui/component/score/LineComponent.java:639`), because
+  after an alert closes over a pointer at rest, no move arrives before the press. Without the call, the second click of
+  a double-click on a button of the alert finds no preview, and enters nothing.
+- **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:92`, `:147`) and is an
+  object that `MainFrame` builds (`ui/component/MainFrame.java:250`), so its constructor takes the `MessageCenter`.
+- **→ Pass 25k, Pass 25r, Pass 25s, Pass 25v.** Pass 25g added these e2e tests, which are untriaged: in
+  `ClickGestureTest`, `testTheClickThatClosesTheAboutWindowEntersNoNoteAndTheSecondClickOfTheDoubleClickEntersOne`,
+  `testTheSecondClickOfADoubleClickThatClosesADialogEntersANote` and
+  `testTheSecondClickOfADoubleClickThatClosesAnAlertEntersANote` (25k); in `PreviewTest`,
+  `testThePreviewStandsUnderThePointerAfterTheApplicationComesBackWithoutAClick`,
+  `testThePreviewStandsUnderThePointerAfterAKeyClosesTheAboutWindow` and
+  `testThePreviewStandsUnderThePointerAfterAClickOnTheMainWindowClosesTheAboutWindow` (25r);
+  `OpenFileTest.testTheWarningThatALineDoesNotFitShowsOneTimeForASong` (25s); and
+  `PasteTest.testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace` (25v).

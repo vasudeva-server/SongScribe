@@ -19,11 +19,11 @@ reviewed.
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
+- `ui/component`: `ActivationGate`, `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
   `DigitsFilter`, `EditFilter`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
-  `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
+  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `BaseDialog`, `ConfList`, `DialogController`, `DialogGeometry`, `DialogGeometryStore`,
@@ -60,11 +60,12 @@ reviewed.
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
-- `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DialogVisibilityDidChangeNotification`,
+- `message/notification`: `ActiveScriptDidChangeNotification`, `ApplicationDidEnterBackgroundNotification`, `ClipboardDidChangeNotification`, `DialogVisibilityDidChangeNotification`,
   `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
-  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
+  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `MouseInputDidBecomeAvailableNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
