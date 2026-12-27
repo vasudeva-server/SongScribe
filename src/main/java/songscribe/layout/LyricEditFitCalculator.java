@@ -29,8 +29,8 @@ import songscribe.dom.ProjectedSong;
 
 /**
  * Answers "will this lyric still fit?" for the in-place lyric editor, so a widening edit can be
- * refused <em>before</em> it is written to the model. It runs the same horizontal solve as the
- * committed layout, so a line it finds room on is one the layout can always place.
+ * refused <em>before</em> it is written to the model. A line it finds room on is one the layout can
+ * always place.
  */
 public final class LyricEditFitCalculator {
 

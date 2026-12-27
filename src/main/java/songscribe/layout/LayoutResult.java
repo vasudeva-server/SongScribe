@@ -190,6 +190,11 @@ public final class LayoutResult {
         return placement.cautionaryPlacement();
     }
 
+    /**
+     * The greatest index at which an element can be inserted on the line: the index of the bar that
+     * closes it, which is the terminal or a bar in front of a cautionary key signature, or the element
+     * count when no bar does.
+     */
     int lastInsertionIndex() {
         var line = lineColumns().line();
 
@@ -300,10 +305,15 @@ public final class LayoutResult {
     }
 
     /**
-     * The clickable rectangle of an element.
+     * The rectangle that takes a click on an element.
      *
      * @param element an element of the line this result lays out
      * @return a new rectangle
+     * @invariant it covers the element's {@linkplain StaffElement#getGlyphWidthSs() glyph width}: for a
+     *     note the notehead, not its accidental, flag or augmentation dots, and for a key change every
+     *     accidental of the signature
+     * @invariant it is never too small to click: the rectangle of a narrow element reaches equally far
+     *     past both of its sides
      */
     public Rectangle2D.Double elementHitRectSs(StaffElement element) {
         var elementXSs = getElementXSs(element);

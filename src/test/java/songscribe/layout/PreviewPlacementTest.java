@@ -44,7 +44,6 @@ import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
@@ -60,6 +59,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.lineNotLastInItsSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.elementOf;
@@ -404,9 +404,9 @@ class PreviewPlacementTest extends UnitTest {
         var lastElement = LineLayouts.lastElementOf(line);
         var centerXSs = layout.getElementXSs(lastElement) + lastElement.getGlyphWidthSs() / 2;
 
-        assertThat(new LayoutHitTester(layout).findElementAtXSs(centerXSs))
+        assertThat(new LayoutHitTester(layout).previewSlotAt(centerXSs))
             .as("the pointer is over the last element")
-            .isEqualTo(line.elementCount() - 1);
+            .isEqualTo(new PreviewSlot.OnElement(line.elementCount() - 1));
 
         return centerXSs;
     }
@@ -430,6 +430,44 @@ class PreviewPlacementTest extends UnitTest {
                 .as("the center of a preview of %s", preview.getType())
                 .isCloseTo(closingBarCenterSs, within(TOLERANCE_SS));
         });
+    }
+
+    @Test
+    void testAPreviewOnALineThatHoldsOnlyTheBarThatEndsTheSongIsBesideItWhereTheElementLands() {
+        var line = buildSong(draft -> draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE))).getLine(0);
+        var preview = crotchet();
+
+        var previewXSs = new PreviewPlacement(LineLayouts.layOut(line), preview)
+            .previewXSs(new PreviewSlot.OnElement(0));
+        line.getSong().withModification(() -> line.insertRun(0, List.of(preview)));
+
+        assertThat(previewXSs).isCloseTo(LineLayouts.layOut(line).getElementXSs(preview), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAPreviewBeforeTheFirstElementStandsLeftOfIt() {
+        var line = lineEndingIn(crotchet());
+        var layout = LineLayouts.layOut(line);
+        var preview = crotchet();
+
+        assertThat(new PreviewPlacement(layout, preview).previewXSs(new PreviewSlot.Beside(0)))
+            .isLessThan(layout.getElementXSs(line.getElement(0)));
+    }
+
+    @Test
+    void testAPreviewBetweenTwoElementsIsCenteredInTheRoomBetweenThem() {
+        var line = lineEndingIn(crotchet());
+        var layout = LineLayouts.layOut(line);
+        var first = line.getElement(0);
+        // A width that differs from that of the notes around it.
+        var preview = elementOf(ElementType.SEMIBREVE);
+
+        var previewXSs = new PreviewPlacement(layout, preview).previewXSs(new PreviewSlot.Beside(1));
+        var roomBeforeSs = previewXSs - (layout.getElementXSs(first) + first.getGlyphWidthSs());
+        var roomAfterSs = layout.getElementXSs(line.getElement(1)) - (previewXSs + preview.getGlyphWidthSs());
+
+        assertThat(roomBeforeSs).isCloseTo(roomAfterSs, within(TOLERANCE_SS));
+        assertMarkerStandsAt(previewXSs, layout, 1, preview);
     }
 
     /** Which part of an element a preview over that element shares with it. */
@@ -499,11 +537,6 @@ class PreviewPlacementTest extends UnitTest {
             draft.append(crotchet());
             draft.append(lastElement);
         });
-    }
-
-    /** A line with no final barline, which only the last line of a song ends with. */
-    private static Line lineNotLastInItsSong(SongFactory.LineBuilder builder) {
-        return buildSong(builder, draft -> {}).getLine(0);
     }
 
     /** A new element of {@code type}, at {@link #APPENDED_POSITION} when it is a note. */

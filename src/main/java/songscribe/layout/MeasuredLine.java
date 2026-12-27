@@ -45,7 +45,8 @@ public final class MeasuredLine {
     }
 
     /**
-     * The notes that the edit reaches hold the accidental states that the edit gives them.
+     * Precondition: each note that the edit reaches already holds the accidental state that the edit
+     * gives it.
      */
     public static MeasuredLine from(ProjectedLine projectedLine, LyricMeasurement lyricMeasurement) {
         return new MeasuredLine(
@@ -54,9 +55,7 @@ public final class MeasuredLine {
             LineKeys.from(projectedLine));
     }
 
-    /**
-     * The notes that the edit reaches hold the accidental states that the edit gives them.
-     */
+    /** As {@link #from(ProjectedLine, LyricMeasurement)}, for the line that the edit is made on. */
     public static MeasuredLine from(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
         return from(edit.projectedLine(), lyricMeasurement);
     }

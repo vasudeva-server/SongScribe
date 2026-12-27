@@ -81,16 +81,7 @@ public final class LayoutHitTester {
         return element instanceof KeyChangeElement keyChange ? keyChange : null;
     }
 
-    /**
-     * Only X is checked. The area of an element reaches from its origin over its flag, its dots and the
-     * room for a fall, and an accidental in front of it is not part of it.
-     * <p>
-     * On an overlap the lower index wins: a grace note's column can overlap its host's, and the
-     * grace note precedes its host.
-     *
-     * @return {@code null} if mouseXSs is not within any element column's bounds
-     */
-    public @Nullable Integer findElementAtXSs(double mouseXSs) {
+    private @Nullable Integer findElementAtXSs(double mouseXSs) {
         // The columns are not always in order of X, because a stored offset can move a note past the next
         // one, so a column that starts right of the mouse does not end the search.
         for (var i = 0; i < line.elementCount(); i++) {
@@ -105,9 +96,13 @@ public final class LayoutHitTester {
     }
 
     /**
-     * The index is never past the bar that closes the line: the terminal, or a bar in front of a
-     * cautionary. Everything right of the music in front of that bar answers the bar's
-     * own index.
+     * The bar that closes a line is the terminal, or a bar in front of a cautionary key signature.
+     *
+     * @return the index of the element under {@code mouseXSs}, as {@link #previewSlotAt} defines it; 0
+     *     left of the first element; between two elements, the index of the second one; right of the
+     *     last element in front of the bar that closes the line, the index of that bar, or the element
+     *     count when no bar closes the line
+     * @invariant the index is never past the bar that closes the line
      */
     public int findInsertionIndex(double mouseXSs) {
         var lastInsertionIndex = layoutResult.lastInsertionIndex();
@@ -152,6 +147,13 @@ public final class LayoutHitTester {
     /**
      * A pointer over an element is on it; anywhere else it is beside the elements, at
      * {@link #findInsertionIndex}.
+     * <p>
+     * Only X decides whether the pointer is over an element. The area of an element reaches from its
+     * origin over its flag, its dots and the room for a fall, and an accidental in front of it is not
+     * part of it.
+     * <p>
+     * On an overlap the lower index wins: a grace note's column can overlap its host's, and the
+     * grace note precedes its host.
      */
     public PreviewSlot previewSlotAt(double mouseXSs) {
         var elementIndex = findElementAtXSs(mouseXSs);

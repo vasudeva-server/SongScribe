@@ -39,7 +39,7 @@ import songscribe.dom.ProvisionalStamps;
  * put back before it returns, so the song's own chain walk finds them as they stood.
  *
  * <p>An accidental chain, a word, a melisma and a tie cross line breaks, so an edit can change a line
- * outside {@link Edit#editedLines}. Such a line is measured as the edit leaves it, and only when the
+ * that it does not write on. Such a line is measured as the edit leaves it, and only when the
  * edit changes what one of its notes draws. A line that the edit leaves as it was never refuses the
  * edit, however full it is.
  */
@@ -62,8 +62,10 @@ public final class EditFitGate {
         }
     }
 
+    /** Whether an edit fits, and which kind of line refuses it. */
     public sealed interface Verdict {
 
+        /** Every line that the edit changes has room. */
         record Fits() implements Verdict {}
 
         /** A line that the edit writes on has no room. */
@@ -75,17 +77,12 @@ public final class EditFitGate {
 
     private EditFitGate() {}
 
-    /** As {@link #judge(Edit, LyricMeasurement)}, for an edit of one line. */
-    public static Verdict judge(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return judge(Edit.of(edit), lyricMeasurement);
-    }
-
     /**
      * Call before the edit's modification bracket opens. The edit's own walk, run by the song
      * once the bracket records the edit, is what stamps the live notes for good and records the
      * stamps into the same undo step.
      *
-     * @return {@link Verdict.EditedLineFull} with the first of {@link Edit#editedLines} that has no
+     * @return {@link Verdict.EditedLineFull} with the line that the edit is made on when it has no
      *         room as the edit leaves it; otherwise {@link Verdict.OtherLineFull} when another line
      *         that the edit changes has no room, whether for an accidental or for the mark of a
      *         missing lyric; otherwise {@link Verdict.Fits}
@@ -95,6 +92,14 @@ public final class EditFitGate {
      *          or a pasted clone lands with a sounding alteration
      * @invariant a live note — one on a line — holds on return the state it held on entry, whatever
      *            the verdict
+     */
+    public static Verdict judge(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
+        return judge(Edit.of(edit), lyricMeasurement);
+    }
+
+    /**
+     * As {@link #judge(ProjectedEdit, LyricMeasurement)}, for an edit that can write on several lines:
+     * {@link Verdict.EditedLineFull} holds the first of {@link Edit#editedLines} that has no room.
      */
     static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement) {
         try (var stamps = new ProvisionalStamps(edit.restamps())) {

@@ -219,6 +219,23 @@ class InsertionPlacementTest extends UnitTest {
     }
 
     @Test
+    void testTheElementsBehindAnInsertedNoteMoveByTheShift() {
+        var line = buildSong(draft -> {
+            draft.append(crotchet());
+            draft.append(crotchet());
+        }).getLine(0);
+        var next = line.getElement(INSERTION_INDEX);
+        var nextXSsBefore = layOut(line).getElementXSs(next);
+        var inserted = crotchet();
+
+        var insertion = InsertionPlacement.of(layOut(line), INSERTION_INDEX, inserted);
+        line.getSong().withModification(() -> line.insertRun(INSERTION_INDEX, List.of(inserted)));
+
+        assertThat(nextXSsBefore + insertion.shiftForSubsequentElementsSs())
+            .isCloseTo(layOut(line).getElementXSs(next), within(TOLERANCE_SS));
+    }
+
+    @Test
     void testANoteIsAcceptedOnALineWithLyricsExactlyWhereTheLineItLeavesFits() {
         assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), () -> {
             var songBefore = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));

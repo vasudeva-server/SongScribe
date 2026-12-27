@@ -36,7 +36,11 @@ public final class LayoutElementMemo<T> {
 
     private @Nullable Measured<T> measured = null;
 
-    /** The held value when it was measured for this layout and element; otherwise what {@code measure} answers. */
+    /**
+     * @return the held value when it was measured for this layout and this element; otherwise what
+     *     {@code measure} answers now, which is then the held value
+     * @effects {@code measure} is called only when the held value is not for this layout and element
+     */
     public T on(
         LayoutResult layout,
         StaffElement element,
@@ -52,7 +56,11 @@ public final class LayoutElementMemo<T> {
         return current.value();
     }
 
-    /** Call after a change of the element in place. */
+    /**
+     * Call after a change of the element in place.
+     *
+     * @effects no value is held, so the next call of {@link #on} measures
+     */
     public void invalidate() {
         measured = null;
     }

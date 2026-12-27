@@ -29,8 +29,8 @@ import songscribe.dom.ProjectedLine;
  * Answers "will this key change still fit?" for the key-editing UI, so an edit that cannot be
  * drawn is refused <em>before</em> it is written to the model.
  * <p>
- * The answer is for the whole edit: every line it changes. Each line is measured by the same solve
- * the committed layout runs, so an edit this accepts is one the layout can always place.
+ * The answer is for the whole edit: every line it changes. An edit this accepts is one the layout
+ * can always place.
  *
  * <p><b>Deliberate divergence from {@link LyricEditFitCalculator}, decided by the domain owner.</b>
  * That class lets the edit through when the line was <em>already</em> overflowing, so a user can

@@ -52,11 +52,14 @@ public final class InsertionPlacement {
     }
 
     /**
-     * On a line with room to spare, the inserted element lands at the X that the committed layout
-     * gives it, for as long as the elements in front of it stay where they are.
-     *
      * @param layout the line's layout as it stands
      * @param index  at or before the line's effective end
+     * @invariant on a line with room to spare, {@link #xSs()} is the X that the committed layout gives
+     *     the inserted element, for as long as the elements in front of it stay where they are
+     * @invariant on a line with room to spare, {@link #shiftForSubsequentElementsSs()} is how far the
+     *     committed layout moves each element behind the inserted one that it does not
+     *     {@linkplain LayoutResult#isPinnedAtStaffEnd pin at the end of the staff}, for as long as the
+     *     elements in front of the inserted one stay where they are
      */
     public static InsertionPlacement of(LayoutResult layout, int index, StaffElement element) {
         var line = layout.lineColumns().line();
@@ -123,17 +126,22 @@ public final class InsertionPlacement {
         return xSs;
     }
 
-    /** How far the elements behind the inserted one move to the right; never negative. */
+    /**
+     * How far the elements behind the inserted one move to the right, under the condition that
+     * {@link #of} states; never negative.
+     */
     public double shiftForSubsequentElementsSs() {
         return shiftForSubsequentElementsSs;
     }
 
-    /** Whether the line with the element inserted fits the line width of its song. */
     public boolean fits() {
         return fits;
     }
 
-    /** The column of the inserted element, as the edit projects it. */
+    /**
+     * The column holds the inserted element as the edit projects it, and is in no layout: its X is not
+     * where the element goes, which is {@link #xSs()}.
+     */
     public ElementColumn column() {
         return column;
     }

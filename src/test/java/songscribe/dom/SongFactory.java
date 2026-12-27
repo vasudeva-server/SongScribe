@@ -195,6 +195,11 @@ public final class SongFactory {
         return openedForEditing(song);
     }
 
+    /** A line with no final barline, which only the last line of a song ends with. */
+    public static Line lineNotLastInItsSong(LineBuilder builder) {
+        return buildSong(builder, draft -> {}).getLine(0);
+    }
+
     /**
      * The one line {@code builder} populates, as a song that no load or edit leaves: its keys are not
      * settled, so a key change that restates the key in effect stays. A test writes it to a file to

@@ -20,17 +20,26 @@
 
 package songscribe.layout;
 
+import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementType;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
-import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.lineNotLastInItsSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 
@@ -43,6 +52,9 @@ class LayoutHitTesterTest extends UnitTest {
 
     /** Moves a grace note so near its main note that the two overlap, which spacing alone never does. */
     private static final double ONTO_THE_MAIN_NOTE_SS = 2.6;
+
+    /** Less than the room between two neighbors. */
+    private static final double BESIDE_SS = 0.01;
 
     @Test
     void testAnElementIsFoundWhenTheElementBeforeItIsMovedPastIt() {
@@ -59,8 +71,8 @@ class LayoutHitTesterTest extends UnitTest {
             .as("the whole of the next note, and so the mouse, is left of the moved note")
             .isGreaterThan(nextColumn.getRightEdgeXSs());
 
-        assertThat(new LayoutHitTester(layout).findElementAtXSs(nextColumn.getNoteheadCenterXSs()))
-            .isEqualTo(line.getElementIndex(next));
+        assertThat(new LayoutHitTester(layout).previewSlotAt(nextColumn.getNoteheadCenterXSs()))
+            .isEqualTo(new PreviewSlot.OnElement(line.getElementIndex(next)));
     }
 
     @Test
@@ -79,8 +91,8 @@ class LayoutHitTesterTest extends UnitTest {
 
         assertThat(overlapLeftXSs).as("the areas overlap").isLessThan(overlapRightXSs);
 
-        assertThat(new LayoutHitTester(layout).findElementAtXSs((overlapLeftXSs + overlapRightXSs) / 2))
-            .isEqualTo(line.getElementIndex(graceNote));
+        assertThat(new LayoutHitTester(layout).previewSlotAt((overlapLeftXSs + overlapRightXSs) / 2))
+            .isEqualTo(new PreviewSlot.OnElement(line.getElementIndex(graceNote)));
     }
 
     @Test
@@ -93,11 +105,69 @@ class LayoutHitTesterTest extends UnitTest {
 
         assertThat(leftEdgeXSs).as("the accidental stands in front of the note").isLessThan(originXSs);
 
-        assertThat(new LayoutHitTester(layout).findElementAtXSs((leftEdgeXSs + originXSs) / 2)).isNull();
+        assertThat(new LayoutHitTester(layout).previewSlotAt((leftEdgeXSs + originXSs) / 2))
+            .isEqualTo(new PreviewSlot.Beside(0));
     }
 
-    /** A line with no final barline, which only the last line of a song ends with. */
-    private static Line lineNotLastInItsSong(SongFactory.LineBuilder builder) {
-        return buildSong(builder, draft -> {}).getLine(0);
+    /** Where the pointer is on a line, the slot there, and the index of an insertion there. */
+    private record PointerCase(
+        String description, Supplier<Line> line, ToDoubleFunction<LineColumns> mouseXSs,
+        PreviewSlot slot, int insertionIndex) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<PointerCase> pointerCases() {
+        Supplier<Line> twoNotes = () -> lineNotLastInItsSong(draft -> {
+            draft.append(crotchet());
+            draft.append(crotchet());
+        });
+        Supplier<Line> barBeforeACautionary = () -> buildSong(
+            draft -> {
+                draft.append(crotchet());
+                draft.append(elementOf(ElementType.DOUBLE_BARLINE));
+            },
+            draft -> draft.line().setKey(Key.TWO_SHARPS)).getLine(0);
+        Supplier<Line> terminal = () -> buildSong(draft -> {
+            draft.append(crotchet());
+            draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE));
+        }).getLine(0);
+
+        return Stream.of(
+            new PointerCase("left of the first element", twoNotes,
+                columns -> column(columns, 0).getXSs() - BESIDE_SS, new PreviewSlot.Beside(0), 0),
+            new PointerCase("over an element", twoNotes,
+                columns -> column(columns, 1).getNoteheadCenterXSs(), new PreviewSlot.OnElement(1), 1),
+            new PointerCase("between two elements", twoNotes,
+                columns -> column(columns, 0).getRightEdgeXSs() + BESIDE_SS, new PreviewSlot.Beside(1), 1),
+            new PointerCase("right of the last element", twoNotes,
+                columns -> column(columns, 1).getRightEdgeXSs() + BESIDE_SS, new PreviewSlot.Beside(2), 2),
+            new PointerCase("right of the music in front of a bar before a cautionary", barBeforeACautionary,
+                columns -> column(columns, 0).getRightEdgeXSs() + BESIDE_SS, new PreviewSlot.Beside(1), 1),
+            new PointerCase("over a bar before a cautionary", barBeforeACautionary,
+                columns -> column(columns, 1).getRightEdgeXSs() - BESIDE_SS, new PreviewSlot.OnElement(1), 1),
+            new PointerCase("right of the song's terminal", terminal,
+                columns -> column(columns, 1).getRightEdgeXSs() + BESIDE_SS, new PreviewSlot.Beside(1), 1),
+            new PointerCase("on a line with no elements",
+                () -> lineNotLastInItsSong(draft -> {}),
+                columns -> 0, new PreviewSlot.Beside(0), 0));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pointerCases")
+    void testThePointerHasTheSlotAndTheInsertionIndexOfItsPlace(PointerCase pointerCase) {
+        var layout = LineLayouts.layOut(pointerCase.line().get());
+        var tester = new LayoutHitTester(layout);
+        var mouseXSs = pointerCase.mouseXSs().applyAsDouble(layout.lineColumns());
+
+        assertThat(tester.previewSlotAt(mouseXSs)).isEqualTo(pointerCase.slot());
+        assertThat(tester.findInsertionIndex(mouseXSs)).isEqualTo(pointerCase.insertionIndex());
+    }
+
+    private static ElementColumn column(LineColumns columns, int index) {
+        return columns.columns().get(index);
     }
 }

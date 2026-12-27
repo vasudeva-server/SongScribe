@@ -28,6 +28,8 @@ Tests:
 - `src/test/java/songscribe/layout/LyricEditFitCalculatorTest.java`
 - `src/test/java/songscribe/layout/HitRegionBuilderTest.java`
 - `src/test/java/songscribe/layout/LayoutHitTesterTest.java`
+- `src/test/java/songscribe/layout/LayoutElementMemoTest.java`
+- `src/test/java/songscribe/layout/SweepRangeTest.java`
 
 The register's *Notes* cell of the row states: the pass takes the preview placement out of
 `LayoutHitTester` and puts it with the edit placement.
@@ -37,9 +39,9 @@ The register's *Notes* cell of the row states: the pass takes the preview placem
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: it creates types. For D2: `PreviewElementManager.reanchorPreviewElement` drops the hover before its `validate()`, which places the overlays on the new layout |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `ElementHitGeometry` is deleted: `LayoutResult` holds `elementHitRectSs` and `lastInsertionIndex`, which steps 4 and 5 cover with the target |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | `PreviewPlacementTest` holds the preview cases that were in `LayoutHitTesterTest`, and `InsertionPlacementTest` is `InsertionSpacingCalculatorTest` renamed. The triage state that *Findings claimed* gives the old classes applies to them |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `PreviewPlacementTest` holds the preview cases that were in `LayoutHitTesterTest`, and `InsertionPlacementTest` is `InsertionSpacingCalculatorTest` renamed. The triage state that *Findings claimed* gives the old classes applies to them |
+| 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

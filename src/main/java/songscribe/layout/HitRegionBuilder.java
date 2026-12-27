@@ -48,6 +48,8 @@ public final class HitRegionBuilder {
     }
 
     /**
+     * @invariant the staff line is found only left of where the staff header ends, so that a click among
+     *     the notes belongs to the notes
      * @invariant a beam is found from the outer edge of its first stem to the outer edge of its last stem
      * @invariant the region of a hairpin, an ending and an articulation also covers the gap between the
      *     mark and what it stands clear of
@@ -224,10 +226,6 @@ public final class HitRegionBuilder {
         }
     }
 
-    /**
-     * Deliberately reachable only from the header at the left, never by clicking a staff line
-     * under the music: a click among the notes belongs to the notes.
-     */
     private static void addStaffLine(LayoutResult layoutResult, HitRegistry.Builder builder) {
         var rectSs = new Rectangle2D.Double(
             0,
@@ -237,7 +235,6 @@ public final class HitRegionBuilder {
         builder.add(rectSs, new HitTarget.StaffLine());
     }
 
-    /** The beams stack from the beam's line toward the note heads. */
     private static Rectangle2D.Double beamGroupRectSs(Beam beam, LayoutResult layoutResult) {
         var beamLayout = layoutResult.requireBeamLayout(beam);
         var footprint = BeamEnds.of(beam).inkFootprint(beamLayout.direction(), layoutResult);

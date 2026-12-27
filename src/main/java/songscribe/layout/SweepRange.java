@@ -39,7 +39,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * The band is the interval between the press point and the pointer, and neither end is widened
  * to the notation under it, so the band's edge tracks the pointer even inside a column.
  * <p>
- * The song's auto-maintained terminal is excluded by where {@link #from} stops collecting columns.
+ * The song's auto-maintained terminal is never swept.
  * <p>
  * An instance is a snapshot of one layout. Build a new one per drag event, since a line's content
  * can change under a live gesture.
@@ -90,8 +90,12 @@ public final class SweepRange {
     }
 
     /**
-     * The band between two mouse positions, in either order. An end past what a drag can reach is
-     * brought to the limit. The limits are the <i>staff</i> rather than the music on it.
+     * The band between two mouse positions, in either order. A drag reaches from just right of the
+     * staff header to the end of the staff, or to the song's terminal on the line that holds it: the
+     * limits are the <i>staff</i> rather than the music on it.
+     *
+     * @invariant neither end of the band is past a limit; an end that would be is brought to the limit
+     * @invariant an end inside the limits is where the mouse position is, also inside an element
      */
     public Band band(double anchorSs, double leadSs) {
         var anchorLimitedSs = clamp(anchorSs);

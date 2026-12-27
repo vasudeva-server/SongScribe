@@ -29,15 +29,6 @@ import songscribe.dom.StaffElement;
  * Where the preview of an element, or an insertion marker for it, is drawn against a finished
  * {@link LayoutResult}. Use it only while the line holds the elements that the result lays out. A
  * measurement of the element is held, so a change of the element in place needs a new instance.
- * <p>
- * Two promises hold for the X of a preview or an insertion marker while the mouse is over no
- * element. After the last element of a line that has room to spare, the X is where the committed
- * layout puts the element, for as long as the elements in front of it stay where they are. When the
- * element does not fit after the last element, it is centered in the room between the last element
- * and the barline that closes the line, or the end of the staff when no barline closes it. That
- * barline is the bar that ends the song, a bar in front of a cautionary key signature, or the barline
- * that a cautionary draws. A bar takes the place of the barline that a cautionary draws, so the room
- * for a bar goes on to the end of the staff.
  */
 public final class PreviewPlacement {
 
@@ -57,11 +48,30 @@ public final class PreviewPlacement {
     }
 
     /**
-     * While the preview is on an element, the final barline included, it is centered on the element,
-     * except on a bar that is {@linkplain LayoutResult#isPinnedAtStaffEnd pinned}. There the preview
-     * of another bar keeps the right edge of the pinned bar, which is where the committed layout puts
-     * the replacement. On the bar that ends the song every preview keeps that edge. On a line that
-     * holds only the bar that ends the song, the preview is beside it.
+     * A preview {@linkplain PreviewSlot.OnElement on an element}, the final barline included, is
+     * centered on the element, except on a bar that is
+     * {@linkplain LayoutResult#isPinnedAtStaffEnd pinned}. There the preview of another bar keeps the
+     * right edge of the pinned bar, which is where the committed layout puts the replacement. On the
+     * bar that ends the song every preview keeps that edge. On a line that holds only the bar that
+     * ends the song, the preview is beside it.
+     * <p>
+     * A preview {@linkplain PreviewSlot.Beside beside the elements} stands in one of these places:
+     * <ul>
+     * <li>on a line with no element in front of the bar that closes it, where the committed layout puts
+     *     the element, whatever the index;</li>
+     * <li>before the first element, left of it;</li>
+     * <li>between two elements, centered in the room from the right side of the first one's glyph to
+     *     the origin of the second one;</li>
+     * <li>after the last element of a line that has room to spare, where the committed layout puts
+     *     the element, for as long as the elements in front of it stay where they are;</li>
+     * <li>after the last element of a line where the element does not fit, centered in the room
+     *     between the last element and the barline that closes the line, or the end of the staff when
+     *     no barline closes it.</li>
+     * </ul>
+     * The barline that closes a line is the bar that ends the song, a bar in front of a cautionary key
+     * signature, or the barline that a cautionary draws. An insertion index past the bar that closes
+     * the line counts as after the last element in front of that bar. A bar takes the place of the
+     * barline that a cautionary draws, so the room for a bar goes on to the end of the staff.
      *
      * @return the X of the preview element's origin
      */
@@ -73,7 +83,12 @@ public final class PreviewPlacement {
         return besideElementsXSs(slot.index());
     }
 
-    /** @return the X of the element's origin, not of its center */
+    /**
+     * The marker stands where {@link #previewXSs} puts a preview that is
+     * {@linkplain PreviewSlot.Beside beside the elements} at the same index.
+     *
+     * @return the X of the element's origin, not of its center
+     */
     public double insertionMarkerXSs(int insertionIndex) {
         return besideElementsXSs(insertionIndex);
     }
