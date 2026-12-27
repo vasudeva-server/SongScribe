@@ -25,8 +25,10 @@ reviewed.
   `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
-- `ui/dialog`: `BaseDialog`, `DialogGeometry`, `DialogGeometryStore`, `Gap`, `LabeledField`,
-  `StandardTitledBorder`, `TabbedContent`, `TitledSection`, `VisibleDialogs`
+- `ui/dialog`: `AfterCommit`, `BaseDialog`, `ConfList`, `DialogController`, `DialogGeometry`, `DialogGeometryStore`,
+  `DialogOps`, `Gap`, `LabeledField`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
+  `OtherValuePrompt`, `SingleValueController`, `StandardDialog`, `StandardTitledBorder`, `SubmitOutcome`, `TabbedContent`,
+  `TitledSection`, `ValidationFailure`, `VisibleDialogs`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,

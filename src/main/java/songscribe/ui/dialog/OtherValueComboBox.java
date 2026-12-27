@@ -33,7 +33,6 @@ import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * A non-editable combo box offering a fixed list of values plus a final {@code Other…} row, which
@@ -235,8 +234,8 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     }
 
     /**
-     * The disabled paint is applied by row position, so it reaches the row in the open popup and
-     * never the closed combo's own text, which renders with {@link UIUtils#COMBO_DISPLAY_INDEX}.
+     * Shows the barred row as disabled in the open popup, and never in the closed combo, for which
+     * Swing passes an index of -1.
      */
     private final class BarredRowRenderer extends DefaultListCellRenderer {
 

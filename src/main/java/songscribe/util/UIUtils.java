@@ -59,7 +59,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
-import javax.swing.ListCellRenderer;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
@@ -99,9 +98,6 @@ public final class UIUtils {
             new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB),
             new Point(),
             "hidden-cursor");
-
-    /** The index a {@link ListCellRenderer} receives for a closed combo box's display cell. */
-    public static final int COMBO_DISPLAY_INDEX = -1;
 
     private static final String TOOLTIP_SECTION_SEPARATOR = "<br><br>";
 

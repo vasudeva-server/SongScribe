@@ -100,9 +100,9 @@ the reason for it is still in hand.
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
   - rows 23d, 23e and 23g, dialog controllers: `AnnotationController.java:49`,
-    `BeatChangeController.java:44`, `TempoChangeController.java:48`, `SongTempoController.java:58`
-    and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:74`) (23d);
-    `KeyChangeDialogController.java:140-152` (23e); and `SongSettingsController.java:105` (23g).
+    `BeatChangeController.java:44`, `TempoChangeController.java:48`, `SongTempoController.java:53`
+    and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:67`) (23d);
+    `KeyChangeDialogController.java:134-149` (23e); and `SongSettingsController.java:98` (23g).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -166,7 +166,7 @@ the reason for it is still in hand.
   that post stays there is this row's decision. The rule for typed text is `LyricEditor.FirstWordFilter`
   (`:512`), which extends the shared `EditFilter`. It cuts a paste to its first word with no beep, and it
   beeps when it refuses an edit.
-- **→ Pass 23e.** `AnnotationDialog.SingleLineWhileUpFilter` (`ui/dialog/AnnotationDialog.java:239`) stays a
+- **→ Pass 23e.** `AnnotationDialog.SingleLineWhileUpFilter` (`ui/dialog/AnnotationDialog.java:231`) stays a
   plain `DocumentFilter`. Do not put it on `EditFilter`, which is package-private in `ui/component`: the
   user decided that a cut paste gives no beep (*Settled promises*), so it would share nothing but the
   adapter. `e2e/AttachmentDialogTest.testEnterInAOneLineAnnotationAcceptsTheDialog` was added by pass 25a
@@ -519,7 +519,7 @@ the reason for it is still in hand.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.
   `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` (25p) and
   `testTheInsertionPointMessageLooksTheSameAfterAThemeChange` (25l) are untriaged.
-- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:339`) in
+- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:335`) in
   `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
@@ -653,7 +653,7 @@ the reason for it is still in hand.
   between two windows of the app, except while `ActivationGate.backgrounded` is true, so that a refused paste is not
   cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
   another system.
-- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:255`) is the one rule for the left button, and asks
+- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:251`) is the one rule for the left button, and asks
   `MouseEvent.getButton()`. `SwingUtilities.isLeftMouseButton` also answers yes for a right press while the left
   button is down: do not go back to it.
 - **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
@@ -680,7 +680,7 @@ the reason for it is still in hand.
   shade, and `AppLookAndFeel.installedShade()` is the one read of the shade that the app shows. Pass 26f2 changed
   `PreferencesDialogTest.testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication` to read it through
   `e2e/AppearanceDriver`, and the test is untriaged.
-- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:231`) is public since pass 26f2, because the title bar of
+- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:227`) is public since pass 26f2, because the title bar of
   `MainFrame` shows a file name in HTML. It is the one place that escapes text for HTML.
 - **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
   `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
@@ -707,10 +707,28 @@ the reason for it is still in hand.
   box: its items, its renderer and its colors. No other code can construct either renderer. A dialog only names the combo
   and binds its selection. The colors of a cell that is not selected come from `ListCellLabel.unselectedColors`, and the
   black on white of the key list is stated once, in `KeyCellRenderer.SCORE_COLORS`.
-- **→ Pass 23b, Pass 26f4.** No code reads `UIUtils.COMBO_DISPLAY_INDEX` (`util/UIUtils.java:104`). Only a Javadoc of
-  `OtherValueComboBox.EmptyValueRenderer` (`ui/dialog/OtherValueComboBox.java:273`) links it. Pass 23b decides whether that
-  Javadoc needs it, and the constant goes when it does not.
-- **→ Pass 26f4, Pass 25z.** `UIUtils.hexRgb` (`util/UIUtils.java:360`) is the one format of a color as `#rrggbb`.
+- **→ Pass 23d, Pass 23e, Pass 23g.** Pass 23b settled what a dialog with an OK button is built on. `DialogController.submit`
+  (`ui/dialog/DialogController.java:94`) is final, and it alone keeps the order of an OK: `wouldChange`, `validate`, `commit`. Its
+  answer is a `SubmitOutcome`, which is an `AfterCommit` or a `ValidationFailure`. A test calls `submit`, and never `validate` or
+  `commit` alone. `DialogOps` has a package-private constructor and three functions, `read`, `submit` and `removal`. Do not
+  make it an interface that a controller implements: a dialog holds no controller. A controller that edits one value
+  extends `SingleValueController`, which compares the old value with the new one; `KeyChangeDialogController` does not,
+  because it asks the place of the edit. The text of the OK button is `StandardDialog.okButtonLabel`
+  (`ui/dialog/StandardDialog.java:185`), and only `MarkDialog` overrides it.
+- **→ Pass 23g, Pass 23h.** Only a `StandardDialog` has `requireValid` (`ui/dialog/StandardDialog.java:143`), because only its OK
+  button reads the conditions. A tab that states one extends `StandardDialog.ValidatingTab` (`:218`), as
+  `SongSettingsTitleTab` does. `BaseDialog.Tab`, which `PreferencesDialog` uses, has none.
+- **→ Pass 23d.** `OtherValueComboBox` (`ui/dialog/OtherValueComboBox.java`) opens its own prompt, and takes the `MainFrame`, an
+  `OtherValuePrompt` and the values. `TempoSection` reads the chosen text from its property `value()`, never from the
+  selected item, whose rows are typed so that a description that reads `Other…` is a value and not the command. The lists
+  that ship with the app are the enum `ConfList`: `TempoDialog.Subject` and `AnnotationDialog` read it, and `TempoSection`
+  and the combo take the values already read, so that a test does not depend on a shipped list.
+- **→ Pass 23d, Pass 23g.** Pass 23b added tests that are untriaged for these rows: `ui/dialog/MetronomeDialogControllerTest`,
+  whose cases it moved out of `AttachmentDialogControllerTest`, and `SongTempoDialogTest.testThePromptRefusesADescriptionThatTheListShowsAndStaysOpen`
+  and `.testOkWritesAnEnteredDescriptionAsOneUndoStep` (23d); `SongSettingsControllerTest.testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits`
+  and `SongSettingsDialogTest.testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled`, with
+  the fixture `title-font-not-installed.musicxml` (23g).
+- **→ Pass 26f4, Pass 25z.** `UIUtils.hexRgb` (`util/UIUtils.java:356`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
 - **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A
   change to `Section` corrects `ui/component/score/TitleKind.java`. A `TitlePreview` starts with empty content, because
