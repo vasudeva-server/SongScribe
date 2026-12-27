@@ -28,18 +28,12 @@ import songscribe.ui.binding.Controls;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Names the key a change establishes: one combo over the fifteen keys, opened on the key
- * already in effect where the change is bound.
+ * Names the key that a change establishes. It opens on the key in effect where the change is bound.
  *
- * <p><b>OK stays enabled throughout</b>, including on the key it opened on: pressing it on an
- * untouched dialog closes it and writes nothing, because {@link DialogController#dataWasModified}
- * refuses.
+ * <p>OK stays enabled. On an untouched dialog, it closes the dialog and writes nothing.
  *
- * <p>It cannot tell the four key-editing gestures apart; that belongs to
- * {@link KeyChangeDialogController}.
- *
- * <p>There is no entry meaning "inherit the previous line's key": {@link songscribe.dom.Line#setKey}
- * normalizes a key equal to the inherited one back to inheritance on its own.
+ * <p>There is no entry for "inherit the key of the previous line": {@link songscribe.dom.Line#setKey}
+ * turns a key equal to the inherited one back into inheritance.
  */
 @TestName("key-change")
 public class KeyChangeDialog extends StandardDialog<Key, Key> {
@@ -60,17 +54,11 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
         contentPanel.add(LabeledField.stacked(Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo));
     }
 
-    /**
-     * The combo opens on the key already in effect, so an untouched dialog gathers that key.
-     */
     @Override
     protected void populate(Key values) {
         selectedKey.set(values);
     }
 
-    /**
-     * The combo always carries a selection, so this never answers an absent {@link Key}.
-     */
     @Override
     protected Key gather() {
         return selectedKey.get();

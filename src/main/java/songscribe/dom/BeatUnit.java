@@ -37,9 +37,6 @@ public enum BeatUnit {
     QUAVER_DOTTED(NoteValue.EIGHTH, true),
     QUAVER(NoteValue.EIGHTH, false);
 
-    /**
-     * Public because {@link #binaryDivisionRootTicks}'s contract names it.
-     */
     public static final int DOTTED_BEAT_PARTS = 3;
 
     private final NoteValue noteValue;

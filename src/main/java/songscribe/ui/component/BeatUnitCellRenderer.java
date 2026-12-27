@@ -37,21 +37,22 @@ import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
- * The renderer of a beat unit combo item: the {@link BeatUnit} as its note.
+ * The renderer of a beat unit combo item: the {@link BeatUnit} as its note. At its preferred size, an
+ * item shows all of the note and its dot.
  */
-public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit> {
+public final class BeatUnitCellRenderer implements ListCellRenderer<BeatUnit> {
 
     private final Map<BeatUnit, NoteLabel> cells = new EnumMap<>(BeatUnit.class);
 
-    private DurationListCellRenderer() {
-        for (var duration : BeatUnit.values()) {
-            cells.put(duration, new NoteLabel(duration));
+    private BeatUnitCellRenderer() {
+        for (var unit : BeatUnit.values()) {
+            cells.put(unit, new NoteLabel(unit));
         }
     }
 
     public static JComboBox<BeatUnit> createCombo() {
         var combo = new JComboBox<>(BeatUnit.values());
-        combo.setRenderer(new DurationListCellRenderer());
+        combo.setRenderer(new BeatUnitCellRenderer());
         combo.setEditable(false);
         return combo;
     }
@@ -74,7 +75,7 @@ public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit
         return cell;
     }
 
-    private static final class NoteLabel extends BaseLabel {
+    private static final class NoteLabel extends ListCellLabel {
 
         private static final Font FONT = BravuraFont.font().deriveFont(24f);
         private static final String DOT = SMuFLGlyph.AUGMENTATION_DOT.asString();
@@ -89,8 +90,8 @@ public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit
             var ink = TextMeasurement.inkBounds(SMuFLGlyph.NOTE_QUARTER_UP.asString(), FONT);
             var widestNote = 0;
 
-            for (var duration : BeatUnit.values()) {
-                widestNote = Math.max(widestNote, noteWidthViewPx(duration));
+            for (var unit : BeatUnit.values()) {
+                widestNote = Math.max(widestNote, measureNoteWidthViewPx(unit));
             }
 
             var cellHeight = (int) Math.ceil(ink.height()) + VERTICAL_PADDING_VIEW_PX * 2;
@@ -98,10 +99,14 @@ public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit
             BASELINE_Y_VIEW_PX = VERTICAL_PADDING_VIEW_PX + (int) Math.ceil(ink.aboveBaseline());
         }
 
-        private final BeatUnit duration;
+        private final BeatUnit unit;
+        private final int dotXViewPx;
+        private final int noteWidthViewPx;
 
-        private NoteLabel(BeatUnit duration) {
-            this.duration = duration;
+        private NoteLabel(BeatUnit unit) {
+            this.unit = unit;
+            dotXViewPx = measureDotXViewPx(unit);
+            noteWidthViewPx = measureNoteWidthViewPx(unit);
             setPreferredSize(CELL_SIZE);
             setMinimumSize(CELL_SIZE);
         }
@@ -115,22 +120,22 @@ public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit
             // drawn from the center would be cut off.
             var x = Math.min(
                 getWidth() / 2,
-                getWidth() - TRAILING_MARGIN_VIEW_PX - noteWidthViewPx(duration)
+                getWidth() - TRAILING_MARGIN_VIEW_PX - noteWidthViewPx
             );
-            var y = (duration == BeatUnit.SEMI_BREVE) ? (getHeight() / 2) : BASELINE_Y_VIEW_PX;
+            var y = (unit == BeatUnit.SEMI_BREVE) ? (getHeight() / 2) : BASELINE_Y_VIEW_PX;
 
-            g.drawString(duration.noteGlyph().asString(), x, y);
+            g.drawString(unit.noteGlyph().asString(), x, y);
 
-            if (duration.dotted()) {
-                g.drawString(DOT, x + dotXViewPx(duration), y);
+            if (unit.dotted()) {
+                g.drawString(DOT, x + dotXViewPx, y);
             }
         }
 
         /** The distance from the origin of the note to that of its augmentation dot. */
-        private static int dotXViewPx(BeatUnit duration) {
+        private static int measureDotXViewPx(BeatUnit unit) {
             var noteAdvance = TextMeasurement.fontMetrics(FONT)
-                .stringWidth(duration.noteGlyph().asString());
-            var dotOffset = (duration.noteValue() == NoteValue.EIGHTH)
+                .stringWidth(unit.noteGlyph().asString());
+            var dotOffset = (unit.noteValue() == NoteValue.EIGHTH)
                 ? EIGHTH_DOT_OFFSET_VIEW_PX
                 : DOT_OFFSET_VIEW_PX;
 
@@ -138,9 +143,9 @@ public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit
         }
 
         /** The distance from the origin of the note to the end of its ink, the dot included. */
-        private static int noteWidthViewPx(BeatUnit duration) {
-            var lastGlyph = duration.dotted() ? DOT : duration.noteGlyph().asString();
-            var lastGlyphX = duration.dotted() ? dotXViewPx(duration) : 0;
+        private static int measureNoteWidthViewPx(BeatUnit unit) {
+            var lastGlyph = unit.dotted() ? DOT : unit.noteGlyph().asString();
+            var lastGlyphX = unit.dotted() ? measureDotXViewPx(unit) : 0;
             var ink = TextMeasurement.inkBounds(lastGlyph, FONT);
 
             return lastGlyphX + (int) Math.ceil(ink.leftBearing() + ink.width());

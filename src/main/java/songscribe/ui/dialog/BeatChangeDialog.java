@@ -32,15 +32,11 @@ import songscribe.checks.TestName;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.ui.binding.Controls;
-import songscribe.ui.component.DurationListCellRenderer;
+import songscribe.ui.component.BeatUnitCellRenderer;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Two note-value combos reading {@code duration = beat}, for editing the beat change on an
- * element.
- *
- * <p><strong>Both combos always carry a selection</strong>, which is what lets {@link #gather()}
- * produce a {@link BeatChange} unconditionally.
+ * Edits the beat change on an element, as {@code duration = beat}.
  */
 @TestName("beat-change")
 public class BeatChangeDialog extends MarkDialog<BeatChange> {
@@ -59,9 +55,9 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
     public BeatChangeDialog(MainFrame mainFrame, DialogOps<? extends @Nullable BeatChange, BeatChange> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_BEAT_CHANGE_TITLE), ops);
 
-        var durationCombo = DurationListCellRenderer.createCombo();
+        var durationCombo = BeatUnitCellRenderer.createCombo();
         durationCombo.setName(DURATION_COMBO);
-        var beatCombo = DurationListCellRenderer.createCombo();
+        var beatCombo = BeatUnitCellRenderer.createCombo();
         duration = Controls.selectedItem(durationCombo);
         beat = Controls.selectedItem(beatCombo);
 

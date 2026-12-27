@@ -700,7 +700,7 @@ the reason for it is still in hand.
   button or the tuplet button.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
   of the ink of one line of text, and not a rectangle. `InkBounds.toRectangle()` is for a reader that joins the ink with
-  other geometry. `DurationListCellRenderer` and `KeyCellRenderer` read it.
+  other geometry. `BeatUnitCellRenderer` and `KeyCellRenderer` read it.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
   `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
   `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.

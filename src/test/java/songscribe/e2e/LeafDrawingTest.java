@@ -20,9 +20,18 @@
 
 package songscribe.e2e;
 
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.function.Supplier;
+import javax.swing.JComboBox;
 import javax.swing.JList;
+import javax.swing.ListCellRenderer;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +39,8 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.Key;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.KeyCellRenderer;
-import songscribe.ui.component.DurationListCellRenderer;
+import songscribe.ui.component.BeatUnitCellRenderer;
+import songscribe.ui.component.ListCellLabel.CellColors;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 
@@ -38,9 +48,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The drawing of the widgets that are not part of the page: the separator lines of the bars, and the
- * glyphs in the items of the key and beat unit lists.
+ * glyphs and the colors of the items of the key and beat unit lists.
  */
 class LeafDrawingTest extends E2ETest {
+
+    private static final int CAPTURE_MARGIN_VIEW_PX = 20;
+
+    private static final int NO_INK = -1;
+
+    private static final CellColors LIST_COLORS = new CellColors(Color.YELLOW, Color.BLUE);
+    private static final CellColors SELECTION_COLORS = new CellColors(Color.GREEN, Color.RED);
+    private static final CellColors OVERWRITTEN_COLORS = new CellColors(Color.CYAN, Color.MAGENTA);
+    private static final CellColors SCORE_COLORS = new CellColors(Color.WHITE, Color.BLACK);
 
     @Test
     void testTheStatusBarAndTheToolbarDrawTheirSeparatorLines() {
@@ -57,44 +76,100 @@ class LeafDrawingTest extends E2ETest {
     }
 
     @Test
-    void testTheGlyphsOfTheKeyAndBeatUnitItemsAreNotCutOff() {
-        var keys = AppDriver.readOnEventThread(() -> KeyCellRenderer.createCombo().getRenderer());
+    void testTheKeyItemsAreNotCutOff() {
+        var renderer = rendererOf(KeyCellRenderer::createCombo);
 
         for (var key : Key.allKeys()) {
-            var cell = AppDriver.readOnEventThread(
-                () -> sized(keys.getListCellRendererComponent(new JList<>(), key, 0, false, false)));
-
-            assertInkIsInside(PixelCapture.capture(cell), "the item of the key " + key);
-        }
-
-        var durations = AppDriver.readOnEventThread(
-            () -> DurationListCellRenderer.createCombo().getRenderer());
-
-        for (var duration : BeatUnit.values()) {
-            var cell = AppDriver.readOnEventThread(() -> sized(
-                durations.getListCellRendererComponent(new JList<>(), duration, 0, false, false)));
-            var image = PixelCapture.capture(cell);
-            var item = "the item of the beat unit " + duration;
-
-            assertInkIsInside(image, item);
-            assertRightColumnIsBackground(image, item);
+            assertNotCutOff(cellAtPreferredSize(renderer, key), "the item of the key " + key);
         }
     }
 
-    private static void assertRightColumnIsBackground(BufferedImage image, String item) {
-        var background = image.getRGB(0, 0);
+    @Test
+    void testTheBeatUnitItemsAreNotCutOff() {
+        var renderer = rendererOf(BeatUnitCellRenderer::createCombo);
 
-        for (var y = 0; y < image.getHeight(); y++) {
-            assertThat(image.getRGB(image.getWidth() - 1, y))
-                .as("the right column of %s", item)
-                .isEqualTo(background);
+        for (var unit : BeatUnit.values()) {
+            assertNotCutOff(cellAtPreferredSize(renderer, unit), "the item of the beat unit " + unit);
         }
     }
 
-    private static Component sized(Component component) {
-        component.setSize(component.getPreferredSize());
+    @Test
+    void testTheStaffOfEveryKeyItemIsAtTheSameHeight() {
+        var renderer = rendererOf(KeyCellRenderer::createCombo);
+        var staffBottoms = new EnumMap<Key, Integer>(Key.class);
 
-        return component;
+        for (var key : Key.allKeys()) {
+            var image = PixelCapture.capture(cellAtPreferredSize(renderer, key));
+            var whole = new Rectangle(image.getWidth(), image.getHeight());
+
+            // The picture of every key ends at the bottom of its staff, below the name of the key.
+            staffBottoms.put(key, lowestInkLine(image, whole));
+        }
+
+        assertThat(staffBottoms).doesNotContainValue(NO_INK);
+        assertThat(new HashSet<>(staffBottoms.values()))
+            .as("the bottom line of the staff in each item: %s", staffBottoms)
+            .hasSize(1);
+    }
+
+    @Test
+    void testAKeyItemTakesItsColorsEachTimeItIsUsed() {
+        assertTakesItsColorsEachTimeItIsUsed(
+            rendererOf(KeyCellRenderer::createCombo), Key.NO_ACCIDENTALS, SCORE_COLORS);
+    }
+
+    @Test
+    void testABeatUnitItemTakesItsColorsEachTimeItIsUsed() {
+        assertTakesItsColorsEachTimeItIsUsed(
+            rendererOf(BeatUnitCellRenderer::createCombo), BeatUnit.CROTCHET, LIST_COLORS);
+    }
+
+    private static <T> ListCellRenderer<? super T> rendererOf(Supplier<? extends JComboBox<T>> comboFactory) {
+        return AppDriver.readOnEventThread(() -> comboFactory.get().getRenderer());
+    }
+
+    private static <T> Component cellAtPreferredSize(ListCellRenderer<? super T> renderer, T value) {
+        return AppDriver.readOnEventThread(() -> {
+            var cell = renderer.getListCellRendererComponent(new JList<T>(), value, 0, false, false);
+            cell.setSize(cell.getPreferredSize());
+
+            return cell;
+        });
+    }
+
+    private static <T> void assertTakesItsColorsEachTimeItIsUsed(
+        ListCellRenderer<? super T> renderer,
+        T value,
+        CellColors unselectedColors
+    ) {
+        var shownColors = AppDriver.readOnEventThread(() -> {
+            var list = new JList<T>();
+            list.setBackground(LIST_COLORS.background());
+            list.setForeground(LIST_COLORS.foreground());
+            list.setSelectionBackground(SELECTION_COLORS.background());
+            list.setSelectionForeground(SELECTION_COLORS.foreground());
+
+            var selected = colorsOf(renderer.getListCellRendererComponent(list, value, 0, true, false));
+
+            var cell = renderer.getListCellRendererComponent(list, value, 0, false, false);
+            var unselected = colorsOf(cell);
+
+            // A combo box does this to the cell that it paints as its closed value.
+            cell.setBackground(OVERWRITTEN_COLORS.background());
+            cell.setForeground(OVERWRITTEN_COLORS.foreground());
+            var unselectedAgain = colorsOf(
+                renderer.getListCellRendererComponent(list, value, 0, false, false));
+
+            return List.of(selected, unselected, unselectedAgain);
+        });
+
+        assertThat(shownColors)
+            .as("the colors when selected, when not selected, and after a combo box overwrote them")
+            .containsExactly(SELECTION_COLORS, unselectedColors, unselectedColors);
+    }
+
+    private static CellColors colorsOf(Component cell) {
+        return new CellColors(cell.getBackground(), cell.getForeground());
     }
 
     private static void assertRowIsSeparator(BufferedImage image, int y, String place) {
@@ -105,21 +180,35 @@ class LeafDrawingTest extends E2ETest {
         }
     }
 
-    /** The top and bottom rows hold only the background, and some pixel between them does not. */
-    private static void assertInkIsInside(BufferedImage image, String item) {
-        var background = image.getRGB(0, 0);
-        var lastRow = image.getHeight() - 1;
-        var hasInk = false;
+    private static void assertNotCutOff(Component cell, String item) {
+        var image = PixelCapture.captureWithMargin(cell, CAPTURE_MARGIN_VIEW_PX);
+        var cellBounds = AppDriver.readOnEventThread(() -> new Rectangle(
+            new Point(CAPTURE_MARGIN_VIEW_PX, CAPTURE_MARGIN_VIEW_PX), cell.getSize()));
 
-        for (var x = 0; x < image.getWidth(); x++) {
-            assertThat(image.getRGB(x, 0)).as("the top row of %s", item).isEqualTo(background);
-            assertThat(image.getRGB(x, lastRow)).as("the bottom row of %s", item).isEqualTo(background);
+        // The cell fills its own rectangle, so any paint outside it is a part that a list cuts off.
+        var painted = PixelCapture.inkBounds(image);
+        assertThat(cellBounds.contains(painted))
+            .as("%s at %s covers all of its paint at %s", item, cellBounds, painted)
+            .isTrue();
+        assertThat(lowestInkLine(image, cellBounds)).as("%s paints a glyph", item).isNotEqualTo(NO_INK);
+    }
 
-            for (var y = 1; y < lastRow; y++) {
-                hasInk |= image.getRGB(x, y) != background;
+    /**
+     * @param area its top left pixel must be background
+     * @return the y of the lowest line of {@code area} with a pixel other than the background, and
+     *     {@link #NO_INK} when there is none
+     */
+    private static int lowestInkLine(BufferedImage image, Rectangle area) {
+        var background = image.getRGB(area.x, area.y);
+
+        for (var y = area.y + area.height - 1; y >= area.y; y--) {
+            for (var x = area.x; x < area.x + area.width; x++) {
+                if (image.getRGB(x, y) != background) {
+                    return y;
+                }
             }
         }
 
-        assertThat(hasInk).as("%s paints a glyph", item).isTrue();
+        return NO_INK;
     }
 }

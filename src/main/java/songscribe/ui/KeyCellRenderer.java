@@ -40,11 +40,13 @@ import songscribe.error.RuntimeError;
 import songscribe.font.InkBounds;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.TextMeasurement;
-import songscribe.ui.component.BaseLabel;
+import songscribe.ui.component.ListCellLabel;
 import songscribe.util.UIUtils;
 
 /**
- * The renderer of a key combo item: the key signature beside the name of its key.
+ * The renderer of a key combo item: the key signature beside the name of its key. The staff is at the
+ * same height in the item of every key. At its preferred size, an item shows all of the key signature
+ * and the name.
  */
 public final class KeyCellRenderer implements ListCellRenderer<Key> {
 
@@ -54,8 +56,8 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
         .deriveFont(FONT_SIZE_PT);
 
     /** A key signature is shown as on the page, in every theme. */
-    private static final BaseLabel.CellColors SCORE_COLORS =
-        new BaseLabel.CellColors(Color.WHITE, Color.BLACK);
+    private static final ListCellLabel.CellColors SCORE_COLORS =
+        new ListCellLabel.CellColors(Color.WHITE, Color.BLACK);
 
     // Written as escapes, not as the characters themselves: these are Private Use Area
     // codepoints that render as tofu or nothing outside the MusescoreIcon font, so an editor,
@@ -74,7 +76,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
     private final Map<Key, KeyLabel> cells = new EnumMap<>(Key.class);
 
     private KeyCellRenderer() {
-        KeyLabel.CELL_CACHE.forEach((key, content) -> cells.put(key, new KeyLabel(content)));
+        KeyLabel.CONTENTS.forEach((key, content) -> cells.put(key, new KeyLabel(content)));
     }
 
     /**
@@ -84,7 +86,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
     public static JComboBox<Key> createCombo() {
         var combo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
         combo.setRenderer(new KeyCellRenderer());
-        forceLightModeCombo(combo);
+        applyScoreColors(combo);
 
         // A key cell is a staff-height glyph, so eight of them — Swing's fixed default — overflow
         // a short display and under-fill a tall one.
@@ -110,7 +112,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
         return cell;
     }
 
-    private static void forceLightModeCombo(JComboBox<?> combo) {
+    private static void applyScoreColors(JComboBox<?> combo) {
         var background = UIUtils.hexRgb(SCORE_COLORS.background());
         var foreground = UIUtils.hexRgb(SCORE_COLORS.foreground());
 
@@ -135,30 +137,31 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
         return accidentalGlyphs[key.accidentalCount() - 1];
     }
 
-    private static final class KeyLabel extends BaseLabel {
+    private static final class KeyLabel extends ListCellLabel {
 
         private static final int CELL_PADDING_Y_VIEW_PX = 10;
         private static final int GLYPH_BOX_WIDTH_VIEW_PX;
         private static final int GLYPH_BOX_HEIGHT_VIEW_PX;
         private static final int LABEL_GAP_VIEW_PX;
         private static final int LABEL_WIDTH_VIEW_PX;
+        private static final double BASELINE_Y_VIEW_PX;
         private static final Dimension CELL_SIZE;
 
-        // GlyphVector and TextLayout are immutable once constructed for a fixed
-        // FRC, so precompute one per key and share it among all renderers.
-        private record CellCache(
+        // GlyphVector and TextLayout cannot change, so one set serves every combo box.
+        private record CellContent(
             GlyphVector glyphVector,
             InkBounds glyphInk,
             TextLayout labelLayout
         ) {}
 
-        private static final Map<Key, CellCache> CELL_CACHE;
+        private static final Map<Key, CellContent> CONTENTS;
 
         static {
-            var cache = new EnumMap<Key, CellCache>(Key.class);
+            var contents = new EnumMap<Key, CellContent>(Key.class);
 
             var maxGlyphWidth = 0.0;
-            var maxGlyphHeight = 0.0;
+            var maxAboveBaseline = 0.0;
+            var maxBelowBaseline = 0.0;
             var maxLabelWidth = 0;
 
             for (var key : Key.allKeys()) {
@@ -166,7 +169,8 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
                 var glyphVector = TextMeasurement.glyphVector(glyph, FONT);
                 var glyphInk = TextMeasurement.inkBounds(glyph, FONT);
                 maxGlyphWidth = Math.max(maxGlyphWidth, glyphInk.width());
-                maxGlyphHeight = Math.max(maxGlyphHeight, glyphInk.height());
+                maxAboveBaseline = Math.max(maxAboveBaseline, glyphInk.aboveBaseline());
+                maxBelowBaseline = Math.max(maxBelowBaseline, glyphInk.belowBaseline());
 
                 var textLayout = TextMeasurement.textLayout(KeyDisplay.getDisplayName(key));
                 maxLabelWidth = Math.max(
@@ -174,16 +178,17 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
                     (int) Math.ceil(textLayout.getAdvance())
                 );
 
-                cache.put(key, new CellCache(glyphVector, glyphInk, textLayout));
+                contents.put(key, new CellContent(glyphVector, glyphInk, textLayout));
             }
 
-            CELL_CACHE = Map.copyOf(cache);
+            CONTENTS = Map.copyOf(contents);
 
             // Font metrics for icon fonts include large built-in whitespace that
             // doesn't reflect the actual ink. Use the ink bounds so the cell
             // tightly wraps the rendered image.
             GLYPH_BOX_WIDTH_VIEW_PX = (int) Math.ceil(maxGlyphWidth);
-            GLYPH_BOX_HEIGHT_VIEW_PX = (int) Math.ceil(maxGlyphHeight);
+            GLYPH_BOX_HEIGHT_VIEW_PX = (int) Math.ceil(maxAboveBaseline + maxBelowBaseline);
+            BASELINE_Y_VIEW_PX = CELL_PADDING_Y_VIEW_PX + maxAboveBaseline;
             LABEL_GAP_VIEW_PX = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
             LABEL_WIDTH_VIEW_PX = maxLabelWidth;
 
@@ -192,9 +197,9 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
             CELL_SIZE = new Dimension(cellWidth, cellHeight);
         }
 
-        private final CellCache content;
+        private final CellContent content;
 
-        private KeyLabel(CellCache content) {
+        private KeyLabel(CellContent content) {
             this.content = content;
             setPreferredSize(CELL_SIZE);
         }
@@ -216,8 +221,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
             var glyphX = (float) (contentXOffset
                 + (GLYPH_BOX_WIDTH_VIEW_PX - glyphInk.width()) / 2
                 - glyphInk.leftBearing());
-            var glyphY = (float) (CELL_PADDING_Y_VIEW_PX + glyphInk.aboveBaseline());
-            g2.drawGlyphVector(content.glyphVector(), glyphX, glyphY);
+            g2.drawGlyphVector(content.glyphVector(), glyphX, (float) BASELINE_Y_VIEW_PX);
 
             var labelX = (float) (contentXOffset + GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX);
             var labelY = (getHeight() + labelLayout.getAscent()

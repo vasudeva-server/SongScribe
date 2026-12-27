@@ -23,3 +23,4 @@
 - 2026-12-26 | `--pass 18o` | 36 files | Correctness & Efficiency 2 | Contract Mechanics 7 | Test Conformance 9 | Diagnosis: Design 2, Contract & API 2
 - 2026-12-26 | `--pass 23a` | 39 files | Correctness & Efficiency 5 | Contract Mechanics 4 | Test Conformance 7 | Diagnosis: Design 2, Contract & API 2
 - 2026-12-26 | `--pass 18q` | 13 files | Correctness & Efficiency 3 | Contract Mechanics 4 | Test Conformance 8 | Diagnosis: Design 4, Contract & API 3
+- 2026-12-26 | `--pass 25e` | 11 files | Correctness & Efficiency 4 | Contract Mechanics 12 | Test Conformance 5 | Diagnosis: Design 1, Contract & API 4

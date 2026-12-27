@@ -220,6 +220,11 @@ when the user changes the decision.
   it shows "A sound resource is missing. Please reinstall the application." and quits, as at startup. It asks
   no question about unsaved changes.
 
+**Lists of notes in dialogs**
+
+- In the list of beat units of the tempo and beat change dialogs, each note starts at the horizontal center of
+  its row, in the closed combo box and in the open list. A note that would be cut off there moves left.
+
 **Fonts**
 
 - A new song starts with the built-in fonts. The user has no preference for them.

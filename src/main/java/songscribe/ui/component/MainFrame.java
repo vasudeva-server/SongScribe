@@ -735,8 +735,8 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * A check box menu item flips its own selected state when clicked, and the click does not
-     * always move focus, so the Score action calls this after it acts.
+     * Must be called after a click on the Score menu item, because the item flips its own
+     * check mark also when the focus does not move.
      */
     public void syncScoreAction() {
         var owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();

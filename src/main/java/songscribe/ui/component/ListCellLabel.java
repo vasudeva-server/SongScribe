@@ -27,12 +27,12 @@ import javax.swing.JList;
  * The base of a list cell that paints itself: in the selection colors of its list when it is
  * selected, and otherwise in the colors of its list, unless a subclass gives others.
  */
-public abstract class BaseLabel extends JLabel {
+public abstract class ListCellLabel extends JLabel {
 
     /** The background and foreground of a list cell. */
     public record CellColors(Color background, Color foreground) {}
 
-    protected BaseLabel() {
+    protected ListCellLabel() {
         setOpaque(true);
     }
 

@@ -41,8 +41,8 @@ public final class KeyDisplay {
     private static final char FLAT_GLYPH = SMuFLGlyph.CSYM_ACCIDENTAL_FLAT.codepoint();
     private static final char SHARP_GLYPH = SMuFLGlyph.CSYM_ACCIDENTAL_SHARP.codepoint();
 
-    // Both are indexed by accidental count. Index 0 is C in either, so NO_ACCIDENTALS — which is
-    // neither flat nor sharp — is named correctly whichever table a caller reaches for.
+    // Both are indexed by accidental count. The first entry of FLAT_TONICS is never read, because no
+    // flat key has a count of 0.
     private static final String[] FLAT_TONICS = {
         "C", "F", "B" + FLAT_GLYPH, "E" + FLAT_GLYPH,
         "A" + FLAT_GLYPH, "D" + FLAT_GLYPH, "G" + FLAT_GLYPH, "C" + FLAT_GLYPH,

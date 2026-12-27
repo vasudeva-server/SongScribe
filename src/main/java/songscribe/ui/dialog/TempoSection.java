@@ -41,29 +41,21 @@ import songscribe.dom.TextRule;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
-import songscribe.ui.component.DurationListCellRenderer;
+import songscribe.ui.component.BeatUnitCellRenderer;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 
 /**
- * A reusable panel containing the standard tempo controls:
- * note-type combo, BPM spinner, description combo, and
- * "show only description" checkbox.
+ * The tempo controls of a dialog.
  *
- * <p>Callers supply only the resource file names the description values are loaded from. The
- * note types and the checkbox label are the same for every caller, so the panel holds both.
+ * <p>The note-type combo and the BPM spinner stay enabled while the "show only description"
+ * checkbox is checked. {@link Tempo#beat()} is the beat that beams group against and that tuplets
+ * are measured in, and {@link Tempo#quarterNotesPerMinute()} drives MIDI playback. Neither depends
+ * on the metronome mark being drawn.
  *
- * <p>The note-type combo and the BPM spinner stay enabled while the checkbox is selected.
- * {@link Tempo#beat()} is the beat that beams group against and that tuplets are measured
- * in, and {@link Tempo#quarterNotesPerMinute()} drives MIDI playback. Neither depends on the metronome mark
- * being drawn.
- *
- * <p><strong>The description combo and the checkbox cannot both say "nothing".</strong> A checked
- * checkbox is a {@link TempoMarking.TextOnly}, which refuses a description without
- * {@linkplain TextRule#hasVisibleText visible text}, so a checked checkbox with {@code (none)}
- * chosen would leave {@link #getTempo()} nothing to build. Two bindings keep that pair out of
- * reach: the checkbox is disabled while the description is without visible text, and the
- * {@code (none)} row is barred while the checkbox is checked.
+ * <p>The "show only description" checkbox is disabled while the description has no
+ * {@linkplain TextRule#hasVisibleText visible text}, and {@code (none)} cannot be chosen while the
+ * checkbox is checked, because a tempo that shows only its description needs one.
  */
 class TempoSection extends JPanel {
 
@@ -91,7 +83,7 @@ class TempoSection extends JPanel {
      * @param fileNames    resource file names from which to load description values
      */
     TempoSection(Consumer<OtherValueComboBox> promptOpener, Bindings bindings, List<String> fileNames) {
-        tempoTypeCombo = DurationListCellRenderer.createCombo();
+        tempoTypeCombo = BeatUnitCellRenderer.createCombo();
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
 
@@ -155,12 +147,6 @@ class TempoSection extends JPanel {
         setMaximumSize(getPreferredSize());
     }
 
-    /**
-     * The "show only description" checkbox is checked for a {@link TempoMarking.TextOnly}
-     * marking, which is the marking that leaves the metronome out.
-     *
-     * @param tempo the tempo the controls are to show
-     */
     void setTempo(Tempo tempo) {
         var marking = tempo.marking();
 
@@ -174,10 +160,6 @@ class TempoSection extends JPanel {
      * @return the tempo the four controls describe. Its marking is a
      *         {@link TempoMarking.TextOnly} while the "show only description" checkbox is
      *         checked, and a {@link TempoMarking.Metronome} otherwise.
-     * @throws IllegalArgumentException when the checkbox is checked and the description is
-     *                                  without {@linkplain TextRule#hasVisibleText visible
-     *                                  text}. The two bindings make that pair unreachable, so
-     *                                  this fires only if one of them is wrong
      */
     Tempo getTempo() {
         var description = tempoDescription.get();

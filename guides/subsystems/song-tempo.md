@@ -28,7 +28,7 @@ Read `Tempo` first.
 - `TempoDialog`
 - `BeatChangeDialog`
 - `TempoSection`
-- `DurationListCellRenderer`
+- `BeatUnitCellRenderer`
 - `SongTempoMarkRenderer`
 - `MetronomeRenderer`
 

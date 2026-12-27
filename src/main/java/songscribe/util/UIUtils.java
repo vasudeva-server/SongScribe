@@ -73,6 +73,8 @@ import com.formdev.flatlaf.extras.FlatInspector;
 import com.formdev.flatlaf.extras.FlatUIDefaultsInspector;
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import songscribe.font.LocalFonts;
 import songscribe.font.MusescoreIconFont;
@@ -84,6 +86,8 @@ import songscribe.ui.action.UIAction;
 
 @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
 public final class UIUtils {
+
+    private static final Logger LOG = LoggerFactory.getLogger(UIUtils.class);
 
     public static final int MENU_SHORTCUT_MASK = GraphicsEnvironment.isHeadless()
         ? InputEvent.CTRL_DOWN_MASK
@@ -148,11 +152,7 @@ public final class UIUtils {
         }
     }
 
-    /**
-     * Keeps a tooltip of {@code component} open for as long as the pointer stays over it. The
-     * tooltip manager's dismiss delay is shared by every component, so this raises it while the
-     * pointer is over {@code component} and restores it when the pointer exits.
-     */
+    /** While the pointer is over {@code component}, the longer delay applies to every tooltip of the app. */
     public static void keepToolTipsOpenWhileHovered(JComponent component) {
         component.addMouseListener(ToolTipHold.INSTANCE);
     }
@@ -248,8 +248,7 @@ public final class UIUtils {
 
     /**
      * Whether a press, a release or a click is that of the left button. False for one of another
-     * button while the left button is down. Modifiers are deliberately not consulted; each caller
-     * adds its own policy.
+     * button while the left button is down. Modifier keys are not consulted.
      *
      * @param e not a move or a drag, which name no button
      */
@@ -259,7 +258,7 @@ public final class UIUtils {
         return e.getButton() == MouseEvent.BUTTON1;
     }
 
-    /** Modifiers are deliberately not consulted; callers disagree about them and add their own policy. */
+    /** Modifier keys are not consulted. */
     public static boolean isLeftDoubleClick(MouseEvent e) {
         return isLeftClick(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
     }
@@ -363,9 +362,6 @@ public final class UIUtils {
     }
 
     /**
-     * Sized against the usable bounds of the display, the rectangle Swing measures the popup
-     * against.
-     *
      * @param cellHeightViewPx the height of every cell, as the renderer fixes it. A combo whose
      *                     cells vary in height is not sized here.
      */
@@ -599,8 +595,9 @@ public final class UIUtils {
                 var dummy = getJDialog(frame);
 
                 SwingUtilities.invokeLater(dummy::dispose);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
                 // Never let pre-warming break startup
+                LOG.warn("Could not pre-warm the dialog peer", e);
             }
         });
     }
