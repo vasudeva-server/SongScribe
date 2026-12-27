@@ -58,8 +58,8 @@ class MetronomeDialogControllerTest extends UnitTest {
     private static final int THREE_AGAINST_TWO_BPM = THREE_AGAINST_TWO.applyTo(Tempo.DEFAULT.quarterNotesPerMinute())
         .wholeBeatsPerMinute(BeatUnit.CROTCHET).value();
 
-    /** A beat change that quadruples the speed, so that it leaves the range from the fastest speed. */
-    private static final BeatChange PAST_THE_FASTEST = new BeatChange(BeatUnit.CROTCHET, BeatUnit.SEMI_BREVE);
+    /** A beat change that doubles the speed, so that it leaves the range from the fastest speed. */
+    private static final BeatChange PAST_THE_FASTEST = new BeatChange(BeatUnit.QUAVER, BeatUnit.CROTCHET);
 
     /**
      * One metronome controller's answer about a mark proposed for a note that has none.
@@ -156,49 +156,57 @@ class MetronomeDialogControllerTest extends UnitTest {
         return songOfLines(elements).getLine(0).getElement(index);
     }
 
+    private static Function<StaffElement, SubmitOutcome> okOnTempoChange(Tempo tempo) {
+        return element -> new TempoChangeController(element).ops().submit().apply(tempo);
+    }
+
+    private static Function<StaffElement, SubmitOutcome> okOnBeatChange(BeatChange beatChange) {
+        return element -> new BeatChangeController(element).ops().submit().apply(beatChange);
+    }
+
     static Stream<MarkValidationCase> markValidationCases() {
         var songTempo = Tempo.DEFAULT;
 
         return Stream.of(
             new MarkValidationCase("a tempo change that restates the song's tempo",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
+                okOnTempoChange(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a beat change that restates the beat and the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new BeatChangeController(element).ops().submit().apply(new BeatChange(songTempo.beat(), songTempo.beat())),
+                okOnBeatChange(new BeatChange(songTempo.beat(), songTempo.beat())),
                 redundant(Strings.ERROR_BEAT_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                element -> new TempoChangeController(element).ops().submit().apply(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                okOnTempoChange(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                element -> new BeatChangeController(element).ops().submit().apply(THREE_AGAINST_TWO),
+                okOnBeatChange(THREE_AGAINST_TWO),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that takes the speed out of range",
                 () -> elementAtTheFastestSpeed(List.of()),
-                element -> new BeatChangeController(element).ops().submit().apply(PAST_THE_FASTEST),
+                okOnBeatChange(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a beat change that is out of range and leaves another mark redundant",
                 () -> elementAtTheFastestSpeed(List.of(noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
-                element -> new BeatChangeController(element).ops().submit().apply(PAST_THE_FASTEST),
+                okOnBeatChange(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a tempo change that is redundant and leaves another mark redundant",
                 () -> elementIn(List.of(crotchet(), crotchet(), noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET))), 1),
-                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
+                okOnTempoChange(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that restates the tempo at the start of a section that ends slower",
                 () -> firstNoteOfASectionEndingWith(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
-                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
+                okOnTempoChange(songTempo),
                 null),
             new MarkValidationCase("a tempo change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new TempoChangeController(element).ops().submit().apply(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
+                okOnTempoChange(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 null),
             new MarkValidationCase("a beat change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new BeatChangeController(element).ops().submit().apply(THREE_AGAINST_TWO),
+                okOnBeatChange(THREE_AGAINST_TWO),
                 null)
         );
     }

@@ -35,6 +35,20 @@ import songscribe.dom.StaffElementRun.EffectiveRange;
  */
 public final class KeyEdit {
 
+    /**
+     * What an edit does to the key written at its site. The key changes that it strands do not count.
+     */
+    public enum Effect {
+        ADDS_KEY_CHANGE,
+        REMOVES_KEY_CHANGE,
+
+        /**
+         * Every edit of the key at the start of a line is one of these, also when the line gets a key
+         * of its own or goes back to the key it inherits.
+         */
+        REWRITES_KEY
+    }
+
     private final Write write;
     private final KeyChangeStranding stranding;
     private final ProjectedSong projectedSong;
@@ -117,6 +131,10 @@ public final class KeyEdit {
         return write.line();
     }
 
+    public Effect effect() {
+        return write.effect();
+    }
+
     /**
      * In song order and consecutive: the line before the edited one, when the edit moves the key
      * that the edited line starts in, because its cautionary key signature shows that key; the
@@ -158,6 +176,8 @@ public final class KeyEdit {
 
         Line line();
 
+        Effect effect();
+
         KeyChangeStranding stranding();
 
         /**
@@ -174,6 +194,11 @@ public final class KeyEdit {
     }
 
     private record LineKey(Line line, Key key) implements Write {
+
+        @Override
+        public Effect effect() {
+            return Effect.REWRITES_KEY;
+        }
 
         @Override
         public KeyChangeStranding stranding() {
@@ -208,6 +233,11 @@ public final class KeyEdit {
         }
 
         @Override
+        public Effect effect() {
+            return Effect.REWRITES_KEY;
+        }
+
+        @Override
         public KeyChangeStranding stranding() {
             var line = line();
 
@@ -235,6 +265,11 @@ public final class KeyEdit {
     }
 
     private record Removal(Line line, EffectiveRange restating) implements Write {
+
+        @Override
+        public Effect effect() {
+            return Effect.REMOVES_KEY_CHANGE;
+        }
 
         @Override
         public KeyChangeStranding stranding() {
@@ -266,6 +301,11 @@ public final class KeyEdit {
     }
 
     private record Insertion(Line line, int index, Key key, List<StaffElement> inserted) implements Write {
+
+        @Override
+        public Effect effect() {
+            return Effect.ADDS_KEY_CHANGE;
+        }
 
         @Override
         public KeyChangeStranding stranding() {

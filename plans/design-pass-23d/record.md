@@ -11,8 +11,7 @@ Run by `/design-pass 23d` — register row `23d + 23e`, *Mark and key change dia
 `SongTempoController.java`, `TempoDialog.java`, `TempoSection.java`, `KeyChangeDialog.java`,
 `KeyChangeDialogController.java`.
 
-Tests, in `src/test/java/songscribe/ui/dialog/`: `AttachmentDialogControllerTest.java`,
-`MetronomeDialogControllerTest.java`, `AnnotationControllerTest.java`,
+Tests, in `src/test/java/songscribe/ui/dialog/`: `MetronomeDialogControllerTest.java`,
 `AnnotationDraftTest.java`, `TempoSectionTest.java`, `KeyChangeDialogControllerTest.java`. In
 `src/test/java/songscribe/e2e/`: `AttachmentDialogDriver.java`, `AttachmentDialogTest.java`,
 `KeyChangeDriver.java`, `KeyChangeTest.java`, `SongTempoDialogTest.java`, and of
@@ -22,11 +21,11 @@ Tests, in `src/test/java/songscribe/ui/dialog/`: `AttachmentDialogControllerTest
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only. For the whole pass, keep this warning: in this worktree Serena's `jet_brains_*` tools and `replace_in_files` read and write the main checkout, so use the `ide_*` tools with `project_path`, `Read` and `Edit`. |
-| 3 Unrepresentable states and placement | ✅ | ✅ | — | `findings-3.md` decision 1 names an existing unit test of undo after a placement change; there was none, so `AnnotationControllerTest` gained one. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | The user decided the undo names of a key edit (*Settled promises*, *Undo names*): "Add/Remove Key Change" only for a key change inside a line that an OK adds or takes out, "Edit Key" for the rest. `KeyEdit.effect()` answers which, and `KeyChangeSite.holdsOwnKey` is gone. Only `BeatChangeController` checks the range of the speed; the tempo change shares the redundancy checks alone. The rule for the offset of a replaced mark is tested on `StaffElement.putAttachment`, in `StaffElementAttachmentsTest`; `AnnotationControllerTest` and `AttachmentDialogControllerTest` are deleted. No finding was declined, no fix is a workaround, and the advisor settled nothing. The review ran no test. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

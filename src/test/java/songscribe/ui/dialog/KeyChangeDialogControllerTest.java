@@ -39,6 +39,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.layout.KeyEditFitCalculator;
 import songscribe.layout.KeyEditFitCalculator.Verdict;
@@ -108,13 +109,13 @@ class KeyChangeDialogControllerTest extends UnitTest {
     }
 
     /**
-     * @param song        builds the song, whose first line starts in {@link #DOCUMENT_KEY}
-     * @param site        picks the place of the edit in that song
-     * @param key         the key the commit writes, which differs from the key already in effect there
-     * @param expectedKey the {@link Strings} key of the name the Undo menu shows
+     * @param song         builds the song, whose first line starts in {@link #DOCUMENT_KEY}
+     * @param site         picks the place of the edit in that song
+     * @param key          the key the commit writes, which differs from the key already in effect there
+     * @param expectedName the name the Edit menu shows after "Undo"
      */
     private record UndoLabelCase(
-        String description, Supplier<Song> song, Function<Song, KeyChangeSite> site, Key key, String expectedKey) {
+        String description, Supplier<Song> song, Function<Song, KeyChangeSite> site, Key key, OpName expectedName) {
 
         @Override
         public String toString() {
@@ -168,7 +169,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("undoLabelCases")
-    void testAKeyEditIsNamedAddWhenItAddsAKeyAndChangeWhenItChangesOne(UndoLabelCase testCase) {
+    void testAKeyEditIsNamedAddOrRemoveOnlyForAKeyChangeInsideALineAndEditKeyOtherwise(UndoLabelCase testCase) {
         var song = testCase.song().get();
 
         try (var undo = new SongUndo(song)) {
@@ -176,28 +177,37 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
             assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
             assertThat(undo.history().undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(testCase.expectedKey())));
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName().text()));
         }
     }
 
     static Stream<UndoLabelCase> undoLabelCases() {
+        var addKeyChange = OpName.of(Strings.ACTION_EDIT_OP_ADD_KEY);
+        var removeKeyChange = OpName.of(Strings.ACTION_EDIT_OP_REMOVE_KEY_CHANGE, 1);
+        var editKey = OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+
+        Supplier<Song> songWithKeyChange = () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
+        Function<Song, KeyChangeSite> existingKeyChange =
+            song -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX));
+
         return Stream.of(
-            new UndoLabelCase("a line that inherits its key is named Add",
+            new UndoLabelCase("a line that inherits its key and gets its own is named Edit Key",
                 () -> compactSong(DOCUMENT_KEY, TWO_NOTES, TWO_NOTES),
-                song -> new KeyChangeSite.LineKey(song.getLine(SECOND_LINE)), OTHER_KEY,
-                Strings.ACTION_EDIT_OP_ADD_KEY),
-            new UndoLabelCase("a line with a key of its own is named Change",
+                song -> new KeyChangeSite.LineKey(song.getLine(SECOND_LINE)), OTHER_KEY, editKey),
+            new UndoLabelCase("a line that changes a key of its own is named Edit Key",
                 () -> compactSong(DOCUMENT_KEY, TWO_NOTES, TWO_NOTES),
-                song -> new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), OTHER_KEY,
-                Strings.ACTION_EDIT_OP_CHANGE_KEY),
-            new UndoLabelCase("an inserted key change is named Add",
+                song -> new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), OTHER_KEY, editKey),
+            new UndoLabelCase("a line that goes back to the key it inherits is named Edit Key",
+                () -> songWithKeyedSecondLine(OTHER_KEY, TWO_NOTES, TWO_NOTES),
+                song -> new KeyChangeSite.LineKey(song.getLine(SECOND_LINE)), DOCUMENT_KEY, editKey),
+            new UndoLabelCase("an inserted key change is named Add Key Change",
                 () -> compactSong(DOCUMENT_KEY, TWO_NOTES),
                 song -> new KeyChangeSite.NewPosition(song.getLine(FIRST_LINE), BETWEEN_TWO_NOTES), OTHER_KEY,
-                Strings.ACTION_EDIT_OP_ADD_KEY),
-            new UndoLabelCase("an edited key change is named Change",
-                () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY),
-                song -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX)),
-                THIRD_KEY, Strings.ACTION_EDIT_OP_CHANGE_KEY)
+                addKeyChange),
+            new UndoLabelCase("a key change that gets another key is named Edit Key",
+                songWithKeyChange, existingKeyChange, THIRD_KEY, editKey),
+            new UndoLabelCase("a key change that gets the key before it is named Remove Key Change",
+                songWithKeyChange, existingKeyChange, DOCUMENT_KEY, removeKeyChange)
         );
     }
 

@@ -36,12 +36,53 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * Removing by kind leaves the element's other kinds alone, and restoring an element from a
  * snapshot that holds none of a kind removes that kind, which is how an undo takes away an
  * attachment that an edit added. A type holds the kinds that a file can keep on it, and a
- * conversion to the type keeps those.
+ * conversion to the type keeps those. An attachment that replaces one of its kind takes the held
+ * one's hand-placed offset, except that an annotation put on the other side of the staff keeps its
+ * own.
  *
  * <p>Every concrete attachment class is a row, so a new class fails
  * {@link #testCasesCoverEveryAttachmentClass} rather than going untested.
  */
 class StaffElementAttachmentsTest extends UnitTest {
+
+    private static final UserOffset HELD_OFFSET = new UserOffset(new Ss(1.5), new Ss(-2.25));
+    private static final UserOffset NEW_OFFSET = new UserOffset(new Ss(-0.5), new Ss(3.75));
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songscribe.dom.AttachmentCase#cases")
+    void testAReplacingAttachmentTakesTheHandPlacedOffsetOfTheHeldOne(AttachmentCase testCase) {
+        var element = lineOf(crotchet()).getElement(0);
+        var held = testCase.builder().get();
+        held.setUserOffset(HELD_OFFSET);
+        element.putAttachment(held);
+        var replacement = testCase.builder().get();
+
+        element.putAttachment(replacement);
+
+        assertThat(element.getAttachments()).singleElement().isSameAs(replacement);
+        assertThat(replacement.getUserOffset()).isEqualTo(HELD_OFFSET);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Direction.class)
+    void testAnAnnotationPutOnTheOtherSideOfTheStaffKeepsItsOwnOffset(Direction placement) {
+        var element = lineOf(crotchet()).getElement(0);
+        element.putAttachment(placedAnnotation(placement, HELD_OFFSET));
+        var replacement = placedAnnotation(placement.opposite(), NEW_OFFSET);
+
+        element.putAttachment(replacement);
+
+        assertThat(element.getAttachments()).singleElement().isSameAs(replacement);
+        assertThat(replacement.getUserOffset()).isEqualTo(NEW_OFFSET);
+    }
+
+    private static AnnotationAttachment placedAnnotation(Direction placement, UserOffset offset) {
+        var attachment = new AnnotationAttachment(
+            Annotation.of("dolce", Annotation.DEFAULT_ALIGNMENT, placement));
+        attachment.setUserOffset(offset);
+
+        return attachment;
+    }
 
     @ParameterizedTest
     @EnumSource(ElementType.class)

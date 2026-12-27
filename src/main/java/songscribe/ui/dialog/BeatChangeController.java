@@ -27,10 +27,13 @@ import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.ui.LocalizedMessage;
 
 /**
- * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
- * redefines the beat from its element onwards.
+ * Reads and writes the beat change on one element, for {@link BeatChangeDialog}.
+ *
+ * <p>A beat change that takes the speed at its element out of range is refused before the refusals
+ * of {@link MetronomeDialogController}.
  */
 public final class BeatChangeController extends MetronomeDialogController<BeatChange> {
 
@@ -65,5 +68,19 @@ public final class BeatChangeController extends MetronomeDialogController<BeatCh
     @Override
     protected MetronomeAttachment markOf(BeatChange values) {
         return new BeatChangeAttachment(values);
+    }
+
+    @Override
+    protected @Nullable ValidationFailure validate(BeatChange values) {
+        var tempoMap = tempoMapWith(values);
+
+        if (!tempoMap.quarterNotesPerMinuteAt(element().location()).isInRange()) {
+            return new ValidationFailure(
+                Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
+                LocalizedMessage.of(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE)
+            );
+        }
+
+        return redundancyRefusal(tempoMap);
     }
 }

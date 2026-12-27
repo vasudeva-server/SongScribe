@@ -79,15 +79,6 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * <p>A tied note converted to a type that can carry a tie keeps its tie. A tied note
      * converted to a type that cannot, such as a grace note, is not tied.
      *
-     * <p>Uses a whitelist: an attribute added to an element in the future defaults to missing
-     * (visible, safe) rather than stale (invisible, potentially corrupt).
-     *
-     * <p>A factory rather than a constructor because the class of the result follows
-     * {@code targetType} rather than the class of {@code source} — a rest is a
-     * {@link RestElement} and a key change a {@link KeyChangeElement} however the
-     * element it displaces was built. {@link ElementType#newInstance()} is what settles that,
-     * so the conversion and the type registry cannot disagree about which class a type gets.
-     *
      * @param targetType the type the returned element is of
      * @param source the element being converted, left untouched
      * @return a detached element of {@code targetType}, in no line
@@ -118,7 +109,8 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * Unlike {@link #copySubtypeStateFrom}, {@code source} may be of any class.
+     * Unlike {@link #copySubtypeStateFrom}, {@code source} may be of any class. A field of a
+     * subclass that no override copies is lost when an element is converted.
      */
     protected void applySubtypeConversionFrom(StaffElement source) {
     }
@@ -226,11 +218,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     /**
      * Returns a detached copy of this element: same class, same state, in no line.
      *
-     * <p>Every implementation builds a bare element of its own class and fills it in through
-     * {@link #copyStateFrom}, so the state a copy carries is stated once per class rather than
-     * once per copy path.
-     *
-     * @return the copy, in no line whatever line this element is in
+     * <p>An implementation fills the copy through {@link #copyStateFrom}.
      */
     @Override
     public abstract StaffElement clone();

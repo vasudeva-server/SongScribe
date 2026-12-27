@@ -36,22 +36,27 @@ import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
- * {@link DialogController#submit}: values that change nothing are not validated.
+ * {@link DialogController#submit}: values that change nothing are not validated, and values that the
+ * validation refuses are not committed.
  */
 class DialogControllerTest extends UnitTest {
 
     @Test
-    void testValuesThatChangeNothingCloseTheDialogWhereAValidationWouldRefuseThem() {
+    void testRefusedValuesAreNotCommittedAndValuesThatChangeNothingAreNotValidated() {
         var beat = Tempo.DEFAULT.beat();
         var beatsPerMinute = Tempo.DEFAULT.beatsPerMinute().value();
         var markedNote = marked(crotchet(), tempoChange(beat, beatsPerMinute));
         var song = songOfElements(Tempo.DEFAULT, List.of(List.of(crotchet(), markedNote)));
         var controller = new TempoChangeController(markedNote);
         var equalTempo = tempo(beat, beatsPerMinute);
-
-        assertThat(controller.validate(equalTempo)).as("the refusal of a redundant tempo change").isNotNull();
+        var redescribedTempo = Tempo.DEFAULT;
 
         try (var undo = new SongUndo(song)) {
+            assertThat(controller.ops().submit().apply(redescribedTempo))
+                .as("the refusal of a redundant tempo change")
+                .isInstanceOf(ValidationFailure.class);
+            assertThat(undo.history().canUndo()).as("an undo step").isFalse();
+
             assertThat(controller.ops().submit().apply(equalTempo)).isEqualTo(AfterCommit.CLOSE);
             assertThat(undo.history().canUndo()).as("an undo step").isFalse();
         }

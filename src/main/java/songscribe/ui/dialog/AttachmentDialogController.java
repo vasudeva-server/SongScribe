@@ -48,7 +48,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     extends SingleValueController<T>
     permits AnnotationController, MetronomeDialogController {
 
-    /** What a write does to the element's attachment, which is what its undo step is named for. */
+    /** What a write does to the element's attachment. */
     public enum AttachmentOp { ADD, CHANGE, REMOVE }
 
     private final StaffElement element;
@@ -116,26 +116,29 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     }
 
     /**
-     * Exactly one element must be selected, and its type must be able to hold an annotation
-     * ({@link ElementType#canHold}).
+     * The selection must meet the precondition of
+     * {@link songscribe.ui.selection.SelectionCoordinator#requireSingleSelectedElement}, and the
+     * selected element's type must be able to hold an annotation ({@link ElementType#canHold}).
      */
     public static void editAnnotationOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::annotationDialog);
     }
 
     /**
-     * Exactly one element must be selected, its type must be able to hold a beat change
-     * ({@link ElementType#canHold}), and its line must take one there
-     * ({@link Line#takesBeatChangeAt}).
+     * The selection must meet the precondition of
+     * {@link songscribe.ui.selection.SelectionCoordinator#requireSingleSelectedElement}, the
+     * selected element's type must be able to hold a beat change ({@link ElementType#canHold}),
+     * and its line must take one there ({@link Line#takesBeatChangeAt}).
      */
     public static void editBeatChangeOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::beatChangeDialog);
     }
 
     /**
-     * Exactly one element must be selected, its type must be able to hold a tempo change
-     * ({@link ElementType#canHold}), and its line must take one there
-     * ({@link Line#takesTempoChangeAt}).
+     * The selection must meet the precondition of
+     * {@link songscribe.ui.selection.SelectionCoordinator#requireSingleSelectedElement}, the
+     * selected element's type must be able to hold a tempo change ({@link ElementType#canHold}),
+     * and its line must take one there ({@link Line#takesTempoChangeAt}).
      */
     public static void editTempoChangeOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::tempoChangeDialog);

@@ -29,9 +29,7 @@ import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 
 /**
- * Reads and writes the tempo change on one element, for {@link TempoDialog}. A tempo
- * change carries the beat, so it redefines the beat from its element onwards as a beat change
- * does.
+ * Reads and writes the tempo change on one element, for {@link TempoDialog}.
  */
 public final class TempoChangeController extends MetronomeDialogController<Tempo> {
 
@@ -66,5 +64,10 @@ public final class TempoChangeController extends MetronomeDialogController<Tempo
     @Override
     protected MetronomeAttachment markOf(Tempo values) {
         return new TempoChangeAttachment(values);
+    }
+
+    @Override
+    protected @Nullable ValidationFailure validate(Tempo values) {
+        return redundancyRefusal(tempoMapWith(values));
     }
 }

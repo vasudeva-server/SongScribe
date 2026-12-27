@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -34,6 +36,7 @@ import songscribe.layout.LyricMeasurement;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
+import songscribe.undo.OpNames;
 
 /**
  * Decides and writes a key change for {@link KeyChangeDialog}.
@@ -119,22 +122,23 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
-     * A commit is one undo step. Undo names it "Add" when it gives the song a key change, or a line
-     * its own key, and "Change" when it changes one that exists.
+     * A commit is one undo step. Undo names it "Add Key Change" when it puts a new key change inside
+     * a line, "Remove Key Change" when it takes one out because the chosen key is the key in force
+     * before it, and "Edit Key" for every other edit, which includes every edit of the key at the
+     * start of a line.
      */
     @Override
     protected AfterCommit commit(Key values) {
         var edit = KeyEdit.of(site, values);
 
-        return AfterCommit.from(site.line().getSong().edit(label(), edit::apply));
+        return AfterCommit.from(site.line().getSong().edit(label(edit), edit::apply));
     }
 
-    /**
-     * Read before the mutation, so it describes what the notator did, not what the line stores.
-     */
-    private OpName label() {
-        return OpName.of(site.holdsOwnKey()
-            ? Strings.ACTION_EDIT_OP_CHANGE_KEY
-            : Strings.ACTION_EDIT_OP_ADD_KEY);
+    private static OpName label(KeyEdit edit) {
+        return switch (edit.effect()) {
+            case ADDS_KEY_CHANGE -> OpNames.addName(ElementType.KEY_CHANGE);
+            case REMOVES_KEY_CHANGE -> OpNames.removeName(List.of(ElementType.KEY_CHANGE));
+            case REWRITES_KEY -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+        };
     }
 }

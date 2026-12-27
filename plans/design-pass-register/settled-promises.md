@@ -455,5 +455,9 @@ when the user changes the decision.
   such as a beam and a tuplet, or the tempo and the fonts, the first change names the edit.
 - A step that takes something out of the song is named "Remove …", whatever it takes: "Remove
   Note", "Remove Beam", "Remove Lyric", "Remove Ending".
+- "Add Key Change" and "Remove Key Change" name only a key change inside a line that an edit adds or takes
+  out. That includes an OK in the Key Change dialog that chooses the key in force before the key change, which
+  takes it out. A change to a key change that stays inside a line is "Edit Key". So is every change to the key
+  at the start of a line, also when the line gets a key of its own or goes back to the key of the line before.
 - In the lyric editor, clearing a melisma line from a note is "Remove Lyric". Emptying a syllable and
   typing `_`, so that the note gets a melisma line, is "Edit Lyric".

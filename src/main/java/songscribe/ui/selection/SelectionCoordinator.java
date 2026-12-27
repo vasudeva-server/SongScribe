@@ -359,6 +359,10 @@ public final class SelectionCoordinator {
         return (range != null) ? range.singleElement() : null;
     }
 
+    /**
+     * An index range of exactly one element must be selected. A selected line does not qualify,
+     * even when it has only one element.
+     */
     public StaffElement requireSingleSelectedElement() {
         var element = getSingleSelectedElement();
 

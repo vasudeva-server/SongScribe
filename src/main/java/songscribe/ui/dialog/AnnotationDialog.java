@@ -62,7 +62,8 @@ import songscribe.ui.component.Rows;
  *
  * <p>While the chosen placement does not {@linkplain Annotation#allowsSeveralLines allow several
  * lines}, the text area shows one row and holds one line, and the lines it hides show again when
- * the placement allows several. Enter in the text then accepts the dialog.
+ * the placement allows several. Enter in the text then accepts the dialog. OK saves only the text
+ * that shows, so a hidden line is not saved.
  */
 @TestName("annotation")
 public class AnnotationDialog extends MarkDialog<Annotation> {

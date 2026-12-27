@@ -62,10 +62,9 @@ import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
  * The Annotation, Beat Change and Tempo Change dialogs, and the marks they write.
  * <p>
  * Each is opened from the menu on a fixture that loads clean. Only a commit that changes the value
- * writes: it adds exactly one undo step and marks the document modified. Which values count as a
- * change is unit-tested in {@code AttachmentDialogControllerTest}. OK on a tempo change that restates
- * the song's tempo is refused with an alert that gives the reason, keeps the dialog open and leaves
- * the song unchanged. Cancel after a change on the two dialogs that define a beat changes nothing in
+ * writes: it adds exactly one undo step and marks the document modified. OK on a tempo change that
+ * restates the song's tempo is refused with an alert that gives the reason, keeps the dialog open and
+ * leaves the song unchanged.Cancel after a change on the two dialogs that define a beat changes nothing in
  * the song, so no triplet goes and the Messages panel gains no row. The Tempo Change and Beat Change
  * commands follow the mark of the selected note at once: a note holds at most one of the two marks,
  * so the mark it holds disables the command for the other.

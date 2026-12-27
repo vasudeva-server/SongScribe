@@ -33,12 +33,6 @@ public sealed interface KeyChangeSite {
     Key keyInEffect();
 
     /**
-     * True when a key is already established at this site itself. A line that inherits its key
-     * answers false. The answer changes when a {@link KeyEdit} at this site is applied.
-     */
-    boolean holdsOwnKey();
-
-    /**
      * @return false for the key already in effect here, which for a line that inherits its key is the
      *     key it inherits; no {@link KeyEdit} may then be made
      */
@@ -52,11 +46,6 @@ public sealed interface KeyChangeSite {
         @Override
         public Key keyInEffect() {
             return line.getRunningKey();
-        }
-
-        @Override
-        public boolean holdsOwnKey() {
-            return line.getKey() != null;
         }
     }
 
@@ -74,11 +63,6 @@ public sealed interface KeyChangeSite {
         public Key keyInEffect() {
             return keyChange.getKey();
         }
-
-        @Override
-        public boolean holdsOwnKey() {
-            return true;
-        }
     }
 
     /**
@@ -89,11 +73,6 @@ public sealed interface KeyChangeSite {
         @Override
         public Key keyInEffect() {
             return line.keyBefore(index);
-        }
-
-        @Override
-        public boolean holdsOwnKey() {
-            return false;
         }
     }
 }

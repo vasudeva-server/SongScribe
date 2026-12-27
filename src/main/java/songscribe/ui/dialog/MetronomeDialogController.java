@@ -33,10 +33,9 @@ import songscribe.util.Copyable;
 /**
  * The controllers of the marks that carry a beat: a tempo change and a beat change.
  *
- * <p>The controller refuses, in this order, a mark that takes the speed at its element out of
- * range, a mark that restates the beat and the speed in force before it, and a mark that makes
- * another mark redundant. The user sees only the first reason that applies, and the dialog stays
- * open.
+ * <p>The controller refuses a mark that restates the beat and the speed in force before it, and
+ * then a mark that makes another mark redundant. The user sees only the first reason that applies,
+ * and the dialog stays open.
  *
  * @param <T> the mark's value type
  */
@@ -64,21 +63,22 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
     protected abstract String redundantMessageKey();
 
     @Override
-    protected final @Nullable ValidationFailure validate(T values) {
+    protected abstract @Nullable ValidationFailure validate(T values);
+
+    protected final TempoMap tempoMapWith(T values) {
         var element = element();
-        var location = element.location();
-        var tempoMap = TempoMap.withMark(element.requireParentLine().getSong(), location, markOf(values));
 
-        if (!tempoMap.quarterNotesPerMinuteAt(location).isInRange()) {
-            return new ValidationFailure(
-                Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
-                LocalizedMessage.of(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE)
-            );
-        }
+        return TempoMap.withMark(element.requireParentLine().getSong(), element.location(), markOf(values));
+    }
 
+    /**
+     * @param tempoMap is from {@link #tempoMapWith}, for the proposed values
+     * @return {@code null} when the mark is not redundant and makes no other mark redundant
+     */
+    protected final @Nullable ValidationFailure redundancyRefusal(TempoMap tempoMap) {
         var redundantLocations = tempoMap.redundantMarks().stream().map(TempoMap.PlacedMark::location).toList();
 
-        if (redundantLocations.contains(location)) {
+        if (redundantLocations.contains(element().location())) {
             return new ValidationFailure(
                 Strings.ALERT_TITLE_REDUNDANT_MARK,
                 LocalizedMessage.of(redundantMessageKey())
