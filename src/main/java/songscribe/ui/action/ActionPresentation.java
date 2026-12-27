@@ -47,10 +47,17 @@ public record ActionPresentation(
          * A character of {@link songscribe.font.MusescoreIconFont}.
          *
          * @param text the character
+         * @param fontSize the point size of that font
          */
         record Glyph(String text, int fontSize) implements Icon {}
 
-        /** An SVG icon file, named by its file name. */
+        /**
+         * An SVG icon.
+         *
+         * @param fileName of a file in the resource folder {@code icons}
+         * @param scaledSize the length of the icon's longer side in view pixels; the aspect ratio
+         *     is kept
+         */
         record Svg(String fileName, int scaledSize) implements Icon {}
     }
 
@@ -86,6 +93,7 @@ public record ActionPresentation(
         return new ActionPresentation(name, icon, actionCommand, keyStroke, tooltip);
     }
 
+    /** An action with a tooltip needs a name, which heads the tooltip. */
     public ActionPresentation withTooltip(String text) {
         return new ActionPresentation(name, icon, actionCommand, accelerator, text);
     }

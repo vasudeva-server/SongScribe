@@ -6,18 +6,18 @@ Run by `/design-pass 26f4` — register row `26f4`, *UI utilities*.
 
 **Target.** Production, with paths under `src/main/java/songscribe/`: `ui/UIUtils.java`,
 `ui/ToolTip.java`, `ui/ComponentKeyBinding.java`, `ui/DialogWindows.java`, `ui/UsableArea.java`, and the
-`ActionPresentation.Icon` hierarchy in `ui/action/ActionPresentation.java`. Tests: none exists. They go under
-`src/test/java/songscribe/`: `ui/UIUtilsTest.java`, `ui/ToolTipTest.java`, `ui/ComponentKeyBindingTest.java`,
-`ui/UsableAreaTest.java` and `ui/action/ActionPresentationTest.java`.
+`ActionPresentation.Icon` hierarchy in `ui/action/ActionPresentation.java`. Tests, under
+`src/test/java/songscribe/`: `ui/UIUtilsTest.java`, `ui/ToolTipTest.java`, `ui/ComponentKeyBindingTest.java` and
+`ui/UsableAreaTest.java`, with the helper `ui/SwingHtmlText.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: it changes types, so step 3 has its own document. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `Toolbar` is in `ui/component/toolbar`, so item 14's `Toolbar.initButton` is public. |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `ActionPresentation` has no test: it holds data only. |
+| 6 Coverage and mutation | ✅ | n/a | — | Mutation was not run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

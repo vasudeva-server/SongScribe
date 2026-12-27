@@ -34,9 +34,9 @@ import org.jspecify.annotations.Nullable;
 /** What every dialog of the app gets: where it opens, and the keys that close it. */
 public final class DialogWindows {
 
-    private static final int SCREEN_MARGIN_VIEW_PX = 20;
+    public static final int SCREEN_MARGIN_VIEW_PX = 20;
 
-    private static final double DIALOG_CENTER_HEIGHT_FRACTION = 0.375;
+    public static final double DIALOG_CENTER_HEIGHT_FRACTION = 0.375;
 
     private static final String CLOSE_ACTION_KEY = "action:WINDOW_CLOSING";
 
@@ -44,10 +44,14 @@ public final class DialogWindows {
     }
 
     /**
-     * A dialog larger than the usable screen less {@value #SCREEN_MARGIN_VIEW_PX} view pixels on
-     * each side is shrunk to fit.
+     * The dialog is centered across the window of {@code parent}, with its own center
+     * {@value #DIALOG_CENTER_HEIGHT_FRACTION} of the way down that window, above the middle. It
+     * stays {@value #SCREEN_MARGIN_VIEW_PX} view pixels inside the usable area of that window's
+     * screen, and a dialog too large for that is shrunk to fit.
      *
-     * @param parent {@code null} to place the dialog on the screen instead of over a window
+     * @param dialog already at the size to show, such as after {@code pack()}
+     * @param parent a window or a component in one; {@code null}, or a component in no window, to
+     *     place the dialog on the default screen in the same way
      */
     public static void position(JDialog dialog, @Nullable Component parent) {
         var window = getParentWindow(parent);

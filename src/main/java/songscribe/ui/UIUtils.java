@@ -27,6 +27,7 @@ import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.border.Border;
@@ -43,6 +44,13 @@ public final class UIUtils {
         : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
     private static final int DOUBLE_CLICK_COUNT = 2;
+
+    private static final int RGB_MASK = 0xFFFFFF;
+
+    // HTML drops a space that follows a space or starts a line, and one that ends a line can merge
+    // with a space of the surrounding HTML. A single space between words stays as it is, so the
+    // text can wrap there.
+    private static final Pattern COLLAPSIBLE_SPACE = Pattern.compile("(?<=^| ) | $", Pattern.MULTILINE);
 
     private UIUtils() {
     }
@@ -61,15 +69,25 @@ public final class UIUtils {
     }
 
     /**
-     * @return HTML that shows {@code text} as it is, with each line break as {@code <br>}
+     * @return an HTML fragment, without an {@code <html>} element, that shows {@code text} as
+     *     plain text in Swing
+     * @invariant {@code <}, {@code >} and {@code &} show as themselves, and so does text that
+     *     spells an HTML entity or tag
+     * @invariant each {@code \n} starts a new line
+     * @invariant every space shows, those in a run and those that start or end a line included
+     * @invariant each tab shows as one space
      */
     public static String plainTextHtml(String text) {
-        // Ampersand first, so the ampersands introduced below are not escaped again. The line
-        // breaks come last, so their tags are not escaped.
-        return text
+        // Ampersand first, so the ampersands introduced below are not escaped again. The kept
+        // spaces and the line breaks come after the angle brackets, so neither is escaped.
+        var escaped = text
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
+            .replace('\t', ' ');
+
+        return COLLAPSIBLE_SPACE.matcher(escaped)
+            .replaceAll("&nbsp;")
             .replace("\n", "<br>");
     }
 
@@ -106,9 +124,10 @@ public final class UIUtils {
         component.setMinimumSize(new Dimension(1, size.height));
     }
 
-    private static final int RGB_MASK = 0xFFFFFF;
-
-    /** The color as {@code #rrggbb}, without its alpha. */
+    /**
+     * @return the color as {@code #rrggbb}: always two lower-case hexadecimal digits for each of
+     *     red, green and blue, and nothing for the alpha
+     */
     public static String hexRgb(Color color) {
         return String.format("#%06x", color.getRGB() & RGB_MASK);
     }

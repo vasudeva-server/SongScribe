@@ -71,7 +71,14 @@ public record UsableArea(Rectangle area) {
         return new UsableArea(bounds);
     }
 
-    /** A rectangle larger than the area is shrunk to fit. */
+    /**
+     * @return the rectangle inside this area that is nearest to {@code bounds}
+     * @invariant the result lies wholly inside this area
+     * @invariant each of its width and height is that of {@code bounds}, or that of the area when
+     *     {@code bounds} is larger
+     * @invariant on each axis its position is that of {@code bounds}, moved only as far as needed
+     *     to lie inside the area
+     */
     public Rectangle clamp(Rectangle bounds) {
         var width = Math.min(bounds.width, area.width);
         var height = Math.min(bounds.height, area.height);

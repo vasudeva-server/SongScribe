@@ -36,9 +36,11 @@ import org.jspecify.annotations.Nullable;
 import songscribe.error.RuntimeError;
 
 /**
- * The faces installed on the host system, and the resolution of a stored font name to one of them.
+ * The faces installed on the host system, the resolution of a stored font name to one of them, and
+ * the look and feel's label font.
  * <p>
- * Every face handed out from here has kerning switched on.
+ * Every installed face handed out from here has kerning switched on. The label font is as the look
+ * and feel declares it.
  * <p>
  * The set of installed faces is read once, on first use, and never re-read: a face installed
  * while the application is running is not seen. Local faces the application ships must be

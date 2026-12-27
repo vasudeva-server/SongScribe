@@ -48,8 +48,9 @@ public record ToolTip(List<Section> sections) {
     }
 
     /**
-     * Gives {@code component} the tooltip of {@code action}, or none when the action has no
-     * description.
+     * An action with no {@link Action#SHORT_DESCRIPTION} leaves {@code component} with no
+     * tooltip, whatever it had before. Otherwise the tooltip is headed by the action's name, and
+     * shows its accelerator when it has one.
      *
      * @param action has a name when it has a description
      */
@@ -65,12 +66,26 @@ public record ToolTip(List<Section> sections) {
         component.setToolTipText(tip);
     }
 
-    /** While the pointer is over {@code component}, the longer delay applies to every tooltip of the app. */
+    /**
+     * While the pointer is over {@code component}, no tooltip of the app closes on its own.
+     *
+     * @effects when the pointer enters, the dismiss delay of the shared {@link ToolTipManager}
+     *     becomes {@link Integer#MAX_VALUE}
+     * @effects when the pointer exits, that delay is again the one in force before the pointer
+     *     entered the first such component that it has not exited. A component removed from under
+     *     the pointer gets no exit, so the delay stays held until the pointer exits one of these
+     *     components
+     */
     public static void keepOpenWhileHovered(JComponent component) {
         component.addMouseListener(ToolTipHold.INSTANCE);
     }
 
-    /** The text to give Swing as the tooltip of a component. */
+    /**
+     * @return the HTML document to give Swing as the tooltip of a component
+     * @invariant the sections show in their order, with a blank line between two of them
+     * @invariant a section shows its heading, then its accelerator in parentheses on the same
+     *     line when it has one, then its description on the next line
+     */
     public String html() {
         var html = new StringJoiner(SECTION_SEPARATOR, "<html>", "</html>");
 
@@ -82,7 +97,8 @@ public record ToolTip(List<Section> sections) {
     }
 
     /**
-     * All three are plain text: a {@code <}, {@code >} or {@code &} shows as itself.
+     * One part of a tooltip. The heading and the description are plain text, shown as
+     * {@link UIUtils#plainTextHtml} shows it.
      *
      * @param accelerator {@code null} for none
      */
