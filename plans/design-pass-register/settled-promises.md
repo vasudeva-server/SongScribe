@@ -42,6 +42,11 @@ when the user changes the decision.
   a beam. A tie never turns a beam: a beam turns only when one of its own notes is selected, and it then turns no
   note outside it, also not another beam that a tie joins to it.
 
+**Beams**
+
+- A level or gently sloped beam is drawn 0.013 staff space thicker than half a staff space. A steeper beam is
+  drawn thicker still, up to 0.035 staff space, so that it does not look thinner than a level one.
+
 **Hairpins**
 
 - A hairpin keeps its minimum length, 2 staff spaces, while the line has room. On a line that would otherwise

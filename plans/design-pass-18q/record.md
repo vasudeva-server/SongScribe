@@ -19,7 +19,7 @@ Run by `/design-pass 18q` — register row `18q`, *Layout engine*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -122,12 +122,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-- **→ Step 7.** Ask the user before the review starts: should a level beam be drawn thickened? A sloped
-  beam is drawn slightly thicker, so that it does not look thinner than a level one on screen. A level beam
-  is thickened too, by about 0.013 staff space (`BeamLayout.thickeningSsAt`). Commit e15474224, which
-  introduced the thickening, gave a level beam none. The answer is either that a level beam has the plain
-  beam thickness, or that it stays slightly thicker than that, as now.
 
 ## Domain promises decided
 
