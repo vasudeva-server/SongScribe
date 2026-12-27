@@ -29,7 +29,7 @@ public record SongSubtitle(String text) {
     /** The most lines that a subtitle holds. */
     public static final int MAX_LINES = 1;
 
-    private static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
+    public static final LineBudget LINE_BUDGET = new LineBudget(MAX_LINES);
 
     /**
      * @param text raw text, as typed or read from storage

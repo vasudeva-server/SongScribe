@@ -46,9 +46,8 @@ final class BalancedWrap {
      * together. A segment is the part of {@code text} between two line feeds.
      *
      * @param metrics  of the font as it is drawn, at the same zoom as {@code maxWidth}
-     * @invariant the result is never empty; text with no words yields one empty line
-     * @invariant no line in the result is empty, except the single empty line yielded by
-     *     text with no words
+     * @invariant the result is empty exactly when {@code text} holds no words
+     * @invariant no line in the result is empty
      * @invariant a line feed in {@code text} ends a line of the result, unless the segment
      *     it closes holds no words, in which case that segment gives no line
      * @invariant a line exceeds {@code maxWidth} only when it holds a single word too wide
@@ -69,10 +68,6 @@ final class BalancedWrap {
         var lines = new ArrayList<String>();
 
         text.lines().forEach(segment -> lines.addAll(wrapSegment(segment, metrics, maxWidthViewPx)));
-
-        if (lines.isEmpty()) {
-            return List.of("");
-        }
 
         return lines;
     }

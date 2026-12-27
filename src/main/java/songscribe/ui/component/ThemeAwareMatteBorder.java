@@ -39,21 +39,15 @@ public class ThemeAwareMatteBorder extends AbstractBorder {
 
     private static final int LINE_WIDTH_VIEW_PX = 1;
 
-    private final int top;
-    private final int left;
-    private final int bottom;
-    private final int right;
+    private final Set<Side> sides;
     private final FlatLafKey<Color> colorKey;
 
     public ThemeAwareMatteBorder(Set<Side> sides, FlatLafKey<Color> colorKey) {
-        this.top = widthViewPx(sides, Side.TOP);
-        this.left = widthViewPx(sides, Side.LEFT);
-        this.bottom = widthViewPx(sides, Side.BOTTOM);
-        this.right = widthViewPx(sides, Side.RIGHT);
+        this.sides = Set.copyOf(sides);
         this.colorKey = colorKey;
     }
 
-    private static int widthViewPx(Set<Side> sides, Side side) {
+    private int widthViewPx(Side side) {
         return sides.contains(side) ? LINE_WIDTH_VIEW_PX : 0;
     }
 
@@ -61,26 +55,24 @@ public class ThemeAwareMatteBorder extends AbstractBorder {
     public void paintBorder(@Nullable Component c, Graphics g, int x, int y, int width, int height) {
         g.setColor(colorKey.get());
 
-        if (top > 0) {
-            g.fillRect(x, y, width, top);
-        }
-
-        if (left > 0) {
-            g.fillRect(x, y, left, height);
-        }
-
-        if (bottom > 0) {
-            g.fillRect(x, y + height - bottom, width, bottom);
-        }
-
-        if (right > 0) {
-            g.fillRect(x + width - right, y, right, height);
+        for (var side : sides) {
+            switch (side) {
+                case TOP -> g.fillRect(x, y, width, LINE_WIDTH_VIEW_PX);
+                case LEFT -> g.fillRect(x, y, LINE_WIDTH_VIEW_PX, height);
+                case BOTTOM -> g.fillRect(x, y + height - LINE_WIDTH_VIEW_PX, width, LINE_WIDTH_VIEW_PX);
+                case RIGHT -> g.fillRect(x + width - LINE_WIDTH_VIEW_PX, y, LINE_WIDTH_VIEW_PX, height);
+            }
         }
     }
 
     @Override
     public Insets getBorderInsets(@Nullable Component c, Insets insets) {
-        insets.set(top, left, bottom, right);
+        insets.set(
+            widthViewPx(Side.TOP),
+            widthViewPx(Side.LEFT),
+            widthViewPx(Side.BOTTOM),
+            widthViewPx(Side.RIGHT)
+        );
         return insets;
     }
 

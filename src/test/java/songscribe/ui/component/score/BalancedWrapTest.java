@@ -214,12 +214,12 @@ class BalancedWrapTest extends UnitTest {
                 List.of("the quick")
             ),
             new WrapCase(
-                "text of nothing but whitespace yields one empty line",
+                "text of nothing but whitespace yields no line",
                 "   ",
                 20,
-                List.of("")
+                List.of()
             ),
-            new WrapCase("empty text yields one empty line", "", 20, List.of("")),
+            new WrapCase("empty text yields no line", "", 20, List.of()),
             new WrapCase(
                 // Both words fit on one line at this width, so only the break splits them.
                 "a line break ends a line the width would have kept together",
@@ -240,10 +240,10 @@ class BalancedWrapTest extends UnitTest {
                 List.of("the", "quick brown")
             ),
             new WrapCase(
-                "text of nothing but breaks yields one empty line",
+                "text of nothing but breaks yields no line",
                 "\n \n",
                 20,
-                List.of("")
+                List.of()
             )
         );
     }

@@ -24,35 +24,38 @@ import java.util.Hashtable;
 import javax.swing.JLabel;
 import javax.swing.JSlider;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
+import songscribe.prefs.SliderStep;
 
 /**
- * A {@link JSlider} with labeled, evenly spaced stops, whose value is the index of a stop.
+ * A {@link JSlider} with labeled, evenly spaced stops, one for each step of a {@link SliderStep}
+ * enum.
  *
- * <p>{@link #tickValue} notifies at each stop that a drag reaches, not only at the end of the drag.
+ * <p>{@link #step} notifies at each stop that a drag reaches, not only at the end of the drag.
  */
-public class TickSlider extends JSlider {
+public class TickSlider<E extends Enum<E> & SliderStep> extends JSlider {
 
     private static final int TICK_SPACING = 1;
 
+    private final E[] steps;
+
     private int lastReportedValue;
 
-    private final ViewProperty<Integer> tickValue = new ViewProperty<>(
-        this::getValue,
-        this::setValue,
+    private final ViewProperty<E> step = new ViewProperty<>(
+        this::currentStep,
+        this::moveTo,
         WriteNotification.FROM_SOURCE
     );
 
-    /**
-     * @param labels one element for each stop, at least two. A {@code null} element is a stop with
-     *     no label.
-     */
-    public TickSlider(@Nullable String[] labels) {
-        super(0, labels.length - 1);
+    public TickSlider(Class<E> stepType) {
+        this(stepType.getEnumConstants());
+    }
+
+    private TickSlider(E[] steps) {
+        super(0, steps.length - 1);
+        this.steps = steps;
 
         setMajorTickSpacing(TICK_SPACING);
         setSnapToTicks(true);
@@ -62,9 +65,11 @@ public class TickSlider extends JSlider {
         //noinspection UseOfObsoleteCollectionType -- Swing's setLabelTable uses Hashtable, so we have to use it too.
         var labelTable = new Hashtable<Integer, JLabel>();
 
-        for (var i = 0; i < labels.length; i++) {
-            if (labels[i] != null) {
-                labelTable.put(i, new JLabel(labels[i]));
+        for (var sliderStep : steps) {
+            var label = sliderStep.label();
+
+            if (label != null) {
+                labelTable.put(sliderStep.ordinal(), new JLabel(label));
             }
         }
 
@@ -77,12 +82,20 @@ public class TickSlider extends JSlider {
             // Swing also reports the end of a drag, when the value is unchanged.
             if (value != lastReportedValue) {
                 lastReportedValue = value;
-                tickValue.notifyObservers();
+                step.notifyObservers();
             }
         });
     }
 
-    public Property<Integer> tickValue() {
-        return tickValue;
+    public Property<E> step() {
+        return step;
+    }
+
+    private E currentStep() {
+        return steps[getValue()];
+    }
+
+    private void moveTo(E target) {
+        setValue(target.ordinal());
     }
 }

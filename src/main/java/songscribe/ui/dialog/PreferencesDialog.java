@@ -65,7 +65,6 @@ import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.prefs.SliderStep;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
@@ -316,9 +315,9 @@ public class PreferencesDialog extends BaseDialog {
             Strings.get(Strings.LABEL_PREFS_PLAY_SELECTED_NOTE)
         );
 
-        private final TickSlider durationSlider = new TickSlider(SliderStep.labels(PlaybackNoteDuration.class));
-        private final TickSlider volumeSlider = new TickSlider(SliderStep.labels(PlaybackVolume.class));
-        private final TickSlider tempoSlider = new TickSlider(SliderStep.labels(PlaybackTempo.class));
+        private final TickSlider<PlaybackNoteDuration> durationSlider = new TickSlider<>(PlaybackNoteDuration.class);
+        private final TickSlider<PlaybackVolume> volumeSlider = new TickSlider<>(PlaybackVolume.class);
+        private final TickSlider<PlaybackTempo> tempoSlider = new TickSlider<>(PlaybackTempo.class);
 
         PlayTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_PLAY));
@@ -349,22 +348,17 @@ public class PreferencesDialog extends BaseDialog {
 
             bindings().bindBidirectional(
                 Prefs.property(PrefsKey.PLAYBACK_NOTE_DURATION),
-                durationSlider.tickValue(),
-                new Transform<>(
-                    PlaybackNoteDuration::ordinal,
-                    position -> SliderStep.atPosition(PlaybackNoteDuration.class, position))
+                durationSlider.step()
             );
 
             bindings().bindBidirectional(
                 Prefs.property(PrefsKey.PLAYBACK_TEMPO),
-                tempoSlider.tickValue(),
-                new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
+                tempoSlider.step()
             );
 
             bindings().bindBidirectional(
                 Prefs.property(PrefsKey.PLAYBACK_VOLUME),
-                volumeSlider.tickValue(),
-                new Transform<>(PlaybackVolume::ordinal, position -> SliderStep.atPosition(PlaybackVolume.class, position))
+                volumeSlider.step()
             );
         }
 
@@ -395,7 +389,7 @@ public class PreferencesDialog extends BaseDialog {
             return section;
         }
 
-        private void addSliderRow(TitledSection section, String labelKey, TickSlider slider) {
+        private void addSliderRow(TitledSection section, String labelKey, TickSlider<?> slider) {
             var gap = FlatLafKey.DIALOG_PREFERENCES_PLAY_SLIDER_GAP.get();
 
             if (section.getComponentCount() > 0) {

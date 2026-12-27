@@ -579,13 +579,6 @@ the reason for it is still in hand.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.
   `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` (25p) and
   `testTheInsertionPointMessageLooksTheSameAfterAThemeChange` (25l) are untriaged.
-- **→ Pass 25d.** Pass 26a gave `ui/component/ThemeAwareMatteBorder` one constructor (`:48`), which
-  takes a set of `Side` (`:38`) and a `FlatLafKey<Color>`. It refused an `Insets` parameter, because
-  its four `int`s can still be transposed, and a constructor that takes the name of a stock FlatLaf
-  color, because that color has a custom key in `FlatLaf.properties` instead.
-- **→ Pass 25f.** Pass 26a refused a unit type on `FlatLafKey`. Every numeric theme value but one is a
-  pixel count that goes to a Swing `int` parameter, and `TitleKind`
-  (`ui/component/score/TitleKind.java:90`) wraps that one, `SCORE_SUBTITLE_GAP`, in `Ss`.
 - **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:316`) in
   `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title

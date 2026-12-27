@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -57,8 +56,8 @@ class TextMeasurementTest extends UnitTest {
 
     private record OvershootCase(
         String description,
-        BiFunction<@Nullable Rectangle2D, Integer, Integer> method,
-        @Nullable Rectangle2D lineBounds,
+        BiFunction<Rectangle2D, Integer, Integer> method,
+        Rectangle2D lineBounds,
         int limit,
         int expected
     ) {
@@ -81,10 +80,6 @@ class TextMeasurementTest extends UnitTest {
 
         return Stream.of(
             new OvershootCase(
-                "extraInkAbove is 0 for a null (blank) line",
-                TextMeasurement::extraInkAbove, null, ascent, 0
-            ),
-            new OvershootCase(
                 "extraInkAbove is 0 when the ink stays within the ascent",
                 TextMeasurement::extraInkAbove,
                 new Rectangle2D.Double(0, -ascent, 5, ascent), ascent, 0
@@ -93,10 +88,6 @@ class TextMeasurementTest extends UnitTest {
                 "extraInkAbove is the ceiling of the ink past the ascent",
                 TextMeasurement::extraInkAbove,
                 new Rectangle2D.Double(0, -13.2, 5, 13.2), ascent, 4
-            ),
-            new OvershootCase(
-                "extraInkBelow is 0 for a null (blank) line",
-                TextMeasurement::extraInkBelow, null, descent, 0
             ),
             new OvershootCase(
                 "extraInkBelow is 0 when the ink stays within the descent",

@@ -216,27 +216,15 @@ public final class TextMeasurement {
      * and bottom edges, so only their ink can be clipped; excess ink on interior lines
      * bleeds into the inter-line gap instead. The overshoot is rounded up, because it is
      * a size: a fraction of a pixel left unpadded is a fraction of a pixel clipped.
-     *
-     * @param lineBounds {@code null} for a blank line
      */
-    public static int extraInkAbove(@Nullable Rectangle2D lineBounds, int ascent) {
-        if (lineBounds == null) {
-            return 0;
-        }
-
+    public static int extraInkAbove(Rectangle2D lineBounds, int ascent) {
         return Math.max(0, (int) Math.ceil(inkAscent(lineBounds)) - ascent);
     }
 
     /**
      * Rounded up for the same reason as {@link #extraInkAbove}.
-     *
-     * @param lineBounds {@code null} for a blank line
      */
-    public static int extraInkBelow(@Nullable Rectangle2D lineBounds, int descent) {
-        if (lineBounds == null) {
-            return 0;
-        }
-
+    public static int extraInkBelow(Rectangle2D lineBounds, int descent) {
         return Math.max(0, (int) Math.ceil(lineBounds.getMaxY()) - descent);
     }
 

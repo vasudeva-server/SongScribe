@@ -22,6 +22,7 @@ package songscribe.ui.component.score;
 
 import java.util.function.Function;
 
+import songscribe.dom.LineBudget;
 import songscribe.dom.Song;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
@@ -38,7 +39,7 @@ public enum TitleKind {
 
     /** Wraps to at most {@value SongTitle#MAX_LINES} lines. */
     TITLE(
-        SongTitle.MAX_LINES,
+        SongTitle.LINE_BUDGET,
         song -> song.getMetadata().numberedTitle(),
         SongSettingsDialog.Section.TITLE
     ),
@@ -48,28 +49,25 @@ public enum TitleKind {
      * wrapped onto a second: the first line draws and the rest does not.
      */
     SUBTITLE(
-        SongSubtitle.MAX_LINES,
+        SongSubtitle.LINE_BUDGET,
         song -> song.getMetadata().subtitle().text(),
         SongSettingsDialog.Section.SUBTITLE
     );
 
-    private final int maxRenderedLines;
+    private final LineBudget lineBudget;
 
     private final Function<Song, String> songText;
 
     private final SongSettingsDialog.Section editorSection;
 
-    TitleKind(int maxRenderedLines, Function<Song, String> songText, SongSettingsDialog.Section editorSection) {
-        this.maxRenderedLines = maxRenderedLines;
+    TitleKind(LineBudget lineBudget, Function<Song, String> songText, SongSettingsDialog.Section editorSection) {
+        this.lineBudget = lineBudget;
         this.songText = songText;
         this.editorSection = editorSection;
     }
 
-    /**
-     * @return at least 1
-     */
     int maxRenderedLines() {
-        return maxRenderedLines;
+        return lineBudget.lines();
     }
 
     /**

@@ -37,8 +37,8 @@ import songscribe.util.GraphicsState;
 
 /**
  * Wraps, measures and draws one title-style text block for a component that sizes to exactly
- * what it draws: its width is the widest wrapped line, not the wrap width, and empty text has
- * size {@code (0, 0)}. Centering the block is the parent's responsibility.
+ * what it draws: its width is the widest wrapped line, not the wrap width, and text with no words
+ * has size {@code (0, 0)}. Centering the block is the parent's responsibility.
  * <p>
  * The block that {@link TitleKind#maxRenderedLines()} clips takes the overflow color, the same
  * as that of a staff line holding more than the staff can show, because both mean the page
@@ -52,16 +52,13 @@ final class TitleText {
      */
     record Block(String text, Ss wrapWidthSs, Font font, ViewScale scale) {}
 
-    /**
-     * {@code ink} is null for a blank line.
-     */
-    private record MeasuredLine(String text, @Nullable Rectangle2D inkViewPx) {
+    private record MeasuredLine(String text, Rectangle2D inkViewPx) {
 
         /**
          * Rounded up: a fraction of a pixel left unreserved is a fraction clipped.
          */
         int widthViewPx() {
-            return inkViewPx == null ? 0 : (int) Math.ceil(inkViewPx.getWidth());
+            return (int) Math.ceil(inkViewPx.getWidth());
         }
 
         /**
@@ -70,22 +67,22 @@ final class TitleText {
          * line exactly.
          */
         float centeredXViewPx(int containerWidthViewPx) {
-            if (inkViewPx == null) {
-                return 0;
-            }
-
             return (float) ((containerWidthViewPx - inkViewPx.getWidth()) / 2 - inkViewPx.getX());
         }
     }
 
     /**
      * {@code lines} is never empty: {@link #topInkPaddingViewPx} and {@link #bottomInkPaddingViewPx}
-     * index it unguarded, which rests on {@link TitleKind#maxRenderedLines()} being at least 1.
+     * index it unguarded, which rests on {@link TitleKind#maxRenderedLines()} being at least 1, and
+     * on only text with words being measured. {@link BalancedWrap#wrap} gives no line exactly for
+     * text with no words, because it and {@link String#isBlank} both rest on
+     * {@link Character#isWhitespace}, as do {@link String#strip} and the terminators of
+     * {@link String#lines}.
      */
     private record MeasuredText(FontMetrics metrics, List<MeasuredLine> lines, boolean clamped) {
 
         int maxWidthViewPx() {
-            return lines.stream().mapToInt(MeasuredLine::widthViewPx).max().orElse(0);
+            return lines.stream().mapToInt(MeasuredLine::widthViewPx).max().orElseThrow();
         }
 
         int blockHeightViewPx() {
@@ -123,8 +120,9 @@ final class TitleText {
      * script descender, say — from being clipped by the component's own bounds.
      */
     Dimension preferredSizeViewPx(Block block) {
-        // Settled before measuring: an empty block may have no font to build metrics from.
-        if (block.text().isEmpty()) {
+        // Settled before measuring: a block of text with no words may have no font to build metrics
+        // from.
+        if (block.text().isBlank()) {
             return new Dimension(0, 0);
         }
 
@@ -142,7 +140,7 @@ final class TitleText {
      *                       wrap width, because the component is as wide as its widest line
      */
     void draw(Graphics2D g2, Block block, int containerWidthViewPx) {
-        if (block.text().isEmpty()) {
+        if (block.text().isBlank()) {
             return;
         }
 
@@ -195,7 +193,7 @@ final class TitleText {
         var lines = wrapped
             .subList(0, renderedCount)
             .stream()
-            .map(line -> new MeasuredLine(line, TextMeasurement.visualBounds(line, font)))
+            .map(line -> new MeasuredLine(line, TextMeasurement.requireVisualBounds(line, font)))
             .toList();
         var measured = new MeasuredText(metrics, lines, renderedCount < wrapped.size());
 
