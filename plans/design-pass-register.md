@@ -219,8 +219,8 @@ was split belongs to its parts: each part's pass takes the findings about its ty
 
 **A merge joins the numbers; it never drops one.** The *#* cell of a row that holds
 several systems holds each of their numbers, joined with ` + `, as in
-`23d + 23e`. The first number names the pass: `/design-pass 23d`, with its
-record in `plans/design-pass-23d/`. Any number of the cell resolves to the row, in a
+`24b + 24c`. The first number names the pass: `/design-pass 24b`, with its
+record in `plans/design-pass-24b/`. Any number of the cell resolves to the row, in a
 command and in a *Notes* cell, and the pass claims the findings of `carry-forward.md`
 that are tagged with any of them. A split of such a row deals its numbers out to the
 new rows, and suffixes a number only where its own system splits.
@@ -237,7 +237,6 @@ table, never up the numbers.
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
-| 23d + 23e | Mark and key change dialogs | `ui/dialog`: `MarkDialog`, `AttachmentDialogController`, `AttachmentTarget`, `MetronomeDialogController`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `BeatChangeController`, `BeatChangeDialog`, `TempoChangeController`, `SongTempoController`, `TempoDialog`, `TempoSection`, `KeyChangeDialog`, `KeyChangeDialogController` | 🔄 | Dialogs | *Independent.* `MarkDialog` and `KeyChangeDialog` extend `StandardDialog`, `AttachmentDialogController` and `SongTempoController` extend `SingleValueController`, and `KeyChangeDialogController` extends `DialogController` (23b). `TempoSection` reads `OtherValueComboBox`, and `AnnotationDialog` reads `ConfList` (23c). `SongTempoController` is here because it shares `TempoDialog` with `TempoChangeController`. The mark dialogs read `ChevronMenuButton` (25d) and `BeatUnitCellRenderer` (25e). `KeyChangeDialogController` reads `KeyEditFitCalculator` (18o), and `KeyChangeDialog` reads `KeyCellRenderer` (26f6). |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23g | Song settings | `ui/dialog`: `SongSettingsDialog`, `SongSettingsController`, `SongSettingsInput`, `SongSettingsOutput`, `LyricsContext`, `SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`, `SongSettingsDateInputRow`, `SongSettingsLayout`, `FontSettingRow` | ⏳ | Dialogs | *Independent.* `SongSettingsDialog` extends `StandardDialog`, and the controller extends `DialogController` (23b). The controller reads `LyricEditFitCalculator` (18o), and the attribution tab reads `AttributionRenderer` (19j). The tabs read `TitleKind` and `TitlePreview` (25f). `FontSettingRow` reads `FontDialog`, whose row, 23f, no pass takes. |
 | 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | Dialogs | *Independent.* It extends `BaseDialog` (23a) directly, with no `DialogOps`. It writes `Prefs` (28a), and it reads `TickSlider` (25d) and `Appearance` (26f3). *Up the table:* `MidiController` and `PlaybackVolume` (26f10), and `PlaybackController` (26f11). |
@@ -274,5 +273,5 @@ completed is deleted.
 ## Blockers
 
 **None.** Every track that held a pass back has landed on `develop`: the dialog
-redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Passes 23d
+redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Passes 23g
 to 23j begin on the package that track left behind.

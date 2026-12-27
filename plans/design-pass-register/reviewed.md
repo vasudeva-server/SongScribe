@@ -26,10 +26,13 @@ reviewed.
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
-- `ui/dialog`: `AfterCommit`, `BaseDialog`, `ConfList`, `DialogController`, `DialogGeometry`, `DialogGeometryStore`,
-  `DialogOps`, `Gap`, `LabeledField`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
-  `OtherValuePrompt`, `SingleValueController`, `StandardDialog`, `StandardTitledBorder`, `SubmitOutcome`, `TabbedContent`,
-  `TitledSection`, `ValidationFailure`, `VisibleDialogs`
+- `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
+  `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
+  `DialogGeometryStore`, `DialogOps`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
+  `MetronomeDialogController`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
+  `OtherValuePrompt`, `SingleValueController`, `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
+  `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
+  `ValidationFailure`, `VisibleDialogs`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,

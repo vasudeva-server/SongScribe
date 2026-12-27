@@ -764,3 +764,13 @@ the reason for it is still in hand.
   `testThePreviewStandsUnderThePointerAfterAClickOnTheMainWindowClosesTheAboutWindow` (25r);
   `OpenFileTest.testTheWarningThatALineDoesNotFitShowsOneTimeForASong` (25s); and
   `PasteTest.testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace` (25v).
+- **→ Pass 24f.** `AnnotationAction` (`ui/action/AnnotationAction.java:50`), `BeatChangeAction` and `TempoChangeAction`
+  (`ui/action/TempoChangeAction.java:55`) each call one static opener of `AttachmentDialogController`
+  (`editAnnotationOnSelection`, `editBeatChangeOnSelection`, `editTempoChangeOnSelection`). The opener reads
+  `SelectionCoordinator.requireSingleSelectedElement`, which stops the app when no single element is selected. So each
+  action must keep `Flag.REQUIRES_SINGLE_SELECTION`, and must not be enabled for a selected line. The openers stay on
+  `AttachmentDialogController`: do not move one to the controller of its mark, because the lookup of the selection is
+  one rule for the three.
+- **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
+  `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
+  which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
