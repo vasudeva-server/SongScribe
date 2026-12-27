@@ -148,10 +148,8 @@ public final class LayoutResult {
      *             {@link ElementType#isNoteWithStem()}
      */
     public StemLayout requireStemLayout(NoteElement note) {
-        return requireStemLayout(allStemLayouts.get(note), note);
-    }
+        var stemLayout = allStemLayouts.get(note);
 
-    private static StemLayout requireStemLayout(@Nullable StemLayout stemLayout, NoteElement note) {
         if (stemLayout == null) {
             throw RuntimeError.exit("No stem layout is computed for " + note);
         }
@@ -301,8 +299,6 @@ public final class LayoutResult {
     }
 
     /**
-     * The rectangle that takes a click on an element.
-     *
      * @param element an element of the line this result lays out
      * @return a new rectangle
      * @invariant it covers the element's {@linkplain StaffElement#getGlyphWidthSs() glyph width}: for a
@@ -398,11 +394,13 @@ public final class LayoutResult {
      * and shortened when the stem is forced against its natural direction; a grace stem keeps the
      * grace length.
      *
-     * @param frenchShorteningLevels Number of beam levels (not staff spaces) the <em>drawn</em> stem
-     *                   stops short of the outer beam under French beaming; 0 for unbeamed notes. See
-     *                   {@link BeamMath#frenchBeamShortening}. The stored tip is unaffected.
+     * @param drawnInsetSs how far short of the tip the drawn stem ends, toward the notehead; 0 when no
+     *                     beam joins the note. The drawn stem of a member of a beamed group ends at the
+     *                     center of the beam that lies {@link Beam.Member#frenchShortening()} levels in
+     *                     from the primary one, at any thickening, so it does not show past the outer
+     *                     edge of an angled beam.
      */
-    public record StemLayout(double tipYSs, int frenchShorteningLevels) {
+    public record StemLayout(double tipYSs, double drawnInsetSs) {
 
         /**
          * The stem of a note that no beam joins, whether or not the note is on a line.
@@ -462,17 +460,9 @@ public final class LayoutResult {
             return placement.staffHeader();
         }
 
-        HorizontalPlacement placement() {
-            return placement;
-        }
-
         /** @return {@code null} when the line draws no cautionary key signature */
         public CautionaryKeySignature.@Nullable Placement cautionaryPlacement() {
             return placement.cautionaryPlacement();
-        }
-
-        LyricMeasurement lyricMeasurement() {
-            return lyricMeasurement;
         }
 
         public LyricRowGeometry lyricRowGeometry() {
@@ -517,13 +507,6 @@ public final class LayoutResult {
          */
         public @Nullable StemLayout getStemLayout(StaffElement element) {
             return stemLayouts.get(element);
-        }
-
-        /**
-         * @param note a stemmed note of the line, after the stems are computed
-         */
-        public StemLayout requireStemLayout(NoteElement note) {
-            return LayoutResult.requireStemLayout(getStemLayout(note), note);
         }
 
         public LayoutResult build(LyricLayoutBuilder.Result lyricLayout, LineHeights heights) {

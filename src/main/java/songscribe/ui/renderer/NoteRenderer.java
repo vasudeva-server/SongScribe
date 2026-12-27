@@ -25,13 +25,10 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.NoteElement;
 import songscribe.engraving.LedgerLine;
 import songscribe.engraving.StemMetrics;
 import songscribe.layout.AccidentalGeometry;
-import songscribe.layout.BeamLayout;
 import songscribe.layout.Beaming;
 import songscribe.layout.DotGeometry;
 import songscribe.layout.LayoutResult;
@@ -75,12 +72,11 @@ public final class NoteRenderer {
         new ScaledGlyph(note.notehead().glyph(), note.getType().partScales().head())
             .draw(g2, new Point2D.Double());
 
-        var beamLayout = frame.joiningBeamLayout(invariants);
-        var beaming = beamLayout == null ? Beaming.UNBEAMED : Beaming.BEAMED;
+        var beaming = frame.beaming(invariants);
 
         if (note.getType().isNoteWithStem()) {
             var stemLayout = frame.stemLayoutOf(note, invariants);
-            renderStem(g2, note, stemLayout, beamLayout);
+            renderStem(g2, note, stemLayout);
 
             if (beaming == Beaming.UNBEAMED) {
                 renderFlags(g2, note, stemLayout);
@@ -91,16 +87,10 @@ public final class NoteRenderer {
     }
 
     /**
-     * @param g2         the graphics, translated to the note's origin
-     * @param note       its type satisfies {@link songscribe.dom.ElementType#isNoteWithStem()}
-     * @param beamLayout {@code null} when no beam joins the note
+     * @param g2   the graphics, translated to the note's origin
+     * @param note its type satisfies {@link songscribe.dom.ElementType#isNoteWithStem()}
      */
-    private static void renderStem(
-        Graphics2D g2,
-        NoteElement note,
-        LayoutResult.StemLayout stemLayout,
-        @Nullable BeamLayout beamLayout
-    ) {
+    private static void renderStem(Graphics2D g2, NoteElement note, LayoutResult.StemLayout stemLayout) {
         var upper = note.direction().isUp();
         var geom = StemGeometry.computeBaseStem(note);
         var stemWidthSs = StemMetrics.thicknessSs();
@@ -118,18 +108,18 @@ public final class NoteRenderer {
         // drawn stem attaches to the notehead.
         var anchorYSs = geom.anchorYSs();
 
-        var beamInsetSs = beamLayout == null ? 0 : beamLayout.stemInsetSs(stemLayout);
+        var drawnInsetSs = stemLayout.drawnInsetSs();
 
         double drawTopYSs;
         double drawBottomYSs;
         var arcDiameterSs = stemWidthSs * STEM_ARC_RATIO;
 
         if (upper) {
-            drawTopYSs = tipYSs + beamInsetSs;
+            drawTopYSs = tipYSs + drawnInsetSs;
             drawBottomYSs = anchorYSs;
         } else {
             drawTopYSs = anchorYSs;
-            drawBottomYSs = tipYSs - beamInsetSs;
+            drawBottomYSs = tipYSs - drawnInsetSs;
         }
 
         g2.fill(new RoundRectangle2D.Double(

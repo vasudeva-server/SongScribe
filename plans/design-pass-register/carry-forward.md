@@ -407,7 +407,7 @@ the reason for it is still in hand.
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`PreviewPlacement.onElementXSs`, `layout/PreviewPlacement.java`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
-  `ElementFrame.Preview.joiningBeamLayout` answers none), so a pair would have to accept any `Beaming` for any note,
+  `ElementFrame.Preview.beaming` answers `UNBEAMED`), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
 - **→ Pass 25k, Pass 25l, Pass 25r.** `e2e/LineOverlayTest` was added by pass 19b. It checks that the
   component of an overlay covers every pixel that the overlay paints, which is the contract of

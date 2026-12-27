@@ -105,16 +105,15 @@ public sealed interface SlideLayout {
         /** The least space between the ink of two notes that a glissando connects. */
         public static final double MIN_RESERVATION_SS = RESERVED_LENGTH_SS + 2 * DRAWN_GAP_SS;
 
-        private final double startXSs;
-        private final double startYSs;
-        private final double endXSs;
-        private final double endYSs;
+        /** One end of the drawn segment. */
+        private record EndPoint(double xSs, double ySs) {}
 
-        private Glissando(double startXSs, double startYSs, double endXSs, double endYSs) {
-            this.startXSs = startXSs;
-            this.startYSs = startYSs;
-            this.endXSs = endXSs;
-            this.endYSs = endYSs;
+        private final EndPoint start;
+        private final EndPoint end;
+
+        private Glissando(EndPoint start, EndPoint end) {
+            this.start = start;
+            this.end = end;
         }
 
         private static @Nullable Glissando between(NoteAnchors source, NoteAnchors target) {
@@ -135,43 +134,43 @@ public sealed interface SlideLayout {
             var gapYSs = deltaYSs / attachLengthSs * DRAWN_GAP_SS;
 
             return new Glissando(
-                attachStartXSs + gapXSs,
-                attachStartYSs + gapYSs,
-                attachEndXSs - gapXSs,
-                attachEndYSs - gapYSs);
+                new EndPoint(attachStartXSs + gapXSs, attachStartYSs + gapYSs),
+                new EndPoint(attachEndXSs - gapXSs, attachEndYSs - gapYSs));
         }
 
         public double startXSs() {
-            return startXSs;
+            return start.xSs();
         }
 
         public double startYSs() {
-            return startYSs;
+            return start.ySs();
         }
 
         public double endXSs() {
-            return endXSs;
+            return end.xSs();
         }
 
         public double endYSs() {
-            return endYSs;
+            return end.ySs();
         }
 
         /**
          * @param halfWidthSs how far the strip reaches to each side of the segment, perpendicular to it
          */
         public Path2D.Double stripSs(double halfWidthSs) {
-            var lengthSs = Math.hypot(endXSs - startXSs, endYSs - startYSs);
+            var deltaXSs = end.xSs() - start.xSs();
+            var deltaYSs = end.ySs() - start.ySs();
+            var lengthSs = Math.hypot(deltaXSs, deltaYSs);
 
             // Perpendicular to the segment, scaled to half the strip width.
-            var offsetXSs = -(endYSs - startYSs) / lengthSs * halfWidthSs;
-            var offsetYSs = (endXSs - startXSs) / lengthSs * halfWidthSs;
+            var offsetXSs = -deltaYSs / lengthSs * halfWidthSs;
+            var offsetYSs = deltaXSs / lengthSs * halfWidthSs;
 
             var strip = new Path2D.Double();
-            strip.moveTo(startXSs + offsetXSs, startYSs + offsetYSs);
-            strip.lineTo(endXSs + offsetXSs, endYSs + offsetYSs);
-            strip.lineTo(endXSs - offsetXSs, endYSs - offsetYSs);
-            strip.lineTo(startXSs - offsetXSs, startYSs - offsetYSs);
+            strip.moveTo(start.xSs() + offsetXSs, start.ySs() + offsetYSs);
+            strip.lineTo(end.xSs() + offsetXSs, end.ySs() + offsetYSs);
+            strip.lineTo(end.xSs() - offsetXSs, end.ySs() - offsetYSs);
+            strip.lineTo(start.xSs() - offsetXSs, start.ySs() - offsetYSs);
             strip.closePath();
 
             return strip;

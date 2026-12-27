@@ -22,12 +22,10 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
-import songscribe.layout.BeamLayout;
+import songscribe.layout.Beaming;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
@@ -50,13 +48,10 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
      */
     LayoutResult.StemLayout stemLayoutOf(NoteElement note, LineInvariants invariants);
 
-    /** @return the layout of the beam that joins the element, or {@code null} when none does */
-    @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants);
+    /** @return {@link Beaming#UNBEAMED} for a preview, which no beam joins */
+    Beaming beaming(LineInvariants invariants);
 
-    /**
-     * Sets on {@code g2} the color to draw {@code part} of the element in. A preview leaves the color
-     * that the caller set.
-     */
+    /** A preview leaves the color that the caller set. */
     void setPartColor(LineInvariants invariants, HitTarget part, Graphics2D g2);
 
     /** An element of the line, at {@code elementIndex}. */
@@ -82,10 +77,8 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         }
 
         @Override
-        public @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
-            var beam = invariants.line().spanRegistry().findBeamJoining(elementIndex);
-
-            return beam == null ? null : invariants.layoutResult().requireBeamLayout(beam);
+        public Beaming beaming(LineInvariants invariants) {
+            return Beaming.of(invariants.line(), elementIndex);
         }
 
         @Override
@@ -118,8 +111,8 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         }
 
         @Override
-        public @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
-            return null;
+        public Beaming beaming(LineInvariants invariants) {
+            return Beaming.UNBEAMED;
         }
 
         @Override

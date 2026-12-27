@@ -150,11 +150,9 @@ public class LayoutEngine {
         Function<LayoutResult.Builder, LayoutResult.LineHeights> placeBeamsAndDecorations) {
 
         var builder = LayoutResult.builder(lyricMeasurement, placement);
-        var tieLimits = LineCrossingLimits.forTies(
-            placement.staffHeader(), placement.lineColumns(), placement.cautionaryPlacement());
 
         calculateUnbeamedStems(builder);
-        calculateTies(builder, tieLimits);
+        calculateTies(builder, placement.tieLimits());
         calculateSlides(builder);
         var heights = placeBeamsAndDecorations.apply(builder);
 
@@ -164,14 +162,8 @@ public class LayoutEngine {
     private static LyricLayoutBuilder.Result buildLyricLayout(
         HorizontalPlacement placement, LyricMeasurement lyricMeasurement) {
 
-        var lineColumns = placement.lineColumns();
-        var lyricLimits = LineCrossingLimits.forLyrics(
-            placement.staffHeader(), lineColumns, placement.cautionaryPlacement());
-
         return LyricLayoutBuilder.build(
-            lineColumns.columns(),
-            lyricMeasurement.metrics().widths(),
-            new LyricLayoutBuilder.LineEdges(placement.enteringLyricMark(), lyricLimits));
+            placement.lineColumns().columns(), lyricMeasurement.metrics().widths(), placement.lyricEdges());
     }
 
     private static void calculateBeams(LayoutResult.Builder builder) {

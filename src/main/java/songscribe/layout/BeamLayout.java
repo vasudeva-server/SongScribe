@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -39,6 +40,9 @@ public final class BeamLayout {
 
     private static final Logger LOG = LoggerFactory.getLogger(BeamLayout.class);
 
+    // Not the drawn beam thickness, which is BeamMetrics.BEAM_THICKNESS_SS. With the two bounds of the
+    // factor, this gives the least and the greatest addition to that thickness, so the use of the beam
+    // thickness here changes every beam.
     private static final double THICKENING_BASE_SS = 0.4;
 
     private static final double MIN_BEAM_THICKENING_FACTOR = 1.033;
@@ -48,24 +52,26 @@ public final class BeamLayout {
 
     private static final String STEM_LOG_FORMAT = "%.3f";
 
-    private final BeamLine line;
-    private final Direction direction;
-    private final double thickeningSs;
+    private final BeamStack stack;
     private final Map<NoteElement, LayoutResult.StemLayout> stems;
 
-    private BeamLayout(
-        BeamLine line, Direction direction, double thickeningSs, Map<NoteElement, LayoutResult.StemLayout> stems) {
-
-        this.line = line;
-        this.direction = direction;
-        this.thickeningSs = thickeningSs;
+    private BeamLayout(BeamStack stack, Map<NoteElement, LayoutResult.StemLayout> stems) {
+        this.stack = stack;
         this.stems = Map.copyOf(stems);
     }
 
+    /** @param beam a beam of the line of {@code lineColumns} */
     static BeamLayout scored(Beam beam, LineColumns lineColumns) {
         var members = beam.members();
         var memberCount = members.size();
         var stemDirection = beam.direction();
+
+        if (LogUtils.isTracingBeams(LOG)) {
+            LOG.debug(
+                "--- beam elements {}..{} ---",
+                beam.requireAnchorElementIndex(),
+                beam.requireEndElementIndex());
+        }
 
         // Only members are stems here, so a grace note's pitch never tilts the beam, skews
         // the concaveness test, or dilutes the forced fraction.
@@ -94,35 +100,29 @@ public final class BeamLayout {
             }
         }
 
-        if (LogUtils.isTracingBeams(LOG)) {
-            LOG.debug(
-                "--- beam elements {}..{} ---",
-                beam.requireAnchorElementIndex(),
-                beam.requireEndElementIndex());
-        }
-
         var beamLine = BeamLine.outerEdgeOf(BeamScoring.solve(stemInputs, stemDirection), stemDirection);
+        var stack = new BeamStack(beamLine, stemDirection, thickeningSsAt(beamLine.slope()));
 
-        return beamLayoutOn(beamLine, beam, thickeningSsAt(beamLine.slope()), lineColumns);
+        return beamLayoutOn(stack, members, lineColumns);
     }
 
     /**
-     * Keeps the Y of the two ends and the thickening that {@code beam} has in {@code committed}. The ends
-     * stay because a second scoring could tilt the beam in another way. The thickening stays because one
-     * computed from the new slope would move the inner beams and the drawn stem ends vertically, which
+     * The Y of the two ends of the beam stays as {@code committed} has it, because a second scoring could
+     * tilt the beam in another way. The thickening of the beam stays too, because one computed from the
+     * new slope would move the inner beams and the drawn stem ends vertically, which
      * {@link LayoutEngine#displaced} forbids.
      *
      * @param committed a layout of the line of {@code beam}
      * @param displaced the columns of that layout, moved
      */
     static BeamLayout moved(Beam beam, LayoutResult committed, LineColumns displaced) {
-        var committedLayout = committed.requireBeamLayout(beam);
-        var direction = committedLayout.direction;
+        var committedStack = committed.requireBeamLayout(beam).stack;
+        var direction = committedStack.direction();
         var ends = BeamEnds.of(beam);
-        var heights = committedLayout.line.endHeights(ends.inkFootprint(direction, committed));
+        var heights = committedStack.line().endHeights(ends.inkFootprint(direction, committed));
         var beamLine = BeamLine.through(ends.inkFootprint(direction, displaced), heights);
 
-        return beamLayoutOn(beamLine, beam, committedLayout.thickeningSs, displaced);
+        return beamLayoutOn(committedStack.withLine(beamLine), beam.members(), displaced);
     }
 
     private static double thickeningSsAt(double slope) {
@@ -136,10 +136,9 @@ public final class BeamLayout {
     }
 
     private static BeamLayout beamLayoutOn(
-        BeamLine beamLine, Beam beam, double thickeningSs, LineColumns lineColumns) {
+        BeamStack stack, List<Beam.Member> members, LineColumns lineColumns) {
 
-        var stemDirection = beam.direction();
-        var members = beam.members();
+        var stemDirection = stack.direction();
         var stemLayouts = new HashMap<NoteElement, LayoutResult.StemLayout>();
 
         // Only members run to the beam: a grace note's stem stops at its own length, so
@@ -147,10 +146,8 @@ public final class BeamLayout {
         for (var i = 0; i < members.size(); i++) {
             var member = members.get(i);
             var element = member.note();
-            var beamYSs = beamLine.yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
-
-            // Stored in the layout so that a paint only reads it.
-            var frenchShorteningLevels = member.frenchShortening();
+            var beamYSs = stack.line().yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
+            var levelsIn = member.frenchShortening();
 
             if (LogUtils.isTracingBeams(LOG)) {
                 var elementYSs = element.getStaffPosition().toSs();
@@ -165,22 +162,18 @@ public final class BeamLayout {
                     String.format(STEM_LOG_FORMAT, elementYSs),
                     String.format(STEM_LOG_FORMAT, beamYSs),
                     String.format(STEM_LOG_FORMAT, stemLenSs),
-                    frenchShorteningLevels);
+                    levelsIn);
             }
 
-            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, frenchShorteningLevels));
+            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, stack.stemInsetSs(levelsIn)));
         }
 
-        return new BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
-    }
-
-    public BeamLine line() {
-        return line;
+        return new BeamLayout(stack, stemLayouts);
     }
 
     /** @return the direction every stem of the group points ({@link Beam#direction()}) */
     public Direction direction() {
-        return direction;
+        return stack.direction();
     }
 
     /** @return the stem of each member of the group; unmodifiable */
@@ -194,8 +187,9 @@ public final class BeamLayout {
         // toward the noteheads.
         var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
 
-        return line.yAtSs(xSs)
-            + direction.opposite().ySign() * translationsFromTip * BeamMetrics.beamTranslationSs(thickeningSs);
+        return stack.line().yAtSs(xSs)
+            + direction().opposite().ySign() * translationsFromTip
+            * BeamMetrics.beamTranslationSs(stack.thickeningSs());
     }
 
     /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the note heads */
@@ -205,32 +199,37 @@ public final class BeamLayout {
 
     /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
     private double depthSs() {
-        return direction.opposite().ySign() * (BeamMetrics.BEAM_THICKNESS_SS + thickeningSs);
+        return direction().opposite().ySign() * (BeamMetrics.BEAM_THICKNESS_SS + stack.thickeningSs());
     }
 
     /**
-     * A stem drawn this far short of its tip ends at the center of the beam that lies
-     * {@link LayoutResult.StemLayout#frenchShorteningLevels} levels in from the primary one, at any
-     * thickening, so it does not show past the outer edge of an angled beam.
+     * The stacked beams of a group, without its stems.
      *
-     * @param stem the layout of a member of this beam
+     * @param direction    the direction every stem of the group points
+     * @param thickeningSs what is added to {@link BeamMetrics#BEAM_THICKNESS_SS}
      */
-    public double stemInsetSs(LayoutResult.StemLayout stem) {
-        return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
-            + stem.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(thickeningSs);
+    private record BeamStack(BeamLine line, Direction direction, double thickeningSs) {
+
+        BeamStack withLine(BeamLine newLine) {
+            return new BeamStack(newLine, direction, thickeningSs);
+        }
+
+        private double stemInsetSs(int levelsIn) {
+            return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
+                + levelsIn * BeamMetrics.beamTranslationSs(thickeningSs);
+        }
     }
 
     /**
      * The outer edge of a beam group's outermost beam: a straight line. Each member's stem ends on it at
      * the stem's center.
      *
-     * @param originXSs the beam's left end, the outer edge of its first stem
-     * @param slope     the change of Y per unit of X
+     * @param slope the change of Y per unit of X
      */
-    public record BeamLine(double originXSs, double originYSs, double slope) {
+    private record BeamLine(double originXSs, double originYSs, double slope) {
 
         /** The Y of a beam line at the left and at the right end of a span of X. */
-        record EndHeights(double leftYSs, double rightYSs) {}
+        private record EndHeights(double leftYSs, double rightYSs) {}
 
         /** @param stemDirection the one that {@code solvedBeam} was solved for */
         static BeamLine outerEdgeOf(BeamScoring.SolvedBeam solvedBeam, Direction stemDirection) {
@@ -245,7 +244,7 @@ public final class BeamLayout {
             return new BeamLine(span.xSs(), heights.leftYSs(), riseSs / span.widthSs());
         }
 
-        public double yAtSs(double xSs) {
+        double yAtSs(double xSs) {
             return originYSs + slope * (xSs - originXSs);
         }
 

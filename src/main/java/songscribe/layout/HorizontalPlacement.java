@@ -62,7 +62,7 @@ record HorizontalPlacement(
     }
 
     /**
-     * The columns of {@code lineColumns} stand at their final X when this returns: spaced, pinned and nudged.
+     * The columns of {@code lineColumns} stand at their final X when this returns.
      *
      * @param widths            those that the lyrics of {@code lineColumns} were measured with
      * @param enteringLyricMark the mark into this line that the line before gives
@@ -103,6 +103,15 @@ record HorizontalPlacement(
             pinnedElement,
             cautionaryPlacement,
             enteringLyricMark);
+    }
+
+    LineCrossingLimits tieLimits() {
+        return LineCrossingLimits.forTies(staffHeader, lineColumns, cautionaryPlacement);
+    }
+
+    LyricLayoutBuilder.LineEdges lyricEdges() {
+        return new LyricLayoutBuilder.LineEdges(
+            enteringLyricMark, LineCrossingLimits.forLyrics(staffHeader, lineColumns, cautionaryPlacement));
     }
 
     private static SpacedLine space(LineColumns lineColumns) {

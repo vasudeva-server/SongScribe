@@ -44,8 +44,9 @@ when the user changes the decision.
 
 **Beams**
 
-- A level or gently sloped beam is drawn 0.013 staff space thicker than half a staff space. A steeper beam is
-  drawn thicker still, up to 0.035 staff space, so that it does not look thinner than a level one.
+- A level or gently sloped beam is drawn 0.013 staff space thicker than the plain beam thickness, which is 0.48
+  staff space. A steeper beam is drawn thicker still, up to 0.035 staff space thicker than the plain beam
+  thickness, so that it does not look thinner than a level one.
 
 **Hairpins**
 

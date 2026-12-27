@@ -34,7 +34,6 @@ import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.BeamMetrics;
-import songscribe.engraving.StemMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -45,22 +44,19 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * The beam line and the stems that {@link LayoutEngine} lays out for a beamed group, and where a stem
+ * The beam and the stems that {@link LayoutEngine} lays out for a beamed group, and where a stem
  * that is drawn short ends on that beam.
  *
  * <p>Corpus of the flat groups: the beam position LilyPond 2.26 reports ({@code Beam.positions}) for
  * the same notes: the center of the outer beam, in staff spaces, Y up from the middle staff line. A
  * group of equal noteheads gets the same position at any stem spacing, so LilyPond's spacing does
  * not have to match SongScribe's. Unequal beam counts do not change that, because the scorer sizes
- * every stem by the group's largest beam count. A {@link BeamLayout.BeamLine} is the
- * outer edge of that beam, Y down.
+ * every stem by the group's largest beam count. The outer edge that a {@link BeamLayout} gives at
+ * {@link BeamLevel#EIGHTH} is the outer edge of that beam, Y down.
  */
 class BeamLayoutTest extends UnitTest {
 
     private static final Stem FORCED_UP = new Stem.Forced(Direction.UP);
-
-    /** Farther than the whole group is wide, so that a note moved by it passes every other note. */
-    private static final double CROSSING_NUDGE_SS = 100.0;
 
     /**
      * @param notes             the group, in line order; a supplier, because each test lays out its
@@ -78,13 +74,47 @@ class BeamLayoutTest extends UnitTest {
 
     /**
      * @param notes      the group, in line order
-     * @param slopeSign  the sign of the beam line's Y-down slope: -1 when the beam rises to the right
+     * @param slopeSign  the sign of the Y of the beam at the last stem less the Y at the first, Y down:
+     *                   -1 when the beam rises to the right
      */
     private record SlopedGroupCase(String description, Supplier<List<NoteElement>> notes, double slopeSign) {
 
         @Override
         public String toString() {
             return description;
+        }
+    }
+
+    /**
+     * Three notes of one length, the first of them the farthest from the middle line, so that it decides
+     * the direction of the stems.
+     *
+     * @param innermostLevel the innermost level of every note
+     */
+    private record SlopedTrioCase(BeamLevel innermostLevel, Direction direction) {
+
+        List<NoteElement> notes() {
+            return staffPositions().stream().map(this::noteAt).toList();
+        }
+
+        private List<Integer> staffPositions() {
+            return switch (direction) {
+                case UP -> List.of(4, 2, 0);
+                case DOWN -> List.of(-4, -2, 0);
+            };
+        }
+
+        private NoteElement noteAt(int staffPosition) {
+            return switch (innermostLevel) {
+                case EIGHTH -> quaver(staffPosition, Stem.AUTO);
+                case SIXTEENTH -> semiquaver(staffPosition, Stem.AUTO);
+                case THIRTY_SECOND -> demiSemiquaver(staffPosition, Stem.AUTO);
+            };
+        }
+
+        @Override
+        public String toString() {
+            return "three notes of level %s, stems %s".formatted(innermostLevel, direction);
         }
     }
 
@@ -122,22 +152,32 @@ class BeamLayoutTest extends UnitTest {
         );
     }
 
+    private static Stream<SlopedTrioCase> slopedTrioCases() {
+        return Stream.of(BeamLevel.values())
+            .flatMap(level -> Stream.of(Direction.values()).map(direction -> new SlopedTrioCase(level, direction)));
+    }
+
     private static Stream<Named<Supplier<List<NoteElement>>>> everyGroup() {
-        return Stream.concat(
+        var pairs = Stream.concat(
             flatGroupCases().map(testCase -> Named.of(testCase.description(), testCase.notes())),
             slopedGroupCases().map(testCase -> Named.of(testCase.description(), testCase.notes())));
+        Stream<Named<Supplier<List<NoteElement>>>> trios =
+            slopedTrioCases().map(testCase -> Named.of(testCase.toString(), testCase::notes));
+
+        return Stream.concat(pairs, trios);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("flatGroupCases")
     void testAFlatGroupsBeamLineIsTheOuterEdgeOfTheBeamLilyPondEngraves(FlatGroupCase testCase) {
-        var laidOut = LaidOutGroup.of(testCase.notes().get());
-        var line = laidOut.beam().line();
+        var group = testCase.notes().get();
+        var laidOut = LaidOutGroup.of(group);
         var outward = laidOut.beam().direction().sign();
         var expectedOuterEdgeYDown = -testCase.lilyPondCenterYUp() - outward * BeamMetrics.BEAM_THICKNESS_SS / 2;
+        var firstYSs = laidOut.outerEdgeYSs(group.getFirst());
 
-        assertThat(line.slope()).as("the beam is flat").isEqualTo(0.0);
-        assertThat(line.originYSs())
+        assertThat(laidOut.outerEdgeYSs(group.getLast())).as("the beam is flat").isEqualTo(firstYSs);
+        assertThat(firstYSs)
             .as("the beam's outer edge")
             .isCloseTo(expectedOuterEdgeYDown, within(LilyPondBeamCorpus.TOLERANCE_SS));
     }
@@ -145,48 +185,40 @@ class BeamLayoutTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("slopedGroupCases")
     void testASlopedGroupsBeamFollowsTheNotes(SlopedGroupCase testCase) {
-        var laidOut = LaidOutGroup.of(testCase.notes().get());
-
-        assertThat(Math.signum(laidOut.beam().line().slope())).isEqualTo(testCase.slopeSign());
-    }
-
-    /** A stem that French beaming stops {@code level} beam levels in from the primary one. */
-    private record InsetCase(SlopedGroupCase group, BeamLevel level) {}
-
-    static Stream<InsetCase> insetCases() {
-        return slopedGroupCases()
-            .flatMap(group -> Stream.of(BeamLevel.values())
-                .map(level -> new InsetCase(group, level)));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("insetCases")
-    void testAStemDrawnShortByItsInsetEndsAtTheCenterOfItsInnermostBeam(InsetCase testCase) {
-        var notes = testCase.group().notes().get();
-        var laidOut = LaidOutGroup.of(notes);
-        var layout = laidOut.beam();
-        var stemXSs = laidOut.stemCenterXSs(notes.getLast());
-        var levelsIn = testCase.level().number() - BeamLevel.EIGHTH.number();
-        var stem = new LayoutResult.StemLayout(0, levelsIn);
-        var towardNoteheads = layout.direction().opposite().ySign();
-
-        var drawnEndYSs = layout.line().yAtSs(stemXSs) + towardNoteheads * layout.stemInsetSs(stem);
-
-        var level = testCase.level();
-        var centerYSs = (layout.outerEdgeYSs(level, stemXSs) + layout.innerEdgeYSs(level, stemXSs)) / 2;
-        assertThat(drawnEndYSs).isCloseTo(centerYSs, within(TOLERANCE_SS));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("everyGroup")
-    void testTheBeamLineStartsAtTheOuterEdgeOfTheFirstStem(Supplier<List<NoteElement>> notes) {
-        var group = notes.get();
+        var group = testCase.notes().get();
         var laidOut = LaidOutGroup.of(group);
+        var riseSs = laidOut.outerEdgeYSs(group.getLast()) - laidOut.outerEdgeYSs(group.getFirst());
 
-        assertThat(laidOut.beam().line().originXSs())
-            .isCloseTo(
-                laidOut.stemCenterXSs(group.getFirst()) - StemMetrics.halfWidthSs(),
-                within(TOLERANCE_SS));
+        assertThat(Math.signum(riseSs)).isEqualTo(testCase.slopeSign());
+    }
+
+    /** The middle stem of three passes through every beam but the innermost, and an outer one through none. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("slopedTrioCases")
+    void testADrawnStemEndsAtTheCenterOfTheBeamThatItStopsAt(SlopedTrioCase testCase) {
+        var group = testCase.notes();
+        var laidOut = LaidOutGroup.of(group);
+        var beam = laidOut.beam();
+        var first = group.getFirst();
+        var last = group.getLast();
+
+        assertThat(beam.direction()).as("the direction of the stems").isEqualTo(testCase.direction());
+        assertThat(laidOut.outerEdgeYSs(first))
+            .as("the beam slopes")
+            .isNotCloseTo(laidOut.outerEdgeYSs(last), within(TOLERANCE_SS));
+
+        var towardNoteheads = beam.direction().opposite().ySign();
+
+        for (var note : group) {
+            var stem = laidOut.stemOf(note);
+            var stemXSs = laidOut.stemCenterXSs(note);
+            var level = note == first || note == last ? BeamLevel.EIGHTH : testCase.innermostLevel();
+            var centerYSs = (beam.outerEdgeYSs(level, stemXSs) + beam.innerEdgeYSs(level, stemXSs)) / 2;
+
+            assertThat(stem.tipYSs() + towardNoteheads * stem.drawnInsetSs())
+                .as("the drawn end of stem %d", group.indexOf(note))
+                .isCloseTo(centerYSs, within(TOLERANCE_SS));
+        }
     }
 
     @ParameterizedTest(name = "{0}")
@@ -194,18 +226,11 @@ class BeamLayoutTest extends UnitTest {
     void testEveryStemTipLiesOnTheBeamLine(Supplier<List<NoteElement>> notes) {
         var group = notes.get();
         var laidOut = LaidOutGroup.of(group);
-        var beam = laidOut.beam();
-        var line = beam.line();
 
         for (var note : group) {
-            var stem = beam.stems().get(note);
-            assertThat(stem).as("every member has a stem").isNotNull();
-
-            var beamYSs = line.yAtSs(laidOut.stemCenterXSs(note));
-
-            assertThat(stem.tipYSs())
+            assertThat(laidOut.stemOf(note).tipYSs())
                 .as("the stem's tip is on the beam")
-                .isCloseTo(beamYSs, within(TOLERANCE_SS));
+                .isCloseTo(laidOut.outerEdgeYSs(note), within(TOLERANCE_SS));
         }
     }
 
@@ -223,6 +248,18 @@ class BeamLayoutTest extends UnitTest {
 
         double stemCenterXSs(NoteElement note) {
             return result.lineColumns().stemCenterXSs(note, beam.direction());
+        }
+
+        /** The Y of the outer edge of the beam at the center of the stem of {@code note}. */
+        double outerEdgeYSs(NoteElement note) {
+            return beam.outerEdgeYSs(BeamLevel.EIGHTH, stemCenterXSs(note));
+        }
+
+        LayoutResult.StemLayout stemOf(NoteElement note) {
+            var stem = beam.stems().get(note);
+            assertThat(stem).as("every member has a stem").isNotNull();
+
+            return stem;
         }
     }
 }

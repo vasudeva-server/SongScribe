@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.DoubleStream;
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
@@ -92,11 +92,14 @@ class DisplacedLayoutTest extends UnitTest {
 
     private static final double SHIFT_SS = 2.0;
 
-    /**
-     * A steeper beam is thickened by more than the least amount, so a second computation of the thickening
-     * over moved columns gives another value.
-     */
-    private static final double STEEPEST_SLOPE_OF_THE_LEAST_THICKENING = 0.26;
+    /** So far that a steep beam whose last note moves by it is almost level. */
+    private static final double LEVELING_SHIFT_SS = 100.0;
+
+    /** Leaves the melisma line cut by the syllable that moves. */
+    private static final double SHORT_SYLLABLE_SHIFT_SS = 0.1;
+
+    /** Leaves the melisma line whole. */
+    private static final double LONG_SYLLABLE_SHIFT_SS = 30.0;
 
     private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.7), new Ss(-0.4));
 
@@ -145,22 +148,49 @@ class DisplacedLayoutTest extends UnitTest {
         }
     }
 
-    private static Stream<MarkedLine> markedLines() {
+    /** Each holds one span mark over the whole line, and no pinned bar. */
+    private static Stream<MarkedLine> linesWithASpanMark() {
         return Stream.of(
-            new MarkedLine("a beam", DisplacedLayoutTest::beamedLine),
-            new MarkedLine("a tie", () -> notatedLine("N ~ N N")),
             new MarkedLine("a tuplet with a sloped bracket", () -> spannedLine(
                 "0 -4 -8", (line, range) -> tripletOver(line, range, NoteValue.QUARTER))),
             new MarkedLine("a hairpin", () -> spannedLine(
                 "N N N N", (line, range) -> hairpinOver(line, Hairpin.Kind.CRESCENDO, range))),
             new MarkedLine("a trill", () -> spannedLine("N N N N", (line, range) -> trillOver(line, range))),
-            new MarkedLine("an ending", () -> spannedLine("N :| N N", (line, range) -> endingOver(line, range))),
-            new MarkedLine("an ending that a pinned bar closes", () -> spanMovedByTheUser(
-                notatedLine("N :| N F"), (line, range) -> endingOver(line, range))),
+            new MarkedLine("an ending", () -> spannedLine("N :| N N", (line, range) -> endingOver(line, range))));
+    }
+
+    private static MarkedLine lineWithAnEndingThatAPinnedBarCloses() {
+        return new MarkedLine("an ending that a pinned bar closes", () -> spanMovedByTheUser(
+            notatedLine("N :| N F"), (line, range) -> endingOver(line, range)));
+    }
+
+    private static Stream<MarkedLine> linesWithMarksOfElements() {
+        return Stream.of(
             new MarkedLine("marks on notes that move and on one that does not", DisplacedLayoutTest::lineOfMarkedNotes),
-            new MarkedLine("a tempo change", DisplacedLayoutTest::lineWithTempoChange),
-            new MarkedLine("a melisma", () -> LineLayouts.songWithMelisma().getLine(0)),
+            new MarkedLine("a tempo change", DisplacedLayoutTest::lineWithTempoChange));
+    }
+
+    private static Stream<MarkedLine> linesWithATie() {
+        return Stream.of(
+            new MarkedLine("a tie", () -> notatedLine("N ~ N N")),
             new MarkedLine("a bar that is pinned at the end of the staff", () -> notatedLine("N ~ N N F")));
+    }
+
+    private static Stream<MarkedLine> linesWithADecorationOrATie() {
+        return Stream.of(
+                linesWithASpanMark(),
+                Stream.of(lineWithAnEndingThatAPinnedBarCloses()),
+                linesWithMarksOfElements(),
+                linesWithATie())
+            .flatMap(Function.identity());
+    }
+
+    private static Stream<MarkedLine> markedLines() {
+        return Stream.concat(
+            linesWithADecorationOrATie(),
+            Stream.of(
+                new MarkedLine("a beam", DisplacedLayoutTest::beamedLine),
+                new MarkedLine("a melisma", () -> LineLayouts.songWithMelisma().getLine(0))));
     }
 
     @Test
@@ -230,18 +260,24 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("markedLines")
+    @MethodSource("linesWithADecorationOrATie")
     void testEachMarkKeepsItsVerticalPlace(MarkedLine markedLine) {
         var line = markedLine.line().get();
         var committed = layOut(line);
+        var committedPlaces = verticalPlacesIn(committed);
+        var committedTieBaselines = tieBaselinesIn(committed);
+
+        assertThat(committedPlaces.size() + committedTieBaselines.size())
+            .as("the vertical places and the tie baselines of the committed layout")
+            .isPositive();
 
         var displaced = displaced(committed, displacementOf(committed, line));
 
         assertThat(verticalPlacesIn(displaced))
             .usingRecursiveComparison()
             .withEqualsForType((actual, expected) -> Math.abs(actual - expected) <= TOLERANCE_SS, Double.class)
-            .isEqualTo(verticalPlacesIn(committed));
-        assertThat(tieBaselinesIn(displaced)).isEqualTo(tieBaselinesIn(committed));
+            .isEqualTo(committedPlaces);
+        assertThat(tieBaselinesIn(displaced)).isEqualTo(committedTieBaselines);
     }
 
     @Test
@@ -251,65 +287,73 @@ class DisplacedLayoutTest extends UnitTest {
         var committedBeam = laidOut.committedBeam();
         var beam = laidOut.beam();
 
-        assertThat(committedBeam.line().slope()).as("the beam slopes").isNotZero();
-
-        var displaced = laidOut.displacedLayout();
-        var displacedBeam = displaced.requireBeamLayout(beam);
         var direction = committedBeam.direction();
         var ends = BeamEnds.of(beam);
         var committedFootprint = ends.inkFootprint(direction, committed);
+        var committedLeftYSs = committedBeam.outerEdgeYSs(BeamLevel.EIGHTH, committedFootprint.xSs());
+        var committedRightYSs = committedBeam.outerEdgeYSs(BeamLevel.EIGHTH, committedFootprint.rightXSs());
+
+        assertThat(committedRightYSs)
+            .as("the beam slopes")
+            .isNotCloseTo(committedLeftYSs, within(TOLERANCE_SS));
+
+        var displaced = laidOut.displacedLayout();
+        var displacedBeam = displaced.requireBeamLayout(beam);
         var displacedFootprint = ends.inkFootprint(direction, displaced);
 
-        assertThat(displacedBeam.line().yAtSs(displacedFootprint.xSs()))
+        assertThat(displacedBeam.outerEdgeYSs(BeamLevel.EIGHTH, displacedFootprint.xSs()))
             .as("the left end")
-            .isCloseTo(committedBeam.line().yAtSs(committedFootprint.xSs()), within(TOLERANCE_SS));
-        assertThat(displacedBeam.line().yAtSs(displacedFootprint.rightXSs()))
+            .isCloseTo(committedLeftYSs, within(TOLERANCE_SS));
+        assertThat(displacedBeam.outerEdgeYSs(BeamLevel.EIGHTH, displacedFootprint.rightXSs()))
             .as("the right end")
-            .isCloseTo(committedBeam.line().yAtSs(committedFootprint.rightXSs()), within(TOLERANCE_SS));
+            .isCloseTo(committedRightYSs, within(TOLERANCE_SS));
     }
 
     @Test
     void testABeamKeepsItsThickening() {
-        var line = beamedSong(List.of(quaver(-4, Stem.AUTO), quaver(4, Stem.AUTO))).getLine(0);
-        var laidOut = LaidOutBeam.of(line);
-        var committedBeam = laidOut.committedBeam();
+        var steep = LaidOutBeam.of(beamedPair(-4, 4));
+        var level = LaidOutBeam.of(beamedPair(0, 0));
+        var steepDepthSs = depthSs(steep.committedBeam());
 
-        assertThat(Math.abs(committedBeam.line().slope()))
-            .as("the thickening of the beam depends on its slope")
-            .isGreaterThan(STEEPEST_SLOPE_OF_THE_LEAST_THICKENING);
+        assertThat(steepDepthSs)
+            .as("the steep beam is deeper than a level one")
+            .isGreaterThan(depthSs(level.committedBeam()) + TOLERANCE_SS);
 
-        var displacedBeam = laidOut.displacedLayout().requireBeamLayout(laidOut.beam());
+        var committed = steep.committed();
+        var displaced = displaced(committed, displacementOf(committed, steep.line(), LEVELING_SHIFT_SS));
 
-        assertThat(depthSs(displacedBeam)).isCloseTo(depthSs(committedBeam), within(TOLERANCE_SS));
+        assertThat(depthSs(displaced.requireBeamLayout(steep.beam())))
+            .isCloseTo(steepDepthSs, within(TOLERANCE_SS));
     }
 
+    private static Line beamedPair(int firstStaffPosition, int lastStaffPosition) {
+        return beamedSong(List.of(quaver(firstStaffPosition, Stem.AUTO), quaver(lastStaffPosition, Stem.AUTO)))
+            .getLine(0);
+    }
+
+    /** The depth of a beam is the same at every X. */
     private static double depthSs(BeamLayout beam) {
-        var xSs = beam.line().originXSs();
-
-        return beam.innerEdgeYSs(BeamLevel.EIGHTH, xSs) - beam.outerEdgeYSs(BeamLevel.EIGHTH, xSs);
+        return Math.abs(beam.innerEdgeYSs(BeamLevel.EIGHTH, 0) - beam.outerEdgeYSs(BeamLevel.EIGHTH, 0));
     }
 
-    private static Stream<Arguments> markedLinesAndShifts() {
-        return markedLines().flatMap(
+    private static Stream<Arguments> linesWithDecorationsAndShifts() {
+        return Stream.concat(linesWithASpanMark(), linesWithMarksOfElements()).flatMap(
             markedLine -> DoubleStream.of(0, SHIFT_SS).mapToObj(shiftSs -> arguments(markedLine, shiftSs)));
     }
 
     @ParameterizedTest(name = "{0}, shift {1}")
-    @MethodSource("markedLinesAndShifts")
+    @MethodSource("linesWithDecorationsAndShifts")
     void testAMarkMovesSidewaysByTheShiftOfItsElementsAndKeepsItsWidth(MarkedLine markedLine, double shiftSs) {
         var line = markedLine.line().get();
         var committed = layOut(line);
         var committedMarks = decorationsIn(committed);
-        var untilIndex = endOfMovableElements(committed, line);
 
-        var displaced = displaced(committed, new ColumnDisplacement(0, untilIndex, shiftSs));
+        assertThat(committedMarks).as("the marks of the committed layout").isNotEmpty();
+
+        var displaced = displaced(
+            committed, new ColumnDisplacement(0, endOfMovableElements(committed, line), shiftSs));
 
         assertThat(decorationsIn(displaced)).allSatisfy((mark, layout) -> {
-            // A mark that ends at a pinned bar, which stays, changes its width.
-            if (mark instanceof Span<?> span && span.range().end() >= untilIndex) {
-                return;
-            }
-
             var committedLayout = committedMarks.get(mark);
 
             assertThat(committedLayout).isNotNull();
@@ -318,28 +362,93 @@ class DisplacedLayoutTest extends UnitTest {
         });
     }
 
-    /** The shorter shift leaves the melisma line cut, and the longer one leaves it whole. */
-    @ParameterizedTest
-    @ValueSource(doubles = {0.1, 30.0})
-    void testAMelismaLineThatTheNextSyllableCutsGrowsAsThatSyllableMovesAway(double shiftSs) {
-        var line = LineLayouts.songWithMelisma().getLine(0);
+    /**
+     * @param fromIndex    the first element that moves
+     * @param leftShiftSs  how far the left edge of the mark moves right
+     * @param rightShiftSs how far the right edge of the mark moves right
+     */
+    private record OneEndMovesCase(MarkedLine markedLine, int fromIndex, double leftShiftSs, double rightShiftSs) {
+
+        @Override
+        public String toString() {
+            return markedLine.description();
+        }
+    }
+
+    private static Stream<OneEndMovesCase> oneEndMovesCases() {
+        return Stream.concat(
+            linesWithASpanMark().map(
+                markedLine -> new OneEndMovesCase(markedLine, FIRST_MOVED_INDEX, 0, SHIFT_SS)),
+            Stream.of(new OneEndMovesCase(lineWithAnEndingThatAPinnedBarCloses(), 0, SHIFT_SS, 0)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("oneEndMovesCases")
+    void testASpanMarkChangesItsWidthWhenOnlyOneOfItsEndsMoves(OneEndMovesCase testCase) {
+        var line = testCase.markedLine().line().get();
         var committed = layOut(line);
-        var lastNote = line.getElement(LAST_MELISMA_INDEX);
-        var nextSyllable = line.getElement(SYLLABLE_AFTER_MELISMA_INDEX);
+        var committedMarks = decorationsIn(committed);
 
-        assertThat(melismaEndXSs(committed))
-            .as("the next syllable cuts the committed line")
-            .isLessThan(committed.requireElementColumn(lastNote).getNoteheadRightEdgeXSs() - TOLERANCE_SS);
+        assertThat(committedMarks.keySet()).as("the marks of the line").singleElement().isInstanceOf(Span.class);
 
-        var displaced = displaced(
-            committed, new ColumnDisplacement(SYLLABLE_AFTER_MELISMA_INDEX, line.elementCount(), shiftSs));
+        var displacement = new ColumnDisplacement(
+            testCase.fromIndex(), endOfMovableElements(committed, line), SHIFT_SS);
+        var displacedMarks = decorationsIn(displaced(committed, displacement));
+        var committedLayout = committedMarks.values().iterator().next();
+        var layout = displacedMarks.values().iterator().next();
 
-        var headRightXSs = displaced.requireElementColumn(lastNote).getNoteheadRightEdgeXSs();
-        var syllableLeftXSs = Objects.requireNonNull(displaced.getLyricBox(nextSyllable)).xSs();
+        assertThat(layout.xSs())
+            .as("the left edge")
+            .isCloseTo(committedLayout.xSs() + testCase.leftShiftSs(), within(TOLERANCE_SS));
+        assertThat(layout.xSs() + layout.widthSs())
+            .as("the right edge")
+            .isCloseTo(
+                committedLayout.xSs() + committedLayout.widthSs() + testCase.rightShiftSs(), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAMelismaLineStaysOneWordSpaceShortOfTheNextSyllableThatCutsIt() {
+        var ends = MelismaEnds.afterTheNextSyllableMovesBy(SHORT_SYLLABLE_SHIFT_SS);
         var wordSpaceSs = LYRIC_MEASUREMENT.metrics().widths().spaceWidthSs();
 
-        assertThat(melismaEndXSs(displaced))
-            .isCloseTo(Math.min(headRightXSs, syllableLeftXSs - wordSpaceSs), within(TOLERANCE_SS));
+        assertThat(ends.lineEndXSs())
+            .isCloseTo(ends.nextSyllableLeftXSs() - wordSpaceSs, within(TOLERANCE_SS))
+            .isLessThan(ends.noteheadRightXSs() - TOLERANCE_SS);
+    }
+
+    @Test
+    void testAMelismaLineEndsAtItsLastNoteheadOnceTheNextSyllableNoLongerCutsIt() {
+        var ends = MelismaEnds.afterTheNextSyllableMovesBy(LONG_SYLLABLE_SHIFT_SS);
+
+        assertThat(ends.lineEndXSs()).isCloseTo(ends.noteheadRightXSs(), within(TOLERANCE_SS));
+    }
+
+    /**
+     * Where a melisma line ends in a displaced layout, and what can end it.
+     *
+     * @param noteheadRightXSs the right edge of the last notehead of the melisma
+     */
+    private record MelismaEnds(double lineEndXSs, double noteheadRightXSs, double nextSyllableLeftXSs) {
+
+        /** Fails unless the next syllable cuts the melisma line of the committed layout. */
+        static MelismaEnds afterTheNextSyllableMovesBy(double shiftSs) {
+            var line = LineLayouts.songWithMelisma().getLine(0);
+            var committed = layOut(line);
+            var lastNote = line.getElement(LAST_MELISMA_INDEX);
+            var nextSyllable = line.getElement(SYLLABLE_AFTER_MELISMA_INDEX);
+
+            assertThat(melismaEndXSs(committed))
+                .as("the next syllable cuts the committed line")
+                .isLessThan(committed.requireElementColumn(lastNote).getNoteheadRightEdgeXSs() - TOLERANCE_SS);
+
+            var displaced = displaced(
+                committed, new ColumnDisplacement(SYLLABLE_AFTER_MELISMA_INDEX, line.elementCount(), shiftSs));
+
+            return new MelismaEnds(
+                melismaEndXSs(displaced),
+                displaced.requireElementColumn(lastNote).getNoteheadRightEdgeXSs(),
+                Objects.requireNonNull(displaced.getLyricBox(nextSyllable)).xSs());
+        }
     }
 
     @Test
@@ -372,7 +481,11 @@ class DisplacedLayoutTest extends UnitTest {
 
     /** Moves every element after the first, and leaves a pinned bar in place. */
     private static ColumnDisplacement displacementOf(LayoutResult committed, Line line) {
-        return new ColumnDisplacement(FIRST_MOVED_INDEX, endOfMovableElements(committed, line), SHIFT_SS);
+        return displacementOf(committed, line, SHIFT_SS);
+    }
+
+    private static ColumnDisplacement displacementOf(LayoutResult committed, Line line, double shiftSs) {
+        return new ColumnDisplacement(FIRST_MOVED_INDEX, endOfMovableElements(committed, line), shiftSs);
     }
 
     /** The index of a pinned bar, or the element count when no bar is pinned. */

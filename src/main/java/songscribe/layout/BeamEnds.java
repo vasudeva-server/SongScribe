@@ -30,9 +30,7 @@ public record BeamEnds(NoteElement first, NoteElement last) {
 
     /** The ends of the primary beam. */
     static BeamEnds of(Beam beam) {
-        var members = beam.members();
-
-        return new BeamEnds(members.getFirst().note(), members.getLast().note());
+        return new BeamEnds(beam.getAnchorElement(), beam.getEndElement());
     }
 
     /**
