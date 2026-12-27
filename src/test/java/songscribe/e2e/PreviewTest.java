@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.Cursor;
 import java.awt.Point;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -54,7 +55,6 @@ import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
-import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -135,7 +135,7 @@ class PreviewTest extends E2ETest {
     private boolean isPointerHidden() {
         return AppDriver.readOnEventThread(() -> app.showingComponentsOf(LineOverlayComponent.class)
             .stream()
-            .anyMatch(overlay -> overlay.getCursor() == UIUtils.HIDDEN_CURSOR));
+            .anyMatch(overlay -> overlay.getCursor().getType() == Cursor.CUSTOM_CURSOR));
     }
 
     @Test

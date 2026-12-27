@@ -58,6 +58,8 @@ import songscribe.message.notification.LintMarkWasHoveredNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.ToolTip;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
@@ -75,8 +77,6 @@ import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.util.GraphicsState;
-import songscribe.util.UIUtils;
-import songscribe.util.UIUtils.ToolTipSection;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
@@ -163,7 +163,7 @@ public class LineComponent extends ScoreComponent
         // getToolTipText(MouseEvent) answers per point, so no tooltip text is set; registering
         // is what makes the tooltip manager ask. It must stay after addMouseMotionListener above.
         ToolTipManager.sharedInstance().registerComponent(this);
-        UIUtils.keepToolTipsOpenWhileHovered(this);
+        ToolTip.keepOpenWhileHovered(this);
     }
 
     public Line getLine() {
@@ -810,13 +810,13 @@ public class LineComponent extends ScoreComponent
     }
 
     private String lintToolTipText(LintMark mark) {
-        var sections = new ArrayList<ToolTipSection>();
+        var sections = new ArrayList<ToolTip.Section>();
 
         for (var finding : getScoreView().getLintReport().findingsAt(mark)) {
-            sections.add(new ToolTipSection(finding.heading().text(), null, finding.description()));
+            sections.add(new ToolTip.Section(finding.heading().text(), null, finding.description()));
         }
 
-        return UIUtils.toolTipHtml(sections);
+        return new ToolTip(sections).html();
     }
 
     /**

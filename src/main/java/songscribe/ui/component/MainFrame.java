@@ -21,6 +21,7 @@
 package songscribe.ui.component;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -28,6 +29,7 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.KeyboardFocusManager;
+import java.awt.MouseInfo;
 import java.awt.Toolkit;
 import java.awt.desktop.AppForegroundEvent;
 import java.awt.desktop.AppForegroundListener;
@@ -47,6 +49,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -56,6 +59,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
+import javax.swing.text.JTextComponent;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
@@ -85,6 +89,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
+import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.UIAction;
@@ -99,7 +104,6 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
-import songscribe.util.UIUtils;
 
 public class MainFrame extends JFrame {
 
@@ -112,6 +116,12 @@ public class MainFrame extends JFrame {
 
     static final long MIN_SPLASH_DURATION_MS = 2_000;
     static final long MIDI_INIT_TIMEOUT_MS = 5_000;
+
+    private static final int PREWARM_DIALOG_WIDTH_VIEW_PX = 200;
+    private static final int PREWARM_DIALOG_HEIGHT_VIEW_PX = 100;
+
+    /** Far enough off every screen that the pre-warm dialog is never seen. */
+    private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
 
     private static long splashShownAtMs = 0;
     private static CountDownLatch midiReadyLatch = new CountDownLatch(0);
@@ -248,7 +258,7 @@ public class MainFrame extends JFrame {
         try {
             // Initialize the minimal theme (Regular font face + preferred family)
             // before showing the splash so it renders in Source Sans, not a fallback.
-            UIUtils.initMinimalTheme();
+            SongScribe.initMinimalTheme();
             showSplash();
 
             // Force a synchronous first paint so the splash appears immediately.
@@ -336,10 +346,66 @@ public class MainFrame extends JFrame {
 
         hideSplash();
         showWindow();
-        UIUtils.preWarmDialogPeer(this);
+        preWarmDialogPeer();
         LOG.info("Application UI ready");
 
         pendingStartupAction.run();
+    }
+
+    /** Shows and disposes a dialog off every screen, so the first dialog the user opens is quick. */
+    private void preWarmDialogPeer() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                var dummy = createPreWarmDialog();
+
+                SwingUtilities.invokeLater(dummy::dispose);
+            } catch (Exception e) {
+                // Never let pre-warming break startup
+                LOG.warn("Could not pre-warm the dialog peer", e);
+            }
+        });
+    }
+
+    private JDialog createPreWarmDialog() {
+        var dummy = new JDialog(this, "Pre-warm", false);
+        dummy.setResizable(false);
+        dummy.setSize(PREWARM_DIALOG_WIDTH_VIEW_PX, PREWARM_DIALOG_HEIGHT_VIEW_PX);
+
+        // Critical order: set location *and* make sure it's offscreen before any realization
+        dummy.setLocation(OFFSCREEN_COORDINATE_VIEW_PX, OFFSCREEN_COORDINATE_VIEW_PX);
+
+        // Optional but helps on some platforms: pack first (forces some peer init without showing)
+        dummy.pack();
+
+        dummy.setVisible(true);
+        return dummy;
+    }
+
+    /**
+     * Whether a text field of this window has the focus. False for one of a dialog, and for one
+     * that is no longer showing, such as an editor just removed from the window.
+     */
+    public boolean isEditingText() {
+        var focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+
+        return focusOwner instanceof JTextComponent textComponent
+            && textComponent.isShowing()
+            && SwingUtilities.getWindowAncestor(textComponent) == this;
+    }
+
+    /**
+     * @return {@code null} when this window has no focus, or the pointer is outside its root pane
+     */
+    public @Nullable Component componentUnderPointer() {
+        if (!isFocused()) {
+            return null;
+        }
+
+        var rootPane = getRootPane();
+        var point = MouseInfo.getPointerInfo().getLocation();
+        SwingUtilities.convertPointFromScreen(point, rootPane);
+
+        return SwingUtilities.getDeepestComponentAt(rootPane, point.x, point.y);
     }
 
     /**

@@ -39,8 +39,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.ThemeAwareMatteBorder;
-import songscribe.util.UIUtils;
 
 /**
  * The tabs of a dialog: a full-height sidebar that lists them, beside the tab that is selected.

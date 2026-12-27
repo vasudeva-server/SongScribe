@@ -29,10 +29,10 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.menu.TupletMenuItems;
-import songscribe.util.UIUtils;
 
 public class TupletPopupButton extends PopupMenuButton {
 
@@ -52,10 +52,9 @@ public class TupletPopupButton extends PopupMenuButton {
     protected void configureButtonFromAction(UIAction action) {
         super.configureButtonFromAction(action);
 
-        UIUtils.setToolTipText(
-            this,
-            new UIUtils.ToolTipSection(Strings.get(Strings.TOOLTIP_TUPLET_TITLE), null, Strings.get(Strings.TOOLTIP_TUPLET))
-        );
+        setToolTipText(ToolTip.of(new ToolTip.Section(
+            Strings.get(Strings.TOOLTIP_TUPLET_TITLE), null, Strings.get(Strings.TOOLTIP_TUPLET)
+        )).html());
     }
 
     @Override

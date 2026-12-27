@@ -235,7 +235,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23d because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
+| 26f4 | UI utilities | `util`: `UIUtils` | 🔄 | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23d because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25g + 25i + 25m | Activation gate, song document and starting mark prompt | `ui/component`: `ActivationGate`, `SongDocument`, `StartingMarkPrompt`; `message/notification`: `ApplicationDidBecomeActiveNotification`, `ApplicationDidEnterBackgroundNotification` | ⏳ | Components | *Independent.* `StartingMarkPrompt` reads `LocalizedMessage` and `OptionDialogs` (26c). `SongDocument` takes no type from another row. Above row 25r because `PreviewElementManager` handles the two notifications, and `PreviewElementInserter` reads `StartingMarkPrompt`. `ActivationGate` is the only poster of the notifications. |
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |

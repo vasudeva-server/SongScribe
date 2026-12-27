@@ -24,10 +24,10 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.util.UIUtils;
 
 public final class DeleteAction extends ScoreFocusedEditAction {
 
@@ -53,10 +53,8 @@ public final class DeleteAction extends ScoreFocusedEditAction {
             ),
         };
 
-        var rootPane = getMainFrame().getRootPane();
-
         for (var keystroke : keystrokes) {
-            UIUtils.registerActionKeystroke(rootPane, keystroke, this);
+            bindKeystroke(keystroke);
         }
     }
 

@@ -60,6 +60,7 @@ import songscribe.layout.TextBlock;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
@@ -72,7 +73,6 @@ import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
-import songscribe.util.UIUtils;
 
 final class SongSettingsAttributionTab extends BaseDialog.Tab {
 

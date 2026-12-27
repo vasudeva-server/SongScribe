@@ -40,11 +40,19 @@ public record ActionPresentation(
     @Nullable String tooltip
 ) {
 
-    /**
-     * @param source a tagged character of an icon font, or the file name of an SVG icon
-     * @param size the font size of a font icon, or the scaled size of an SVG icon
-     */
-    public record Icon(String source, int size) {}
+    /** The picture of an action. */
+    public sealed interface Icon {
+
+        /**
+         * A character of {@link songscribe.font.MusescoreIconFont}.
+         *
+         * @param text the character
+         */
+        record Glyph(String text, int fontSize) implements Icon {}
+
+        /** An SVG icon file, named by its file name. */
+        record Svg(String fileName, int scaledSize) implements Icon {}
+    }
 
     public static ActionPresentation named(String name) {
         return new ActionPresentation(name, null, null, null, null);
@@ -58,8 +66,12 @@ public record ActionPresentation(
         return new ActionPresentation(null, null, null, null, null);
     }
 
-    public ActionPresentation withIcon(String source, int size) {
-        return withIcon(new Icon(source, size));
+    public ActionPresentation withGlyphIcon(String text, int fontSize) {
+        return withIcon(new Icon.Glyph(text, fontSize));
+    }
+
+    public ActionPresentation withSvgIcon(String fileName, int scaledSize) {
+        return withIcon(new Icon.Svg(fileName, scaledSize));
     }
 
     public ActionPresentation withIcon(Icon image) {

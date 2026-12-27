@@ -33,11 +33,11 @@ import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
 import songscribe.font.TextMeasurement;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * Abstract base class for the components that draw the score view's song.

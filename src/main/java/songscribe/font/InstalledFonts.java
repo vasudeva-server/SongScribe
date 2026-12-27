@@ -28,12 +28,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.UIManager;
 
 import com.formdev.flatlaf.util.FontUtils;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.error.RuntimeError;
-import songscribe.util.UIUtils;
 
 /**
  * The faces installed on the host system, and the resolution of a stored font name to one of them.
@@ -103,10 +103,15 @@ public final class InstalledFonts {
         }
 
         if (font == null) {
-            font = UIUtils.getUIFont("Label.font");
+            font = labelFont();
         }
 
         return font.deriveFont((float) size);
+    }
+
+    /** Requires the look and feel to be installed. */
+    public static Font labelFont() {
+        return UIManager.getFont("Label.font");
     }
 
     /*

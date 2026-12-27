@@ -47,6 +47,7 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
@@ -60,7 +61,6 @@ import songscribe.ui.component.NumericTextField;
 import songscribe.ui.component.Rows;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
-import songscribe.util.UIUtils;
 
 final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettingsOutput>.ValidatingTab {
 

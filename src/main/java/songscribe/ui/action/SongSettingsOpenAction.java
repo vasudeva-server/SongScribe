@@ -28,7 +28,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.SongSettingsController;
 import songscribe.ui.dialog.SongSettingsDialog;
 
-import static songscribe.util.UIUtils.MENU_SHORTCUT_MASK;
+import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
 
 /**
  * Opens the Song Settings dialog.

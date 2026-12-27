@@ -39,7 +39,7 @@ public final class ModeAction extends ToggleUIAction {
             mainFrame,
             Mode.SELECT,
             ActionPresentation.named(Strings.get(Strings.ACTION_MODE_SELECT))
-                .withIcon("@\uF3D2", ICON_SIZE)
+                .withGlyphIcon("\uF3D2", ICON_SIZE)
                 .withCommand("select-mode")
                 .withTooltip(Strings.get(Strings.ACTION_MODE_SELECT_TOOLTIP))
         );
@@ -50,7 +50,7 @@ public final class ModeAction extends ToggleUIAction {
             mainFrame,
             Mode.EDIT,
             ActionPresentation.named(Strings.get(Strings.ACTION_MODE_EDIT))
-                .withIcon("@\uEF63", ICON_SIZE)
+                .withGlyphIcon("\uEF63", ICON_SIZE)
                 .withCommand("edit-mode")
                 .withTooltip(Strings.get(Strings.ACTION_MODE_EDIT_TOOLTIP))
         );

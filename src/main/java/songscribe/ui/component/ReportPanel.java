@@ -72,8 +72,8 @@ import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
 import songscribe.report.ReportRows;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * The Messages panel at the right side of the main window: lists what the song changed on its own

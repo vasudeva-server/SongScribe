@@ -26,7 +26,7 @@ import javax.swing.JDialog;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.util.UIUtils;
+import songscribe.ui.UsableArea;
 
 /**
  * Where the window of a dialog was, and how large, as it is kept between openings.
@@ -50,10 +50,10 @@ public record DialogGeometry(Point location, @Nullable Dimension size) {
             var width = Math.max(packedSize.width, size.width);
             var height = Math.max(packedSize.height, size.height);
             var bounds = new Rectangle(location, new Dimension(width, height));
-            window.setBounds(UIUtils.clampToScreen(bounds));
+            window.setBounds(UsableArea.at(bounds.getLocation()).clamp(bounds));
         } else {
             var bounds = new Rectangle(location, window.getSize());
-            window.setLocation(UIUtils.clampToScreen(bounds).getLocation());
+            window.setLocation(UsableArea.at(bounds.getLocation()).clamp(bounds).getLocation());
         }
     }
 }

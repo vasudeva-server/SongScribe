@@ -44,7 +44,7 @@ import songscribe.dom.StaffElement;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.FlatLafKey;
-import songscribe.util.UIUtils;
+import songscribe.ui.UIUtils;
 
 /**
  * Status bar pinned at the bottom of the main window. In insert mode, describes the current

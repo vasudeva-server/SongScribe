@@ -85,6 +85,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.action.UIAction;
@@ -103,7 +104,6 @@ import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletMenuState;
 import songscribe.undo.OpNames;
 import songscribe.util.Debounce;
-import songscribe.util.UIUtils;
 
 /**
  * Coordinates message handling for the ScoreView component, and carries out the edits that the

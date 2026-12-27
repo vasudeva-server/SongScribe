@@ -43,8 +43,8 @@ import org.slf4j.LoggerFactory;
 import songscribe.Version;
 import songscribe.error.RuntimeError;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 import songscribe.util.Utils;
 
 public class SplashWindow extends JWindow {

@@ -28,7 +28,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
 import java.util.LinkedHashMap;
@@ -676,8 +675,8 @@ public final class ScoreView
     }
 
     @Override
-    public @Nullable Window getWindow() {
-        return SwingUtilities.getWindowAncestor(this);
+    public boolean isEditingText() {
+        return MainFrame.getInstance().isEditingText();
     }
 
     public void setMode(Mode mode) {

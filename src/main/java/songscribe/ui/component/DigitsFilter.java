@@ -23,7 +23,7 @@ package songscribe.ui.component;
 import java.util.regex.Pattern;
 import javax.swing.text.BadLocationException;
 
-import songscribe.util.UIUtils;
+import songscribe.ui.UIUtils;
 
 /** Refuses an edit whose inserted text is not all digits, or that would pass a length limit. */
 final class DigitsFilter extends EditFilter {

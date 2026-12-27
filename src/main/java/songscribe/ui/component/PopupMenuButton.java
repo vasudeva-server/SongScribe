@@ -30,7 +30,6 @@ import javax.swing.JRadioButtonMenuItem;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.action.UIAction;
-import songscribe.util.UIUtils;
 
 /**
  * A {@link BasePopupButton} whose popup is a menu built from a list of actions.
@@ -121,6 +120,6 @@ public class PopupMenuButton extends BasePopupButton {
     }
 
     protected void configureButtonFromAction(UIAction action) {
-        UIUtils.configureButtonFromAction(this, action);
+        action.configureButton(this);
     }
 }

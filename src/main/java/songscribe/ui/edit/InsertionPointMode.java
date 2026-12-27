@@ -41,7 +41,6 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.InsertionMarkerOverlay;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.util.UIUtils;
 
 /**
  * The "pick a spot on a line" interaction, independent of what is put there.
@@ -152,7 +151,7 @@ public final class InsertionPointMode {
         syncTargetToMouse(placement);
 
         // The banner goes up after the target sync: a full-bleed overlay added first would
-        // shadow the score from UIUtils.getComponentUnderMouse.
+        // shadow the score from MainFrame.componentUnderPointer.
         raiseOverlay(placement);
     }
 
@@ -193,7 +192,7 @@ public final class InsertionPointMode {
     }
 
     private void syncTargetToMouse(PendingPlacement placement) {
-        var component = UIUtils.getComponentUnderMouse();
+        var component = MainFrame.getInstance().componentUnderPointer();
 
         if (!(component instanceof LineComponent lineComponent)) {
             return;

@@ -27,19 +27,18 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.Toolbar;
-import songscribe.util.UIUtils;
 
 public class ToolbarToggleButton extends JToggleButton {
 
     public ToolbarToggleButton(@Nullable UIAction action) {
         super(action);
-        UIUtils.initToolbarButton(this, Toolbar.BUTTON_DIMENSION);
+        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
     }
 
     @Override
     protected void configurePropertiesFromAction(Action a) {
-        if (a instanceof UIAction) {
-            UIUtils.configureButtonFromAction(this, (UIAction) a);
+        if (a instanceof UIAction uiAction) {
+            uiAction.configureButton(this);
         } else {
             super.configurePropertiesFromAction(a);
         }
@@ -50,7 +49,7 @@ public class ToolbarToggleButton extends JToggleButton {
         super.actionPropertyChanged(action, propertyName);
 
         if (action instanceof UIAction uiAction) {
-            UIUtils.handleActionPropertyChange(this, uiAction, propertyName);
+            uiAction.buttonDidFollow(this, propertyName);
         }
     }
 }

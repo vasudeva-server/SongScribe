@@ -128,11 +128,11 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
      */
     public static String iconText(Accidental accidental) {
         return switch (accidental) {
-            case FLAT -> "@\uF388";
-            case DOUBLE_FLAT -> "@\uF389";
-            case NATURAL -> "@\uF387";
-            case SHARP -> "@\uF386";
-            case DOUBLE_SHARP -> "@\uF38A";
+            case FLAT -> "\uF388";
+            case DOUBLE_FLAT -> "\uF389";
+            case NATURAL -> "\uF387";
+            case SHARP -> "\uF386";
+            case DOUBLE_SHARP -> "\uF38A";
         };
     }
 
@@ -147,7 +147,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
     }
 
     private static ActionPresentation presentation(Accidental accidental) {
-        return ActionPresentation.named(Strings.get(nameKey(accidental))).withIcon(iconText(accidental), ICON_SIZE_PT);
+        return ActionPresentation.named(Strings.get(nameKey(accidental))).withGlyphIcon(iconText(accidental), ICON_SIZE_PT);
     }
 
     private AccidentalAction(

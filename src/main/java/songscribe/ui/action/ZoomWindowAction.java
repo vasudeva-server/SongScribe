@@ -26,8 +26,8 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * The window zoom, as a double click on the title bar does; {@link ZoomAction} is the score zoom.

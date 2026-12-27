@@ -28,12 +28,12 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomController;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.util.UIUtils;
 
 public final class ZoomAction extends UIAction {
 
@@ -49,7 +49,7 @@ public final class ZoomAction extends UIAction {
         return new ZoomAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_IN))
-                .withIcon("@\uEF18", ZOOM_ICON_SIZE)
+                .withGlyphIcon("\uEF18", ZOOM_ICON_SIZE)
                 .withCommand("zoom-in")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomIn,
@@ -61,7 +61,7 @@ public final class ZoomAction extends UIAction {
         return new ZoomAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_OUT))
-                .withIcon("@\uEF16", ZOOM_ICON_SIZE)
+                .withGlyphIcon("\uEF16", ZOOM_ICON_SIZE)
                 .withCommand("zoom-out")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomOut,

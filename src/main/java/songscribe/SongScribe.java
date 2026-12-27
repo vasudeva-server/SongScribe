@@ -19,22 +19,30 @@
  */
 package songscribe;
 
+import java.awt.RenderingHints;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.extras.FlatInspector;
+import com.formdev.flatlaf.extras.FlatUIDefaultsInspector;
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
 import songscribe.error.RuntimeError;
+import songscribe.font.LocalFonts;
+import songscribe.font.SourceSans3Font;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.MusicXmlWriter;
+import songscribe.ui.AppearanceManager;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.util.UIUtils;
+import songscribe.util.LogUtils;
 
 public final class SongScribe {
 
@@ -179,7 +187,7 @@ public final class SongScribe {
         // Enable anti-aliasing for fonts. Like the macOS properties above, these are
         // read during AWT/Swing initialization, so they must be set on the main thread
         // before the toolkit starts. The macOS toolkit does not read
-        // awt.useSystemAAFontSettings; UIUtils.initMinimalTheme sets the hint there.
+        // awt.useSystemAAFontSettings; initMinimalTheme sets the hint there.
         System.setProperty("swing.aatext", "true");
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("apple.awt.textantialiasing", "true");
@@ -197,13 +205,40 @@ public final class SongScribe {
         SwingUtilities.invokeLater(() -> MainFrame.main(args));
     }
 
+    public static void initMinimalTheme() {
+        // Every component measures its text under the antialiasing hint it gets from the UI
+        // defaults. On macOS the toolkit suggests LCD, which FlatLaf passes on, but macOS paints
+        // grayscale text, whose glyph widths differ: text measured under LCD paints wider than
+        // its component and covers the right padding. A developer default outranks the hint
+        // of every look and feel, so it holds across theme changes.
+        if (SystemInfo.isMacOS) {
+            UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        }
+
+        SourceSans3Font.installRegular();
+
+        FlatLaf.setPreferredFontFamily(SourceSans3Font.FAMILY);
+
+        AppearanceManager.init();
+
+        if (LogUtils.isDebugRun()) {
+            FlatUIDefaultsInspector.install("ctrl shift alt Y");
+            FlatInspector.install("ctrl shift alt X");
+        }
+    }
+
+    private static void installEagerFonts() {
+        SourceSans3Font.installRemaining();
+        LocalFonts.install("TiroBangla-Regular.ttf");
+    }
+
     /**
-     * Requires {@link UIUtils#initMinimalTheme} to have run. Call it once per process: each call
+     * Requires {@link #initMinimalTheme} to have run. Call it once per process: each call
      * constructs a {@code PreviewElementManager}, which registers for the life of the process and
      * cannot be removed, so a second call makes every preview update run twice.
      */
     public static MainFrame buildMainWindow() {
-        UIUtils.installEagerFonts();
+        installEagerFonts();
 
         var mainFrame = MainFrame.getInstance();
 

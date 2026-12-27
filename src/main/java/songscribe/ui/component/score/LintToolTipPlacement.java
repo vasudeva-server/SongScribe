@@ -24,10 +24,11 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
 import javax.swing.JComponent;
 import javax.swing.JToolTip;
 import javax.swing.SwingUtilities;
+
+import songscribe.ui.UsableArea;
 
 /**
  * Where the tooltip of a lint mark goes. A mark's tooltip shows at the same place whether the
@@ -75,7 +76,9 @@ final class LintToolTipPlacement {
         toolTip.setTipText(text);
 
         var locationOnScreenViewPx = arrange(new Request(
-            itemOnScreenViewPx, toolTip.getPreferredSize(), usableScreenViewPx(component)));
+            itemOnScreenViewPx,
+            toolTip.getPreferredSize(),
+            UsableArea.of(component.getGraphicsConfiguration()).area()));
 
         return new Placed(toolTip, locationOnScreenViewPx);
     }
@@ -117,15 +120,4 @@ final class LintToolTipPlacement {
         return Math.max(minViewPx, Math.min(positionViewPx, maxViewPx));
     }
 
-    private static Rectangle usableScreenViewPx(Component component) {
-        var configuration = component.getGraphicsConfiguration();
-        var screenViewPx = configuration.getBounds();
-        var screenInsetsViewPx = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
-
-        return new Rectangle(
-            screenViewPx.x + screenInsetsViewPx.left,
-            screenViewPx.y + screenInsetsViewPx.top,
-            screenViewPx.width - screenInsetsViewPx.left - screenInsetsViewPx.right,
-            screenViewPx.height - screenInsetsViewPx.top - screenInsetsViewPx.bottom);
-    }
 }

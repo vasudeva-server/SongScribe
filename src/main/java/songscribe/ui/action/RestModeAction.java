@@ -42,7 +42,7 @@ public final class RestModeAction extends ToggleUIAction implements UIAction.Ref
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_REST_MODE))
-                .withIcon("@\uF371", 22)
+                .withGlyphIcon("\uF371", 22)
                 .withCommand("rest-mode")
                 .withTooltip(Strings.get(Strings.ACTION_REST_MODE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0)),

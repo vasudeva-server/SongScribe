@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.LineBudget;
 import songscribe.dom.TextRule;
-import songscribe.util.UIUtils;
+import songscribe.ui.UIUtils;
 
 /**
  * A filter that holds its document to a fixed number of lines, of which only the last may be

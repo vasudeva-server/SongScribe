@@ -25,10 +25,10 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.dom.OpName;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.util.UIUtils;
 
 public final class CutAction extends ScoreFocusedEditAction {
 

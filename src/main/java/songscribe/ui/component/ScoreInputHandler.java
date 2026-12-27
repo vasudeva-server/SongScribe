@@ -33,20 +33,19 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
-import javax.swing.ActionMap;
-import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
 import songscribe.dom.ElementRangeInLine;
+import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.Mode;
+import songscribe.ui.UIUtils;
 import songscribe.ui.action.ToggleNotationAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PitchShifter;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
-import songscribe.util.UIUtils;
 
 /**
  * Handles mouse and keyboard input that lands on the {@link ScoreView} itself rather
@@ -126,9 +125,7 @@ public final class ScoreInputHandler extends KeyAdapter
                 // a second Escape then falls through to the deselect below.
                 EditModeManager.getInsertionPointMode().cancel();
             } else if (callback.isInSelectMode()) {
-                var window = callback.getWindow();
-
-                if (window == null || !UIUtils.isEditingTextIn(window)) {
+                if (!callback.isEditingText()) {
                     callback.clearSelection();
                 }
             }
@@ -154,11 +151,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
     Map<KeyStroke, Object> installKeyBindings(JComponent component) {
         var bindings = new LinkedHashMap<KeyStroke, Object>();
-        var keyBindings = new KeyBindings(
-            bindings,
-            component.getInputMap(JComponent.WHEN_FOCUSED),
-            component.getActionMap()
-        );
+        var keyBindings = new KeyBindings(bindings, component);
 
         for (var keyCode : KEY_CODES) {
             registerBinding(keyBindings, KeyStroke.getKeyStroke(keyCode, 0));
@@ -187,13 +180,12 @@ public final class ScoreInputHandler extends KeyAdapter
      * @param bindings every keystroke bound, with the key that the input map and the action map
      *     share for it
      */
-    private record KeyBindings(Map<? super KeyStroke, Object> bindings, InputMap inputMap, ActionMap actionMap) {
+    private record KeyBindings(Map<? super KeyStroke, Object> bindings, JComponent component) {
 
         void register(KeyStroke keyStroke, Action action) {
             var actionKey = new Object();
             bindings.put(keyStroke, actionKey);
-            inputMap.put(keyStroke, actionKey);
-            actionMap.put(actionKey, action);
+            new ComponentKeyBinding(ComponentKeyBinding.Scope.FOCUSED, keyStroke, actionKey, action).bindTo(component);
         }
     }
 

@@ -28,6 +28,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 
 import songscribe.Strings;
 import songscribe.binding.Property;
@@ -35,8 +36,8 @@ import songscribe.font.DocumentFont;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * Factory for the reusable "font setting" row, which knows nothing about any particular tab or
@@ -45,6 +46,8 @@ import songscribe.util.UIUtils;
  * this row.
  */
 final class FontSettingRow {
+
+    private static final String COMPONENT_BORDER_COLOR_KEY = "Component.borderColor";
 
     private FontSettingRow() {
     }
@@ -126,7 +129,7 @@ final class FontSettingRow {
     static DescriptionLabel createFontDescriptionLabel() {
         var label = new DescriptionLabel();
         label.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UIUtils.getComponentBorderColor()),
+            BorderFactory.createLineBorder(UIManager.getColor(COMPONENT_BORDER_COLOR_KEY)),
             UIUtils.spacingBorder(FlatLafKey.DIALOG_SONG_SETTINGS_FONT_LABEL_PADDING)
         ));
         return label;

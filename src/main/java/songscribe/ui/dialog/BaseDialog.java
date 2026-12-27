@@ -45,9 +45,10 @@ import songscribe.binding.Bindings;
 import songscribe.checks.RequiresTestName;
 import songscribe.checks.TestNames;
 import songscribe.lifecycle.Disposable;
+import songscribe.ui.DialogWindows;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * A window of the application, owned by the main frame.
@@ -179,7 +180,7 @@ public abstract class BaseDialog implements Disposable {
             }
         );
 
-        UIUtils.addStandardDialogKeyBindings(dialog);
+        DialogWindows.addCloseKeys(dialog);
 
         dialog.setContentPane(contentPanel);
 
@@ -215,7 +216,7 @@ public abstract class BaseDialog implements Disposable {
         if (geometry != null) {
             geometry.applyTo(dialog);
         } else {
-            UIUtils.positionDialog(dialog, mainFrame);
+            DialogWindows.position(dialog, mainFrame);
         }
 
         // Force layout commitment before showing to prevent flash on first display

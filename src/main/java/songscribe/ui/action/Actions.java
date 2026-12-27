@@ -36,9 +36,8 @@ import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.util.UIUtils;
 
-import static songscribe.util.UIUtils.MENU_SHORTCUT_MASK;
+import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
 
 /**
  * A repository for global action-related constants and action groups.
@@ -328,11 +327,8 @@ public final class Actions {
 
         // Cmd+Shift+= is a secondary accelerator for zoom-in (alongside Cmd+=), matching
         // the common "=" / "+" key ambiguity across keyboard layouts.
-        UIUtils.registerActionKeystroke(
-            mainFrame.getRootPane(),
-            KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK),
-            ZOOM_IN_ACTION
-        );
+        ZOOM_IN_ACTION.bindKeystroke(
+            KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK));
 
         appMenuActions = registeredActions.stream()
             .filter(AppMenuAction.class::isInstance)

@@ -1,6 +1,6 @@
 # Key Change
 
-Exercises: `KeyChangeDialog`, `KeyCellRenderer`, `UIUtils.fitPopupToScreen`
+Exercises: `KeyChangeDialog`, `KeyCellRenderer`, `KeyCellRenderer.fitPopupToScreen`
 
 ## The popup fits the display
 

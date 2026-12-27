@@ -38,12 +38,12 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.ZoomStatusBarPanel;
-import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

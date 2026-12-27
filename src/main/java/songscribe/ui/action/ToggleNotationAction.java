@@ -51,7 +51,7 @@ public final class ToggleNotationAction extends UIAction {
         return new ToggleNotationAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_BEAM_TOGGLE))
-                .withIcon("beam.svg", 28)
+                .withSvgIcon("beam.svg", 28)
                 .withCommand("toggle-beam")
                 .withTooltip(Strings.get(Strings.ACTION_BEAM_TOGGLE_TOOLTIP))
                 .withAccelerator(BEAM_KEYSTROKE),
@@ -73,7 +73,7 @@ public final class ToggleNotationAction extends UIAction {
         return new ToggleNotationAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_TIE_TOGGLE))
-                .withIcon("@\uF373", 20)
+                .withGlyphIcon("\uF373", 20)
                 .withCommand("toggle-tie")
                 .withTooltip(Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP))
                 .withAccelerator(TIE_KEYSTROKE),
@@ -97,7 +97,7 @@ public final class ToggleNotationAction extends UIAction {
         return new ToggleNotationAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE))
-                .withIcon("connecting-glissando.svg", 26)
+                .withSvgIcon("connecting-glissando.svg", 26)
                 .withCommand("toggle-glissando")
                 .withTooltip(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP))
                 .withAccelerator(GLISSANDO_KEYSTROKE),
@@ -121,7 +121,7 @@ public final class ToggleNotationAction extends UIAction {
         return new ToggleNotationAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_FALL_TOGGLE))
-                .withIcon("fall.svg", 26)
+                .withSvgIcon("fall.svg", 26)
                 .withCommand("toggle-fall")
                 .withTooltip(Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP))
                 .withAccelerator(FALL_KEYSTROKE),

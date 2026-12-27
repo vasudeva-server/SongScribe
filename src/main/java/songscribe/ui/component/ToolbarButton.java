@@ -20,24 +20,28 @@
 
 package songscribe.ui.component;
 
+import java.awt.Dimension;
 import javax.swing.Action;
 import javax.swing.JButton;
 
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.Toolbar;
-import songscribe.util.UIUtils;
 
 public class ToolbarButton extends JButton {
 
     public ToolbarButton(UIAction action) {
+        this(action, Toolbar.BUTTON_DIMENSION);
+    }
+
+    protected ToolbarButton(UIAction action, Dimension size) {
         super(action);
-        UIUtils.initToolbarButton(this, Toolbar.BUTTON_DIMENSION);
+        Toolbar.initButton(this, size);
     }
 
     @Override
     protected void configurePropertiesFromAction(Action a) {
-        if (a instanceof UIAction) {
-            UIUtils.configureButtonFromAction(this, (UIAction) a);
+        if (a instanceof UIAction uiAction) {
+            uiAction.configureButton(this);
         } else {
             super.configurePropertiesFromAction(a);
         }
@@ -48,7 +52,7 @@ public class ToolbarButton extends JButton {
         super.actionPropertyChanged(action, propertyName);
 
         if (action instanceof UIAction uiAction) {
-            UIUtils.handleActionPropertyChange(this, uiAction, propertyName);
+            uiAction.buttonDidFollow(this, propertyName);
         }
     }
 }

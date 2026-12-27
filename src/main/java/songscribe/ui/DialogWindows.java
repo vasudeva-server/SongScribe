@@ -1,0 +1,93 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.ui;
+
+import java.awt.Component;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import javax.swing.JDialog;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+
+import org.jspecify.annotations.Nullable;
+
+/** What every dialog of the app gets: where it opens, and the keys that close it. */
+public final class DialogWindows {
+
+    private static final int SCREEN_MARGIN_VIEW_PX = 20;
+
+    private static final double DIALOG_CENTER_HEIGHT_FRACTION = 0.375;
+
+    private static final String CLOSE_ACTION_KEY = "action:WINDOW_CLOSING";
+
+    private DialogWindows() {
+    }
+
+    /**
+     * A dialog larger than the usable screen less {@value #SCREEN_MARGIN_VIEW_PX} view pixels on
+     * each side is shrunk to fit.
+     *
+     * @param parent {@code null} to place the dialog on the screen instead of over a window
+     */
+    public static void position(JDialog dialog, @Nullable Component parent) {
+        var window = getParentWindow(parent);
+        var screen = UsableArea.ofScreenOf(window).area();
+        var anchor = window != null ? window.getBounds() : screen;
+        var size = dialog.getSize();
+
+        var x = anchor.x + (anchor.width - size.width) / 2;
+        var y = anchor.y + (int) Math.round(anchor.height * DIALOG_CENTER_HEIGHT_FRACTION) - size.height / 2;
+
+        var marginedScreen = new Rectangle(screen);
+        marginedScreen.grow(-SCREEN_MARGIN_VIEW_PX, -SCREEN_MARGIN_VIEW_PX);
+
+        dialog.setBounds(new UsableArea(marginedScreen).clamp(new Rectangle(x, y, size.width, size.height)));
+    }
+
+    /** Escape, and the menu shortcut with W, ask {@code dialog} to close. */
+    public static void addCloseKeys(JDialog dialog) {
+        Runnable dispatchClosing = () -> dialog.dispatchEvent(
+            new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING)
+        );
+
+        var rootPane = dialog.getRootPane();
+        var keyStrokes = new KeyStroke[] {
+            KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+            KeyStroke.getKeyStroke(KeyEvent.VK_W, UIUtils.MENU_SHORTCUT_MASK),
+        };
+
+        for (var keyStroke : keyStrokes) {
+            ComponentKeyBinding.running(
+                ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, keyStroke, CLOSE_ACTION_KEY, dispatchClosing
+            ).bindTo(rootPane);
+        }
+    }
+
+    private static @Nullable Window getParentWindow(@Nullable Component parent) {
+        if (parent instanceof Window window) {
+            return window;
+        }
+
+        return parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
+    }
+}

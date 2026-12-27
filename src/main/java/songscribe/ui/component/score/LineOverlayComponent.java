@@ -23,7 +23,10 @@ package songscribe.ui.component.score;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
@@ -31,7 +34,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.smufl.BBox;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
@@ -52,6 +54,14 @@ public abstract class LineOverlayComponent extends JComponent {
      * into {@link PlacedInk#boundsSs}, and this pad must never be relied on to absorb it.
      */
     private static final int INK_PAD_VIEW_PX = 1;
+
+    /** {@code null} when headless, where the toolkit makes no cursor. */
+    private static final @Nullable Cursor HIDDEN_CURSOR = GraphicsEnvironment.isHeadless()
+        ? null
+        : Toolkit.getDefaultToolkit().createCustomCursor(
+            new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB),
+            new Point(),
+            "hidden-cursor");
 
     private OverlayHost host;
 
@@ -166,7 +176,7 @@ public abstract class LineOverlayComponent extends JComponent {
         // Both cursors are necessary: the host covers the line, but over this overlay's ink the
         // overlay is the deepest component under the pointer, and Swing takes the cursor from it
         // even though it has no mouse listener.
-        setCursor(hides ? UIUtils.HIDDEN_CURSOR : null);
+        setCursor(hides ? HIDDEN_CURSOR : null);
         updateHostCursor();
     }
 
@@ -299,7 +309,7 @@ public abstract class LineOverlayComponent extends JComponent {
             }
         }
 
-        hostComponent.setCursor(hideCursor ? UIUtils.HIDDEN_CURSOR : null);
+        hostComponent.setCursor(hideCursor ? HIDDEN_CURSOR : null);
     }
 
     private void forgetCachedGeometry() {

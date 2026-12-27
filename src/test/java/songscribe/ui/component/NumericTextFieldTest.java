@@ -31,7 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
-import songscribe.util.UIUtils;
+import songscribe.ui.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;

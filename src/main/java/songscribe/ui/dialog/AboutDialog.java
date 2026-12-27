@@ -53,13 +53,13 @@ import songscribe.checks.TestName;
 import songscribe.checks.TestNames;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
+import songscribe.ui.DialogWindows;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.ActivationGate;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SplashWindow;
-import songscribe.util.UIUtils;
 
 /**
  * The splash artwork shown on demand, with the web and acknowledgement links added below it.
@@ -151,7 +151,7 @@ public final class AboutDialog extends JDialog {
 
         setContentPane(content);
         pack();
-        UIUtils.positionDialog(this, mainFrame);
+        DialogWindows.position(this, mainFrame);
         subscription = new MessageSubscription(this);
     }
 

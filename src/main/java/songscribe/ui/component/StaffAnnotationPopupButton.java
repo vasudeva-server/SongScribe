@@ -21,19 +21,17 @@
 package songscribe.ui.component;
 
 import songscribe.Strings;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 public class StaffAnnotationPopupButton extends PopupMenuButton {
 
     public StaffAnnotationPopupButton() {
         super(Actions.STAFF_ANNOTATION_ACTIONS, null);
         setIcon(GraphicUtils.getScaledThemedSVGIcon("plus.svg", 20));
-        UIUtils.setToolTipText(
-            this,
-            new UIUtils.ToolTipSection(
-                Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), null, Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS))
-        );
+        setToolTipText(ToolTip.of(new ToolTip.Section(
+            Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), null, Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS)
+        )).html());
     }
 }

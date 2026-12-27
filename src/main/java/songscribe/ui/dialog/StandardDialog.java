@@ -36,10 +36,10 @@ import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
-import songscribe.util.UIUtils;
 
 /**
  * A dialog with OK and Cancel, and a Remove button when its operations offer one.

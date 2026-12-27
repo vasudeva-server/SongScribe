@@ -49,7 +49,7 @@ public final class EditLyricAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_LYRIC))
-                .withIcon("@\uEF6E", 22)
+                .withGlyphIcon("\uEF6E", 22)
                 .withCommand("edit-lyric")
                 .withTooltip(Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(VK_L, META_DOWN_MASK)),

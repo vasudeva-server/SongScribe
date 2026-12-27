@@ -24,9 +24,9 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 public final class RewindAction extends SequencerAction {
 
@@ -40,7 +40,7 @@ public final class RewindAction extends SequencerAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_PLAY_REWIND))
-                .withIcon("@\uF448", ICON_SIZE)
+                .withGlyphIcon("\uF448", ICON_SIZE)
                 .withCommand("rewind")
                 .withTooltip(Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, UIUtils.MENU_SHORTCUT_MASK)),

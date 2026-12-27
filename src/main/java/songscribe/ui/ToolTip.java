@@ -1,0 +1,136 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.ui;
+
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
+import java.util.Objects;
+import java.util.StringJoiner;
+import javax.swing.Action;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.ToolTipManager;
+
+import org.jspecify.annotations.Nullable;
+
+import songscribe.util.Utils;
+
+/** A tooltip of the app: sections, each shown below the one before it. */
+public record ToolTip(List<Section> sections) {
+
+    private static final String SECTION_SEPARATOR = "<br><br>";
+
+    public ToolTip {
+        sections = List.copyOf(sections);
+    }
+
+    public static ToolTip of(Section section) {
+        return new ToolTip(List.of(section));
+    }
+
+    /**
+     * Gives {@code component} the tooltip of {@code action}, or none when the action has no
+     * description.
+     *
+     * @param action has a name when it has a description
+     */
+    public static void describe(JComponent component, Action action) {
+        var tip = (String) action.getValue(Action.SHORT_DESCRIPTION);
+
+        if (tip != null) {
+            var name = (String) Objects.requireNonNull(action.getValue(Action.NAME));
+            var accelerator = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
+            tip = of(new Section(name, accelerator, tip)).html();
+        }
+
+        component.setToolTipText(tip);
+    }
+
+    /** While the pointer is over {@code component}, the longer delay applies to every tooltip of the app. */
+    public static void keepOpenWhileHovered(JComponent component) {
+        component.addMouseListener(ToolTipHold.INSTANCE);
+    }
+
+    /** The text to give Swing as the tooltip of a component. */
+    public String html() {
+        var html = new StringJoiner(SECTION_SEPARATOR, "<html>", "</html>");
+
+        for (var section : sections) {
+            html.add(section.html());
+        }
+
+        return html.toString();
+    }
+
+    /**
+     * All three are plain text: a {@code <}, {@code >} or {@code &} shows as itself.
+     *
+     * @param accelerator {@code null} for none
+     */
+    public record Section(String heading, @Nullable KeyStroke accelerator, String description) {
+
+        private String html() {
+            var html = "<strong>" + UIUtils.plainTextHtml(heading) + "</strong>";
+
+            if (accelerator != null) {
+                var modifiers = Utils.getPlatformModifiersString(accelerator);
+                var keyName = Utils.getPlatformKeyString(accelerator);
+                html += "&nbsp;&nbsp;(" + UIUtils.plainTextHtml(modifiers + keyName) + ')';
+            }
+
+            return html + "<br>" + UIUtils.plainTextHtml(description);
+        }
+    }
+
+    /**
+     * One instance serves every component, so a pointer that moves from one such component into
+     * another keeps the delay held and restores the delay that was in force before the first.
+     * Swing sends no exit to a component removed under the pointer; the delay then stays held
+     * until the pointer exits the next such component it enters.
+     */
+    private static final class ToolTipHold extends MouseAdapter {
+
+        private static final ToolTipHold INSTANCE = new ToolTipHold();
+
+        /** {@code null} while no delay is held. */
+        private @Nullable Integer restoredDismissDelay = null;
+
+        @Override
+        public void mouseEntered(MouseEvent event) {
+            if (restoredDismissDelay == null) {
+                var toolTipManager = ToolTipManager.sharedInstance();
+                restoredDismissDelay = toolTipManager.getDismissDelay();
+                toolTipManager.setDismissDelay(Integer.MAX_VALUE);
+            }
+        }
+
+        @Override
+        public void mouseExited(MouseEvent event) {
+            var delay = restoredDismissDelay;
+
+            if (delay != null) {
+                ToolTipManager.sharedInstance().setDismissDelay(delay);
+                restoredDismissDelay = null;
+            }
+        }
+    }
+}

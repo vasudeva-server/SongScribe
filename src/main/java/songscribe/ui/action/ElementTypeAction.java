@@ -66,7 +66,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.GRACE_QUAVER, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_GRACE))
-                .withIcon("grace.svg", 26)
+                .withSvgIcon("grace.svg", 26)
                 .withCommand("duration-grace-eighth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_GRACE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, 0)),
@@ -79,7 +79,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.DEMI_SEMIQUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND))
-                .withIcon("@\uF36B", 18)
+                .withGlyphIcon("\uF36B", 18)
                 .withCommand("duration-thirty-second")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1, 0)),
@@ -92,7 +92,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.SEMIQUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_SIXTEENTH))
-                .withIcon("@\uF36A", 18)
+                .withGlyphIcon("\uF36A", 18)
                 .withCommand("duration-sixteenth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_2, 0)),
@@ -105,7 +105,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.QUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_EIGHTH))
-                .withIcon("@\uF369", 18)
+                .withGlyphIcon("\uF369", 18)
                 .withCommand("duration-eighth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_EIGHTH_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_3, 0)),
@@ -118,7 +118,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.CROTCHET, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_QUARTER))
-                .withIcon("@\uF368", 18)
+                .withGlyphIcon("\uF368", 18)
                 .withCommand("duration-quarter")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_QUARTER_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_4, 0)),
@@ -131,7 +131,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.MINIM, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_HALF))
-                .withIcon("@\uF367", 18)
+                .withGlyphIcon("\uF367", 18)
                 .withCommand("duration-half")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_HALF_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_5, 0)),
@@ -144,7 +144,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.DURATION, ElementType.SEMIBREVE, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_WHOLE))
-                .withIcon("@\uF366", 18)
+                .withGlyphIcon("\uF366", 18)
                 .withCommand("duration-whole")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_WHOLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_6, 0)),
@@ -157,7 +157,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.REPEAT_LEFT, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT))
-                .withIcon("@\uEF68", 24)
+                .withGlyphIcon("\uEF68", 24)
                 .withCommand("left-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_L, 0)),
@@ -170,7 +170,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.REPEAT_RIGHT, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_RIGHT))
-                .withIcon("@\uF345", 24)
+                .withGlyphIcon("\uF345", 24)
                 .withCommand("right-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_RIGHT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK)),
@@ -183,7 +183,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.REPEAT_LEFT_RIGHT, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT))
-                .withIcon("@\uF34B", 24)
+                .withGlyphIcon("\uF34B", 24)
                 .withCommand("left-right-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP)),
             NON_DURATION_FLAGS
@@ -195,7 +195,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.DOUBLE_BARLINE, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_DOUBLE))
-                .withIcon("@\uF347", 24)
+                .withGlyphIcon("\uF347", 24)
                 .withCommand("double-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, 0)),
@@ -208,7 +208,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.SINGLE_BARLINE, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_SINGLE))
-                .withIcon("@\uF346", 24)
+                .withGlyphIcon("\uF346", 24)
                 .withCommand("single-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_SINGLE_TOOLTIP)),
             NON_DURATION_FLAGS

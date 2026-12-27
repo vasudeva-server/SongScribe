@@ -26,10 +26,10 @@ import java.util.List;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.ZoomController;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * Jumps the score zoom straight to one {@link ZoomStop}.

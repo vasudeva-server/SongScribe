@@ -81,13 +81,14 @@ import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
+import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
-import songscribe.util.UIUtils;
 
 /**
  * In-place lyric editor overlay, editing the active-script lyric of a single
@@ -691,7 +692,7 @@ public final class LyricEditor extends BaseTextField {
     }
 
     private void bindKey(KeyStroke keyStroke, String actionKey, Runnable handler) {
-        UIUtils.bindKey(this, new UIUtils.KeyBinding(WHEN_FOCUSED, keyStroke, actionKey, handler));
+        ComponentKeyBinding.running(ComponentKeyBinding.Scope.FOCUSED, keyStroke, actionKey, handler).bindTo(this);
     }
 
     public void recomputeBounds() {

@@ -38,7 +38,7 @@ public final class StemDirectionAction extends UIAction {
         return new StemDirectionAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_STEM_FLIP))
-                .withIcon("@\uF374", FLIP_ICON_SIZE)
+                .withGlyphIcon("\uF374", FLIP_ICON_SIZE)
                 .withCommand("flip-stem-direction")
                 .withTooltip(Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP)),
             MusicEditOperations::flipStemDirection,

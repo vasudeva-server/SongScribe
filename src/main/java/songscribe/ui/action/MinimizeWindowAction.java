@@ -26,8 +26,8 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 public final class MinimizeWindowAction extends UIAction {
 

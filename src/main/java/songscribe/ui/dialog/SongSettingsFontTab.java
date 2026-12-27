@@ -34,9 +34,9 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Widgets;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * The Fonts tab owns the fonts that have no dedicated contextual tab: lyrics and annotation.

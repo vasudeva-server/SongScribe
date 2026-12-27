@@ -519,8 +519,6 @@ the reason for it is still in hand.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.
   `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` (25p) and
   `testTheInsertionPointMessageLooksTheSameAfterAThemeChange` (25l) are untriaged.
-- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:335`) in
-  `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
   fewer arguments than its pattern has placeholders. Only the generator of `Strings`
@@ -653,9 +651,6 @@ the reason for it is still in hand.
   between two windows of the app, except while `ActivationGate.backgrounded` is true, so that a refused paste is not
   cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
   another system.
-- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:251`) is the one rule for the left button, and asks
-  `MouseEvent.getButton()`. `SwingUtilities.isLeftMouseButton` also answers yes for a right press while the left
-  button is down: do not go back to it.
 - **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
   `testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode` and
   `testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace` (25v); in `PreviewTest`,
@@ -680,8 +675,6 @@ the reason for it is still in hand.
   shade, and `AppLookAndFeel.installedShade()` is the one read of the shade that the app shows. Pass 26f2 changed
   `PreferencesDialogTest.testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication` to read it through
   `e2e/AppearanceDriver`, and the test is untriaged.
-- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:227`) is public since pass 26f2, because the title bar of
-  `MainFrame` shows a file name in HTML. It is the one place that escapes text for HTML.
 - **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
   `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
   `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen` (26f9), and
@@ -728,7 +721,7 @@ the reason for it is still in hand.
   and `.testOkWritesAnEnteredDescriptionAsOneUndoStep` (23d); `SongSettingsControllerTest.testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits`
   and `SongSettingsDialogTest.testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled`, with
   the fixture `title-font-not-installed.musicxml` (23g).
-- **→ Pass 26f4, Pass 25z.** `UIUtils.hexRgb` (`util/UIUtils.java:356`) is the one format of a color as `#rrggbb`.
+- **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
 - **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A
   change to `Section` corrects `ui/component/score/TitleKind.java`. A `TitlePreview` starts with empty content, because

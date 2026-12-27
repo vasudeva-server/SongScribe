@@ -44,7 +44,7 @@ class PreferenceToggleActionTest extends UnitTest {
 
     private static final PreferenceToggleAction.Definition DEFINITION = new PreferenceToggleAction.Definition(
         "Toggle",
-        new ActionPresentation.Icon("@\uF358", ICON_SIZE),
+        new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),
         "toggle",
         KEY,
         "A toggle");

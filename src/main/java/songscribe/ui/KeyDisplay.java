@@ -25,9 +25,9 @@ import java.util.Map;
 
 import songscribe.Strings;
 import songscribe.dom.Key;
+import songscribe.font.InstalledFonts;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.util.UIUtils;
 
 import static java.awt.font.TextAttribute.FONT;
 import static java.awt.font.TextAttribute.TRACKING;
@@ -62,7 +62,7 @@ public final class KeyDisplay {
         var full = tonic + suffix;
         var attributed = new AttributedString(full);
 
-        var labelFont = UIUtils.getUIFont("Label.font");
+        var labelFont = InstalledFonts.labelFont();
         attributed.addAttribute(FONT, labelFont);
 
         // A tonic longer than its letter ends in an accidental glyph.

@@ -20,6 +20,7 @@
 
 package songscribe.ui.action;
 
+import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +28,8 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
@@ -40,6 +43,7 @@ import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.font.MusescoreIconFont;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.BarWasSelectedNotification;
@@ -55,7 +59,9 @@ import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.MusicEditOperations;
+import songscribe.ui.ToolTip;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -64,7 +70,6 @@ import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * Base class for all application actions. Subclasses override
@@ -292,8 +297,9 @@ public class UIAction extends AbstractAction {
         }
     }
 
-    public static final String FONT_ICON_KEY = "font-icon";
-    public static final String FONT_KEY = "font";
+    private static final String FONT_ICON_KEY = "font-icon";
+
+    private record FontIcon(String text, Font font) {}
 
     private final MainFrame mainFrame;
 
@@ -323,7 +329,7 @@ public class UIAction extends AbstractAction {
 
         if (accelerator != null) {
             putValue(ACCELERATOR_KEY, accelerator);
-            UIUtils.addAction(mainFrame.getRootPane(), this);
+            bindKeystroke(accelerator);
         }
 
         setFlags(flags);
@@ -392,28 +398,70 @@ public class UIAction extends AbstractAction {
         return (flags & flag.getValue()) != 0;
     }
 
-    public void setIcon(ActionPresentation.Icon actionIcon) {
-        var icon = actionIcon.source();
-        var size = actionIcon.size();
-
-        if (icon.endsWith(".svg")) {
-            var svgIcon = GraphicUtils.getScaledThemedSVGIcon(icon, size);
-            putValue(LARGE_ICON_KEY, svgIcon);
-        } else {
-            var info = UIUtils.getTaggedString(icon);
-            putValue(FONT_ICON_KEY, info.text());
-            var font = info.font();
-
-            if (font == null) {
-                return;
+    protected final void setIcon(ActionPresentation.Icon actionIcon) {
+        // The value under FONT_ICON_KEY changes last: a button redraws its icon at that change,
+        // and must then find the other kind already in its new state.
+        switch (actionIcon) {
+            case ActionPresentation.Icon.Glyph glyph -> {
+                var font = MusescoreIconFont.font().deriveFont((float) glyph.fontSize());
+                putValue(LARGE_ICON_KEY, null);
+                putValue(FONT_ICON_KEY, new FontIcon(glyph.text(), font));
             }
-
-            if (font.getSize() == size) {
-                putValue(FONT_KEY, font);
-            } else {
-                putValue(FONT_KEY, font.deriveFont((float) size));
+            case ActionPresentation.Icon.Svg svg -> {
+                putValue(LARGE_ICON_KEY, GraphicUtils.getScaledThemedSVGIcon(svg.fileName(), svg.scaledSize()));
+                putValue(FONT_ICON_KEY, null);
             }
         }
+    }
+
+    /** Shows this action on {@code button}. It does not make this the action of the button. */
+    public void configureButton(AbstractButton button) {
+        showIcon(button);
+        ToolTip.describe(button, this);
+
+        var selected = (Boolean) getValue(SELECTED_KEY);
+
+        if (selected != null) {
+            button.setSelected(selected);
+        }
+
+        button.setEnabled(isEnabled());
+        button.setActionCommand(getActionCommand());
+        button.setName(getActionCommand());
+    }
+
+    /**
+     * Shows on {@code button} the change of a property of this action that Swing does not carry
+     * to a button by itself.
+     */
+    public void buttonDidFollow(AbstractButton button, String propertyName) {
+        if (propertyName.equals(FONT_ICON_KEY)) {
+            configureButton(button);
+        } else if (propertyName.equals(SHORT_DESCRIPTION)) {
+            ToolTip.describe(button, this);
+        }
+    }
+
+    private void showIcon(AbstractButton button) {
+        var fontIcon = (FontIcon) getValue(FONT_ICON_KEY);
+
+        if (fontIcon != null) {
+            button.setFont(fontIcon.font());
+            button.setText(fontIcon.text());
+            button.setIcon(null);
+        } else {
+            var icon = (Icon) getValue(LARGE_ICON_KEY);
+
+            if (icon != null) {
+                button.setIcon(icon);
+                button.setText(null);
+            }
+        }
+    }
+
+    final void bindKeystroke(KeyStroke keyStroke) {
+        new ComponentKeyBinding(ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, keyStroke, this, this)
+            .bindTo(mainFrame.getRootPane());
     }
 
     public String getName() {
@@ -633,7 +681,7 @@ public class UIAction extends AbstractAction {
 
     protected boolean enableFromTextEditingState() {
         return (
-            !hasFlag(Flag.DISABLE_WHEN_EDITING_TEXT) || !UIUtils.isEditingTextIn(mainFrame)
+            !hasFlag(Flag.DISABLE_WHEN_EDITING_TEXT) || !mainFrame.isEditingText()
         );
     }
 

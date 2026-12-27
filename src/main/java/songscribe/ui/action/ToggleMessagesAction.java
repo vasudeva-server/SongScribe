@@ -26,9 +26,9 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportStatus;
-import songscribe.util.UIUtils;
 
 /**
  * Shows or hides the Messages panel. {@link #setPanelShown} must be

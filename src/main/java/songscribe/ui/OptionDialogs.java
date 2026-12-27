@@ -38,7 +38,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
-import songscribe.util.UIUtils;
 
 /**
  * The alerts of the application, which the user acknowledges, and its choice dialogs, which the
@@ -181,8 +180,8 @@ public final class OptionDialogs {
         var owner = parent != null ? parent : defaultParent();
         var dialog = pane.createDialog(owner, title);
 
-        UIUtils.addStandardDialogKeyBindings(dialog);
-        UIUtils.positionDialog(dialog, owner);
+        DialogWindows.addCloseKeys(dialog);
+        DialogWindows.position(dialog, owner);
         dialog.setVisible(true);
         dialog.dispose();
     }

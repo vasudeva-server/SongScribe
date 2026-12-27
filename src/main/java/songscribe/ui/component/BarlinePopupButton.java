@@ -21,9 +21,9 @@
 package songscribe.ui.component;
 
 import songscribe.Strings;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.util.GraphicUtils;
-import songscribe.util.UIUtils;
 
 /**
  * The toolbar button that drops out a panel of the barline actions.
@@ -36,10 +36,8 @@ public class BarlinePopupButton extends PopupToolbarButton {
     public BarlinePopupButton() {
         super(Actions.BARLINE_ACTIONS);
         setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
-        UIUtils.setToolTipText(
-            this,
-            new UIUtils.ToolTipSection(
-                Strings.get(Strings.TOOLTIP_BARLINES_TITLE), null, Strings.get(Strings.TOOLTIP_BARLINES))
-        );
+        setToolTipText(ToolTip.of(new ToolTip.Section(
+            Strings.get(Strings.TOOLTIP_BARLINES_TITLE), null, Strings.get(Strings.TOOLTIP_BARLINES)
+        )).html());
     }
 }

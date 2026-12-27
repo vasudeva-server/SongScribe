@@ -47,7 +47,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
             mainFrame,
             Dots.ONE,
             ActionPresentation.named(Strings.get(Strings.ACTION_DOT_SINGLE))
-                .withIcon("@\uF372", ICON_SIZE)
+                .withGlyphIcon("\uF372", ICON_SIZE)
                 .withCommand("add-dot")
                 .withTooltip(Strings.get(Strings.ACTION_DOT_SINGLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, 0)),
@@ -60,7 +60,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
             mainFrame,
             Dots.TWO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DOT_DOUBLE))
-                .withIcon("@\uF395", ICON_SIZE)
+                .withGlyphIcon("\uF395", ICON_SIZE)
                 .withCommand("add-double-dot")
                 .withTooltip(Strings.get(Strings.ACTION_DOT_DOUBLE_TOOLTIP)),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_DOT)

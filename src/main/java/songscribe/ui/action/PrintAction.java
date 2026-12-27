@@ -27,8 +27,8 @@ import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 public final class PrintAction extends UIAction {
 

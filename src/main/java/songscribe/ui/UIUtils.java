@@ -1,0 +1,115 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.ui;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.Toolkit;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.border.Border;
+
+/**
+ * Operations on the value of one Swing, AWT or JDK type. A member takes no type of this repository
+ * as the owner of a parameter or as its concept; an operation that a type of this repository owns
+ * goes on that type, never here.
+ */
+public final class UIUtils {
+
+    public static final int MENU_SHORTCUT_MASK = GraphicsEnvironment.isHeadless()
+        ? InputEvent.CTRL_DOWN_MASK
+        : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+
+    private static final int DOUBLE_CLICK_COUNT = 2;
+
+    private UIUtils() {
+    }
+
+    /**
+     * A root pane with no default button gets no click.
+     *
+     * @param component inside a root pane
+     */
+    public static void pressDefaultButton(JComponent component) {
+        var defaultButton = component.getRootPane().getDefaultButton();
+
+        if (defaultButton != null) {
+            defaultButton.doClick();
+        }
+    }
+
+    /**
+     * @return HTML that shows {@code text} as it is, with each line break as {@code <br>}
+     */
+    public static String plainTextHtml(String text) {
+        // Ampersand first, so the ampersands introduced below are not escaped again. The line
+        // breaks come last, so their tags are not escaped.
+        return text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\n", "<br>");
+    }
+
+    public static void beep() {
+        Toolkit.getDefaultToolkit().beep();
+    }
+
+    /**
+     * Whether a press, a release or a click is that of the left button. False for one of another
+     * button while the left button is down. Modifier keys are not consulted.
+     *
+     * @param e not a move or a drag, which name no button
+     */
+    public static boolean isLeftClick(MouseEvent e) {
+        // SwingUtilities.isLeftMouseButton answers true for a press of any button while the left
+        // button is down.
+        return e.getButton() == MouseEvent.BUTTON1;
+    }
+
+    /** Modifier keys are not consulted. */
+    public static boolean isLeftDoubleClick(MouseEvent e) {
+        return isLeftClick(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
+    }
+
+    public static Border spacingBorder(FlatLafKey<Insets> flatLafKey) {
+        var insets = flatLafKey.get();
+        return BorderFactory.createEmptyBorder(insets.top, insets.left, insets.bottom, insets.right);
+    }
+
+    /** Call after all components have been added. */
+    public static void setFlexibleWidth(JComponent component) {
+        var size = component.getPreferredSize();
+        component.setMaximumSize(new Dimension(Short.MAX_VALUE, size.height));
+        component.setMinimumSize(new Dimension(1, size.height));
+    }
+
+    private static final int RGB_MASK = 0xFFFFFF;
+
+    /** The color as {@code #rrggbb}, without its alpha. */
+    public static String hexRgb(Color color) {
+        return String.format("#%06x", color.getRGB() & RGB_MASK);
+    }
+}

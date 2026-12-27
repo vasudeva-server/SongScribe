@@ -65,7 +65,7 @@ public final class TupletAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(getName(grade))
-                .withIcon("@\uF376", 18)
+                .withGlyphIcon("\uF376", 18)
                 .withCommand(grade.name().toLowerCase(Locale.ROOT))
                 .withTooltip(Strings.get(Strings.ACTION_TUPLET_TOOLTIP)),
             Flag.REQUIRES_MULTIPLE_SELECTION,

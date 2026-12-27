@@ -35,7 +35,7 @@ import javax.swing.text.NumberFormatter;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
-import songscribe.util.UIUtils;
+import songscribe.ui.UIUtils;
 
 /**
  * An integer spinner whose text field accepts digits and refuses to yield focus while what it

@@ -27,7 +27,6 @@ import javax.swing.JToggleButton;
 
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.component.toolbar.Toolbar;
-import songscribe.util.UIUtils;
 
 /**
  * A JToggleButton that does not deselect itself when clicked.
@@ -43,13 +42,13 @@ public class StickyToggleButton
         // so that we can control when the action's actionPerformed method is called.
         this.action = action;
         action.addPropertyChangeListener(this::onActionPropertyChanged);
-        UIUtils.initToolbarButton(this, Toolbar.BUTTON_DIMENSION);
-        UIUtils.configureButtonFromAction(this, action);
+        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
+        action.configureButton(this);
         addActionListener(this);
     }
 
     private void onActionPropertyChanged(PropertyChangeEvent event) {
-        UIUtils.configureButtonFromAction(this, action);
+        action.configureButton(this);
     }
 
     @Override

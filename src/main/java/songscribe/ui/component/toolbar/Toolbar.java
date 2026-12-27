@@ -22,6 +22,7 @@ package songscribe.ui.component.toolbar;
 
 import java.awt.Dimension;
 import java.awt.Insets;
+import javax.swing.AbstractButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingConstants;
 
@@ -34,5 +35,14 @@ public class Toolbar extends JToolBar {
         setFloatable(false);
         setRollover(true);
         setMargin(new Insets(0, 0, 0, 0));
+    }
+
+    /** Sizes {@code button} as a toolbar button, which never takes the focus from the score. */
+    public static void initButton(AbstractButton button, Dimension size) {
+        button.setFocusable(false);
+        button.setMargin(new Insets(0, 0, 0, 0));
+        button.setPreferredSize(size);
+        button.setMaximumSize(size);
+        button.setMinimumSize(size);
     }
 }

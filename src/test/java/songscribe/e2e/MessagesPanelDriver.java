@@ -48,10 +48,10 @@ import songscribe.layout.LintMarkGeometry;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportPanel;
-import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -258,7 +258,7 @@ final class MessagesPanelDriver {
     }
 
     static String toolTipTextOf(LintFinding finding) {
-        return UIUtils.toolTipHtml(List.of(new UIUtils.ToolTipSection(finding.heading().text(), null, finding.description())));
+        return ToolTip.of(new ToolTip.Section(finding.heading().text(), null, finding.description())).html();
     }
 
     Collection<JToolTip> showingToolTips() {

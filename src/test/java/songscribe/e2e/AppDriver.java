@@ -64,12 +64,12 @@ import org.jspecify.annotations.Nullable;
 import songscribe.SongScribe;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.UIUtils;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.playback.MidiController;
-import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -284,7 +284,7 @@ final class AppDriver {
         var midiReady = MidiController.openMidiAsync();
 
         GuiActionRunner.execute(() -> {
-            UIUtils.initMinimalTheme();
+            SongScribe.initMinimalTheme();
             return SongScribe.buildMainWindow();
         });
 
@@ -450,7 +450,10 @@ final class AppDriver {
 
     private void dispatchSyntheticClick(Point screenPoint, ClickModifiers clickModifiers) {
         GuiActionRunner.execute(() -> {
-            var component = UIUtils.getDeepestComponentAt(MainFrame.getInstance(), screenPoint);
+            var rootPane = MainFrame.getInstance().getRootPane();
+            var pointInRootPane = new Point(screenPoint);
+            SwingUtilities.convertPointFromScreen(pointInRootPane, rootPane);
+            var component = SwingUtilities.getDeepestComponentAt(rootPane, pointInRootPane.x, pointInRootPane.y);
 
             if (component == null) {
                 throw new IllegalStateException(

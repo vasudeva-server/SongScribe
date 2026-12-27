@@ -38,7 +38,7 @@ public final class LoopPlaybackAction extends PreferenceToggleAction {
             mainFrame,
             new Definition(
                 Strings.get(Strings.ACTION_PLAY_LOOP),
-                new ActionPresentation.Icon("@\uF358", ICON_SIZE),
+                new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),
                 "loop-playback",
                 PrefsKey.LOOP_PLAYBACK,
                 Strings.get(Strings.ACTION_PLAY_LOOP_TOOLTIP)

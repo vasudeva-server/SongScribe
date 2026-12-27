@@ -31,7 +31,7 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Write a newline in a value as `\n`.
 - Escape a literal leading space: `dialog.song.settings.the.first = \ the first`.
 - Use HTML in a value only for a styled label, never for a tooltip.
-- Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which `UIUtils.setToolTipText` combines.
+- Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which a `ToolTip.Section` combines.
 - Call `Strings.get(key)` for literal text and `Strings.get(key, args...)` for a `MessageFormat` pattern, because only the varargs form does `MessageFormat` processing.
 - Write a number inline in the pattern, as `{0,number,0.00}`, never pre-formatted in Java.
 - Write a plural as a choice: `{0,choice,0#No notes|1#1 note|1<{0} notes}`.

@@ -43,7 +43,9 @@ import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
+import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.component.ChevronMenuButton;
@@ -51,7 +53,6 @@ import songscribe.ui.component.Columns;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NonBlankTextArea;
 import songscribe.ui.component.Rows;
-import songscribe.util.UIUtils;
 
 /**
  * Edits the annotation on an element.
@@ -205,12 +206,13 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         var oneLine = !Annotation.allowsSeveralLines(draft.placement());
         textArea.setRows(oneLine ? UP_ROWS : DOWN_ROWS);
 
+        var acceptBinding = new ComponentKeyBinding(
+            ComponentKeyBinding.Scope.FOCUSED, ENTER, ACCEPT_ACTION_KEY, new AcceptAction());
+
         if (oneLine) {
-            textArea.getInputMap().put(ENTER, ACCEPT_ACTION_KEY);
-            textArea.getActionMap().put(ACCEPT_ACTION_KEY, new AcceptAction());
+            acceptBinding.bindTo(textArea);
         } else {
-            textArea.getInputMap().remove(ENTER);
-            textArea.getActionMap().remove(ACCEPT_ACTION_KEY);
+            acceptBinding.unbindFrom(textArea);
         }
 
         repackToContent();

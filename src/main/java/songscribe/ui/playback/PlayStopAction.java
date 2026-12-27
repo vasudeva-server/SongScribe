@@ -43,8 +43,8 @@ public final class PlayStopAction extends SequencerAction {
 
     private static final int ICON_SIZE = 20;
 
-    private static final ActionPresentation.Icon PLAY_ICON = new ActionPresentation.Icon("@\uF446", ICON_SIZE);
-    private static final ActionPresentation.Icon STOP_ICON = new ActionPresentation.Icon("@\uF447", ICON_SIZE);
+    private static final ActionPresentation.Icon PLAY_ICON = new ActionPresentation.Icon.Glyph("\uF446", ICON_SIZE);
+    private static final ActionPresentation.Icon STOP_ICON = new ActionPresentation.Icon.Glyph("\uF447", ICON_SIZE);
 
     public static PlayStopAction createAction(MainFrame mainFrame) {
         return new PlayStopAction(mainFrame);

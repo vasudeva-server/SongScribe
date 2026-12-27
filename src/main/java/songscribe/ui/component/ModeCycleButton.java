@@ -28,7 +28,6 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
-import songscribe.util.UIUtils;
 
 import static songscribe.ui.action.Actions.CYCLE_MODE_ACTION;
 import static songscribe.ui.action.Actions.MODE_ACTION_GROUP;
@@ -66,7 +65,7 @@ public class ModeCycleButton extends ToolbarToggleButton {
 
     private void updateButton(ModeAction action) {
         MODE_ACTION_GROUP.setSelected(action, true);
-        UIUtils.configureButtonFromAction(this, action);
+        action.configureButton(this);
         setSelected(false);
     }
 }

@@ -68,9 +68,12 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
+import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.ToolTip;
+import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.MainFrame;
@@ -85,7 +88,6 @@ import songscribe.ui.playback.PlaybackVolume;
 import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.LengthUnit;
-import songscribe.util.UIUtils;
 
 /**
  * The Settings window. There is no OK/Cancel cycle and nothing to revert: an edit is stored the
@@ -512,8 +514,9 @@ public class PreferencesDialog extends BaseDialog {
             bindings().bind(Widgets.labelText(scaleLabel), scaleState, ScaleState::labelText);
 
             var spaceKey = (KeyStroke) scaleAction.getValue(Action.ACCELERATOR_KEY);
-            scaleButton.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(spaceKey, "playScale");
-            scaleButton.getActionMap().put("playScale", scaleAction);
+            new ComponentKeyBinding(
+                ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, spaceKey, "playScale", scaleAction
+            ).bindTo(scaleButton);
 
             var scaleButtonRow = new JPanel();
             scaleButtonRow.setLayout(new BoxLayout(scaleButtonRow, BoxLayout.X_AXIS));
@@ -669,7 +672,7 @@ public class PreferencesDialog extends BaseDialog {
             scaleAction.putValue(Action.SHORT_DESCRIPTION, scaleState.tooltip());
 
             // Last, because Swing puts the bare description in the tooltip when it changes.
-            UIUtils.setToolTipText(scaleButton, scaleAction);
+            ToolTip.describe(scaleButton, scaleAction);
         }
 
         private class ScaleAction extends AbstractAction {

@@ -24,7 +24,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.HashMap;
 import java.util.Map;
-import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -40,7 +39,6 @@ import songscribe.ui.ZoomController;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
-import songscribe.util.UIUtils;
 
 /** Status-bar cluster of zoom controls. */
 public final class ZoomStatusBarPanel extends JPanel {
@@ -128,30 +126,11 @@ public final class ZoomStatusBarPanel extends JPanel {
         }
     }
 
-    private static final class ZoomButton extends JButton {
+    private static final class ZoomButton extends ToolbarButton {
 
         ZoomButton(UIAction action) {
-            super(action);
-            UIUtils.initToolbarButton(this, BUTTON_DIMENSION);
+            super(action, BUTTON_DIMENSION);
             putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        }
-
-        @Override
-        protected void configurePropertiesFromAction(Action action) {
-            if (action instanceof UIAction uiAction) {
-                UIUtils.configureButtonFromAction(this, uiAction);
-            } else {
-                super.configurePropertiesFromAction(action);
-            }
-        }
-
-        @Override
-        protected void actionPropertyChanged(Action action, String propertyName) {
-            super.actionPropertyChanged(action, propertyName);
-
-            if (action instanceof UIAction uiAction) {
-                UIUtils.handleActionPropertyChange(this, uiAction, propertyName);
-            }
         }
     }
 }

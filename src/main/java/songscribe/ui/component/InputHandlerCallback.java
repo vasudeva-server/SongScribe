@@ -21,10 +21,7 @@
 package songscribe.ui.component;
 
 import java.awt.Point;
-import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.Mode;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -42,7 +39,8 @@ public interface InputHandlerCallback {
 
     ScoreViewController getController();
 
-    @Nullable Window getWindow();
+    /** Answers as {@link MainFrame#isEditingText} does. */
+    boolean isEditingText();
 
     SelectionCoordinator getSelectionCoordinator();
 

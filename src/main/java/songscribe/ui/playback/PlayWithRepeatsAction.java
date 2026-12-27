@@ -38,7 +38,7 @@ public final class PlayWithRepeatsAction extends PreferenceToggleAction {
             mainFrame,
             new Definition(
                 Strings.get(Strings.ACTION_PLAY_REPEATS),
-                new ActionPresentation.Icon("@\uF345", ICON_SIZE),
+                new ActionPresentation.Icon.Glyph("\uF345", ICON_SIZE),
                 "play-with-repeats",
                 PrefsKey.PLAY_WITH_REPEATS,
                 Strings.get(Strings.ACTION_PLAY_REPEATS_TOOLTIP)

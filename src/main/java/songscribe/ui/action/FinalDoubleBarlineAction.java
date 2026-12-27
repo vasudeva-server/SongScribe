@@ -42,7 +42,7 @@ public final class FinalDoubleBarlineAction extends ElementTypeAction {
             mainFrame,
             new Entry(Role.NON_DURATION, ElementType.FINAL_DOUBLE_BARLINE, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE))
-                .withIcon("final-barline.svg", 30)
+                .withSvgIcon("final-barline.svg", 30)
                 .withCommand("final-double-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP)),
             // REQUIRES_SINGLE_SELECTION is what disables the entry when nothing is selected;

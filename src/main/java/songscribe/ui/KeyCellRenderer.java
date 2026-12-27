@@ -32,6 +32,9 @@ import java.util.Map;
 import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
+import javax.swing.SwingUtilities;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
@@ -41,7 +44,6 @@ import songscribe.font.InkBounds;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ListCellLabel;
-import songscribe.util.UIUtils;
 
 /**
  * The renderer of a key combo item: the key signature beside the name of its key. The staff is at the
@@ -90,8 +92,29 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
 
         // A key cell is a staff-height glyph, so eight of them — Swing's fixed default — overflow
         // a short display and under-fill a tall one.
-        UIUtils.fitPopupToScreen(combo, KeyLabel.CELL_SIZE.height);
+        fitPopupToScreen(combo, KeyLabel.CELL_SIZE.height);
         return combo;
+    }
+
+    private static void fitPopupToScreen(JComboBox<?> combo, int cellHeightViewPx) {
+        combo.addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                var window = SwingUtilities.getWindowAncestor(combo);
+                var usableHeight = UsableArea.ofScreenOf(window).area().height;
+                combo.setMaximumRowCount(Math.max(1, usableHeight / cellHeightViewPx));
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                // The next opening measures again, so a closing popup leaves nothing to undo.
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                // The next opening measures again, so a cancelled popup leaves nothing to undo.
+            }
+        });
     }
 
     @Override

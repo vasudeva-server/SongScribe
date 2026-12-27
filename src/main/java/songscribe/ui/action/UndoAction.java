@@ -22,8 +22,8 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 public final class UndoAction extends UndoRedoAction {
 

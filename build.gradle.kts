@@ -364,10 +364,8 @@ pitest {
     targetTests.set(pitestTargetTests?.split(",") ?: listOf("songscribe.*"))
     excludedClasses.set(listOf("songscribe.Strings", "songscribe.Version", "songscribe.ui.FlatLafKey"))
     // e2e tests are excluded because they require a live UI.
-    // GraphicUtilsClampTest: clampToScreen queries live screen devices even in headless mode.
     excludedTestClasses.set(listOf(
         "songscribe.e2e.*",
-        "songscribe.util.GraphicUtilsClampTest",
     ))
     outputFormats.set(setOf("HTML", "XML"))
     timestampedReports.set(false)

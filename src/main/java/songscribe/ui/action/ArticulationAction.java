@@ -42,7 +42,7 @@ public final class ArticulationAction extends NoteOnlyAction {
             mainFrame,
             ArticulationType.ACCENT,
             ActionPresentation.named(Strings.get(Strings.ACTION_ACCENT))
-                .withIcon("@\uF38C", ICON_SIZE)
+                .withGlyphIcon("\uF38C", ICON_SIZE)
                 .withCommand("accent")
                 .withTooltip(Strings.get(Strings.ACTION_ACCENT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke('>')),
@@ -55,7 +55,7 @@ public final class ArticulationAction extends NoteOnlyAction {
             mainFrame,
             ArticulationType.STACCATO,
             ActionPresentation.named(Strings.get(Strings.ACTION_STACCATO))
-                .withIcon("@\uF38E", ICON_SIZE)
+                .withGlyphIcon("\uF38E", ICON_SIZE)
                 .withCommand("staccato")
                 .withTooltip(Strings.get(Strings.ACTION_STACCATO_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke('<')),
