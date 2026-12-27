@@ -19,9 +19,9 @@ Tests: no unit test class names a type of the target.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | No unit test: the names of the keys are a table |
 | 6 Coverage and mutation | ✅ | n/a | — | No coverage run: the target has no unit test class. The preferred width of the beat unit cell now holds the widest note, so step 8 looks at the beat unit combos of the tempo and beat change dialogs |
-| 7 Review | ⏳ | n/a | — | Complete: 24 findings, all fixed, none declined, no advisor decision, no workaround. The staff is now at one height in every item of the key list. `DurationListCellRenderer` is `BeatUnitCellRenderer`, and `BaseLabel` is `ListCellLabel`. A beat unit item measures its note once. A failed `preWarmDialogPeer` is logged. The user decided that a beat unit note starts at the center of its row (*Settled promises*, *Lists of notes in dialogs*). `LeafDrawingTest` has five new methods, which are not run: step 8 runs them |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | 24 findings, all fixed, none declined, no advisor decision, no workaround. The staff is now at one height in every item of the key list. `DurationListCellRenderer` is `BeatUnitCellRenderer`, and `BaseLabel` is `ListCellLabel`. A beat unit item measures its note once. A failed `preWarmDialogPeer` is logged. The user decided that a beat unit note starts at the center of its row (*Settled promises*, *Lists of notes in dialogs*). `LeafDrawingTest` has five new methods, which are not run: step 8 runs them |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

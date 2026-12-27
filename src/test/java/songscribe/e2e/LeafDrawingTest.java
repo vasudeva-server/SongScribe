@@ -37,29 +37,44 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.dom.BeatUnit;
 import songscribe.dom.Key;
+import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.KeyCellRenderer;
 import songscribe.ui.component.BeatUnitCellRenderer;
 import songscribe.ui.component.ListCellLabel.CellColors;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
+import songscribe.ui.dialog.KeyChangeDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
- * The drawing of the widgets that are not part of the page: the separator lines of the bars, and the
- * glyphs and the colors of the items of the key and beat unit lists.
+ * The drawing of the widgets that are not part of the page: the separator lines of the bars, the
+ * glyphs and the colors of the items of the key and beat unit lists, and the colors of the closed key
+ * combo.
  */
 class LeafDrawingTest extends E2ETest {
 
     private static final int CAPTURE_MARGIN_VIEW_PX = 20;
 
-    private static final int NO_INK = -1;
+    /** How many times its preferred width a row is, so that its center is far from its edge. */
+    private static final int WIDE_ROW_FACTOR = 4;
+
+    /** The space between the origin of a note and its ink, with its anti-aliasing. */
+    private static final int NOTE_BEARING_TOLERANCE_VIEW_PX = 2;
+
+    /** Far enough from an edge of a combo box to be clear of its border and focus ring. */
+    private static final int COMBO_BLANK_INSET_VIEW_PX = 6;
 
     private static final CellColors LIST_COLORS = new CellColors(Color.YELLOW, Color.BLUE);
     private static final CellColors SELECTION_COLORS = new CellColors(Color.GREEN, Color.RED);
     private static final CellColors OVERWRITTEN_COLORS = new CellColors(Color.CYAN, Color.MAGENTA);
     private static final CellColors SCORE_COLORS = new CellColors(Color.WHITE, Color.BLACK);
+
+    private final AppearanceDriver appearance = new AppearanceDriver(app);
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
 
     @Test
     void testTheStatusBarAndTheToolbarDrawTheirSeparatorLines() {
@@ -96,17 +111,18 @@ class LeafDrawingTest extends E2ETest {
     @Test
     void testTheStaffOfEveryKeyItemIsAtTheSameHeight() {
         var renderer = rendererOf(KeyCellRenderer::createCombo);
-        var staffBottoms = new EnumMap<Key, Integer>(Key.class);
+        var staffBottoms = new EnumMap<Key, Double>(Key.class);
 
         for (var key : Key.allKeys()) {
             var image = PixelCapture.capture(cellAtPreferredSize(renderer, key));
             var whole = new Rectangle(image.getWidth(), image.getHeight());
+            var ink = PixelCapture.inkBounds(image, whole);
+            assertThat(ink.isEmpty()).as("the item of the key %s paints nothing", key).isFalse();
 
             // The picture of every key ends at the bottom of its staff, below the name of the key.
-            staffBottoms.put(key, lowestInkLine(image, whole));
+            staffBottoms.put(key, ink.getMaxY());
         }
 
-        assertThat(staffBottoms).doesNotContainValue(NO_INK);
         assertThat(new HashSet<>(staffBottoms.values()))
             .as("the bottom line of the staff in each item: %s", staffBottoms)
             .hasSize(1);
@@ -122,6 +138,51 @@ class LeafDrawingTest extends E2ETest {
     void testABeatUnitItemTakesItsColorsEachTimeItIsUsed() {
         assertTakesItsColorsEachTimeItIsUsed(
             rendererOf(BeatUnitCellRenderer::createCombo), BeatUnit.CROTCHET, LIST_COLORS);
+    }
+
+    @Test
+    void testABeatUnitNoteStartsAtTheCenterOfItsRow() {
+        var renderer = rendererOf(BeatUnitCellRenderer::createCombo);
+
+        for (var unit : BeatUnit.values()) {
+            var cell = cellAtPreferredSize(renderer, unit);
+            AppDriver.readOnEventThread(() -> {
+                cell.setSize(cell.getWidth() * WIDE_ROW_FACTOR, cell.getHeight());
+
+                return cell;
+            });
+            var image = PixelCapture.capture(cell);
+            var ink = PixelCapture.inkBounds(image, new Rectangle(image.getWidth(), image.getHeight()));
+
+            assertThat(ink.x)
+                .as("the left edge of the note of the beat unit %s in a row %d wide", unit, image.getWidth())
+                .isCloseTo(image.getWidth() / 2, within(NOTE_BEARING_TOLERANCE_VIEW_PX));
+        }
+    }
+
+    @Test
+    void testTheClosedKeyComboIsBlackOnWhiteInTheDarkTheme() {
+        appearance.restoringAppearance(() -> {
+            appearance.switchTo(Appearance.DARK);
+            score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
+            var header = keys.openOnHeader(ScoreDriver.SECOND_LINE);
+            var combo = header.comboBox(KeyChangeDialog.KEYS_COMBO).target();
+            var image = PixelCapture.capture(combo);
+
+            // Inside the border and above the cell's glyph, so nothing but the background is there.
+            assertThat(new Color(image.getRGB(image.getWidth() / 2, COMBO_BLANK_INSET_VIEW_PX)))
+                .as("the background of the closed combo").isEqualTo(SCORE_COLORS.background());
+
+            // The arrow button is as wide as the combo is high, and is not part of the value.
+            var value = new Rectangle(
+                COMBO_BLANK_INSET_VIEW_PX,
+                COMBO_BLANK_INSET_VIEW_PX,
+                image.getWidth() - image.getHeight(),
+                image.getHeight() - 2 * COMBO_BLANK_INSET_VIEW_PX);
+            assertThat(PixelCapture.containsColor(image, value, SCORE_COLORS.foreground()))
+                .as("the key signature and the name are drawn in the score's ink").isTrue();
+            dialogs.pressCancel(header);
+        });
     }
 
     private static <T> ListCellRenderer<? super T> rendererOf(Supplier<? extends JComboBox<T>> comboFactory) {
@@ -190,25 +251,6 @@ class LeafDrawingTest extends E2ETest {
         assertThat(cellBounds.contains(painted))
             .as("%s at %s covers all of its paint at %s", item, cellBounds, painted)
             .isTrue();
-        assertThat(lowestInkLine(image, cellBounds)).as("%s paints a glyph", item).isNotEqualTo(NO_INK);
-    }
-
-    /**
-     * @param area its top left pixel must be background
-     * @return the y of the lowest line of {@code area} with a pixel other than the background, and
-     *     {@link #NO_INK} when there is none
-     */
-    private static int lowestInkLine(BufferedImage image, Rectangle area) {
-        var background = image.getRGB(area.x, area.y);
-
-        for (var y = area.y + area.height - 1; y >= area.y; y--) {
-            for (var x = area.x; x < area.x + area.width; x++) {
-                if (image.getRGB(x, y) != background) {
-                    return y;
-                }
-            }
-        }
-
-        return NO_INK;
+        assertThat(PixelCapture.inkBounds(image, cellBounds).isEmpty()).as("%s paints a glyph", item).isFalse();
     }
 }

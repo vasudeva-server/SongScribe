@@ -26,6 +26,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import javax.swing.Icon;
 
 /** Paints a component or an icon into an image, and compares the pixels of images. */
@@ -98,12 +99,29 @@ final class PixelCapture {
 
     /** The smallest rectangle that holds every painted pixel, empty when none is painted. */
     static Rectangle inkBounds(BufferedImage image) {
+        var whole = new Rectangle(image.getWidth(), image.getHeight());
+
+        return boundsOfPixels(image, whole, argb -> new Color(argb, true).getAlpha() > 0);
+    }
+
+    /**
+     * @param area its top left pixel must be background
+     * @return the smallest rectangle that holds every pixel of {@code area} other than the
+     *     background, empty when there is none
+     */
+    static Rectangle inkBounds(BufferedImage image, Rectangle area) {
+        var background = image.getRGB(area.x, area.y);
+
+        return boundsOfPixels(image, area, argb -> argb != background);
+    }
+
+    private static Rectangle boundsOfPixels(BufferedImage image, Rectangle area, IntPredicate isInk) {
         // A union ignores a rectangle only when its size is negative; an empty one adds its corner.
         var bounds = new Rectangle(-1, -1);
 
-        for (var y = 0; y < image.getHeight(); y++) {
-            for (var x = 0; x < image.getWidth(); x++) {
-                if (new Color(image.getRGB(x, y), true).getAlpha() > 0) {
+        for (var y = area.y; y < area.y + area.height; y++) {
+            for (var x = area.x; x < area.x + area.width; x++) {
+                if (isInk.test(image.getRGB(x, y))) {
                     bounds = bounds.union(new Rectangle(x, y, 1, 1));
                 }
             }
