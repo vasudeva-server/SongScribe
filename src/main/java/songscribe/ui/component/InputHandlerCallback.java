@@ -74,9 +74,11 @@ public interface InputHandlerCallback {
     void editLyricOnSelection();
 
     /**
-     * One step of the wheel, by the contract of {@link ViewScale.ZoomPercent#scaledByWheel}. The
-     * point of the score at {@code viewPoint}, which is in the score view's coordinates, stays in
-     * place, as far as the edges of the page permit.
+     * The point of the score at {@code viewPoint}, which is in the score view's coordinates, stays
+     * in place, as far as the edges of the page permit.
+     *
+     * @param preciseWheelRotation its unit and its sign are those of
+     *     {@link ViewScale.ZoomPercent#scaledByWheel}
      */
     void zoomByWheel(double preciseWheelRotation, Point viewPoint);
 

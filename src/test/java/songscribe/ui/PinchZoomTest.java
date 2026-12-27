@@ -31,6 +31,7 @@ import songscribe.UnitTest;
 import songscribe.ui.ViewScale.ZoomPercent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class PinchZoomTest extends UnitTest {
 
@@ -46,6 +47,9 @@ class PinchZoomTest extends UnitTest {
     private static final double PAST_THE_LOWEST = -0.99;
 
     private static final int STEP_COUNT = 300;
+
+    private static final double HALF_A_PERCENT = 0.5;
+    private static final double FLOATING_POINT_ERROR = 1e-9;
 
     private static final List<ZoomPercent> STARTS =
         List.of(ZoomPercent.MIN, ZoomPercent.NATURAL, new ZoomPercent(137), new ZoomPercent(400));
@@ -83,9 +87,11 @@ class PinchZoomTest extends UnitTest {
     void testOneStepGivesTheNearestPercent(PinchCase testCase) {
         var start = testCase.start();
         var magnification = testCase.magnification();
+        var product = start.value() * (1 + magnification);
+        var productWithinTheLimits = Math.clamp(product, ZoomPercent.MIN.value(), ZoomPercent.MAX.value());
 
-        assertThat(new PinchZoom().step(start, magnification))
-            .isEqualTo(ZoomPercent.nearestTo(start.value() * (1 + magnification)));
+        assertThat((double) new PinchZoom().step(start, magnification).value())
+            .isCloseTo(productWithinTheLimits, within(HALF_A_PERCENT + FLOATING_POINT_ERROR));
     }
 
     @Test

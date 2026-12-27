@@ -25,6 +25,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
@@ -33,6 +34,7 @@ import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.Mode;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
@@ -157,7 +159,7 @@ public final class Actions {
 
     public static ZoomAction ZOOM_IN_ACTION;
     public static ZoomAction ZOOM_OUT_ACTION;
-    public static List<ZoomStopAction> ZOOM_STOP_ACTIONS;
+    private static List<ZoomStopAction> ZOOM_STOP_ACTIONS;
 
     public static MinimizeWindowAction MINIMIZE_WINDOW_ACTION;
     public static ZoomWindowAction ZOOM_WINDOW_ACTION;
@@ -351,6 +353,13 @@ public final class Actions {
             case SELECT -> SELECT_MODE_ACTION;
             case EDIT -> EDIT_MODE_ACTION;
         };
+    }
+
+    /** @return empty for a stop that has no keyboard shortcut */
+    public static Optional<ZoomStopAction> zoomStopAction(ZoomStop stop) {
+        return ZOOM_STOP_ACTIONS.stream()
+            .filter(action -> action.getZoomStop() == stop)
+            .findFirst();
     }
 
     private static void resetToDefaults(ScoreViewController controller) {

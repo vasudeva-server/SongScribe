@@ -127,8 +127,8 @@ final class TabbedContent {
         var list = new JList<>(model) {
             @Override
             public void updateUI() {
-                // Fired from JComponent's ctor (via setUI) BEFORE our init runs —
-                // reference no instance fields; the static lookup is safe.
+                // The JList constructor calls this method before the fields of this class
+                // are set, so read none of them here.
                 super.updateUI();
                 setBackground(FlatLafKey.DIALOG_SIDEBAR_BACKGROUND.get());
             }
@@ -198,8 +198,8 @@ final class TabbedContent {
 
         @Override
         public void updateUI() {
-            // Fired from JComponent's ctor (via setUI) BEFORE our init runs —
-            // reference no instance fields; the static lookup is safe.
+            // The JPanel constructor calls this method before the fields of this class are
+            // set, so read none of them here.
             super.updateUI();
             setBackground(UIManager.getColor("TabbedPane.background"));
         }

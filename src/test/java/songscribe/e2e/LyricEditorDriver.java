@@ -29,6 +29,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LyricNotes;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.LyricEditor;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -85,6 +86,13 @@ final class LyricEditorDriver {
     void pressEditorKey(KeyStroke keyStroke) {
         GuiActionRunner.execute(() -> app.sendKey(activeEditor(), keyStroke));
         app.pause();
+    }
+
+    /**
+     * {@link AppDriver#pressShortcut} moves the focus to the score view, which ends the edit.
+     */
+    void pressEditorShortcut(UIAction action) {
+        pressEditorKey(app.requireShortcutOf(action));
     }
 
     /** Escape commits nothing, so no later commit can reopen an alert. */

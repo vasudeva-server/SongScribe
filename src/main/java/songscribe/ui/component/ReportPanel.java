@@ -160,8 +160,6 @@ public final class ReportPanel extends JPanel {
         hideButton.setFont(MusescoreIconFont.font());
         hideButton.setToolTipText(Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP));
         hideButton.addActionListener(_ -> mainFrame.hideMessagesPanel());
-
-        hideButton.setFocusable(false);
         Toolbar.showAsToolbarButton(hideButton);
 
         var headerPanel = new JPanel(new BorderLayout());

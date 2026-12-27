@@ -31,10 +31,12 @@ public final class PinchZoom {
     private double unroundedPercent = ZoomPercent.NATURAL.value();
 
     /**
-     * The zoom after one more step of a pinch. A positive {@code magnification} zooms in, and a
-     * negative one zooms out.
+     * The zoom after one more step of a pinch.
      *
      * @param present the zoom that the view has now
+     * @param magnification the size of this step as a fraction of the present size. A step of
+     *     {@code m} multiplies the size by 1 + {@code m}, so a positive step zooms in and a
+     *     negative one zooms out.
      * @invariant While {@code present} is the result of the step before it, the result is the whole
      *     percent nearest to the product of all the steps, so the same movement gives the same
      *     zoom in few steps or in many.

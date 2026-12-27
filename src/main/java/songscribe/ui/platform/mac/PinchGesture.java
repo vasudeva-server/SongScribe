@@ -42,8 +42,8 @@ public final class PinchGesture {
     public interface Listener {
 
         /**
-         * @param magnification the size of this step as a fraction of the present size: positive
-         *     zooms in, and negative zooms out
+         * @param magnification the size of this step as a fraction of the present size, positive
+         *     when the fingers move apart and negative when they move together
          * @param componentPoint null when the pointer is unavailable or outside the component
          */
         void magnified(double magnification, @Nullable Point componentPoint);
@@ -58,13 +58,12 @@ public final class PinchGesture {
     }
 
     private static void onMagnify(JComponent component, Listener listener, MagnificationEvent event) {
-        listener.magnified(event.getMagnification(), cursorAnchor(component));
+        listener.magnified(event.getMagnification(), pointerInComponent(component));
         event.consume();
     }
 
-    /** {@code null} when the pointer is unavailable or outside the component. */
     @Nullable
-    private static Point cursorAnchor(JComponent component) {
+    private static Point pointerInComponent(JComponent component) {
         // A MagnificationEvent carries no location, because it is an InputEvent and not a
         // MouseEvent, so the pointer position must be queried globally.
         var pointerInfo = MouseInfo.getPointerInfo();
@@ -73,13 +72,13 @@ public final class PinchGesture {
             return null;
         }
 
-        var anchor = pointerInfo.getLocation();
-        SwingUtilities.convertPointFromScreen(anchor, component);
+        var pointer = pointerInfo.getLocation();
+        SwingUtilities.convertPointFromScreen(pointer, component);
 
-        if (!component.contains(anchor)) {
+        if (!component.contains(pointer)) {
             return null;
         }
 
-        return anchor;
+        return pointer;
     }
 }

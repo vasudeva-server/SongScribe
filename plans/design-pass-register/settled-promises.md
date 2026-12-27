@@ -126,6 +126,10 @@ when the user changes the decision.
 - At 100% zoom, the whole score, the page and the notes together, is life-size on every display.
   A song holds the same number of staff spaces across its page on every display, so the main display
   never decides whether a file opens or where its margins fall.
+- Every zoom control works while a lyric is edited and while the app waits for the user to pick a spot: the
+  buttons, the shortcuts, the slider, the percent menu, Cmd+scroll and the pinch.
+- A sideways scroll with Cmd held zooms the score, as a vertical one does. The user knows that sideways drift
+  adds to the zoom on macOS, and chose to leave it.
 - A staff space is 1.75 mm. The app keeps no rule for a file made before this scale: every such file
   was made during development and is converted outside the app.
 - A file whose line is too wide for the narrowest page size at its least margin is refused with a

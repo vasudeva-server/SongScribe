@@ -85,23 +85,20 @@ public final class ViewScale {
         /**
          * @param preciseWheelRotation the turn of the mouse wheel in notches, which can be a
          *     fraction of one. A negative rotation zooms in, and a positive one zooms out.
-         * @invariant The result is the whole percent nearest to this percent changed by
-         *     {@value #WHEEL_ZOOM_FACTOR_PER_NOTCH} of itself for each notch, or the limit,
-         *     {@link #MIN} or {@link #MAX}, that this value is past, except where a rotation other
-         *     than zero would then leave the percent unchanged.
+         * @invariant The result is the whole percent nearest to this percent × (1 − the rotation ×
+         *     {@value #WHEEL_ZOOM_FACTOR_PER_NOTCH}), so the notches of one turn do not compound.
+         *     Where that product is exactly halfway between two whole percents, the result is
+         *     either of them. A product past {@link #MIN} or {@link #MAX} gives that limit. The
+         *     exception is a rotation other than zero that would leave the percent unchanged.
          * @invariant Where a rotation other than zero would leave the percent unchanged in that
          *     way, the result is one percent further in the direction of the rotation, except at
          *     the limit in that direction, where the percent does not change.
          */
         public ZoomPercent scaledByWheel(double preciseWheelRotation) {
-            return scaledByAtLeastOnePercent(1 - preciseWheelRotation * WHEEL_ZOOM_FACTOR_PER_NOTCH);
-        }
-
-        private ZoomPercent scaledByAtLeastOnePercent(double factor) {
-            var scaled = nearestTo(value * factor);
+            var scaled = nearestTo(value * (1 - preciseWheelRotation * WHEEL_ZOOM_FACTOR_PER_NOTCH));
 
             if (scaled.equals(this)) {
-                return nearestTo(value + Math.signum(factor - 1));
+                return nearestTo(value - Math.signum(preciseWheelRotation));
             }
 
             return scaled;

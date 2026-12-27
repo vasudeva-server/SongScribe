@@ -118,6 +118,11 @@ public final class UIUtils {
         return isLeftButton(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
     }
 
+    /** Other modifier keys are not consulted. */
+    public static boolean isMenuShortcutKeyDown(InputEvent e) {
+        return (e.getModifiersEx() & MENU_SHORTCUT_MASK) == MENU_SHORTCUT_MASK;
+    }
+
     /** @return {@code null} when the point is outside {@code container} */
     public static @Nullable Component deepestComponentAtScreenPoint(Container container, Point screenPoint) {
         var point = new Point(screenPoint);

@@ -18,7 +18,7 @@ members that hold the zoom operations: `ScoreView.zoomTo`, `zoomByWheel` and `zo
 | 4 Contracts | ✅ | n/a | — | no domain promise is unsettled |
 | 5 Tests and test-only surface | ✅ | n/a | — | `ZoomPercentTest`: the factor lists merged, every case kept |
 | 6 Coverage and mutation | ✅ | n/a | — | Every line of `scaledByWheel` runs under `ZoomPercentTest`; the other members of the target are UI wiring that no unit test reaches. No mutation run |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | The Zoom In and Zoom Out buttons and all zoom shortcuts now work while a lyric is edited and while a placement waits, by the user's decision (`UIAction.Flag.ENABLED_DURING_PLACEMENT`). `Toolbar.showAsToolbarButton` also takes the focus off; `Actions.zoomStopAction` is the one lookup; the wheel keeps its direction for a tiny turn. The tests of the wheel and the pinch check the contract and not the production formula. Declined: a sideways Cmd+scroll also zooms (user: "Don't change this code", so `ScoreInputHandler` keeps its own copy of the test that `UIUtils.isMenuShortcutKeyDown` holds for `LyricEditor`); `SongRenderer` with `zoomTo`, the second layout in `showDocument`, and the three comments on the fixed point (advisor). Changed e2e: `ZoomTest` (two new methods, all clicks), `MessagesPanelTest.toggleWith`, `AppDriver`, `LyricEditorDriver`, `ScoreDriver.zoomTo`; none has run |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

@@ -183,7 +183,7 @@ public final class ScoreView
         setLayout(new BorderLayout());
         setFocusable(true);
         addKeyListener(inputHandler);
-        bindings.onNotify(zoomPercent, this::refreshOverlayBounds);
+        bindings.onNotify(zoomPercent, this::fitLyricEditorToZoom);
         setName(ComponentNames.SCORE);
 
         scorePanel = new ScorePanel(this);
@@ -229,13 +229,7 @@ public final class ScoreView
     @Override
     public void updateUI() {
         super.updateUI();
-
-        // JPanel's constructor calls updateUI before this class assigns its fields, so the
-        // scroll pane can be null here even though the field is final.
-        //noinspection ConstantValue
-        if (scrollPane != null) {
-            updateScoreSurroundBackground();
-        }
+        updateScoreSurroundBackground();
     }
 
     private void updateScoreSurroundBackground() {
@@ -484,10 +478,9 @@ public final class ScoreView
     }
 
     /**
-     * One step of a trackpad pinch, by the contract of {@link PinchZoom#step}. The point of the
-     * score at {@code viewPoint}, which is in this view's coordinates, stays in place, as far as
-     * the edges of the page permit. A null {@code viewPoint} means that there is no pointer, and
-     * the point that stays is that of {@link #zoomTo(ViewScale.ZoomPercent)}.
+     * The point of the score at {@code viewPoint}, which is in this view's coordinates, stays in
+     * place, as far as the edges of the page permit. A null {@code viewPoint} means that there is
+     * no pointer, and the point that stays is that of {@link #zoomTo(ViewScale.ZoomPercent)}.
      */
     private void zoomByMagnification(double magnification, @Nullable Point viewPoint) {
         zoomTo(pinchZoom.step(viewScale.getZoomPercent(), magnification), viewPoint);
@@ -643,8 +636,6 @@ public final class ScoreView
         relayoutPage();
 
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
-
-        repaint();
     }
 
     @Nullable
@@ -770,7 +761,6 @@ public final class ScoreView
 
         MessageCenter.post(new ZoomWillChangeNotification());
         runWithoutViewportBlit(pane -> applyZoomPercentAndReanchor(pane.getViewport(), percent, pointer));
-        repaint();
         zoomPercent.notifyObservers();
     }
 
@@ -780,15 +770,11 @@ public final class ScoreView
     }
 
     /**
-     * Overlay bounds are pixel-cached ({@link LineOverlayComponent#updateBounds()}), so without
-     * this an overlay stays at its pre-zoom position until the mouse moves. The lyric editor is
-     * absolutely positioned, so a zoom moves it only through here; its font is re-derived first
-     * because its bounds come from that font.
+     * The lyric editor is positioned absolutely, so on a zoom only this method moves it.
      */
-    private void refreshOverlayBounds() {
-        forEachLineOverlay(LineOverlayComponent::updateBounds);
-
+    private void fitLyricEditorToZoom() {
         if (activeLyricEditor != null) {
+            // The font comes first, because the bounds of the editor come from it.
             activeLyricEditor.refreshForZoom();
             activeLyricEditor.recomputeBounds();
         }

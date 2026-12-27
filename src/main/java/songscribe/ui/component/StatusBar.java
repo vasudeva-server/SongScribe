@@ -90,7 +90,8 @@ public final class StatusBar extends JPanel {
 
     @Override
     public void updateUI() {
-        // setUI() (called by super) triggers updateUI() before our fields are initialized
+        // The JPanel constructor calls this method before the fields of this class are set,
+        // so read none of them here.
         super.updateUI();
 
         setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());

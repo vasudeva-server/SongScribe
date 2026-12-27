@@ -22,12 +22,10 @@ package songscribe.ui.component.toolbar;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Insets;
 import java.util.Set;
 import javax.swing.Box;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.JToolBar;
 
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
@@ -88,16 +86,8 @@ public final class MainToolbarPanel extends JPanel {
         return panel;
     }
 
-    private static JToolBar createToolbar() {
-        var toolbar = new JToolBar();
-        toolbar.setFloatable(false);
-        toolbar.setRollover(true);
-        toolbar.setMargin(new Insets(0, 0, 0, 0));
-        return toolbar;
-    }
-
     private static JPanel createModeToolbarPanel() {
-        var toolbar = createToolbar();
+        var toolbar = new Toolbar();
         toolbar.add(new ModeCycleButton());
         return createUnseparatedToolbarPanel(toolbar);
     }

@@ -35,91 +35,117 @@ import static org.assertj.core.api.Assertions.within;
 /** The arithmetic that the zoom gestures do on a percent. */
 class ZoomPercentTest extends UnitTest {
 
+    private static final int UNEVEN_PERCENT = 137;
+
     private static final List<ZoomPercent> PERCENTS = List.of(
         ZoomPercent.MIN,
         new ZoomPercent(ZoomPercent.MIN.value() + 1),
         ZoomPercent.NATURAL,
-        new ZoomPercent(137),
+        new ZoomPercent(UNEVEN_PERCENT),
         new ZoomPercent(ZoomPercent.MAX.value() - 1),
         ZoomPercent.MAX
     );
 
-    /**
-     * Factors that give products within the limits, on them and past them, and products too near
-     * a whole percent to differ from it by half a percent.
-     */
-    private static final List<Double> FACTORS =
-        List.of(-1.0, 0.0, 0.01, 0.6, 0.95, 0.995, 0.9999, 1.0, 1.0001, 1.005, 1.05, 1.73, 100.0);
-
     private static final double HALF_A_PERCENT = 0.5;
     private static final double FLOATING_POINT_ERROR = 1e-9;
+    private static final double ROUNDING_TOLERANCE = HALF_A_PERCENT + FLOATING_POINT_ERROR;
+
+    private static final double SMALL_DISTANCE = 0.01;
+    private static final double LARGE_DISTANCE = 10_000;
+
+    private static final List<Double> DECIMAL_PERCENTS = List.of(
+        ZoomPercent.MIN.value() - LARGE_DISTANCE,
+        ZoomPercent.MIN.value() - SMALL_DISTANCE,
+        (double) ZoomPercent.MIN.value(),
+        ZoomPercent.MIN.value() + SMALL_DISTANCE,
+        (double) UNEVEN_PERCENT,
+        UNEVEN_PERCENT + HALF_A_PERCENT - SMALL_DISTANCE,
+        UNEVEN_PERCENT + HALF_A_PERCENT,
+        UNEVEN_PERCENT + HALF_A_PERCENT + SMALL_DISTANCE,
+        ZoomPercent.MAX.value() - SMALL_DISTANCE,
+        (double) ZoomPercent.MAX.value(),
+        ZoomPercent.MAX.value() + SMALL_DISTANCE,
+        ZoomPercent.MAX.value() + LARGE_DISTANCE
+    );
+
+    /** In notches. One minus the change that it makes is exactly 1 in floating point. */
+    private static final double VANISHING_ROTATION = 1e-17;
 
     /**
-     * Wheel rotations in notches: a precise wheel's fraction too small to change any percent by half
-     * a percent, whole and uneven turns, and one past the limit from every percent.
+     * Wheel rotations in notches: one that vanishes in floating point, one worth less than half a
+     * percent at every percent, one worth less than that only at the low percents, larger turns, and
+     * one past the limit from every percent. The last one out also gives a negative product.
      */
-    private static final List<Double> ROTATIONS_IN = List.of(-0.002, -0.1, -1.0, -14.6, -2000.0);
-    private static final List<Double> ROTATIONS_OUT = List.of(0.002, 0.1, 1.0, 8.0, 19.8, 40.0);
+    private static final List<Double> ROTATIONS_IN =
+        List.of(-VANISHING_ROTATION, -0.002, -0.1, -1.0, -14.6, -2000.0);
+    private static final List<Double> ROTATIONS_OUT = List.of(VANISHING_ROTATION, 0.002, 0.1, 1.0, 8.0, 40.0);
 
-    private record ScaleCase(ZoomPercent percent, double factor) {}
+    private record WheelCase(ZoomPercent percent, double rotation) {
 
-    private record WheelCase(ZoomPercent percent, double rotation) {}
+        private double change() {
+            return -percent.value() * rotation * ZoomPercent.WHEEL_ZOOM_FACTOR_PER_NOTCH;
+        }
 
-    private static Stream<WheelCase> wheelCasesOf(List<Double> rotations) {
+        private boolean isWorthMoreThanHalfAPercent() {
+            return Math.abs(change()) > ROUNDING_TOLERANCE;
+        }
+    }
+
+    private static Stream<WheelCase> wheelCases() {
         return PERCENTS.stream()
-            .flatMap(percent -> rotations.stream().map(rotation -> new WheelCase(percent, rotation)));
+            .flatMap(percent -> Stream.concat(ROTATIONS_IN.stream(), ROTATIONS_OUT.stream())
+                .map(rotation -> new WheelCase(percent, rotation)));
     }
 
-    private static Stream<WheelCase> wheelCasesIn() {
-        return wheelCasesOf(ROTATIONS_IN);
+    private static Stream<WheelCase> wheelCasesWorthMoreThanHalfAPercent() {
+        return wheelCases().filter(WheelCase::isWorthMoreThanHalfAPercent);
     }
 
-    private static Stream<WheelCase> wheelCasesOut() {
-        return wheelCasesOf(ROTATIONS_OUT);
+    private static Stream<WheelCase> wheelCasesWorthHalfAPercentOrLess() {
+        return wheelCases().filter(testCase -> !testCase.isWorthMoreThanHalfAPercent());
     }
 
-    private static ZoomPercent nearestToTheStep(WheelCase testCase) {
-        var factor = 1 - testCase.rotation() * ZoomPercent.WHEEL_ZOOM_FACTOR_PER_NOTCH;
-
-        return ZoomPercent.nearestTo(testCase.percent().value() * factor);
-    }
-
-    private static Stream<ScaleCase> scaleCases() {
-        return PERCENTS.stream().flatMap(percent -> FACTORS.stream().map(factor -> new ScaleCase(percent, factor)));
+    private static List<Double> decimalPercents() {
+        return DECIMAL_PERCENTS;
     }
 
     private static Stream<ZoomPercent> percents() {
         return PERCENTS.stream();
     }
 
-    @ParameterizedTest
-    @MethodSource("scaleCases")
-    void testNearestToGivesTheNearestWholePercentWithinTheLimits(ScaleCase testCase) {
-        var product = testCase.percent().value() * testCase.factor();
-        var productWithinTheLimits = Math.clamp(product, ZoomPercent.MIN.value(), ZoomPercent.MAX.value());
+    private static void assertNearestWithinTheLimits(ZoomPercent actual, double exactPercent) {
+        var exactWithinTheLimits = Math.clamp(exactPercent, ZoomPercent.MIN.value(), ZoomPercent.MAX.value());
 
-        assertThat((double) ZoomPercent.nearestTo(product).value())
-            .isCloseTo(productWithinTheLimits, within(HALF_A_PERCENT + FLOATING_POINT_ERROR));
+        assertThat((double) actual.value()).isCloseTo(exactWithinTheLimits, within(ROUNDING_TOLERANCE));
     }
 
     @ParameterizedTest
-    @MethodSource("wheelCasesIn")
-    void testARotationInGivesAtLeastOnePercentMoreUpToTheHighest(WheelCase testCase) {
-        var percent = testCase.percent();
-        var expected =
-            Math.min(ZoomPercent.MAX.value(), Math.max(nearestToTheStep(testCase).value(), percent.value() + 1));
-
-        assertThat(percent.scaledByWheel(testCase.rotation())).isEqualTo(new ZoomPercent(expected));
+    @MethodSource("decimalPercents")
+    void testNearestToGivesTheNearestWholePercentWithinTheLimits(double percent) {
+        assertNearestWithinTheLimits(ZoomPercent.nearestTo(percent), percent);
     }
 
     @ParameterizedTest
-    @MethodSource("wheelCasesOut")
-    void testARotationOutGivesAtLeastOnePercentLessDownToTheLowest(WheelCase testCase) {
+    @MethodSource("wheelCasesWorthMoreThanHalfAPercent")
+    void testATurnWorthMoreThanHalfAPercentGivesTheNearestWholePercentWithinTheLimits(WheelCase testCase) {
         var percent = testCase.percent();
-        var expected =
-            Math.max(ZoomPercent.MIN.value(), Math.min(nearestToTheStep(testCase).value(), percent.value() - 1));
 
-        assertThat(percent.scaledByWheel(testCase.rotation())).isEqualTo(new ZoomPercent(expected));
+        assertNearestWithinTheLimits(
+            percent.scaledByWheel(testCase.rotation()),
+            percent.value() + testCase.change()
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("wheelCasesWorthHalfAPercentOrLess")
+    void testATurnWorthHalfAPercentOrLessGivesOnePercentFurtherUpToTheLimit(WheelCase testCase) {
+        var percent = testCase.percent();
+        var zoomsIn = testCase.rotation() < 0;
+        var limit = zoomsIn ? ZoomPercent.MAX : ZoomPercent.MIN;
+        var onePercentFurther = percent.value() + (zoomsIn ? 1 : -1);
+        var expected = percent.equals(limit) ? percent.value() : onePercentFurther;
+
+        assertThat(percent.scaledByWheel(testCase.rotation()).value()).isEqualTo(expected);
     }
 
     @ParameterizedTest

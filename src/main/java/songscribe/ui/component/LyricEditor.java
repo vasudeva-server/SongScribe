@@ -94,8 +94,7 @@ import songscribe.util.LogUtils;
  * In-place lyric editor overlay, editing the active-script lyric of a single
  * {@link StaffElement}.
  *
- * <p>Invariant: while the editor is active, no external code path may mutate the song or fire any
- * toolbar keystroke.
+ * <p>Invariant: while the editor is active, no external code path may mutate the song.
  */
 public final class LyricEditor extends BaseTextField {
 
@@ -585,6 +584,12 @@ public final class LyricEditor extends BaseTextField {
                 if (dropNextTypedChar) {
                     dropNextTypedChar = false;
                     e.consume();
+                    return;
+                }
+
+                // Outside macOS, Java sends a key typed event also for a shortcut, such as Ctrl+- for
+                // Zoom Out. Windows reports AltGr as Ctrl+Alt, and AltGr types a character.
+                if (UIUtils.isMenuShortcutKeyDown(e) && !e.isAltDown() && !e.isAltGraphDown()) {
                     return;
                 }
 

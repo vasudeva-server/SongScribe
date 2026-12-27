@@ -606,7 +606,8 @@ the reason for it is still in hand.
 - **→ Pass 24a.** `GraceEntryDidChangeNotification` and `InsertionPointModeDidChangeNotification` carry no value, and
   stay two types. A supertype for the notifications that change the enabled state of an action is a question about
   `UIAction`, which pass 22 did not decide. A grace note entry keeps an action with
-  `ENABLED_DURING_GRACE_ENTRY` on, and a pending placement turns every action off.
+  `ENABLED_DURING_GRACE_ENTRY` on, and a pending placement keeps an action with
+  `ENABLED_DURING_PLACEMENT` on.
 - **→ Pass 24b, Pass 25y.** `ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.

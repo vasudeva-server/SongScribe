@@ -39,18 +39,20 @@ public class Toolbar extends JToolBar {
         setMargin(new Insets(0, 0, 0, 0));
     }
 
-    /** A toolbar button never takes the focus from the score. */
     public static void initButton(AbstractButton button, Dimension size) {
-        button.setFocusable(false);
+        showAsToolbarButton(button);
         button.setMargin(new Insets(0, 0, 0, 0));
         button.setPreferredSize(size);
         button.setMaximumSize(size);
         button.setMinimumSize(size);
     }
 
+    /**
+     * A button outside a {@link JToolBar} is then drawn as one inside it: flat, with a background
+     * on hover and press only. The button never takes the focus from the score.
+     */
     public static void showAsToolbarButton(AbstractButton button) {
-        // Outside a JToolBar, FlatLaf draws a button with a filled background; this style draws
-        // it flat, with a background on hover and press only, as it is drawn in a toolbar.
+        button.setFocusable(false);
         button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
     }
 }

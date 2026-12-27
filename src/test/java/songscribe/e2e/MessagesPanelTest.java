@@ -629,10 +629,7 @@ class MessagesPanelTest extends E2ETest {
 
     private void toggleWith(Control control) {
         switch (control) {
-            case BUTTON -> {
-                app.robot().click(messagesButton());
-                app.pause();
-            }
+            case BUTTON -> app.click(messagesButton());
             case MENU_ITEM -> app.clickMenuItem(Actions.TOGGLE_MESSAGES_ACTION);
             case SHORTCUT -> app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
         }

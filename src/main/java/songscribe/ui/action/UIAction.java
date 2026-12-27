@@ -67,6 +67,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
+import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
@@ -110,7 +111,15 @@ public class UIAction extends AbstractAction {
         DISABLE_WHEN_GRACE_DURATION_SELECTED(1 << 17),
         ENABLE_WHEN_LINE_SELECTED(1 << 18),
         REQUIRES_ANNOTATABLE_ELEMENT(1 << 19),
-        DISABLE_WHEN_PLAYBACK_BLOCKED(1 << 20);
+        DISABLE_WHEN_PLAYBACK_BLOCKED(1 << 20),
+        /**
+         * Keeps the action enabled while {@link InsertionPointMode#isInProgress()}. An action
+         * lacking it, the placing operation's own included, is off until the placement is made or
+         * abandoned, because an action that changes the song invalidates the index that the
+         * placement tracks, and one that starts a placement can do so only while none is pending.
+         * An action carrying it states beside it why it is safe.
+         */
+        ENABLED_DURING_PLACEMENT(1 << 21);
 
         private final int value;
 
@@ -679,12 +688,8 @@ public class UIAction extends AbstractAction {
         updateEnabledState();
     }
 
-    /**
-     * Every action, the placing operation's own shortcut included, is off until the placement
-     * is made or abandoned; no per-action flag opts out.
-     */
     protected boolean enableFromInsertionPointMode() {
-        return !EditModeManager.getInsertionPointMode().isInProgress();
+        return hasFlag(Flag.ENABLED_DURING_PLACEMENT) || !EditModeManager.getInsertionPointMode().isInProgress();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)

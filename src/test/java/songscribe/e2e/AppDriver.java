@@ -542,10 +542,14 @@ final class AppDriver {
     }
 
     void pressShortcut(UIAction action) {
+        pressKey(requireShortcutOf(action));
+    }
+
+    KeyStroke requireShortcutOf(UIAction action) {
         var keyStroke = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
         assertThat(keyStroke).as(action.getName() + " has a keyboard shortcut").isNotNull();
 
-        pressKey(keyStroke);
+        return keyStroke;
     }
 
     /** The component name of a toolbar button is its action command. */

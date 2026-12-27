@@ -52,7 +52,7 @@ import songscribe.ui.component.SongDocument;
 /**
  * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and a run
  * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles it
- * against older code, so it uses only the API of {@link ScoreView} and of the types that it returns.
+ * against older code, so the class uses only API that the older code has too.
  */
 @EnabledIfEnvironmentVariable(named = SongRenderer.TARGET_VARIABLE, matches = ".+")
 class SongRenderer extends UnitTest {
@@ -63,7 +63,11 @@ class SongRenderer extends UnitTest {
 
     private static final String SONG_EXTENSION = ".musicxml";
 
-    /** A turn of the mouse wheel, in notches, that gives a zoom percent that is not a zoom stop. */
+    /**
+     * A turn of the mouse wheel, in notches, that gives a zoom percent that is not a zoom stop. The
+     * zoom is by the wheel because the older code has that zoom too, and it does not have
+     * {@code ScoreView.zoomTo} with one argument.
+     */
     private static final double WHEEL_ROTATION = -14.6;
 
     private static final Dimension VIEWPORT_SIZE = new Dimension(1800, 1400);

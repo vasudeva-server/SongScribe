@@ -38,6 +38,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
@@ -48,7 +49,8 @@ import songscribe.ui.component.ZoomStatusBarPanel;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The zoom of the score: the controls that change it, what they show, and the wheel gesture.
+ * The zoom of the score: the controls that change it, what they show, the wheel gesture, and a zoom
+ * while a lyric is edited or a placement waits.
  */
 class ZoomTest extends E2ETest {
 
@@ -57,6 +59,8 @@ class ZoomTest extends E2ETest {
 
     /** Enough notches to take the zoom from {@link #STOP_BELOW_THE_HIGHEST} to the highest. */
     private static final int ROTATION_IN_TO_THE_HIGHEST = -20;
+
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
     @Test
     void testEachZoomControlChangesTheScoreAndTheOthersFollow() {
@@ -73,20 +77,17 @@ class ZoomTest extends E2ETest {
         openPercentMenu();
         assertThat(checkedStops()).as("the menu checks the zoom of the score")
             .containsExactly(textOf(STOP_BELOW_THE_HIGHEST.getPercent()));
-        app.robot().click(menuItemOf(ZoomPercent.MIN));
-        app.pause();
+        app.click(menuItemOf(ZoomPercent.MIN));
         assertEveryControlShows(ZoomPercent.MIN);
         assertThat(app.isEnabled(Actions.ZOOM_OUT_ACTION)).as("Zoom Out at the lowest zoom").isFalse();
 
         openPercentMenu();
-        app.robot().click(menuItemOf(ZoomPercent.MIN));
-        app.pause();
+        app.click(menuItemOf(ZoomPercent.MIN));
         openPercentMenu();
         assertThat(checkedStops()).as("choosing the checked stop again keeps its mark")
             .containsExactly(textOf(ZoomPercent.MIN));
         assertEveryControlShows(ZoomPercent.MIN);
-        app.robot().click(menuItemOf(ZoomPercent.MIN));
-        app.pause();
+        app.click(menuItemOf(ZoomPercent.MIN));
 
         app.drag(sliderPointOf(ZoomPercent.MIN), sliderPointOf(BETWEEN_STOPS));
         // A drag moves by whole pixels, so it need not reach the percent that it aims at.
@@ -97,8 +98,7 @@ class ZoomTest extends E2ETest {
         assertEveryControlShows(dragged);
         assertThat(app.isEnabled(Actions.ZOOM_OUT_ACTION)).as("Zoom Out above the lowest zoom").isTrue();
 
-        app.robot().click(zoomInButton());
-        app.pause();
+        app.click(zoomInButton());
         var stopAbove = Arrays.stream(ZoomStop.values())
             .map(ZoomStop::getPercent)
             .filter(percent -> percent.compareTo(dragged) > 0)
@@ -111,7 +111,7 @@ class ZoomTest extends E2ETest {
     void testAWheelZoomKeepsTheNoteUnderThePointer() {
         score.loadFixture(SongFixture.MANY_LINES);
         score.zoomTo(STOP_BELOW_THE_HIGHEST);
-        var note = SongFixture.MANY_LINES.at(SongFixture.Place.SECOND_NOTE_OF_THIRD_LINE);
+        var note = SongFixture.MANY_LINES.at(Place.SECOND_NOTE_OF_THIRD_LINE);
         score.scrollToAQuarterOfTheViewWidth(note);
         var pointer = score.elementScreenPoint(note);
 
@@ -134,6 +134,52 @@ class ZoomTest extends E2ETest {
         assertThat(zoomedBounds.contains(pointerInView))
             .as("the note %s is still under the pointer %s", zoomedBounds, pointerInView)
             .isTrue();
+    }
+
+    @Test
+    void testAZoomWhileALyricIsEditedKeepsTheEditorOpenOnItsNote() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var note = fixture.at(Place.FIRST_NOTE);
+        lyrics.openLyricEditorOn(note);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        var editor = AppDriver.readOnEventThread(lyrics::activeEditor);
+        assertThat(app.isEnabled(Actions.ZOOM_IN_ACTION)).as("Zoom In while a lyric is edited").isTrue();
+
+        lyrics.pressEditorShortcut(Actions.ZOOM_IN_ACTION);
+
+        assertThat(zoomOfTheScore()).as("the shortcut zooms in").isGreaterThan(ZoomPercent.NATURAL);
+        assertThat(AppDriver.readOnEventThread(lyrics::activeEditor)).as("the same editor is open").isSameAs(editor);
+        lyrics.assertEditorOn(note, "the editor stays on its note");
+        var text = AppDriver.readOnEventThread(editor::getText);
+        assertThat(text).as("the typed text").isEqualTo(LyricEditorDriver.SYLLABLE);
+        var editorBounds = AppDriver.readOnEventThread(() -> SwingUtilities.convertRectangle(
+            editor.getParent(), editor.getBounds(), score.viewport().getView()));
+        assertThat(score.elementBoundsInView(note).getCenterX()).as("the center of the note, under which the editor is")
+            .isBetween(editorBounds.getMinX(), editorBounds.getMaxX());
+
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testAZoomWhileAPlacementWaitsKeepsItWaiting() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+
+        try {
+            score.startPaste();
+
+            app.click(zoomInButton());
+            assertThat(zoomOfTheScore()).as("the button zooms in").isGreaterThan(ZoomPercent.NATURAL);
+            assertThat(score.isPlacementPending()).as("the paste waits after the button").isTrue();
+
+            score.zoomTo(ZoomStop.PERCENT_300);
+            assertThat(zoomOfTheScore()).as("the shortcut zooms").isEqualTo(ZoomStop.PERCENT_300.getPercent());
+            assertThat(score.isPlacementPending()).as("the paste waits after the shortcut").isTrue();
+        } finally {
+            score.cancelPendingPlacement();
+        }
     }
 
     private void assertEveryControlShows(ZoomPercent percent) {

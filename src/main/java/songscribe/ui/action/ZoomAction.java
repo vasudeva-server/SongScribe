@@ -78,9 +78,10 @@ public final class ZoomAction extends UIAction {
         super(
             mainFrame,
             presentation,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            // Changes the view only; a host preview it retargets keeps its place on the line.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            // Changes the view only, so a host preview and a pending placement keep their place on
+            // the line.
+            Flag.ENABLED_DURING_GRACE_ENTRY,
+            Flag.ENABLED_DURING_PLACEMENT
         );
 
         this.nextStop = nextStop;

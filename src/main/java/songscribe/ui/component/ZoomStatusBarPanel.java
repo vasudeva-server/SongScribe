@@ -84,7 +84,6 @@ public final class ZoomStatusBarPanel extends JPanel {
 
         buildPercentMenu(scoreView);
         percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
-        percentButton.setFocusable(false);
         Toolbar.showAsToolbarButton(percentButton);
         percentButton.addActionListener(_ -> percentPopup.click());
         add(percentButton);
@@ -100,9 +99,7 @@ public final class ZoomStatusBarPanel extends JPanel {
 
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
-            Actions.ZOOM_STOP_ACTIONS.stream()
-                .filter(action -> action.getZoomStop() == stop)
-                .findFirst()
+            Actions.zoomStopAction(stop)
                 .ifPresent(action -> item.setAccelerator(action.getAccelerator()));
 
             stopItems.put(stopPercent, item);
@@ -132,7 +129,6 @@ public final class ZoomStatusBarPanel extends JPanel {
 
         ZoomButton(UIAction action) {
             super(action, BUTTON_DIMENSION);
-            Toolbar.showAsToolbarButton(this);
         }
     }
 }
