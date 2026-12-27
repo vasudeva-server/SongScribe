@@ -488,6 +488,41 @@ the reason for it is still in hand.
   the line under the pointer shows a preview. A new condition in one must be in the other.
 - **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
   and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
+- **→ Pass 23b.** The validity conditions of a dialog (`requireValid`, `valid`, `validityConditions`) are on
+  `BaseDialog` (`ui/dialog/BaseDialog.java:100`), and only a `StandardDialog` uses them: `valid` has one reader, in
+  `StandardDialog`, and each caller of `requireValid` is under `StandardDialog` (`OtherValueDialog`,
+  `AnnotationDialog`, `SongSettingsTitleTab`). `PreferencesDialog` states none. `BaseDialog.Tab.requireValid`
+  (`:459`) is the reason that they are not on `StandardDialog` today.
+- **→ Pass 23b, Pass 23d, Pass 23e, Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
+  Every `BaseDialog` is modal, so do not add a parameter or an enum for its modality. A subclass adds its content in
+  its constructor, and `StandardDialog.willShow` adds the button row, always at the bottom. `BaseDialog.Tab` stays an
+  inner class: an interface for its host was refused, because it states the same methods a second time with one
+  implementation. A labeled row is a `LabeledField`, whose constructor links the label to the control, a gap is a `Gap`,
+  and a titled block is a `TitledSection`. No method takes a container to add a row to.
+- **→ Pass 23d, Pass 23g, Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
+  `AttachmentDialogTest.testRemoveClosesTheDialogAndTakesTheMarkOffWhichUndoBringsBack` (23d);
+  `SongSettingsDialogTest.testOneClickOnCancelClosesTheDialogWhenLeavingTheYearResizesIt`,
+  `testAFontDialogThatWasMadeLargerReopensAtThatSize`, `testAnOpenDialogDisablesTheCommandThatOpensAnotherUntilItCloses`
+  and `testEachListAndFieldOfTheFontDialogHasASpokenName` (23g);
+  `PreferencesDialogTest.testTheInstrumentsTabStopsTheScore`, `testTheSettingsMenuItemIsDimmedWhileTheWindowIsOpen`,
+  `testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent`, `testTheWindowBlocksTheMainWindow` and
+  `testTheScaleStopsWhenTheUserLeavesItsTabOrClosesTheWindow` (23h);
+  `PreviewTest.testThePreviewStandsUnderThePointerAfterADialogCloses` (25r); and the five methods of `OpenFileTest`
+  whose names start with `testASongRequested` or `testTwoSongsRequested` (26f9).
+- **→ Pass 25r.** `e2e/PreviewTest.testThePreviewStandsUnderThePointerAfterADialogCloses` failed once in pass 23a and
+  then passed twice, with no change to the app. In the failed run the dialog closed and no line showed a preview. The
+  cause is not known: a movement of the real mouse, or `PreviewElementManager.dialogVisibilityDidChange`, which reads
+  `scoreView.getMousePosition()` immediately after the window is disposed. That method answers null when the system
+  still places the closed window under the pointer, and the preview is then taken down until the mouse moves. When the
+  test fails again, log the pointer in that handler and each enter and exit of a line, before any change.
+- **→ Pass 23g.** `e2e/SongSettingsDialogTest.testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed once
+  in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as open.
+  It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known.
+- **→ Pass 25z.** `ui/component/OpenRequests`, which `MainFrame` builds, holds each file that the system asks the app to
+  open until the main window shows and no modal window or native file dialog is up. It opens them at
+  `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
+  OK of the dialog. `MainFrame.performStartupAction` does nothing while a request waits, which depends on
+  `OpenRequests.start` opening the requests in a later event than `MainFrame.showWindow`.
 - **→ Pass 23e.** `KeyEditFitCalculator.Verdict` stays an enum of four beside `EditFitGate.Verdict`. Its `OTHER_LINE_FULL`
   is another line of the same key edit, and `EditFitGate.OtherLineFull` is a line that the edit does not write on, so
   one type would make the controller choose the message itself. `KeyChangeDialogController.commit` must build the

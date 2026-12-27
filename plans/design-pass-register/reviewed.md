@@ -24,6 +24,8 @@ reviewed.
   `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
+- `ui/dialog`: `BaseDialog`, `DialogGeometry`, `DialogGeometryStore`, `Gap`, `LabeledField`,
+  `StandardTitledBorder`, `TabbedContent`, `TitledSection`, `VisibleDialogs`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
@@ -54,7 +56,8 @@ reviewed.
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
-- `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DocumentDidLoadNotification`,
+- `message/notification`: `ActiveScriptDidChangeNotification`, `ClipboardDidChangeNotification`, `DialogVisibilityDidChangeNotification`,
+  `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
