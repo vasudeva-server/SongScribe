@@ -43,10 +43,7 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
 
     public static final String DURATION_COMBO = "duration-combo";
 
-    /**
-     * What the controls start at when the element carries no beat change.
-     */
-    static final BeatChange DEFAULT_BEAT_CHANGE =
+    private static final BeatChange DEFAULT_BEAT_CHANGE =
         new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
 
     private final Property<BeatUnit> duration;
@@ -72,10 +69,6 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
         contentPanel.add(BorderLayout.CENTER, row);
     }
 
-    /**
-     * Whatever is put in comes back out: {@link #gather()} called straight afterwards, with
-     * nothing else touched, answers the same {@link BeatChange}.
-     */
     @Override
     protected void populate(@Nullable BeatChange existingChange) {
         var change = existingChange != null ? existingChange : DEFAULT_BEAT_CHANGE;

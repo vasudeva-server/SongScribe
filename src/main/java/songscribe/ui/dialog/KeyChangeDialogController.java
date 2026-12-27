@@ -61,7 +61,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
-     * @param keyChange the key change the notator double-clicked, which is on a line
+     * @param keyChange is on a line
      */
     public static void editKeyChange(MainFrame mainFrame, KeyChangeElement keyChange) {
         open(mainFrame, new KeyChangeSite.ExistingKeyChange(keyChange));
@@ -121,8 +121,6 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     /**
      * A commit is one undo step. Undo names it "Add" when it gives the song a key change, or a line
      * its own key, and "Change" when it changes one that exists.
-     *
-     * @param values the key the notator chose, already known to fit
      */
     @Override
     protected AfterCommit commit(Key values) {

@@ -23,9 +23,9 @@ Tests, in `src/test/java/songscribe/ui/dialog/`: `AttachmentDialogControllerTest
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only. For the whole pass, keep this warning: in this worktree Serena's `jet_brains_*` tools and `replace_in_files` read and write the main checkout, so use the `ide_*` tools with `project_path`, `Read` and `Edit`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `findings-3.md` decision 1 names an existing unit test of undo after a placement change; there was none, so `AnnotationControllerTest` gained one. |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -125,16 +125,11 @@ findings document rather than argued where it was found. Harvested at step 9 to
   (`ui/dialog/AttachmentDialogController.java`) returns early when
   `ScoreView.getSingleSelectedElement()` is null, though every caller carries
   `REQUIRES_SINGLE_SELECTION`. Find whether the guard is dead.
-- **→ Step 4.** `BeatChangeController.read` and `TempoChangeController.read` answer `null` when the
-  element carries the other mark of `AttachmentKind.METRONOME`. The dialog then opens as an Add with no
-  Remove button, and OK replaces the other mark under the undo name of an Add. No Javadoc states this.
-  Make the searches of *Settled* before it is written as a promise.
-- **→ Step 4.** `BeatChangeDialog.DEFAULT_BEAT_CHANGE` (`ui/dialog/BeatChangeDialog.java:49`) is
-  package-private and has a Javadoc, and only `BeatChangeDialog.populate` reads it
-  (`ide_find_references`: one usage, `:81`).
 
 ## Domain promises decided
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+None.

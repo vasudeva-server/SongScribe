@@ -29,6 +29,13 @@ import songscribe.util.Copyable;
  * Base dialog for adding, changing or removing one mark on the score: an attachment on a staff
  * element, or the song's own tempo, which is only ever changed.
  *
+ * <p>A {@code null} existing value means that there is no mark yet, and the dialog is open to add
+ * one.
+ *
+ * <p>When {@link #populate} was given a mark, {@link #gather} on the untouched dialog must answer a
+ * value equal to it. Any other answer counts as a change, so an OK that the user meant to do nothing
+ * adds an undo step.
+ *
  * @param <C> the mark's value type, never a node of the document graph
  */
 public abstract class MarkDialog<C extends Copyable<C>> extends StandardDialog<@Nullable C, C> {
@@ -37,13 +44,6 @@ public abstract class MarkDialog<C extends Copyable<C>> extends StandardDialog<@
         super(mainFrame, title, ops);
     }
 
-    /**
-     * OK reads Add when there is no mark yet, and Modify when there is one.
-     *
-     * @param existingChange the mark that is there already, or {@code null} when there is none
-     *                       and the dialog is being opened to add one. {@link #populate} takes
-     *                       the same
-     */
     @Override
     protected final String okButtonLabel(@Nullable C existingChange) {
         var adding = existingChange == null;

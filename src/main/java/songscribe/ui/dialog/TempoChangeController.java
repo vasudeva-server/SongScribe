@@ -32,17 +32,11 @@ import songscribe.dom.TempoChangeAttachment;
  * Reads and writes the tempo change on one element, for {@link TempoDialog}. A tempo
  * change carries the beat, so it redefines the beat from its element onwards as a beat change
  * does.
- *
- * <p>The value crossing the dialog interface is a {@link Tempo}, not the
- * {@link TempoChangeAttachment} that holds it, which is a node in the document graph.
- *
- * <p>A tempo change that restates the beat and the speed in force before it, or that makes another
- * mark redundant, is refused, as {@link MetronomeDialogController} states.
  */
 public final class TempoChangeController extends MetronomeDialogController<Tempo> {
 
     /**
-     * @param element is on a line
+     * @param element is on a line, and holds no beat change
      */
     public TempoChangeController(StaffElement element) {
         super(element);
@@ -59,9 +53,9 @@ public final class TempoChangeController extends MetronomeDialogController<Tempo
 
     @Override
     protected @Nullable Tempo read() {
-        return element().findAttachment(kind()) instanceof TempoChangeAttachment attachment
-            ? attachment.getTempo()
-            : null;
+        var attachment = (TempoChangeAttachment) element().findAttachment(kind());
+
+        return attachment != null ? attachment.getTempo() : null;
     }
 
     @Override

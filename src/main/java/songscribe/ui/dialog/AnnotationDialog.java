@@ -217,6 +217,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         repackToContent();
     }
 
+    /** Accepts the dialog from the text area. */
     private final class AcceptAction extends AbstractAction {
 
         @Override

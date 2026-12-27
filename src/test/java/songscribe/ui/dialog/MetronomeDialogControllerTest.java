@@ -66,14 +66,14 @@ class MetronomeDialogControllerTest extends UnitTest {
      *
      * @param description the case, as the test's display name
      * @param element     the note that takes the proposed mark, in a song at {@link Tempo#DEFAULT}
-     * @param ask         validates the proposed mark in the controller of its kind
+     * @param ok          answers an OK on the proposed mark in the controller of its kind
      * @param refusal     the title and the message that refuse it, or {@code null} when the
      *                    controller accepts it
      */
     private record MarkValidationCase(
         String description,
         Supplier<StaffElement> element,
-        Function<StaffElement, @Nullable ValidationFailure> ask,
+        Function<StaffElement, SubmitOutcome> ok,
         @Nullable Refusal refusal
     ) {
 
@@ -99,14 +99,14 @@ class MetronomeDialogControllerTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("markValidationCases")
     void testAMarkIsRefusedForTheFirstReasonThatAppliesAndAcceptedWhenNoneDoes(MarkValidationCase testCase) {
-        var failure = testCase.ask().apply(testCase.element().get());
+        var outcome = testCase.ok().apply(testCase.element().get());
 
         var refusal = testCase.refusal();
 
         if (refusal == null) {
-            assertThat(failure).isNull();
+            assertThat(outcome).isEqualTo(AfterCommit.CLOSE);
         } else {
-            assertThat(failure).isNotNull().satisfies(given -> {
+            assertThat(outcome).isInstanceOfSatisfying(ValidationFailure.class, given -> {
                 assertThat(given.titleKey()).isEqualTo(refusal.titleKey());
                 assertThat(given.message().key()).isEqualTo(refusal.messageKey());
             });
@@ -162,43 +162,43 @@ class MetronomeDialogControllerTest extends UnitTest {
         return Stream.of(
             new MarkValidationCase("a tempo change that restates the song's tempo",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new TempoChangeController(element).validate(songTempo),
+                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a beat change that restates the beat and the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new BeatChangeController(element).validate(new BeatChange(songTempo.beat(), songTempo.beat())),
+                element -> new BeatChangeController(element).ops().submit().apply(new BeatChange(songTempo.beat(), songTempo.beat())),
                 redundant(Strings.ERROR_BEAT_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                element -> new TempoChangeController(element).validate(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                element -> new TempoChangeController(element).ops().submit().apply(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                element -> new BeatChangeController(element).validate(THREE_AGAINST_TWO),
+                element -> new BeatChangeController(element).ops().submit().apply(THREE_AGAINST_TWO),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that takes the speed out of range",
                 () -> elementAtTheFastestSpeed(List.of()),
-                element -> new BeatChangeController(element).validate(PAST_THE_FASTEST),
+                element -> new BeatChangeController(element).ops().submit().apply(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a beat change that is out of range and leaves another mark redundant",
                 () -> elementAtTheFastestSpeed(List.of(noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
-                element -> new BeatChangeController(element).validate(PAST_THE_FASTEST),
+                element -> new BeatChangeController(element).ops().submit().apply(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a tempo change that is redundant and leaves another mark redundant",
                 () -> elementIn(List.of(crotchet(), crotchet(), noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET))), 1),
-                element -> new TempoChangeController(element).validate(songTempo),
+                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that restates the tempo at the start of a section that ends slower",
                 () -> firstNoteOfASectionEndingWith(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
-                element -> new TempoChangeController(element).validate(songTempo),
+                element -> new TempoChangeController(element).ops().submit().apply(songTempo),
                 null),
             new MarkValidationCase("a tempo change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new TempoChangeController(element).validate(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
+                element -> new TempoChangeController(element).ops().submit().apply(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 null),
             new MarkValidationCase("a beat change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                element -> new BeatChangeController(element).validate(THREE_AGAINST_TWO),
+                element -> new BeatChangeController(element).ops().submit().apply(THREE_AGAINST_TWO),
                 null)
         );
     }

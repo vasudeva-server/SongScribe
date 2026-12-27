@@ -31,9 +31,6 @@ import songscribe.dom.StaffElement;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
- *
- * <p>Nothing is refused, so {@link DialogController#validate} keeps its default: an
- * {@link Annotation} cannot be blank.
  */
 public final class AnnotationController extends AttachmentDialogController<Annotation> {
 

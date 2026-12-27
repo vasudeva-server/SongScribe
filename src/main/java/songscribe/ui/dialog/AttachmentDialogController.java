@@ -28,8 +28,10 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
+import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
@@ -40,14 +42,13 @@ import songscribe.util.Copyable;
 /**
  * The controller of a {@link MarkDialog} that edits an attachment of an element.
  *
- * <p><strong>Sealed</strong>, so a fourth attachment controller has to be named here.
- *
  * @param <T> the attachment's value type
  */
 public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     extends SingleValueController<T>
     permits AnnotationController, MetronomeDialogController {
 
+    /** What a write does to the element's attachment, which is what its undo step is named for. */
     public enum AttachmentOp { ADD, CHANGE, REMOVE }
 
     private final StaffElement element;
@@ -78,8 +79,9 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     }
 
     /**
-     * Final, so no subclass can remove an attachment outside a bracket. {@code null} when the
-     * element carries no change of this controller's kind.
+     * Final, so no subclass can remove an attachment outside a bracket.
+     *
+     * @return {@code null} when the element carries no mark of this controller's kind
      */
     @Override
     protected final @Nullable Supplier<AfterCommit> removal() {
@@ -89,9 +91,8 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     }
 
     /**
-     * Answers false for a fermata and a dynamic, which have no editable properties.
-     *
      * @param target live on its element's line
+     * @return false for a fermata and a dynamic, which have no editable properties
      */
     public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target) {
         var markedElement = target.element();
@@ -114,14 +115,28 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         return true;
     }
 
+    /**
+     * Exactly one element must be selected, and its type must be able to hold an annotation
+     * ({@link ElementType#canHold}).
+     */
     public static void editAnnotationOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::annotationDialog);
     }
 
+    /**
+     * Exactly one element must be selected, its type must be able to hold a beat change
+     * ({@link ElementType#canHold}), and its line must take one there
+     * ({@link Line#takesBeatChangeAt}).
+     */
     public static void editBeatChangeOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::beatChangeDialog);
     }
 
+    /**
+     * Exactly one element must be selected, its type must be able to hold a tempo change
+     * ({@link ElementType#canHold}), and its line must take one there
+     * ({@link Line#takesTempoChangeAt}).
+     */
     public static void editTempoChangeOnSelection(MainFrame mainFrame) {
         openOnSelection(mainFrame, AttachmentDialogController::tempoChangeDialog);
     }

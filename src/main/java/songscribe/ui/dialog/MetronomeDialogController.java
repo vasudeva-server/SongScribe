@@ -33,9 +33,10 @@ import songscribe.util.Copyable;
 /**
  * The controllers of the marks that carry a beat: a tempo change and a beat change.
  *
- * <p>The controller refuses, in this order, a mark that takes the speed out of range, a mark that is
- * redundant, and a mark that makes another mark redundant. The user sees only the first reason that
- * applies, and the dialog stays open.
+ * <p>The controller refuses, in this order, a mark that takes the speed at its element out of
+ * range, a mark that restates the beat and the speed in force before it, and a mark that makes
+ * another mark redundant. The user sees only the first reason that applies, and the dialog stays
+ * open.
  *
  * @param <T> the mark's value type
  */

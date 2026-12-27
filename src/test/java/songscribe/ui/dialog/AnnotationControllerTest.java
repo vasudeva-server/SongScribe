@@ -39,8 +39,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * The contract of {@link AnnotationController}'s commit on the hand-placed offsets: a change that
- * keeps the placement keeps them, and a change of placement does not.
+ * A commit of an annotation keeps its hand-placed offsets unless it changes the placement.
  */
 class AnnotationControllerTest extends UnitTest {
 

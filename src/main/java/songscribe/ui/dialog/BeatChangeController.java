@@ -31,14 +31,11 @@ import songscribe.dom.StaffElement;
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
  * redefines the beat from its element onwards.
- *
- * <p>A beat change that takes the speed out of range, that changes neither the beat nor the speed,
- * or that makes another mark redundant is refused, as {@link MetronomeDialogController} states.
  */
 public final class BeatChangeController extends MetronomeDialogController<BeatChange> {
 
     /**
-     * @param element is on a line
+     * @param element is on a line, and holds no tempo change
      */
     public BeatChangeController(StaffElement element) {
         super(element);
@@ -55,9 +52,9 @@ public final class BeatChangeController extends MetronomeDialogController<BeatCh
 
     @Override
     protected @Nullable BeatChange read() {
-        return element().findAttachment(kind()) instanceof BeatChangeAttachment attachment
-            ? attachment.getBeatChange()
-            : null;
+        var attachment = (BeatChangeAttachment) element().findAttachment(kind());
+
+        return attachment != null ? attachment.getBeatChange() : null;
     }
 
     @Override

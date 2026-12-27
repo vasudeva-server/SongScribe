@@ -135,6 +135,9 @@ class TempoSection extends JPanel {
         setMaximumSize(getPreferredSize());
     }
 
+    /**
+     * @effects {@link #getTempo} answers a tempo equal to {@code tempo} until a control changes
+     */
     void setTempo(Tempo tempo) {
         var marking = tempo.marking();
 
