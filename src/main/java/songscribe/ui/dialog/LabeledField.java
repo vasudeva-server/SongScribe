@@ -61,10 +61,6 @@ public final class LabeledField extends JPanel {
         return beside(new JLabel(labelText), field);
     }
 
-    /**
-     * Takes a label that is already built, so that the caller can column-align it before it is
-     * laid out.
-     */
     public static LabeledField beside(JLabel label, JComponent field) {
         var row = new LabeledField();
         row.setLayout(
@@ -80,10 +76,8 @@ public final class LabeledField extends JPanel {
     }
 
     /**
-     * A row whose field takes the width that the label leaves. For a field taller than one row,
-     * use {@link #scrolled} instead.
-     *
-     * @param label the row's label, already aligned or width-matched by the caller
+     * For a field one line high, which takes the width that the label leaves. A taller field
+     * would have the label at its middle: use {@link #scrolled}.
      */
     public static LabeledField filled(JLabel label, JComponent field) {
         label.setLabelFor(field);
@@ -91,10 +85,10 @@ public final class LabeledField extends JPanel {
     }
 
     /**
-     * As {@link #filled}, with the field in a scroll pane. A pass that also writes the label's
-     * geometry must run after this.
+     * As {@link #filled}, with the field in a scroll pane.
      *
-     * @param label the row's label, already aligned or width-matched by the caller
+     * @param label its border and vertical alignment are replaced, to put the text level with the
+     *              first line of the field
      */
     public static LabeledField scrolled(JLabel label, JComponent field) {
         var scroll = new JScrollPane(field);

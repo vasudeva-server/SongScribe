@@ -33,6 +33,10 @@ final class TitledSection extends JPanel {
         this(title, FlatLafKey.DIALOG_TITLED_BORDER_PADDING.get());
     }
 
+    /**
+     * @param insets the space from each edge of the section to its controls, the title included,
+     *               in place of the standard padding
+     */
     TitledSection(String title, Insets insets) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(new StandardTitledBorder(title, insets));

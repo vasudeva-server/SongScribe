@@ -20,7 +20,9 @@
 package songscribe.ui.dialog;
 
 /**
- * This says nothing about window ownership: every dialog is owned by the main frame, because an
+ * Whether a dialog blocks the rest of the application while it is up.
+ *
+ * <p>This says nothing about window ownership: every dialog is owned by the main frame, because an
  * unowned window carries no menu bar.
  */
 public enum Modality {

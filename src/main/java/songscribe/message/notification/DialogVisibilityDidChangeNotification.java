@@ -22,10 +22,15 @@ package songscribe.message.notification;
 
 import songscribe.message.Message;
 
+/** Whether any dialog is on screen has changed. */
 public class DialogVisibilityDidChangeNotification extends Message {
 
+    /** Whether any dialog is on screen. */
     public enum Dialogs {
+        /** The first dialog is opening; its window is not up yet. */
         ON_SCREEN,
+
+        /** The window of the last dialog is gone. */
         NONE_ON_SCREEN,
     }
 

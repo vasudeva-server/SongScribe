@@ -170,7 +170,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
      * read once per opening, from the document as it stands at that moment.
      */
     @Override
-    protected final void getData() {
+    protected final void loadValues() {
         populate(ops.read().get());
     }
 

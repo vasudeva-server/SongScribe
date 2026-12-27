@@ -54,25 +54,15 @@ import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
 /**
- * The base class for all application dialogs.
+ * A window of the application, owned by the main frame.
  *
  * <p><strong>An instance serves one opening.</strong> The opener builds a dialog, shows it, and
- * drops it. The window's geometry outlives a close in {@link DialogGeometryStore}; nothing else
- * may be carried from one opening to the next.
+ * drops it; closing the dialog disposes it. The window's geometry outlives a close in
+ * {@link DialogGeometryStore}; nothing else may be carried from one opening to the next.
  *
- * <p><strong>A non-modal dialog must not be built twice while one is up.</strong> The opener keeps
- * the dialog while {@link #isShowing()} answers true and answers a repeat invocation with
- * {@link #toFront()} — see {@link songscribe.ui.action.DialogOpenAction#open()}, which every entry
- * point to a non-modal dialog goes through.
- *
- * <p><strong>A non-modal dialog stays reachable after its opener returns</strong> through the
- * anonymous {@link WindowAdapter}s that {@link #show} registers, which the {@link JDialog}
- * holds. Removing them without an equivalent reference would make the dialog collectible
- * mid-use.
- *
- * <h2>Lifecycle</h2>
- *
- * <p>{@link #close()} calls {@link #dispose()}. An instance is not reusable afterwards.
+ * <p><strong>A non-modal dialog must not be built a second time while one is showing.</strong> The
+ * opener keeps the instance while {@link #isShowing()} answers true, and answers a repeat
+ * invocation with {@link #toFront()}.
  */
 @RequiresTestName
 public abstract class BaseDialog implements Disposable {
@@ -91,6 +81,7 @@ public abstract class BaseDialog implements Disposable {
     private final ValueProperty<List<ObservableValue<Boolean>>> validityConditions =
         new ValueProperty<>(List.of());
 
+    /** True while every condition given to {@link #requireValid} holds, so also when there is none. */
     protected final ObservableValue<Boolean> valid =
         bindings.computed(() -> validityConditions.get().stream().allMatch(ObservableValue::get));
 
@@ -110,15 +101,15 @@ public abstract class BaseDialog implements Disposable {
     }
 
     /**
-     * Every binding the dialog declares belongs to these, and {@link #dispose()} cancels them.
+     * Every binding that the dialog declares goes on these, so that {@link #dispose()} cancels it.
      */
     protected final Bindings bindings() {
         return bindings;
     }
 
     /**
-     * Call it while building, not in response to an edit: a condition is a value that answers
-     * over and over, not an answer.
+     * Call it once for each rule, while the dialog or a tab is built, and not in response to an
+     * edit: a condition is never removed, and it is read again each time its values change.
      */
     protected final void requireValid(ObservableValue<Boolean> condition) {
         var conditions = new ArrayList<>(validityConditions.get());
@@ -142,13 +133,21 @@ public abstract class BaseDialog implements Disposable {
         dialog = new JDialog(mainFrame, title, modality.isModal());
     }
 
+    /**
+     * The container that takes the button row. A tabbed dialog must call
+     * {@link #createTabbedContent} before it asks, or the row goes beside the sidebar.
+     */
     protected Container getButtonPanelContainer() {
         return tabbedContent != null ? tabbedContent.buttonRowContainer() : contentPanel;
     }
 
     /**
-     * The container for a tabbed dialog. Never build a {@code JTabbedPane} instead: the tab
-     * lifecycle callbacks fire from this container's selection listener.
+     * Makes the content of a tabbed dialog, to be added to {@link #contentPanel}. Call it at most
+     * once, from the constructor. Each tab's {@link Tab#initContents} runs during the call, so
+     * everything that it reads must be assigned first.
+     *
+     * <p>Never build a {@code JTabbedPane} instead: the lifecycle methods of {@link Tab} are not
+     * called for one.
      */
     protected JComponent createTabbedContent(Tab first, Tab... rest) {
         var content = new TabbedContent(first, rest);
@@ -156,12 +155,15 @@ public abstract class BaseDialog implements Disposable {
         return content.component();
     }
 
+    /** What one opening on a given tab asks for. */
     private record ShowRequest(Tab tab, @Nullable JComponent focus) {}
 
     /**
-     * {@code focus} holds the caret, or the platform's default first focusable control when it
-     * is null. A tab that always leads with the same control overrides
-     * {@link Tab#getInitialFocus} instead.
+     * Opens the dialog on a given tab, in place of {@link #show}, and returns as that does.
+     *
+     * @param tab one of the tabs given to {@link #createTabbedContent}
+     * @param focus the control that holds the caret on this opening, in place of the one that
+     *              {@link Tab#getInitialFocus} names; null leaves that one in charge
      */
     protected void showTab(Tab tab, @Nullable JComponent focus) {
         open(new ShowRequest(tab, focus));
@@ -170,6 +172,8 @@ public abstract class BaseDialog implements Disposable {
     /**
      * Posted because {@link JComponent#requestFocusInWindow} is a no-op while the window is not
      * showing, and showing a modal window blocks.
+     *
+     * @param component null to ask for no focus
      */
     static void requestFocusLater(@Nullable JComponent component) {
         if (component != null) {
@@ -177,13 +181,17 @@ public abstract class BaseDialog implements Disposable {
         }
     }
 
+    /**
+     * A modal dialog returns from this only when it has closed; a modeless one returns at once.
+     */
     public final void show() {
         open(null);
     }
 
     /**
-     * For content that depends on a subclass's overrides, which a constructor cannot add. It runs
-     * once, before the window is packed.
+     * For content that depends on a subclass's overrides, which a constructor cannot add. It is
+     * called once, when the dialog is opened, before {@link #loadValues} and before the window is
+     * packed.
      */
     @SuppressWarnings("NoopMethodInAbstractClass")
     protected void willShow() {}
@@ -193,6 +201,9 @@ public abstract class BaseDialog implements Disposable {
 
         dialog.setName(TestNames.of(getClass()));
         dialog.setResizable(isResizable());
+
+        // These anonymous listeners are also what keeps a modeless dialog reachable after its
+        // opener returns: AWT holds the showing JDialog, and the JDialog holds them.
         dialog.addWindowListener(
             new WindowAdapter() {
                 @Override
@@ -232,7 +243,7 @@ public abstract class BaseDialog implements Disposable {
             dialog.getRootPane().setDefaultButton(defaultButton);
         }
 
-        getData();
+        loadValues();
 
         // The caller asked for this control on this particular open, so it outranks the
         // shown tab's standing choice of leading control.
@@ -277,6 +288,9 @@ public abstract class BaseDialog implements Disposable {
         }
     }
 
+    /**
+     * Call it only on a showing dialog, and once: {@link VisibleDialogs} counts each close.
+     */
     protected final void close() {
         try {
             if (tabbedContent != null) {
@@ -309,16 +323,18 @@ public abstract class BaseDialog implements Disposable {
         return false;
     }
 
+    /** In pixels, beyond the width that the content asks for. */
     protected int getExtraWidth() {
         return 0;
     }
 
+    /** In pixels, beyond the height that the content asks for. */
     protected int getExtraHeight() {
         return 0;
     }
 
     /**
-     * The component that gets the standard padding in a dialog with no sidebar. Showing the dialog
+     * The component that gets the standard padding in a dialog with no tabs. Opening the dialog
      * replaces the border of this component.
      */
     protected JComponent getPaddedComponent() {
@@ -346,8 +362,8 @@ public abstract class BaseDialog implements Disposable {
     }
 
     /**
-     * For a tab whose content changes height at runtime, which the size pinned at show time
-     * would otherwise starve.
+     * Call it when the content changes height while the dialog is up: the window's size is pinned
+     * when it opens, so it does not follow the content. Before the window is up it does nothing.
      *
      * <p>While a mouse button is down, the repack waits until the release has been delivered, so
      * a press still ends in a click on the control it started on.
@@ -376,7 +392,7 @@ public abstract class BaseDialog implements Disposable {
     }
 
     @SuppressWarnings("NoopMethodInAbstractClass")
-    protected void getData() {}
+    protected void loadValues() {}
 
     /**
      * Holds a repack while a mouse button is down. A repack moves the controls, so
@@ -425,7 +441,9 @@ public abstract class BaseDialog implements Disposable {
     }
 
     /**
-     * <strong>A tab populates and displays; it does not commit and it does not validate.</strong>
+     * One page of a tabbed dialog.
+     *
+     * <p><strong>A tab populates and displays; it does not commit and it does not validate.</strong>
      * A rule that spans tabs cannot be checked from inside one, and a commit split across tabs is
      * several undo steps for one edit. See {@link StandardDialog}.
      *
@@ -437,7 +455,7 @@ public abstract class BaseDialog implements Disposable {
     @SuppressWarnings("NoopMethodInAbstractClass")
     protected abstract class Tab extends JPanel {
 
-        protected final GridBagConstraints constraints =
+        private final GridBagConstraints constraints =
             new GridBagConstraints();
 
         private final String title;
@@ -490,12 +508,20 @@ public abstract class BaseDialog implements Disposable {
             add(Box.createGlue(), constraints);
         }
 
+        /**
+         * Adds the tab's controls, with {@link #add}. It is called once, from
+         * {@link BaseDialog#createTabbedContent}; the tab's constructor adds none.
+         */
         protected abstract void initContents();
 
         protected final void addSectionGap() {
             add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
         }
 
+        /**
+         * Called when the tab is selected, also when the dialog opens on it, which is before the
+         * window is up.
+         */
         protected void tabWillShow() {}
 
         /**
@@ -507,8 +533,13 @@ public abstract class BaseDialog implements Disposable {
             return null;
         }
 
+        /**
+         * It must be safe to repeat: it is also called for a tab that was never shown, and again
+         * with no {@link #tabWillShow} in between.
+         */
         protected void tabWillHide() {}
 
+        /** Called for every tab, shown or not, when the dialog's window loses focus. */
         protected void windowDidLoseFocus() {}
 
         @Override

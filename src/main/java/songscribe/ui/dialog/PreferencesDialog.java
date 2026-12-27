@@ -529,7 +529,7 @@ public class PreferencesDialog extends BaseDialog {
             gc.insets = new Insets(0, buttonGap, 0, 0);
             panel.add(scaleButtonRow, gc);
 
-            add(panel, constraints);
+            add(panel);
         }
 
         private void showInstruments() {

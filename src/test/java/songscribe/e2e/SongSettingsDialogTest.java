@@ -75,7 +75,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
  * field, its font Choose and Reset, and the search and size preview of the font dialog; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
- * composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
+ * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
+ * click on Cancel when leaving a field resizes the dialog; a
  * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
  * reopening shows and where; the double-click on a title that opens the dialog on that title's
  * field; and the double-click on the attribution block above the first line that opens the dialog
@@ -126,6 +127,9 @@ class SongSettingsDialogTest extends E2ETest {
     private static final int MOVE_OFFSET_VIEW_PX = 40;
 
     private static final int FOCUS_TIMEOUT_MS = 5_000;
+
+    /** How far below a button's top edge a press lands, less than one line of the attribution. */
+    private static final int PRESS_DEPTH_PX = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -551,6 +555,43 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo(TYPED_TITLE);
         dialogs.pressOk(dialog);
 
+        dialog.requireNotVisible();
+    }
+
+    @Test
+    void testOneClickOnCancelClosesTheDialogWhenLeavingTheYearResizesIt() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+
+        var heightWithoutYear = dialog.target().getHeight();
+        var previewHeightWithoutYear = preferredAttributionPreviewHeight(dialog);
+        commitYear(dialog, TYPED_YEAR);
+        assertThat(dialog.target().getHeight())
+            .as("the year moves the buttons past the pressed point")
+            .isGreaterThan(heightWithoutYear + PRESS_DEPTH_PX);
+        commitYear(dialog, EMPTY);
+        assertThat(dialog.target().getHeight()).as("emptying the year restores the height").isEqualTo(heightWithoutYear);
+
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD), TYPED_YEAR);
+        var cancel = dialogs.button(dialog, Strings.get(Strings.BUTTON_CANCEL)).target();
+
+        // The top edge: a button that moves down during the press leaves this point.
+        app.robot().pressMouse(cancel, new Point(cancel.getWidth() / 2, PRESS_DEPTH_PX));
+
+        try {
+            app.pause();
+            assertThat(preferredAttributionPreviewHeight(dialog))
+                .as("the press commits the year, and the preview gains a line")
+                .isGreaterThan(previewHeightWithoutYear);
+            assertThat(dialog.target().getHeight())
+                .as("the dialog keeps its height while the button is down")
+                .isEqualTo(heightWithoutYear);
+        } finally {
+            app.robot().releaseMouseButtons();
+        }
+
+        app.pause();
         dialog.requireNotVisible();
     }
 
@@ -998,6 +1039,12 @@ class SongSettingsDialogTest extends E2ETest {
             .findByName(dialog.target(), SongSettingsDialog.SUBTITLE_PREVIEW, JComponent.class, false);
 
         return AppDriver.readOnEventThread(preview::getHeight);
+    }
+
+    private int preferredAttributionPreviewHeight(DialogFixture dialog) {
+        var preview = namedComponent(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW);
+
+        return AppDriver.readOnEventThread(() -> preview.getPreferredSize().height);
     }
 
     private SongMetadata metadata() {

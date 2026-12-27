@@ -29,7 +29,9 @@ import org.jspecify.annotations.Nullable;
 import songscribe.util.UIUtils;
 
 /**
- * @param size null for a dialog that is not resizable
+ * Where the window of a dialog was, and how large, as it is kept between openings.
+ *
+ * @param size null where no size is kept; only a resizable window takes a stored one
  */
 public record DialogGeometry(Point location, @Nullable Dimension size) {
 
@@ -38,6 +40,10 @@ public record DialogGeometry(Point location, @Nullable Dimension size) {
         return new DialogGeometry(window.getLocation(), size);
     }
 
+    /**
+     * @param window already packed, because a stored size never makes it smaller than the size it
+     *               has
+     */
     void applyTo(JDialog window) {
         if (window.isResizable() && size != null) {
             var packedSize = window.getSize();

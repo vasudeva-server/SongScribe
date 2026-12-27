@@ -32,10 +32,21 @@ public final class VisibleDialogs {
 
     private int count = 0;
 
+    /**
+     * @return whether more dialogs have been {@linkplain #shown() shown} than
+     *     {@linkplain #hidden() hidden}
+     */
     public boolean any() {
         return count > 0;
     }
 
+    /**
+     * Call it once for a dialog, before its window is made visible: a modal window blocks in that
+     * call, and the actions that open a dialog must be disabled by then.
+     *
+     * @effects posts {@link DialogVisibilityDidChangeNotification} with
+     *     {@link Dialogs#ON_SCREEN} when {@link #any()} was false, and nothing otherwise
+     */
     void shown() {
         count++;
 
@@ -47,6 +58,9 @@ public final class VisibleDialogs {
     /**
      * Call it once for each {@link #shown()}, and only after the window is disposed: a handler of
      * the notification reads it as the dialog being gone.
+     *
+     * @effects posts {@link DialogVisibilityDidChangeNotification} with
+     *     {@link Dialogs#NONE_ON_SCREEN} when {@link #any()} becomes false, and nothing otherwise
      */
     void hidden() {
         count--;

@@ -94,6 +94,9 @@ final class TabbedContent {
         return tabs.getFirst();
     }
 
+    /**
+     * @param tab one of the tabs of this content
+     */
     void select(BaseDialog.Tab tab) {
         tabList.setSelectedIndex(tabs.indexOf(tab));
     }
@@ -143,8 +146,6 @@ final class TabbedContent {
     }
 
     private void showSelected(int index) {
-        // Every other tab is told to hide, one that was never shown included, so tabWillHide
-        // must be safe to repeat.
         for (var i = 0; i < tabs.size(); i++) {
             var tab = tabs.get(i);
 
@@ -183,6 +184,7 @@ final class TabbedContent {
         public void clearSelection() {}
     }
 
+    /** The full-height column that holds the list of tabs. */
     private static final class SidebarPanel extends JPanel {
         private SidebarPanel(JComponent tabList) {
             super(new BorderLayout());

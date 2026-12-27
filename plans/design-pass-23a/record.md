@@ -16,7 +16,8 @@ Run by `/design-pass 23a` — register row `23a`, *Dialog window*.
 `src/main/java/songscribe/ui/dialog/Gap.java`,
 `src/main/java/songscribe/ui/dialog/TitledSection.java`,
 `src/main/java/songscribe/ui/dialog/StandardTitledBorder.java`.
-Tests: no test class covers only these types. The tests that name one of them are
+Tests: `src/test/java/songscribe/ui/dialog/VisibleDialogsTest.java`. The other tests that name one
+of these types are
 `src/test/java/songscribe/prefs/PrefsStoreTest.java` (the stored form of `DialogGeometry`),
 `src/test/java/songscribe/e2e/DialogDriver.java` and
 `src/test/java/songscribe/e2e/SongSettingsDialogTest.java` (`BaseDialog.TAB_LIST`).
@@ -26,9 +27,9 @@ Tests: no test class covers only these types. The tests that name one of them ar
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -85,6 +86,8 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
+- **→ Step 8.** `SongSettingsDialogTest.testOneClickOnCancelClosesTheDialogWhenLeavingTheYearResizesIt`
+  is compiled and has never run.
 - **→ Step 3.** `BaseDialog` can be built and not yet used: the field `dialog` is assigned in
   `setVisible(true)` (under `NullAway.Init`), and `isShowing()`, `toFront()` and
   `repackToContent()` each guard against a dialog with no window. `BaseDialog` owns the invariant
