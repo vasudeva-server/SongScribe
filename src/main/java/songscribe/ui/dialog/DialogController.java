@@ -44,17 +44,17 @@ import songscribe.util.Copyable;
 public abstract class DialogController<I extends @Nullable Copyable<I>, O extends @Nullable Object> {
 
     /**
-     * Asked once per opening and once more on OK for any controller whose
-     * {@link #dataWasModified} compares against it, so it stays cheap. Reads only.
+     * Must be cheap and change nothing: a {@link #wouldChange} override may call it again on OK.
      *
-     * <p>It may return the document's own object; the bundle of {@link #ops()} copies it.
+     * <p>It may return the document's own object. The dialog of {@link #ops()} is shown
+     * {@link Copyable#copy()} of it, so editing what the dialog is shown cannot reach the document.
      */
     protected abstract I read();
 
     /**
-     * Displays nothing and changes nothing; {@link StandardDialog} presents. Called only on an OK
-     * that changes something, always with the values {@link #commit} will receive if it accepts.
+     * Must display nothing and change nothing: the dialog presents the failure.
      *
+     * @param values values that {@link #wouldChange} accepted
      * @return {@code null} when the values may be committed, otherwise why they may not
      */
     protected @Nullable ValidationFailure validate(O values) {
@@ -62,31 +62,23 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
     }
 
     /**
-     * Whether {@code values} say anything the document does not already hold.
+     * Whether {@code values} say anything that the document does not already hold. When it answers
+     * {@code false}, OK closes the dialog with nothing written, no undo step and the document no
+     * more modified than before, and {@link #validate} is not asked, so that a rule about a change
+     * the user never made cannot keep them in the dialog.
      *
-     * <p>The first question OK asks, ahead of both {@link #validate} and {@link #commit}:
-     * answering {@code false} closes the dialog having written nothing, recorded no undo step and
-     * left the document clean. It comes first because values that change nothing are not a
-     * proposed change — there is nothing for {@code validate} to judge, and judging anyway would
-     * let a rule about a change the notator never made refuse to let them out of the dialog. The
-     * OK button itself stays available throughout: refusing to write is this controller's job, not
-     * a button state.
+     * <p>Must change nothing.
      *
-     * <p>Asked once per OK. Reads only: the document is left exactly as it was.
-     *
-     * @implSpec Answers {@code true}: every commit is performed, whatever the controls say.
-     *           Override where the controller can compare {@code values} against what the document
-     *           holds. A comparison is only meaningful where {@code I} and {@code O} describe the
-     *           same thing — for a controller whose input and output are different shapes, the
-     *           default is the honest answer, and a partial no-op guard belongs in {@link #commit}
-     *           per write, as {@code SongSettingsController} does.
+     * @implSpec Answers {@code true}: every commit is performed. Override where {@code I} and
+     *           {@code O} describe the same thing, so that the two can be compared. Where they do
+     *           not, a no-op guard belongs in {@link #commit}, per write.
      */
-    protected boolean dataWasModified(O values) {
+    protected boolean wouldChange(O values) {
         return true;
     }
 
     /**
-     * Called only after {@link #dataWasModified} answered that these values change something and
+     * Called only after {@link #wouldChange} answered that these values change something and
      * {@link #validate} accepted them, so an implementation takes both as preconditions.
      *
      * @return {@link AfterCommit#STAY_OPEN} when the song refused the edit; a commit that edits no
@@ -108,9 +100,6 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
 
     /**
      * Public because openers are not all in this package.
-     *
-     * <p><strong>What the dialog is shown is a copy:</strong> {@link Copyable#copy()} of what
-     * {@link #read()} answered, so a dialog editing it cannot reach the document.
      */
     public final DialogOps<I, O> ops() {
         return new DialogOps<>(this);

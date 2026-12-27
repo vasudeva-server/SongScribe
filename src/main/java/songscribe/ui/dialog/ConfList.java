@@ -45,7 +45,7 @@ enum ConfList {
     }
 
     /**
-     * A blank line is not a value.
+     * The values are in the order of the file. A blank line is not a value.
      */
     List<String> read() {
         var resource = CONF_RESOURCE_PREFIX + resourceName;

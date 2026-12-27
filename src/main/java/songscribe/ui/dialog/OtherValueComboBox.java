@@ -43,24 +43,17 @@ import songscribe.util.UIUtils;
  *
  * <p><strong>The command rows are the ends of the list.</strong> The last row is always
  * {@link Command#OTHER}; the first row, at {@value #EMPTY_INDEX}, is the {@code (none)} row, whose
- * value is {@code ""}. A value may show the same text as a command row, and is still a value.
+ * value is {@code ""}. The values given at construction are between them, in the order given. A new
+ * combo shows {@code (none)}. A value may show the same text as a command row, and is still a
+ * value.
  *
  * <p>Choosing {@code Other…} opens the prompt rather than selecting anything, so no listener,
  * binding, or reader of the selected item ever sees it as the value. The prompt refuses a value
  * any row already shows — see {@link #isValueInUse} — so the user cannot make two rows that look
  * the same.
  *
- * <p>Writing a value the list does not hold, through {@link #value()}, adds it immediately above
- * {@code Other…} — so the value a song carries is shown even when it was entered before it was
- * ever offered.
- *
  * <p>Values entered through the prompt live as long as this combo does. Nothing persists them: a
- * later dialog starts from the configured list again, with the song's own value added back by the
- * write that populates the combo.
- *
- * <p>A caller whose value may be empty only under some condition bars the {@code (none)} row with
- * {@link #setEmptyChoiceSelectable} rather than rebuilding the list, which keeps every position
- * fixed.
+ * later dialog starts from the configured list again.
  */
 final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
@@ -95,10 +88,6 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     private final ViewProperty<String> value;
     private boolean emptyChoiceSelectable = true;
 
-    /**
-     * Builds the combo: the {@code (none)} row, then {@code values} in the order given, then
-     * {@code Other…}.
-     */
     OtherValueComboBox(MainFrame mainFrame, OtherValuePrompt prompt, List<String> values) {
         this.mainFrame = mainFrame;
         this.prompt = prompt;
@@ -118,7 +107,9 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
     /**
      * The selected value. Writing one never opens the prompt, and is never refused, even for the
-     * barred {@code (none)} row.
+     * barred {@code (none)} row. A value the list does not hold is added to it, as
+     * {@link #setSelectedItem} states, so a song's own value is shown even when the list never
+     * offered it.
      */
     Property<String> value() {
         return value;
@@ -138,16 +129,13 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     }
 
     /**
-     * Selects {@code anObject}, or opens the prompt when {@code anObject} is
-     * {@link Command#OTHER}.
-     *
-     * <p>The prompt opens after this call returns, with the selection unchanged.
+     * The prompt for {@link Command#OTHER} opens after this call returns, with the selection
+     * unchanged.
      *
      * <p>This never refuses the {@code (none)} row. Barring governs the user's routes only, so a
      * caller may write a value the user may not pick.
      *
-     * @param anObject the {@link Row} to select, or {@code null} to clear the selection, which is
-     *                 what {@link #setSelectedIndex} asks for when told to clear
+     * @param anObject the {@link Row} to select, or {@code null} to clear the selection
      * @effects adds a row for a {@link Value}, immediately above {@code Other…}, when the list
      *          holds no row equal to it
      * @effects opens a modal prompt, later on the event dispatch thread, for
@@ -173,17 +161,12 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     }
 
     /**
-     * Selects the row at {@code index}, unless that row is the barred {@code (none)} row.
+     * Overridden because an arrow key pressed while the drop-down is closed works out a row number
+     * from the current selection and passes it here, whatever the drop-down list would have
+     * allowed.
      *
-     * <p>The drop-down list's selection model refuses a barred row on every route that goes
-     * through the drop-down. This covers the one route that does not: an arrow key pressed while
-     * the drop-down is closed works out a row number from the current selection and passes it
-     * here, whatever the drop-down list would have allowed.
-     *
-     * @param index the row to select, or the no-selection index {@code JComboBox} defines to
-     *              clear the selection
-     * @invariant the selection afterwards is never the {@code (none)} row while that row is
-     *            barred by {@link #setEmptyChoiceSelectable}
+     * @invariant the selection never moves onto the {@code (none)} row while that row is barred
+     *            by {@link #setEmptyChoiceSelectable}
      */
     @Override
     public void setSelectedIndex(int index) {
@@ -195,9 +178,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     }
 
     /**
-     * Sets whether the user may pick the {@code (none)} row.
-     *
-     * <p>A barred row stays in the list and stays at its position, painted disabled. Only the
+     * A barred row stays in the list and stays at its position, painted disabled. Only the
      * user's routes are refused — a write through {@link #value()} still selects it, so a
      * caller may write a value the user may not choose. That is what lets a caller populate this
      * combo without knowing what is barred.
@@ -205,8 +186,6 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
      * <p>Barring refuses a new selection and never changes the current one. A combo already
      * showing {@code (none)} keeps showing it, and its value stays {@code ""}. A caller that
      * needs the value legal must write a legal one.
-     *
-     * @param selectable whether the user may pick {@code (none)}
      */
     void setEmptyChoiceSelectable(boolean selectable) {
         emptyChoiceSelectable = selectable;
@@ -217,8 +196,8 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     }
 
     /**
-     * Compares what the rows <strong>display</strong>, so that the {@code (none)} and
-     * {@code Other…} labels count as taken.
+     * @return whether a row <strong>displays</strong> {@code text}, so the {@code (none)} and
+     *     {@code Other…} labels count as taken
      */
     boolean isValueInUse(String text) {
         for (var index = 0; index < comboModel.getSize(); index++) {

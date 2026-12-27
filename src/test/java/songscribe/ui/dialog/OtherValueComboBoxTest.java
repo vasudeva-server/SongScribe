@@ -24,6 +24,8 @@ import javax.swing.JList;
 import javax.swing.plaf.basic.ComboPopup;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
@@ -56,14 +58,15 @@ class OtherValueComboBoxTest extends UnitTest {
         assertThat(combo.getItemAt(lastIndex - 1)).isEqualTo(new OtherValueComboBox.Value(unknownValue));
     }
 
-    @Test
-    void testSelectingEmptyStringSelectsNoneRowWithoutInsertingARow() {
+    @ParameterizedTest
+    @ValueSource(strings = {"", FIRST_CHOICE})
+    void testWritingAHeldValueSelectsItWithoutAddingARow(String heldValue) {
         var combo = combo();
         var itemCountBefore = combo.getItemCount();
 
-        combo.value().set("");
+        combo.value().set(heldValue);
 
-        assertThat(combo.value().get()).isEqualTo("");
+        assertThat(combo.value().get()).isEqualTo(heldValue);
         assertThat(combo.getItemCount()).isEqualTo(itemCountBefore);
     }
 
@@ -132,13 +135,14 @@ class OtherValueComboBoxTest extends UnitTest {
         assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_NONE))).isTrue();
     }
 
-    @Test
-    void testValueThatReadsAsTheOtherLabelIsSelectedAsAValue() {
+    @ParameterizedTest
+    @ValueSource(strings = {Strings.LABEL_OTHER, Strings.LABEL_NONE})
+    void testValueThatReadsAsACommandRowLabelIsSelectedAsAValue(String labelKey) {
         var combo = combo();
-        var otherLabel = Strings.get(Strings.LABEL_OTHER);
+        var label = Strings.get(labelKey);
 
-        combo.value().set(otherLabel);
+        combo.value().set(label);
 
-        assertThat(combo.value().get()).isEqualTo(otherLabel);
+        assertThat(combo.value().get()).isEqualTo(label);
     }
 }

@@ -48,7 +48,7 @@ public final class SongTempoController extends DialogController<Tempo, Tempo> {
     }
 
     @Override
-    protected boolean dataWasModified(Tempo values) {
+    protected boolean wouldChange(Tempo values) {
         return !values.equals(read());
     }
 

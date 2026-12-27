@@ -54,7 +54,7 @@ final class OtherValueController extends DialogController<OtherValue, String> {
      * Refuses a value the combo already shows, so the list never has two rows the user cannot
      * tell apart; the {@code (none)} and {@code Other…} labels are unavailable as values.
      *
-     * @param text the text the user entered, already known to be non-blank
+     * @param text the value as the prompt's normalizer gives it, not empty
      */
     @Override
     protected @Nullable ValidationFailure validate(String text) {
@@ -68,9 +68,6 @@ final class OtherValueController extends DialogController<OtherValue, String> {
         return null;
     }
 
-    /**
-     * @param text the text the user entered, already known to be non-blank and not already in use
-     */
     @Override
     protected AfterCommit commit(String text) {
         combo.value().set(text);

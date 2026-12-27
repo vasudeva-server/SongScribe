@@ -90,7 +90,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     @Override
-    protected boolean dataWasModified(Key values) {
+    protected boolean wouldChange(Key values) {
         return site.wouldChangeAnything(values);
     }
 

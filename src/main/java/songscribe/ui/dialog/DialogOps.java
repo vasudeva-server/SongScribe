@@ -43,7 +43,7 @@ import songscribe.util.Copyable;
 public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object> {
 
     private final Supplier<I> read;
-    private final Predicate<O> wasModified;
+    private final Predicate<O> wouldChange;
     private final Function<O, @Nullable ValidationFailure> validate;
     private final Function<O, AfterCommit> commit;
     private final @Nullable Supplier<AfterCommit> remove;
@@ -58,37 +58,42 @@ public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullabl
             // passes a nullable type variable through.
             return values == null ? values : values.copy();
         };
-        wasModified = controller::dataWasModified;
+        wouldChange = controller::wouldChange;
         validate = controller::validate;
         commit = controller::commit;
         remove = controller.removal();
     }
 
-    /** Asked afresh on each opening; what it answers is already a copy. */
+    /**
+     * What it supplies is a copy, so editing it reaches nothing outside the dialog.
+     */
     public Supplier<I> read() {
         return read;
     }
 
-    /** Asked first on OK, before {@link #validate()}. */
-    public Predicate<O> wasModified() {
-        return wasModified;
+    public Predicate<O> wouldChange() {
+        return wouldChange;
     }
 
+    /**
+     * Pass only values that {@link #wouldChange()} accepted. A {@code null} result means that the
+     * values may be committed.
+     */
     public Function<O, @Nullable ValidationFailure> validate() {
         return validate;
     }
 
     /**
-     * Reached only with values that {@link #wasModified()} and {@link #validate()} both accepted.
-     * The dialog closes only when it answers {@link AfterCommit#CLOSE}.
+     * Pass only values that {@link #wouldChange()} and {@link #validate()} both accepted. Close the
+     * dialog only when it answers {@link AfterCommit#CLOSE}.
      */
     public Function<O, AfterCommit> commit() {
         return commit;
     }
 
     /**
-     * {@code null} when this dialog offers no Remove, in which case no Remove button is built at
-     * all. The dialog closes only when it answers {@link AfterCommit#CLOSE}.
+     * {@code null} when the dialog offers no Remove. Close the dialog only when the removal
+     * answers {@link AfterCommit#CLOSE}.
      */
     public @Nullable Supplier<AfterCommit> remove() {
         return remove;

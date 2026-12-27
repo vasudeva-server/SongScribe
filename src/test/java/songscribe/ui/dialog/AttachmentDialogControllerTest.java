@@ -57,7 +57,7 @@ import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
- * That every attachment controller answers {@link DialogController#dataWasModified} by <em>value</em>.
+ * That every attachment controller answers {@link DialogController#wouldChange} by <em>value</em>.
  *
  * <p>"Every" is kept true by {@link #testCasesCoverEveryAttachmentController}, which pins the case
  * table below to {@link AttachmentDialogController}'s permitted subclasses. A fourth controller
@@ -131,9 +131,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(new AnnotationAttachment(annotation(ANNOTATION_TEXT)))),
                 target -> new AnnotationController(target)
-                    .dataWasModified(annotation(ANNOTATION_TEXT)),
+                    .wouldChange(annotation(ANNOTATION_TEXT)),
                 target -> new AnnotationController(target)
-                    .dataWasModified(annotation(OTHER_ANNOTATION_TEXT))
+                    .wouldChange(annotation(OTHER_ANNOTATION_TEXT))
             ),
             new ModificationCase(
                 "beat change",
@@ -141,9 +141,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)))),
                 target -> new BeatChangeController(target)
-                    .dataWasModified(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
+                    .wouldChange(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
                 target -> new BeatChangeController(target)
-                    .dataWasModified(beatChangeFrom(BeatUnit.QUAVER))
+                    .wouldChange(beatChangeFrom(BeatUnit.QUAVER))
             ),
             new ModificationCase(
                 "tempo change",
@@ -151,9 +151,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM))),
                 target -> new TempoChangeController(target)
-                    .dataWasModified(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
+                    .wouldChange(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)
-                    .dataWasModified(tempo(BeatUnit.CROTCHET, OTHER_BPM))
+                    .wouldChange(tempo(BeatUnit.CROTCHET, OTHER_BPM))
             )
         );
     }

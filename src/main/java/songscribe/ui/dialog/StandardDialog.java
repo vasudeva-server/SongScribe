@@ -46,9 +46,10 @@ import songscribe.util.UIUtils;
  * writes only {@link #populate} and {@link #gather}.
  *
  * <p><strong>The OK lifecycle, in full:</strong> the focused field's {@link InputVerifier} is
- * consulted, then the controls are read exactly once, then those values are validated, then — only
- * if validation accepted them — they are committed and the window is dismissed. <strong>The values
- * validated are the values committed.</strong>
+ * consulted, then the controls are read exactly once. When those values would change nothing
+ * ({@link DialogOps#wouldChange()}), the window is dismissed and nothing is validated or written.
+ * Otherwise they are validated, then — only if validation accepted them — committed, and the window
+ * is dismissed. <strong>The values validated are the values committed.</strong>
  *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its
  * controls as the user left them.
@@ -77,16 +78,15 @@ import songscribe.util.UIUtils;
  */
 public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends @Nullable Object> extends BaseDialog {
 
-    private final JPanel buttonRow =new JPanel(
+    private final JPanel buttonRow = new JPanel(
         new FlowLayout(FlowLayout.RIGHT, FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP.get(), 0)
     );
     private final JButton okButton;
     private final DialogOps<? extends I, ? super O> ops;
 
-    // The conditions every one of which must hold for this dialog's values to be
-    // committable. Held as an immutable list inside a property, and replaced rather than
-    // added to, because that is what notifies: a condition contributed after `valid` is
-    // already bound has to reach the binding, and a mutated list would not.
+    // Held as an immutable list inside a property, and replaced rather than added to, because
+    // that is what notifies: a condition contributed after `valid` is already bound has to reach
+    // the binding, and a mutated list would not.
     private final ValueProperty<List<ObservableValue<Boolean>>> validityConditions =
         new ValueProperty<>(List.of());
 
@@ -144,7 +144,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     /**
      * OK is available only while every condition given here holds. Call it once for each rule,
      * while the dialog or a tab is built, and not in response to an edit: a condition is never
-     * removed, and it is read again each time its values change.
+     * removed.
      */
     protected final void requireValid(ObservableValue<Boolean> condition) {
         var conditions = new ArrayList<>(validityConditions.get());
@@ -181,10 +181,6 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         getButtonRowContainer().add(buttonRow, BorderLayout.SOUTH);
     }
 
-    /**
-     * Final: reading what to show is not a decision any dialog makes for itself. The values are
-     * read once per opening, from the document as it stands at that moment.
-     */
     @Override
     protected final void loadValues() {
         var values = ops.read().get();
@@ -192,16 +188,11 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         populate(values);
     }
 
-    /**
-     * The text of the OK button for an opening that shows {@code values}.
-     */
     protected String okButtonLabel(I values) {
         return Strings.get(Strings.DIALOG_BUTTON_OK);
     }
 
     /**
-     * An implementation writes to controls.
-     *
      * @param values a copy belonging to this dialog, so retaining or editing it reaches nothing
      *               outside the window
      */
@@ -220,12 +211,12 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
      *
      * <p><strong>"Did anything change?" comes first</strong>, so a rule about a change the
      * notator never made cannot refuse to let them out of the dialog. See
-     * {@link DialogController#dataWasModified}.
+     * {@link DialogController#wouldChange}.
      */
     private boolean commitOnOk() {
         var values = gather();
 
-        if (!ops.wasModified().test(values)) {
+        if (!ops.wouldChange().test(values)) {
             return true;
         }
 

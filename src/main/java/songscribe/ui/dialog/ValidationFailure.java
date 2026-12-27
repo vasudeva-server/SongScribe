@@ -23,9 +23,7 @@ import songscribe.ui.LocalizedMessage;
 
 /**
  * One reason a {@link DialogController} refused the values a dialog gathered: an alert title and
- * an alert message, both carried unresolved — see {@link LocalizedMessage}. A failure is a
- * statement about the input; whether, when and where the user is told is the presenting dialog's
- * decision.
+ * an alert message, both carried unresolved — see {@link LocalizedMessage}.
  *
  * @param titleKey a bare {@link songscribe.Strings} key, not a {@link LocalizedMessage}, because
  *                 {@link songscribe.ui.OptionDialogs} resolves every title through the

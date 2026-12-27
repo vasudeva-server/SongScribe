@@ -15,9 +15,9 @@ Tests: `src/test/java/songscribe/ui/dialog/OtherValueComboBoxTest.java`.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: C1, C2 and a structure of D1 dissolve a type |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `findings-3.md` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | `dataWasModified` and `DialogOps.wasModified` are both `wouldChange`. No promise about music |
+| 5 Tests and test-only surface | ✅ | n/a | — | `OtherValueComboBoxTest` triaged. No test-only surface |
+| 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; no mutation run |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | Step 2 changed `e2e/SongTempoDialogTest.testTheOtherRowOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription`, which has not been run. Step 3 changed the tempo description combo, which `e2e/SongTempoDialogTest` drives, and moved the OK label of each mark dialog to `okButtonLabel`: both count as affected |

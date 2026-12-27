@@ -18,8 +18,8 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Build an action that opens a `BaseDialog` with `DialogOpenAction` or set `UIAction.Flag.OPENS_DIALOG` on it, because the flag is what disables the action while another dialog is visible.
 - State a rule on one control's own value, which the user can break while typing, as `requireValid` and not in `validate`, because OK is then unavailable the moment the rule breaks.
 - Put in `validate` only a rule on the gathered values as a whole, such as one spanning tabs or needing the document to answer.
-- Do not disable OK because nothing changed; override `dataWasModified` so that OK closes and writes nothing, because "commit" and "dismiss" would otherwise be two questions for one button.
-- Have `dataWasModified` state only the comparison, never the skip and never the order, and put the comparison in the controller, because whether two values say the same thing is a question about the document's types.
+- Do not disable OK because nothing changed; override `wouldChange` so that OK closes and writes nothing, because "commit" and "dismiss" would otherwise be two questions for one button.
+- Have `wouldChange` state only the comparison, never the skip and never the order, and put the comparison in the controller, because whether two values say the same thing is a question about the document's types.
 - Give a family of controllers over one value one type parameter, as `AttachmentDialogController<T>` extends `DialogController<@Nullable T, T>`, because two independent parameters let a subclass name unrelated types and the comparison then always answers "changed".
 - Ask a question that does an action or cancels it (`OptionDialogs.Choice.actionOrCancel`) from `commit` before its modification bracket opens, never inside it, and make a cancelled answer a no-op; the dialog still closes as for an ordinary OK.
 - Write `values == null ? values : values.copy()` where a generic method passes a nullable type variable through, because NullAway reads a bare type variable as non-null and rejects a `null` literal against it.

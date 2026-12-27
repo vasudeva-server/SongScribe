@@ -27,18 +27,15 @@ import songscribe.dom.EditOutcome;
 public enum AfterCommit {
 
     /**
-     * The commit is done, or there was nothing to commit.
+     * The user has nothing more to do in the dialog.
      */
     CLOSE,
 
     /**
-     * The song refused the commit and is as it was, so the user can change the values.
+     * The song refused the edit and is as it was, so the user can change the values.
      */
     STAY_OPEN;
 
-    /**
-     * @return {@link #CLOSE} when the song kept the edit, otherwise {@link #STAY_OPEN}
-     */
     public static AfterCommit from(EditOutcome outcome) {
         return switch (outcome) {
             case ACCEPTED -> CLOSE;

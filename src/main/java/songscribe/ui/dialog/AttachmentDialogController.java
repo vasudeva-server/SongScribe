@@ -47,7 +47,7 @@ import songscribe.util.Copyable;
  *
  * <p><strong>One value type, not two.</strong> {@link #read()} answers {@code @Nullable T}, null
  * when the element carries none yet; {@link #commit(Object)} writes a non-null {@code T}. Stating
- * the type once is what makes {@link #dataWasModified} a real comparison.
+ * the type once is what makes {@link #wouldChange} a real comparison.
  *
  * @param <T> the attachment's value type
  */
@@ -93,7 +93,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * and dirty the document, because the commit records unconditionally.
      */
     @Override
-    protected boolean dataWasModified(T values) {
+    protected boolean wouldChange(T values) {
         return !values.equals(read());
     }
 
