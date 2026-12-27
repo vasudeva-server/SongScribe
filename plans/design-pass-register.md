@@ -122,7 +122,7 @@ decides which free row of a lane is taken first. It does not make a row wait.
   `PrefsValue`;
 - the pass of that row moves code into or out of its types, as row 25v waits for
   row 25r;
-- it is an aggregate, which holds or starts every system above it: rows 18q, 24j,
+- it is an aggregate, which holds or starts every system above it: rows 24j,
   25z, 28e and 30.
 
 **A row that only reads a type of an unreviewed row does not wait.** Its pass
@@ -235,7 +235,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18q | Layout engine | `layout`: `LayoutEngine` | 🔄 | Layout | *Independent.* It takes every system of row 18. |
 | 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23b because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25e + 26f6 | List cells and key display | `ui/component`: `BaseLabel`, `DurationListCellRenderer`; `ui`: `KeyDisplay`, `KeyCellRenderer` | ⏳ | Components | *Independent.* `DurationListCellRenderer` and `KeyDisplay` read `BravuraFont`. The label of each cell renderer extends `BaseLabel`. Above row 23b because the mark dialogs read `DurationListCellRenderer`, and `KeyChangeDialog` reads `KeyCellRenderer`. |

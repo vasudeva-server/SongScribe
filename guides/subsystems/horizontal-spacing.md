@@ -30,3 +30,6 @@ Read `HorizontalSpacingCalculator` first.
 - Take the place of a hairpin's tip only from `HairpinEndpoints`.
 - Give a hairpin its room as yielding room, never as a strut, because a hairpin must never make a
   line too long or cause an edit to be refused.
+- Make a change of where `HorizontalPlacement` puts a column in `MeasuredLine` and `InsertionPlacement` too, because
+  these two do not use it. Without that, an edit that the fit check accepts can overfill its line, and a preview can
+  stand where its element does not land.

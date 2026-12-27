@@ -52,7 +52,7 @@ reviewed.
   `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
   `LintMarkGeometry`, `EditFitGate`, `HitRegionBuilder`, `InsertionPlacement`, `KeyEditFitCalculator`,
   `LayoutElementMemo`, `LayoutHitTester`, `LyricEditFitCalculator`, `MeasuredLine`, `PreviewPlacement`, `PreviewSlot`,
-  `SweepRange`, `SweepRange.Band`
+  `SweepRange`, `SweepRange.Band`, `LayoutEngine`, `BeamLayout`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`

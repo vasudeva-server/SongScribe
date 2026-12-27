@@ -721,3 +721,15 @@ the reason for it is still in hand.
 - **→ Pass 25t.** `TitleKind` keeps `songText` and `editorSection`, which only `TitleComponent` reads, because each is a
   function of the kind alone. `TitleText` stays a collaborator that `TitleComponent` and `TitlePreview` each hold,
   because the two have no common base.
+- **→ Pass 25s, Pass 25r.** `LayoutEngine.displaced(LayoutResult, ColumnDisplacement)` takes no entering lyric mark, because
+  the `HorizontalPlacement` of the committed layout holds the mark that the line was laid out with. Its one caller is
+  `LineComponent.drawnLayoutResult` (`ui/component/score/LineComponent.java:869`). Do not pass the mark beside a
+  committed layout: the two could differ. `LineComponent.setEnteringLyricMark` still drops the committed layout when the
+  mark changes, because a new layout needs the new mark.
+- **→ Pass 25s.** A renderer asks a frame only whether a beam joins the note, with `ElementFrame.beaming`, and reads where a
+  stem is drawn from `LayoutResult.StemLayout`: its tip, and `drawnInsetSs`, how far short of the tip it stops. Look up
+  no `BeamLayout` to draw a stem.
+- **→ Pass 25s, Pass 25l, Pass 25r.** Pass 18q added
+  `e2e/ScoreMarkSelectionTest.testAClickOnAGlissandoSelectsItAndDrawsItSelected` (25s) and
+  `e2e/LineOverlayTest.testThePreviewOfAnEighthNoteCarriesItsFlag` (25l, 25r). Both are untriaged. The fixture
+  `beams-stems-and-slides.musicxml` serves `scripts/compare-rendering.sh` too.
