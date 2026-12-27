@@ -26,6 +26,8 @@ import javax.swing.AbstractButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingConstants;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
 public class Toolbar extends JToolBar {
 
     public static final Dimension BUTTON_DIMENSION = new Dimension(36, 36);
@@ -44,5 +46,11 @@ public class Toolbar extends JToolBar {
         button.setPreferredSize(size);
         button.setMaximumSize(size);
         button.setMinimumSize(size);
+    }
+
+    public static void showAsToolbarButton(AbstractButton button) {
+        // Outside a JToolBar, FlatLaf draws a button with a filled background; this style draws
+        // it flat, with a background on hover and press only, as it is drawn in a toolbar.
+        button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
     }
 }

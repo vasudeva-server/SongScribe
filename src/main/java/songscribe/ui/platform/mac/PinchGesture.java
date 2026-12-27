@@ -22,6 +22,7 @@ package songscribe.ui.platform.mac;
 
 import java.awt.MouseInfo;
 import java.awt.Point;
+import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import com.apple.eawt.event.GestureUtilities;
@@ -29,31 +30,37 @@ import com.apple.eawt.event.MagnificationEvent;
 import com.apple.eawt.event.MagnificationListener;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.ui.component.ScoreView;
-
 /**
- * Installs native macOS trackpad-pinch zoom on a {@link ScoreView}.
+ * The trackpad pinch of macOS over a component.
  * <p>
  * {@code com.apple.eawt.event} exists only in the macOS JDK, so no other file may import it.
  */
-public final class PinchZoomGesture {
+public final class PinchGesture {
 
-    private PinchZoomGesture() {
+    /** Receives each step of a pinch over the component. */
+    @FunctionalInterface
+    public interface Listener {
+
+        /** A null {@code componentPoint} means that the pointer is unavailable or outside the component. */
+        void magnified(double magnification, @Nullable Point componentPoint);
     }
 
-    public static void installOn(ScoreView scoreView) {
-        MagnificationListener listener = event -> onMagnify(scoreView, event);
-        GestureUtilities.addGestureListenerTo(scoreView, listener);
+    private PinchGesture() {
     }
 
-    private static void onMagnify(ScoreView scoreView, MagnificationEvent event) {
-        scoreView.zoomByMagnification(event.getMagnification(), cursorAnchor(scoreView));
+    public static void installOn(JComponent component, Listener listener) {
+        MagnificationListener magnificationListener = event -> onMagnify(component, listener, event);
+        GestureUtilities.addGestureListenerTo(component, magnificationListener);
+    }
+
+    private static void onMagnify(JComponent component, Listener listener, MagnificationEvent event) {
+        listener.magnified(event.getMagnification(), cursorAnchor(component));
         event.consume();
     }
 
-    /** {@code null} when the pointer is unavailable or outside the view. */
+    /** {@code null} when the pointer is unavailable or outside the component. */
     @Nullable
-    private static Point cursorAnchor(ScoreView scoreView) {
+    private static Point cursorAnchor(JComponent component) {
         // A MagnificationEvent carries no location (it is an InputEvent, not a
         // MouseEvent), so — unlike the wheel path, which reads the event's own point —
         // the cursor position must be queried globally and converted to view-local space.
@@ -64,9 +71,9 @@ public final class PinchZoomGesture {
         }
 
         var anchor = pointerInfo.getLocation();
-        SwingUtilities.convertPointFromScreen(anchor, scoreView);
+        SwingUtilities.convertPointFromScreen(anchor, component);
 
-        if (!scoreView.contains(anchor)) {
+        if (!component.contains(anchor)) {
             return null;
         }
 

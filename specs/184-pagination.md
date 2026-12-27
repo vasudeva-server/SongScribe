@@ -302,7 +302,7 @@ Frequency is already bounded: `Song.endModification()` posts exactly one notific
 
 Do **not** allow-list "mutation types that affect content heights". Such a list rots silently the day a new mutation type is added, and the symptom is stale pagination with no error.
 
-**Zoom does not trigger repagination.** Page content height and block heights are both document-space quantities — `PageModel.getSize().pageWidth()` and `pageHeight()` are `DocPx`, independent of view zoom — so zoom scales content and page uniformly and the page assignment is mathematically invariant under it. Repaginating on zoom would additionally fire on every tick of `ZoomStatusBarPanel`'s slider, which drives `ZoomController.setZoomPercent` continuously during drag. Zoom re-lays-out and re-sizes the existing page stack; it never repaginates.
+**Zoom does not trigger repagination.** Page content height and block heights are both document-space quantities — `PageModel.getSize().pageWidth()` and `pageHeight()` are `DocPx`, independent of view zoom — so zoom scales content and page uniformly and the page assignment is mathematically invariant under it. Repaginating on zoom would additionally fire on every tick of `ZoomStatusBarPanel`'s slider, which drives `ScoreView.zoomTo` continuously during drag. Zoom re-lays-out and re-sizes the existing page stack; it never repaginates.
 ### 9. What is not changed
 Explicitly out of scope for this issue, to keep the diff bounded:
 

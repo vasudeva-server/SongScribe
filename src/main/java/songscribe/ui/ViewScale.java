@@ -63,6 +63,8 @@ public final class ViewScale {
 
         private static final int MAX_VALUE = 800;
 
+        public static final double WHEEL_ZOOM_FACTOR_PER_NOTCH = 0.05;
+
         public static final ZoomPercent MIN = new ZoomPercent(MIN_VALUE);
 
         public static final ZoomPercent NATURAL = new ZoomPercent(NATURAL_VALUE);
@@ -81,12 +83,16 @@ public final class ViewScale {
         }
 
         /**
-         * The percent {@linkplain #nearestTo nearest to} this one times {@code factor}, but a factor
-         * above 1 gives at least one percent more than this, and a factor below 1 at least one
-         * percent less, unless this is already the limit in that direction. A factor of 1 gives
-         * this percent.
+         * The percent after a turn of the mouse wheel. {@code preciseWheelRotation} counts
+         * notches, and each changes the zoom by {@value #WHEEL_ZOOM_FACTOR_PER_NOTCH} of this
+         * percent. A negative rotation zooms in, and a positive one zooms out. Each rotation other
+         * than zero changes the zoom by at least one percent, except at the limit in its direction.
          */
-        public ZoomPercent scaledByAtLeastOnePercent(double factor) {
+        public ZoomPercent scaledByWheel(double preciseWheelRotation) {
+            return scaledByAtLeastOnePercent(1 - preciseWheelRotation * WHEEL_ZOOM_FACTOR_PER_NOTCH);
+        }
+
+        private ZoomPercent scaledByAtLeastOnePercent(double factor) {
             var scaled = nearestTo(value * factor);
 
             if (scaled.equals(this)) {

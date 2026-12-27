@@ -73,6 +73,7 @@ import songscribe.report.ReportRow.LintRow;
 import songscribe.report.ReportRows;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
+import songscribe.ui.component.toolbar.Toolbar;
 import songscribe.util.GraphicUtils;
 
 /**
@@ -161,10 +162,7 @@ public final class ReportPanel extends JPanel {
         hideButton.addActionListener(_ -> mainFrame.hideMessagesPanel());
 
         hideButton.setFocusable(false);
-
-        // Outside a JToolBar, FlatLaf draws a button with a filled background; this style draws
-        // it flat, with a background on hover and press only, as it is drawn in a toolbar.
-        hideButton.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        Toolbar.showAsToolbarButton(hideButton);
 
         var headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBorder(BorderFactory.createEmptyBorder(LABEL_INSET, LABEL_INSET, LABEL_INSET, LABEL_INSET));

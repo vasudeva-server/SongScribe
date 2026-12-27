@@ -83,7 +83,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.PinchZoom;
 import songscribe.ui.ViewScale;
-import songscribe.ui.ZoomController;
 import songscribe.ui.action.ActionReflector;
 import songscribe.ui.action.Actions;
 import songscribe.ui.clipboard.ClipboardManager;
@@ -95,7 +94,7 @@ import songscribe.ui.component.score.OverlayHost;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.platform.mac.PinchZoomGesture;
+import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.SelectionProvider;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -125,7 +124,7 @@ public final class ScoreView
 
     private static final String DISABLED_KEY_BINDING = "none";
 
-    private ViewScale viewScale = ViewScale.at(ZoomController.DEFAULT_ZOOM_PERCENT);
+    private ViewScale viewScale = ViewScale.at(ViewScale.ZoomPercent.NATURAL);
 
     private final ObservableView<ViewScale.ZoomPercent> zoomPercent =
         new ObservableView<>(() -> viewScale.getZoomPercent());
@@ -205,7 +204,7 @@ public final class ScoreView
         addMouseWheelListener(inputHandler);
 
         if (SystemInfo.isMacOS) {
-            PinchZoomGesture.installOn(this);
+            PinchGesture.installOn(this, this::zoomByMagnification);
         }
 
         scoreKeyBindings.putAll(inputHandler.installKeyBindings(this));
@@ -479,9 +478,14 @@ public final class ScoreView
         LyricEditor.deselectAndOpenOn(this, line, line.getElementIndex(holder));
     }
 
+    /**
+     * One step of the wheel, by the contract of {@link ViewScale.ZoomPercent#scaledByWheel}. The
+     * point of the score at {@code viewPoint} stays in place, as far as the edges of the page
+     * permit.
+     */
     @Override
     public void zoomByWheel(double preciseWheelRotation, Point viewPoint) {
-        ZoomController.zoomByWheel(this, preciseWheelRotation, viewPoint);
+        zoomTo(viewScale.getZoomPercent().scaledByWheel(preciseWheelRotation), viewPoint);
     }
 
     /**
@@ -639,7 +643,7 @@ public final class ScoreView
         mainPanel.songDidChange();
         retargetOverlays();
 
-        ZoomController.resetZoom(this);
+        zoomTo(ViewScale.ZoomPercent.NATURAL);
         relayoutPage();
 
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
@@ -751,10 +755,14 @@ public final class ScoreView
         return zoomPercent;
     }
 
+    public void zoomTo(ViewScale.ZoomPercent percent) {
+        zoomTo(percent, null);
+    }
+
     /**
      * {@code pointer} is in this view's coordinates before the zoom; null means no pointer.
      */
-    public void zoomTo(ViewScale.ZoomPercent percent, @Nullable Point pointer) {
+    private void zoomTo(ViewScale.ZoomPercent percent, @Nullable Point pointer) {
         if (percent.equals(viewScale.getZoomPercent())) {
             return;
         }

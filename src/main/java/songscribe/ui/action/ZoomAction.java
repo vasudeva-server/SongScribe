@@ -22,25 +22,25 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import javax.swing.KeyStroke;
+
+import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.error.RuntimeError;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
-import songscribe.ui.ZoomController;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 
 public final class ZoomAction extends UIAction {
 
-    public static final int ZOOM_ICON_SIZE = 18;
+    private static final int ZOOM_ICON_SIZE = 18;
 
-    private final Consumer<ScoreView> zoomOperation;
-    private final Predicate<ZoomPercent> enabledAtPercent;
+    /** Null at a percent with no stop further in this action's direction. */
+    private final Function<ZoomPercent, @Nullable ZoomStop> nextStop;
 
     // Never disposed: the action lives for the process.
     private final Bindings bindings = new Bindings();
@@ -52,8 +52,7 @@ public final class ZoomAction extends UIAction {
                 .withGlyphIcon("\uEF18", ZOOM_ICON_SIZE)
                 .withCommand("zoom-in")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
-            ZoomController::zoomIn,
-            percent -> ZoomStop.above(percent) != null
+            ZoomStop::above
         );
     }
 
@@ -64,16 +63,14 @@ public final class ZoomAction extends UIAction {
                 .withGlyphIcon("\uEF16", ZOOM_ICON_SIZE)
                 .withCommand("zoom-out")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
-            ZoomController::zoomOut,
-            percent -> ZoomStop.below(percent) != null
+            ZoomStop::below
         );
     }
 
     private ZoomAction(
         MainFrame mainFrame,
         ActionPresentation presentation,
-        Consumer<ScoreView> zoomOperation,
-        Predicate<ZoomPercent> enabledAtPercent
+        Function<ZoomPercent, @Nullable ZoomStop> nextStop
     ) {
         super(
             mainFrame,
@@ -83,20 +80,31 @@ public final class ZoomAction extends UIAction {
             Flag.ENABLED_DURING_GRACE_ENTRY
         );
 
-        this.zoomOperation = zoomOperation;
-        this.enabledAtPercent = enabledAtPercent;
-        var zoomPercent = getScoreView().zoomPercent();
-        setEnabled(enabledAtPercent.test(zoomPercent.get()));
-        bindings.onNotify(zoomPercent, this::updateEnabledState);
+        this.nextStop = nextStop;
+        setEnabled(enableFromOwnRule());
+        bindings.onNotify(getScoreView().zoomPercent(), this::updateEnabledState);
     }
 
     @Override
     protected void performAction(ActionEvent e) {
-        zoomOperation.accept(getScoreView());
+        var stop = stopFromPresentPercent();
+        var scoreView = getScoreView();
+
+        if (stop == null) {
+            throw RuntimeError.exit(
+                "No zoom stop for " + getValue(NAME) + " at " + scoreView.zoomPercent().get().value() + " percent"
+            );
+        }
+
+        scoreView.zoomTo(stop.getPercent());
     }
 
     @Override
     protected boolean enableFromOwnRule() {
-        return enabledAtPercent.test(getScoreView().zoomPercent().get());
+        return stopFromPresentPercent() != null;
+    }
+
+    private @Nullable ZoomStop stopFromPresentPercent() {
+        return nextStop.apply(getScoreView().zoomPercent().get());
     }
 }

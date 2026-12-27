@@ -627,7 +627,7 @@ the reason for it is still in hand.
   `testAChoiceMadeByKeyShowsInThePreviewUnderThePointer` and
   `testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader` (25r); and
   `PlaybackTest.testTheModeButtonAndItsShortcutAreOffDuringPlayback` (26f11).
-- **→ Pass 26f9, Pass 26f8.** Every message to an AppKit object goes through `ObjC.onMainThread`
+- **→ Pass 26f9.** Every message to an AppKit object goes through `ObjC.onMainThread`
   (`ui/platform/mac/ObjC.java:496`), because the event thread is not the main thread of macOS.
   `MacNativeMenuController` reads the titles of the actions on its own thread, and discovers and changes the
   native items on the main thread (`ui/platform/mac/MacNativeMenuController.java:68`, `:79`). `onMainThread`

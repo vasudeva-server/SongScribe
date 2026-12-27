@@ -59,7 +59,35 @@ class ZoomPercentTest extends UnitTest {
     private static final double HALF_A_PERCENT = 0.5;
     private static final double FLOATING_POINT_ERROR = 1e-9;
 
+    /**
+     * Wheel rotations in notches: a precise wheel's fraction too small to change any percent by half
+     * a percent, whole and uneven turns, and one past the limit from every percent.
+     */
+    private static final List<Double> ROTATIONS_IN = List.of(-0.002, -0.1, -1.0, -14.6, -2000.0);
+    private static final List<Double> ROTATIONS_OUT = List.of(0.002, 0.1, 1.0, 8.0, 19.8, 40.0);
+
     private record ScaleCase(ZoomPercent percent, double factor) {}
+
+    private record WheelCase(ZoomPercent percent, double rotation) {}
+
+    private static Stream<WheelCase> wheelCasesOf(List<Double> rotations) {
+        return PERCENTS.stream()
+            .flatMap(percent -> rotations.stream().map(rotation -> new WheelCase(percent, rotation)));
+    }
+
+    private static Stream<WheelCase> wheelCasesIn() {
+        return wheelCasesOf(ROTATIONS_IN);
+    }
+
+    private static Stream<WheelCase> wheelCasesOut() {
+        return wheelCasesOf(ROTATIONS_OUT);
+    }
+
+    private static ZoomPercent nearestToTheStep(WheelCase testCase) {
+        var factor = 1 - testCase.rotation() * ZoomPercent.WHEEL_ZOOM_FACTOR_PER_NOTCH;
+
+        return ZoomPercent.nearestTo(testCase.percent().value() * factor);
+    }
 
     private static Stream<ScaleCase> casesOf(List<Double> factors) {
         return PERCENTS.stream().flatMap(percent -> factors.stream().map(factor -> new ScaleCase(percent, factor)));
@@ -96,28 +124,28 @@ class ZoomPercentTest extends UnitTest {
     }
 
     @ParameterizedTest
-    @MethodSource("casesAbove1")
-    void testAFactorAbove1GivesAtLeastOnePercentMoreUpToTheHighest(ScaleCase testCase) {
+    @MethodSource("wheelCasesIn")
+    void testARotationInGivesAtLeastOnePercentMoreUpToTheHighest(WheelCase testCase) {
         var percent = testCase.percent();
-        var scaled = nearestToTheProduct(testCase);
-        var expected = Math.min(ZoomPercent.MAX.value(), Math.max(scaled.value(), percent.value() + 1));
+        var expected =
+            Math.min(ZoomPercent.MAX.value(), Math.max(nearestToTheStep(testCase).value(), percent.value() + 1));
 
-        assertThat(percent.scaledByAtLeastOnePercent(testCase.factor())).isEqualTo(new ZoomPercent(expected));
+        assertThat(percent.scaledByWheel(testCase.rotation())).isEqualTo(new ZoomPercent(expected));
     }
 
     @ParameterizedTest
-    @MethodSource("casesBelow1")
-    void testAFactorBelow1GivesAtLeastOnePercentLessDownToTheLowest(ScaleCase testCase) {
+    @MethodSource("wheelCasesOut")
+    void testARotationOutGivesAtLeastOnePercentLessDownToTheLowest(WheelCase testCase) {
         var percent = testCase.percent();
-        var scaled = nearestToTheProduct(testCase);
-        var expected = Math.max(ZoomPercent.MIN.value(), Math.min(scaled.value(), percent.value() - 1));
+        var expected =
+            Math.max(ZoomPercent.MIN.value(), Math.min(nearestToTheStep(testCase).value(), percent.value() - 1));
 
-        assertThat(percent.scaledByAtLeastOnePercent(testCase.factor())).isEqualTo(new ZoomPercent(expected));
+        assertThat(percent.scaledByWheel(testCase.rotation())).isEqualTo(new ZoomPercent(expected));
     }
 
     @ParameterizedTest
     @MethodSource("percents")
-    void testScaledByAtLeastOnePercentWithAFactorOf1GivesTheSamePercent(ZoomPercent percent) {
-        assertThat(percent.scaledByAtLeastOnePercent(1)).isEqualTo(percent);
+    void testNoRotationGivesTheSamePercent(ZoomPercent percent) {
+        assertThat(percent.scaledByWheel(0)).isEqualTo(percent);
     }
 }

@@ -7,9 +7,8 @@ Read `ViewScale` first.
 - `ViewScale`
 - `PixelDistance`
 - `ZoomStop`
-- `ZoomController`
 - `PinchZoom`
-- `PinchZoomGesture`
+- `PinchGesture`
 - `ZoomAnchor`
 - `ZoomWillChangeNotification`
 - `ZoomAction`

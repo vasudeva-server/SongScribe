@@ -27,7 +27,6 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.ui.ZoomController;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
 
@@ -72,7 +71,7 @@ public final class ZoomStopAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        ZoomController.setZoomPercent(getScoreView(), zoomStop.getPercent());
+        getScoreView().zoomTo(zoomStop.getPercent());
     }
 
     private record ZoomStopShortcut(ZoomStop zoomStop, int virtualKey) {
