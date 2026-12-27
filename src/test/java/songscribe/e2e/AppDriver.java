@@ -214,6 +214,47 @@ final class AppDriver {
         end run
         """;
 
+    /**
+     * The argument is the process id. macOS names the open panel by its accessibility identifier.
+     * The panel can be listed before it takes keys, so the script sends Escape (key code 53) until
+     * the panel is gone. It sends one also when it never finds the panel, because an open panel
+     * blocks the event thread.
+     */
+    private static final String CANCEL_OPEN_PANEL_SCRIPT = """
+        on run argv
+            tell application "System Events"
+                set theProcess to first process whose unix id is ((item 1 of argv) as integer)
+                set frontmost of theProcess to true
+                set wasSeen to false
+                set lastError to "none"
+                set deadline to (current date) + 15
+                repeat while (current date) < deadline
+                    try
+                        with timeout of 3 seconds
+                            set isOpen to false
+                            repeat with theWindow in windows of theProcess
+                                try
+                                    if value of attribute "AXIdentifier" of theWindow is "open-panel" then set isOpen to true
+                                end try
+                            end repeat
+                            if isOpen then
+                                set wasSeen to true
+                                key code 53
+                            else if wasSeen then
+                                return "closed"
+                            end if
+                        end timeout
+                    on error theMessage
+                        set lastError to theMessage
+                    end try
+                    delay 0.5
+                end repeat
+                key code 53
+                error "The open panel did not appear or did not close. Seen: " & wasSeen & ". Last error: " & lastError
+            end tell
+        end run
+        """;
+
     private static final int WINDOW_RESTORE_TIMEOUT_MS = 5_000;
 
     private static boolean frameInitialized = false;
@@ -733,6 +774,16 @@ final class AppDriver {
      */
     boolean isApplicationMenuItemEnabled(String titlePrefix) {
         return Boolean.parseBoolean(runOsascript(READ_APPLICATION_MENU_ITEM_ENABLED_SCRIPT, PROCESS_ID, titlePrefix));
+    }
+
+    /**
+     * The open panel need not be open yet. Do not call it on the event thread, which the panel
+     * holds.
+     */
+    void cancelOpenPanel() {
+        runOsascript(CANCEL_OPEN_PANEL_SCRIPT, PROCESS_ID);
+        robot.waitForIdle();
+        pause();
     }
 
     /**

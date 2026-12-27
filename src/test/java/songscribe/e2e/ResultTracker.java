@@ -72,6 +72,7 @@ final class ResultTracker
     private static boolean slowMode = false;
     private static int passCount = 0;
     private static int failCount = 0;
+    private static int remainingCount = 0;
 
     private static @Nullable RunLog runLog = null;
 
@@ -196,8 +197,23 @@ final class ResultTracker
 
         GuiActionRunner.execute(() -> {
             entry.accept(log);
-            log.showCounts(passCount, failCount);
+            log.showCounts(counts());
         });
+    }
+
+    private static RunLog.Counts counts() {
+        return new RunLog.Counts(passCount, failCount, remainingCount);
+    }
+
+    /** Does not open the log window, because a run of the unit tests must show none. */
+    static void showRemaining(int count) {
+        remainingCount = count;
+
+        var log = runLog;
+
+        if (log != null) {
+            GuiActionRunner.execute(() -> log.showCounts(counts()));
+        }
     }
 
     /** Call this after the theme of the application starts and before its main window shows. */
@@ -212,7 +228,7 @@ final class ResultTracker
             return existing;
         }
 
-        var created = AppDriver.readOnEventThread(RunLog::new);
+        var created = AppDriver.readOnEventThread(() -> new RunLog(counts()));
         runLog = created;
 
         return created;

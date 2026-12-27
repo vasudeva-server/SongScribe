@@ -41,6 +41,7 @@ import songscribe.Strings;
 import songscribe.dom.Song;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
+import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.component.MainFrame;
@@ -54,7 +55,7 @@ import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
  * file, and when a file that the system asks for opens.
  * <p>
  * A file that the system asks for while Song Settings, the question about unsaved changes or the
- * native save panel is up opens after that window has closed. OK in Song Settings changes the song
+ * native file panel is up opens after that window has closed. OK in Song Settings changes the song
  * that was open, and several files open in the order of the requests.
  * <p>
  * The save format clause of the contract of {@link songscribe.ui.component.ScoreView#openFile}
@@ -242,6 +243,25 @@ class OpenFileTest extends E2ETest {
         assertThat(currentSong()).as("the song stays while the panel is open").isSameAs(openSong);
 
         app.cancelSavePanel();
+        awaitCurrentFile(requestedFile);
+
+        assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);
+    }
+
+    @Test
+    void testASongRequestedWhileTheOpenPanelIsOpenOpensAfterThePanelCloses(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        var openSong = currentSong();
+        var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
+
+        // The panel holds the event thread until it closes.
+        SwingUtilities.invokeLater(app.menuItemClick(
+            OpenAction.class.getSimpleName(), item -> item.getAction() instanceof OpenAction));
+        requestFromTheSystem(requestedFile);
+        assertThat(currentSong()).as("the song stays while the panel is open").isSameAs(openSong);
+
+        app.cancelOpenPanel();
         awaitCurrentFile(requestedFile);
 
         assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);

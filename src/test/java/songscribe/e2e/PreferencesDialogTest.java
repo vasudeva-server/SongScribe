@@ -433,6 +433,25 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
+    void testTheScaleStopsWhenTheUserLeavesItsTabOrClosesTheWindow() {
+        var dialog = openInstrumentsTab();
+        clickScaleButton(dialog);
+        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
+
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_GENERAL);
+        assertThat(playback.isSequencerRunning()).as("another tab stops the scale").isFalse();
+
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        clickScaleButton(dialog);
+        assertThat(playback.isSequencerRunning()).as("the scale plays again").isTrue();
+
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
+
+        assertThat(playback.isSequencerRunning()).as("closing the window stops the scale").isFalse();
+    }
+
+    @Test
     void testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent() {
         var dialog = openInstrumentsTab();
         clickScaleButton(dialog);

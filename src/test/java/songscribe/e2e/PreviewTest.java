@@ -71,7 +71,8 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * each other as they can be, and it reaches the outer half of the highest and the lowest position.
  * After a change of the song, the preview stands where the pointer is on the new layout, although
  * the mouse does not move after the click that makes the change. After a zoom from the keyboard, it
- * stands where the pointer is on the zoomed staff.
+ * stands where the pointer is on the zoomed staff. After a dialog closes, it stands where the
+ * pointer is, although the score heard nothing of the pointer while the dialog was up.
  */
 class PreviewTest extends E2ETest {
 
@@ -342,6 +343,25 @@ class PreviewTest extends E2ETest {
             .as("the status bar names each new pitch once and is never cleared between two")
             .hasSize(HOVERED.size())
             .allSatisfy(name -> assertThat(name).isNotBlank());
+    }
+
+    @Test
+    void testThePreviewStandsUnderThePointerAfterADialogCloses() {
+        score.newSong();
+        hoverAt(FIRST_STEP);
+        var dialog = dialogs.openSongSettings();
+
+        // The dialog is modal, so the score hears nothing of this move.
+        hoverAt(THIRD_STEP);
+        // Closes the window without a move of the pointer, which a click on Cancel would be.
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog closes").isFalse();
+        assertThat(requirePreviewHover().staffPosition())
+            .as("the preview stands where the pointer is now")
+            .isEqualTo(THIRD_STEP);
     }
 
     @Test

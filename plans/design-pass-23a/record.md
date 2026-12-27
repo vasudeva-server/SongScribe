@@ -31,9 +31,9 @@ of these types are
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | `/check --pass 23a`: 22 fixes, none declined, no decision of the advisor, no workaround. The user decided that Settings is modal, so `Modality` is deleted, and that a song opened from the Finder under a dialog waits (`ui/component/OpenRequests`). A dialog holds a membership in `VisibleDialogs`, so a second close does not lower the count. A song that launches the app is no longer replaced by the startup action: nobody asked the user about this. Each labeled field has a spoken name. Only compiled: no test of the review has run. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | `/check --pass 23a`: 22 fixes, none declined, no decision of the advisor, no workaround. The user decided that Settings is modal, so `Modality` is deleted, and that a song opened from the Finder under a dialog waits (`ui/component/OpenRequests`). A dialog holds a membership in `VisibleDialogs`, so a second close does not lower the count. A song that launches the app is no longer replaced by the startup action: nobody asked the user about this. Each labeled field has a spoken name. Only compiled: no test of the review has run. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | no drawing package reached, no comparison. `PreviewTest.testThePreviewStandsUnderThePointerAfterADialogCloses` failed once with no preview after its correction, then passed twice; `SongSettingsDialogTest.testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed once because the dialog was not on the screen, then passed. Neither cause is known |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

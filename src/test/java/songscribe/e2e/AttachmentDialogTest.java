@@ -132,6 +132,27 @@ class AttachmentDialogTest extends E2ETest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("carriedAttachments")
+    void testRemoveClosesTheDialogAndTakesTheMarkOffWhichUndoBringsBack(CarriedAttachment attachment) {
+        score.loadFixture(attachment.fixture());
+        var cleanTitle = undo.cleanTitle();
+        var dialogCase = attachment.dialogCase();
+        var carrier = attachment.carrier();
+        var carried = attachments.valueAt(dialogCase, carrier);
+
+        var dialog = attachments.openDialog(dialogCase, carrier);
+        dialogs.pressButtonWithKey(dialog, Strings.LABEL_BUTTON_REMOVE);
+
+        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("Remove closes the dialog").isFalse();
+        assertThat(attachments.valueAt(dialogCase, carrier)).as("the mark is gone").isNull();
+
+        undo.undo();
+
+        assertThat(attachments.valueAt(dialogCase, carrier)).as("Undo restores the mark").isEqualTo(carried);
+        undo.assertUnmodified(cleanTitle, "one Undo takes the removal back");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("carriedAttachments")
     void testAChangedOkAddsOneUndoStepWhichUndoTakesBack(CarriedAttachment attachment) {
         score.loadFixture(attachment.fixture());
         var cleanTitle = undo.cleanTitle();

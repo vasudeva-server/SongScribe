@@ -56,10 +56,10 @@ import songscribe.font.LocalFonts;
 import songscribe.font.SourceSans3Font;
 
 /**
- * The log of an e2e run: the counts of passed and failed tests, and below them one line for each
- * test under the classes that contain it. Its window is at the right edge of the main display. The
- * window never takes the focus and never comes to the front, so a window that the application
- * shows later is in front of it.
+ * The log of an e2e run: the counts of passed, failed and remaining tests, and below them one line
+ * for each test under the classes that contain it. Its window is at the right edge of the main
+ * display. The window never takes the focus and never comes to the front, so a window that the
+ * application shows later is in front of it.
  *
  * <p>Lives from its construction, which shows it, to the end of the JVM. Use it on the event thread
  * only.
@@ -124,6 +124,15 @@ final class RunLog {
      *     one case of a parameterized test, or null for a method that runs once
      */
     record Entry(List<String> classes, String method, @Nullable String invocation) {
+    }
+
+    /**
+     * The numbers in the header of the log.
+     *
+     * @param remaining the methods with no result yet, the one that runs included. A method that runs
+     *     more than once counts as one here, and once for each invocation in the other two.
+     */
+    record Counts(int passed, int failed, int remaining) {
     }
 
     private enum Outcome {
@@ -259,6 +268,7 @@ final class RunLog {
     private final JWindow window = new JWindow();
     private final JLabel passLabel = new JLabel();
     private final JLabel failLabel = new JLabel();
+    private final JLabel remainingLabel = new JLabel();
     private final JTextPane textPane = new JTextPane();
 
     private List<String> shownClasses = List.of();
@@ -268,16 +278,18 @@ final class RunLog {
 
     private int runningLineOffset = NO_RUNNING_LINE;
 
-    RunLog() {
+    RunLog(Counts counts) {
         passLabel.setForeground(PASS_COLOR);
         passLabel.setFont(SEMIBOLD_FONT);
         failLabel.setForeground(FAIL_COLOR);
         failLabel.setFont(SEMIBOLD_FONT);
-        showCounts(0, 0);
+        remainingLabel.setFont(SEMIBOLD_FONT);
+        showCounts(counts);
 
         var countPanel = new JPanel(new FlowLayout(FlowLayout.LEADING, COUNT_GAP_VIEW_PX, PADDING_VIEW_PX));
         countPanel.add(passLabel);
         countPanel.add(failLabel);
+        countPanel.add(remainingLabel);
 
         textPane.setEditorKit(new WrappingEditorKit());
         textPane.setEditable(false);
@@ -303,9 +315,10 @@ final class RunLog {
         window.setVisible(true);
     }
 
-    void showCounts(int passCount, int failCount) {
-        passLabel.setText(passCount + " passed");
-        failLabel.setText(failCount + " failed");
+    void showCounts(Counts counts) {
+        passLabel.setText(counts.passed() + " passed");
+        failLabel.setText(counts.failed() + " failed");
+        remainingLabel.setText(counts.remaining() + " remaining");
     }
 
     /** The line of this test stays until {@link #passed} or {@link #failed} replaces it. */
