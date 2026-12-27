@@ -11,8 +11,10 @@ reviewed.
   `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `NoteEntrySelection`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
-- `ui`: `EditResult`, `FitRefusals`, `FlatLafKey`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `ViewScale`,
+- `ui`: `Appearance`, `AppearanceManager`, `EditResult`, `FitRefusals`, `FlatLafKey`, `LocalizedMessage`, `Mode`,
+  `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `SystemShadeDetector`, `ViewScale`,
   `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
+- `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`

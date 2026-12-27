@@ -408,8 +408,10 @@ the reason for it is still in hand.
   `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
   sealed result for the save, because a caller that ignores a returned value compiles and would go on to
   `document.markSavedTo`.
-- **→ Pass 24g (File commands), and pass 25z for `MainFrame`.** No code asks whether a file exists before it
-  opens it. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
+- **→ Pass 24g (File commands), and pass 25z for `MainFrame`.** Except for the files that the command line
+  names, no code asks whether a file exists before it opens it. The command line asks, because which file opens
+  depends on it: `MainFrame` separates the missing files, `ScoreView.reportMissingFiles`
+  (`ui/component/ScoreView.java:353`) shows one alert for them, and the first file that exists opens. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
   `OPEN_MOST_RECENT` case of `MainFrame.performStartupAction` (`ui/component/MainFrame.java`) only call
   `MainFrame.openFile`; `SongFileLoader` answers `SongLoadResult.FileNotFound`, `ScoreView.openFile` shows
   the alert, and `MainFrame.openFileAndUpdateRecents` drops the file from the recents. Pass 16e deleted an
@@ -768,3 +770,27 @@ the reason for it is still in hand.
   `testAChoiceMadeByKeyShowsInThePreviewUnderThePointer` and
   `testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader` (25r); and
   `PlaybackTest.testTheModeButtonAndItsShortcutAreOffDuringPlayback` (26f11).
+- **→ Pass 26f9, Pass 26f8.** Every message to an AppKit object goes through `ObjC.onMainThread`
+  (`ui/platform/mac/ObjC.java:496`), because the event thread is not the main thread of macOS.
+  `MacNativeMenuController` reads the titles of the actions on its own thread, and discovers and changes the
+  native items on the main thread (`ui/platform/mac/MacNativeMenuController.java:68`, `:79`). `onMainThread`
+  waits for its work, through a list of run loop modes that holds `AWTRunLoopMode`: without that mode, the call and
+  `LWCToolkit.invokeAndWait` block each other. Pass 26f2 refused a form that queues work and does not wait,
+  because the title of the window would show in the wrong place at every start, and an exception would need its own path.
+  The rule that a type of the package is for macOS only is stated once, in `package-info.java`.
+- **→ Pass 25z.** Each event that places the title of the window on macOS 26 has one trigger: `showWindow` places it
+  once after the window is visible, and then the listener of FlatLaf's button bounds does so when full screen
+  starts or ends (`MainFrame.positionTitleAfterWindowControls`, `ui/component/MainFrame.java:740`). A failed
+  measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:524`) sets no icon on
+  macOS, because the JDK would show it in place of the small picture of a minimized window in the Dock; no test covers
+  this, and the icon was not tried on Windows or Linux. `e2e/TitleBarTest` is new and untriaged.
+- **→ Pass 23h.** `Appearance.shade(Supplier<Shade>)` (`ui/Appearance.java:47`) is the one conversion of the preference to a
+  shade, and `AppLookAndFeel.installedShade()` is the one read of the shade that the app shows. Pass 26f2 changed
+  `PreferencesDialogTest.testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication` to read it through
+  `e2e/AppearanceDriver`, and the test is untriaged.
+- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:232`) is public since pass 26f2, because the title bar of
+  `MainFrame` shows a file name in HTML. It is the one place that escapes text for HTML.
+- **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
+  `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
+  `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen` (26f9), and
+  `OpenFileTest.testAFileThatNoLongerExistsShowsTheFileNotFoundAlertAndTheOpenSongStays` (25v).

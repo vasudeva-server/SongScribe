@@ -50,6 +50,10 @@ import org.slf4j.LoggerFactory;
  * Send a selector only to a receiver that responds to it, through the {@code msgSend*}
  * method whose parameter and return types match the selector's. Nothing checks this, and
  * a mismatch can end the process.
+ * <p>
+ * Send a message to an AppKit object only inside {@link #onMainThread(Supplier)}. AppKit
+ * permits its windows, views, menus and cursors only on the main thread of macOS, which is
+ * never the event dispatch thread.
  */
 final class ObjC {
 
