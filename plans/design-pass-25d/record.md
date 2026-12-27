@@ -28,7 +28,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | One text measurement with kerning serves the wrap, the ink and the painting; `EndingBracketGeometry.ENDING_FONT` turns kerning off, so that the ending labels keep the settled gap of the period. New types with no register row: `font/InkBounds` (the ink extent of a line of text), `ui/component/AttachedPopup` (the menu attached to a button, for the toolbar popup buttons, the chevron and the zoom percentage). The user decided that a title breaks at a wide space and otherwise keeps its width (*Settled promises*). The advisor decided that the `inkBounds` Javadoc holds no reason against `getPixelBounds`. No finding was declined. No unit or e2e test ran in the review; `e2e/MenuButtonTest` (5 methods) is new. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

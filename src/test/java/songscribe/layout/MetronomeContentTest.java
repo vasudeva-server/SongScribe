@@ -298,9 +298,9 @@ class MetronomeContentTest extends UnitTest {
             var items = content.items();
             var sign = equalsSign(content);
             var signIndex = items.indexOf(sign);
-            var signInkPx = TextMeasurement.requireVisualBounds(sign.text(), FONT);
+            var signInkPx = TextMeasurement.inkBounds(sign.text(), FONT);
             var signLeftSs = inkLeftSs(sign);
-            var signRightSs = signLeftSs + DocumentScale.pxToSs(signInkPx.getWidth());
+            var signRightSs = signLeftSs + DocumentScale.pxToSs(signInkPx.width());
             var glyphBefore = (GlyphItem) items.get(signIndex - 1);
             var glyphRightSs = glyphBefore.xSs()
                 + SMuFLMetadata.advanceWidthSs(glyphBefore.glyph()) * glyphBefore.scale();
@@ -314,7 +314,7 @@ class MetronomeContentTest extends UnitTest {
             return switch (item) {
                 case GlyphItem glyph -> glyph.xSs();
                 case TextItem text -> text.xSs() + DocumentScale.pxToSs(
-                    TextMeasurement.requireVisualBounds(text.text(), FONT).getX());
+                    TextMeasurement.inkBounds(text.text(), FONT).leftBearing());
             };
         }
     }

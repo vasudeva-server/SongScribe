@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.awt.geom.Rectangle2D;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -38,6 +37,7 @@ import songscribe.dom.Attribution;
 import songscribe.dom.Direction;
 import songscribe.dom.DocumentScale;
 import songscribe.font.AttributionFonts;
+import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,16 +154,16 @@ class TextBlockTest extends UnitTest {
 
         private record SourceLine(String text, Font font) {
 
-            private Rectangle2D inkPx() {
-                return TextMeasurement.requireVisualBounds(text, font);
+            private InkBounds inkPx() {
+                return TextMeasurement.inkBounds(text, font);
             }
 
             private double leftBearingSs() {
-                return DocumentScale.pxToSs(inkPx().getX());
+                return DocumentScale.pxToSs(inkPx().leftBearing());
             }
 
             private double inkWidthSs() {
-                return DocumentScale.pxToSs(inkPx().getWidth());
+                return DocumentScale.pxToSs(inkPx().width());
             }
         }
 

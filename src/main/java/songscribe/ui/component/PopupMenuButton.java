@@ -68,7 +68,7 @@ public class PopupMenuButton extends BasePopupButton {
     public PopupMenuButton(UIAction[] actions, @Nullable UIAction defaultAction, ItemStyle itemStyle) {
         super(List.of(actions));
 
-        var popup = requirePopup();
+        var popup = popup();
 
         for (var action : actions) {
             popup.add(makeItem(action, itemStyle));
@@ -90,11 +90,11 @@ public class PopupMenuButton extends BasePopupButton {
     }
 
     public void addSeparator() {
-        requirePopup().addSeparator();
+        popup().addSeparator();
     }
 
     public void addItem(JMenuItem item) {
-        requirePopup().add(item);
+        popup().add(item);
     }
 
     public @Nullable Action getCurrentAction() {

@@ -36,6 +36,7 @@ import songscribe.dom.UserOffset;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StemMetrics;
 import songscribe.engraving.TupletMetrics;
+import songscribe.font.InkBounds;
 import songscribe.font.LocalFonts;
 import songscribe.font.TextMeasurement;
 
@@ -50,7 +51,7 @@ public final class TupletGeometry {
     private static final Font TUPLET_FONT = LocalFonts.load("C059-Italic.otf", TUPLET_FONT_SIZE_SS);
 
     private static final double GREATEST_NUMBER_INK_HEIGHT_SS = Arrays.stream(TupletGrade.values())
-        .mapToDouble(grade -> NumberShape.of(grade).inkSs().getHeight())
+        .mapToDouble(grade -> NumberShape.of(grade).inkSs().height())
         .max()
         .orElseThrow();
 
@@ -68,19 +69,15 @@ public final class TupletGeometry {
 
     private TupletGeometry() {}
 
-    /**
-     * The number of a tuplet as shaped.
-     *
-     * @param inkSs the box of the ink, from the glyph origin
-     */
-    private record NumberShape(GlyphVector glyphs, Rectangle2D inkSs) {
+    /** The number of a tuplet as shaped. */
+    private record NumberShape(GlyphVector glyphs, InkBounds inkSs) {
 
         static NumberShape of(TupletGrade grade) {
             var text = String.valueOf(grade.number());
 
             return new NumberShape(
                 TextMeasurement.glyphVector(text, TUPLET_FONT),
-                TextMeasurement.requireVisualBounds(text, TUPLET_FONT));
+                TextMeasurement.inkBounds(text, TUPLET_FONT));
         }
     }
 
@@ -414,10 +411,10 @@ public final class TupletGeometry {
             var originSs = numberOriginSs();
 
             return new Rectangle2D.Double(
-                originSs.getX() + inkSs.getX(),
-                originSs.getY() + inkSs.getY(),
-                inkSs.getWidth(),
-                inkSs.getHeight());
+                originSs.getX() + inkSs.leftBearing(),
+                originSs.getY() - inkSs.aboveBaseline(),
+                inkSs.width(),
+                inkSs.height());
         }
 
         /**
@@ -428,18 +425,20 @@ public final class TupletGeometry {
          * @return the glyph origin of {@link #numberGlyphs}
          */
         public Point2D numberOriginSs() {
-            var inkBoundsSs = number.inkSs();
+            var inkSs = number.inkSs();
             var centerXSs = numberCenterXSs();
+            var halfInkWidthSs = inkSs.width() / 2;
 
             var originXSs = switch (style) {
-                case BRACKETED -> centerXSs - inkBoundsSs.getCenterX();
+                case BRACKETED -> centerXSs - halfInkWidthSs - inkSs.leftBearing();
                 // Do not center the ink here.
-                case NUMBER_ONLY -> centerXSs - inkBoundsSs.getWidth() / 2;
+                case NUMBER_ONLY -> centerXSs - halfInkWidthSs;
             };
+            var inkCenterAboveBaselineSs = inkSs.aboveBaseline() - inkSs.height() / 2;
 
             // The line is sloped, so it is evaluated at the center of the number. The Y of its left
             // end drops the number onto an ascending beam.
-            return new Point2D.Double(originXSs, bracketLineYAtSs(centerXSs) - inkBoundsSs.getCenterY());
+            return new Point2D.Double(originXSs, bracketLineYAtSs(centerXSs) + inkCenterAboveBaselineSs);
         }
 
         /**

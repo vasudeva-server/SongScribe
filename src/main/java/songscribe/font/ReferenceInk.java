@@ -39,11 +39,11 @@ public record ReferenceInk(double aboveBaselineSs, double heightSs) {
      * @param font      sized in document pixels
      */
     public static ReferenceInk from(String reference, Font font) {
-        var bounds = TextMeasurement.requireVisualBounds(reference, font);
+        var ink = TextMeasurement.inkBounds(reference, font);
 
         return new ReferenceInk(
-            DocumentScale.pxToSs(TextMeasurement.inkAscent(bounds)),
-            DocumentScale.pxToSs(bounds.getHeight()));
+            DocumentScale.pxToSs(ink.aboveBaseline()),
+            DocumentScale.pxToSs(ink.height()));
     }
 
     /**

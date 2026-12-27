@@ -170,14 +170,14 @@ public final class TextBlock implements DecorationContent {
 
             // The ink rather than the advance: centering measures ink so a negative left bearing
             // (the "W" in "Words") does not overhang the box.
-            var ink = TextMeasurement.requireVisualBounds(line, font);
+            var ink = TextMeasurement.inkBounds(line, font);
 
             measured.add(new StackedLine(
                 line,
                 scaledFont,
                 lineBox,
-                DocumentScale.pxToSs(ink.getWidth()),
-                DocumentScale.pxToSs(ink.getX()),
+                DocumentScale.pxToSs(ink.width()),
+                DocumentScale.pxToSs(ink.leftBearing()),
                 stack.addLine(lineBox)));
         }
 

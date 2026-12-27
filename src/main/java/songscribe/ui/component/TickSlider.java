@@ -58,7 +58,6 @@ public class TickSlider<E extends Enum<E> & SliderStep> extends JSlider {
         setMajorTickSpacing(TICK_SPACING);
         setSnapToTicks(true);
         setPaintTicks(true);
-        setPaintLabels(true);
 
         //noinspection UseOfObsoleteCollectionType -- Swing's setLabelTable uses Hashtable, so we have to use it too.
         var labelTable = new Hashtable<Integer, JLabel>();
@@ -72,6 +71,8 @@ public class TickSlider<E extends Enum<E> & SliderStep> extends JSlider {
         }
 
         setLabelTable(labelTable);
+        // Enabled first, JSlider would build number labels that stay registered as its listeners.
+        setPaintLabels(true);
         lastReportedValue = getValue();
 
         addChangeListener(_ -> {

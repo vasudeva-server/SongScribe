@@ -223,8 +223,7 @@ public final class MetronomeContent implements DecorationContent {
 
         private void appendEquals(EqualsSign equalsSign) {
             var gapSs = EQUALS_GAP_RATIO * scaledFont.awtFont().getSize2D();
-            var inkWidthSs = DocumentScale.pxToSs(
-                TextMeasurement.requireVisualBounds(EQUALS_STR, font).getWidth());
+            var inkWidthSs = DocumentScale.pxToSs(TextMeasurement.inkBounds(EQUALS_STR, font).width());
             items.add(new TextItem(
                 EQUALS_STR,
                 scaledFont,
@@ -243,7 +242,7 @@ public final class MetronomeContent implements DecorationContent {
         }
 
         private double leftBearingSs(String text) {
-            return DocumentScale.pxToSs(TextMeasurement.requireVisualBounds(text, font).getX());
+            return DocumentScale.pxToSs(TextMeasurement.inkBounds(text, font).leftBearing());
         }
 
         private void appendText(String text) {

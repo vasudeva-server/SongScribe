@@ -20,11 +20,10 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,26 +37,38 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class BalancedWrapTest extends UnitTest {
 
-    private static final int CHARACTER_WIDTH_VIEW_PX = 10;
-    private static final int FONT_SIZE = 12;
+    /** Not whole, so that the rounded widths of the parts of a line do not add up to its own. */
+    private static final double CHARACTER_WIDTH_VIEW_PX = 10.25;
+
+    /** How much narrower a letter and the space after it are together than apart. */
+    private static final double KERN_VIEW_PX = 0.5;
+
+    private static final Pattern KERNED_PAIR_PATTERN = Pattern.compile("[a-z] ");
+
     private static final int SEARCHED_WORD_COUNT = 6;
     private static final List<Integer> SEARCHED_WORD_LENGTHS = List.of(1, 3, 4, 7);
     private static final char FIRST_WORD_LETTER = 'a';
 
     /**
-     * Metrics in which every character is exactly {@link #CHARACTER_WIDTH_VIEW_PX} wide, so a
-     * line's width is its character count and each case's expected split can be read off
-     * the text. A real font would make the same cases depend on which faces the machine
-     * running the suite happens to have.
+     * The kerning of a whole line stays far below the width of one character, so a line fits a width
+     * of {@code n} columns exactly when it has at most {@code n} characters, and each case's
+     * expected split can be read off the text. A real font would make the same cases depend on
+     * which faces the machine running the suite happens to have.
      */
-    private static final FontMetrics FIXED_WIDTH_METRICS = new FontMetrics(
-        new Font(Font.DIALOG, Font.PLAIN, FONT_SIZE)
-    ) {
-        @Override
-        public int stringWidth(String text) {
-            return text.length() * CHARACTER_WIDTH_VIEW_PX;
-        }
-    };
+    private static int widthViewPx(String line) {
+        var kernedPairCount = KERNED_PAIR_PATTERN.matcher(line).results().count();
+
+        return (int) Math.ceil(line.length() * CHARACTER_WIDTH_VIEW_PX - kernedPairCount * KERN_VIEW_PX);
+    }
+
+    private static int maxWidthViewPx(int columns) {
+        return (int) Math.ceil(columns * CHARACTER_WIDTH_VIEW_PX);
+    }
+
+    private static List<String> wrap(String text, int maxWidthColumns) {
+        return BalancedWrap.wrap(
+            text, line -> new ViewPx(widthViewPx(line)), new ViewPx(maxWidthViewPx(maxWidthColumns)));
+    }
 
     /**
      * @param maxWidthColumns the width to wrap at, in characters, so a row reads against
@@ -68,21 +79,13 @@ class BalancedWrapTest extends UnitTest {
         String text,
         int maxWidthColumns,
         List<String> expectedLines
-    ) {
-
-        List<String> wrap() {
-            return BalancedWrap.wrap(
-                text,
-                FIXED_WIDTH_METRICS,
-                new ViewPx(maxWidthColumns * CHARACTER_WIDTH_VIEW_PX)
-            );
-        }
-    }
+    ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("wrapCases")
-    void testWrapSplitsTextIntoBalancedLines(WrapCase testCase) {
-        assertThat(testCase.wrap()).containsExactlyElementsOf(testCase.expectedLines());
+    void testWordsAndLineBreaksSeparateTheTextAndAPartWithNoWordsGivesNoLine(WrapCase testCase) {
+        assertThat(wrap(testCase.text(), testCase.maxWidthColumns()))
+            .containsExactlyElementsOf(testCase.expectedLines());
     }
 
     /**
@@ -92,30 +95,25 @@ class BalancedWrapTest extends UnitTest {
     @ParameterizedTest
     @ValueSource(ints = {3, 5, 8, 12})
     void testWrapKeepsTheWordsInOrderAndNoOtherSplitIsShorterOrBetterBalanced(int maxWidthColumns) {
+        var maxWidthViewPx = maxWidthViewPx(maxWidthColumns);
+
         for (var words : searchedTexts()) {
             var best = splitsOf(words).stream()
-                .filter(split -> split.stream().allMatch(
-                    line -> line.size() == 1 || columns(line) <= maxWidthColumns))
-                .min(Comparator.<List<List<String>>>comparingInt(List::size)
-                    .thenComparingInt(split -> unusedSquares(split, maxWidthColumns))
-                    .thenComparingInt(split -> -columns(split.getFirst())))
+                .filter(split -> split.stream().allMatch(line -> fits(line, maxWidthViewPx)))
+                .min(Comparator.<List<String>>comparingInt(List::size)
+                    .thenComparingInt(split -> unusedSquares(split, maxWidthViewPx))
+                    .thenComparingInt(split -> -widthViewPx(split.getFirst())))
                 .orElseThrow();
             var text = String.join(" ", words);
-            var wrapped = BalancedWrap.wrap(
-                text,
-                FIXED_WIDTH_METRICS,
-                new ViewPx(maxWidthColumns * CHARACTER_WIDTH_VIEW_PX)
-            );
+            var wrapped = wrap(text, maxWidthColumns);
 
             assertThat(String.join(" ", wrapped)).isEqualTo(text);
-
-            var split = wrapped.stream().map(line -> List.of(line.split(" "))).toList();
-
-            assertThat(split.size()).as("lines of %s", wrapped).isEqualTo(best.size());
-            assertThat(unusedSquares(split, maxWidthColumns)).as("balance of %s", wrapped)
-                .isEqualTo(unusedSquares(best, maxWidthColumns));
-            assertThat(columns(split.getFirst())).as("first line of %s", wrapped)
-                .isEqualTo(columns(best.getFirst()));
+            assertThat(wrapped).allMatch(line -> fits(line, maxWidthViewPx), "fits or is a single word");
+            assertThat(wrapped.size()).as("lines of %s", wrapped).isEqualTo(best.size());
+            assertThat(unusedSquares(wrapped, maxWidthViewPx)).as("balance of %s", wrapped)
+                .isEqualTo(unusedSquares(best, maxWidthViewPx));
+            assertThat(widthViewPx(wrapped.getFirst())).as("first line of %s", wrapped)
+                .isEqualTo(widthViewPx(best.getFirst()));
         }
     }
 
@@ -138,17 +136,19 @@ class BalancedWrapTest extends UnitTest {
         return texts;
     }
 
-    private static List<List<List<String>>> splitsOf(List<String> words) {
+    private static List<List<String>> splitsOf(List<String> words) {
         if (words.isEmpty()) {
             return List.of(List.of());
         }
 
-        var splits = new ArrayList<List<List<String>>>();
+        var splits = new ArrayList<List<String>>();
 
         for (var end = 1; end <= words.size(); end++) {
+            var firstLine = String.join(" ", words.subList(0, end));
+
             for (var rest : splitsOf(words.subList(end, words.size()))) {
-                var split = new ArrayList<List<String>>();
-                split.add(words.subList(0, end));
+                var split = new ArrayList<String>();
+                split.add(firstLine);
                 split.addAll(rest);
                 splits.add(split);
             }
@@ -157,13 +157,13 @@ class BalancedWrapTest extends UnitTest {
         return splits;
     }
 
-    private static int columns(List<String> line) {
-        return String.join(" ", line).length();
+    private static boolean fits(String line, int maxWidthViewPx) {
+        return !line.contains(" ") || widthViewPx(line) <= maxWidthViewPx;
     }
 
-    private static int unusedSquares(List<List<String>> split, int maxWidthColumns) {
+    private static int unusedSquares(List<String> split, int maxWidthViewPx) {
         return split.stream()
-            .mapToInt(line -> Math.max(0, maxWidthColumns - columns(line)))
+            .mapToInt(line -> Math.max(0, maxWidthViewPx - widthViewPx(line)))
             .map(unused -> unused * unused)
             .sum();
     }
@@ -177,29 +177,65 @@ class BalancedWrapTest extends UnitTest {
                 List.of("aaaa\u00A0bbbb", "cc")
             ),
             new WrapCase(
-                "text narrower than the width stays on one line",
-                "one two",
+                "a wide space inside a line is drawn as typed",
+                "aaa\u3000bbb",
+                20,
+                List.of("aaa\u3000bbb")
+            ),
+            new WrapCase(
+                "a line breaks at a wide space, which is in neither line",
+                "aaa\u3000bbb",
+                5,
+                List.of("aaa", "bbb")
+            ),
+            new WrapCase(
+                "a wide space between two ordinary spaces is drawn as typed with both of them",
+                "aaa \u2003 bbb",
+                20,
+                List.of("aaa \u2003 bbb")
+            ),
+            new WrapCase(
+                "a wide space between two ordinary spaces gets no line of its own",
+                "aaa \u2003 bbb",
+                5,
+                List.of("aaa", "bbb")
+            ),
+            new WrapCase(
+                // The two words and one space would fit in this width.
+                "a wide gap counts with its full width",
+                "aaa\u3000\u3000\u3000bbb",
+                8,
+                List.of("aaa", "bbb")
+            ),
+            new WrapCase(
+                "a zero-width space that stands alone is not a word",
+                "aaa \u200B bbb",
+                5,
+                List.of("aaa", "bbb")
+            ),
+            new WrapCase(
+                "a no-break space that stands alone is not a word",
+                "aaa \u00A0 bbb",
+                5,
+                List.of("aaa", "bbb")
+            ),
+            new WrapCase(
+                "text of only a no-break space yields no line",
+                "\u00A0",
+                20,
+                List.of()
+            ),
+            new WrapCase(
+                "what stands before the first word is kept as typed",
+                "\u00A0 word",
+                20,
+                List.of("\u00A0 word")
+            ),
+            new WrapCase(
+                "a carriage return is white space and ends no line",
+                "one\rtwo",
                 20,
                 List.of("one two")
-            ),
-            new WrapCase(
-                // Greedy would fill the first line and leave "cc" alone below it.
-                "an even split beats filling the first line",
-                "aaaaaa bbbbbb cc",
-                13,
-                List.of("aaaaaa", "bbbbbb cc")
-            ),
-            new WrapCase(
-                "equally even splits keep the longer line on top",
-                "aaaa bbbb cccc",
-                9,
-                List.of("aaaa bbbb", "cccc")
-            ),
-            new WrapCase(
-                "a word too wide to fit takes a line of its own",
-                "aa bbbbbbbbbb cc",
-                5,
-                List.of("aa", "bbbbbbbbbb", "cc")
             ),
             new WrapCase(
                 "a repeated word survives on both lines",
@@ -209,7 +245,7 @@ class BalancedWrapTest extends UnitTest {
             ),
             new WrapCase(
                 "whitespace runs collapse and the text is stripped",
-                "  the   quick  ",
+                "  the \t quick  ",
                 20,
                 List.of("the quick")
             ),

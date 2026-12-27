@@ -24,12 +24,14 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
+import songscribe.dom.TextRule;
+import songscribe.dom.ViewPx;
+import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.ViewScale;
 import songscribe.ui.renderer.ScoreColors;
@@ -37,8 +39,9 @@ import songscribe.util.GraphicsState;
 
 /**
  * Wraps, measures and draws one title-style text block for a component that sizes to exactly
- * what it draws: its width is the widest wrapped line, not the wrap width, and text with no words
- * has size {@code (0, 0)}. Centering the block is the parent's responsibility.
+ * what it draws: its width is the widest wrapped line, not the wrap width, and text with no
+ * {@linkplain TextRule#hasVisibleText visible text} has size {@code (0, 0)}. Centering the block is
+ * the parent's responsibility.
  * <p>
  * The block that {@link TitleKind#maxRenderedLines()} clips takes the overflow color, the same
  * as that of a staff line holding more than the staff can show, because both mean the page
@@ -47,18 +50,18 @@ import songscribe.util.GraphicsState;
 final class TitleText {
 
     /**
-     * Everything one block is drawn from. {@code font} is in document pixels; the block applies
-     * {@code scale} to it and to {@code wrapWidthSs}.
+     * Everything one block is drawn from. {@code font} is in document pixels. Pass {@code font} and
+     * {@code wrapWidthSs} unscaled: {@code scale} is the view scale that the block is shown at.
      */
     record Block(String text, Ss wrapWidthSs, Font font, ViewScale scale) {}
 
-    private record MeasuredLine(String text, Rectangle2D inkViewPx) {
+    private record MeasuredLine(String text, InkBounds inkViewPx) {
 
         /**
          * Rounded up: a fraction of a pixel left unreserved is a fraction clipped.
          */
         int widthViewPx() {
-            return (int) Math.ceil(inkViewPx.getWidth());
+            return (int) Math.ceil(inkViewPx.width());
         }
 
         /**
@@ -67,17 +70,15 @@ final class TitleText {
          * exactly.
          */
         float centeredXViewPx(int containerWidthViewPx) {
-            return (float) ((containerWidthViewPx - inkViewPx.getWidth()) / 2 - inkViewPx.getX());
+            return (float) ((containerWidthViewPx - inkViewPx.width()) / 2 - inkViewPx.leftBearing());
         }
     }
 
     /**
      * {@code lines} is never empty: {@link #topInkPaddingViewPx} and {@link #bottomInkPaddingViewPx}
      * index it unguarded, which rests on {@link TitleKind#maxRenderedLines()} being at least 1, and
-     * on only text with words being measured. {@link BalancedWrap#wrap} gives no line exactly for
-     * text with no words, because it and {@link String#isBlank} both rest on
-     * {@link Character#isWhitespace}, as do {@link String#strip} and the terminators of
-     * {@link String#lines}.
+     * on only text with {@linkplain TextRule#hasVisibleText visible text} being measured.
+     * {@link BalancedWrap#wrap} gives no line exactly for text without it.
      */
     private record MeasuredText(FontMetrics metrics, List<MeasuredLine> lines, boolean clamped) {
 
@@ -90,16 +91,18 @@ final class TitleText {
         }
 
         int topInkPaddingViewPx() {
-            return TextMeasurement.extraInkAbove(lines.getFirst().inkViewPx(), metrics.getAscent());
+            return lines.getFirst().inkViewPx().extraAbove(metrics.getAscent());
         }
 
         int bottomInkPaddingViewPx() {
-            return TextMeasurement.extraInkBelow(lines.getLast().inkViewPx(), metrics.getDescent());
+            return lines.getLast().inkViewPx().extraBelow(metrics.getDescent());
         }
     }
 
     /**
      * Everything {@link #measure} reads: equal keys must produce equal measurements.
+     * {@link TitleKind#maxRenderedLines()} is left out because it is fixed for the kind that one
+     * {@link TitleText} draws.
      */
     private record MeasureKey(String text, Font font, int lineWidthViewPx) {}
 
@@ -120,13 +123,12 @@ final class TitleText {
      *     their face, such as a deep script descender, so that bounds of this size do not clip it
      */
     Dimension preferredSizeViewPx(Block block) {
-        if (block.text().isBlank()) {
+        if (!TextRule.hasVisibleText(block.text())) {
             return new Dimension(0, 0);
         }
 
         var measured = measure(block);
-        var heightViewPx = kind.topGapViewPx(block.scale())
-            + measured.topInkPaddingViewPx()
+        var heightViewPx = firstLineTopViewPx(block, measured)
             + measured.blockHeightViewPx()
             + measured.bottomInkPaddingViewPx();
 
@@ -138,7 +140,7 @@ final class TitleText {
      *                       wrap width, because the component is as wide as its widest line
      */
     void draw(Graphics2D g2, Block block, int containerWidthViewPx) {
-        if (block.text().isBlank()) {
+        if (!TextRule.hasVisibleText(block.text())) {
             return;
         }
 
@@ -154,7 +156,7 @@ final class TitleText {
             );
 
             var lineHeightViewPx = metrics.getHeight();
-            var yViewPx = (float) (kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx() + metrics.getAscent());
+            var yViewPx = (float) (firstLineTopViewPx(block, measured) + metrics.getAscent());
 
             for (var line : measured.lines()) {
                 g2.drawString(line.text(), line.centeredXViewPx(containerWidthViewPx), yViewPx);
@@ -163,14 +165,11 @@ final class TitleText {
         }
     }
 
-    /**
-     * Memoized under {@link MeasureKey}, which holds every input that can vary.
-     * <strong>No invalidation hook is needed or wanted:</strong> nothing here can go stale, so
-     * do not add a listener to clear it.
-     * <p>
-     * {@link TitleKind#maxRenderedLines()} is deliberately not in the key because it is fixed for
-     * the kind this instance draws.
-     */
+    /** @return the distance from the top of the component to the top of the first line */
+    private int firstLineTopViewPx(Block block, MeasuredText measured) {
+        return kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx();
+    }
+
     private MeasuredText measure(Block block) {
         var scale = block.scale();
         var font = scale.toViewFont(block.font());
@@ -183,12 +182,15 @@ final class TitleText {
         }
 
         var metrics = TextMeasurement.fontMetrics(font);
-        var wrapped = BalancedWrap.wrap(block.text(), metrics, lineWidth);
+        var wrapped = BalancedWrap.wrap(
+            block.text(),
+            line -> new ViewPx(Math.ceil(TextMeasurement.textAdvance(font, line))),
+            lineWidth);
         var renderedCount = Math.min(wrapped.size(), kind.maxRenderedLines());
         var lines = wrapped
             .subList(0, renderedCount)
             .stream()
-            .map(line -> new MeasuredLine(line, TextMeasurement.requireVisualBounds(line, font)))
+            .map(line -> new MeasuredLine(line, TextMeasurement.inkBounds(line, font)))
             .toList();
         var measured = new MeasuredText(metrics, lines, renderedCount < wrapped.size());
 

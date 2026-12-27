@@ -28,7 +28,6 @@ import java.util.function.Consumer;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
@@ -59,7 +58,8 @@ public class ChevronMenuButton extends JButton {
 
     public ChevronMenuButton(List<String> labels, Consumer<String> onChosen) {
         super(new ChevronIcon());
-        var menu = new JPopupMenu();
+        var popup = AttachedPopup.below(this);
+        var menu = popup.menu();
 
         for (var label : labels) {
             var item = new JMenuItem(label);
@@ -68,7 +68,7 @@ public class ChevronMenuButton extends JButton {
         }
 
         setFocusable(false);
-        addActionListener(_ -> menu.show(this, 0, getHeight()));
+        addActionListener(_ -> popup.click());
     }
 
     @Override

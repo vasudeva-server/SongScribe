@@ -20,12 +20,13 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.FontMetrics;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import songscribe.dom.TextRule;
 import songscribe.dom.ViewPx;
 
 /**
@@ -34,7 +35,12 @@ import songscribe.dom.ViewPx;
  */
 final class BalancedWrap {
 
-    private static final Pattern WHITESPACE_RUN_PATTERN = Pattern.compile("\\s+");
+    private static final String LINE_FEED = "\n";
+
+    // javaWhitespace is Character.isWhitespace, by which String.strip also strips.
+    private static final Pattern RUN_PATTERN = Pattern.compile("\\P{javaWhitespace}+");
+
+    private static final Pattern ASCII_WHITE_SPACE_PATTERN = Pattern.compile("\\s+");
 
     // Never added to, only compared against, so it needs no headroom.
     private static final long UNREACHABLE = Long.MAX_VALUE;
@@ -42,15 +48,22 @@ final class BalancedWrap {
     private BalancedWrap() {}
 
     /**
-     * Words are separated by runs of ASCII white space, so a no-break space holds two words
-     * together. A segment is the part of {@code text} between two line feeds. A text or a segment
-     * that {@link String#isBlank} accepts holds no words.
+     * A segment is the part of {@code text} between two line feeds, {@linkplain String#strip()
+     * stripped}. White space is what {@link Character#isWhitespace(char)} accepts, so a no-break
+     * space is not white space. A word is a run of characters that are not white space and that has
+     * visible text, as {@link TextRule#hasVisibleText} defines it, so a no-break space holds two
+     * words together. A gap is everything from the end of one word to the start of the next. What
+     * stands in a segment before its first word or after its last belongs to that word.
      *
-     * @param metrics  of the font as it is drawn, at the same zoom as {@code maxWidth}
-     * @invariant the result is empty exactly when {@code text} holds no words
-     * @invariant no line in the result is empty
+     * @param widthOf the width of a whole line as it is painted, at the same zoom as
+     *                {@code maxWidth}, in whole pixels, rounded up
+     * @invariant the result is empty exactly when {@code text} has no visible text, as
+     *     {@link TextRule#hasVisibleText} defines it
+     * @invariant every line of the result has visible text
      * @invariant a line feed in {@code text} ends a line of the result, unless the segment
      *     it closes holds no words, in which case that segment gives no line
+     * @invariant a gap inside a line is one space when it holds only ASCII white space, and is
+     *     otherwise as typed; the gap at which a line breaks is in no line
      * @invariant a line exceeds {@code maxWidth} only when it holds a single word too wide
      *     to fit, which is set on its own line rather than split
      * @invariant each segment uses the fewest lines {@code maxWidth} allows, so balancing
@@ -60,101 +73,127 @@ final class BalancedWrap {
      *     unused, where a line wider than {@code maxWidth} leaves none
      * @invariant among equally balanced splits of a segment the one with the longest first
      *     line wins, so a centered title is top-heavy rather than bottom-heavy
-     * @invariant joining the result with single spaces yields {@code text} with each line
-     *     feed replaced by a space, stripped, with its white space runs collapsed: no word is
-     *     dropped, duplicated or reordered
+     * @invariant no word is dropped, duplicated or reordered
      */
-    static List<String> wrap(String text, FontMetrics metrics, ViewPx maxWidth) {
+    static List<String> wrap(String text, Function<String, ViewPx> widthOf, ViewPx maxWidth) {
         var maxWidthViewPx = maxWidth.sizePx();
         var lines = new ArrayList<String>();
 
-        text.lines().forEach(segment -> lines.addAll(wrapSegment(segment, metrics, maxWidthViewPx)));
-
-        return lines;
-    }
-
-    private static List<String> wrapSegment(String segment, FontMetrics metrics, int maxWidthViewPx) {
-        var stripped = segment.strip();
-
-        if (stripped.isEmpty()) {
-            return List.of();
-        }
-
-        var widths = WordWidths.measure(stripped, metrics, maxWidthViewPx);
-        var breaks = balancedBreaks(widths, widths.greedyLineCount());
-        var lines = new ArrayList<String>(breaks.size());
-        var from = 0;
-
-        for (var to : breaks) {
-            lines.add(String.join(" ", widths.words().subList(from, to)));
-            from = to;
+        for (var segment : text.split(LINE_FEED)) {
+            var candidates = candidateLines(Segment.of(segment.strip()), widthOf, maxWidthViewPx);
+            lines.addAll(balancedLines(candidates, greedyLineCount(candidates), maxWidthViewPx));
         }
 
         return lines;
     }
+
+    /** Where a word stands in the drawn text of its segment. */
+    private record WordSpan(int start, int end) {}
 
     /**
-     * {@code widthUpToViewPx[i]} is the width of the first {@code i} words on one line, each followed
-     * by a space.
+     * @param drawnText the segment as it is drawn when it stands on one line
      */
-    private record WordWidths(List<String> words, int[] widthUpToViewPx, int spaceWidthViewPx, int maxWidthViewPx) {
+    private record Segment(String drawnText, List<WordSpan> words) {
 
-        private static WordWidths measure(String strippedText, FontMetrics metrics, int maxWidthViewPx) {
-            var words = List.of(WHITESPACE_RUN_PATTERN.split(strippedText));
-            var spaceWidthViewPx = metrics.stringWidth(" ");
-            var widthUpToViewPx = new int[words.size() + 1];
+        private static Segment of(String strippedText) {
+            var runs = RUN_PATTERN.matcher(strippedText)
+                .results()
+                .filter(run -> TextRule.hasVisibleText(run.group()))
+                .toList();
+            var drawnText = new StringBuilder();
+            var words = new ArrayList<WordSpan>(runs.size());
+            var typedEnd = 0;
 
-            for (var i = 0; i < words.size(); i++) {
-                widthUpToViewPx[i + 1] = widthUpToViewPx[i] + metrics.stringWidth(words.get(i)) + spaceWidthViewPx;
+            for (var i = 0; i < runs.size(); i++) {
+                var run = runs.get(i);
+                var typedStart = 0;
+
+                if (i > 0) {
+                    typedStart = run.start();
+                    drawnText.append(drawnGap(strippedText.substring(typedEnd, typedStart)));
+                }
+
+                typedEnd = i == runs.size() - 1 ? strippedText.length() : run.end();
+
+                var start = drawnText.length();
+                drawnText.append(strippedText, typedStart, typedEnd);
+                words.add(new WordSpan(start, drawnText.length()));
             }
 
-            return new WordWidths(words, widthUpToViewPx, spaceWidthViewPx, maxWidthViewPx);
+            return new Segment(drawnText.toString(), words);
         }
 
-        private int count() {
-            return words.size();
+        private static String drawnGap(String typedGap) {
+            return ASCII_WHITE_SPACE_PATTERN.matcher(typedGap).matches() ? " " : typedGap;
         }
 
-        private int lineWidthViewPx(int from, int to) {
-            return widthUpToViewPx[to] - widthUpToViewPx[from] - spaceWidthViewPx;
+        private String line(int firstWord, int lastWord) {
+            return drawnText.substring(words.get(firstWord).start(), words.get(lastWord).end());
         }
+    }
+
+    private record CandidateLine(String text, int widthViewPx, boolean isSingleWord) {
 
         /** A single word too wide to fit still occupies one line. */
-        private boolean fits(int from, int to) {
-            return to - from == 1 || lineWidthViewPx(from, to) <= maxWidthViewPx;
+        private boolean fits(int maxWidthViewPx) {
+            return isSingleWord || widthViewPx <= maxWidthViewPx;
         }
 
         /** Floored at zero so an over-wide single word counts as a full line. */
-        private long slackViewPx(int from, int to) {
-            return Math.max(0, maxWidthViewPx - lineWidthViewPx(from, to));
-        }
-
-        private int greedyLineCount() {
-            var lineCount = 0;
-            var from = 0;
-
-            while (from < count()) {
-                var to = from + 1;
-
-                while (to < count() && fits(from, to + 1)) {
-                    to++;
-                }
-
-                lineCount++;
-                from = to;
-            }
-
-            return lineCount;
+        private long unusedViewPx(int maxWidthViewPx) {
+            return Math.max(0, maxWidthViewPx - widthViewPx);
         }
     }
 
-    private static List<Integer> balancedBreaks(WordWidths widths, int lineCount) {
-        var wordCount = widths.count();
+    /**
+     * @return for each word, the lines that start at that word and fit, the first of one word and each
+     *     further one a word longer
+     */
+    private static List<List<CandidateLine>> candidateLines(
+        Segment segment, Function<String, ViewPx> widthOf, int maxWidthViewPx
+    ) {
+        var wordCount = segment.words().size();
+        var candidates = new ArrayList<List<CandidateLine>>(wordCount);
 
-        // cost[k][i]: the least total squared slack for words[i..wordCount) set in exactly
-        // k lines, and endOfLine[k][i] the first line's end index in that solution.
+        for (var i = 0; i < wordCount; i++) {
+            var linesFromWord = new ArrayList<CandidateLine>();
+
+            for (var j = i; j < wordCount; j++) {
+                var text = segment.line(i, j);
+                var line = new CandidateLine(text, widthOf.apply(text).sizePx(), i == j);
+
+                if (!line.fits(maxWidthViewPx)) {
+                    break;
+                }
+
+                linesFromWord.add(line);
+            }
+
+            candidates.add(linesFromWord);
+        }
+
+        return candidates;
+    }
+
+    private static int greedyLineCount(List<List<CandidateLine>> candidates) {
+        var lineCount = 0;
+
+        for (var i = 0; i < candidates.size(); i += candidates.get(i).size()) {
+            lineCount++;
+        }
+
+        return lineCount;
+    }
+
+    private static List<String> balancedLines(
+        List<List<CandidateLine>> candidates, int lineCount, int maxWidthViewPx
+    ) {
+        var wordCount = candidates.size();
+
+        // cost[k][i]: the least total squared unused width for words[i..wordCount) set in exactly
+        // k lines, and lineLength[k][i] the number of words on the first line in that solution.
         var cost = new long[lineCount + 1][wordCount + 1];
-        var endOfLine = new int[lineCount + 1][wordCount + 1];
+        var lineLength = new int[lineCount + 1][wordCount + 1];
 
         for (var row : cost) {
             Arrays.fill(row, UNREACHABLE);
@@ -165,39 +204,40 @@ final class BalancedWrap {
 
         for (var k = 1; k <= lineCount; k++) {
             for (var i = wordCount - 1; i >= 0; i--) {
-                // Widths grow with j, so once a candidate line no longer fits, no longer
-                // one does.
-                for (var j = i + 1; j <= wordCount && widths.fits(i, j); j++) {
-                    var rest = cost[k - 1][j];
+                var length = 0;
+
+                for (var line : candidates.get(i)) {
+                    length++;
+                    var rest = cost[k - 1][i + length];
 
                     if (rest == UNREACHABLE) {
                         continue;
                     }
 
-                    var slackViewPx = widths.slackViewPx(i, j);
-                    var candidate = rest + slackViewPx * slackViewPx;
+                    var unusedViewPx = line.unusedViewPx(maxWidthViewPx);
+                    var totalCost = rest + unusedViewPx * unusedViewPx;
 
                     // Not-worse rather than better, so a tie goes to the longest first
                     // line: equally even splits are equally balanced, and a centered title
                     // reads best with its longer line on top.
-                    if (candidate <= cost[k][i]) {
-                        cost[k][i] = candidate;
-                        endOfLine[k][i] = j;
+                    if (totalCost <= cost[k][i]) {
+                        cost[k][i] = totalCost;
+                        lineLength[k][i] = length;
                     }
                 }
             }
         }
 
         // Reachable because lineCount came from a wrap that achieved it.
-        var breaks = new ArrayList<Integer>(lineCount);
+        var lines = new ArrayList<String>(lineCount);
         var from = 0;
 
         for (var k = lineCount; k > 0; k--) {
-            var to = endOfLine[k][from];
-            breaks.add(to);
-            from = to;
+            var length = lineLength[k][from];
+            lines.add(candidates.get(from).get(length - 1).text());
+            from += length;
         }
 
-        return breaks;
+        return lines;
     }
 }

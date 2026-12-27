@@ -25,8 +25,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A preference value that is one of the evenly spaced notches of a slider.
  *
- * <p>The notches are counted by the constants' {@linkplain Enum#ordinal() positions}, because the
- * values the constants stand for need not be evenly spaced and a slider draws its ticks evenly.
+ * <p>Declare the constants from the low end of the slider to the high end: the order of declaration
+ * is the order of the notches, whatever values the constants stand for.
  */
 public interface SliderStep extends PrefsValue {
 

@@ -60,7 +60,7 @@ public class TupletPopupButton extends PopupMenuButton {
 
     @Override
     public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-        TupletMenuItems.rebuild(requirePopup());
+        TupletMenuItems.rebuild(popup());
         super.popupMenuWillBecomeVisible(e);
     }
 

@@ -20,20 +20,21 @@
 
 package songscribe.font;
 
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.font.TextAttribute;
-import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.Map;
-import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
+import songscribe.util.GraphicUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -54,57 +55,10 @@ class TextMeasurementTest extends UnitTest {
 
     private static final String WIDE_LINE = "WWWW";
 
-    private record OvershootCase(
-        String description,
-        BiFunction<Rectangle2D, Integer, Integer> method,
-        Rectangle2D lineBounds,
-        int limit,
-        int expected
-    ) {
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
+    private static final int MOST_LINES = 5;
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("overshootCases")
-    void testInkOvershoot(OvershootCase testCase) {
-        assertThat(testCase.method().apply(testCase.lineBounds(), testCase.limit()))
-            .isEqualTo(testCase.expected());
-    }
-
-    static Stream<OvershootCase> overshootCases() {
-        var ascent = 10;
-        var descent = 8;
-
-        return Stream.of(
-            new OvershootCase(
-                "extraInkAbove is 0 when the ink stays within the ascent",
-                TextMeasurement::extraInkAbove,
-                new Rectangle2D.Double(0, -ascent, 5, ascent), ascent, 0
-            ),
-            new OvershootCase(
-                "extraInkAbove is the ceiling of the ink past the ascent",
-                TextMeasurement::extraInkAbove,
-                new Rectangle2D.Double(0, -13.2, 5, 13.2), ascent, 4
-            ),
-            new OvershootCase(
-                "extraInkBelow is 0 when the ink stays within the descent",
-                TextMeasurement::extraInkBelow,
-                new Rectangle2D.Double(0, 0, 5, descent), descent, 0
-            ),
-            new OvershootCase(
-                "extraInkBelow is the ceiling of the ink past the descent",
-                TextMeasurement::extraInkBelow,
-                new Rectangle2D.Double(0, 0, 5, 11.4), descent, 4
-            )
-        );
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {1, 2, 3, 5})
-    void testTextBlockHeightAddsLeadingOnlyBetweenLinesNeverBelowTheLastDescender(int lineCount) {
+    @Test
+    void testTextBlockHeightAddsLeadingOnlyBetweenLinesNeverBelowTheLastDescender() {
         var ascent = 10;
         var descent = 3;
         var leading = 2;
@@ -113,15 +67,34 @@ class TextMeasurementTest extends UnitTest {
         when(metrics.getDescent()).thenReturn(descent);
         when(metrics.getLeading()).thenReturn(leading);
 
-        var expected = lineCount * (ascent + descent) + (lineCount - 1) * leading;
+        var height = TextMeasurement.textBlockHeight(metrics, 1);
 
-        assertThat(TextMeasurement.textBlockHeight(metrics, lineCount)).isEqualTo(expected);
+        assertThat(height).isEqualTo(ascent + descent);
+
+        for (var lineCount = 2; lineCount <= MOST_LINES; lineCount++) {
+            var tallerHeight = TextMeasurement.textBlockHeight(metrics, lineCount);
+
+            assertThat(tallerHeight - height).as("height that line %d adds", lineCount)
+                .isEqualTo(ascent + descent + leading);
+
+            height = tallerHeight;
+        }
     }
 
     /** The size of a font sized in staff spaces, at which an outline is visibly rounded. */
     private static final float SMALL_SIZE = 1.5f;
 
-    private static final float LARGE_SIZE = 150f;
+    /**
+     * Large enough that a pixel, to which the edges of painted ink are known, is a quarter of
+     * {@link #INK_TOLERANCE} at the small size.
+     */
+    private static final float LARGE_SIZE = SMALL_SIZE * 1024;
+
+    /** The room around the drawing origin, in multiples of the font size, that holds the ink. */
+    private static final int ROOM_LEFT = 1;
+    private static final int ROOM_RIGHT = 2;
+    private static final int ROOM_ABOVE = 1;
+    private static final int ROOM_BELOW = 1;
 
     private static final float TRACKING = 0.05f;
 
@@ -131,20 +104,78 @@ class TextMeasurementTest extends UnitTest {
     /** A text with more than one glyph, so that tracking changes its width. */
     private static final String TRACKED_TEXT = "17.";
 
-    @ParameterizedTest
-    @ValueSource(floats = {0f, TRACKING})
-    void testTheInkOfASmallFontIsThatOfALargeSizeScaledDown(float tracking) {
-        var font = LocalFonts.load("C059-Italic.otf", SMALL_SIZE)
-            .deriveFont(Map.of(TextAttribute.TRACKING, tracking));
-        var large = TextMeasurement.glyphVector(TRACKED_TEXT, font.deriveFont(LARGE_SIZE)).getVisualBounds();
+    /** A text whose glyphs stand closer together with kerning than without it. */
+    private static final String KERNED_TEXT = "AV";
+
+    private record InkCase(String description, String text, Map<TextAttribute, ?> attributes) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<InkCase> inkCases() {
+        return Stream.of(
+            new InkCase("no tracking", TRACKED_TEXT, Map.of(TextAttribute.TRACKING, 0f)),
+            new InkCase("tracking", TRACKED_TEXT, Map.of(TextAttribute.TRACKING, TRACKING)),
+            new InkCase(
+                "kerning", KERNED_TEXT, Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON)
+            )
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("inkCases")
+    void testTheInkOfASmallFontIsThatOfALargeSizeScaledDown(InkCase inkCase) {
+        var text = inkCase.text();
+        var font = LocalFonts.load("C059-Italic.otf", SMALL_SIZE).deriveFont(inkCase.attributes());
+        var painted = paintedInk(text, font.deriveFont(LARGE_SIZE));
         var scale = SMALL_SIZE / LARGE_SIZE;
 
-        var ink = TextMeasurement.requireVisualBounds(TRACKED_TEXT, font);
+        var ink = TextMeasurement.inkBounds(text, font);
 
-        assertThat(ink.getX()).isCloseTo(large.getX() * scale, within(INK_TOLERANCE));
-        assertThat(ink.getY()).isCloseTo(large.getY() * scale, within(INK_TOLERANCE));
-        assertThat(ink.getWidth()).isCloseTo(large.getWidth() * scale, within(INK_TOLERANCE));
-        assertThat(ink.getHeight()).isCloseTo(large.getHeight() * scale, within(INK_TOLERANCE));
+        assertThat(ink.leftBearing()).isCloseTo(painted.getX() * scale, within(INK_TOLERANCE));
+        assertThat(ink.aboveBaseline()).isCloseTo(-painted.getY() * scale, within(INK_TOLERANCE));
+        assertThat(ink.width()).isCloseTo(painted.getWidth() * scale, within(INK_TOLERANCE));
+        assertThat(ink.height()).isCloseTo(painted.getHeight() * scale, within(INK_TOLERANCE));
+    }
+
+    /** @return the box of the pixels that the text paints, relative to its drawing origin */
+    private static Rectangle paintedInk(String text, Font font) {
+        var size = font.getSize();
+        var originX = ROOM_LEFT * size;
+        var baselineY = ROOM_ABOVE * size;
+        var image = new BufferedImage(
+            (ROOM_LEFT + ROOM_RIGHT) * size,
+            (ROOM_ABOVE + ROOM_BELOW) * size,
+            BufferedImage.TYPE_BYTE_GRAY);
+        var graphics = image.createGraphics();
+
+        try {
+            GraphicUtils.setRenderingHints(graphics);
+            graphics.setColor(Color.WHITE);
+            graphics.setFont(font);
+            graphics.drawString(text, originX, baselineY);
+        } finally {
+            graphics.dispose();
+        }
+
+        var ink = new Rectangle(-1, -1);
+        var raster = image.getRaster();
+
+        for (var y = 0; y < image.getHeight(); y++) {
+            for (var x = 0; x < image.getWidth(); x++) {
+                if (raster.getSample(x, y, 0) > 0) {
+                    // Rectangle.add of a point does not take in the pixel right of and below it.
+                    ink = ink.union(new Rectangle(x, y, 1, 1));
+                }
+            }
+        }
+
+        ink.translate(-originX, -baselineY);
+
+        return ink;
     }
 
     @Test
@@ -153,8 +184,8 @@ class TextMeasurementTest extends UnitTest {
         var tracked = font.deriveFont(Map.of(TextAttribute.TRACKING, TRACKING));
         var gapCount = TRACKED_TEXT.length() - 1;
 
-        var widening = TextMeasurement.requireVisualBounds(TRACKED_TEXT, tracked).getWidth()
-            - TextMeasurement.requireVisualBounds(TRACKED_TEXT, font).getWidth();
+        var widening = TextMeasurement.inkBounds(TRACKED_TEXT, tracked).width()
+            - TextMeasurement.inkBounds(TRACKED_TEXT, font).width();
 
         assertThat(widening).isCloseTo(gapCount * TRACKING * SMALL_SIZE, within(INK_TOLERANCE));
     }
@@ -163,7 +194,7 @@ class TextMeasurementTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("widestLineCases")
-    void testWidestLineAdvance(WidestLineCase testCase) {
+    void testWidestLineAdvanceIsThatOfTheWidestLineAndZeroWithNoCharacters(WidestLineCase testCase) {
         assertThat(TextMeasurement.widestLineAdvance(FONT, testCase.text()))
             .isEqualTo(testCase.expectedAdvance());
     }

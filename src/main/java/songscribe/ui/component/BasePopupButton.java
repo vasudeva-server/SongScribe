@@ -20,22 +20,17 @@
 
 package songscribe.ui.component;
 
+import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.List;
-import java.util.Objects;
-import javax.swing.AbstractButton;
 import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.error.RuntimeError;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.MenuWillOpenNotification;
 import songscribe.ui.action.UIAction;
-import songscribe.util.UIUtils;
 
 /**
  * A button that when clicked is selected and displays a popup. If the button is clicked while the
@@ -45,18 +40,16 @@ public class BasePopupButton
     extends ToolbarToggleButton
     implements ActionListener, PopupMenuListener {
 
-    private final @Nullable JPopupMenu popup;
+    private final AttachedPopup attachedPopup;
 
     private final List<UIAction> actions;
-
-    private boolean popupWasCanceledByButton = false;
 
     protected BasePopupButton(List<? extends UIAction> actions) {
         super(null);
         this.actions = List.copyOf(actions);
-        popup = new JPopupMenu();
+        attachedPopup = new AttachedPopup(this, () -> new Point(popupX(), popupY()));
         addActionListener(this);
-        popup.addPopupMenuListener(this);
+        popup().addPopupMenuListener(this);
 
         // AbstractAction fires an "enabled" property change on every change, so this catches
         // every reason an action can go dead, not just a selection change. The property name is
@@ -69,23 +62,13 @@ public class BasePopupButton
         setEnabledFromActions();
     }
 
-    /**
-     * Null only while {@link AbstractButton}'s constructor runs, which calls {@code updateUI()}
-     * before the popup exists. Only an {@code updateUI()} override calls this; everything else
-     * wants {@link #requirePopup()}.
-     */
-    protected @Nullable JPopupMenu getPopup() {
-        return popup;
+    protected final JPopupMenu popup() {
+        return attachedPopup.menu();
     }
 
-    protected JPopupMenu requirePopup() {
-        var result = popup;
-
-        if (result == null) {
-            throw RuntimeError.exit("popup read before it was created");
-        }
-
-        return result;
+    /** See {@link AttachedPopup#restyleWith}. */
+    protected final void restylePopupWith(Runnable restyling) {
+        attachedPopup.restyleWith(restyling);
     }
 
     protected int popupX() {
@@ -96,6 +79,7 @@ public class BasePopupButton
         return getHeight();
     }
 
+    /** Can run more than once for one closing, so an override must be a pure recomputation. */
     protected void popupDidClose() {
         setSelected(false);
     }
@@ -118,28 +102,21 @@ public class BasePopupButton
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        var popupMenu = requirePopup();
+        attachedPopup.click();
 
-        if (popupWasCanceledByButton) {
-            popupWasCanceledByButton = false;
-            setSelected(false);
-        } else if (popupMenu.isVisible()) {
-            popupMenu.setVisible(false);
-        } else {
-            popupMenu.show(this, popupX(), popupY());
+        if (!popup().isVisible()) {
+            // The click has just toggled the selected state of this button.
+            popupDidClose();
         }
     }
 
     @Override
     public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-        MessageCenter.post(new MenuWillOpenNotification(requirePopup()));
+        MessageCenter.post(new MenuWillOpenNotification(popup()));
     }
 
-    // This is called before popupMenuWillBecomeInvisible
     @Override
     public void popupMenuCanceled(PopupMenuEvent e) {
-        var component = UIUtils.getComponentUnderMouse();
-        popupWasCanceledByButton = Objects.equals(component, this);
     }
 
     @Override

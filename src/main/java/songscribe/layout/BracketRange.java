@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.engraving.EngravingConstants;
+import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
 
 /**
@@ -49,11 +50,11 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
         SECOND("2.");
 
         private final GlyphVector labelGlyphs;
-        private final Rectangle2D labelBoundsSs;
+        private final InkBounds labelInkSs;
 
         Slot(String label) {
             labelGlyphs = TextMeasurement.glyphVector(label, EndingBracketGeometry.ENDING_FONT);
-            labelBoundsSs = TextMeasurement.requireVisualBounds(label, EndingBracketGeometry.ENDING_FONT);
+            labelInkSs = TextMeasurement.inkBounds(label, EndingBracketGeometry.ENDING_FONT);
         }
 
         /**
@@ -66,8 +67,8 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
             return labelGlyphs;
         }
 
-        private Rectangle2D labelBoundsSs() {
-            return labelBoundsSs;
+        private InkBounds labelInkSs() {
+            return labelInkSs;
         }
     }
 
@@ -113,7 +114,7 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
          *       the arm's path;</li>
          *   <li>the right leg, only when the bracket is closed: the same, around
          *       {@link BracketRange#x2Ss};</li>
-         *   <li>the label: the visual bounds of {@link Slot#labelGlyphs} placed at
+         *   <li>the label: the ink of {@link Slot#labelGlyphs} placed at
          *       {@link BracketRange#labelOriginSs}.</li>
          * </ul>
          */
@@ -179,7 +180,7 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
     public Point2D labelOriginSs(Slot slot) {
         return new Point2D.Double(
             x1Ss + EndingBracketGeometry.LABEL_X_INSET_SS,
-            EndingBracketGeometry.LABEL_Y_OFFSET_SS + TextMeasurement.inkAscent(slot.labelBoundsSs()));
+            EndingBracketGeometry.LABEL_Y_OFFSET_SS + slot.labelInkSs().aboveBaseline());
     }
 
     BracketRange shiftedBy(double dxSs) {
@@ -212,12 +213,12 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
         }
 
         var labelOriginSs = labelOriginSs(slot);
-        var labelBoundsSs = slot.labelBoundsSs();
+        var labelInkSs = slot.labelInkSs().toRectangle();
         inkAreasSs.add(new Rectangle2D.Double(
-            labelOriginSs.getX() + labelBoundsSs.getX(),
-            labelOriginSs.getY() + labelBoundsSs.getY(),
-            labelBoundsSs.getWidth(),
-            labelBoundsSs.getHeight()));
+            labelOriginSs.getX() + labelInkSs.getX(),
+            labelOriginSs.getY() + labelInkSs.getY(),
+            labelInkSs.getWidth(),
+            labelInkSs.getHeight()));
 
         return inkAreasSs.stream()
             .map(areaSs -> new CollisionRegion(

@@ -23,7 +23,6 @@ package songscribe.ui.component;
 import java.awt.Container;
 import java.util.List;
 import javax.swing.BorderFactory;
-import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -60,10 +59,6 @@ public class PopupToolbarButton extends BasePopupButton {
         super(hostedActions);
         this.actions = hostedActions;
 
-        // updateUI() reads this field, and by the time this constructor body runs the popup is
-        // already live — so the null-popup check that makes updateUI() safe during the superclass
-        // constructor no longer applies. Anything that could re-trigger updateUI() must stay below
-        // this line.
         toolbar = new Toolbar();
 
         for (var action : this.actions) {
@@ -71,22 +66,19 @@ public class PopupToolbarButton extends BasePopupButton {
 
             // StickyToggleButton registers its own ActionListener in its constructor, so the
             // action performs first and the popup hides second.
-            button.addActionListener(event -> requirePopup().setVisible(false));
+            button.addActionListener(event -> popup().setVisible(false));
             toolbar.add(button);
         }
 
-        var popup = requirePopup();
+        var popup = popup();
         popup.putClientProperty(POPUP_BORDER_CORNER_RADIUS_KEY, POPUP_BORDER_CORNER_RADIUS_VIEW_PX);
         popup.add(toolbar);
-        updatePopupUI(popup);
+        restylePopupWith(this::updatePopupUI);
         refreshFromActions();
     }
 
-    /**
-     * The popup is outside this button's component tree, so a theme change never reaches it on
-     * its own; {@link #updateUI()} reapplies this.
-     */
-    private void updatePopupUI(JPopupMenu popup) {
+    private void updatePopupUI() {
+        var popup = popup();
         popup.setBackground(toolbar.getBackground());
 
         // A popup border inset is painted by the popup, not the toolbar, so it shows up as a band
@@ -104,20 +96,6 @@ public class PopupToolbarButton extends BasePopupButton {
     }
 
     @Override
-    public void updateUI() {
-        super.updateUI();
-
-        // Swing calls updateUI() from the JToggleButton constructor, before the popup exists; the
-        // constructor applies the background itself once it does.
-        var popup = getPopup();
-
-        if (popup != null) {
-            SwingUtilities.updateComponentTreeUI(popup);
-            updatePopupUI(popup);
-        }
-    }
-
-    @Override
     protected void refreshFromActions() {
         super.refreshFromActions();
         setSelected(actions.stream().anyMatch(SelectableUIAction::isSelected));
@@ -130,7 +108,7 @@ public class PopupToolbarButton extends BasePopupButton {
 
     @Override
     protected int popupX() {
-        return (getWidth() - requirePopup().getPreferredSize().width) / 2;
+        return (getWidth() - popup().getPreferredSize().width) / 2;
     }
 
     /**

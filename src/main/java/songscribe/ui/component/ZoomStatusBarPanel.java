@@ -29,7 +29,6 @@ import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JSlider;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -54,7 +53,7 @@ public final class ZoomStatusBarPanel extends JPanel {
     private static final String DROP_DOWN_ARROW = " ▾";
 
     private final JButton percentButton = new JButton();
-    private final JPopupMenu percentMenu = new JPopupMenu();
+    private final AttachedPopup percentPopup = AttachedPopup.below(percentButton);
 
     private final Map<ZoomPercent, JCheckBoxMenuItem> stopItems = new HashMap<>();
 
@@ -91,7 +90,7 @@ public final class ZoomStatusBarPanel extends JPanel {
         percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
         percentButton.setFocusable(false);
         percentButton.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        percentButton.addActionListener(event -> percentMenu.show(percentButton, 0, percentButton.getHeight()));
+        percentButton.addActionListener(_ -> percentPopup.click());
         add(percentButton);
 
         bindings.bind(this::updateState, scoreView.zoomPercent());
@@ -112,7 +111,7 @@ public final class ZoomStatusBarPanel extends JPanel {
 
             stopItems.put(stopPercent, item);
             stopGroup.add(item);
-            percentMenu.add(item);
+            percentPopup.menu().add(item);
         }
     }
 

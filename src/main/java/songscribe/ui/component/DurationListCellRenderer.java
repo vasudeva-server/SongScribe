@@ -47,11 +47,11 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
     private static final int BASELINE_Y_VIEW_PX;
 
     static {
-        var bounds = TextMeasurement.requireVisualBounds(SMuFLGlyph.NOTE_QUARTER_UP.asString(), FONT);
-        var cellWidth = (int) Math.ceil(bounds.getWidth()) * 2;
-        var cellHeight = (int) Math.ceil(bounds.getHeight()) + VERTICAL_PADDING_VIEW_PX * 2;
+        var ink = TextMeasurement.inkBounds(SMuFLGlyph.NOTE_QUARTER_UP.asString(), FONT);
+        var cellWidth = (int) Math.ceil(ink.width()) * 2;
+        var cellHeight = (int) Math.ceil(ink.height()) + VERTICAL_PADDING_VIEW_PX * 2;
         CELL_SIZE = new Dimension(cellWidth, cellHeight);
-        BASELINE_Y_VIEW_PX = VERTICAL_PADDING_VIEW_PX + (int) Math.ceil(-bounds.getMinY());
+        BASELINE_Y_VIEW_PX = VERTICAL_PADDING_VIEW_PX + (int) Math.ceil(ink.aboveBaseline());
     }
 
     @Nullable

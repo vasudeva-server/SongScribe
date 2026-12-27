@@ -91,12 +91,15 @@ public final class TextMeasurement {
 
     /**
      * A vector built under another context shifts glyph ink against everything measured through
-     * this class.
+     * this class. The visual bounds of the vector are rounded to a 64th of the unit that the font is
+     * sized in, so they are not the extent of the ink, which {@link #inkBounds} gives.
      *
      * @param text may be empty, which yields a vector of no glyphs
      */
     public static GlyphVector glyphVector(String text, Font font) {
-        return font.createGlyphVector(SCREEN_FRC, text);
+        // Font.createGlyphVector does not apply kerning.
+        return font.layoutGlyphVector(
+            SCREEN_FRC, text.toCharArray(), 0, text.length(), Font.LAYOUT_LEFT_TO_RIGHT);
     }
 
     /**
@@ -161,16 +164,12 @@ public final class TextMeasurement {
     }
 
     /**
-     * Not {@link GlyphVector#getPixelBounds}: pixel snapping makes a measurement step as the zoom
-     * changes. The {@link GlyphVector#getVisualBounds} of {@link #glyphVector} is not this extent
-     * either.
-     *
      * @param text must not be empty: empty text is shown as a fatal error and the application exits
-     * @return the extent of the ink, relative to the drawing origin with y growing downward
-     * @invariant the extent is that of the glyphs painted at any zoom, tracking included, also for
-     *     a font sized at a few units
+     * @return the extent of the ink
+     * @invariant the extent is that of the glyphs painted at any zoom, kerning and tracking
+     *     included, also for a font sized at a few units
      */
-    public static Rectangle2D requireVisualBounds(String text, Font font) {
+    public static InkBounds inkBounds(String text, Font font) {
         if (text.isEmpty()) {
             throw RuntimeError.exit("cannot measure the ink of empty text");
         }
@@ -178,40 +177,13 @@ public final class TextMeasurement {
         // The outline of a glyph is rounded to a 64th of a unit of the size it is shaped at, so it is
         // shaped at a large size. Painting a scaled glyph does not round in this way.
         var enlargedFont = font.deriveFont(font.getSize2D() * INK_MEASURE_ENLARGEMENT);
-        var enlarged = glyphVector(text, enlargedFont).getVisualBounds();
+        var enlarged = new TextLayout(text, enlargedFont, SCREEN_FRC).getBounds();
 
-        return new Rectangle2D.Double(
+        return new InkBounds(new Rectangle2D.Double(
             enlarged.getX() / INK_MEASURE_ENLARGEMENT,
             enlarged.getY() / INK_MEASURE_ENLARGEMENT,
             enlarged.getWidth() / INK_MEASURE_ENLARGEMENT,
-            enlarged.getHeight() / INK_MEASURE_ENLARGEMENT);
-    }
-
-    /** @return the distance from the baseline up to the top of the ink */
-    public static double inkAscent(Rectangle2D visualBounds) {
-        return -visualBounds.getY();
-    }
-
-    /**
-     * Script faces such as Sign Painter draw ink past their nominal ascent and descent. In a block
-     * of lines only the ink of the first line can be clipped above, and only that of the last below:
-     * excess on an interior line bleeds into the inter-line gap.
-     *
-     * @param lineBounds the ink of a line, relative to its baseline
-     * @return how far the ink reaches above {@code ascent}, rounded up to a whole unit because a
-     *     fraction left unpadded is clipped, and 0 when it stays within
-     */
-    public static int extraInkAbove(Rectangle2D lineBounds, int ascent) {
-        return Math.max(0, (int) Math.ceil(inkAscent(lineBounds)) - ascent);
-    }
-
-    /**
-     * @param lineBounds the ink of a line, relative to its baseline
-     * @return how far the ink reaches below {@code descent}, rounded up as for
-     *     {@link #extraInkAbove}, and 0 when it stays within
-     */
-    public static int extraInkBelow(Rectangle2D lineBounds, int descent) {
-        return Math.max(0, (int) Math.ceil(lineBounds.getMaxY()) - descent);
+            enlarged.getHeight() / INK_MEASURE_ENLARGEMENT));
     }
 
     /**

@@ -644,7 +644,7 @@ the reason for it is still in hand.
 - **→ Pass 18p, Pass 18q.** Pass 19d changed `layout/HitRegionBuilderTest` (18p),
   `layout/BeamLayoutTest` and `layout/DisplacedLayoutTest` (18q). `BeamLayoutTest` also tests
   `LayoutResult.BeamLayout.stemInsetSs`. All are untriaged.
-- **→ Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.requireVisualBounds`,
+- **→ Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.inkBounds`,
   never with `getVisualBounds` of a glyph vector, which rounds to 1/64 of a unit.
   `RecordingGraphics2D.drawGlyphVector` records the rounded outline. That is correct only while a preview records
   no text but Bravura glyphs.

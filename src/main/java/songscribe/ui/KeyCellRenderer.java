@@ -27,7 +27,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.font.GlyphVector;
 import java.awt.font.TextLayout;
-import java.awt.geom.Rectangle2D;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.swing.JList;
@@ -35,6 +34,7 @@ import javax.swing.ListCellRenderer;
 
 import songscribe.dom.Key;
 import songscribe.error.RuntimeError;
+import songscribe.font.InkBounds;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.BaseLabel;
@@ -115,7 +115,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
         // GlyphVector and a TextLayout.
         private record CellCache(
             GlyphVector glyphVector,
-            Rectangle2D glyphBounds,
+            InkBounds glyphInk,
             TextLayout labelLayout
         ) {}
 
@@ -139,9 +139,9 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
                 }
 
                 var glyphVector = TextMeasurement.glyphVector(glyph, FONT);
-                var visualBounds = TextMeasurement.requireVisualBounds(glyph, FONT);
-                maxGlyphWidth = Math.max(maxGlyphWidth, visualBounds.getWidth());
-                maxGlyphHeight = Math.max(maxGlyphHeight, visualBounds.getHeight());
+                var glyphInk = TextMeasurement.inkBounds(glyph, FONT);
+                maxGlyphWidth = Math.max(maxGlyphWidth, glyphInk.width());
+                maxGlyphHeight = Math.max(maxGlyphHeight, glyphInk.height());
 
                 var textLayout = TextMeasurement.textLayout(KeyDisplay.getDisplayName(key));
                 maxLabelWidth = Math.max(
@@ -149,13 +149,13 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
                     (int) Math.ceil(textLayout.getAdvance())
                 );
 
-                cache.put(key, new CellCache(glyphVector, visualBounds, textLayout));
+                cache.put(key, new CellCache(glyphVector, glyphInk, textLayout));
             }
 
             CELL_CACHE = Map.copyOf(cache);
 
             // Font metrics for icon fonts include large built-in whitespace that
-            // doesn't reflect the actual ink bounds. Use visual bounds so the cell
+            // doesn't reflect the actual ink. Use the ink bounds so the cell
             // tightly wraps the rendered image.
             GLYPH_BOX_WIDTH_VIEW_PX = (int) Math.ceil(maxGlyphWidth);
             GLYPH_BOX_HEIGHT_VIEW_PX = (int) Math.ceil(maxGlyphHeight);
@@ -168,7 +168,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
         }
 
         private final GlyphVector glyphVector;
-        private final Rectangle2D glyphBounds;
+        private final InkBounds glyphInk;
         private final TextLayout labelLayout;
 
         private KeyLabel(
@@ -191,7 +191,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             }
 
             glyphVector = cache.glyphVector();
-            glyphBounds = cache.glyphBounds();
+            glyphInk = cache.glyphInk();
             labelLayout = cache.labelLayout();
         }
 
@@ -199,13 +199,13 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
         public void paintComponent(Graphics g) {
             super.paintComponent(g);
             var g2 = (Graphics2D) g;
-            // Use the glyph's visual bounds (not advance width) for centering, since
+            // Use the glyph's ink (not advance width) for centering, since
             // the MusescoreIcon font has a large advance width unrelated to ink size.
             var contentXOffset = Math.max(0, (getWidth() - CELL_SIZE.width) / 2);
             var glyphX = (float) (contentXOffset
-                + (GLYPH_BOX_WIDTH_VIEW_PX - glyphBounds.getWidth()) / 2
-                - glyphBounds.getX());
-            var glyphY = (float) (CELL_PADDING_Y_VIEW_PX - glyphBounds.getY());
+                + (GLYPH_BOX_WIDTH_VIEW_PX - glyphInk.width()) / 2
+                - glyphInk.leftBearing());
+            var glyphY = (float) (CELL_PADDING_Y_VIEW_PX + glyphInk.aboveBaseline());
             g2.drawGlyphVector(glyphVector, glyphX, glyphY);
 
             var labelX = (float) (contentXOffset + GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX);

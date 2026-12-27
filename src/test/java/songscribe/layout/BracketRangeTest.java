@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.engraving.EngravingConstants;
+import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,7 +164,7 @@ class BracketRangeTest extends UnitTest {
 
         var originSs = bracket.labelOriginSs(slot);
 
-        var inkTopYSs = originSs.getY() + labelInkSs(slot).getY();
+        var inkTopYSs = originSs.getY() - labelInkSs(slot).aboveBaseline();
         assertThat(originSs.getX())
             .isCloseTo(FIRST_X1_SS + EndingBracketGeometry.LABEL_X_INSET_SS, within(TOLERANCE_SS));
         assertThat(inkTopYSs).isCloseTo(EndingBracketGeometry.LABEL_Y_OFFSET_SS, within(TOLERANCE_SS));
@@ -216,32 +216,32 @@ class BracketRangeTest extends UnitTest {
     }
 
     /** The ink of the label as it is painted, from the origin of the label. */
-    private static Rectangle2D labelInkSs(BracketRange.Slot slot) {
+    private static InkBounds labelInkSs(BracketRange.Slot slot) {
         var label = switch (slot) {
             case FIRST -> "1.";
             case SECOND -> "2.";
         };
 
-        return TextMeasurement.requireVisualBounds(label, EndingBracketGeometry.ENDING_FONT);
+        return TextMeasurement.inkBounds(label, EndingBracketGeometry.ENDING_FONT);
     }
 
     /** The label's region is the ink of its glyphs, placed at the label's origin. */
     private static void assertLabel(
         List<CollisionRegion> regions, BracketRange.Slot slot, BracketRange bracket
     ) {
-        var labelBounds = labelInkSs(slot);
+        var labelInkSs = labelInkSs(slot);
         var originSs = bracket.labelOriginSs(slot);
-        var leftXSs = originSs.getX() + labelBounds.getX() - INK_X_SS;
+        var leftXSs = originSs.getX() + labelInkSs.leftBearing() - INK_X_SS;
         // A region is measured from the top of the arm's ink, half a stroke above the arm's path.
-        var topYSs = originSs.getY() + labelBounds.getY() + HALF_STROKE_SS;
+        var topYSs = originSs.getY() - labelInkSs.aboveBaseline() + HALF_STROKE_SS;
 
         assertThat(regions).as("%s label", slot).anySatisfy(region -> {
             assertThat(region.xOffsetSs()).as("left edge").isCloseTo(leftXSs, within(TOLERANCE_SS));
             assertThat(region.rightXSs()).as("right edge")
-                .isCloseTo(leftXSs + labelBounds.getWidth(), within(TOLERANCE_SS));
+                .isCloseTo(leftXSs + labelInkSs.width(), within(TOLERANCE_SS));
             assertThat(region.yOffsetSs()).as("top edge").isCloseTo(topYSs, within(TOLERANCE_SS));
             assertThat(region.bottomYSs()).as("bottom edge")
-                .isCloseTo(topYSs + labelBounds.getHeight(), within(TOLERANCE_SS));
+                .isCloseTo(topYSs + labelInkSs.height(), within(TOLERANCE_SS));
         });
     }
 

@@ -32,6 +32,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Arrays;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.swing.AbstractAction;
@@ -87,9 +88,9 @@ import songscribe.util.LengthUnit;
 import songscribe.util.UIUtils;
 
 /**
- * The non-modal preferences window. There is no OK/Cancel cycle and nothing to revert: each
- * control is bound two-way to its {@link Prefs} key, so an edit reaches the store the moment it is
- * made. A change made by anything else while the window is open moves the control that shows it.
+ * The non-modal preferences window. There is no OK/Cancel cycle and nothing to revert: an edit is
+ * stored the moment it is made. A change made by anything else while the window is open moves the
+ * control that shows it.
  */
 @TestName("preferences")
 public class PreferencesDialog extends BaseDialog {
@@ -405,6 +406,53 @@ public class PreferencesDialog extends BaseDialog {
 
     private final class InstrumentsTab extends Tab {
 
+        private enum ScaleState {
+            STOPPED(
+                "Button.background",
+                Strings.LABEL_PREFS_PLAY_SCALE,
+                Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE,
+                Strings.TOOLTIP_PLAY_INSTRUMENT
+            ),
+            PLAYING(
+                "ToggleButton.toolbar.selectedBackground",
+                Strings.LABEL_PREFS_STOP_SCALE,
+                Strings.TOOLTIP_STOP_INSTRUMENT_TITLE,
+                Strings.TOOLTIP_STOP_INSTRUMENT
+            );
+
+            private final String backgroundColorKey;
+            private final String labelKey;
+            private final String tooltipTitleKey;
+            private final String tooltipKey;
+
+            ScaleState(String backgroundColorKey, String labelKey, String tooltipTitleKey, String tooltipKey) {
+                this.backgroundColorKey = backgroundColorKey;
+                this.labelKey = labelKey;
+                this.tooltipTitleKey = tooltipTitleKey;
+                this.tooltipKey = tooltipKey;
+            }
+
+            static ScaleState of(boolean playing) {
+                return playing ? PLAYING : STOPPED;
+            }
+
+            Color background() {
+                return UIManager.getColor(backgroundColorKey);
+            }
+
+            String labelText() {
+                return Strings.get(labelKey);
+            }
+
+            String tooltipTitle() {
+                return Strings.get(tooltipTitleKey);
+            }
+
+            String tooltip() {
+                return Strings.get(tooltipKey);
+            }
+        }
+
         private final JList<String> instrumentList = new JList<>();
         private final ScaleAction scaleAction = new ScaleAction();
         private final JButton scaleButton = new JButton(scaleAction) {
@@ -414,7 +462,7 @@ public class PreferencesDialog extends BaseDialog {
 
                 // Swing puts the stock background back at each change of the look and feel. The
                 // constructor of JButton calls this too, so read no instance field of the tab.
-                setBackground(scaleButtonBackground(ScalePlayer.playing().get()));
+                setBackground(ScaleState.of(ScalePlayer.playing().get()).background());
             }
         };
 
@@ -460,21 +508,16 @@ public class PreferencesDialog extends BaseDialog {
             scaleButton.setText("\uEF4E");
             scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE.get()));
             scaleButton.setMargin(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_PADDING.get());
-            bindings().bind(this::describeScaleAction, ScalePlayer.playing());
-            bindings().bind(
-                Widgets.background(scaleButton),
-                ScalePlayer.playing(),
-                InstrumentsTab::scaleButtonBackground
-            );
+            var scaleState = bindings().computed(() -> ScaleState.of(ScalePlayer.playing().get()));
+            bindings().bind(this::describeScaleAction, scaleState);
+            bindings().bind(Widgets.background(scaleButton), scaleState, ScaleState::background);
 
-            var stoppedText = scaleLabelText(false);
-            var scaleLabel = new WidestTextLabel(stoppedText, List.of(stoppedText, scaleLabelText(true)));
-            scaleLabel.setName(SCALE_LABEL);
-            bindings().bind(
-                Widgets.labelText(scaleLabel),
-                ScalePlayer.playing(),
-                InstrumentsTab::scaleLabelText
+            var scaleLabel = new WidestTextLabel(
+                ScaleState.STOPPED.labelText(),
+                Arrays.stream(ScaleState.values()).map(ScaleState::labelText).toList()
             );
+            scaleLabel.setName(SCALE_LABEL);
+            bindings().bind(Widgets.labelText(scaleLabel), scaleState, ScaleState::labelText);
 
             var spaceKey = (KeyStroke) scaleAction.getValue(Action.ACCELERATOR_KEY);
             scaleButton.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(spaceKey, "playScale");
@@ -514,7 +557,8 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         /**
-         * Reached once only, because the instrument state moves forward only.
+         * Call at most once: each call adds a binding, a change handler and a mouse listener to the
+         * tab.
          */
         private void showLoaded(List<Instrument> loaded) {
             instrumentList.setEnabled(true);
@@ -629,20 +673,9 @@ public class PreferencesDialog extends BaseDialog {
             }
         }
 
-        private static Color scaleButtonBackground(boolean scalePlaying) {
-            return UIManager.getColor(
-                scalePlaying ? "ToggleButton.toolbar.selectedBackground" : "Button.background");
-        }
-
-        private static String scaleLabelText(boolean scalePlaying) {
-            return Strings.get(scalePlaying ? Strings.LABEL_PREFS_STOP_SCALE : Strings.LABEL_PREFS_PLAY_SCALE);
-        }
-
-        private void describeScaleAction(boolean scalePlaying) {
-            scaleAction.putValue(Action.NAME, Strings.get(
-                scalePlaying ? Strings.TOOLTIP_STOP_INSTRUMENT_TITLE : Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE));
-            scaleAction.putValue(Action.SHORT_DESCRIPTION, Strings.get(
-                scalePlaying ? Strings.TOOLTIP_STOP_INSTRUMENT : Strings.TOOLTIP_PLAY_INSTRUMENT));
+        private void describeScaleAction(ScaleState scaleState) {
+            scaleAction.putValue(Action.NAME, scaleState.tooltipTitle());
+            scaleAction.putValue(Action.SHORT_DESCRIPTION, scaleState.tooltip());
 
             // Last, because Swing puts the bare description in the tooltip when it changes.
             UIUtils.setToolTipText(scaleButton, scaleAction);

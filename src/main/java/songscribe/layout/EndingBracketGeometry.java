@@ -59,9 +59,13 @@ public final class EndingBracketGeometry {
      */
     static final float LABEL_TRACKING = 0.05f;
 
+    /** The value of {@link TextAttribute#KERNING} for no kerning, which has no constant there. */
+    private static final int KERNING_OFF = 0;
+
+    // The font kerns "1." and "2." apart by different amounts, which would add to the tracking.
     static final Font ENDING_FONT = LocalFonts.load(
             "emmentaler-16.otf", MUSIC_FONT_SIZE_SS * LABEL_FONT_SCALE)
-        .deriveFont(Map.of(TextAttribute.TRACKING, LABEL_TRACKING));
+        .deriveFont(Map.of(TextAttribute.TRACKING, LABEL_TRACKING, TextAttribute.KERNING, KERNING_OFF));
 
     private EndingBracketGeometry() {
     }
