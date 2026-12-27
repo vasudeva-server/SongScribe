@@ -20,10 +20,12 @@
 
 package songscribe.e2e;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -71,6 +73,8 @@ import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.Appearance;
+import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.dialog.BaseDialog;
@@ -272,6 +276,40 @@ class SongSettingsDialogTest extends E2ETest {
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Reset");
 
         dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testTheFrameOfAFontNameTakesTheColorOfANewTheme() {
+        var appearance = new AppearanceDriver(app);
+
+        appearance.restoringAppearance(() -> {
+            appearance.switchTo(Appearance.LIGHT);
+            score.newSong();
+            var dialog = dialogs.openSongSettings();
+            var label = dialog.label(SongSettingsDialog.TITLE_FONT_LABEL).target();
+            var lightColor = frameColor();
+            assertLeftEdgeHasColor(label, lightColor, "in the light theme");
+
+            appearance.switchTo(Appearance.DARK);
+
+            var darkColor = frameColor();
+            assertThat(darkColor).as("the themes have different frame colors").isNotEqualTo(lightColor);
+            assertLeftEdgeHasColor(label, darkColor, "after the change to the dark theme");
+
+            dialogs.pressCancel(dialog);
+        });
+    }
+
+    private static Color frameColor() {
+        return AppDriver.readOnEventThread(FlatLafKey.DIALOG_SONG_SETTINGS_FONT_LABEL_BORDER_COLOR::get);
+    }
+
+    private static void assertLeftEdgeHasColor(Component component, Color color, String when) {
+        var image = PixelCapture.capture(component);
+
+        assertThat(PixelCapture.containsColor(image, new Rectangle(0, 0, 1, image.getHeight()), color))
+            .as("the frame has the color of the theme " + when)
+            .isTrue();
     }
 
     @Test

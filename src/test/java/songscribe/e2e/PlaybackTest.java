@@ -199,6 +199,21 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
+    void testThePlayButtonShowsTheStopSignWhileTheSongPlays() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var button = app.requireButtonOf(PlaybackController.PLAY_STOP_ACTION);
+        var playSign = AppDriver.readOnEventThread(button::getText);
+
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        var signWhilePlaying = AppDriver.readOnEventThread(button::getText);
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        assertThat(signWhilePlaying).as("the button shows another sign while the song plays").isNotEqualTo(playSign);
+        assertThat(AppDriver.readOnEventThread(button::getText))
+            .as("the button shows the play sign again after Stop").isEqualTo(playSign);
+    }
+
+    @Test
     void testBalancedRepeatsGiveThePlayTooltip() {
         playWithRepeats();
         score.loadFixture(SongFixture.THREE_NOTES);

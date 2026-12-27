@@ -178,6 +178,22 @@ class LineOverlayTest extends E2ETest {
     }
 
     @Test
+    void testAPasteStartedWithThePointerAtRestShowsItsMarkerThere() {
+        score.loadFixture(SONG);
+        score.copyWithShortcut(SONG.at(Place.FIRST_NOTE));
+        moveTo(score.insertionPointBefore(SONG.at(Place.BARE_NOTE), MIDDLE_STAFF_LINE));
+
+        try {
+            score.startPaste();
+
+            assertThat(app.showingComponentsOf(InsertionMarkerOverlay.class))
+                .as("one marker shows with no move of the pointer").hasSize(1);
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
     void testEscapeRemovesTheMarkerOfAPaste() {
         score.loadFixture(SONG);
         score.copyWithShortcut(SONG.at(Place.FIRST_NOTE));
