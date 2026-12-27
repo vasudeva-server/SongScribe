@@ -82,7 +82,7 @@ the reason for it is still in hand.
   handler that branches on it. The poster is `EditSession.deliver` (`dom/EditSession.java:209`); both
   replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
   `:76`).
-- **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
+- **→ Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
   `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
 - **→ Pass 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
@@ -423,13 +423,6 @@ the reason for it is still in hand.
   is down. `ScoreDriver.isGraceEntryInProgress` is true also while the button is down. If the method fails
   again at the overlay, its message says whether a host can be placed, whether the preview is visible, and
   where it is.
-- **→ Pass 25g.** `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
-  (`src/test/java/songscribe/e2e/ClickGestureTest.java:108`) failed one time during pass 19b (seed
-  -3666209204793921821) and passed on the next run. The click reached the application and brought it to
-  the front, and then for 10 seconds no component had the focus or the glass pane still blocked clicks:
-  the run did not say which. The cause is not known. The timeout message of `AppDriver.awaitReturn`
-  (`src/test/java/songscribe/e2e/AppDriver.java:749`) now names the focus owner, the focused window, the
-  active window and the state of the glass pane, so read it at the next failure.
 - **→ Pass 25r, 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
   the preview, a pending paste and a drag over the staff header.
 - **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
@@ -524,8 +517,6 @@ the reason for it is still in hand.
   fewer arguments than its pattern has placeholders. Only the generator of `Strings`
   (`build.gradle.kts:131-133`) can make a key type that no call site can construct. Pass 26c refused a key
   type declared in `ui`, because its constructor would accept any text.
-- **→ Pass 25i.** `StartingMarkPrompt` answers its question with an `Optional<StartingMark.Answer>`, which is
-  empty for Cancel, by decision of pass 26c: `StartingMark.Answer` holds only what `apply` can do.
 - **→ Pass 25v, Pass 25z.** Pass 26c added e2e tests that are untriaged, because their subjects belong
   to these rows: `e2e/PasteBreathMarkPromptTest`, for the
   question of a paste that starts with a breath mark (25v); and the cases of `e2e/SaveFileTest` for Cancel
@@ -648,7 +639,7 @@ the reason for it is still in hand.
 - **→ Pass 25l.** `InsertionPointMode.enter` builds an `InsertionPointOverlay` before it finds the component under the
   mouse, and shows it afterwards. The constructor of `InsertionPointOverlay` must put nothing on the screen.
 - **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:429`) ignores a change
-  between two windows of the app, except while `ActivationGate.backgrounded` is true, so that a refused paste is not
+  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true, so that a refused paste is not
   cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
   another system.
 - **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,

@@ -138,6 +138,8 @@ public class MainFrame extends JFrame {
 
     private final OpenRequests openRequests = new OpenRequests(this::openFirstOf);
 
+    private final ActivationGate activationGate;
+
     // Never disposed: the frame lives for the process.
     private final Bindings bindings = new Bindings();
 
@@ -245,6 +247,7 @@ public class MainFrame extends JFrame {
         installDesktopHandlers();
         MenuController.init(this);
         installFocusTracking();
+        activationGate = new ActivationGate();
         installBackgroundHandlers();
         setFrameSize();
     }
@@ -405,7 +408,7 @@ public class MainFrame extends JFrame {
         }
 
         forceInitialPaint();
-        ActivationGate.install(this);
+        activationGate.install(this);
         focusScore();
         openRequests.start();
     }
@@ -491,8 +494,8 @@ public class MainFrame extends JFrame {
 
     private void installBackgroundHandlers() {
         // When the application goes to the background, cancel any pending paste and activate
-        // the glass pane so the reactivation click is consumed. ActivationGate.activate() posts
-        // ApplicationDidEnterBackgroundNotification, which is what hides the insertion note —
+        // the glass pane so the reactivation click is consumed. ActivationGate.appMovedToBackground()
+        // posts ApplicationDidEnterBackgroundNotification, which is what hides the insertion note —
         // see PreviewElementManager.applicationDidEnterBackground.
         // The Desktop API reports backgrounding on macOS; elsewhere a WindowListener does.
         var usingDesktopApi = false;
@@ -504,13 +507,12 @@ public class MainFrame extends JFrame {
                 desktop.addAppEventListener(new AppForegroundListener() {
                     @Override
                     public void appRaisedToForeground(AppForegroundEvent e) {
-                        ActivationGate.appRaisedToForeground();
+                        activationGate.appRaisedToForeground();
                     }
 
                     @Override
                     public void appMovedToBackground(AppForegroundEvent e) {
-                        cancelPendingPlacement();
-                        ActivationGate.activate();
+                        applicationMovedToBackground();
                     }
                 });
                 usingDesktopApi = true;
@@ -523,11 +525,11 @@ public class MainFrame extends JFrame {
                 public void windowActivated(WindowEvent e) {
                     // The user can come back from another application through another window of
                     // the app, such as About, and the glass pane is still up then.
-                    if (isBetweenOwnWindows(e) && !ActivationGate.backgrounded) {
+                    if (isBetweenOwnWindows(e) && !activationGate.isBackgrounded()) {
                         return;
                     }
 
-                    ActivationGate.appRaisedToForeground();
+                    activationGate.appRaisedToForeground();
                 }
 
                 @Override
@@ -536,8 +538,7 @@ public class MainFrame extends JFrame {
                         return;
                     }
 
-                    cancelPendingPlacement();
-                    ActivationGate.activate();
+                    applicationMovedToBackground();
                 }
 
                 private static boolean isBetweenOwnWindows(WindowEvent e) {
@@ -546,6 +547,11 @@ public class MainFrame extends JFrame {
                 }
             });
         }
+    }
+
+    private void applicationMovedToBackground() {
+        cancelPendingPlacement();
+        activationGate.appMovedToBackground();
     }
 
     private void cancelPendingPlacement() {
@@ -912,6 +918,10 @@ public class MainFrame extends JFrame {
 
     public ScoreView getScoreView() {
         return scoreView;
+    }
+
+    public ActivationGate getActivationGate() {
+        return activationGate;
     }
 
     public ScoreViewController getScoreViewController() {

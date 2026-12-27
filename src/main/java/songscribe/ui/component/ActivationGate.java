@@ -25,8 +25,6 @@ import java.awt.event.MouseEvent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
@@ -38,24 +36,20 @@ import songscribe.util.Debounce;
  * Suppresses the mouse click that brings the application window to the foreground.
  *
  * <p>Also the single source of {@link ApplicationDidEnterBackgroundNotification} and
- * {@link ApplicationDidBecomeActiveNotification}, posted from {@link #activate()} and
- * {@link #deactivate()}.
+ * {@link ApplicationDidBecomeActiveNotification}, posted from {@link #appMovedToBackground()} and
+ * {@link #becomeActive()}.
  *
  * <p>{@link #armForOverlay()} raises the same glass pane for an unrelated reason, and posts
  * nothing. The two reasons are tracked separately and the pane is up while either holds.
  */
 public final class ActivationGate {
     private static final int CMD_TAB_DELAY_MS = 300;
-    static @Nullable JPanel glassPane = null;
-    static @Nullable Debounce cmdTabDebounce = null;
-    static boolean backgrounded = false;
-    static boolean overlayArmed = false;
+    private final JPanel glassPane;
+    private final Debounce cmdTabDebounce;
+    private boolean backgrounded;
+    private boolean overlayArmed;
 
-    private ActivationGate() {
-    }
-
-    /** Call after the frame is visible and its content is fully initialized. */
-    public static void install(JFrame frame) {
+    public ActivationGate() {
         glassPane = new JPanel(null);
         glassPane.setOpaque(false);
         glassPane.setVisible(false);
@@ -69,17 +63,23 @@ public final class ActivationGate {
                     return;
                 }
 
-                deactivate();
+                becomeActive();
             }
         });
 
-        frame.setGlassPane(glassPane);
-
         // Cmd+Tab case: deactivate the glass pane if no click arrives
-        cmdTabDebounce = Debounce.rescheduling(CMD_TAB_DELAY_MS, ActivationGate::deactivate);
+        cmdTabDebounce = Debounce.rescheduling(CMD_TAB_DELAY_MS, this::becomeActive);
     }
 
-    public static void activate() {
+    /** Call after the frame is visible and its content is fully initialized. */
+    public void install(JFrame frame) {
+        frame.setGlassPane(glassPane);
+
+        // setGlassPane gives the new pane the visibility of the pane that it replaces.
+        updateGlassPane();
+    }
+
+    public void appMovedToBackground() {
         backgrounded = true;
         updateGlassPane();
 
@@ -90,12 +90,12 @@ public final class ActivationGate {
      * The caller must pair this with {@link #disarmForOverlay()} on every path that takes the
      * overlay down.
      */
-    public static void armForOverlay() {
+    public void armForOverlay() {
         overlayArmed = true;
         updateGlassPane();
     }
 
-    public static void disarmForOverlay() {
+    public void disarmForOverlay() {
         overlayArmed = false;
         updateGlassPane();
     }
@@ -104,16 +104,16 @@ public final class ActivationGate {
      * Deactivation is on a timer so that keyboard-based activation (Cmd+Tab) works without
      * suppressing the next click.
      */
-    public static void appRaisedToForeground() {
-        if (cmdTabDebounce != null) {
-            cmdTabDebounce.trigger();
-        }
+    public void appRaisedToForeground() {
+        cmdTabDebounce.trigger();
     }
 
-    static void deactivate() {
-        if (cmdTabDebounce != null) {
-            cmdTabDebounce.cancel();
-        }
+    boolean isBackgrounded() {
+        return backgrounded;
+    }
+
+    private void becomeActive() {
+        cmdTabDebounce.cancel();
 
         backgrounded = false;
         updateGlassPane();
@@ -121,9 +121,7 @@ public final class ActivationGate {
         MessageCenter.post(new ApplicationDidBecomeActiveNotification());
     }
 
-    private static void updateGlassPane() {
-        if (glassPane != null) {
-            glassPane.setVisible(backgrounded || overlayArmed);
-        }
+    private void updateGlassPane() {
+        glassPane.setVisible(backgrounded || overlayArmed);
     }
 }

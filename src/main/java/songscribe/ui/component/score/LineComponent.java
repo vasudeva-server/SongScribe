@@ -268,13 +268,9 @@ public class LineComponent extends ScoreComponent
      * synchronously would re-enter painting.
      */
     private void warnLineOverflows() {
-        var document = scoreView.getDocument();
-
-        if (document.isOverflowWarningShown()) {
+        if (!scoreView.getDocument().claimOverflowWarning()) {
             return;
         }
-
-        document.setOverflowWarningShown(true);
 
         SwingUtilities.invokeLater(() -> OptionDialogs.showWarningMessage(
             null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, LocalizedMessage.of(Strings.ALERT_LINES_DO_NOT_FIT)));

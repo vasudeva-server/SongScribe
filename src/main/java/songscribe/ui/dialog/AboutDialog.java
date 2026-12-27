@@ -100,11 +100,13 @@ public final class AboutDialog extends JDialog {
     private final KeyEventDispatcher keyDismisser = this::dismissOnKeyPress;
     private final AWTEventListener outsideClickDismisser = this::dismissOnOutsideClick;
     private final MessageSubscription subscription;
+    private final ActivationGate activationGate;
     private boolean dismissed = false;
 
     private AboutDialog(MainFrame mainFrame) {
         // Nothing renders the title, but it is the window's accessible name.
         super(mainFrame, Strings.get(Strings.DIALOG_ABOUT_TITLE), false);
+        activationGate = mainFrame.getActivationGate();
 
         setName(TestNames.of(AboutDialog.class));
         setUndecorated(true);
@@ -166,7 +168,7 @@ public final class AboutDialog extends JDialog {
         instance = about;
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(about.keyDismisser);
         Toolkit.getDefaultToolkit().addAWTEventListener(about.outsideClickDismisser, AWTEvent.MOUSE_EVENT_MASK);
-        ActivationGate.armForOverlay();
+        about.activationGate.armForOverlay();
         about.setVisible(true);
     }
 
@@ -186,7 +188,7 @@ public final class AboutDialog extends JDialog {
         focusManager.removeKeyEventDispatcher(keyDismisser);
         Toolkit.getDefaultToolkit().removeAWTEventListener(outsideClickDismisser);
         subscription.dispose();
-        ActivationGate.disarmForOverlay();
+        activationGate.disarmForOverlay();
 
         if (instance == this) {
             instance = null;

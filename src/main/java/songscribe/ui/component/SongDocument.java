@@ -122,12 +122,17 @@ public final class SongDocument {
         return linter.getReport(activeScript);
     }
 
-    /** Whether the user was told that a line of this song is too long for the page. */
-    public boolean isOverflowWarningShown() {
-        return overflowWarningShown;
-    }
+    /**
+     * True on the first call for this document and false afterwards, so that the user is told one
+     * time that a line of the song is too long for the page.
+     */
+    public boolean claimOverflowWarning() {
+        if (overflowWarningShown) {
+            return false;
+        }
 
-    public void setOverflowWarningShown(boolean overflowWarningShown) {
-        this.overflowWarningShown = overflowWarningShown;
+        overflowWarningShown = true;
+
+        return true;
     }
 }
