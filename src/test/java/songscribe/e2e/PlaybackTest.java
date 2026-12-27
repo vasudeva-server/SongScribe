@@ -245,7 +245,7 @@ class PlaybackTest extends E2ETest {
     }
 
     private String playButtonToolTip() {
-        var button = app.findButtonByName(PlaybackController.PLAY_STOP_ACTION.getActionCommand());
+        var button = app.requireButtonOf(PlaybackController.PLAY_STOP_ACTION);
 
         return String.valueOf(GuiActionRunner.execute(() -> {
             return button.getToolTipText();
@@ -262,9 +262,9 @@ class PlaybackTest extends E2ETest {
             SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE));
         var onTheRun = enabledStates();
         assertThat(onTheRun)
-            .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), true)
-            .containsEntry(Actions.TOGGLE_BEAM_ACTION.getActionCommand(), false)
-            .containsEntry(Actions.TOGGLE_TIE_ACTION.getActionCommand(), false);
+            .containsEntry(AppDriver.commandOf(Actions.FLIP_STEM_DIRECTION_ACTION), true)
+            .containsEntry(AppDriver.commandOf(Actions.TOGGLE_BEAM_ACTION), false)
+            .containsEntry(AppDriver.commandOf(Actions.TOGGLE_TIE_ACTION), false);
         assertThat(Actions.TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
             .anyMatch(app::isEnabled)
             .anyMatch(action -> !app.isEnabled(action));
@@ -281,9 +281,9 @@ class PlaybackTest extends E2ETest {
         score.selectNote(rest);
         var onTheRest = enabledStates();
         assertThat(onTheRest)
-            .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), false)
-            .containsEntry(Actions.TEMPO_CHANGE_ACTION.getActionCommand(), false)
-            .containsEntry(Actions.BEAT_CHANGE_ACTION.getActionCommand(), false);
+            .containsEntry(AppDriver.commandOf(Actions.FLIP_STEM_DIRECTION_ACTION), false)
+            .containsEntry(AppDriver.commandOf(Actions.TEMPO_CHANGE_ACTION), false)
+            .containsEntry(AppDriver.commandOf(Actions.BEAT_CHANGE_ACTION), false);
         playAndStop();
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getSingleSelectedElement()))
             .as("the rest is still selected")
@@ -329,7 +329,7 @@ class PlaybackTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> {
             var states = new LinkedHashMap<String, Boolean>();
 
-            commands().forEach(action -> states.put(action.getActionCommand(), action.isEnabled()));
+            commands().forEach(action -> states.put(AppDriver.commandOf(action), action.isEnabled()));
 
             return states;
         });

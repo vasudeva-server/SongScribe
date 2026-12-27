@@ -30,6 +30,7 @@ import javax.swing.event.PopupMenuListener;
 
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.MenuWillOpenNotification;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
 
 /**
@@ -44,9 +45,9 @@ public class BasePopupButton
 
     private final List<UIAction> actions;
 
-    protected BasePopupButton(List<? extends UIAction> actions) {
-        super(null);
+    protected BasePopupButton(List<? extends UIAction> actions, ToolTip toolTip) {
         this.actions = List.copyOf(actions);
+        setToolTipText(toolTip.html());
         attachedPopup = new AttachedPopup(this, () -> new Point(popupX(), popupY()));
         addActionListener(this);
         popup().addPopupMenuListener(this);

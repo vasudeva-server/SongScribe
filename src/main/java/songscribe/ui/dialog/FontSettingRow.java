@@ -23,12 +23,12 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.EnumSet;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.UIManager;
 
 import songscribe.Strings;
 import songscribe.binding.Property;
@@ -38,6 +38,7 @@ import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ThemeAwareMatteBorder;
 
 /**
  * Factory for the reusable "font setting" row, which knows nothing about any particular tab or
@@ -46,8 +47,6 @@ import songscribe.ui.component.MainFrame;
  * this row.
  */
 final class FontSettingRow {
-
-    private static final String COMPONENT_BORDER_COLOR_KEY = "Component.borderColor";
 
     private FontSettingRow() {
     }
@@ -122,14 +121,17 @@ final class FontSettingRow {
         constraints.insets = new Insets(0, gap, 0, 0);
         row.add(buttons, constraints);
 
-        UIUtils.setFlexibleWidth(row);
+        UIUtils.flexWidthAtPreferredHeight(row);
         return row;
     }
 
     static DescriptionLabel createFontDescriptionLabel() {
         var label = new DescriptionLabel();
         label.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UIManager.getColor(COMPONENT_BORDER_COLOR_KEY)),
+            new ThemeAwareMatteBorder(
+                EnumSet.allOf(ThemeAwareMatteBorder.Side.class),
+                FlatLafKey.DIALOG_SONG_SETTINGS_FONT_LABEL_BORDER_COLOR
+            ),
             UIUtils.spacingBorder(FlatLafKey.DIALOG_SONG_SETTINGS_FONT_LABEL_PADDING)
         ));
         return label;

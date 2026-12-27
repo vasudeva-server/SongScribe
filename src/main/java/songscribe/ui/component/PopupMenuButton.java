@@ -22,13 +22,13 @@ package songscribe.ui.component;
 
 import java.util.List;
 import javax.swing.Action;
-import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
 
 /**
@@ -39,7 +39,7 @@ public class PopupMenuButton extends BasePopupButton {
     public enum ItemStyle {
         AUTO,
 
-        /** No {@link ButtonGroup} is installed, so the group keeps a none-selected state. */
+        /** The menu can show no item as selected. */
         RADIO
     }
 
@@ -47,25 +47,19 @@ public class PopupMenuButton extends BasePopupButton {
 
     public PopupMenuButton(
         List<? extends UIAction> actions,
-        @Nullable UIAction defaultAction
+        @Nullable UIAction defaultAction,
+        ToolTip toolTip
     ) {
-        this(actions.toArray(new UIAction[0]), defaultAction, ItemStyle.AUTO);
+        this(actions, defaultAction, ItemStyle.AUTO, toolTip);
     }
 
     public PopupMenuButton(
         List<? extends UIAction> actions,
         @Nullable UIAction defaultAction,
-        ItemStyle itemStyle
+        ItemStyle itemStyle,
+        ToolTip toolTip
     ) {
-        this(actions.toArray(new UIAction[0]), defaultAction, itemStyle);
-    }
-
-    public PopupMenuButton(UIAction[] actions, @Nullable UIAction defaultAction) {
-        this(actions, defaultAction, ItemStyle.AUTO);
-    }
-
-    public PopupMenuButton(UIAction[] actions, @Nullable UIAction defaultAction, ItemStyle itemStyle) {
-        super(List.of(actions));
+        super(actions, toolTip);
 
         var popup = popup();
 
@@ -107,7 +101,7 @@ public class PopupMenuButton extends BasePopupButton {
             return;
         }
 
-        configureButtonFromAction(action);
+        action.configureButtonWithoutToolTip(this);
 
         if (action instanceof UIAction.Selectable selectable) {
             selectable.setSelected(true);
@@ -117,9 +111,5 @@ public class PopupMenuButton extends BasePopupButton {
         // in which case this button is selected. We want to
         // deselect the button when the popup is hidden.
         setSelected(false);
-    }
-
-    protected void configureButtonFromAction(UIAction action) {
-        action.configureButton(this);
     }
 }

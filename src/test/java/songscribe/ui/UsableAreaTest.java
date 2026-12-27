@@ -20,9 +20,8 @@
 
 package songscribe.ui;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.awt.Rectangle;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,32 +29,92 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class UsableAreaTest extends UnitTest {
 
     // Away from the origin, so that a bound measured from zero shows up.
-    private static final UsableArea AREA = new UsableArea(new Rectangle(100, 200, 800, 600));
+    private static final Rectangle MAIN_SCREEN = new Rectangle(100, 200, 800, 600);
 
-    private record ClampCase(String description, Rectangle bounds, Rectangle expected) {
-        @Override
-        public String toString() {
-            return description;
+    /** On a monitor to the left of the main one and higher, so that both positions are negative. */
+    private static final Rectangle LEFT_SCREEN = new Rectangle(-1200, -300, 1000, 700);
+
+    /** Less than half of each side of each screen, so that a small rectangle this far inside an edge crosses none. */
+    private static final int GAP = 10;
+
+    /** More than two, so that a rectangle centered on an edge of the screen also crosses the opposite edge. */
+    private static final int LARGER_FACTOR = 3;
+
+    /** A rectangle or an area on one axis. */
+    private record Span(int start, int length) {
+
+        static Span horizontal(Rectangle rectangle) {
+            return new Span(rectangle.x, rectangle.width);
+        }
+
+        static Span vertical(Rectangle rectangle) {
+            return new Span(rectangle.y, rectangle.height);
+        }
+
+        int end() {
+            return start + length;
+        }
+
+        /** Every length and position that relates differently to the edges of this span. */
+        List<Span> spansAround() {
+            return Stream.of(length / 2, length, length * LARGER_FACTOR)
+                .flatMap(otherLength -> Stream.of(
+                        start - otherLength - GAP,
+                        start - otherLength / 2,
+                        start,
+                        start + GAP,
+                        end() - otherLength,
+                        end() - otherLength / 2,
+                        end() + GAP)
+                    .map(otherStart -> new Span(otherStart, otherLength)))
+                .toList();
         }
     }
 
+    private record ClampCase(Rectangle area, Rectangle bounds) {
+    }
+
     static Stream<ClampCase> clampCases() {
-        return Stream.of(
-            new ClampCase("inside stays", new Rectangle(150, 250, 300, 200), new Rectangle(150, 250, 300, 200)),
-            new ClampCase("past the left and top", new Rectangle(0, 10, 300, 200), new Rectangle(100, 200, 300, 200)),
-            new ClampCase("past the right and bottom",
-                new Rectangle(700, 700, 300, 200), new Rectangle(600, 600, 300, 200)),
-            new ClampCase("wider than the area", new Rectangle(300, 250, 900, 200), new Rectangle(100, 250, 800, 200)),
-            new ClampCase("taller than the area", new Rectangle(150, 500, 300, 700), new Rectangle(150, 200, 300, 600))
-        );
+        return Stream.of(MAIN_SCREEN, LEFT_SCREEN)
+            .flatMap(area -> Span.horizontal(area).spansAround().stream()
+                .flatMap(horizontal -> Span.vertical(area).spansAround().stream()
+                    .map(vertical -> new ClampCase(
+                        area,
+                        new Rectangle(
+                            horizontal.start(), vertical.start(), horizontal.length(), vertical.length())))));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("clampCases")
     void testClampMovesAndShrinksOnlyAsFarAsNeeded(ClampCase testCase) {
-        assertThat(AREA.clamp(testCase.bounds())).isEqualTo(testCase.expected());
+        var area = testCase.area();
+        var bounds = testCase.bounds();
+
+        var clamped = new UsableArea(area).clamp(bounds);
+
+        assertThat(area.contains(clamped)).as("%s lies inside the area", clamped).isTrue();
+        assertChangedOnlyAsNeeded(Span.horizontal(area), Span.horizontal(bounds), Span.horizontal(clamped));
+        assertChangedOnlyAsNeeded(Span.vertical(area), Span.vertical(bounds), Span.vertical(clamped));
+    }
+
+    private static void assertChangedOnlyAsNeeded(Span area, Span original, Span clamped) {
+        var expectedLength = original.length() > area.length() ? area.length() : original.length();
+        assertThat(clamped.length()).as("length").isEqualTo(expectedLength);
+
+        if (clamped.start() == original.start()) {
+            return;
+        }
+
+        var touchesCrossedStart = original.start() < area.start() && clamped.start() == area.start();
+        var touchesCrossedEnd = original.end() > area.end() && clamped.end() == area.end();
+
+        assertThat(touchesCrossedStart || touchesCrossedEnd)
+            .as("%s, moved from %s, touches an edge of %s that it crossed", clamped, original, area)
+            .isTrue();
     }
 }

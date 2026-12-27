@@ -674,11 +674,6 @@ public final class ScoreView
         return getMode() == Mode.SELECT;
     }
 
-    @Override
-    public boolean isEditingText() {
-        return MainFrame.getInstance().isEditingText();
-    }
-
     public void setMode(Mode mode) {
         viewState.setMode(mode);
     }

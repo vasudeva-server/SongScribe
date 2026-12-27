@@ -47,14 +47,14 @@ public abstract class ScoreComponent extends JComponent {
     private final MouseAdapter mouseAdapter = new MouseAdapter() {
         @Override
         public void mouseClicked(MouseEvent e) {
-            if (UIUtils.isLeftClick(e) && !isLaterClickOfTakenGesture(e)) {
+            if (UIUtils.isLeftButton(e) && !isLaterClickOfTakenGesture(e)) {
                 clicked(e);
             }
         }
 
         @Override
         public void mousePressed(MouseEvent e) {
-            if (!UIUtils.isLeftClick(e)) {
+            if (!UIUtils.isLeftButton(e)) {
                 return;
             }
 
@@ -75,7 +75,7 @@ public abstract class ScoreComponent extends JComponent {
 
         @Override
         public void mouseReleased(MouseEvent e) {
-            if (UIUtils.isLeftClick(e)) {
+            if (UIUtils.isLeftButton(e)) {
                 released(e);
             }
         }

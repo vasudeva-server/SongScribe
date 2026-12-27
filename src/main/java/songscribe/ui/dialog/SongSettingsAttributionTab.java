@@ -278,7 +278,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         wordsDatePanel.add(wordsDateRow);
         section.add(wordsDatePanel);
 
-        UIUtils.setFlexibleWidth(section);
+        UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 
@@ -326,7 +326,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         section.add(LabeledField.beside(dateLabels.second(), placeField));
 
-        UIUtils.setFlexibleWidth(section);
+        UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 
@@ -370,7 +370,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             )
         ));
 
-        UIUtils.setFlexibleWidth(section);
+        UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 

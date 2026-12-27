@@ -21,21 +21,27 @@
 package songscribe.ui;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * Operations on the value of one Swing, AWT or JDK type. A member takes no type of this repository
- * as the owner of a parameter or as its concept; an operation that a type of this repository owns
- * goes on that type, never here.
+ * Operations on, and constants of, Swing, AWT and JDK types. An operation that a type of this
+ * repository owns goes on that type, never here. The one exception is {@link #spacingBorder}: Java
+ * cannot declare a member of {@code FlatLafKey<T>} for one {@code T} only.
  */
 public final class UIUtils {
 
@@ -96,12 +102,12 @@ public final class UIUtils {
     }
 
     /**
-     * Whether a press, a release or a click is that of the left button. False for one of another
-     * button while the left button is down. Modifier keys are not consulted.
+     * False for a press, a release or a click of another button while the left button is down.
+     * Modifier keys are not consulted.
      *
      * @param e not a move or a drag, which name no button
      */
-    public static boolean isLeftClick(MouseEvent e) {
+    public static boolean isLeftButton(MouseEvent e) {
         // SwingUtilities.isLeftMouseButton answers true for a press of any button while the left
         // button is down.
         return e.getButton() == MouseEvent.BUTTON1;
@@ -109,7 +115,15 @@ public final class UIUtils {
 
     /** Modifier keys are not consulted. */
     public static boolean isLeftDoubleClick(MouseEvent e) {
-        return isLeftClick(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
+        return isLeftButton(e) && e.getClickCount() == DOUBLE_CLICK_COUNT;
+    }
+
+    /** @return {@code null} when the point is outside {@code container} */
+    public static @Nullable Component deepestComponentAtScreenPoint(Container container, Point screenPoint) {
+        var point = new Point(screenPoint);
+        SwingUtilities.convertPointFromScreen(point, container);
+
+        return SwingUtilities.getDeepestComponentAt(container, point.x, point.y);
     }
 
     public static Border spacingBorder(FlatLafKey<Insets> flatLafKey) {
@@ -117,8 +131,11 @@ public final class UIUtils {
         return BorderFactory.createEmptyBorder(insets.top, insets.left, insets.bottom, insets.right);
     }
 
-    /** Call after all components have been added. */
-    public static void setFlexibleWidth(JComponent component) {
+    /**
+     * The height is fixed at the preferred height that the component has now, so call this after
+     * its children are added.
+     */
+    public static void flexWidthAtPreferredHeight(JComponent component) {
         var size = component.getPreferredSize();
         component.setMaximumSize(new Dimension(Short.MAX_VALUE, size.height));
         component.setMinimumSize(new Dimension(1, size.height));

@@ -59,6 +59,9 @@ public record ActionPresentation(
          *     is kept
          */
         record Svg(String fileName, int scaledSize) implements Icon {}
+
+        /** An icon that is ready to draw. */
+        record Image(javax.swing.Icon image) implements Icon {}
     }
 
     public static ActionPresentation named(String name) {

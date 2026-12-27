@@ -35,6 +35,7 @@ import songscribe.dom.ViewPx;
 import songscribe.layout.LayoutHitTester;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.InsertionPointOverlay;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -150,8 +151,8 @@ public final class InsertionPointMode {
         MessageCenter.post(new InsertionPointModeDidChangeNotification());
         syncTargetToMouse(placement);
 
-        // The banner goes up after the target sync: a full-bleed overlay added first would
-        // shadow the score from MainFrame.componentUnderPointer.
+        // The banner goes up after the target sync: a full-bleed overlay added first would hide
+        // the score from the lookup in syncTargetToMouse.
         raiseOverlay(placement);
     }
 
@@ -192,13 +193,21 @@ public final class InsertionPointMode {
     }
 
     private void syncTargetToMouse(PendingPlacement placement) {
-        var component = MainFrame.getInstance().componentUnderPointer();
+        var mainFrame = MainFrame.getInstance();
+        var pointerInfo = MouseInfo.getPointerInfo();
+
+        // AWT answers no pointer info when the pointer is on no screen that it knows.
+        if (!mainFrame.isFocused() || pointerInfo == null) {
+            return;
+        }
+
+        var mousePosition = pointerInfo.getLocation();
+        var component = UIUtils.deepestComponentAtScreenPoint(mainFrame.getRootPane(), mousePosition);
 
         if (!(component instanceof LineComponent lineComponent)) {
             return;
         }
 
-        var mousePosition = MouseInfo.getPointerInfo().getLocation();
         SwingUtilities.convertPointFromScreen(mousePosition, lineComponent);
 
         updateTarget(placement, lineComponent, new ViewPx(mousePosition.x));

@@ -30,9 +30,9 @@ import java.awt.Window;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The part of a screen that a window may cover. A screen's usable area leaves out what the system
- * keeps at its edges; it is used rather than the full bounds because Swing measures its own popups
- * against it, and overrules anything larger.
+ * The part of a screen that a window may cover, or that part less a margin. A screen's usable area
+ * leaves out what the system keeps at its edges; it is used rather than the full bounds because
+ * Swing measures its own popups against it, and overrules anything larger.
  */
 public record UsableArea(Rectangle area) {
 
@@ -69,6 +69,13 @@ public record UsableArea(Rectangle area) {
         bounds.height -= insets.top + insets.bottom;
 
         return new UsableArea(bounds);
+    }
+
+    public UsableArea inset(int marginViewPx) {
+        var insetArea = new Rectangle(area);
+        insetArea.grow(-marginViewPx, -marginViewPx);
+
+        return new UsableArea(insetArea);
     }
 
     /**

@@ -22,10 +22,13 @@ package songscribe.ui;
 
 import java.awt.event.KeyEvent;
 import javax.swing.Action;
+import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 
@@ -57,6 +60,7 @@ class ComponentKeyBindingTest extends UnitTest {
     void testUnbindingRestoresTheLookAndFeelBindingAndStopsTheOtherKeystrokesOfTheKey() {
         var textArea = new JTextArea();
         var lookAndFeelKey = textArea.getInputMap().get(ENTER);
+        assertThat(lookAndFeelKey).isNotNull();
         var enter = binding(ENTER);
         binding(OTHER).bindTo(textArea);
         enter.bindTo(textArea);
@@ -68,17 +72,52 @@ class ComponentKeyBindingTest extends UnitTest {
     }
 
     @Test
-    void testUnbindingAKeystrokeThatWasNeverBoundChangesNothing() {
+    void testUnbindingAKeystrokeThatWasNeverBoundLeavesItsLookAndFeelBinding() {
         var textArea = new JTextArea();
         var lookAndFeelAction = actionRunBy(textArea, ENTER);
+        assertThat(lookAndFeelAction).isNotNull();
 
         binding(ENTER).unbindFrom(textArea);
 
         assertThat(actionRunBy(textArea, ENTER)).isSameAs(lookAndFeelAction);
     }
 
+    @ParameterizedTest
+    @EnumSource(ComponentKeyBinding.Scope.class)
+    void testBindingAndUnbindingActOnlyOnTheInputMapOfTheScope(ComponentKeyBinding.Scope scope) {
+        var textArea = new JTextArea();
+        var binding = binding(scope, OTHER);
+
+        binding.bindTo(textArea);
+
+        var inputMap = textArea.getInputMap(conditionOf(scope));
+        assertThat(textArea.getActionMap().get(inputMap.get(OTHER))).isSameAs(binding.action());
+
+        for (var otherScope : ComponentKeyBinding.Scope.values()) {
+
+            if (otherScope != scope) {
+                assertThat(textArea.getInputMap(conditionOf(otherScope)).get(OTHER)).isNull();
+            }
+        }
+
+        binding.unbindFrom(textArea);
+
+        assertThat(inputMap.get(OTHER)).isNull();
+    }
+
+    private static int conditionOf(ComponentKeyBinding.Scope scope) {
+        return switch (scope) {
+            case FOCUSED -> JComponent.WHEN_FOCUSED;
+            case IN_FOCUSED_WINDOW -> JComponent.WHEN_IN_FOCUSED_WINDOW;
+        };
+    }
+
     private static ComponentKeyBinding binding(KeyStroke keyStroke) {
-        return ComponentKeyBinding.running(ComponentKeyBinding.Scope.FOCUSED, keyStroke, ACTION_KEY, () -> {});
+        return binding(ComponentKeyBinding.Scope.FOCUSED, keyStroke);
+    }
+
+    private static ComponentKeyBinding binding(ComponentKeyBinding.Scope scope, KeyStroke keyStroke) {
+        return ComponentKeyBinding.running(scope, keyStroke, ACTION_KEY, () -> {});
     }
 
     private static Action actionRunBy(JTextArea textArea, KeyStroke keyStroke) {

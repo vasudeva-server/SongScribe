@@ -116,7 +116,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         ));
         lyricsSection.add(Gap.LARGE.vertical());
         lyricsSection.add(SongSettingsLayout.createPreviewWrapper(lyricsFontPreview, previewPadding));
-        UIUtils.setFlexibleWidth(lyricsSection);
+        UIUtils.flexWidthAtPreferredHeight(lyricsSection);
         add(lyricsSection);
 
         addSectionGap();
@@ -138,7 +138,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         ));
         annotationSection.add(Gap.LARGE.vertical());
         annotationSection.add(SongSettingsLayout.createPreviewWrapper(annotationFontPreview, previewPadding));
-        UIUtils.setFlexibleWidth(annotationSection);
+        UIUtils.flexWidthAtPreferredHeight(annotationSection);
         add(annotationSection);
     }
 

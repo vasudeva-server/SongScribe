@@ -450,10 +450,7 @@ final class AppDriver {
 
     private void dispatchSyntheticClick(Point screenPoint, ClickModifiers clickModifiers) {
         GuiActionRunner.execute(() -> {
-            var rootPane = MainFrame.getInstance().getRootPane();
-            var pointInRootPane = new Point(screenPoint);
-            SwingUtilities.convertPointFromScreen(pointInRootPane, rootPane);
-            var component = SwingUtilities.getDeepestComponentAt(rootPane, pointInRootPane.x, pointInRootPane.y);
+            var component = UIUtils.deepestComponentAtScreenPoint(MainFrame.getInstance().getRootPane(), screenPoint);
 
             if (component == null) {
                 throw new IllegalStateException(
@@ -531,7 +528,7 @@ final class AppDriver {
     }
 
     /** The component name of a toolbar button is its action command. */
-    AbstractButton findButtonByName(String name) {
+    private AbstractButton findButtonByName(String name) {
         return robot.finder().find(new GenericTypeMatcher<>(AbstractButton.class) {
             @Override
             protected boolean isMatching(AbstractButton button) {
@@ -557,7 +554,7 @@ final class AppDriver {
 
     /** @param action one of {@link songscribe.ui.action.Actions#BARLINE_ACTIONS} */
     void clickBarlineButton(UIAction action) {
-        var name = action.getActionCommand();
+        var name = commandOf(action);
         openPopup(
             robot.finder().findByType(BarlinePopupButton.class),
             descriptionOf(action),
@@ -610,12 +607,19 @@ final class AppDriver {
         pause();
     }
 
-    private AbstractButton requireButtonOf(UIAction action) {
+    AbstractButton requireButtonOf(UIAction action) {
         try {
-            return findButtonByName(action.getActionCommand());
+            return findButtonByName(commandOf(action));
         } catch (ComponentLookupException e) {
             throw new IllegalArgumentException("No toolbar button found for " + descriptionOf(action), e);
         }
+    }
+
+    static String commandOf(UIAction action) {
+        var command = action.getActionCommand();
+        assertThat(command).as("the command of " + descriptionOf(action)).isNotNull();
+
+        return command;
     }
 
     /**
@@ -694,8 +698,8 @@ final class AppDriver {
     }
 
     /**
-     * @throws AssertionError when {@code read} answers null; a read for which null is a real
-     *     answer uses {@link GuiActionRunner#execute(java.util.concurrent.Callable)} instead
+     * A read for which null is a real answer uses
+     * {@link GuiActionRunner#execute(java.util.concurrent.Callable)} instead.
      */
     static <T> T readOnEventThread(Callable<T> read) {
         var result = GuiActionRunner.execute(read);

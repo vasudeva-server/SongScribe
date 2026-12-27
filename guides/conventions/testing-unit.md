@@ -12,10 +12,17 @@ Read [testing-common.md](./testing-common.md) first.
   enumerated domain or an invariant over many inputs.
 - Assert the property, not one expected output per input, when the case is an invariant.
 - Use a `record` case table for varying input mapped to a specific expected value, with a
-  description field as the display name through `name = "{0}"`:
+  description field as the display name through `name = "{0}"` and a `toString` that returns the
+  description:
 
 ```java
-private record RemoveNameCase(String description, List<ElementType> types, String expectedKey) {}
+private record RemoveNameCase(String description, List<ElementType> types, String expectedKey) {
+
+    @Override
+    public String toString() {
+        return description;
+    }
+}
 
 @ParameterizedTest(name = "{0}")
 @MethodSource("removeNameCases")

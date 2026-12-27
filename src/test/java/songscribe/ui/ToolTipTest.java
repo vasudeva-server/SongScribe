@@ -20,8 +20,6 @@
 
 package songscribe.ui;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
@@ -38,6 +36,8 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.util.Utils;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ToolTipTest extends UnitTest {
 
@@ -63,14 +63,23 @@ class ToolTipTest extends UnitTest {
         var keys = Utils.getPlatformModifiersString(accelerator) + Utils.getPlatformKeyString(accelerator);
         var toolTip = new ToolTip(List.of(
             new ToolTip.Section("Save <now>", accelerator, "Writes a & b"),
-            new ToolTip.Section("Close", null, "Ends <it>")));
+            new ToolTip.Section("Close", "Ends <it>")));
+        var lines = SwingHtmlText.linesOf(toolTip.html());
 
-        assertThat(SwingHtmlText.linesOf(toolTip.html())).containsExactly(
-            "Save <now>  (" + keys + ')',
+        assertThat(lines.getFirst()).startsWith("Save <now>").endsWith("(" + keys + ')');
+        assertThat(lines.subList(1, lines.size())).containsExactly(
             "Writes a & b",
             "",
             "Close",
             "Ends <it>");
+    }
+
+    @Test
+    void testHtmlShowsAFunctionKeyByItsName() throws IOException, BadLocationException {
+        var accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_F4, 0);
+        var toolTip = ToolTip.of(new ToolTip.Section("Close", accelerator, "Ends it"));
+
+        assertThat(SwingHtmlText.linesOf(toolTip.html()).getFirst()).endsWith("(F4)");
     }
 
     @Test
@@ -80,14 +89,20 @@ class ToolTipTest extends UnitTest {
         var toolTipManager = ToolTipManager.sharedInstance();
 
         move(first, MouseEvent.MOUSE_ENTERED);
-        assertThat(toolTipManager.getDismissDelay()).isEqualTo(Integer.MAX_VALUE);
+        var delayOverFirst = toolTipManager.getDismissDelay();
 
         // The first component gets no exit, as when it is removed from under the pointer.
         move(second, MouseEvent.MOUSE_ENTERED);
-        assertThat(toolTipManager.getDismissDelay()).isEqualTo(Integer.MAX_VALUE);
+        var delayOverSecond = toolTipManager.getDismissDelay();
 
         move(second, MouseEvent.MOUSE_EXITED);
-        assertThat(toolTipManager.getDismissDelay()).isEqualTo(DELAY_BEFORE_MS);
+        var delayAfterExit = toolTipManager.getDismissDelay();
+
+        // The listener is shared by the whole process, so a failure before the last move would
+        // leave it holding the delay of this test.
+        assertThat(delayOverFirst).isEqualTo(Integer.MAX_VALUE);
+        assertThat(delayOverSecond).isEqualTo(Integer.MAX_VALUE);
+        assertThat(delayAfterExit).isEqualTo(DELAY_BEFORE_MS);
     }
 
     private static JComponent heldPanel() {

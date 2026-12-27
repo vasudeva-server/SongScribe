@@ -34,10 +34,11 @@ public class BarlinePopupButton extends PopupToolbarButton {
     private static final int ICON_SIZE_VIEW_PX = 30;
 
     public BarlinePopupButton() {
-        super(Actions.BARLINE_ACTIONS);
+        super(
+            ToolTip.of(new ToolTip.Section(
+                Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))),
+            Actions.BARLINE_ACTIONS
+        );
         setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
-        setToolTipText(ToolTip.of(new ToolTip.Section(
-            Strings.get(Strings.TOOLTIP_BARLINES_TITLE), null, Strings.get(Strings.TOOLTIP_BARLINES)
-        )).html());
     }
 }

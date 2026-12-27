@@ -258,7 +258,7 @@ final class MessagesPanelDriver {
     }
 
     static String toolTipTextOf(LintFinding finding) {
-        return ToolTip.of(new ToolTip.Section(finding.heading().text(), null, finding.description())).html();
+        return ToolTip.of(new ToolTip.Section(finding.heading().text(), finding.description())).html();
     }
 
     Collection<JToolTip> showingToolTips() {

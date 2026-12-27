@@ -44,7 +44,7 @@ import songscribe.util.Copyable;
 /**
  * A dialog with OK and Cancel, and a Remove button when its operations offer one.
  *
- * <p>OK consults the focused field's {@link InputVerifier} first, and then reads the controls once.
+ * <p>What OK gathers includes the value of the focused field as its {@link InputVerifier} leaves it.
  * An OK that changes nothing closes the dialog.
  *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its

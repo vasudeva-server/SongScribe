@@ -47,7 +47,7 @@ public final class DialogWindows {
      * The dialog is centered across the window of {@code parent}, with its own center
      * {@value #DIALOG_CENTER_HEIGHT_FRACTION} of the way down that window, above the middle. It
      * stays {@value #SCREEN_MARGIN_VIEW_PX} view pixels inside the usable area of that window's
-     * screen, and a dialog too large for that is shrunk to fit.
+     * screen, and a dialog too large for that is shrunk to fit, but never below its minimum size.
      *
      * @param dialog already at the size to show, such as after {@code pack()}
      * @param parent a window or a component in one; {@code null}, or a component in no window, to
@@ -55,17 +55,15 @@ public final class DialogWindows {
      */
     public static void position(JDialog dialog, @Nullable Component parent) {
         var window = getParentWindow(parent);
-        var screen = UsableArea.ofScreenOf(window).area();
-        var anchor = window != null ? window.getBounds() : screen;
+        var screen = UsableArea.ofScreenOf(window);
+        var anchor = window != null ? window.getBounds() : screen.area();
         var size = dialog.getSize();
 
         var x = anchor.x + (anchor.width - size.width) / 2;
         var y = anchor.y + (int) Math.round(anchor.height * DIALOG_CENTER_HEIGHT_FRACTION) - size.height / 2;
 
-        var marginedScreen = new Rectangle(screen);
-        marginedScreen.grow(-SCREEN_MARGIN_VIEW_PX, -SCREEN_MARGIN_VIEW_PX);
-
-        dialog.setBounds(new UsableArea(marginedScreen).clamp(new Rectangle(x, y, size.width, size.height)));
+        dialog.setBounds(
+            screen.inset(SCREEN_MARGIN_VIEW_PX).clamp(new Rectangle(x, y, size.width, size.height)));
     }
 
     /** Escape, and the menu shortcut with W, ask {@code dialog} to close. */

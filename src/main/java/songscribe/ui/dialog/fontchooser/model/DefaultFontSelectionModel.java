@@ -21,7 +21,6 @@ package songscribe.ui.dialog.fontchooser.model;
 
 import java.awt.Font;
 import java.util.Objects;
-import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.EventListenerList;
@@ -32,10 +31,6 @@ import org.jspecify.annotations.Nullable;
  * @author Christos Bohoris
  */
 public class DefaultFontSelectionModel implements FontSelectionModel {
-
-    private static final int DEFAULT_SIZE = UIManager.getFont(
-        "Label.font"
-    ).getSize();
 
     private final EventListenerList listenerList = new EventListenerList();
 

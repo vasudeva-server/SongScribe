@@ -21,7 +21,6 @@
 package songscribe.ui.component;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -29,7 +28,6 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.KeyboardFocusManager;
-import java.awt.MouseInfo;
 import java.awt.Toolkit;
 import java.awt.desktop.AppForegroundEvent;
 import java.awt.desktop.AppForegroundListener;
@@ -116,9 +114,6 @@ public class MainFrame extends JFrame {
 
     static final long MIN_SPLASH_DURATION_MS = 2_000;
     static final long MIDI_INIT_TIMEOUT_MS = 5_000;
-
-    private static final int PREWARM_DIALOG_WIDTH_VIEW_PX = 200;
-    private static final int PREWARM_DIALOG_HEIGHT_VIEW_PX = 100;
 
     /** Far enough off every screen that the pre-warm dialog is never seen. */
     private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
@@ -352,7 +347,7 @@ public class MainFrame extends JFrame {
         pendingStartupAction.run();
     }
 
-    /** Shows and disposes a dialog off every screen, so the first dialog the user opens is quick. */
+    /** Without this, the first dialog that the user opens is slow. */
     private void preWarmDialogPeer() {
         SwingUtilities.invokeLater(() -> {
             try {
@@ -369,7 +364,6 @@ public class MainFrame extends JFrame {
     private JDialog createPreWarmDialog() {
         var dummy = new JDialog(this, "Pre-warm", false);
         dummy.setResizable(false);
-        dummy.setSize(PREWARM_DIALOG_WIDTH_VIEW_PX, PREWARM_DIALOG_HEIGHT_VIEW_PX);
 
         // Critical order: set location *and* make sure it's offscreen before any realization
         dummy.setLocation(OFFSCREEN_COORDINATE_VIEW_PX, OFFSCREEN_COORDINATE_VIEW_PX);
@@ -391,21 +385,6 @@ public class MainFrame extends JFrame {
         return focusOwner instanceof JTextComponent textComponent
             && textComponent.isShowing()
             && SwingUtilities.getWindowAncestor(textComponent) == this;
-    }
-
-    /**
-     * @return {@code null} when this window has no focus, or the pointer is outside its root pane
-     */
-    public @Nullable Component componentUnderPointer() {
-        if (!isFocused()) {
-            return null;
-        }
-
-        var rootPane = getRootPane();
-        var point = MouseInfo.getPointerInfo().getLocation();
-        SwingUtilities.convertPointFromScreen(point, rootPane);
-
-        return SwingUtilities.getDeepestComponentAt(rootPane, point.x, point.y);
     }
 
     /**

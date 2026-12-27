@@ -67,8 +67,8 @@ public record ComponentKeyBinding(Scope scope, KeyStroke keyStroke, Object actio
     }
 
     /**
-     * @effects {@code component} loses its own binding of {@code keyStroke} in {@code scope},
-     *     whichever key that names, so the look-and-feel's binding of the keystroke applies again
+     * @effects {@code component} loses its own binding of {@code keyStroke} in {@code scope}, so
+     *     the look-and-feel's binding of the keystroke applies again
      * @effects {@code component} loses its own action under {@code actionKey}, so no other
      *     keystroke bound to that key runs it
      */

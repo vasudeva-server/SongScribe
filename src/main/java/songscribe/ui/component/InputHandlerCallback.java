@@ -27,7 +27,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
- * Callback interface for ScoreInputHandler to communicate with ScoreView.
+ * What the handling of input on the score asks of the score's view.
  */
 public interface InputHandlerCallback {
 
@@ -38,9 +38,6 @@ public interface InputHandlerCallback {
     boolean isInSelectMode();
 
     ScoreViewController getController();
-
-    /** Answers as {@link MainFrame#isEditingText} does. */
-    boolean isEditingText();
 
     SelectionCoordinator getSelectionCoordinator();
 
@@ -53,8 +50,8 @@ public interface InputHandlerCallback {
     void takeFocus();
 
     /**
-     * Cancels a pending insertion-point placement and clears the selection. Does nothing when no
-     * placement is in progress and the view is not in select mode. Leaves focus alone.
+     * Does nothing when no placement is in progress and the view is not in select mode. Leaves
+     * focus alone.
      */
     void cancelPlacementAndDeselect();
 

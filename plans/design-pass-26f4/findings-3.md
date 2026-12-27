@@ -7,8 +7,8 @@ of `util/UIUtils.java` in the tree that step 2 left.
 12, 13). Types introduced to carry an invariant that the code does not carry now: 2 (items 6, 7).
 
 With every item built, `UIUtils` keeps `MENU_SHORTCUT_MASK`, `pressDefaultButton`, `plainTextHtml`, `beep`,
-`isLeftClick`, `isLeftDoubleClick`, `spacingBorder`, `setFlexibleWidth` and `hexRgb`. That is the list that the
-**Decision:** of step 2, item 1, names, less the label font, which item 2 places in `font/InstalledFonts`.
+`isLeftButton`, `isLeftDoubleClick`, `spacingBorder`, `flexWidthAtPreferredHeight`, `hexRgb` and
+`deepestComponentAtScreenPoint`. The label font is in `font/InstalledFonts` (item 2).
 
 ## Decisions
 
@@ -80,7 +80,7 @@ record's *Target* becomes `ui/UIUtilsTest.java`.
 
 `configureButtonFromAction` (`:194`), `handleActionPropertyChange` (`:209`) and `setIcon` (`:217`) become
 public instance methods of `ui/action/UIAction`: `configureButton(AbstractButton)` and
-`buttonDidFollow(AbstractButton, String propertyName)`, with the icon part private. `FONT_ICON_KEY` and
+`showPropertyChange(AbstractButton, String propertyName)`, with the icon part private. `FONT_ICON_KEY` and
 `FONT_KEY` (`ui/action/UIAction.java:296-297`) become private. `UIAction` owns them: it alone writes them, and
 `ide_search_text` for `FONT_ICON_KEY|UIAction\.FONT` in `src/**` answered `UIAction` and `UIUtils` only. Callers:
 `ToolbarButton`, `ToolbarToggleButton`, `ZoomStatusBarPanel.ZoomButton`, `StickyToggleButton`,
@@ -120,7 +120,7 @@ Ruled out: an empty heading for a missing name. It hides an action built wrong.
 
 ### 6. One value holds a font icon of an action
 
-**Decision:** as below. `buttonDidFollow` (item 3) then compares with `FONT_ICON_KEY` only.
+**Decision:** as below. `showPropertyChange` (item 3) then compares with `FONT_ICON_KEY` only.
 
 `UIAction.setIcon` (`ui/action/UIAction.java:396`) puts the text under `FONT_ICON_KEY` and the font under
 `FONT_KEY`, and `UIUtils` (`:224-229`) reads the two and casts each, so "a text has a font" is a convention. A
@@ -178,35 +178,28 @@ Ruled out: a constructor check that an accelerator has a command, which is a che
 
 ### 10. The focused text field is a question for `MainFrame`
 
-**Decision:** as below. `ScoreView` holds no `MainFrame`, so `ScoreView.isEditingText()` returns
-`MainFrame.getInstance().isEditingText()`. `MainFrame.isEditingText()` is true when the focus owner is a showing
-`JTextComponent` whose window ancestor is this frame, so a text field in a dialog answers false. The static form
-with a `Window` parameter is ruled out because it keeps the `@Nullable` `getWindow()` and the `window == null`
-branch for a window that is always the main frame when a key event arrives.
+**Decision:** `isEditingTextIn(Window)` (`:490`) becomes `MainFrame.isEditingText()`: the focus owner is a showing
+`JTextComponent` whose window ancestor is this frame, so a text field in a dialog answers false. Its one caller is
+`ui/action/UIAction.java`. The Escape key of the score (`ScoreInputHandler.keyPressed`) does not ask, because its
+listener runs only while the score view has the focus. `InputHandlerCallback.getWindow()` and `getFocusedFrame`
+(`:367`) are deleted, with their `@Nullable`s.
 
-`isEditingTextIn(Window)` (`:490`) becomes `MainFrame.isEditingText()`: the focus owner is a showing
-`JTextComponent` in this window. Its callers, `ui/action/UIAction.java:624` and
-`ui/component/ScoreInputHandler.java:131`, both ask about the main window. `InputHandlerCallback.getWindow()`
-(`ui/component/InputHandlerCallback.java:45`, `ScoreView.java:679`), whose one caller is that line, becomes
-`isEditingText()`. `getFocusedFrame` (`:367`) is deleted. Retired: `window == null` in `ScoreInputHandler`, and
-the `@Nullable` of `getWindow` and `getFocusedFrame`.
+Ruled out: the method stays static with a `Window` parameter. Its caller has no second window to ask about.
 
-Ruled out: the method stays static with a `Window` parameter. No caller has a second window to ask about.
+### 11. The component under the pointer is a question for `InsertionPointMode`
 
-### 11. The component under the pointer is a question for `MainFrame`
-
-`getComponentUnderMouse` (`:339`) becomes `MainFrame.componentUnderPointer()`, `null` when the frame has no focus
-or the pointer is outside its root pane, and `getDeepestComponentAt` (`:326`) and `getApplicationFrame` (`:350`)
-are deleted, with their two `@Nullable`s. The one caller is `ui/edit/InsertionPointMode.java:196`.
-`ide_search_text` for `extends JFrame|new JFrame\(` in `src/main/**` answered `MainFrame` only, so the frame that
-`getApplicationFrame` searches for is that one. `src/test/java/songscribe/e2e/AppDriver.java:453` calls
-`SwingUtilities` itself.
+**Decision:** the lookup is private to `ui/edit/InsertionPointMode`, in `syncTargetToMouse`. It does nothing when
+the main window has no focus or there is no pointer (`MouseInfo.getPointerInfo()` answers `null`), and it reads the
+pointer once. It shares `UIUtils.deepestComponentAtScreenPoint(Container, Point)` with
+`src/test/java/songscribe/e2e/AppDriver.java`. `getComponentUnderMouse` (`:339`), `getDeepestComponentAt` (`:326`)
+and `getApplicationFrame` (`:350`) are deleted. `ide_search_text` for `extends JFrame|new JFrame\(` in
+`src/main/**` answered `MainFrame` only, so the frame that `getApplicationFrame` searches for is that one.
 
 Ruled out: a public `componentAt(Point)` on `MainFrame` for `AppDriver`, which is surface for a test.
 
 ### 12. The dialog pre-warm moves into `MainFrame`
 
-`preWarmDialogPeer` (`:418`), `getJDialog` (`:437`) and the three `PREWARM_*`/`OFFSCREEN_*` constants become
+`preWarmDialogPeer` (`:418`), `getJDialog` (`:437`) and the constant `OFFSCREEN_COORDINATE_VIEW_PX` become
 private in `MainFrame`, whose `reveal` (`ui/component/MainFrame.java:339`) is the one caller and passes itself.
 The return at `frame == null` (`:423`) goes, and `getParentFrame` (`:362`) with its `@Nullable` is deleted: with
 items 10 and 11 it has no caller. The `catch` stays.
@@ -237,8 +230,9 @@ It (`:308`) becomes a package-private static method of `ui/component/Toolbar`, w
 and `ZoomButton` keeps only that call and its client property. `ide_search_text` for
 `instanceof (ToolbarButton|…|ZoomButton)` in `src/**` answered nothing.
 
-The `instanceof UIAction` test of `ToolbarButton` and `ToolbarToggleButton` stays: `ModeCycleButton` passes a
-`null` action (`ui/component/ModeCycleButton.java`), and Swing gives it to `configurePropertiesFromAction`.
+Every action of `ToolbarButton` and `ToolbarToggleButton` is a `UIAction`, so both cast it with no test. A button
+with no action (`ModeCycleButton`, `BasePopupButton`) uses the constructor of `ToolbarToggleButton` with no
+argument.
 
 Ruled out: each of the three classes keeps its own two overrides, now of one line each. `ZoomButton` is then a
 second copy of `ToolbarButton`.
@@ -260,10 +254,11 @@ answered this one place.
 
 Ruled out: a public constant there, for the test alone.
 
-### 18. The border color goes to its one reader
+### 18. The border color becomes a theme key
 
-`getComponentBorderColor` (`:266`) and its key become a private constant and call in
-`ui/dialog/FontSettingRow.java:129`.
+`getComponentBorderColor` (`:266`) and its key go. The frame of the font label in `ui/dialog/FontSettingRow` takes
+its color from `FlatLafKey.DIALOG_SONG_SETTINGS_FONT_LABEL_BORDER_COLOR` through a `ThemeAwareMatteBorder`, so it
+follows a change of the theme.
 
 ### 19. The theme and the fonts of startup move to `SongScribe`
 

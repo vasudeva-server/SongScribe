@@ -23,8 +23,6 @@ package songscribe.ui.component;
 import java.util.regex.Pattern;
 import javax.swing.text.BadLocationException;
 
-import songscribe.ui.UIUtils;
-
 /** Refuses an edit whose inserted text is not all digits, or that would pass a length limit. */
 final class DigitsFilter extends EditFilter {
 
@@ -40,14 +38,15 @@ final class DigitsFilter extends EditFilter {
     }
 
     @Override
-    protected void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
+    protected Signal applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
         var text = edit.text();
 
         if ((text.isEmpty() || DIGITS.matcher(text).matches())
             && edit.fitsIn(fb.getDocument(), maxChars)) {
             accept(fb, edit);
-        } else {
-            UIUtils.beep();
+            return Signal.SILENT;
         }
+
+        return Signal.BEEP;
     }
 }

@@ -105,8 +105,9 @@ public final class Utils {
 
     public static String getPlatformKeyString(KeyStroke key) {
         var sb = new StringBuilder();
+        var keyCode = key.getKeyCode();
 
-        switch (key.getKeyCode()) {
+        switch (keyCode) {
             case KeyEvent.VK_ENTER -> sb.append("Enter");
             case KeyEvent.VK_BACK_SPACE -> sb.append('⌫');
             case KeyEvent.VK_DELETE -> sb.append('⌦');
@@ -114,14 +115,32 @@ public final class Utils {
             case KeyEvent.VK_TAB -> sb.append("Tab");
             case KeyEvent.VK_SPACE -> sb.append("Space");
             default -> {
-                if (key.getKeyCode() != 0) {
-                    sb.append((char) key.getKeyCode());
-                } else {
+                if (keyCode == 0) {
                     sb.append(key.getKeyChar());
+                } else if (isCodeEqualToItsCharacter(keyCode)) {
+                    sb.append((char) keyCode);
+                } else {
+                    sb.append(KeyEvent.getKeyText(keyCode));
                 }
             }
         }
 
         return sb.toString();
+    }
+
+    private static boolean isCodeEqualToItsCharacter(int keyCode) {
+        return switch (keyCode) {
+            case KeyEvent.VK_COMMA,
+                 KeyEvent.VK_MINUS,
+                 KeyEvent.VK_PERIOD,
+                 KeyEvent.VK_SLASH,
+                 KeyEvent.VK_SEMICOLON,
+                 KeyEvent.VK_EQUALS,
+                 KeyEvent.VK_OPEN_BRACKET,
+                 KeyEvent.VK_CLOSE_BRACKET,
+                 KeyEvent.VK_BACK_SLASH -> true;
+            default -> (keyCode >= KeyEvent.VK_0 && keyCode <= KeyEvent.VK_9)
+                || (keyCode >= KeyEvent.VK_A && keyCode <= KeyEvent.VK_Z);
+        };
     }
 }

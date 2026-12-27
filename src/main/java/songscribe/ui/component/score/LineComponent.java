@@ -813,7 +813,7 @@ public class LineComponent extends ScoreComponent
         var sections = new ArrayList<ToolTip.Section>();
 
         for (var finding : getScoreView().getLintReport().findingsAt(mark)) {
-            sections.add(new ToolTip.Section(finding.heading().text(), null, finding.description()));
+            sections.add(new ToolTip.Section(finding.heading().text(), finding.description()));
         }
 
         return new ToolTip(sections).html();

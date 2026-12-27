@@ -123,10 +123,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         );
     }
 
-    /**
-     * Shared with every control that shows an accidental, so none draws a sign differently.
-     */
-    public static String iconText(Accidental accidental) {
+    private static String iconText(Accidental accidental) {
         return switch (accidental) {
             case FLAT -> "\uF388";
             case DOUBLE_FLAT -> "\uF389";

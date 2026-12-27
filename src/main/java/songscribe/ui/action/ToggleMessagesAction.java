@@ -69,7 +69,7 @@ public final class ToggleMessagesAction extends MirroredUIAction {
     }
 
     public void setStatus(ReportStatus status) {
-        putValue(LARGE_ICON_KEY, status.icon(ICON_SIZE));
+        setIcon(new ActionPresentation.Icon.Image(status.icon(ICON_SIZE)));
     }
 
     @Override

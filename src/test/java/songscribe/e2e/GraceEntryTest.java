@@ -760,7 +760,7 @@ class GraceEntryTest extends E2ETest {
     }
 
     private boolean isButtonSelected(UIAction action) {
-        var button = app.findButtonByName(action.getActionCommand());
+        var button = app.requireButtonOf(action);
 
         return AppDriver.readOnEventThread(button::isSelected);
     }

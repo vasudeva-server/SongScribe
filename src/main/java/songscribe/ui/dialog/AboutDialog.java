@@ -73,8 +73,6 @@ import songscribe.ui.component.SplashWindow;
  * <p><b>It never takes focus</b>, and no part of the dismissal reads window focus: a borderless
  * window on macOS does not reliably deliver {@code windowLostFocus}, and when it does the
  * window flickers.
- *
- * <p>The message subscription ends in {@link #dismiss()}, not in a {@code dispose()} override.
  */
 @TestName("about")
 public final class AboutDialog extends JDialog {
@@ -123,9 +121,9 @@ public final class AboutDialog extends JDialog {
         var linksRow = new JPanel(new BorderLayout());
         linksRow.setOpaque(false);
         linksRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        linksRow.add(createLink(WEB, WEB), BorderLayout.WEST);
+        linksRow.add(createLink(new WebLink(WEB, WEB)), BorderLayout.WEST);
         linksRow.add(
-            createLink(Strings.get(Strings.DIALOG_ABOUT_ACKNOWLEDGEMENTS), ACKNOWLEDGEMENTS_URL),
+            createLink(new WebLink(Strings.get(Strings.DIALOG_ABOUT_ACKNOWLEDGEMENTS), ACKNOWLEDGEMENTS_URL)),
             BorderLayout.EAST
         );
 
@@ -224,8 +222,11 @@ public final class AboutDialog extends JDialog {
         return true;
     }
 
-    private static JLabel createLink(String text, String url) {
-        var label = new JLabel(text);
+    private record WebLink(String text, String url) {
+    }
+
+    private static JLabel createLink(WebLink link) {
+        var label = new JLabel(link.text());
 
         if (canOpenWebPages()) {
             label.setForeground(UIManager.getColor("Component.linkColor"));
@@ -236,7 +237,7 @@ public final class AboutDialog extends JDialog {
             label.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    openWebPage(url);
+                    openWebPage(link.url());
                 }
             });
         }

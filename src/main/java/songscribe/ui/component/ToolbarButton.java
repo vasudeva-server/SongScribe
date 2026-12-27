@@ -40,19 +40,12 @@ public class ToolbarButton extends JButton {
 
     @Override
     protected void configurePropertiesFromAction(Action a) {
-        if (a instanceof UIAction uiAction) {
-            uiAction.configureButton(this);
-        } else {
-            super.configurePropertiesFromAction(a);
-        }
+        ((UIAction) a).configureButton(this);
     }
 
     @Override
     protected void actionPropertyChanged(Action action, String propertyName) {
         super.actionPropertyChanged(action, propertyName);
-
-        if (action instanceof UIAction uiAction) {
-            uiAction.buttonDidFollow(this, propertyName);
-        }
+        ((UIAction) action).showPropertyChange(this, propertyName);
     }
 }

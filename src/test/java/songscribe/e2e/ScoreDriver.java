@@ -212,8 +212,7 @@ final class ScoreDriver {
 
     /** The component name of the mode cycle button is the action command of the current mode. */
     private AbstractButton modeCycleButton() {
-        return app.findButtonByName(AppDriver.readOnEventThread(
-            () -> Actions.CYCLE_MODE_ACTION.getCurrentAction().getActionCommand()));
+        return app.requireButtonOf(AppDriver.readOnEventThread(Actions.CYCLE_MODE_ACTION::getCurrentAction));
     }
 
     void enterRestMode() {

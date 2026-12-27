@@ -407,17 +407,29 @@ public class UIAction extends AbstractAction {
                 putValue(LARGE_ICON_KEY, null);
                 putValue(FONT_ICON_KEY, new FontIcon(glyph.text(), font));
             }
-            case ActionPresentation.Icon.Svg svg -> {
-                putValue(LARGE_ICON_KEY, GraphicUtils.getScaledThemedSVGIcon(svg.fileName(), svg.scaledSize()));
-                putValue(FONT_ICON_KEY, null);
-            }
+            case ActionPresentation.Icon.Svg svg ->
+                putDrawnIcon(GraphicUtils.getScaledThemedSVGIcon(svg.fileName(), svg.scaledSize()));
+            case ActionPresentation.Icon.Image image -> putDrawnIcon(image.image());
         }
     }
 
-    /** Shows this action on {@code button}. It does not make this the action of the button. */
+    private void putDrawnIcon(Icon icon) {
+        putValue(LARGE_ICON_KEY, icon);
+        putValue(FONT_ICON_KEY, null);
+    }
+
+    /** The call does not make this the action of {@code button}. */
     public void configureButton(AbstractButton button) {
-        showIcon(button);
+        configureButtonWithoutToolTip(button);
         ToolTip.describe(button, this);
+    }
+
+    /**
+     * For a button that has a tooltip of its own. The call does not make this the action of
+     * {@code button}.
+     */
+    public void configureButtonWithoutToolTip(AbstractButton button) {
+        showIcon(button);
 
         var selected = (Boolean) getValue(SELECTED_KEY);
 
@@ -431,10 +443,11 @@ public class UIAction extends AbstractAction {
     }
 
     /**
-     * Shows on {@code button} the change of a property of this action that Swing does not carry
-     * to a button by itself.
+     * A button whose action is a {@code UIAction} must call this from its
+     * {@code actionPropertyChanged}, because Swing carries neither the font icon nor the app's
+     * tooltip to a button.
      */
-    public void buttonDidFollow(AbstractButton button, String propertyName) {
+    public void showPropertyChange(AbstractButton button, String propertyName) {
         if (propertyName.equals(FONT_ICON_KEY)) {
             configureButton(button);
         } else if (propertyName.equals(SHORT_DESCRIPTION)) {
@@ -464,7 +477,7 @@ public class UIAction extends AbstractAction {
             .bindTo(mainFrame.getRootPane());
     }
 
-    public String getName() {
+    public @Nullable String getName() {
         return (String) getValue(NAME);
     }
 
@@ -472,11 +485,11 @@ public class UIAction extends AbstractAction {
         putValue(NAME, name);
     }
 
-    public String getActionCommand() {
+    public @Nullable String getActionCommand() {
         return (String) getValue(ACTION_COMMAND_KEY);
     }
 
-    public KeyStroke getAccelerator() {
+    public @Nullable KeyStroke getAccelerator() {
         return (KeyStroke) getValue(ACCELERATOR_KEY);
     }
 

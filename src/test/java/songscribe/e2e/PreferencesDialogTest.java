@@ -486,7 +486,7 @@ class PreferencesDialogTest extends E2ETest {
     /** The dialog stays in front of the main window, where it can cover the button. */
     private void moveBelowTheToolbar(DialogFixture dialog) {
         var below = AppDriver.readOnEventThread(() -> {
-            var button = app.findButtonByName(PlaybackController.LOOP_PLAYBACK_ACTION.getActionCommand());
+            var button = app.requireButtonOf(PlaybackController.LOOP_PLAYBACK_ACTION);
             var location = button.getLocationOnScreen();
             return new Point(location.x, location.y + button.getHeight());
         });

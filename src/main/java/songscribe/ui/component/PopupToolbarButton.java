@@ -27,6 +27,7 @@ import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.component.toolbar.Toolbar;
@@ -50,13 +51,13 @@ public class PopupToolbarButton extends BasePopupButton {
 
     private final Toolbar toolbar;
 
-    public PopupToolbarButton(SelectableUIAction... actions) {
+    public PopupToolbarButton(ToolTip toolTip, SelectableUIAction... actions) {
         // One list, shared with the superclass. The superclass registers listeners that call
         // refreshFromActions(), which this class overrides to read this field — so the field has
         // to be assigned before any other statement can run, not merely before the first listener
         // happens to fire.
         var hostedActions = List.of(actions);
-        super(hostedActions);
+        super(hostedActions, toolTip);
         this.actions = hostedActions;
 
         toolbar = new Toolbar();

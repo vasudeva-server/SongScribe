@@ -37,7 +37,6 @@ import static songscribe.ui.action.Actions.SELECT_MODE_ACTION;
 public class ModeCycleButton extends ToolbarToggleButton {
 
     public ModeCycleButton() {
-        super(null);
         setName(ComponentNames.MODE_CYCLE_BUTTON);
 
         // Replace the ToggleButtonModel with a plain DefaultButtonModel so the

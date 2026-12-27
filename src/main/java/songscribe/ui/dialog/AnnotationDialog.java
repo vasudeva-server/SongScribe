@@ -84,6 +84,8 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     private final Property<String> text;
     private final Property<Annotation.Alignment> alignment;
     private final Property<Direction> placement;
+    private final ComponentKeyBinding acceptBinding = new ComponentKeyBinding(
+        ComponentKeyBinding.Scope.FOCUSED, ENTER, ACCEPT_ACTION_KEY, new AcceptAction());
 
     private AnnotationDraft draft = new AnnotationDraft(DEFAULT_ANNOTATION, Annotation.DEFAULT_PLACEMENT);
 
@@ -205,9 +207,6 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     private void applyPlacement() {
         var oneLine = !Annotation.allowsSeveralLines(draft.placement());
         textArea.setRows(oneLine ? UP_ROWS : DOWN_ROWS);
-
-        var acceptBinding = new ComponentKeyBinding(
-            ComponentKeyBinding.Scope.FOCUSED, ENTER, ACCEPT_ACTION_KEY, new AcceptAction());
 
         if (oneLine) {
             acceptBinding.bindTo(textArea);

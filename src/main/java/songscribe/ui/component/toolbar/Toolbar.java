@@ -37,7 +37,7 @@ public class Toolbar extends JToolBar {
         setMargin(new Insets(0, 0, 0, 0));
     }
 
-    /** Sizes {@code button} as a toolbar button, which never takes the focus from the score. */
+    /** A toolbar button never takes the focus from the score. */
     public static void initButton(AbstractButton button, Dimension size) {
         button.setFocusable(false);
         button.setMargin(new Insets(0, 0, 0, 0));

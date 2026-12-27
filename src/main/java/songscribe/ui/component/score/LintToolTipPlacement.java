@@ -39,9 +39,9 @@ import songscribe.ui.UsableArea;
  *   <li>The tooltip goes below the item, its top on the item's bottom edge, when it fits on the
  *       usable screen there. Otherwise it goes above the item, its bottom on the item's top
  *       edge. Either way, its left side is on the item's left edge.</li>
- *   <li>The tooltip is pushed onto the usable screen: the screen less what the system keeps at
- *       its edges, such as the menu bar and the Dock. This is the area the tooltip manager keeps
- *       a tooltip inside, so the manager never moves a tooltip placed here.</li>
+ *   <li>The tooltip is moved onto the usable screen by {@link UsableArea#clamp}. This is the area
+ *       the tooltip manager keeps a tooltip inside, so the manager never moves a tooltip placed
+ *       here.</li>
  * </ol>
  */
 final class LintToolTipPlacement {
@@ -63,9 +63,9 @@ final class LintToolTipPlacement {
      *
      * @param itemOnScreenViewPx the item the mark is drawn on
      * @param toolTipSizeViewPx  the tooltip's size
-     * @param usableScreenViewPx the usable screen, which must be non-empty
+     * @param usableScreen       the usable area of the item's screen, which must be non-empty
      */
-    record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, Rectangle usableScreenViewPx) { }
+    record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, UsableArea usableScreen) { }
 
     static Placed place(Rectangle itemBoundsViewPx, JComponent component, String text) {
         var itemOriginViewPx = itemBoundsViewPx.getLocation();
@@ -78,7 +78,7 @@ final class LintToolTipPlacement {
         var locationOnScreenViewPx = arrange(new Request(
             itemOnScreenViewPx,
             toolTip.getPreferredSize(),
-            UsableArea.of(component.getGraphicsConfiguration()).area()));
+            UsableArea.of(component.getGraphicsConfiguration())));
 
         return new Placed(toolTip, locationOnScreenViewPx);
     }
@@ -92,32 +92,20 @@ final class LintToolTipPlacement {
      *            above the usable screen's bottom; a tooltip that fits exactly goes below
      * @invariant below the item, the tooltip's top is the item's bottom; above it, the tooltip's
      *            bottom is the item's top; in both, the tooltip's left side is the item's left
-     *            side; all before the push onto the usable screen
-     * @invariant a tooltip no wider than the usable screen lies within it horizontally, and one
-     *            no taller lies within it vertically; on an axis where the tooltip is larger than
-     *            the usable screen, its top or left side is the usable screen's
-     * @invariant on an axis where the unpushed tooltip already lies within the usable screen, it
-     *            is not moved
+     *            side; all before the move onto the usable screen
+     * @invariant the result is the location of the tooltip's rectangle, placed below or above the
+     *            item, after {@link UsableArea#clamp}
      */
     static Point arrange(Request request) {
         var itemViewPx = request.itemOnScreenViewPx();
         var sizeViewPx = request.toolTipSizeViewPx();
-        var usableViewPx = request.usableScreenViewPx();
+        var usableScreen = request.usableScreen();
+        var usableViewPx = usableScreen.area();
         var itemBottomYViewPx = itemViewPx.y + itemViewPx.height;
-        var usableBottomYViewPx = usableViewPx.y + usableViewPx.height;
-        var fitsBelow = itemBottomYViewPx + sizeViewPx.height <= usableBottomYViewPx;
-        var unpushedYViewPx = fitsBelow ? itemBottomYViewPx : itemViewPx.y - sizeViewPx.height;
+        var fitsBelow = itemBottomYViewPx + sizeViewPx.height <= usableViewPx.y + usableViewPx.height;
+        var yViewPx = fitsBelow ? itemBottomYViewPx : itemViewPx.y - sizeViewPx.height;
+        var toolTipViewPx = new Rectangle(new Point(itemViewPx.x, yViewPx), sizeViewPx);
 
-        var xViewPx = pushOnto(
-            itemViewPx.x, usableViewPx.x, usableViewPx.x + usableViewPx.width - sizeViewPx.width);
-        var yViewPx = pushOnto(unpushedYViewPx, usableViewPx.y, usableBottomYViewPx - sizeViewPx.height);
-
-        return new Point(xViewPx, yViewPx);
+        return usableScreen.clamp(toolTipViewPx).getLocation();
     }
-
-    /** The result is {@code minViewPx} when the range is empty because the tooltip is larger than the screen. */
-    private static int pushOnto(int positionViewPx, int minViewPx, int maxViewPx) {
-        return Math.max(minViewPx, Math.min(positionViewPx, maxViewPx));
-    }
-
 }

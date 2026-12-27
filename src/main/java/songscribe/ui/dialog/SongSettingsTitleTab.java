@@ -302,7 +302,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         section.add(Gap.LARGE.vertical());
         section.add(createTakePanel());
 
-        UIUtils.setFlexibleWidth(section);
+        UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 
@@ -330,7 +330,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
             )
         ));
 
-        UIUtils.setFlexibleWidth(section);
+        UIUtils.flexWidthAtPreferredHeight(section);
         return section;
     }
 

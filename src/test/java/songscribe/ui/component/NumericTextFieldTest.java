@@ -28,17 +28,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
-import songscribe.ui.UIUtils;
+import songscribe.ui.component.EditFilter.Signal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 
-/** Which writes a {@link NumericTextField} lets into its text. */
 class NumericTextFieldTest extends UnitTest {
 
     private static final Columns COLUMNS = new Columns(4);
@@ -48,24 +43,17 @@ class NumericTextFieldTest extends UnitTest {
     private static final String BEFORE = "1234";
     private static final int WRITTEN_NUMBER = 50;
 
-    /** Records the filter's beeps, and keeps them from sounding on the computer that runs the tests. */
     @SuppressWarnings("NullAway.Init")
-    private MockedStatic<UIUtils> silencedUtils;
+    private RecordedBeep recordedBeep;
 
     @BeforeEach
-    void silenceBeep() {
-        silencedUtils = mockStatic(UIUtils.class);
+    void recordBeep() {
+        recordedBeep = new RecordedBeep();
     }
 
     @AfterEach
     void restoreBeep() {
-        silencedUtils.close();
-    }
-
-    private enum Signal {
-        BEEP,
-
-        SILENT
+        recordedBeep.close();
     }
 
     private record WriteCase(String description, Consumer<NumericTextField> write, String expected, Signal signal) {
@@ -130,11 +118,11 @@ class NumericTextFieldTest extends UnitTest {
         var field = new NumericTextField(COLUMNS, () -> RANGE, MAX_CHARS);
         field.setText(BEFORE);
         field.setCaretPosition(BEFORE.length());
-        silencedUtils.clearInvocations();
+        recordedBeep.forget();
 
         testCase.write().accept(field);
 
         assertThat(field.getText()).isEqualTo(testCase.expected());
-        silencedUtils.verify(UIUtils::beep, testCase.signal() == Signal.BEEP ? times(1) : never());
+        recordedBeep.assertSignal(testCase.signal());
     }
 }

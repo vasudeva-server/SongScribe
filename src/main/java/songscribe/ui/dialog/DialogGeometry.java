@@ -45,15 +45,17 @@ public record DialogGeometry(Point location, @Nullable Dimension size) {
      *               has
      */
     void applyTo(JDialog window) {
+        var packedSize = window.getSize();
+        Rectangle bounds;
+
         if (window.isResizable() && size != null) {
-            var packedSize = window.getSize();
             var width = Math.max(packedSize.width, size.width);
             var height = Math.max(packedSize.height, size.height);
-            var bounds = new Rectangle(location, new Dimension(width, height));
-            window.setBounds(UsableArea.at(bounds.getLocation()).clamp(bounds));
+            bounds = new Rectangle(location, new Dimension(width, height));
         } else {
-            var bounds = new Rectangle(location, window.getSize());
-            window.setLocation(UsableArea.at(bounds.getLocation()).clamp(bounds).getLocation());
+            bounds = new Rectangle(location, packedSize);
         }
+
+        window.setBounds(UsableArea.at(location).clamp(bounds));
     }
 }

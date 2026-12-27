@@ -23,33 +23,28 @@ package songscribe.ui.component;
 import javax.swing.Action;
 import javax.swing.JToggleButton;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.Toolbar;
 
 public class ToolbarToggleButton extends JToggleButton {
 
-    public ToolbarToggleButton(@Nullable UIAction action) {
+    public ToolbarToggleButton(UIAction action) {
         super(action);
+        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
+    }
+
+    protected ToolbarToggleButton() {
         Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
     }
 
     @Override
     protected void configurePropertiesFromAction(Action a) {
-        if (a instanceof UIAction uiAction) {
-            uiAction.configureButton(this);
-        } else {
-            super.configurePropertiesFromAction(a);
-        }
+        ((UIAction) a).configureButton(this);
     }
 
     @Override
     protected void actionPropertyChanged(Action action, String propertyName) {
         super.actionPropertyChanged(action, propertyName);
-
-        if (action instanceof UIAction uiAction) {
-            uiAction.buttonDidFollow(this, propertyName);
-        }
+        ((UIAction) action).showPropertyChange(this, propertyName);
     }
 }

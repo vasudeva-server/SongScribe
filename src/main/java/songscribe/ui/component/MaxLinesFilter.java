@@ -31,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.LineBudget;
 import songscribe.dom.TextRule;
-import songscribe.ui.UIUtils;
 
 /**
  * A filter that holds its document to a fixed number of lines, of which only the last may be
@@ -70,7 +69,7 @@ public final class MaxLinesFilter extends EditFilter {
     }
 
     @Override
-    protected void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
+    protected Signal applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
         var doc = fb.getDocument();
 
         // The document needs no such change, because everything written into it comes through
@@ -83,7 +82,7 @@ public final class MaxLinesFilter extends EditFilter {
         // field.
         if (budget.allowsWhileEditing(prospective)) {
             accept(fb, normalized);
-            return;
+            return Signal.SILENT;
         }
 
         var folded = budget.foldWhileEditing(prospective);
@@ -91,15 +90,15 @@ public final class MaxLinesFilter extends EditFilter {
         // Nothing to preserve, so nothing goes in: the fold exists to keep text a refusal
         // would lose.
         if (isOnlyLineBreaks(normalized.text()) || isLostIn(folded, normalized, doc)) {
-            UIUtils.beep();
-            return;
+            return Signal.BEEP;
         }
 
         // Each correction is an edit of its own, because one replacement across several corrections
         // moves the caret off the inserted text.
         accept(fb, normalized);
         correctTo(fb, folded, normalized.attrs());
-        UIUtils.beep();
+
+        return Signal.BEEP;
     }
 
     private boolean isLostIn(String folded, ProposedEdit edit, Document doc) throws BadLocationException {

@@ -96,7 +96,7 @@ class PreviewTest extends E2ETest {
     private static final String TEXT_PROPERTY = "text";
 
     /** Far longer than the rest after which the app hides the pointer. */
-    private static final int CURSOR_HIDE_TIMEOUT_MS = 3_000;
+    private static final int CURSOR_CHANGE_TIMEOUT_MS = 3_000;
 
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
@@ -123,13 +123,24 @@ class PreviewTest extends E2ETest {
             public boolean test() {
                 return isPointerHidden();
             }
-        }, Timeout.timeout(CURSOR_HIDE_TIMEOUT_MS));
+        }, Timeout.timeout(CURSOR_CHANGE_TIMEOUT_MS));
 
-        // No pause after this move, which would outlast the rest that hides the pointer again.
-        app.robot().moveMouse(score.insertionPoint(FIRST_LINE, SECOND_STEP));
-        app.robot().waitForIdle();
+        var points = List.of(
+            score.insertionPoint(FIRST_LINE, SECOND_STEP),
+            score.insertionPoint(FIRST_LINE, THIRD_STEP));
 
-        assertThat(isPointerHidden()).as("a move shows the pointer again").isFalse();
+        Pause.pause(new Condition("a move shows the pointer again") {
+            private int moveCount = 0;
+
+            @Override
+            public boolean test() {
+                // Each check moves the mouse, because the app hides the pointer again after a short rest.
+                app.robot().moveMouse(points.get(moveCount++ % points.size()));
+                app.robot().waitForIdle();
+
+                return !isPointerHidden();
+            }
+        }, Timeout.timeout(CURSOR_CHANGE_TIMEOUT_MS));
     }
 
     private boolean isPointerHidden() {

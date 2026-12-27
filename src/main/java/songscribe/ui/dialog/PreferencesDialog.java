@@ -402,29 +402,25 @@ public class PreferencesDialog extends BaseDialog {
     private final class InstrumentsTab extends Tab {
 
         private enum ScaleState {
-            STOPPED(
+            STOPPED(new Keys(
                 "Button.background",
                 Strings.LABEL_PREFS_PLAY_SCALE,
                 Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE,
                 Strings.TOOLTIP_PLAY_INSTRUMENT
-            ),
-            PLAYING(
+            )),
+            PLAYING(new Keys(
                 "ToggleButton.toolbar.selectedBackground",
                 Strings.LABEL_PREFS_STOP_SCALE,
                 Strings.TOOLTIP_STOP_INSTRUMENT_TITLE,
                 Strings.TOOLTIP_STOP_INSTRUMENT
-            );
+            ));
 
-            private final String backgroundColorKey;
-            private final String labelKey;
-            private final String tooltipTitleKey;
-            private final String tooltipKey;
+            private record Keys(String backgroundColor, String label, String tooltipTitle, String tooltipBody) {}
 
-            ScaleState(String backgroundColorKey, String labelKey, String tooltipTitleKey, String tooltipKey) {
-                this.backgroundColorKey = backgroundColorKey;
-                this.labelKey = labelKey;
-                this.tooltipTitleKey = tooltipTitleKey;
-                this.tooltipKey = tooltipKey;
+            private final Keys keys;
+
+            ScaleState(Keys keys) {
+                this.keys = keys;
             }
 
             static ScaleState of(boolean playing) {
@@ -432,19 +428,19 @@ public class PreferencesDialog extends BaseDialog {
             }
 
             Color background() {
-                return UIManager.getColor(backgroundColorKey);
+                return UIManager.getColor(keys.backgroundColor());
             }
 
             String labelText() {
-                return Strings.get(labelKey);
+                return Strings.get(keys.label());
             }
 
             String tooltipTitle() {
-                return Strings.get(tooltipTitleKey);
+                return Strings.get(keys.tooltipTitle());
             }
 
             String tooltip() {
-                return Strings.get(tooltipKey);
+                return Strings.get(keys.tooltipBody());
             }
         }
 

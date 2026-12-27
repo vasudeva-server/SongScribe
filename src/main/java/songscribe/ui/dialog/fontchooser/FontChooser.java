@@ -26,7 +26,6 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
-import javax.swing.UIManager;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.ListSelectionListener;
 
@@ -34,6 +33,7 @@ import com.uber.nullaway.annotations.Initializer;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.font.InstalledFonts;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.listeners.FamilyListSelectionListener;
@@ -80,7 +80,7 @@ public class FontChooser extends JPanel implements FontContainer {
             new Font(
                 Font.SANS_SERIF,
                 Font.PLAIN,
-                UIManager.getFont("Label.font").getSize()
+                InstalledFonts.labelFont().getSize()
             ),
             bindings
         );

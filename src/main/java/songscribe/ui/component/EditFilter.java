@@ -30,6 +30,8 @@ import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.UIUtils;
+
 /**
  * A document filter that judges each insertion and replacement as one {@link ProposedEdit}. A
  * removal is not judged.
@@ -55,6 +57,12 @@ abstract class EditFilter extends DocumentFilter {
         ProposedEdit withText(String replacement) {
             return new ProposedEdit(offset, length, replacement, attrs);
         }
+    }
+
+    /** What the user hears after an edit. */
+    enum Signal {
+        SILENT,
+        BEEP
     }
 
     /** @param component its document is an {@link AbstractDocument} */
@@ -90,14 +98,19 @@ abstract class EditFilter extends DocumentFilter {
             return;
         }
 
-        applyEdit(fb, new ProposedEdit(offset, length, text, attrs));
+        if (applyEdit(fb, new ProposedEdit(offset, length, text, attrs)) == Signal.BEEP) {
+            UIUtils.beep();
+        }
     }
 
     /**
      * An implementation puts {@code edit} in through {@link #accept}, changed or not, or refuses it
-     * by not calling that. It beeps when it refuses the edit.
+     * by not calling that.
+     *
+     * @return {@link Signal#BEEP} when the edit was refused, or when it went in changed in a way that
+     *     the user should notice
      */
-    protected abstract void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException;
+    protected abstract Signal applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException;
 
     protected final void accept(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
         super.replace(fb, edit.offset(), edit.length(), edit.text(), edit.attrs());

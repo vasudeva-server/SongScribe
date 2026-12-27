@@ -62,7 +62,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
     @Override
     public void mouseClicked(MouseEvent e) {
-        if (!UIUtils.isLeftClick(e)) {
+        if (!UIUtils.isLeftButton(e)) {
             return;
         }
 
@@ -73,7 +73,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
     @Override
     public void mousePressed(MouseEvent e) {
-        if (!UIUtils.isLeftClick(e)) {
+        if (!UIUtils.isLeftButton(e)) {
             return;
         }
 
@@ -125,9 +125,7 @@ public final class ScoreInputHandler extends KeyAdapter
                 // a second Escape then falls through to the deselect below.
                 EditModeManager.getInsertionPointMode().cancel();
             } else if (callback.isInSelectMode()) {
-                if (!callback.isEditingText()) {
-                    callback.clearSelection();
-                }
+                callback.clearSelection();
             }
         }
     }

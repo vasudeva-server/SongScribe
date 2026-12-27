@@ -28,10 +28,12 @@ import songscribe.util.GraphicUtils;
 public class StaffAnnotationPopupButton extends PopupMenuButton {
 
     public StaffAnnotationPopupButton() {
-        super(Actions.STAFF_ANNOTATION_ACTIONS, null);
+        super(
+            Actions.STAFF_ANNOTATION_ACTIONS,
+            null,
+            ToolTip.of(new ToolTip.Section(
+                Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS)))
+        );
         setIcon(GraphicUtils.getScaledThemedSVGIcon("plus.svg", 20));
-        setToolTipText(ToolTip.of(new ToolTip.Section(
-            Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), null, Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS)
-        )).html());
     }
 }

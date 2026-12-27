@@ -100,9 +100,14 @@ public record ToolTip(List<Section> sections) {
      * One part of a tooltip. The heading and the description are plain text, shown as
      * {@link UIUtils#plainTextHtml} shows it.
      *
-     * @param accelerator {@code null} for none
+     * @param accelerator shown as the platform writes it, its modifiers before its key;
+     *     {@code null} for none
      */
     public record Section(String heading, @Nullable KeyStroke accelerator, String description) {
+
+        public Section(String heading, String description) {
+            this(heading, null, description);
+        }
 
         private String html() {
             var html = "<strong>" + UIUtils.plainTextHtml(heading) + "</strong>";
@@ -120,8 +125,6 @@ public record ToolTip(List<Section> sections) {
     /**
      * One instance serves every component, so a pointer that moves from one such component into
      * another keeps the delay held and restores the delay that was in force before the first.
-     * Swing sends no exit to a component removed under the pointer; the delay then stays held
-     * until the pointer exits the next such component it enters.
      */
     private static final class ToolTipHold extends MouseAdapter {
 

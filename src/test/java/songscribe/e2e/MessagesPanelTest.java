@@ -639,7 +639,7 @@ class MessagesPanelTest extends E2ETest {
     }
 
     private AbstractButton messagesButton() {
-        return app.findButtonByName(Actions.TOGGLE_MESSAGES_ACTION.getActionCommand());
+        return app.requireButtonOf(Actions.TOGGLE_MESSAGES_ACTION);
     }
 
     private BufferedImage referenceIcon(ReportStatus status) {

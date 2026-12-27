@@ -121,22 +121,23 @@ public final class LyricEditor extends BaseTextField {
          * Transliterated Sanskrit lyrics need it constantly, and no keyboard layout in common use
          * types it directly.
          */
-        LONG_A("key ALT-A", "ā", "Ā"),
+        LONG_A("key ALT-A", new Cases("ā", "Ā")),
 
         /**
          * Transliterated Bengali lyrics need it, and on the US macOS layout Option-N is a dead key
          * that waits for a second keystroke instead of typing the character directly.
          */
-        N_TILDE("key ALT-N", "ñ", "Ñ");
+        N_TILDE("key ALT-N", new Cases("ñ", "Ñ"));
+
+        /** The two forms of one letter. */
+        private record Cases(String small, String capital) {}
 
         private final String logLabel;
-        private final String small;
-        private final String capital;
+        private final Cases cases;
 
-        AccentedLetter(String logLabel, String small, String capital) {
+        AccentedLetter(String logLabel, Cases cases) {
             this.logLabel = logLabel;
-            this.small = small;
-            this.capital = capital;
+            this.cases = cases;
         }
     }
 
@@ -511,24 +512,26 @@ public final class LyricEditor extends BaseTextField {
      */
     private final class FirstWordFilter extends EditFilter {
         @Override
-        protected void applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
+        protected Signal applyEdit(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
             var text = edit.text();
             trace("filter edit: offset={} length={} text='{}' sel={}..{} caret={}",
                 edit.offset(), edit.length(), text, getSelectionStart(), getSelectionEnd(), getCaretPosition());
 
             if (text.isEmpty()) {
                 accept(fb, edit);
-                return;
+                return Signal.SILENT;
             }
 
             var candidate = text.length() > 1 ? edit.withText(firstWordOf(text)) : edit;
 
             if (!candidate.fitsIn(fb.getDocument(), MAX_LENGTH_CHARS)) {
-                reject("the edit would exceed " + MAX_LENGTH_CHARS + " characters");
-                return;
+                traceRejection("the edit would exceed " + MAX_LENGTH_CHARS + " characters");
+                return Signal.BEEP;
             }
 
             accept(fb, candidate);
+
+            return Signal.SILENT;
         }
     }
 
@@ -617,7 +620,7 @@ public final class LyricEditor extends BaseTextField {
         event.consume();
         dropNextTypedChar = true;
         logState(letter.logLabel);
-        replaceSelection(event.isShiftDown() ? letter.capital : letter.small);
+        replaceSelection(event.isShiftDown() ? letter.cases.capital() : letter.cases.small());
     }
 
     /**
@@ -816,11 +819,14 @@ public final class LyricEditor extends BaseTextField {
     }
 
     private void reject(String reason) {
+        traceRejection(reason);
+        UIUtils.beep();
+    }
+
+    private void traceRejection(String reason) {
         if (LogUtils.isTracingLyrics(LOG)) {
             logState("reject (" + reason + ')');
         }
-
-        UIUtils.beep();
     }
 
     /**

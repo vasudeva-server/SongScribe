@@ -31,71 +31,47 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
 import songscribe.dom.LineBudget;
-import songscribe.ui.UIUtils;
+import songscribe.ui.component.EditFilter.Signal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 
 class MaxLinesFilterTest extends UnitTest {
 
     private static final LineBudget TWO_LINES = new LineBudget(2);
 
-    /**
-     * Records the filter's beeps, and keeps them from sounding on the computer that runs the tests.
-     * It acts only on the event thread, because a static mock acts only on the thread that opened it.
-     */
     @SuppressWarnings("NullAway.Init")
-    private MockedStatic<UIUtils> silencedUtils;
+    private RecordedBeep recordedBeep;
 
     @BeforeEach
-    void silenceBeep() throws Throwable {
-        onEventThread(() -> silencedUtils = mockStatic(UIUtils.class));
+    void recordBeep() throws Throwable {
+        onEventThread(() -> recordedBeep = new RecordedBeep());
     }
 
     @AfterEach
     void restoreBeep() throws Throwable {
-        onEventThread(() -> silencedUtils.close());
+        onEventThread(() -> recordedBeep.close());
     }
 
     /**
-     * @param selected        the part of {@code before} that the insertion replaces, or where it goes
-     *                        in when empty
-     * @param textBeforeCaret the text ahead of the caret afterwards, or {@code null} when the case
-     *                        does not check the caret
+     * @param selected the part of {@code before} that the insertion replaces, or where it goes in
+     *                 when empty
      */
     private record InsertionCase(
         String description,
         String before,
         Selected selected,
         String inserted,
-        String expected,
-        Signal signal,
-        @Nullable String textBeforeCaret
+        Outcome outcome
     ) {
 
-        InsertionCase(
-            String description,
-            String before,
-            Selected selected,
-            String inserted,
-            String expected,
-            Signal signal
-        ) {
-            this(description, before, selected, inserted, expected, signal, null);
+        @Override
+        public String toString() {
+            return description;
         }
-    }
-
-    private enum Signal {
-        BEEP,
-
-        SILENT
     }
 
     private record Selected(int start, int end) {
@@ -105,94 +81,120 @@ class MaxLinesFilterTest extends UnitTest {
         }
     }
 
+    private sealed interface Outcome {
+
+        /** The text stays as it was, and the filter beeps. */
+        record Refused() implements Outcome {}
+
+        /** The two texts together are the whole text afterwards. */
+        record GoesIn(String textBeforeCaret, String textAfterCaret, Signal signal) implements Outcome {}
+    }
+
     static Stream<InsertionCase> insertionCases() {
         var atStart = Selected.none(0);
+        var refused = new Outcome.Refused();
 
         return Stream.of(
-            new InsertionCase("a space in an empty field stays", "", atStart, " ", " ", Signal.SILENT),
+            new InsertionCase(
+                "a space in an empty field stays",
+                "",
+                atStart,
+                " ",
+                new Outcome.GoesIn(" ", "", Signal.SILENT)
+            ),
             new InsertionCase(
                 "a break after the first line stays",
                 "One",
                 Selected.none("One".length()),
                 "\n",
-                "One\n",
-                Signal.SILENT
+                new Outcome.GoesIn("One\n", "", Signal.SILENT)
             ),
             new InsertionCase(
                 "a space on the empty last line stays",
                 "One\n",
                 Selected.none("One\n".length()),
                 " ",
-                "One\n ",
-                Signal.SILENT
+                new Outcome.GoesIn("One\n ", "", Signal.SILENT)
             ),
-            new InsertionCase("a break ahead of the only line is refused", "One", atStart, "\n", "One", Signal.BEEP),
-            new InsertionCase("a break in an empty field is refused", "", atStart, "\n", "", Signal.BEEP),
-            new InsertionCase("a blank line ahead of the only line is refused", "One", atStart, " \n", "One", Signal.BEEP),
+            new InsertionCase("a break ahead of the only line is refused", "One", atStart, "\n", refused),
+            new InsertionCase("a break in an empty field is refused", "", atStart, "\n", refused),
+            new InsertionCase("a blank line ahead of the only line is refused", "One", atStart, " \n", refused),
             new InsertionCase(
                 "a break past the limit is refused",
                 "One\nTwo",
                 Selected.none("One".length()),
                 "\n",
-                "One\nTwo",
-                Signal.BEEP
+                refused
             ),
             new InsertionCase(
                 "a space in place of the first line is refused",
                 "One\nTwo",
                 new Selected(0, "One".length()),
                 " ",
-                "One\nTwo",
-                Signal.BEEP
+                refused
             ),
-            new InsertionCase("text loses its blank first line", "", atStart, "\nOne", "One", Signal.BEEP),
             new InsertionCase(
-                "text loses its blank line in the middle", "", atStart, "One\n\nTwo", "One\nTwo", Signal.BEEP),
+                "text loses its blank first line",
+                "",
+                atStart,
+                "\nOne",
+                new Outcome.GoesIn("One", "", Signal.BEEP)
+            ),
             new InsertionCase(
-                "text past the limit joins the last line", "", atStart, "One\nTwo\nThree", "One\nTwo Three", Signal.BEEP),
+                "text loses its blank line in the middle",
+                "",
+                atStart,
+                "One\n\nTwo",
+                new Outcome.GoesIn("One\nTwo", "", Signal.BEEP)
+            ),
             new InsertionCase(
-                "a foreign line break goes in as a line feed", "", atStart, "One\u2028Two", "One\nTwo", Signal.SILENT),
+                "text past the limit joins the last line",
+                "",
+                atStart,
+                "One\nTwo\nThree",
+                new Outcome.GoesIn("One\nTwo Three", "", Signal.BEEP)
+            ),
+            new InsertionCase(
+                "a foreign line break goes in as a line feed",
+                "",
+                atStart,
+                "One\u2028Two",
+                new Outcome.GoesIn("One\nTwo", "", Signal.SILENT)
+            ),
             new InsertionCase(
                 "text with a break ahead of an existing one keeps the text and joins the later line",
                 "One\nTwo",
                 Selected.none("O".length()),
                 "x\n",
-                "Ox\nne Two",
-                Signal.BEEP,
-                "Ox\n"
+                new Outcome.GoesIn("Ox\n", "ne Two", Signal.BEEP)
             ),
             new InsertionCase(
                 "text with a break ahead of an existing one keeps the caret after the text",
                 "One\nTwo",
                 Selected.none("One".length()),
                 "x\ny",
-                "Onex\ny Two",
-                Signal.BEEP,
-                "Onex\ny"
+                new Outcome.GoesIn("Onex\ny", " Two", Signal.BEEP)
             ),
             new InsertionCase(
                 "a space and a break at the end of the last line keep only the space",
                 "One\nTwo",
                 Selected.none("One\nTwo".length()),
                 " \n",
-                "One\nTwo ",
-                Signal.BEEP
+                new Outcome.GoesIn("One\nTwo ", "", Signal.BEEP)
             ),
             new InsertionCase(
                 "a break over a selected break and line stays",
                 "One\nTwo",
                 new Selected("One".length(), "One\nTwo".length()),
                 "\n",
-                "One\n",
-                Signal.SILENT
+                new Outcome.GoesIn("One\n", "", Signal.SILENT)
             ),
             new InsertionCase(
                 "text over a selected line joins it past the limit",
                 "One\nTwo",
                 new Selected("One\n".length(), "One\nTwo".length()),
                 "x\ny",
-                "One\nx y",
-                Signal.BEEP
+                new Outcome.GoesIn("One\nx y", "", Signal.BEEP)
             )
         );
     }
@@ -203,19 +205,22 @@ class MaxLinesFilterTest extends UnitTest {
         onEventThread(() -> {
             var area = limitedArea(testCase.before());
             area.select(testCase.selected().start(), testCase.selected().end());
-            silencedUtils.clearInvocations();
+            recordedBeep.forget();
 
             area.replaceSelection(testCase.inserted());
 
-            assertThat(area.getText()).isEqualTo(testCase.expected());
-            silencedUtils.verify(UIUtils::beep, testCase.signal() == Signal.BEEP ? times(1) : never());
-
-            var textBeforeCaret = testCase.textBeforeCaret();
-
-            if (textBeforeCaret != null) {
-                assertThat(area.getText(0, area.getCaretPosition()))
-                    .as("the text before the caret")
-                    .isEqualTo(textBeforeCaret);
+            switch (testCase.outcome()) {
+                case Outcome.Refused() -> {
+                    assertThat(area.getText()).isEqualTo(testCase.before());
+                    recordedBeep.assertSignal(Signal.BEEP);
+                }
+                case Outcome.GoesIn(var textBeforeCaret, var textAfterCaret, var signal) -> {
+                    assertThat(area.getText()).isEqualTo(textBeforeCaret + textAfterCaret);
+                    assertThat(area.getText(0, area.getCaretPosition()))
+                        .as("the text before the caret")
+                        .isEqualTo(textBeforeCaret);
+                    recordedBeep.assertSignal(signal);
+                }
             }
         });
     }

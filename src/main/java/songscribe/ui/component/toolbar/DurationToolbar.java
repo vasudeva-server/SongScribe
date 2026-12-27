@@ -39,11 +39,7 @@ public class DurationToolbar extends Toolbar {
             var button = new StickyToggleButton(action);
             add(button);
 
-            if (
-                action
-                    .getActionCommand()
-                    .equals(Actions.QUARTER_NOTE_ACTION.getActionCommand())
-            ) {
+            if (action == Actions.QUARTER_NOTE_ACTION) {
                 defaultButton = button;
             }
         }
