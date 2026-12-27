@@ -35,26 +35,31 @@ changes `develop`. Load a deferred tool with `ToolSearch` first.
    commands of item 3 and item 4 that start with `./scripts` or `worktree` to the same
    tab, with its `tab_id`, each when the tab is back at its prompt.
 3. **Close the IDE project.** The script takes over the screen and the mouse for a
-   moment. First, find out if the screen is locked or the display is asleep. Run this
+   moment. **Always ask the user for permission before you run it, and wait for the
+   answer.** This applies to each run, also a second run after an error and a run that tests
+   the script. The permission is for this close only. When the user says no, stop, and leave
+   the worktree and the session as they are.
+
+   Before you ask, find out if the screen is locked or the display is asleep. Run this
    command with `Bash`, in the root of this checkout:
 
    ```bash
    bash -c 'source scripts/user-is-away.sh; if is_screen_locked || is_display_asleep; then echo away; else echo present; fi'
    ```
 
-   **When it prints `away`, ask the user for permission to close the project, and
-   wait for the answer.** In the question, say that a locked screen needs the user to
-   unlock it first, because no script here can unlock it. The permission is for this close only. When the user says no,
-   stop, and leave the worktree and the session as they are.
+   When it prints `away`, say in the question that a locked screen needs the user to
+   unlock it first, because no script here can unlock it.
 
-   The argument of the script is the name of the directory of the worktree:
+   The argument of the script is the directory of the worktree, which is the current directory
+   of the tab:
 
    ```bash
-   ./scripts/close-ide-project.sh design-pass-<row>
+   ./scripts/close-ide-project.sh .
    ```
 
-   The script brings IntelliJ IDEA to the front for a moment. It reports no error when it finds no
-   window of that project. When it prints an error, say what it printed, and stop.
+   The script brings IntelliJ IDEA to the front for a moment, and opens the project first when it
+   is not open. When it prints an error, the project is possibly still open: say what it printed,
+   and stop.
 4. **Merge.**
 
    ```bash
