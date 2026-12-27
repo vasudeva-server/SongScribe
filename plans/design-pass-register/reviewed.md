@@ -28,9 +28,12 @@ reviewed.
 - `ui/playback`: `NotePreview`, `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
-  `DialogGeometryStore`, `DialogOps`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
+  `DialogGeometryStore`, `DialogOps`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
   `MetronomeDialogController`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
-  `OtherValuePrompt`, `SingleValueController`, `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
+  `OtherValuePrompt`, `SingleValueController`, `SongSettings`, `SongSettingsAttributionTab`, `SongSettingsController`,
+  `SongSettingsDateInputRow`, `SongSettingsDialog`, `SongSettingsFontTab`, `SongSettingsInput`,
+  `SongSettingsPreviewPadding`, `SongSettingsPreviewRow`, `SongSettingsPreviewSection`, `SongSettingsTitleTab`,
+  `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
 - `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
@@ -58,7 +61,7 @@ reviewed.
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
   `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
   `LintMarkGeometry`, `EditFitGate`, `HitRegionBuilder`, `InsertionPlacement`, `KeyEditFitCalculator`,
-  `LayoutElementMemo`, `LayoutHitTester`, `LyricEditFitCalculator`, `MeasuredLine`, `PreviewPlacement`, `PreviewSlot`,
+  `LayoutElementMemo`, `LayoutHitTester`, `LyricFitCalculator`, `MeasuredLine`, `PreviewPlacement`, `PreviewSlot`,
   `SweepRange`, `SweepRange.Band`, `LayoutEngine`, `BeamLayout`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`

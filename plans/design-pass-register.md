@@ -238,7 +238,6 @@ table, never up the numbers.
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
-| 23g | Song settings | `ui/dialog`: `SongSettingsDialog`, `SongSettingsController`, `SongSettingsInput`, `SongSettingsOutput`, `LyricsContext`, `SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`, `SongSettingsDateInputRow`, `SongSettingsLayout`, `FontSettingRow` | 🔄 | Dialogs | *Independent.* `SongSettingsDialog` extends `StandardDialog`, and the controller extends `DialogController` (23b). The controller reads `LyricEditFitCalculator` (18o), and the attribution tab reads `AttributionRenderer` (19j). The tabs read `TitleKind` and `TitlePreview` (25f). `FontSettingRow` reads `FontDialog`, whose row, 23f, no pass takes. |
 | 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | Dialogs | *Independent.* It extends `BaseDialog` (23a) directly, with no `DialogOps`. It writes `Prefs` (28a), and it reads `TickSlider` (25d) and `Appearance` (26f3). *Up the table:* `MidiController` and `PlaybackVolume` (26f10), and `PlaybackController` (26f11). |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
 | 23j | File chooser | `ui/dialog`: `PlatformFileDialog`, `PropertiesStateStore` | ⏳ | Dialogs | *Independent.* `PlatformFileDialog` reads `SongFormat`. `MainFrame` is the only caller of both types. |
@@ -272,5 +271,5 @@ completed is deleted.
 ## Blockers
 
 **None.** Every track that held a pass back has landed on `develop`: the dialog
-redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Passes 23g
+redesign, and the `ui-dialog-interface` track that owned `ui/dialog`. Passes 23h
 to 23j begin on the package that track left behind.

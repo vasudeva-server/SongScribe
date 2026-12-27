@@ -749,6 +749,23 @@ the reason for it is still in hand.
   action must keep `Flag.REQUIRES_SINGLE_SELECTION`, and must not be enabled for a selected line. The openers stay on
   `AttachmentDialogController`: do not move one to the controller of its mark, because the lookup of the selection is
   one rule for the three.
+- **→ Pass 24f, Pass 25s, Pass 25k.** `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way
+  in for a double-click on a part of the header. It asks the enabled state of the command, opens nothing when that is off, and
+  answers whether it opened the dialog. So `ScoreComponent.clicked` (25k) and `TitleComponent.openEditor` state no condition,
+  and `LineComponent.editDoubleClickedSongMark` (25s) answers what `openAt` answers. Add no condition beside a mouse
+  handler. `LineComponent.clicked` keeps its playback check, for the editors, the other dialogs and the insertion. The
+  factory of the action (24f) reads the song and the active script and gives them to `SongSettingsController`, which holds
+  no `MainFrame`.
+- **→ Pass 24f, Pass 26f11.** Pass 23g added `e2e/GraceEntryTest.testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog`
+  (24f) and `e2e/PlaybackTest.testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog` (26f11). Both are untriaged: their
+  subject is the refusal of `SongSettingsOpenAction.openAt`.
+- **→ Pass 25p.** `LyricFitCalculator` (`layout/LyricFitCalculator.java`), which `LyricEditor` reads, also holds the rule for a
+  new lyrics font, `fontFits`. `LyricMeasurement` has a factory from a font and one from a song. `LyricEditor` and
+  `ScoreView` use neither, because each holds cached font metrics.
+- **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
+  once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
+  open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
+  not run it.
 - **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
