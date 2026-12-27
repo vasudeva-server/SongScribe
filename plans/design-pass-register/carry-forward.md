@@ -557,9 +557,6 @@ the reason for it is still in hand.
 - **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:86-89`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
-- **→ Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
-  signature: each sign with its X from the left edge of the run, and the width of the run. `KeySignatureExtent` is
-  deleted. Walk no list of signs to add up a width or an X, and store no pair of keys to ask for them again.
 - **→ Pass 25r.** `e2e/LineOverlayTest.testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem` was added by pass
   19e and is untriaged.
 - **→ Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.inkBounds`,
@@ -697,12 +694,11 @@ the reason for it is still in hand.
   and so does `ChevronMenuButton`. Its `click()` (`:99`) shows the menu, or leaves it closed when the press of the
   same click closed it. It also gives a closed menu the colors of a new theme. Do not ask where the mouse is, and
   do not override `updateUI` for the popup, in a button.
-- **→ Pass 25w, Pass 25x, Pass 25y, Pass 23d, Pass 25e.** Pass 25d added e2e tests, which are untriaged for these rows:
+- **→ Pass 25w, Pass 25x, Pass 25y, Pass 23d.** Pass 25d added e2e tests, which are untriaged for these rows:
   `MenuButtonTest` (the barline button, 25x; the zoom percentage, 25y; the presets button of `AnnotationDialog`, 23d),
-  `LeafDrawingTest.testTheStatusBarAndTheToolbarDrawTheirSeparatorLines` (25j, 25w) and
-  `LeafDrawingTest.testTheGlyphsOfTheKeyAndBeatUnitItemsAreNotCutOff` (25e). No e2e test clicks the staff annotation
+  and `LeafDrawingTest.testTheStatusBarAndTheToolbarDrawTheirSeparatorLines` (25j, 25w). No e2e test clicks the staff annotation
   button or the tuplet button.
-- **→ Pass 25e, Pass 25r, Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
+- **→ Pass 25r, Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
   of the ink of one line of text, and not a rectangle. `InkBounds.toRectangle()` is for a reader that joins the ink with
   other geometry. `DurationListCellRenderer` and `KeyCellRenderer` read it.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as

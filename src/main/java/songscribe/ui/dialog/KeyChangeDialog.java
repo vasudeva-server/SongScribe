@@ -19,8 +19,6 @@
  */
 package songscribe.ui.dialog;
 
-import javax.swing.JComboBox;
-
 import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.checks.TestName;
@@ -28,7 +26,6 @@ import songscribe.dom.Key;
 import songscribe.ui.KeyCellRenderer;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 /**
  * Names the key a change establishes: one combo over the fifteen keys, opened on the key
@@ -54,19 +51,13 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
     public KeyChangeDialog(MainFrame mainFrame, DialogOps<Key, Key> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_KEY_CHANGE_TITLE), ops);
 
-        // The fifteen keys are the whole domain and never vary by gesture, so the model
-        // is fixed here and populate() only chooses within it.
-        var keysCombo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
+        // The fifteen keys are the whole domain and never vary by gesture, so populate() only
+        // chooses within the combo's model.
+        var keysCombo = KeyCellRenderer.createCombo();
         keysCombo.setName(KEYS_COMBO);
         selectedKey = Controls.selectedItem(keysCombo);
 
         contentPanel.add(LabeledField.stacked(Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo));
-        keysCombo.setRenderer(new KeyCellRenderer());
-        UIUtils.forceLightModeCombo(keysCombo);
-
-        // A key cell is a staff-height glyph, so eight of them — Swing's fixed default — overflow
-        // a short display and under-fill a tall one.
-        UIUtils.fitPopupToScreen(keysCombo, KeyCellRenderer.cellHeightViewPx());
     }
 
     /**

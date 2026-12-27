@@ -29,8 +29,11 @@ import java.awt.font.GlyphVector;
 import java.awt.font.TextLayout;
 import java.util.EnumMap;
 import java.util.Map;
+import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 import songscribe.dom.Key;
 import songscribe.error.RuntimeError;
@@ -38,55 +41,51 @@ import songscribe.font.InkBounds;
 import songscribe.font.MusescoreIconFont;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.component.BaseLabel;
+import songscribe.util.UIUtils;
 
 /**
  * Renders a key-signature combo or list entry: a MusescoreIcon glyph beside
  * the key's display name.
  */
-public class KeyCellRenderer implements ListCellRenderer<Key> {
+public final class KeyCellRenderer implements ListCellRenderer<Key> {
 
     private static final float FONT_SIZE_PT = 120f;
 
     private static final Font FONT = MusescoreIconFont.font()
         .deriveFont(FONT_SIZE_PT);
 
+    private static final BaseLabel.CellColors SCORE_COLORS =
+        new BaseLabel.CellColors(Color.WHITE, Color.BLACK);
+
     // Written as escapes, not as the characters themselves: these are Private Use Area
     // codepoints that render as tofu or nothing outside the MusescoreIcon font, so an editor,
     // terminal or diff shows a literal here as an invisible or broken glyph. The escape is the
     // only form that stays readable and greppable everywhere.
-    private static final Map<Key, String> GLYPHS;
+    private static final String NO_ACCIDENTALS_GLYPH = "\uF377";
 
-    static {
-        var glyphs = new EnumMap<Key, String>(Key.class);
-        glyphs.put(Key.NO_ACCIDENTALS, "\uF377");
+    private static final String[] FLAT_GLYPHS = {
+        "\uF37F", "\uF380", "\uF381", "\uF382", "\uF383", "\uF384", "\uF385"
+    };
 
-        var flatGlyphs = new String[]{
-            "\uF37F", "\uF380", "\uF381", "\uF382", "\uF383", "\uF384", "\uF385"
-        };
+    private static final String[] SHARP_GLYPHS = {
+        "\uF378", "\uF379", "\uF37A", "\uF37B", "\uF37C", "\uF37D", "\uF37E"
+    };
 
-        var sharpGlyphs = new String[]{
-            "\uF378", "\uF379", "\uF37A", "\uF37B", "\uF37C", "\uF37D", "\uF37E"
-        };
+    private final Map<Key, KeyLabel> cells = new EnumMap<>(Key.class);
 
-        // Both arrays are indexed by accidental count, so every key but NO_ACCIDENTALS — already
-        // placed above — reads its glyph off the array its sign selects. Iterating the keys rather
-        // than the counts means a key with no glyph is caught here, at class load, instead of as a
-        // null cell during a render.
-        for (var key : Key.allKeys()) {
-            if (key == Key.NO_ACCIDENTALS) {
-                continue;
-            }
-
-            var accidentalGlyphs = key.isFlatKey() ? flatGlyphs : sharpGlyphs;
-            glyphs.put(key, accidentalGlyphs[key.accidentalCount() - 1]);
-        }
-
-        GLYPHS = Map.copyOf(glyphs);
+    private KeyCellRenderer() {
+        KeyLabel.CELL_CACHE.forEach((key, content) -> cells.put(key, new KeyLabel(content)));
     }
 
-    /** One height for every key: all cells are sized to the tallest glyph. */
-    public static int cellHeightViewPx() {
-        return KeyLabel.CELL_SIZE.height;
+    public static JComboBox<Key> createCombo() {
+        var combo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
+        combo.setRenderer(new KeyCellRenderer());
+        forceLightModeCombo(combo);
+
+        // A key cell is a staff-height glyph, so eight of them — Swing's fixed default — overflow
+        // a short display and under-fill a tall one.
+        UIUtils.fitPopupToScreen(combo, KeyLabel.CELL_SIZE.height);
+        return combo;
     }
 
     @Override
@@ -97,7 +96,39 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
         boolean isSelected,
         boolean cellHasFocus
     ) {
-        return new KeyLabel(value, list, index, isSelected);
+        var cell = cells.get(value);
+
+        if (cell == null) {
+            throw RuntimeError.exit("No render cell for key: " + value);
+        }
+
+        cell.applySelectionColors(list, isSelected);
+        return cell;
+    }
+
+    private static void forceLightModeCombo(JComboBox<?> combo) {
+        var background = UIUtils.hexRgb(SCORE_COLORS.background());
+        var foreground = UIUtils.hexRgb(SCORE_COLORS.foreground());
+
+        combo.setOpaque(true);
+
+        // These properties do not reach the popup rows, whose cells take their own colors.
+        combo.putClientProperty(
+            FlatClientProperties.STYLE,
+            "popupBackground: " + background + "; " +
+                "foreground: " + foreground + "; " +
+                "background: " + background + "; " +
+                "editableBackground: " + background
+        );
+    }
+
+    private static String glyphFor(Key key) {
+        if (key == Key.NO_ACCIDENTALS) {
+            return NO_ACCIDENTALS_GLYPH;
+        }
+
+        var accidentalGlyphs = key.isFlatKey() ? FLAT_GLYPHS : SHARP_GLYPHS;
+        return accidentalGlyphs[key.accidentalCount() - 1];
     }
 
     private static final class KeyLabel extends BaseLabel {
@@ -110,9 +141,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
         private static final Dimension CELL_SIZE;
 
         // GlyphVector and TextLayout are immutable once constructed for a fixed
-        // FRC, so precompute one per key and reuse across renders. Without
-        // this cache, every getListCellRendererComponent call would allocate a
-        // GlyphVector and a TextLayout.
+        // FRC, so precompute one per key and share it among all renderers.
         private record CellCache(
             GlyphVector glyphVector,
             InkBounds glyphInk,
@@ -129,15 +158,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             var maxLabelWidth = 0;
 
             for (var key : Key.allKeys()) {
-                var glyph = GLYPHS.get(key);
-
-                if (glyph == null) {
-                    // glyph absent from the font => missing font resource, not a bad-key bug
-                    throw RuntimeError.missingResource(
-                        "Missing glyph for key: " + key
-                    );
-                }
-
+                var glyph = glyphFor(key);
                 var glyphVector = TextMeasurement.glyphVector(glyph, FONT);
                 var glyphInk = TextMeasurement.inkBounds(glyph, FONT);
                 maxGlyphWidth = Math.max(maxGlyphWidth, glyphInk.width());
@@ -167,38 +188,24 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             CELL_SIZE = new Dimension(cellWidth, cellHeight);
         }
 
-        private final GlyphVector glyphVector;
-        private final InkBounds glyphInk;
-        private final TextLayout labelLayout;
+        private final CellCache content;
 
-        private KeyLabel(
-            Key key,
-            JList<?> list,
-            int index,
-            boolean isSelected
-        ) {
-            super("", list, index, isSelected);
+        private KeyLabel(CellCache content) {
+            this.content = content;
             setPreferredSize(CELL_SIZE);
-            setBackground(isSelected ? list.getSelectionBackground() : Color.WHITE);
-            setForeground(isSelected ? list.getSelectionForeground() : Color.BLACK);
+        }
 
-            var cache = CELL_CACHE.get(key);
-
-            if (cache == null) {
-                throw RuntimeError.exit(
-                    "No render cache for key: " + key
-                );
-            }
-
-            glyphVector = cache.glyphVector();
-            glyphInk = cache.glyphInk();
-            labelLayout = cache.labelLayout();
+        @Override
+        protected CellColors unselectedColors(JList<?> list) {
+            return SCORE_COLORS;
         }
 
         @Override
         public void paintComponent(Graphics g) {
             super.paintComponent(g);
             var g2 = (Graphics2D) g;
+            var glyphInk = content.glyphInk();
+            var labelLayout = content.labelLayout();
             // Use the glyph's ink (not advance width) for centering, since
             // the MusescoreIcon font has a large advance width unrelated to ink size.
             var contentXOffset = Math.max(0, (getWidth() - CELL_SIZE.width) / 2);
@@ -206,7 +213,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
                 + (GLYPH_BOX_WIDTH_VIEW_PX - glyphInk.width()) / 2
                 - glyphInk.leftBearing());
             var glyphY = (float) (CELL_PADDING_Y_VIEW_PX + glyphInk.aboveBaseline());
-            g2.drawGlyphVector(glyphVector, glyphX, glyphY);
+            g2.drawGlyphVector(content.glyphVector(), glyphX, glyphY);
 
             var labelX = (float) (contentXOffset + GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX);
             var labelY = (getHeight() + labelLayout.getAscent()

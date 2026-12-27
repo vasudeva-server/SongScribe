@@ -23,14 +23,15 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.util.EnumMap;
+import java.util.Map;
 import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteValue;
+import songscribe.error.RuntimeError;
 import songscribe.font.TextMeasurement;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
@@ -39,7 +40,7 @@ import songscribe.smufl.SMuFLGlyph;
  * A {@link ListCellRenderer} for {@link BeatUnit} values that paints SMuFL music glyphs.
  * Use {@link #createCombo(BeatUnit[])} to build a fully configured combo box.
  */
-public final class DurationListCellRenderer implements ListCellRenderer<Object> {
+public final class DurationListCellRenderer implements ListCellRenderer<BeatUnit> {
 
     private static final Font FONT = BravuraFont.font().deriveFont(24f);
     private static final int VERTICAL_PADDING_VIEW_PX = 8;
@@ -54,18 +55,12 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
         BASELINE_Y_VIEW_PX = VERTICAL_PADDING_VIEW_PX + (int) Math.ceil(ink.aboveBaseline());
     }
 
-    @Nullable
-    private NoteLabel cell;
+    private final Map<BeatUnit, NoteLabel> cells = new EnumMap<>(BeatUnit.class);
 
-    static SMuFLGlyph noteGlyphFor(BeatUnit unit) {
-        return switch (unit.noteValue()) {
-            case WHOLE -> SMuFLGlyph.NOTE_WHOLE;
-            case HALF -> SMuFLGlyph.NOTE_HALF_UP;
-            case QUARTER -> SMuFLGlyph.NOTE_QUARTER_UP;
-            case EIGHTH -> SMuFLGlyph.NOTE_8TH_UP;
-            case SIXTEENTH -> SMuFLGlyph.NOTE_16TH_UP;
-            case THIRTY_SECOND -> SMuFLGlyph.NOTE_32ND_UP;
-        };
+    public DurationListCellRenderer() {
+        for (var duration : BeatUnit.values()) {
+            cells.put(duration, new NoteLabel(duration));
+        }
     }
 
     public static JComboBox<BeatUnit> createCombo(BeatUnit[] values) {
@@ -77,47 +72,34 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
 
     @Override
     public Component getListCellRendererComponent(
-        JList list,
-        Object value,
+        JList<? extends BeatUnit> list,
+        BeatUnit value,
         int index,
         boolean isSelected,
         boolean cellHasFocus
     ) {
-        var duration = (BeatUnit) value;
+        var cell = cells.get(value);
 
         if (cell == null) {
-            cell = new NoteLabel(duration, list, index, isSelected);
-        } else {
-            cell.configure(duration, list, index, isSelected);
+            throw RuntimeError.exit("No render cell for beat unit: " + value);
         }
 
+        cell.applySelectionColors(list, isSelected);
         return cell;
     }
 
     private static final class NoteLabel extends BaseLabel {
 
         private static final String DOT = SMuFLGlyph.AUGMENTATION_DOT.asString();
-        private static final int DOT_OFFSET = 3;
-        private static final int EIGHTH_DOT_OFFSET = 1;
+        private static final int DOT_OFFSET_VIEW_PX = 3;
+        private static final int EIGHTH_DOT_OFFSET_VIEW_PX = 1;
 
-        private BeatUnit duration;
+        private final BeatUnit duration;
 
-        private NoteLabel(
-            BeatUnit duration,
-            JList<?> list,
-            int index,
-            boolean isSelected
-        ) {
-            super(noteGlyphFor(duration).asString(), list, index, isSelected);
+        private NoteLabel(BeatUnit duration) {
             this.duration = duration;
             setPreferredSize(CELL_SIZE);
             setMinimumSize(CELL_SIZE);
-        }
-
-        private void configure(BeatUnit duration, JList<?> list, int index, boolean isSelected) {
-            this.duration = duration;
-            setText(noteGlyphFor(duration).asString());
-            applySelectionColors(list, index, isSelected);
         }
 
         @Override
@@ -125,7 +107,7 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
             super.paintComponent(g);
             g.setFont(FONT);
 
-            var text = getText();
+            var text = duration.noteGlyph().asString();
             var x = getWidth() / 2;
             var y = (duration == BeatUnit.SEMI_BREVE) ? (getHeight() / 2) : BASELINE_Y_VIEW_PX;
 
@@ -136,8 +118,8 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
                 var width = metrics.stringWidth(text);
 
                 var dotOffset = (duration.noteValue() == NoteValue.EIGHTH)
-                    ? EIGHTH_DOT_OFFSET
-                    : DOT_OFFSET;
+                    ? EIGHTH_DOT_OFFSET_VIEW_PX
+                    : DOT_OFFSET_VIEW_PX;
 
                 g.drawString(DOT, x + width + dotOffset, y);
             }

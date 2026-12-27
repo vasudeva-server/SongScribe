@@ -843,8 +843,8 @@ public class MainFrame extends JFrame {
             if (isModified) {
                 var titleColor = UIManager.getColor("Label.foreground");
                 var editedColor = UIManager.getColor("Label.disabledForeground");
-                var hexTitleColor = String.format("#%06x", titleColor.getRGB() & 0xFFFFFF);
-                var hexEditedColor = String.format("#%06x", editedColor.getRGB() & 0xFFFFFF);
+                var hexTitleColor = UIUtils.hexRgb(titleColor);
+                var hexEditedColor = UIUtils.hexRgb(editedColor);
                 titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
                 titleBarLabel.setText(Strings.get(
                     Strings.LABEL_TITLE_EDITED, hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));

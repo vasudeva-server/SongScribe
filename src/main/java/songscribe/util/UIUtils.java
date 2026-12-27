@@ -68,7 +68,6 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.swing.text.JTextComponent;
 
-import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.extras.FlatInspector;
 import com.formdev.flatlaf.extras.FlatUIDefaultsInspector;
@@ -356,20 +355,11 @@ public final class UIUtils {
         component.setMinimumSize(new Dimension(1, size.height));
     }
 
-    /**
-     * For a combo whose entries are drawn as on the score (always black on white). A
-     * {@link ListCellRenderer} must still force the colors on the popup rows; the property does
-     * not reach them.
-     */
-    public static void forceLightModeCombo(JComboBox<?> combo) {
-        combo.setOpaque(true);
-        combo.putClientProperty(
-            FlatClientProperties.STYLE,
-            "popupBackground: #FFFFFF; " +
-                "foreground: #000000; " +
-                "background: #FFFFFF; " +
-                "editableBackground: #FFFFFF"
-        );
+    private static final int RGB_MASK = 0xFFFFFF;
+
+    /** The color as {@code #rrggbb}, without its alpha. */
+    public static String hexRgb(Color color) {
+        return String.format("#%06x", color.getRGB() & RGB_MASK);
     }
 
     /**

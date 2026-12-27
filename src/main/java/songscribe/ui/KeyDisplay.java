@@ -39,17 +39,15 @@ public final class KeyDisplay {
 
     // Both are indexed by accidental count. Index 0 is C in either, so NO_ACCIDENTALS — which is
     // neither flat nor sharp — is named correctly whichever table a caller reaches for.
-    static final String[] FLAT_TONICS = {
+    private static final String[] FLAT_TONICS = {
         "C", "F", "B" + FLAT_GLYPH, "E" + FLAT_GLYPH,
         "A" + FLAT_GLYPH, "D" + FLAT_GLYPH, "G" + FLAT_GLYPH, "C" + FLAT_GLYPH,
     };
 
-    static final String[] SHARP_TONICS = {
+    private static final String[] SHARP_TONICS = {
         "C", "G", "D", "A", "E", "B", "F" + SHARP_GLYPH, "C" + SHARP_GLYPH,
     };
 
-    static final int MIN_FLAT_COUNT_WITH_ACCIDENTAL = 2;
-    static final int MIN_SHARP_COUNT_WITH_ACCIDENTAL = 6;
     private static final float LETTER_GLYPH_GAP_VIEW_PX = 1.5f;
 
     private KeyDisplay() {}
@@ -60,14 +58,11 @@ public final class KeyDisplay {
         var full = tonic + suffix;
         var attributed = new AttributedString(full);
 
-        if (full.isEmpty()) {
-            return attributed;
-        }
-
         var labelFont = UIUtils.getUIFont("Label.font");
         attributed.addAttribute(FONT, labelFont);
 
-        if (tonicHasAccidental(key)) {
+        // A tonic longer than its letter ends in an accidental glyph.
+        if (tonic.length() > 1) {
             var glyphIndex = tonic.length() - 1;
             var glyphFont = BravuraFont.font().deriveFont(labelFont.getSize2D());
             var tracking = LETTER_GLYPH_GAP_VIEW_PX / labelFont.getSize2D();
@@ -93,15 +88,5 @@ public final class KeyDisplay {
             ? Strings.MUSIC_KEY_DISPLAY_FLATS
             : Strings.MUSIC_KEY_DISPLAY_SHARPS;
         return ' ' + Strings.get(template, key.accidentalCount());
-    }
-
-    private static boolean tonicHasAccidental(Key key) {
-        var count = key.accidentalCount();
-
-        if (key.isFlatKey()) {
-            return count >= MIN_FLAT_COUNT_WITH_ACCIDENTAL;
-        }
-
-        return count >= MIN_SHARP_COUNT_WITH_ACCIDENTAL;
     }
 }

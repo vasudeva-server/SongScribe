@@ -19,11 +19,9 @@
  */
 package songscribe.ui.component;
 
-import java.awt.Graphics;
+import java.awt.Color;
 import javax.swing.JLabel;
 import javax.swing.JList;
-
-import songscribe.util.UIUtils;
 
 /**
  * Base JLabel for custom combo box / list cell renderers. Handles
@@ -32,33 +30,22 @@ import songscribe.util.UIUtils;
  */
 public class BaseLabel extends JLabel {
 
-    public BaseLabel(String text, JList<?> list, int index, boolean isSelected) {
-        super(text);
+    /** The colors of a list cell. */
+    public record CellColors(Color background, Color foreground) {}
+
+    public BaseLabel() {
         setOpaque(true);
-        applySelectionColors(list, index, isSelected);
     }
 
-    /**
-     * The closed combo's display cell is never highlighted, whatever selection state Swing
-     * reports for it.
-     *
-     * @param index {@link UIUtils#COMBO_DISPLAY_INDEX} for the closed combo's display cell
-     */
-    protected final void applySelectionColors(JList<?> list, int index, boolean isSelected) {
-        if (index == UIUtils.COMBO_DISPLAY_INDEX) {
-            setBackground(list.getBackground());
-        } else {
-            setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
-        }
-
-        setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+    public final void applySelectionColors(JList<?> list, boolean isSelected) {
+        var colors = isSelected
+            ? new CellColors(list.getSelectionBackground(), list.getSelectionForeground())
+            : unselectedColors(list);
+        setBackground(colors.background());
+        setForeground(colors.foreground());
     }
 
-    @Override
-    public void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        g.setColor(getBackground());
-        g.fillRect(0, 0, getWidth(), getHeight());
-        g.setColor(getForeground());
+    protected CellColors unselectedColors(JList<?> list) {
+        return new CellColors(list.getBackground(), list.getForeground());
     }
 }

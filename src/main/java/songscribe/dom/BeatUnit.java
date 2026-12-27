@@ -71,6 +71,18 @@ public enum BeatUnit {
     }
 
     /**
+     * @return the note alone, its stem up; the dot of a dotted unit is a glyph of its own
+     */
+    public SMuFLGlyph noteGlyph() {
+        return switch (this) {
+            case SEMI_BREVE -> SMuFLGlyph.NOTE_WHOLE;
+            case MINIM, MINIM_DOTTED -> SMuFLGlyph.NOTE_HALF_UP;
+            case CROTCHET, CROTCHET_DOTTED -> SMuFLGlyph.NOTE_QUARTER_UP;
+            case QUAVER, QUAVER_DOTTED -> SMuFLGlyph.NOTE_8TH_UP;
+        };
+    }
+
+    /**
      * This unit's length in ticks: the value's length, plus half again when dotted.
      *
      * @return the length in ticks, at {@link NoteValue#TICKS_PER_QUARTER}

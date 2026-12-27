@@ -58,7 +58,7 @@ class LeafDrawingTest extends E2ETest {
 
     @Test
     void testTheGlyphsOfTheKeyAndBeatUnitItemsAreNotCutOff() {
-        var keys = new KeyCellRenderer();
+        var keys = AppDriver.readOnEventThread(() -> KeyCellRenderer.createCombo().getRenderer());
 
         for (var key : Key.allKeys()) {
             var cell = AppDriver.readOnEventThread(
@@ -67,7 +67,7 @@ class LeafDrawingTest extends E2ETest {
             assertInkIsInside(PixelCapture.capture(cell), "the item of the key " + key);
         }
 
-        var durations = new DurationListCellRenderer();
+        var durations = AppDriver.readOnEventThread(DurationListCellRenderer::new);
         var cell = AppDriver.readOnEventThread(() -> sized(
             durations.getListCellRendererComponent(new JList<>(), BeatUnit.CROTCHET, 0, false, false)));
 
