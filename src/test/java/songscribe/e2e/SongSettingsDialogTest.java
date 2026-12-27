@@ -77,6 +77,7 @@ import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
+import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.DialogGeometry;
 import songscribe.ui.dialog.FontDialog;
@@ -86,7 +87,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
- * field, its font Choose and Reset, and the search and size preview of the font dialog; Tab and
+ * field, its font Choose and Reset; the Reset of every font row, each of which commits the font of its
+ * own role; the search and size preview of the font dialog; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog; a
@@ -715,12 +717,14 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private enum TitleBlockPart {
-        TITLE(SongSettingsDialog.TITLE_FIELD),
-        SUBTITLE(SongSettingsDialog.SUBTITLE_FIELD);
+        TITLE(TitleKind.TITLE, SongSettingsDialog.TITLE_FIELD),
+        SUBTITLE(TitleKind.SUBTITLE, SongSettingsDialog.SUBTITLE_FIELD);
 
+        private final TitleKind kind;
         private final String fieldName;
 
-        TitleBlockPart(String fieldName) {
+        TitleBlockPart(TitleKind kind, String fieldName) {
+            this.kind = kind;
             this.fieldName = fieldName;
         }
     }
@@ -731,17 +735,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
         score.enterSelectMode();
 
-        var scoreComponent = switch (part) {
-            case TITLE -> titleComponent();
-            case SUBTITLE -> subtitleComponent();
-        };
-
-        var center = AppDriver.readOnEventThread(() -> {
-            var location = scoreComponent.getLocationOnScreen();
-
-            return new Point(location.x + scoreComponent.getWidth() / 2, location.y + scoreComponent.getHeight() / 2);
-        });
-        app.doubleClickAt(center);
+        app.doubleClickAt(score.titleScreenPoint(part.kind));
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
 
         dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
@@ -776,6 +770,47 @@ class SongSettingsDialogTest extends E2ETest {
 
         undo.redo();
         assertThat(titleComponentFont()).as("Redo puts the chosen font in the score again").isEqualTo(chosenFont);
+    }
+
+    /** A font setting row: the tab that shows it, its description label, its Reset button and its role. */
+    private record FontRow(String tab, String label, String resetButton, FontKey fontKey) {}
+
+    @Test
+    void testResetOnEachFontRowShowsAndCommitsTheBuiltInFontOfItsRole() {
+        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var expected = fonts();
+        var rows = List.of(
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE, SongSettingsDialog.TITLE_FONT_LABEL,
+                SongSettingsDialog.TITLE_FONT_RESET_BUTTON, FontKey.TITLE),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE, SongSettingsDialog.SUBTITLE_FONT_LABEL,
+                SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON, FontKey.SUBTITLE),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION, SongSettingsDialog.ATTRIBUTION_FONT_LABEL,
+                SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON, FontKey.ATTRIBUTION),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION,
+                SongSettingsDialog.SUB_ATTRIBUTION_FONT_LABEL,
+                SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON, FontKey.SUB_ATTRIBUTION),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS, SongSettingsDialog.LYRICS_FONT_LABEL,
+                SongSettingsDialog.LYRICS_FONT_RESET_BUTTON, FontKey.LYRICS),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS, SongSettingsDialog.ANNOTATION_FONT_LABEL,
+                SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON, FontKey.ANNOTATION));
+        var dialog = dialogs.openSongSettings();
+
+        for (var row : rows) {
+            dialogs.selectTab(dialog, row.tab());
+            var description = dialog.label(row.label());
+            var before = description.text();
+
+            dialog.button(row.resetButton()).click();
+
+            assertThat(description.text()).as("the description of the font of " + row.fontKey())
+                .isNotEqualTo(before);
+            expected = expected.withFont(row.fontKey(), row.fontKey().builtInFont());
+        }
+
+        dialogs.pressOk(dialog);
+        app.pause();
+
+        assertThat(fonts()).as("OK commits the font of each row to its own role").isEqualTo(expected);
     }
 
     @Test
@@ -1178,9 +1213,5 @@ class SongSettingsDialogTest extends E2ETest {
 
     private Component titleComponent() {
         return AppDriver.readOnEventThread(() -> score.scoreView().getMainPanel().getTitleComponent());
-    }
-
-    private Component subtitleComponent() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getMainPanel().getSubtitleComponent());
     }
 }

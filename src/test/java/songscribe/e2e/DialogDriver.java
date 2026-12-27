@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.function.Predicate;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
@@ -172,6 +173,14 @@ final class DialogDriver {
 
     String messageOf(JOptionPaneFixture alert) {
         return String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage()));
+    }
+
+    Collection<JDialog> showingDialogs() {
+        return Arrays.stream(Window.getWindows())
+            .filter(JDialog.class::isInstance)
+            .map(JDialog.class::cast)
+            .filter(Window::isShowing)
+            .toList();
     }
 
     Collection<JOptionPane> showingAlerts() {

@@ -51,6 +51,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.playback.PlaybackController;
@@ -68,7 +69,8 @@ import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
  * with no alert and no undo step.
  * A bare host placed at the grace note's staff position, which would sound its pitch, is refused
  * with the same-pitch error and leaves the song as it was; which hosts sound that pitch is
- * unit-tested on {@link songscribe.dom.ProvisionalInsertion}.
+ * unit-tested on {@link songscribe.dom.ProvisionalInsertion}. While a grace note waits for its host, a
+ * double-click on the title opens no dialog.
  */
 class GraceEntryTest extends E2ETest {
 
@@ -412,6 +414,23 @@ class GraceEntryTest extends E2ETest {
         assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
             .as("Song Settings is enabled on the new song")
             .isTrue();
+    }
+
+    @Test
+    void testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog() {
+        score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.awaitHostCanBePlaced();
+
+        try {
+            app.doubleClickAt(score.titleScreenPoint(TitleKind.TITLE));
+
+            assertThat(dialogs.showingDialogs()).as("no dialog opens").isEmpty();
+            assertThat(score.isGraceEntryInProgress()).as("the grace note still waits for its host").isTrue();
+        } finally {
+            pressEscape();
+        }
     }
 
     @Test

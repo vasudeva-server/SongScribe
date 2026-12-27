@@ -68,6 +68,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.EditModeManager;
 
@@ -173,6 +174,20 @@ final class ScoreDriver {
         app.restoreWindow();
         GuiActionRunner.execute(() -> scoreView().setDocument(source.call()));
         app.pause();
+    }
+
+    /** The center of the block above the score that shows the text of {@code kind}. */
+    Point titleScreenPoint(TitleKind kind) {
+        return AppDriver.readOnEventThread(() -> {
+            var mainPanel = scoreView().getMainPanel();
+            var block = switch (kind) {
+                case TITLE -> mainPanel.getTitleComponent();
+                case SUBTITLE -> mainPanel.getSubtitleComponent();
+            };
+            var location = block.getLocationOnScreen();
+
+            return new Point(location.x + block.getWidth() / 2, location.y + block.getHeight() / 2);
+        });
     }
 
     LineComponent lineComponentOf(int lineIndex) {

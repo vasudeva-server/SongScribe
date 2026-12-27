@@ -43,6 +43,7 @@ import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.ScoreColors;
@@ -58,7 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the Play button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the score refuses on the current selection stays
  * disabled when playback ends, since playback disables every command here and its end recomputes
- * them all. What the sequence holds for a song is unit-tested in {@code songscribe.midi}.
+ * them all. While the song plays, a double-click on the title opens no dialog. What the sequence holds
+ * for a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
@@ -124,6 +126,19 @@ class PlaybackTest extends E2ETest {
         assertThat(playback.firstReachedElement())
             .as("the first element that plays")
             .isEqualTo(second);
+    }
+
+    @Test
+    void testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog() {
+        score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
+        playback.loopPlayback();
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        playback.awaitPlaybackStart();
+
+        app.doubleClickAt(score.titleScreenPoint(TitleKind.TITLE));
+
+        assertThat(dialogs.showingDialogs()).as("no dialog opens").isEmpty();
+        assertThat(playback.isPlaying()).as("the song plays on").isTrue();
     }
 
     @Test

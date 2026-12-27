@@ -20,10 +20,7 @@
 
 package songscribe.e2e;
 
-import java.awt.Window;
-import java.util.Arrays;
 import java.util.List;
-import javax.swing.JDialog;
 
 import org.junit.jupiter.api.Test;
 
@@ -182,9 +179,7 @@ class SongTempoDialogTest extends E2ETest {
 
         app.doubleClickAt(markPoint);
 
-        assertThat(Arrays.stream(Window.getWindows())
-            .filter(window -> window instanceof JDialog && window.isShowing())
-            .toList()).as("no dialog opens").isEmpty();
+        assertThat(dialogs.showingDialogs()).as("no dialog opens").isEmpty();
         assertThat(staffPositions())
             .as("the first click enters one note at the clicked place, and the second does nothing")
             .containsExactly(before.get(0), before.get(1), clickedPosition, before.get(2));
