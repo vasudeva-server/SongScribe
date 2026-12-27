@@ -20,75 +20,59 @@
 package songscribe.ui.dialog;
 
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.JList;
-import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class OtherValueComboBoxTest extends UnitTest {
 
-    private static final String CHOICES_FILE = "test-choices";
     private static final String FIRST_CHOICE = "Andante";
 
-    /** The combos whose prompt opened, in order. */
-    private final List<OtherValueComboBox> prompted = new CopyOnWriteArrayList<>();
+    private static OtherValueComboBox combo() {
+        var prompt = new OtherValuePrompt("title", "label", text -> text);
 
-    @BeforeEach
-    void clearPrompted() {
-        prompted.clear();
-    }
-
-    private OtherValueComboBox combo(OtherValueComboBox.EmptyChoice emptyChoice) {
-        return new OtherValueComboBox(prompted::add, emptyChoice, List.of(CHOICES_FILE));
+        return new OtherValueComboBox(mock(MainFrame.class), prompt, List.of(FIRST_CHOICE, "Allegro"));
     }
 
     @Test
     void testUnknownValueIsAddedAboveOtherAndSelected() {
-        var combo = combo(OtherValueComboBox.EmptyChoice.WITHHELD);
+        var combo = combo();
         var unknownValue = "Poco a poco accelerando";
 
-        combo.setSelectedItem(unknownValue);
+        combo.value().set(unknownValue);
 
-        assertThat(combo.getSelectedItem()).isEqualTo(unknownValue);
+        assertThat(combo.value().get()).isEqualTo(unknownValue);
 
         var lastIndex = combo.getItemCount() - 1;
-        assertThat(combo.getItemAt(lastIndex)).isEqualTo(Strings.get(Strings.LABEL_OTHER));
-        assertThat(combo.getItemAt(lastIndex - 1)).isEqualTo(unknownValue);
+        assertThat(combo.getItemAt(lastIndex)).isEqualTo(OtherValueComboBox.Command.OTHER);
+        assertThat(combo.getItemAt(lastIndex - 1)).isEqualTo(new OtherValueComboBox.Value(unknownValue));
     }
 
     @Test
     void testSelectingEmptyStringSelectsNoneRowWithoutInsertingARow() {
-        var combo = combo(OtherValueComboBox.EmptyChoice.OFFERED);
+        var combo = combo();
         var itemCountBefore = combo.getItemCount();
 
-        combo.setSelectedItem("");
+        combo.value().set("");
 
-        assertThat(combo.getSelectedItem()).isEqualTo("");
+        assertThat(combo.value().get()).isEqualTo("");
         assertThat(combo.getItemCount()).isEqualTo(itemCountBefore);
     }
 
-    @ParameterizedTest
-    @EnumSource(OtherValueComboBox.EmptyChoice.class)
-    void testEmptyRowIsPresentOnlyWhenOffered(OtherValueComboBox.EmptyChoice emptyChoice) {
-        var combo = combo(emptyChoice);
+    @Test
+    void testEmptyRowIsFirstAndSelected() {
+        var combo = combo();
 
-        if (emptyChoice == OtherValueComboBox.EmptyChoice.OFFERED) {
-            assertThat(combo.getItemAt(0)).isEmpty();
-            assertThat(combo.getSelectedItem()).isEmpty();
-        } else {
-            assertThat(combo.getItemAt(0)).isNotEmpty();
-            assertThat(combo.getSelectedItem()).isNotEmpty();
-        }
+        assertThat(combo.getItemAt(OtherValueComboBox.EMPTY_INDEX)).isEqualTo(new OtherValueComboBox.Value(""));
+        assertThat(combo.value().get()).isEmpty();
     }
 
     /**
@@ -101,9 +85,9 @@ class OtherValueComboBoxTest extends UnitTest {
 
     @Test
     void testBarredEmptyRowCannotBecomeThePopupSelection() {
-        var combo = combo(OtherValueComboBox.EmptyChoice.OFFERED);
+        var combo = combo();
         var list = popupList(combo);
-        combo.setSelectedItem(FIRST_CHOICE);
+        combo.value().set(FIRST_CHOICE);
 
         combo.setEmptyChoiceSelectable(false);
         list.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
@@ -118,51 +102,43 @@ class OtherValueComboBoxTest extends UnitTest {
     }
 
     @Test
-    void testSelectingTheOtherRowOpensThePromptAndCommitsNoValue() throws Exception {
-        var combo = combo(OtherValueComboBox.EmptyChoice.WITHHELD);
-        combo.setSelectedItem(FIRST_CHOICE);
-        var otherLabel = combo.getItemAt(combo.getItemCount() - 1);
-
-        // The route the Enter key takes, which does not pass through setSelectedIndex.
-        combo.setSelectedItem(otherLabel);
-
-        // The prompt opens later on the event dispatch thread, so let what is queued there run.
-        SwingUtilities.invokeAndWait(() -> {});
-
-        assertThat(prompted).containsExactly(combo);
-        assertThat(combo.getSelectedItem()).isEqualTo(FIRST_CHOICE);
-    }
-
-    @Test
     void testBarredEmptyRowRefusesTheUserButNotACaller() {
-        var combo = combo(OtherValueComboBox.EmptyChoice.OFFERED);
-        combo.setSelectedItem(FIRST_CHOICE);
+        var combo = combo();
+        combo.value().set(FIRST_CHOICE);
 
         combo.setEmptyChoiceSelectable(false);
 
         // The user's route, which every popup, arrow key and typeahead selection arrives at.
         combo.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
-        assertThat(combo.getSelectedItem()).isEqualTo(FIRST_CHOICE);
+        assertThat(combo.value().get()).isEqualTo(FIRST_CHOICE);
 
         // A caller's route, which barring does not govern.
-        combo.setSelectedItem("");
-        assertThat(combo.getSelectedItem()).isEmpty();
+        combo.value().set("");
+        assertThat(combo.value().get()).isEmpty();
 
-        combo.setSelectedItem(FIRST_CHOICE);
+        combo.value().set(FIRST_CHOICE);
         combo.setEmptyChoiceSelectable(true);
         combo.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
-        assertThat(combo.getSelectedItem()).isEmpty();
+        assertThat(combo.value().get()).isEmpty();
     }
 
-    @ParameterizedTest
-    @EnumSource(OtherValueComboBox.EmptyChoice.class)
-    void testCommandLabelsAndExistingValuesAreInUse(OtherValueComboBox.EmptyChoice emptyChoice) {
-        var combo = combo(emptyChoice);
+    @Test
+    void testCommandLabelsAndExistingValuesAreInUse() {
+        var combo = combo();
 
         assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_OTHER))).isTrue();
         assertThat(combo.isValueInUse(FIRST_CHOICE)).isTrue();
         assertThat(combo.isValueInUse("Poco a poco accelerando")).isFalse();
-        assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_NONE)))
-            .isEqualTo(emptyChoice == OtherValueComboBox.EmptyChoice.OFFERED);
+        assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_NONE))).isTrue();
+    }
+
+    @Test
+    void testValueThatReadsAsTheOtherLabelIsSelectedAsAValue() {
+        var combo = combo();
+        var otherLabel = Strings.get(Strings.LABEL_OTHER);
+
+        combo.value().set(otherLabel);
+
+        assertThat(combo.value().get()).isEqualTo(otherLabel);
     }
 }

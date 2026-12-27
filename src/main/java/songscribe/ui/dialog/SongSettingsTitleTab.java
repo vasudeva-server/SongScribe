@@ -62,7 +62,7 @@ import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
 import songscribe.util.UIUtils;
 
-final class SongSettingsTitleTab extends BaseDialog.Tab {
+final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettingsOutput>.ValidatingTab {
 
     private static final Columns NUMBER_FIELD_COLUMNS = new Columns(3);
 

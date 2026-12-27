@@ -32,8 +32,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.ArrayList;
-import java.util.List;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -44,8 +42,6 @@ import javax.swing.SwingUtilities;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.binding.Bindings;
-import songscribe.binding.ObservableValue;
-import songscribe.binding.ValueProperty;
 import songscribe.checks.RequiresTestName;
 import songscribe.checks.TestNames;
 import songscribe.lifecycle.Disposable;
@@ -71,17 +67,6 @@ public abstract class BaseDialog implements Disposable {
     protected final JPanel contentPanel = new JPanel(new BorderLayout());
     private final Bindings bindings = new Bindings();
 
-    // The conditions every one of which must hold for this dialog's values to be
-    // committable. Held as an immutable list inside a property, and replaced rather than
-    // added to, because that is what notifies: a condition contributed after `valid` is
-    // already bound has to reach the binding, and a mutated list would not.
-    private final ValueProperty<List<ObservableValue<Boolean>>> validityConditions =
-        new ValueProperty<>(List.of());
-
-    /** True while every condition given to {@link #requireValid} holds, so also when there is none. */
-    protected final ObservableValue<Boolean> valid =
-        bindings.computed(() -> validityConditions.get().stream().allMatch(ObservableValue::get));
-
     private @Nullable TabbedContent tabbedContent = null;
 
     private final RepackHold repackHold = new RepackHold();
@@ -91,16 +76,6 @@ public abstract class BaseDialog implements Disposable {
      */
     protected final Bindings bindings() {
         return bindings;
-    }
-
-    /**
-     * Call it once for each rule, while the dialog or a tab is built, and not in response to an
-     * edit: a condition is never removed, and it is read again each time its values change.
-     */
-    protected final void requireValid(ObservableValue<Boolean> condition) {
-        var conditions = new ArrayList<>(validityConditions.get());
-        conditions.add(condition);
-        validityConditions.set(List.copyOf(conditions));
     }
 
     @Override
@@ -353,8 +328,8 @@ public abstract class BaseDialog implements Disposable {
     }
 
     /**
-     * <strong>Window parenting only.</strong> It is not a route to the score: the document is
-     * reached only through a {@link DocumentDialogController}.
+     * <strong>Window parenting only.</strong> It is not a route to the score: a dialog reaches the
+     * document only through its {@link DialogOps}.
      */
     protected MainFrame getMainFrame() {
         return mainFrame;
@@ -453,10 +428,6 @@ public abstract class BaseDialog implements Disposable {
 
         protected final Bindings bindings() {
             return BaseDialog.this.bindings;
-        }
-
-        protected final void requireValid(ObservableValue<Boolean> condition) {
-            BaseDialog.this.requireValid(condition);
         }
 
         protected final MainFrame getMainFrame() {

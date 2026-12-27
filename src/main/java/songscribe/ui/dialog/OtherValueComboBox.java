@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import java.awt.Component;
 import java.util.List;
-import java.util.function.Consumer;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListSelectionModel;
@@ -33,7 +32,9 @@ import javax.swing.plaf.basic.ComboPopup;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.error.RuntimeError;
+import songscribe.binding.Property;
+import songscribe.binding.ViewProperty;
+import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
 /**
@@ -41,86 +42,86 @@ import songscribe.util.UIUtils;
  * opens a one-field modal prompt for a value the list does not contain.
  *
  * <p><strong>The command rows are the ends of the list.</strong> The last row is always
- * {@code Other…}; the first row, at {@value #EMPTY_INDEX}, is the {@code (none)} row when the
- * caller asks for it with {@link EmptyChoice#OFFERED}. Position is what identifies them, so no
- * text comparison decides whether the user picked a command or a value.
+ * {@link Command#OTHER}; the first row, at {@value #EMPTY_INDEX}, is the {@code (none)} row, whose
+ * value is {@code ""}. A value may show the same text as a command row, and is still a value.
  *
  * <p>Choosing {@code Other…} opens the prompt rather than selecting anything, so no listener,
  * binding, or reader of the selected item ever sees it as the value. The prompt refuses a value
- * any row already shows — see {@link #isValueInUse} — so the list never holds two rows the user
- * cannot tell apart.
+ * any row already shows — see {@link #isValueInUse} — so the user cannot make two rows that look
+ * the same.
  *
- * <p>{@link #setSelectedItem(Object)} adds a value the list does not hold, immediately above
- * {@code Other…}, and selects it — so the value a song carries is shown even when it was entered
- * before it was ever offered.
+ * <p>Writing a value the list does not hold, through {@link #value()}, adds it immediately above
+ * {@code Other…} — so the value a song carries is shown even when it was entered before it was
+ * ever offered.
  *
  * <p>Values entered through the prompt live as long as this combo does. Nothing persists them: a
  * later dialog starts from the configured list again, with the song's own value added back by the
  * write that populates the combo.
  *
- * <p>The {@code (none)} row's value is {@code ""}, painted as {@code (none)}, so the selected
- * item is {@code ""} while it is chosen. A caller whose value may be empty only under
- * some condition bars the row with {@link #setEmptyChoiceSelectable} rather than rebuilding
- * the list, which keeps every position fixed.
+ * <p>A caller whose value may be empty only under some condition bars the {@code (none)} row with
+ * {@link #setEmptyChoiceSelectable} rather than rebuilding the list, which keeps every position
+ * fixed.
  */
-final class OtherValueComboBox extends JComboBox<String> {
+final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
-    /**
-     * Whether the list offers a row standing for no value.
-     *
-     * <p>{@link #OFFERED} puts the {@code (none)} row first, and the selected item is
-     * {@code ""} while it is chosen. A combo whose value may not be empty asks for
-     * {@link #WITHHELD}, and then the selected item is never {@code ""}.
-     */
-    enum EmptyChoice {
-        OFFERED,
-        WITHHELD
+    /** A row of the list. Its {@link Object#toString()} is the text the row displays. */
+    sealed interface Row {}
+
+    /** A row that stands for a value; {@code ""} is the value of the {@code (none)} row. */
+    record Value(String text) implements Row {
+
+        @Override
+        public String toString() {
+            return text.isEmpty() ? Strings.get(Strings.LABEL_NONE) : text;
+        }
+    }
+
+    /** A row that does something instead of being a value. */
+    enum Command implements Row {
+        OTHER;
+
+        @Override
+        public String toString() {
+            return Strings.get(Strings.LABEL_OTHER);
+        }
     }
 
     /** The position of the {@code (none)} row, which is always the first. */
     static final int EMPTY_INDEX = 0;
 
-    private final Consumer<OtherValueComboBox> promptOpener;
-    private final DefaultComboBoxModel<String> comboModel = new DefaultComboBoxModel<>();
-    private final boolean offersEmptyChoice;
+    private final MainFrame mainFrame;
+    private final OtherValuePrompt prompt;
+    private final DefaultComboBoxModel<Row> comboModel = new DefaultComboBoxModel<>();
+    private final ViewProperty<String> value;
     private boolean emptyChoiceSelectable = true;
 
     /**
-     * Builds the combo: the {@code (none)} row when asked for, then the values read from
-     * {@code fileNames} in the order given, then {@code Other…}.
-     *
-     * @param promptOpener opens the prompt of the {@code Other…} row for the combo it is given, and
-     *                     selects the value the user enters in that combo
-     * @param emptyChoice  whether the list offers the {@code (none)} row first
-     * @param fileNames    names of the {@code /conf} resources to read values from, one value per
-     *                     line; blank lines are skipped
-     * @throws RuntimeException via {@link RuntimeError#missingResource}, exiting the application,
-     *                          when a named resource is absent or unreadable, or when the rows
-     *                          leave nothing selectable — each is a damaged installation
+     * Builds the combo: the {@code (none)} row, then {@code values} in the order given, then
+     * {@code Other…}.
      */
-    OtherValueComboBox(
-        Consumer<OtherValueComboBox> promptOpener, EmptyChoice emptyChoice, List<String> fileNames) {
-        this.promptOpener = promptOpener;
-        offersEmptyChoice = emptyChoice == EmptyChoice.OFFERED;
+    OtherValueComboBox(MainFrame mainFrame, OtherValuePrompt prompt, List<String> values) {
+        this.mainFrame = mainFrame;
+        this.prompt = prompt;
         setModel(comboModel);
+        comboModel.addElement(new Value(""));
+        values.forEach(text -> comboModel.addElement(new Value(text)));
+        comboModel.addElement(Command.OTHER);
+        setRenderer(new BarredRowRenderer());
 
-        if (offersEmptyChoice) {
-            comboModel.addElement("");
-        }
+        value = new ViewProperty<>(
+            this::selectedText,
+            text -> setSelectedItem(new Value(text)),
+            ViewProperty.WriteNotification.FROM_SOURCE
+        );
+        addActionListener(_ -> value.notifyObservers());
+    }
 
-        for (var fileName : fileNames) {
-            ConfValues.read(fileName).forEach(comboModel::addElement);
-        }
-
-        // Nothing but the command row would mean no value can ever be chosen, and the model would
-        // select the command row for want of anything else.
-        if (comboModel.getSize() == 0) {
-            throw RuntimeError.missingResource(
-                "No combo values were read from: " + String.join(", ", fileNames));
-        }
-
-        comboModel.addElement(Strings.get(Strings.LABEL_OTHER));
-        setRenderer(new EmptyValueRenderer());
+    /**
+     * The selected value. Writing one never opens the prompt, and is never refused, even for the
+     * barred {@code (none)} row.
+     */
+    Property<String> value() {
+        return value;
     }
 
     /**
@@ -137,37 +138,35 @@ final class OtherValueComboBox extends JComboBox<String> {
     }
 
     /**
-     * Selects {@code anObject}, or opens the prompt when {@code anObject} is the value the
-     * {@code Other…} row holds.
+     * Selects {@code anObject}, or opens the prompt when {@code anObject} is
+     * {@link Command#OTHER}.
      *
      * <p>The prompt opens after this call returns, with the selection unchanged.
      *
      * <p>This never refuses the {@code (none)} row. Barring governs the user's routes only, so a
      * caller may write a value the user may not pick.
      *
-     * @param anObject the value to select, or {@code null} to clear the selection, which is what
-     *                 {@link #setSelectedIndex} asks for when told to clear
-     * @effects adds a row for {@code anObject}, immediately above {@code Other…}, when the list
+     * @param anObject the {@link Row} to select, or {@code null} to clear the selection, which is
+     *                 what {@link #setSelectedIndex} asks for when told to clear
+     * @effects adds a row for a {@link Value}, immediately above {@code Other…}, when the list
      *          holds no row equal to it
-     * @effects opens a modal prompt, later on the event dispatch thread, for the {@code Other…} row
+     * @effects opens a modal prompt, later on the event dispatch thread, for
+     *          {@link Command#OTHER}
      * @invariant the selection afterwards is never the {@code Other…} row
      */
     @Override
     public void setSelectedItem(@Nullable Object anObject) {
-        if (anObject instanceof String text) {
-            var index = comboModel.getIndexOf(text);
+        if (anObject == Command.OTHER) {
+            // This can run inside the drop-down's mouse handling, before the drop-down
+            // hides, and a modal dialog shown there would re-enter the event loop with the
+            // drop-down still up.
+            SwingUtilities.invokeLater(
+                () -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(this).ops()).show());
+            return;
+        }
 
-            if (index == otherIndex()) {
-                // This can run inside the drop-down's mouse handling, before the drop-down
-                // hides, and a modal dialog shown there would re-enter the event loop with the
-                // drop-down still up.
-                SwingUtilities.invokeLater(() -> promptOpener.accept(this));
-                return;
-            }
-
-            if (index < 0) {
-                comboModel.insertElementAt(text, otherIndex());
-            }
+        if (anObject instanceof Value row && comboModel.getIndexOf(row) < 0) {
+            comboModel.insertElementAt(row, otherIndex());
         }
 
         super.setSelectedItem(anObject);
@@ -196,29 +195,16 @@ final class OtherValueComboBox extends JComboBox<String> {
     }
 
     /**
-     * Narrows {@code JComboBox}'s {@code Object} to what every row of this list actually holds.
-     *
-     * @return the selected value, which is {@code ""} while the {@code (none)} row is chosen
-     */
-    @Override
-    public String getSelectedItem() {
-        return (String) super.getSelectedItem();
-    }
-
-    /**
      * Sets whether the user may pick the {@code (none)} row.
      *
      * <p>A barred row stays in the list and stays at its position, painted disabled. Only the
-     * user's routes are refused — {@link #setSelectedItem(Object)} still selects it, so a
+     * user's routes are refused — a write through {@link #value()} still selects it, so a
      * caller may write a value the user may not choose. That is what lets a caller populate this
      * combo without knowing what is barred.
      *
      * <p>Barring refuses a new selection and never changes the current one. A combo already
-     * showing {@code (none)} keeps showing it, and its selected item stays {@code ""}. A caller
-     * that needs the value legal must write a legal one.
-     *
-     * <p>A combo built with {@link EmptyChoice#WITHHELD} has no {@code (none)} row, and this
-     * changes nothing for it.
+     * showing {@code (none)} keeps showing it, and its value stays {@code ""}. A caller that
+     * needs the value legal must write a legal one.
      *
      * @param selectable whether the user may pick {@code (none)}
      */
@@ -227,7 +213,7 @@ final class OtherValueComboBox extends JComboBox<String> {
     }
 
     private boolean isEmptyChoiceBarred() {
-        return offersEmptyChoice && !emptyChoiceSelectable;
+        return !emptyChoiceSelectable;
     }
 
     /**
@@ -236,7 +222,7 @@ final class OtherValueComboBox extends JComboBox<String> {
      */
     boolean isValueInUse(String text) {
         for (var index = 0; index < comboModel.getSize(); index++) {
-            if (text.equals(displayText(comboModel.getElementAt(index)))) {
+            if (text.equals(comboModel.getElementAt(index).toString())) {
                 return true;
             }
         }
@@ -244,12 +230,16 @@ final class OtherValueComboBox extends JComboBox<String> {
         return false;
     }
 
-    private int otherIndex() {
-        return comboModel.getSize() - 1;
+    private String selectedText() {
+        if (getItemAt(getSelectedIndex()) instanceof Value row) {
+            return row.text();
+        }
+
+        throw new IllegalStateException("The combo box has no selected value");
     }
 
-    private static String displayText(String value) {
-        return value.isEmpty() ? Strings.get(Strings.LABEL_NONE) : value;
+    private int otherIndex() {
+        return comboModel.getSize() - 1;
     }
 
     /**
@@ -272,22 +262,21 @@ final class OtherValueComboBox extends JComboBox<String> {
      * The disabled paint is applied by row position, so it reaches the row in the open popup and
      * never the closed combo's own text, which renders with {@link UIUtils#COMBO_DISPLAY_INDEX}.
      */
-    private final class EmptyValueRenderer extends DefaultListCellRenderer {
+    private final class BarredRowRenderer extends DefaultListCellRenderer {
 
         @Override
         public Component getListCellRendererComponent(
             JList<?> list,
-            Object value,
+            Object row,
             int index,
             boolean isSelected,
             boolean cellHasFocus
         ) {
-            var text = value instanceof String string ? displayText(string) : value;
             var barred = isEmptyChoiceBarred() && index == EMPTY_INDEX;
 
             var label = super.getListCellRendererComponent(
                 list,
-                text,
+                row,
                 index,
                 isSelected && !barred,
                 cellHasFocus

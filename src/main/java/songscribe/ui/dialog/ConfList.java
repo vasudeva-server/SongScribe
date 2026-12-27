@@ -31,21 +31,25 @@ import songscribe.error.RuntimeError;
 /**
  * The value lists that ship with the application as {@code /conf} resources, one value per line.
  */
-final class ConfValues {
+enum ConfList {
+    ANNOTATIONS("annotations"),
+    TEMPOS("tempos"),
+    TEMPO_CHANGES("tempochanges");
 
     private static final String CONF_RESOURCE_PREFIX = "/conf/";
 
-    private ConfValues() {}
+    private final String resourceName;
+
+    ConfList(String resourceName) {
+        this.resourceName = resourceName;
+    }
 
     /**
      * A blank line is not a value.
-     *
-     * @param fileName names a resource under {@value #CONF_RESOURCE_PREFIX} that the installation
-     *                 holds
      */
-    static List<String> read(String fileName) {
-        var resource = CONF_RESOURCE_PREFIX + fileName;
-        var inputStream = ConfValues.class.getResourceAsStream(resource);
+    List<String> read() {
+        var resource = CONF_RESOURCE_PREFIX + resourceName;
+        var inputStream = ConfList.class.getResourceAsStream(resource);
 
         if (inputStream == null) {
             throw RuntimeError.missingResource("Conf values resource not found: " + resource);

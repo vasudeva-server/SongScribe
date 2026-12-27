@@ -67,6 +67,9 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
+- **→ Pass 23g.** `SongSettingsController` holds the `MainFrame`, and has the private members
+  `getScoreView` and `getSong`. Whether the controller holds a `MainFrame` or is handed what it edits
+  is not judged.
 - **→ Pass 23e, Pass 23g.** `ui/dialog/KeyChangeDialogControllerTest` (23e) was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` (23g) by pass 12e. Pass 15b changed both again. Both are
   untriaged.
@@ -81,7 +84,7 @@ the reason for it is still in hand.
 - **→ Pass 25i, Pass 25z.** `SongDocument` (`SongDocument.java:69`) (25i) builds the song's one `UndoHistory`.
   `MainFrame.java:873` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 23b, 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -95,11 +98,10 @@ the reason for it is still in hand.
     `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
-  - rows 23b, 23d, 23e and 23g, dialog controllers: `AnnotationController.java:49`,
+  - rows 23d, 23e and 23g, dialog controllers: `AnnotationController.java:49`,
     `BeatChangeController.java:44`, `TempoChangeController.java:48`, `SongTempoController.java:58`
     and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:74`) (23d);
-    `KeyChangeDialogController.java:140-152` (23e); `SongSettingsController.java:101` (23g); and
-    `DocumentDialogController.edit(OpName, …)` (`:69`) (23b).
+    `KeyChangeDialogController.java:140-152` (23e); and `SongSettingsController.java:105` (23g).
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -153,10 +155,9 @@ the reason for it is still in hand.
   `AttachmentDialogTest` (23d); `KeyChangeDriver` (the driver) and `KeyChangeTest` (23e);
   `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
   `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
-- **→ Pass 23c, Pass 23d.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest` (23d), for when
+- **→ Pass 23d.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest`, for when
   the checkbox is enabled and when the (none) row can be chosen, and changed
-  `ui/dialog/TempoSectionTest` (23d) and `ui/dialog/OtherValueComboBoxTest` (23c). All three are
-  untriaged.
+  `ui/dialog/TempoSectionTest`. Both are untriaged.
 - **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
   calls two protected methods when the focus changes, and the editor overrides both
   (`ui/component/LyricEditor.java:475`, `:481`). `editingFocusLost` calls `finish()` and not `super`, so the
@@ -169,7 +170,7 @@ the reason for it is still in hand.
   user decided that a cut paste gives no beep (*Settled promises*), so it would share nothing but the
   adapter. `e2e/AttachmentDialogTest.testEnterInAOneLineAnnotationAcceptsTheDialog` was added by pass 25a
   and is untriaged.
-- **→ Pass 23c, Pass 23e, Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
+- **→ Pass 23e, Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
   program writes through its property or `setText`, and restores it when the user leaves the field blank.
   A dialog makes no call for it. A write through `append`, `insert` or `replaceRange` is not remembered.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
@@ -451,12 +452,7 @@ the reason for it is still in hand.
   the line under the pointer shows a preview. A new condition in one must be in the other.
 - **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
   and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
-- **→ Pass 23b.** The validity conditions of a dialog (`requireValid`, `valid`, `validityConditions`) are on
-  `BaseDialog` (`ui/dialog/BaseDialog.java:100`), and only a `StandardDialog` uses them: `valid` has one reader, in
-  `StandardDialog`, and each caller of `requireValid` is under `StandardDialog` (`OtherValueDialog`,
-  `AnnotationDialog`, `SongSettingsTitleTab`). `PreferencesDialog` states none. `BaseDialog.Tab.requireValid`
-  (`:459`) is the reason that they are not on `StandardDialog` today.
-- **→ Pass 23b, Pass 23d, Pass 23e, Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
+- **→ Pass 23d, Pass 23e, Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
   Every `BaseDialog` is modal, so do not add a parameter or an enum for its modality. A subclass adds its content in
   its constructor, and `StandardDialog.willShow` adds the button row, always at the bottom. `BaseDialog.Tab` stays an
   inner class: an interface for its host was refused, because it states the same methods a second time with one

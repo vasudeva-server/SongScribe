@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
 import java.util.List;
-import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -47,15 +46,19 @@ public class TempoDialog extends MarkDialog<Tempo> {
      * "Slower", is offered only for a tempo change.
      */
     public enum Subject {
-        SONG(Strings.DIALOG_TEMPO_TITLE, List.of("tempos")),
-        CHANGE(Strings.DIALOG_TEMPO_CHANGE_TITLE, List.of("tempochanges", "tempos"));
+        SONG(Strings.DIALOG_TEMPO_TITLE, List.of(ConfList.TEMPOS)),
+        CHANGE(Strings.DIALOG_TEMPO_CHANGE_TITLE, List.of(ConfList.TEMPO_CHANGES, ConfList.TEMPOS));
 
         private final String titleKey;
-        private final List<String> descriptionFileNames;
+        private final List<ConfList> descriptionLists;
 
-        Subject(String titleKey, List<String> descriptionFileNames) {
+        Subject(String titleKey, List<ConfList> descriptionLists) {
             this.titleKey = titleKey;
-            this.descriptionFileNames = descriptionFileNames;
+            this.descriptionLists = descriptionLists;
+        }
+
+        private List<String> descriptions() {
+            return descriptionLists.stream().flatMap(list -> list.read().stream()).toList();
         }
     }
 
@@ -66,23 +69,20 @@ public class TempoDialog extends MarkDialog<Tempo> {
         super(mainFrame, Strings.get(subject.titleKey), ops);
 
         tempoSection = new TempoSection(
-            descriptionPromptOpener(mainFrame), bindings(), subject.descriptionFileNames);
+            mainFrame, descriptionPrompt(), bindings(), subject.descriptions());
         contentPanel.add(BorderLayout.CENTER, tempoSection);
     }
 
-    private static Consumer<OtherValueComboBox> descriptionPromptOpener(MainFrame mainFrame) {
-        var prompt = new OtherValuePrompt(
+    private static OtherValuePrompt descriptionPrompt() {
+        return new OtherValuePrompt(
             Strings.get(Strings.DIALOG_TEMPO_TITLE),
             Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT),
             TempoMarking.DESCRIPTION_RULE::clean
         );
-
-        return combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())
-            .show();
     }
 
     @Override
-    protected void populateControls(@Nullable Tempo existingChange) {
+    protected void populate(@Nullable Tempo existingChange) {
         tempoSection.setTempo(existingChange != null ? existingChange : Tempo.DEFAULT);
     }
 

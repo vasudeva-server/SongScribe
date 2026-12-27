@@ -28,32 +28,69 @@ import org.jspecify.annotations.Nullable;
 import songscribe.util.Copyable;
 
 /**
- * Everything a dialog may ask of the world outside itself.
+ * Everything a dialog may ask of the world outside itself. It carries one controller's
+ * operations, and all of them.
  *
  * <p><strong>Function references rather than an interface, on purpose:</strong> a dialog holding
  * an object could ask for whatever its type exposes, including what the next person adds. These
- * references bound its reach to this record's components, with no receiver behind them.
+ * references bound its reach to this class's accessors, with no receiver behind them.
  *
- * <p><strong>Assembled by {@link DialogController#ops()} and nowhere else</strong>, so a bundle
- * carries one controller's operations and is never partial.
- *
- * @param <I>      what the dialog shows. Its bound permits {@code @Nullable} itself, for a family
- *                 like {@code MarkDialog} whose input is absent on Add
- * @param <O>      what the dialog's controls say on OK. Its bound permits {@code @Nullable}
- *                 itself, for a dialog that gathers nothing and names {@code @Nullable Void}
- * @param read     asked afresh on each opening; what it answers is already a copy
- * @param wasModified asked first on OK, before {@code validate}
- * @param commit      reached only with values {@code wasModified} and {@code validate} both
- *                    accepted. The dialog closes only when it answers
- *                    {@link AfterCommit#CLOSE}
- * @param remove      {@code null} when this dialog offers no Remove, in which case no Remove
- *                    button is built at all. The dialog closes only when it answers
- *                    {@link AfterCommit#CLOSE}
+ * @param <I> what the dialog shows. Its bound permits {@code @Nullable} itself, for a family
+ *            like {@code MarkDialog} whose input is absent on Add
+ * @param <O> what the dialog's controls say on OK. Its bound permits {@code @Nullable}
+ *            itself, for a dialog that gathers nothing and names {@code @Nullable Void}
  */
-public record DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object>(
-    Supplier<I> read,
-    Predicate<O> wasModified,
-    Function<O, ValidationResult> validate,
-    Function<O, AfterCommit> commit,
-    @Nullable Supplier<AfterCommit> remove
-) {}
+public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object> {
+
+    private final Supplier<I> read;
+    private final Predicate<O> wasModified;
+    private final Function<O, @Nullable ValidationFailure> validate;
+    private final Function<O, AfterCommit> commit;
+    private final @Nullable Supplier<AfterCommit> remove;
+
+    DialogOps(DialogController<I, O> controller) {
+        read = () -> {
+            var values = controller.read();
+
+            // Returns values rather than the null literal: NullAway reads a bare type variable as
+            // non-null whatever its bound permits, so a literal null here is rejected while the
+            // same null travelling inside I is not. The same shape serves any generic method that
+            // passes a nullable type variable through.
+            return values == null ? values : values.copy();
+        };
+        wasModified = controller::dataWasModified;
+        validate = controller::validate;
+        commit = controller::commit;
+        remove = controller.removal();
+    }
+
+    /** Asked afresh on each opening; what it answers is already a copy. */
+    public Supplier<I> read() {
+        return read;
+    }
+
+    /** Asked first on OK, before {@link #validate()}. */
+    public Predicate<O> wasModified() {
+        return wasModified;
+    }
+
+    public Function<O, @Nullable ValidationFailure> validate() {
+        return validate;
+    }
+
+    /**
+     * Reached only with values that {@link #wasModified()} and {@link #validate()} both accepted.
+     * The dialog closes only when it answers {@link AfterCommit#CLOSE}.
+     */
+    public Function<O, AfterCommit> commit() {
+        return commit;
+    }
+
+    /**
+     * {@code null} when this dialog offers no Remove, in which case no Remove button is built at
+     * all. The dialog closes only when it answers {@link AfterCommit#CLOSE}.
+     */
+    public @Nullable Supplier<AfterCommit> remove() {
+        return remove;
+    }
+}

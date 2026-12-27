@@ -38,23 +38,16 @@ public abstract class MarkDialog<C extends Copyable<C>> extends StandardDialog<@
     }
 
     /**
-     * An implementation writes to controls and does not decide what the buttons say, which
-     * {@link #populate} owns for the whole family.
+     * OK reads Add when there is no mark yet, and Modify when there is one.
      *
      * @param existingChange the mark that is there already, or {@code null} when there is none
-     *                       and the dialog is being opened to add one
-     */
-    protected abstract void populateControls(@Nullable C existingChange);
-
-    /**
-     * Whether Remove appears at all was decided when this dialog's {@link DialogOps} was
-     * assembled; only what the button is called is decided here.
+     *                       and the dialog is being opened to add one. {@link #populate} takes
+     *                       the same
      */
     @Override
-    protected final void populate(@Nullable C existingChange) {
+    protected final String okButtonLabel(@Nullable C existingChange) {
         var adding = existingChange == null;
 
-        okButton.setText(Strings.get(adding ? Strings.LABEL_BUTTON_ADD : Strings.LABEL_BUTTON_MODIFY));
-        populateControls(existingChange);
+        return Strings.get(adding ? Strings.LABEL_BUTTON_ADD : Strings.LABEL_BUTTON_MODIFY);
     }
 }

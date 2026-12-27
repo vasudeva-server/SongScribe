@@ -213,7 +213,7 @@ class AttachmentDialogControllerTest extends UnitTest {
     private record MarkValidationCase(
         String description,
         Supplier<AttachmentTarget> target,
-        Function<AttachmentTarget, ValidationResult> ask,
+        Function<AttachmentTarget, @Nullable ValidationFailure> ask,
         @Nullable Refusal refusal
     ) {}
 
@@ -235,16 +235,16 @@ class AttachmentDialogControllerTest extends UnitTest {
     void testAMetronomeControllerRefusesARedundantMarkAndOneThatMakesAnotherRedundantAndAcceptsAnyOther(
         MarkValidationCase testCase
     ) {
-        var result = testCase.ask().apply(testCase.target().get());
+        var failure = testCase.ask().apply(testCase.target().get());
 
         var refusal = testCase.refusal();
 
         if (refusal == null) {
-            assertThat(result.isValid()).isTrue();
+            assertThat(failure).isNull();
         } else {
-            assertThat(result.failures()).singleElement().satisfies(failure -> {
-                assertThat(failure.titleKey()).isEqualTo(refusal.titleKey());
-                assertThat(failure.message().key()).isEqualTo(refusal.messageKey());
+            assertThat(failure).isNotNull().satisfies(given -> {
+                assertThat(given.titleKey()).isEqualTo(refusal.titleKey());
+                assertThat(given.message().key()).isEqualTo(refusal.messageKey());
             });
         }
     }

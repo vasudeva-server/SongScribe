@@ -315,8 +315,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
             .as("why the edit does not fit")
             .isEqualTo(testCase.verdict());
         assertThat(opsAt(site).validate().apply(WIDEST_KEY))
-            .isEqualTo(ValidationResult.invalid(
-                new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected())));
+            .isEqualTo(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected()));
     }
 
     /**

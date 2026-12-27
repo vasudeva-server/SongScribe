@@ -29,9 +29,6 @@ import songscribe.util.Copyable;
  * The other end of a {@link DialogOps}: everything one dialog's operations need the document for.
  * It can be asked every one of its questions with nothing on screen.
  *
- * <p><strong>It holds no application window.</strong> A controller that resolves the open
- * document, rather than being handed what it edits, extends {@link DocumentDialogController}.
- *
  * <p><strong>The dialog never sees an instance of this</strong>, only the function references
  * {@link #ops()} assembles.
  *
@@ -50,7 +47,7 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
      * Asked once per opening and once more on OK for any controller whose
      * {@link #dataWasModified} compares against it, so it stays cheap. Reads only.
      *
-     * <p>It may return the document's own object; {@link #ops()} copies it.
+     * <p>It may return the document's own object; the bundle of {@link #ops()} copies it.
      */
     protected abstract I read();
 
@@ -58,11 +55,10 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
      * Displays nothing and changes nothing; {@link StandardDialog} presents. Called only on an OK
      * that changes something, always with the values {@link #commit} will receive if it accepts.
      *
-     * @return {@link ValidationResult#valid()} when the values may be committed, otherwise every
-     *         reason they may not, most important first
+     * @return {@code null} when the values may be committed, otherwise why they may not
      */
-    protected ValidationResult validate(O values) {
-        return ValidationResult.valid();
+    protected @Nullable ValidationFailure validate(O values) {
+        return null;
     }
 
     /**
@@ -91,8 +87,7 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
 
     /**
      * Called only after {@link #dataWasModified} answered that these values change something and
-     * {@link #validate} accepted them, so an implementation takes both as preconditions. One that
-     * writes the document does so through {@link DocumentDialogController#edit}.
+     * {@link #validate} accepted them, so an implementation takes both as preconditions.
      *
      * @return {@link AfterCommit#STAY_OPEN} when the song refused the edit; a commit that edits no
      *     song answers {@link AfterCommit#CLOSE}
@@ -112,29 +107,12 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
     }
 
     /**
-     * Final, and the only assembly point, so no subclass can hand a dialog a partial bundle, one
-     * that mixes controllers, or one that routes {@code commit} past {@link #validate}.
-     *
-     * <p>Public because openers are not all in this package.
+     * Public because openers are not all in this package.
      *
      * <p><strong>What the dialog is shown is a copy:</strong> {@link Copyable#copy()} of what
      * {@link #read()} answered, so a dialog editing it cannot reach the document.
      */
     public final DialogOps<I, O> ops() {
-        return new DialogOps<>(
-            this::readCopy, this::dataWasModified, this::validate, this::commit, removal());
-    }
-
-    /**
-     * @return {@link #read()}'s answer, copied; {@code null} where it answered null
-     */
-    private I readCopy() {
-        var values = read();
-
-        // Returns values rather than the null literal: NullAway reads a bare type variable as
-        // non-null whatever its bound permits, so a literal null here is rejected while the same
-        // null travelling inside I is not. The same shape serves any generic method that passes a
-        // nullable type variable through.
-        return values == null ? values : values.copy();
+        return new DialogOps<>(this);
     }
 }

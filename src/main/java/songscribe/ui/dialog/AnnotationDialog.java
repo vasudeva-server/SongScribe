@@ -73,7 +73,6 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     public static final String PRESETS_BUTTON = "presets-button";
 
     private static final String DEFAULT_ANNOTATION = "Fine";
-    private static final String ANNOTATION_FILE = "annotations";
     private static final int DOWN_ROWS = 3;
     private static final int UP_ROWS = 1;
     private static final Columns TEXT_COLUMNS = new Columns(24);
@@ -94,7 +93,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         text = Controls.text(textArea, Timing.WHILE_TYPING);
         ((AbstractDocument) textArea.getDocument()).setDocumentFilter(new SingleLineWhileUpFilter());
 
-        var presetsButton = new ChevronMenuButton(ConfValues.read(ANNOTATION_FILE), this::applyPreset);
+        var presetsButton = new ChevronMenuButton(ConfList.ANNOTATIONS.read(), this::applyPreset);
         presetsButton.setName(PRESETS_BUTTON);
         presetsButton.setToolTipText(Strings.get(Strings.TOOLTIP_ANNOTATION_PRESETS));
 
@@ -163,7 +162,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     }
 
     @Override
-    protected void populateControls(@Nullable Annotation existingChange) {
+    protected void populate(@Nullable Annotation existingChange) {
         var annotation = existingChange != null
             ? existingChange
             : Annotation.of(DEFAULT_ANNOTATION);

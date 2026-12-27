@@ -77,7 +77,7 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
      * nothing else touched, answers the same {@link BeatChange}.
      */
     @Override
-    protected void populateControls(@Nullable BeatChange existingChange) {
+    protected void populate(@Nullable BeatChange existingChange) {
         var change = existingChange != null ? existingChange : DEFAULT_BEAT_CHANGE;
 
         duration.set(change.duration());

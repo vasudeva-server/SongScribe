@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -99,17 +101,17 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * takes the new key is full. It says "another line" when the full line keeps its key.
      */
     @Override
-    protected ValidationResult validate(Key values) {
+    protected @Nullable ValidationFailure validate(Key values) {
         return switch (KeyEditFitCalculator.judge(KeyEdit.of(site, values), lyricMeasurement)) {
-            case FITS -> ValidationResult.valid();
+            case FITS -> null;
             case EDITED_LINE_FULL -> refusal(editedLineFull());
             case OTHER_LINE_FULL -> refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_KEY_CHANGE));
             case LINE_IN_SAME_KEY_FULL -> refusal(LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         };
     }
 
-    private static ValidationResult refusal(LocalizedMessage message) {
-        return ValidationResult.invalid(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message));
+    private static ValidationFailure refusal(LocalizedMessage message) {
+        return new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message);
     }
 
     private LocalizedMessage editedLineFull() {

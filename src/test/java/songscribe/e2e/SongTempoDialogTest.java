@@ -112,11 +112,14 @@ class SongTempoDialogTest extends E2ETest {
     void testTheOtherRowOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription() {
         score.loadFixture(SongFixture.THREE_NOTES);
 
+        var description = score.songTempo().marking().description();
+
         var dialog = attachments.openSongTempo();
         var descriptions = dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO);
         descriptions.selectItem(Strings.get(Strings.LABEL_OTHER));
 
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
+        descriptions.requireSelection(description);
         dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), NO_BREAK_SPACE);
         dialogs.button(prompt, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
 

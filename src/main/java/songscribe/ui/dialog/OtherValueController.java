@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
 
@@ -55,15 +57,15 @@ final class OtherValueController extends DialogController<OtherValue, String> {
      * @param text the text the user entered, already known to be non-blank
      */
     @Override
-    protected ValidationResult validate(String text) {
+    protected @Nullable ValidationFailure validate(String text) {
         if (combo.isValueInUse(text)) {
-            return ValidationResult.invalid(new ValidationFailure(
+            return new ValidationFailure(
                 Strings.ALERT_TITLE_INVALID_ENTRY,
                 LocalizedMessage.of(Strings.ERROR_VALUE_IN_USE)
-            ));
+            );
         }
 
-        return ValidationResult.valid();
+        return null;
     }
 
     /**
@@ -71,7 +73,7 @@ final class OtherValueController extends DialogController<OtherValue, String> {
      */
     @Override
     protected AfterCommit commit(String text) {
-        combo.setSelectedItem(text);
+        combo.value().set(text);
         return AfterCommit.CLOSE;
     }
 }

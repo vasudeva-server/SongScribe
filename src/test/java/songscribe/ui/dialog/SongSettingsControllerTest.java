@@ -87,9 +87,9 @@ class SongSettingsControllerTest extends UnitTest {
             .isFalse();
 
         var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
+        var failure = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
-        assertThat(result.isValid()).isFalse();
+        assertThat(failure).isNotNull();
     }
 
     @Test
@@ -101,9 +101,9 @@ class SongSettingsControllerTest extends UnitTest {
             .isFalse();
 
         var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
+        var failure = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
-        assertThat(result.isValid()).isTrue();
+        assertThat(failure).isNull();
     }
 
     @Test
@@ -126,9 +126,9 @@ class SongSettingsControllerTest extends UnitTest {
             .isFalse();
 
         var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
+        var failure = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
-        assertThat(result.isValid()).isFalse();
+        assertThat(failure).isNotNull();
     }
 
     @Test

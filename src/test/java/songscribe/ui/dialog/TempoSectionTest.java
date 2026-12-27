@@ -31,8 +31,10 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
+import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class TempoSectionTest extends UnitTest {
 
@@ -43,7 +45,9 @@ class TempoSectionTest extends UnitTest {
     private static final BeatUnit BEAT = BeatUnit.QUAVER;
 
     private static TempoSection tempoSection() {
-        return new TempoSection(combo -> {}, new Bindings(), List.of("tempos"));
+        var prompt = new OtherValuePrompt("title", "label", text -> text);
+
+        return new TempoSection(mock(MainFrame.class), prompt, new Bindings(), List.of("Andante", "Allegro"));
     }
 
     private static Tempo metronome(String description) {

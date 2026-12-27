@@ -22,6 +22,8 @@ package songscribe.ui.dialog;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.KeyboardFocusManager;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.InputVerifier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -30,6 +32,8 @@ import javax.swing.JPanel;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.binding.Widgets;
@@ -47,7 +51,7 @@ import songscribe.util.UIUtils;
  * validated are the values committed.</strong>
  *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its
- * controls as the user left them. The user is shown the <strong>first</strong> failure only.
+ * controls as the user left them.
  *
  * <p><strong>The dialog also stays up when the song refuses the commit or the removal</strong>,
  * and shows no failure of its own for it.
@@ -76,9 +80,18 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     private final JPanel buttonRow =new JPanel(
         new FlowLayout(FlowLayout.RIGHT, FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP.get(), 0)
     );
-    protected final JButton okButton;
-    protected final JButton cancelButton;
+    private final JButton okButton;
     private final DialogOps<? extends I, ? super O> ops;
+
+    // The conditions every one of which must hold for this dialog's values to be
+    // committable. Held as an immutable list inside a property, and replaced rather than
+    // added to, because that is what notifies: a condition contributed after `valid` is
+    // already bound has to reach the binding, and a mutated list would not.
+    private final ValueProperty<List<ObservableValue<Boolean>>> validityConditions =
+        new ValueProperty<>(List.of());
+
+    private final ObservableValue<Boolean> valid =
+        bindings().computed(() -> validityConditions.get().stream().allMatch(ObservableValue::get));
 
     protected StandardDialog(MainFrame mainFrame, String title, DialogOps<? extends I, ? super O> ops) {
         super(mainFrame, title);
@@ -100,7 +113,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         // done. A dialog that states no rule is always valid and its OK never disables.
         bindings().bind(Widgets.enabled(okButton), valid);
 
-        cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
+        var cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
         cancelButton.addActionListener(_ -> close());
         dismissWithoutVerifying(cancelButton);
 
@@ -128,8 +141,19 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         button.setVerifyInputWhenFocusTarget(false);
     }
 
+    /**
+     * OK is available only while every condition given here holds. Call it once for each rule,
+     * while the dialog or a tab is built, and not in response to an edit: a condition is never
+     * removed, and it is read again each time its values change.
+     */
+    protected final void requireValid(ObservableValue<Boolean> condition) {
+        var conditions = new ArrayList<>(validityConditions.get());
+        conditions.add(condition);
+        validityConditions.set(List.copyOf(conditions));
+    }
+
     @Override
-    protected JButton getDefaultButton() {
+    protected final JButton getDefaultButton() {
         return okButton;
     }
 
@@ -148,7 +172,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     }
 
     @Override
-    protected boolean hasButtons() {
+    protected final boolean hasButtons() {
         return true;
     }
 
@@ -163,11 +187,20 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
      */
     @Override
     protected final void loadValues() {
-        populate(ops.read().get());
+        var values = ops.read().get();
+        okButton.setText(okButtonLabel(values));
+        populate(values);
     }
 
     /**
-     * An implementation writes to controls, and decides what the buttons say.
+     * The text of the OK button for an opening that shows {@code values}.
+     */
+    protected String okButtonLabel(I values) {
+        return Strings.get(Strings.DIALOG_BUTTON_OK);
+    }
+
+    /**
+     * An implementation writes to controls.
      *
      * @param values a copy belonging to this dialog, so retaining or editing it reaches nothing
      *               outside the window
@@ -196,24 +229,30 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
             return true;
         }
 
-        var result = ops.validate().apply(values);
+        var failure = ops.validate().apply(values);
 
-        if (!result.isValid()) {
-            showFailure(result.failures().getFirst());
+        if (failure != null) {
+            showFailure(failure);
             return false;
         }
 
         return ops.commit().apply(values) == AfterCommit.CLOSE;
     }
 
-    /**
-     * Both OK's refusals and a refusal a control reports before OK is pressed come through here,
-     * so the user cannot be told two different things about one mistake. Shows exactly one alert;
-     * choosing which failure is the OK path's decision.
-     *
-     * @param failure resolved to text here and nowhere earlier
-     */
-    protected final void showFailure(ValidationFailure failure) {
+    private void showFailure(ValidationFailure failure) {
         OptionDialogs.showErrorMessage(contentPanel, failure.titleKey(), failure.message());
+    }
+
+    /** A tab that states a rule on the dialog's values. */
+    protected abstract class ValidatingTab extends Tab {
+
+        protected ValidatingTab(String title) {
+            super(title);
+        }
+
+        /** As {@link StandardDialog#requireValid}. */
+        protected final void requireValid(ObservableValue<Boolean> condition) {
+            StandardDialog.this.requireValid(condition);
+        }
     }
 }

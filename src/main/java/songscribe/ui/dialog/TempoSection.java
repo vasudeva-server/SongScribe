@@ -24,7 +24,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.List;
-import java.util.function.Consumer;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -42,6 +41,7 @@ import songscribe.ui.FlatLafKey;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.BeatUnitCellRenderer;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 
@@ -78,11 +78,9 @@ class TempoSection extends JPanel {
     private final Property<Boolean> showOnlyDescription;
 
     /**
-     * @param promptOpener opens the prompt of the {@code Other…} row for the combo it is given
-     * @param bindings     disposed with the dialog that shows this section
-     * @param fileNames    resource file names from which to load description values
+     * @param bindings disposed with the dialog that shows this section
      */
-    TempoSection(Consumer<OtherValueComboBox> promptOpener, Bindings bindings, List<String> fileNames) {
+    TempoSection(MainFrame mainFrame, OtherValuePrompt prompt, Bindings bindings, List<String> descriptions) {
         tempoTypeCombo = BeatUnitCellRenderer.createCombo();
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
@@ -92,16 +90,12 @@ class TempoSection extends JPanel {
         );
         showOnlyDescriptionCheckBox.setName(TEMPO_SHOW_ONLY_DESCRIPTION);
 
-        tempoDescriptionCombo = new OtherValueComboBox(
-            promptOpener,
-            OtherValueComboBox.EmptyChoice.OFFERED,
-            fileNames
-        );
+        tempoDescriptionCombo = new OtherValueComboBox(mainFrame, prompt, descriptions);
         tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
         beat = Controls.selectedItem(tempoTypeCombo);
         beatsPerMinute = tempoSpinner.committedValue();
-        tempoDescription = Controls.selectedItem(tempoDescriptionCombo);
+        tempoDescription = tempoDescriptionCombo.value();
         showOnlyDescription = Controls.selected(showOnlyDescriptionCheckBox);
 
         setLayout(new GridBagLayout());

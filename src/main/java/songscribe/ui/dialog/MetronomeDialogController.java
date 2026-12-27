@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
@@ -59,7 +61,7 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
     protected abstract String redundantMessageKey();
 
     @Override
-    protected final ValidationResult validate(T values) {
+    protected final @Nullable ValidationFailure validate(T values) {
         var target = target();
         var location = new ElementLocation(target.line().index(), target.elementIndex());
         var tempoMap = TempoMap.withMark(target.line().getSong(), location, markOf(values));
@@ -84,11 +86,11 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
             );
         }
 
-        return ValidationResult.valid();
+        return null;
     }
 
-    private static ValidationResult refusal(String titleKey, LocalizedMessage message) {
-        return ValidationResult.invalid(new ValidationFailure(titleKey, message));
+    private static ValidationFailure refusal(String titleKey, LocalizedMessage message) {
+        return new ValidationFailure(titleKey, message);
     }
 
     @Override

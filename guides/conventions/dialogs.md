@@ -23,13 +23,12 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Give a family of controllers over one value one type parameter, as `AttachmentDialogController<T>` extends `DialogController<@Nullable T, T>`, because two independent parameters let a subclass name unrelated types and the comparison then always answers "changed".
 - Ask a question that does an action or cancels it (`OptionDialogs.Choice.actionOrCancel`) from `commit` before its modification bracket opens, never inside it, and make a cancelled answer a no-op; the dialog still closes as for an ordinary OK.
 - Write `values == null ? values : values.copy()` where a generic method passes a nullable type variable through, because NullAway reads a bare type variable as non-null and rejects a `null` literal against it.
-- Report a failure that a control checks before OK through `showFailure`, with the same function the controller's `validate` calls. See [bindings](bindings.md).
 - Leave repainting to the `SongDidChangeNotification` of the modification bracket that the commit opens. See [undo](../subsystems/undo.md).
 
 ### Tabs
 
 - Apply constraints through the tab's own `add`, never a `GridBagConstraints`, and declare at most one expanding component per tab.
-- Reach the dialog from a tab only through `bindings()`, `getMainFrame()` for parenting, the re-pack, and `requireValid`; a tab does not hold its dialog.
+- Reach the dialog from a tab only through `bindings()`, `getMainFrame()` for parenting, the re-pack, and, in a `StandardDialog.ValidatingTab`, `requireValid`; a tab does not hold its dialog.
 - Set enablement that depends on the song once in `populate`, and put enablement that must follow main-window state in the dialog's bindings.
 - Hand a tab the same named function the controller's `validate` calls, as a function reference, when a live-typed check must match it, and express the check as a binding on `bindings()`.
 - Give a field that must never be left blank a `NonBlankTextField` or `NonBlankTextArea` in addition to the `requireValid` condition, because the condition speaks while the user types and the guard once they move on.

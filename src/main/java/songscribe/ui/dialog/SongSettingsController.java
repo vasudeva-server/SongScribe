@@ -21,6 +21,8 @@ package songscribe.ui.dialog;
 
 import java.awt.Font;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.dom.Script;
@@ -31,6 +33,7 @@ import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.LyricMeasurement;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
 
 /**
  * The document half of {@link SongSettingsDialog}: what it shows, what it may refuse, and what OK
@@ -41,7 +44,7 @@ import songscribe.ui.component.MainFrame;
  *
  * <p><strong>The line width is read but never written.</strong> It belongs to page setup.
  */
-public final class SongSettingsController extends DocumentDialogController<SongSettingsInput, SongSettingsOutput> {
+public final class SongSettingsController extends DialogController<SongSettingsInput, SongSettingsOutput> {
 
     /**
      * A proposed change of lyrics font: the one in effect and the one being offered. The two
@@ -52,8 +55,10 @@ public final class SongSettingsController extends DocumentDialogController<SongS
      */
     private record LyricsFontChange(Font current, Font candidate) {}
 
+    private final MainFrame mainFrame;
+
     public SongSettingsController(MainFrame mainFrame) {
-        super(mainFrame);
+        this.mainFrame = mainFrame;
     }
 
     @Override
@@ -73,20 +78,20 @@ public final class SongSettingsController extends DocumentDialogController<SongS
      * it is here and not in a tab.
      */
     @Override
-    protected ValidationResult validate(SongSettingsOutput values) {
+    protected @Nullable ValidationFailure validate(SongSettingsOutput values) {
         var lyricsFontChange = new LyricsFontChange(
             getSong().getFonts().getFont(FontKey.LYRICS),
             values.fonts().getFont(FontKey.LYRICS)
         );
 
         if (lyricsFit(getSong(), getScoreView().getActiveScript(), lyricsFontChange)) {
-            return ValidationResult.valid();
+            return null;
         }
 
-        return ValidationResult.invalid(new ValidationFailure(
+        return new ValidationFailure(
             Strings.ALERT_TITLE_LINES_DO_NOT_FIT,
             LocalizedMessage.of(Strings.ALERT_FONT_CHANGE_INVALID)
-        ));
+        );
     }
 
     /**
@@ -97,12 +102,20 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     protected AfterCommit commit(SongSettingsOutput values) {
         var song = getSong();
 
-        return edit(OpName.of(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
+        return AfterCommit.from(song.edit(OpName.of(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
             // The song records nothing for an equal value, so an unchanged commit needs no change
             // detection here.
             song.setMetadata(values.metadata());
             song.setFonts(values.fonts());
-        });
+        }));
+    }
+
+    private ScoreView getScoreView() {
+        return mainFrame.getScoreView();
+    }
+
+    private Song getSong() {
+        return getScoreView().getSong();
     }
 
     /**
