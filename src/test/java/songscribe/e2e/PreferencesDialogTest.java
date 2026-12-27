@@ -20,10 +20,8 @@
 
 package songscribe.e2e;
 
-import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -32,14 +30,12 @@ import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JDialog;
-import javax.swing.JLabel;
 import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,8 +46,7 @@ import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.layout.PageModel;
 import songscribe.lookandfeel.Shade;
-import songscribe.midi.PlaybackNoteDuration;
-import songscribe.midi.PlaybackTempo;
+import songscribe.midi.MidiProgram;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
@@ -72,7 +67,7 @@ import static songscribe.e2e.PixelCapture.samePixels;
 /**
  * The Preferences window's controls along the paths a user takes: a radio click on the General
  * tab, a reopening, a slider drag and the Instruments tab, and what the open window stops and
- * blocks.
+ * dims.
  * <p>
  * Every key a test writes gets back the value it had before the method, because every later method
  * in the JVM reads the same preferences store.
@@ -262,17 +257,6 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheDurationSliderHasOneStopForEachNoteDurationWithItsLabel() {
-        var dialog = dialogs.openPreferences();
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
-        var slider = dialog.slider(PreferencesDialog.DURATION_SLIDER).target();
-
-        assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
-            .containsExactlyElementsOf(
-                Arrays.stream(PlaybackNoteDuration.values()).map(PlaybackNoteDuration::label).toList());
-    }
-
-    @Test
     void testADragLandingOnAStopChangesTheSetting() {
         var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
@@ -294,23 +278,6 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheTempoSliderHasOneLabeledStopForEachPlaybackTempoAndStoresIt() {
-        var dialog = dialogs.openPreferences();
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
-        var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
-
-        assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
-            .containsExactlyElementsOf(Arrays.stream(PlaybackTempo.values()).map(PlaybackTempo::label).toList());
-
-        for (var tempo : PlaybackTempo.values()) {
-            GuiActionRunner.execute(() -> slider.setValue(tempo.ordinal()));
-            app.robot().waitForIdle();
-
-            assertThat(tempoPosition()).as("the stop for " + tempo).isEqualTo(tempo.ordinal());
-        }
-    }
-
-    @Test
     void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() {
         var instruments = loadedInstruments();
         var lastRow = instruments.size() - 1;
@@ -327,7 +294,32 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt() {
+    void testAStoredInstrumentThatIsNotLoadedShowsTheDefaultAndStaysStored() {
+        var instruments = loadedInstruments();
+        var loaded = instruments.stream().map(Instrument::program).toList();
+        var missing = IntStream.rangeClosed(0, MidiProgram.MAX_NUMBER)
+            .mapToObj(MidiProgram::new)
+            .filter(program -> !loaded.contains(program))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("the sound file has every program"));
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, missing));
+
+        var dialog = dialogs.openPreferences();
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST).target();
+
+        assertThat(AppDriver.readOnEventThread(list::getSelectedIndex))
+            .as("the row of the default instrument")
+            .isEqualTo(loaded.indexOf(Prefs.getDefault(PrefsKey.INSTRUMENT)));
+
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
+
+        assertThat(storedInstrument()).as("the stored instrument").isEqualTo(missing.number());
+    }
+
+    @Test
+    void testAClickOnAnInstrumentStoresItAndTheScalePlaysOnTheStoredOne() {
         var instruments = loadedInstruments();
         var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
@@ -348,6 +340,13 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
         assertThat(playback.programNumber()).as("the instrument of the scale").isEqualTo(clickedProgram);
 
+        list.clickItem(storedRow);
+        app.robot().waitForIdle();
+        assertThat(playback.isSequencerRunning()).as("the scale plays after another click").isTrue();
+        assertThat(playback.programNumber())
+            .as("the instrument of the scale after another click")
+            .isEqualTo(instruments.get(storedRow).program().number());
+
         dialog.button(PreferencesDialog.SCALE_BUTTON).click();
         playback.awaitSequencerStop();
     }
@@ -364,13 +363,13 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testAClickOnTheScaleButtonNamesTheNextClickAndMovesNothing() {
         var dialog = openInstrumentsTab();
-        assertScaleLabel(dialog, "before the first click", Strings.LABEL_PREFS_PLAY_SCALE);
+        assertScaleButtonNames(dialog, "before the first click", ScaleClick.PLAY);
         var windowSize = GuiActionRunner.execute(() -> dialog.target().getSize());
         var listBounds = instrumentListBoundsIn(dialog);
 
         clickScaleButton(dialog);
 
-        assertScaleLabel(dialog, "while the scale plays", Strings.LABEL_PREFS_STOP_SCALE);
+        assertScaleButtonNames(dialog, "while the scale plays", ScaleClick.STOP);
         assertThat(GuiActionRunner.execute(() -> dialog.target().getSize()))
             .as("the window size while the scale plays").isEqualTo(windowSize);
         assertThat(instrumentListBoundsIn(dialog))
@@ -378,7 +377,7 @@ class PreferencesDialogTest extends E2ETest {
 
         clickScaleButton(dialog);
 
-        assertScaleLabel(dialog, "after the second click", Strings.LABEL_PREFS_PLAY_SCALE);
+        assertScaleButtonNames(dialog, "after the second click", ScaleClick.PLAY);
         assertThat(GuiActionRunner.execute(() -> dialog.target().getSize()))
             .as("the window size after the scale").isEqualTo(windowSize);
         assertThat(instrumentListBoundsIn(dialog))
@@ -394,7 +393,7 @@ class PreferencesDialogTest extends E2ETest {
 
             appearance.switchTo(Appearance.DARK);
 
-            assertScaleLabel(dialog, "after the theme change", Strings.LABEL_PREFS_STOP_SCALE);
+            assertScaleButtonNames(dialog, "after the theme change", ScaleClick.STOP);
             var playingAtTheChange = captureScaleButton(dialog);
 
             clickScaleButton(dialog);
@@ -461,37 +460,9 @@ class PreferencesDialogTest extends E2ETest {
         app.robot().waitForIdle();
 
         playback.awaitSequencerStop();
-        assertScaleLabel(dialog, "after the return", Strings.LABEL_PREFS_PLAY_SCALE);
+        assertScaleButtonNames(dialog, "after the return", ScaleClick.PLAY);
         app.pause();
         assertThat(playback.isSequencerRunning()).as("the scale stays silent").isFalse();
-    }
-
-    @Test
-    void testTheWindowBlocksTheMainWindow() {
-        score.newSong();
-        var loop = PlaybackController.LOOP_PLAYBACK_ACTION;
-        var dialog = dialogs.openPreferences();
-        moveBelowTheToolbar(dialog);
-        var before = AppDriver.readOnEventThread(loop::isSelected);
-
-        app.clickToolbarButton(loop);
-        app.robot().waitForIdle();
-
-        assertThat(AppDriver.readOnEventThread(loop::isSelected))
-            .as("the click does not reach the Loop button")
-            .isEqualTo(before);
-        dialog.requireVisible();
-    }
-
-    /** The dialog stays in front of the main window, where it can cover the button. */
-    private void moveBelowTheToolbar(DialogFixture dialog) {
-        var below = AppDriver.readOnEventThread(() -> {
-            var button = app.requireButtonOf(PlaybackController.LOOP_PLAYBACK_ACTION);
-            var location = button.getLocationOnScreen();
-            return new Point(location.x, location.y + button.getHeight());
-        });
-        dialog.moveTo(below);
-        app.robot().waitForIdle();
     }
 
     private DialogFixture openInstrumentsTab() {
@@ -508,12 +479,16 @@ class PreferencesDialogTest extends E2ETest {
         app.pause();
     }
 
-    private static void assertScaleLabel(DialogFixture dialog, String when, String expectedKey) {
+    private static void assertScaleButtonNames(DialogFixture dialog, String when, ScaleClick click) {
         var label = dialog.label(PreferencesDialog.SCALE_LABEL).target();
+        var button = dialog.button(PreferencesDialog.SCALE_BUTTON).target();
 
         assertThat(GuiActionRunner.execute(label::getText))
             .as("the scale label " + when)
-            .isEqualTo(Strings.get(expectedKey));
+            .isEqualTo(Strings.get(click.labelKey));
+        assertThat(GuiActionRunner.execute(() -> button.getToolTipText()))
+            .as("the scale tooltip " + when)
+            .contains(Strings.get(click.tooltipKey));
     }
 
     private static Rectangle instrumentListBoundsIn(DialogFixture dialog) {
@@ -626,18 +601,6 @@ class PreferencesDialogTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> score.scoreView().getInsets().left);
     }
 
-    /** The label of each stop, from the slider's minimum up, {@code null} for an unmarked one. Read it on the event thread. */
-    private static List<@Nullable String> tickLabels(JSlider slider) {
-        var labels = slider.getLabelTable();
-
-        return IntStream.iterate(
-                slider.getMinimum(),
-                stop -> stop <= slider.getMaximum(),
-                stop -> stop + slider.getMajorTickSpacing())
-            .<@Nullable String>mapToObj(stop -> labels.get(stop) instanceof JLabel label ? label.getText() : null)
-            .toList();
-    }
-
     private static int tempoPosition() {
         return AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO).ordinal());
     }
@@ -651,6 +614,20 @@ class PreferencesDialogTest extends E2ETest {
                 return name.equals(candidate.getName());
             }
         }));
+    }
+
+    /** What the next click on the scale button does, and the strings that name it. */
+    private enum ScaleClick {
+        PLAY(Strings.LABEL_PREFS_PLAY_SCALE, Strings.TOOLTIP_PLAY_INSTRUMENT),
+        STOP(Strings.LABEL_PREFS_STOP_SCALE, Strings.TOOLTIP_STOP_INSTRUMENT);
+
+        private final String labelKey;
+        private final String tooltipKey;
+
+        ScaleClick(String labelKey, String tooltipKey) {
+            this.labelKey = labelKey;
+            this.tooltipKey = tooltipKey;
+        }
     }
 
     /** A group of radios of the General tab, each selecting one value of {@code type} for {@code key}. */

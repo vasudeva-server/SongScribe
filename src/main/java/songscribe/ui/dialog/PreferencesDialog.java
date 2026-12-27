@@ -129,8 +129,8 @@ public class PreferencesDialog extends BaseDialog {
         return FlatLafKey.DIALOG_PREFERENCES_EXTRA_WIDTH.get();
     }
 
+    /** The preferences of the page, of the look of the app and of its start. */
     private final class GeneralTab extends Tab {
-
 
         private final JRadioButton letterRadio = new JRadioButton(
             Strings.get(Strings.LABEL_PREFS_PAGE_SIZE_LETTER)
@@ -294,6 +294,7 @@ public class PreferencesDialog extends BaseDialog {
         }
     }
 
+    /** The preferences of the sound of note entry, selection and playback. */
     private final class PlayTab extends Tab {
 
         private final JCheckBox playInsertingNoteCheck = new JCheckBox(
@@ -388,8 +389,10 @@ public class PreferencesDialog extends BaseDialog {
 
     }
 
+    /** Where the user chooses the instrument and hears it. */
     private final class InstrumentsTab extends Tab {
 
+        /** How the scale button presents itself while the scale is stopped and while it plays. */
         private enum ScaleState {
             STOPPED(new Keys(
                 "Button.background",
@@ -404,6 +407,7 @@ public class PreferencesDialog extends BaseDialog {
                 Strings.TOOLTIP_STOP_INSTRUMENT
             ));
 
+            /** The lookup keys of one presentation. */
             private record Keys(String backgroundColor, String label, String tooltipTitle, String tooltipBody) {}
 
             private final Keys keys;
@@ -536,8 +540,10 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         /**
-         * Call at most once: each call adds a binding, a change handler and a mouse listener to the
-         * tab.
+         * A stored program that no loaded instrument has shows the default instrument, and stays
+         * stored until the user selects another row.
+         *
+         * <p>Call at most once: a second call sounds each preview twice.
          */
         private void showLoaded(List<Instrument> loaded) {
             instrumentList.setEnabled(true);
@@ -545,8 +551,6 @@ public class PreferencesDialog extends BaseDialog {
             instrumentList.setVisibleRowCount(loaded.size());
             scaleAction.setEnabled(true);
 
-            // A stored program that no loaded instrument has shows the default instrument, and stays
-            // stored until the user selects another row.
             var programs = loaded.stream().map(Instrument::program).toList();
             var instrument = Prefs.property(PrefsKey.INSTRUMENT);
             bindings().bindBidirectional(
@@ -579,10 +583,6 @@ public class PreferencesDialog extends BaseDialog {
             instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
         }
 
-        /**
-         * Declared rather than requested from {@link #tabWillShow}, which runs before the window
-         * exists when the dialog is opening, where {@code requestFocusInWindow} is a no-op.
-         */
         @Override
         protected JComponent getInitialFocus() {
             return instrumentList;
@@ -598,10 +598,6 @@ public class PreferencesDialog extends BaseDialog {
             ScalePlayer.stop();
         }
 
-        /**
-         * A click that chooses another instrument is left to the binding of the preference, which
-         * previews it, because it would otherwise play twice.
-         */
         private void previewOnClickOfStoredInstrument(List<Instrument> loaded) {
             instrumentList.addMouseListener(new MouseAdapter() {
 
@@ -619,7 +615,9 @@ public class PreferencesDialog extends BaseDialog {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    // A scale that plays is already heard on the stored instrument.
+                    // A click that chooses another instrument needs no preview here, because the
+                    // change of the preference previews it. A scale that plays is already heard on
+                    // the stored instrument.
                     if (pressedStoredInstrument && !ScalePlayer.playing().get()) {
                         previewNote();
                     }
@@ -660,6 +658,7 @@ public class PreferencesDialog extends BaseDialog {
             ToolTip.describe(scaleButton, scaleAction);
         }
 
+        /** What the user does to hear the scale and to silence it. */
         private class ScaleAction extends AbstractAction {
 
             ScaleAction() {

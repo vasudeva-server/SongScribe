@@ -13,11 +13,11 @@ Run by `/design-pass 23h` — register row `23h`, *Preferences dialog*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
+| 8a Suite gate | ⏳ | n/a | — | No e2e method of `PreferencesDialogTest` that steps 4 to 6 added or changed has run: `testAStoredInstrumentThatIsNotLoadedShowsTheDefaultAndStaysStored`, `testAClickOnAnInstrumentStoresItAndTheScalePlaysOnTheStoredOne`, and, through `assertScaleButtonNames`, `testAClickOnTheScaleButtonNamesTheNextClickAndMovesNothing`, `testTheScaleButtonKeepsItsPlayingColorAfterAThemeChange` and `testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent` |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
@@ -84,13 +84,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-- **→ Step 4.** Three Javadocs of `InstrumentsTab` state a mechanism or a reason for the code, not what a
-  caller needs: `showLoaded` (`ui/dialog/PreferencesDialog.java:542`), `getInitialFocus` (`:587`) and
-  `previewOnClickOfStoredInstrument` (`:605`).
-- **→ Step 4.** Where the gate removes the instrument parameter of `NotePreview` and of `ScalePlayer.start`,
-  each reads `MidiController.chosenProgram`, which is for the EDT only, so the constructor of `NotePreview`
-  and `ScalePlayer.start` need that precondition where they do not state it.
 
 ## Domain promises decided
 

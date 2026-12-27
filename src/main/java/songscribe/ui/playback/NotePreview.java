@@ -47,6 +47,7 @@ public class NotePreview {
     private final int pitch;
     private final MidiProgram instrument;
 
+    /** Call it on the EDT. */
     public NotePreview(int pitch) {
         this.pitch = pitch;
         this.instrument = MidiController.chosenProgram();
