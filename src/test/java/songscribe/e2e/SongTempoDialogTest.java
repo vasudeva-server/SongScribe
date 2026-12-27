@@ -42,7 +42,7 @@ import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
  * A double-click on the song's tempo mark opens the tempo dialog on the song's own tempo, which
  * it changes as one undo step. In edit mode the click enters a note instead. In the dialog,
  * "Show only description" needs a description and keeps it, and the prompt that {@code Other…}
- * opens leaves the selection unchanged until its OK.
+ * opens leaves the selection unchanged until its OK and refuses a description that the list shows.
  */
 class SongTempoDialogTest extends E2ETest {
 
@@ -131,6 +131,44 @@ class SongTempoDialogTest extends E2ETest {
         descriptions.requireSelection(ENTERED_DESCRIPTION);
 
         dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testThePromptRefusesADescriptionThatTheListShowsAndStaysOpen() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var description = score.songTempo().marking().description();
+
+        var dialog = attachments.openSongTempo();
+        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.get(Strings.LABEL_OTHER));
+
+        var prompt = dialogs.awaitDialog(OtherValueDialog.class);
+        dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), description);
+        var alert = dialogs.awaitAlertFromButton(prompt, Strings.get(Strings.DIALOG_BUTTON_OK));
+        dialogs.dismissAlert(alert);
+
+        assertThat(AppDriver.readOnEventThread(prompt.target()::isShowing)).as("the prompt stays open").isTrue();
+
+        dialogs.pressCancel(prompt);
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testOkWritesAnEnteredDescriptionAsOneUndoStep() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var cleanTitle = undo.cleanTitle();
+        var before = score.songTempo();
+
+        var dialog = attachments.openSongTempo();
+        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.get(Strings.LABEL_OTHER));
+        var prompt = dialogs.awaitDialog(OtherValueDialog.class);
+        dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), ENTERED_DESCRIPTION);
+        dialogs.pressOk(prompt);
+        dialogs.pressButton(dialog, modifyLabel());
+
+        assertThat(score.songTempo().marking().description()).as("OK writes the entered description")
+            .isEqualTo(ENTERED_DESCRIPTION);
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_CHANGE_TEMPO, cleanTitle);
+        assertThat(score.songTempo()).as("one Undo restores the tempo").isEqualTo(before);
     }
 
     @Test
