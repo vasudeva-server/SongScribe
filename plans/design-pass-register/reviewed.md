@@ -15,7 +15,7 @@ reviewed.
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
   `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and
   `FlatLaf.properties`
-- `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`
+- `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`, `PinchGesture`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`

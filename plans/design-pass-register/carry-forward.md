@@ -24,6 +24,24 @@ the reason for it is still in hand.
   switches on `stub()`, and its `NONE` arm throws the same. A type that hands a caller a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove
   both arms.
+- **→ Pass 25v.** Pass 26f8 dissolved `ZoomController`. `ScoreView` owns the zoom of its view: a control calls
+  `zoomTo(ZoomPercent)` (`ui/component/ScoreView.java:750`), and only the wheel and the pinch give a point, through
+  the private `zoomTo` (`:757`). The rule for a turn of the wheel is `ViewScale.ZoomPercent.scaledByWheel`. The
+  layout alone places the overlays on a zoom (`validateTree`), and `fitLyricEditorToZoom` (`:775`) moves the
+  lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
+  `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
+- **→ Pass 24a.** Pass 26f8 added `UIAction.Flag.ENABLED_DURING_PLACEMENT` (`ui/action/UIAction.java:122`), which
+  keeps an action on while the app waits for the user to pick a spot. Only `ZoomAction` and `ZoomStopAction`
+  carry it, because they change the view and not the song.
+- **→ Pass 24f, Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
+  (`ui/action/Actions.java:359`). `ZoomAction` holds one function that gives the next stop, and exits with an error
+  when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
+  (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
+- **→ Pass 25p, Pass 25v.** Pass 26f8 added three e2e tests to `e2e/ZoomTest`, which are untriaged:
+  `testAZoomWhileALyricIsEditedKeepsTheEditorOpenOnItsNote` (25p), and
+  `testAZoomWhileAPlacementWaitsKeepsItWaiting` and `testANewDocumentStartsAtTheNaturalZoom` (25v). No test covers
+  the pinch, nor the guard of `LyricEditor` on a character typed with the menu shortcut key
+  (`ui/component/LyricEditor.java:592`), which only Windows and Linux can send.
 - **→ Pass 25r.** The overlays, held by `PreviewOverlayRegistry`, and the preview state,
   held by `PreviewElementManager`, are process-global. Move the ownership of the overlays onto
   `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
@@ -105,7 +123,7 @@ the reason for it is still in hand.
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
   out of `ScoreView`: a `ScoreView` with no main window, as a headless conversion makes it, must subscribe no
   preview handler. Design pass 26b put it there on purpose.
-- **→ Pass 25v.** `ScoreView.applyZoomPercentAndReanchor` (`ui/component/ScoreView.java:852`) reads the
+- **→ Pass 25v.** `ScoreView.applyZoomPercentAndReanchor` (`ui/component/ScoreView.java:814`) reads the
   largest scroll position after the new layout, because a zoom can show or hide a scroll bar. No test covers
   that: `ZoomAnchorTest` gives the largest scroll position to `ZoomAnchor` directly.
 - **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:599`) has no caller, so
