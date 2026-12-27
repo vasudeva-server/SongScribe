@@ -29,7 +29,6 @@ import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
@@ -76,7 +75,7 @@ public final class PitchShifter {
         // Played only now, after the song's chain walk run by commit has decided what the moved
         // anchor sounds.
         if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
-            new NotePreview(anchor.getPitch(), MidiController.chosenProgram()).start();
+            new NotePreview(anchor.getPitch()).start();
         }
     }
 

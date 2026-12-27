@@ -47,9 +47,9 @@ public class NotePreview {
     private final int pitch;
     private final MidiProgram instrument;
 
-    public NotePreview(int pitch, MidiProgram instrument) {
+    public NotePreview(int pitch) {
         this.pitch = pitch;
-        this.instrument = instrument;
+        this.instrument = MidiController.chosenProgram();
     }
 
     public void start() {

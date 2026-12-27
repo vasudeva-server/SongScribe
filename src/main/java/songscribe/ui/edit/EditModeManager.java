@@ -30,7 +30,6 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
@@ -121,7 +120,7 @@ public final class EditModeManager {
 
     private static void playPlacedNote(StaffElement placedElement) {
         if (placedElement instanceof NoteElement note && Prefs.get(PrefsKey.PLAY_INSERTED_NOTE)) {
-            new NotePreview(note.getPitch(), MidiController.chosenProgram()).start();
+            new NotePreview(note.getPitch()).start();
         }
     }
 }

@@ -158,9 +158,6 @@ the reason for it is still in hand.
   `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
   `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
   place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
-- **→ Pass 23h.** `PreferencesDialogTest` was promoted from manual dialog
-  checks and is untriaged. Pass 27 added
-  `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
 - **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
   calls two protected methods when the focus changes, and the editor overrides both
   (`ui/component/LyricEditor.java:477`, `:483`). `editingFocusLost` calls `finish()` and not `super`, so the
@@ -432,16 +429,7 @@ the reason for it is still in hand.
   the line under the pointer shows a preview. A new condition in one must be in the other.
 - **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
   and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
-- **→ Pass 23h.** Pass 23a settled the window that every dialog extends.
-  Every `BaseDialog` is modal, so do not add a parameter or an enum for its modality. A subclass adds its content in
-  its constructor, and `StandardDialog.willShow` adds the button row, always at the bottom. `BaseDialog.Tab` stays an
-  inner class: an interface for its host was refused, because it states the same methods a second time with one
-  implementation. A labeled row is a `LabeledField`, whose constructor links the label to the control, a gap is a `Gap`,
-  and a titled block is a `TitledSection`. No method takes a container to add a row to.
-- **→ Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
-  `PreferencesDialogTest.testTheInstrumentsTabStopsTheScore`, `testTheSettingsMenuItemIsDimmedWhileTheWindowIsOpen`,
-  `testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent`, `testTheWindowBlocksTheMainWindow` and
-  `testTheScaleStopsWhenTheUserLeavesItsTabOrClosesTheWindow` (23h);
+- **→ Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
   `PreviewTest.testThePreviewStandsUnderThePointerAfterADialogCloses` (25r); and the five methods of `OpenFileTest`
   whose names start with `testASongRequested` or `testTwoSongsRequested` (26f9).
 - **→ Pass 25r.** `e2e/PreviewTest.testThePreviewStandsUnderThePointerAfterADialogCloses` failed once in pass 23a and
@@ -481,8 +469,6 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 23h.** `e2e/PreferencesDialogTest.testTheScaleButtonKeepsItsPlayingColorAfterAThemeChange` was
-  added by pass 26a and is untriaged.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.
   `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` (25p) and
   `testTheInsertionPointMessageLooksTheSameAfterAThemeChange` (25l) are untriaged.
@@ -635,10 +621,6 @@ the reason for it is still in hand.
   measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:524`) sets no icon on
   macOS, because the JDK would show it in place of the small picture of a minimized window in the Dock; no test covers
   this, and the icon was not tried on Windows or Linux. `e2e/TitleBarTest` is new and untriaged.
-- **→ Pass 23h.** `Appearance.shade(Supplier<Shade>)` (`ui/Appearance.java:47`) is the one conversion of the preference to a
-  shade, and `AppLookAndFeel.installedShade()` is the one read of the shade that the app shows. Pass 26f2 changed
-  `PreferencesDialogTest.testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication` to read it through
-  `e2e/AppearanceDriver`, and the test is untriaged.
 - **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
   `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
   `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen` (26f9), and
@@ -658,16 +640,8 @@ the reason for it is still in hand.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
   `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
   `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
-- **→ Pass 23h.** Only a `StandardDialog` has `requireValid` (`ui/dialog/StandardDialog.java:143`), because only its OK
-  button reads the conditions. A tab that states one extends `StandardDialog.ValidatingTab` (`:218`), as
-  `SongSettingsTitleTab` does. `BaseDialog.Tab`, which `PreferencesDialog` uses, has none.
 - **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
-- **→ Pass 23h.** `TickSlider<E>` takes the enum of its steps, and `TickSlider.step()` (`ui/component/TickSlider.java:90`) is a
-  `Property<E>`, so `PreferencesDialog` binds each slider to its preference with no `Transform`. Pass 25d also added the
-  private enum `ScaleState` (`ui/dialog/PreferencesDialog.java:409`), which holds the color, the label and the tooltips
-  of the scale button. The `updateUI` of that button runs before the fields of the tab exist, so it reads
-  `ScalePlayer.playing()` and no field.
 - **→ Pass 25t.** `TitleKind` keeps `songText` and `editorSection`, which only `TitleComponent` reads, because each is a
   function of the kind alone. `TitleText` stays a collaborator that `TitleComponent` and `TitlePreview` each hold,
   because the two have no common base.

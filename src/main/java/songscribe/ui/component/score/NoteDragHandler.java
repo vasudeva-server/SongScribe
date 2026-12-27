@@ -35,7 +35,6 @@ import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
@@ -249,7 +248,7 @@ class NoteDragHandler {
             // Nothing sounds during the live drag itself; the anchor is played only now, once
             // the song's chain walk run by commit has decided what it sounds.
             if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
-                new NotePreview(dragLine.noteAt(elementIndex).getPitch(), MidiController.chosenProgram()).start();
+                new NotePreview(dragLine.noteAt(elementIndex).getPitch()).start();
             }
         }
 

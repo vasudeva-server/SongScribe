@@ -44,7 +44,6 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 import songscribe.ui.playback.PlaybackController;
 
@@ -435,7 +434,7 @@ class LineSelectionHandler {
         }
 
         if (lc.getLine().getElement(elementIndex) instanceof NoteElement note) {
-            new NotePreview(note.getPitch(), MidiController.chosenProgram()).start();
+            new NotePreview(note.getPitch()).start();
         }
     }
 

@@ -238,7 +238,7 @@ table, never up the numbers.
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
-| 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | ⏳ | Dialogs | *Independent.* It extends `BaseDialog` (23a) directly, with no `DialogOps`. It writes `Prefs` (28a), and it reads `TickSlider` (25d) and `Appearance` (26f3). *Up the table:* `MidiController` and `PlaybackVolume` (26f10), and `PlaybackController` (26f11). |
+| 23h | Preferences dialog | `ui/dialog`: `PreferencesDialog` | 🔄 | Dialogs | *Independent.* It extends `BaseDialog` (23a) directly, with no `DialogOps`. It writes `Prefs` (28a), and it reads `TickSlider` (25d) and `Appearance` (26f3). *Up the table:* `MidiController` and `PlaybackVolume` (26f10), and `PlaybackController` (26f11). |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
 | 23j | File chooser | `ui/dialog`: `PlatformFileDialog`, `PropertiesStateStore` | ⏳ | Dialogs | *Independent.* `PlatformFileDialog` reads `SongFormat`. `MainFrame` is the only caller of both types. |
 | 24a | Action base | `ui/action`: `UIAction`, `SelectableUIAction`, `StickyUIAction`, `ActionGroup` | ⏳ | Actions | *Independent.* `UIAction` reads `SelectionActionApplier` (20c), `EditModeManager` and `GraceEntry` (22), `BaseDialog` (23a), `Prefs` (28a) and `MusicEditOperations` (26f1). *Up the table:* `ScoreViewController` (25v), `MidiController` (26f10) and `PlaybackController` (26f11). |

@@ -39,7 +39,6 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -53,7 +52,6 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.UIManager;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -256,19 +254,9 @@ public class PreferencesDialog extends BaseDialog {
             var row = new JPanel(new FlowLayout(FlowLayout.CENTER, FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ITEM_GAP.get(), 0));
             row.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_PADDING));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
-            var iconSize = FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ICON_SIZE.get();
-            row.add(createAppearanceItem(
-                GraphicUtils.getScaledSVGIcon(new FlatSVGIcon("icons/appearance-system.svg"), iconSize),
-                systemRadio
-            ));
-            row.add(createAppearanceItem(
-                GraphicUtils.getScaledSVGIcon(new FlatSVGIcon("icons/appearance-light.svg"), iconSize),
-                lightRadio
-            ));
-            row.add(createAppearanceItem(
-                GraphicUtils.getScaledSVGIcon(new FlatSVGIcon("icons/appearance-dark.svg"), iconSize),
-                darkRadio
-            ));
+            row.add(createAppearanceItem("appearance-system.svg", systemRadio));
+            row.add(createAppearanceItem("appearance-light.svg", lightRadio));
+            row.add(createAppearanceItem("appearance-dark.svg", darkRadio));
             section.add(row);
             return section;
         }
@@ -285,10 +273,11 @@ public class PreferencesDialog extends BaseDialog {
             return section;
         }
 
-        private JPanel createAppearanceItem(Icon icon, JRadioButton radio) {
+        private JPanel createAppearanceItem(String iconFile, JRadioButton radio) {
             var panel = new JPanel();
             panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-            var iconLabel = new JLabel(icon);
+            var iconSize = FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ICON_SIZE.get();
+            var iconLabel = new JLabel(GraphicUtils.getScaledSVGIcon(iconFile, iconSize));
             iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
             iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             iconLabel.addMouseListener(new MouseAdapter() {
@@ -444,6 +433,9 @@ public class PreferencesDialog extends BaseDialog {
             }
         }
 
+        private static final KeyStroke SCALE_KEY = KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0);
+        private static final double EQUAL_COLUMN_WEIGHT = 0.5;
+
         private final JList<String> instrumentList = new JList<>();
         private final ScaleAction scaleAction = new ScaleAction();
         private final JButton scaleButton = new JButton(scaleAction) {
@@ -469,7 +461,7 @@ public class PreferencesDialog extends BaseDialog {
             var selectHintLabel = new JLabel(Strings.get(Strings.LABEL_PREFS_INSTRUMENT_SELECT_HINT));
             gc.gridx = 0;
             gc.gridy = 0;
-            gc.weightx = 0.5;
+            gc.weightx = EQUAL_COLUMN_WEIGHT;
             gc.weighty = 0;
             gc.fill = GridBagConstraints.NONE;
             gc.anchor = GridBagConstraints.WEST;
@@ -484,7 +476,6 @@ public class PreferencesDialog extends BaseDialog {
 
             gc.gridx = 0;
             gc.gridy = 1;
-            gc.weightx = 0.5;
             gc.weighty = 0;
             gc.fill = GridBagConstraints.HORIZONTAL;
             gc.insets = new Insets(0, 0, 0, 0);
@@ -509,9 +500,8 @@ public class PreferencesDialog extends BaseDialog {
             scaleLabel.setName(SCALE_LABEL);
             bindings().bind(Widgets.labelText(scaleLabel), scaleState, ScaleState::labelText);
 
-            var spaceKey = (KeyStroke) scaleAction.getValue(Action.ACCELERATOR_KEY);
             new ComponentKeyBinding(
-                ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, spaceKey, "playScale", scaleAction
+                ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, SCALE_KEY, "playScale", scaleAction
             ).bindTo(scaleButton);
 
             var scaleButtonRow = new JPanel();
@@ -521,7 +511,6 @@ public class PreferencesDialog extends BaseDialog {
             scaleButtonRow.add(scaleLabel);
 
             gc.gridx = 1;
-            gc.weightx = 0.5;
             gc.fill = GridBagConstraints.NONE;
             gc.anchor = GridBagConstraints.WEST;
             var buttonGap = FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_BUTTON_GAP.get();
@@ -647,12 +636,12 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private static void previewNote() {
-            new NotePreview(ScalePlayer.FIRST_PITCH, MidiController.chosenProgram()).start();
+            new NotePreview(ScalePlayer.FIRST_PITCH).start();
         }
 
         private void startScale() {
             try {
-                ScalePlayer.start(MidiController.chosenProgram());
+                ScalePlayer.start();
             } catch (InvalidMidiDataException e) {
                 LOG.error("Failed to play the scale", e);
                 OptionDialogs.showErrorMessage(
@@ -674,7 +663,7 @@ public class PreferencesDialog extends BaseDialog {
         private class ScaleAction extends AbstractAction {
 
             ScaleAction() {
-                putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0));
+                putValue(ACCELERATOR_KEY, SCALE_KEY);
             }
 
             @Override

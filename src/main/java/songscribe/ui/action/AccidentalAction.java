@@ -35,7 +35,6 @@ import songscribe.dom.OpName;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.NotePreview;
 
 /**
@@ -230,7 +229,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         // so its pitch is the one it now sounds.
         if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
             if (getScoreView().getSingleSelectedElement() instanceof NoteElement note) {
-                new NotePreview(note.getPitch(), MidiController.chosenProgram()).start();
+                new NotePreview(note.getPitch()).start();
             }
         }
     }

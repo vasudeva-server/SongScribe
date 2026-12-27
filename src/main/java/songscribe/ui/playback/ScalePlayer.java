@@ -29,7 +29,6 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.NoteValue;
 import songscribe.dom.QuarterNotesPerMinute;
-import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackTempo;
 import songscribe.midi.PlaybackTrack;
 import songscribe.midi.Tick;
@@ -72,8 +71,8 @@ public final class ScalePlayer {
      * @throws InvalidMidiDataException when the sequencer refuses the scale, which then does not
      *     play
      */
-    public static void start(MidiProgram program) throws InvalidMidiDataException {
-        SequencePlayer.start(SCALE_USE, buildSequence(program), SequencePlayer.Passes.ENDLESS);
+    public static void start() throws InvalidMidiDataException {
+        SequencePlayer.start(SCALE_USE, buildSequence(), SequencePlayer.Passes.ENDLESS);
         PLAYING.set(true);
     }
 
@@ -81,8 +80,8 @@ public final class ScalePlayer {
         SequencePlayer.stop(SCALE_USE);
     }
 
-    private static Sequence buildSequence(MidiProgram program) throws InvalidMidiDataException {
-        var track = new PlaybackTrack(program);
+    private static Sequence buildSequence() throws InvalidMidiDataException {
+        var track = new PlaybackTrack(MidiController.chosenProgram());
         track.setTempo(Tick.START, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
 
         var tick = Tick.START;
