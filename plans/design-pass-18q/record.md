@@ -19,9 +19,9 @@ Run by `/design-pass 18q` — register row `18q`, *Layout engine*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Review complete. `StemLayout` stores the drawn inset of a stem (`drawnInsetSs`) in place of a level count, and the renderers ask only for a `Beaming`. The line of a `BeamLayout` is private. `HorizontalPlacement` answers its own tie limits and lyric edges. Three uncalled methods of `LayoutResult.Builder` are deleted, and the beam and displaced-layout tests are stronger. The advisor declined one finding: the limits of ties and lyrics are not calculated twice, because one pair stands before the nudges and the other after. The user kept the thickness of a level beam as it is; the question gave the plain thickness wrongly as 0.5 staff space (it is 0.48), and the user was told. The changed tests have not run since the fixes. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review complete. `StemLayout` stores the drawn inset of a stem (`drawnInsetSs`) in place of a level count, and the renderers ask only for a `Beaming`. The line of a `BeamLayout` is private. `HorizontalPlacement` answers its own tie limits and lyric edges. Three uncalled methods of `LayoutResult.Builder` are deleted, and the beam and displaced-layout tests are stronger. The advisor declined one finding: the limits of ties and lyrics are not calculated twice, because one pair stands before the nudges and the other after. The user kept the thickness of a level beam as it is; the question gave the plain thickness wrongly as 0.5 staff space (it is 0.48), and the user was told. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

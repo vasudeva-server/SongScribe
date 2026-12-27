@@ -394,6 +394,17 @@ class ScoreMarkSelectionTest extends E2ETest {
     }
 
     @Test
+    void testAClickOnAGlissandoSelectsItAndDrawsItSelected() {
+        score.loadFixture(SongFixture.BEAMS_STEMS_AND_SLIDES);
+        var glissando = hitRegions.slideTarget(SongFixture.BEAMS_STEMS_AND_SLIDES.at(Place.GLISSANDO_NOTE));
+
+        hitRegions.selectDecoration(FIRST_LINE, glissando);
+
+        assertThat(hitRegions.selectedTarget()).as("the click selects the glissando").isEqualTo(glissando);
+        assertThat(hasSelectionColor(FIRST_LINE)).as("the glissando is drawn selected").isTrue();
+    }
+
+    @Test
     void testAClickOnAGraceNotesGlissandoWarnsAndSelectsNothing() {
         score.loadFixture(SongFixture.GRACE_PAIR);
         score.enterSelectMode();

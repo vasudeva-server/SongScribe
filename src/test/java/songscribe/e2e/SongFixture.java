@@ -300,6 +300,13 @@ enum SongFixture {
         Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
 
     /**
+     * Four lines. The first starts with a quarter note whose glissando leads to the second note; the others
+     * hold beams of one to three levels, flagged notes, another glissando and a fall.
+     */
+    BEAMS_STEMS_AND_SLIDES("beams-stems-and-slides", Map.of(
+        Place.GLISSANDO_NOTE, onFirstLine(0))),
+
+    /**
      * Five lines, the last with one note. The first holds four triplets: quarter notes, beamed eighth notes, one that starts
      * on a rest and one with a rest in the middle. The second holds a trill over one note and a trill
      * over three. The third holds a note and an ending with a closed second bracket, and the fourth a
@@ -364,6 +371,7 @@ enum SongFixture {
         FIRST_NOTE_AFTER_REPEAT,
         FIRST_NOTE_OF_SECOND_LINE,
         FIRST_NOTE_OF_THIRD_LINE,
+        GLISSANDO_NOTE,
         GRACE_NOTE,
         HOST_NOTE,
         KEY_CHANGE_OF_SECOND_LINE,

@@ -57,8 +57,11 @@ class LineOverlayTest extends E2ETest {
 
     private static final SongFixture SONG = SongFixture.THREE_NOTES;
 
-    /** Below the middle line, so that the glissando from a grace note on that line runs downward. */
-    private static final StaffPosition HOST_STAFF_POSITION = new StaffPosition(2);
+    /**
+     * A note there has its stem up, so its flag stands right of the head, and the glissando to it from a
+     * grace note on the middle line runs downward.
+     */
+    private static final StaffPosition BELOW_MIDDLE_LINE = new StaffPosition(2);
 
     /** Wide enough to show ink that an overlay paints outside its size. */
     private static final int CAPTURE_MARGIN_VIEW_PX = 50;
@@ -81,6 +84,23 @@ class LineOverlayTest extends E2ETest {
                 .as("the preview is over the note at " + place)
                 .matches(bounds -> bounds.contains(point), "contains " + point);
         }
+    }
+
+    @Test
+    void testThePreviewOfAnEighthNoteCarriesItsFlag() {
+        score.newSong();
+        var pointer = score.insertionPoint(FIRST_LINE, BELOW_MIDDLE_LINE);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        moveTo(pointer);
+        var quarter = paintedBoundsOf(PreviewElementOverlay.class);
+
+        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        moveTo(pointer);
+        var eighth = paintedBoundsOf(PreviewElementOverlay.class);
+
+        assertThat(eighth.getMaxX())
+            .as("the flag of the eighth note reaches past the head of the quarter note")
+            .isGreaterThan(quarter.getMaxX() + PIXEL_ROUNDING_PX);
     }
 
     @Test
@@ -123,7 +143,7 @@ class LineOverlayTest extends E2ETest {
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 
-        var pointer = score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION);
+        var pointer = score.insertionPoint(FIRST_LINE, BELOW_MIDDLE_LINE);
         moveTo(pointer);
 
         var graceNote = score.elementScreenPoint(new ElementLocation(FIRST_LINE, 0));
